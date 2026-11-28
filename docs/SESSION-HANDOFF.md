@@ -1,3 +1,16 @@
+## Latest continuation — 2026-11-28 (after XMLRTL/SignData/print closure)
+
+- Current work branch head at note time: `6c808db10cff296799c23e5095bfe4aaca227f1d`; PR #6 remains Draft/open/unmerged and targets `feature/recovery-retention-policy`.
+- Latest fully completed code validation on head `76d8112`: Python Bridge, GTK Desktop and Debian package all passed. Newer documentation/workflow commits have their own CI runs; inspect the latest branch-head results before claiming the branch is green.
+- Parallel closure run 1 (`46181285312`) passed all three lanes. Corrected run `46181620053` also completed XMLRTL and SignData lanes successfully and completed the print-worker lane successfully. Artifacts are recorded in `docs/ENGINEERING-CHECKPOINT-2026-11-28-PR6.md`.
+- New SignData evidence: `EmbedTextToImage` calls ImageGear `IG_save_file`, `IG_image_resolution_set`, `IG_IP_color_promote`, and `IG_image_is_valid`; `GetCaptionItems` reads exact style attributes `bold`, `italic`, `underline`, and `strikeout`. No non-empty SignData decoder or byte-level output parity is established.
+- New print evidence: `THidePrintingThread.Execute` waits on `JobFinishes.GAM`, not the TIFF `.tif` file. It logs the Word print lifecycle and emits `TIFF Creation Timed Out. Check Doc Margins` on the relevant timeout path. Windows fallback kills `zvprtsrv.exe` and restarts Spooler; do not copy this global Windows recovery into Linux.
+- XMLRTL string inventory now confirms `forceSinglePageFiles`, `constraints`, `colorDepth`, `minResolution`, `maxResolution`, and `maxFileSize`. ForceSinglePageFiles getter/setter bodies are being traced in run `46181854187`; inspect its artifacts before resolving the default.
+- Next: inspect run `46181854187` artifacts; update the XMLRTL crosswalk only with body-confirmed default/serialization semantics; then check the latest Python/GTK/Debian workflows. Keep PR #6 Draft/unmerged.
+- No live Almas persistence, Windows runtime, physical printer, or scanner acceptance has been performed. No release is approved.
+
+---
+
 ## Latest checkpoint — 2026-11-28 (after PR #6 CI repair and parallel-lane expansion)
 
 - Current branch head when this note was written: `f2c8d323ac466c2ded2cdcda611a7b9d0ecaaf97`; PR #6 remains Draft/open/unmerged, base `feature/recovery-retention-policy`.
