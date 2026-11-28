@@ -206,3 +206,14 @@ GetXmlFieldInfo at 0x004BFC18 looks up a UnicodeString field key in the field ma
 This corrects the immediately preceding tentative status. Existing body-level analysis and the Wine 11 direct decoder probe in docs/WORD-FIELD-VALUE-DECODING.md establish that SetFieldValue calls 0x004735D0 → 0x004738CC; the wrapper computes decoded output length through 0x00473608 and calls the actual decoder at 0x00473700. The bodies at 0x00473608 and 0x00473700 decode Base64 despite misleading TD32 Base64Encode labels. The caller then converts the decoded AnsiString to UnicodeString through @UStrFromLStr.
 
 The generic WordConfig base64 branch is confirmed. Still unresolved: whether the external request signData value traverses this exact field conversion for the SignsStart†SignsEnd field, and whether arbitrary PNG bytes survive the AnsiString-to-UnicodeString boundary byte-for-byte. Keep the outer SignData binding opaque until the field-map association and a paired non-empty Windows fixture/output are verified.
+
+
+## GDI+ interface dispatch: adjustor thunks found
+
+The print-worker artifact 15279830643 distinguishes the class RVA method table at 0x0064AF40 from interface adjustor-thunk arrays in .text:
+
+- 0x004846C0 → thunk group starting 0x004845A9; thunks subtract 0x14 from EAX before jumping to TGPImage method bodies.
+- 0x00484B70 → group starting 0x00484A59; thunks subtract 0x18.
+- 0x00485B08 → group starting 0x004859F1; thunks subtract 0x18.
+
+The class table entries are consistent with Clone at +0x48, SetPalette at +0x58, SaveAddImage at +0x5C, SaveImageToStream at +0x70, and GetImagePalette at +0x74. But the class-table owner and the exact interface table used by SeparateImages are still open. A new lane dumps the adjustor-thunk tables and scans indirect calls by slot offset; only then can the interface-slot mapping be considered closed.
