@@ -125,6 +125,10 @@ jobs:
           mkdir -p "$out"
           python tools/trace_td32_multi_procedures.py analysis-input/EmwatMethods.bpl1 "$out" 0x004BCA88 0x004BC30C 0x004BC9DA 0x004BFC18 0x004C0550 0x00478568 0x004786A4 0x004787F0 0x0047893C 0x00478A84 0x00478BC8 0x0061A6F0 0x0061A83C 0x0061A988 0x004BFDB0 0x004C19C0 0x00455314 0x00455108 0x004551FC 0x004735C4 0x004735D0 0x004735DC 0x00473608 0x00473644 0x00473700 0x004737E4 0x00473828 0x0047387C 0x004738CC
           python tools/scan_td32_indirect_vtable_calls.py analysis-input/EmwatMethods.bpl1 "$out/wordconfig-field-interface-slots.md" 0xB0 0xB4 0xB8 0xBC 0xC0 0xC4 0xC8 0xCC 0xD0 --modules=ScanRequestXML,WordResponseXML,WordConfigRequestXML,Wordviewer
+          python tools/dump_pe_window.py analysis-input/EmwatMethods.bpl1 0x00474EC0 0x100 "$out/xml-field-getter-adjustor-thunks.md"
+          for target in 00474EEC 00474EF4 00474EFC 00474F04 00474F0C 00474F14; do
+            python tools/scan_pe_pointer_refs_extended.py analysis-input/EmwatMethods.bpl1 "0x$target" "$out/xml-field-getter-thunk-refs-$target.md" || true
+          done
           for target in 00478568 004786A4 004787F0 0047893C 00478A84 00478BC8 0061A6F0 0061A83C 0061A988; do
             python tools/scan_pe_pointer_refs_extended.py analysis-input/EmwatMethods.bpl1 "0x$target" "$out/xml-field-getter-refs-$target.md" || true
           done
