@@ -102,3 +102,10 @@ The corrected caption-string extraction in parallel closure workflow run [461816
 The native routine checks each attribute and only enters the corresponding style update branch when the attribute lookup returns a positive result. This closes the four style-attribute names, but not the complete caption schema: dimensions, units, alignment, font family/size, colour, image path and the final XML output association still require separate evidence. The earlier run's string extraction at procedure/exception addresses was invalid and is superseded by this corrected pointer-targeted result.
 
 **Linux consequence:** these four names can be added to a parser/schema inventory and covered by fixture tests once a real caption XML fixture exists. Do not synthesize values or assume boolean lexical forms from the attribute names alone.
+
+
+## SignData storage string type — exact RTL import (2026-11-28)
+
+The corrected Delphi BPL import-table scan resolves the shared helper used by the SignData field assignment. IAT slot 0x0062ED30 belongs to rtl230.bpl and names @System@@LStrAsg (AnsiString assignment), not @UStrAsg.
+
+In TWordViwer.LoadDocument, the call at 0x004B790A passes EAX = TWordViwer + 0xF4 and EDX = the source string to this helper. This proves the +0xF4 SignData storage field is assigned as an AnsiString long string. This is a type/assignment finding only: it does not decode the non-empty SignData payload, define its separator/concater semantics, or prove the image-rendering output parity. The previous note describing this field assignment as UnicodeString/@UStrAsg is superseded.
