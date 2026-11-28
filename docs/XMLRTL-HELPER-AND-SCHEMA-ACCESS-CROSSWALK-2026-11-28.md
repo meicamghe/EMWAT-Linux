@@ -41,3 +41,18 @@ The four numeric getter bodies (`0x004EAA08`, `0x004EAB58`, `0x004EACB0`, `0x004
 2. Resolve the `ForceSinglePageFiles` default and its XML attribute string.
 3. Recover the complete root and output schema and runtime XML examples; do not serialize based on names alone.
 4. Map the `none`, `jpg`, `yes`, and `no` literals to their exact properties only after tracing each branch to its originating getter.
+
+## Run 2 — exact scanner XML attribute inventory (2026-11-28)
+
+The corrected pointer-targeted extraction from parallel closure run [46181620053](https://github.com/meicamghe/EMWAT-Linux/actions/runs/46181620053), artifact `15278225825`, resolves the literal attribute names used by the scanner XML accessors:
+
+- `forceSinglePageFiles` at `0x004EA87C`
+- `constraints` at `0x004EA9E0`
+- `colorDepth` at `0x004EAAC0`
+- `minResolution` at `0x004EAC10`
+- `maxResolution` at `0x004EAD68`
+- `maxFileSize` at `0x004EAEC0`
+
+The symbol inventory identifies `TXMLOutputType.Get_ForceSinglePageFiles` at `0x004EA760` and `Set_ForceSinglePageFiles` at `0x004EA7A8`. The setter's caller checks `HasAttribute` for `forceSinglePageFiles` at `0x004EA7DB`. This closes the spelling and method locations, but not the getter's absent-attribute default or the setter's exact conversion/serialization behavior. A follow-up trace of both method bodies is running in workflow `46181854187`; do not infer a Boolean default from the property name or from the setter's presence check.
+
+The initial corrected schema-string run sampled `0x004EA9F8`, which is not a valid attribute-name pointer and produced undecodable bytes. It is intentionally not interpreted as a schema value. The other six names above were recovered from their actual immediate references in the accessor bodies.
