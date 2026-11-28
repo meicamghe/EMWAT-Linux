@@ -84,16 +84,19 @@ jobs:
           set -euo pipefail
           out=closure-next/sign-data
           mkdir -p "$out"
-          python tools/trace_td32_multi_procedures.py analysis-input/EmwatMethods.bpl1 "$out" 0x004012D8 0x00401348 0x004BFDB0 0x004C17CC 0x004C19C0 0x004C1A18 0x00455314 0x00455108 0x004735D0 0x004BFC18 0x004C0550 0x00455314 0x00455108 0x004551FC 0x00402908 0x004735C4 0x004735D0 0x004735DC 0x00473608 0x00473644 0x00473700 0x00473828 0x0047387C 0x004738CC 0x004BCA88 0x004AFE78 0x004BFC18 0x004C0550 0x004C25C4 0x004C260C 0x004C26E0 0x004C2730 0x004C27BC 0x004C281C 0x004C2844 0x004C287C 0x004C2B20 0x004C2D28 0x004C436C 0x004AFE88 0x004AFEB8 0x004AFF08 0x004AFF10 0x004B7AEB 0x004B7B2F
-          python tools/trace_td32_multi_callers.py analysis-input/EmwatMethods.bpl1 "$out/callers-batch.md" 0x004012D8 0x00401348 0x004BFDB0 0x004C17CC 0x004C19C0 0x004C1A18 0x004C25C4 0x004C260C 0x004C26E0 0x004C2730 0x004C27BC 0x004C281C 0x004C2844 0x004C287C 0x004C2B20 0x004C2D28 0x004C436C 0x004AFE88 0x004AFEB8 0x004AFF08 0x004AFF10 0x004B7AEB 0x004B7B2F
+          python tools/trace_td32_multi_procedures.py analysis-input/EmwatMethods.bpl1 "$out" 0x004012D8 0x00401348 0x004BFDB0 0x004C17CC 0x004C19C0 0x004C1A18 0x004C045E 0x004BC30C 0x00455314 0x00455108 0x004735D0 0x004BFC18 0x004C0550 0x00455314 0x00455108 0x004551FC 0x00402908 0x004735C4 0x004735D0 0x004735DC 0x00473608 0x00473644 0x00473700 0x00473828 0x0047387C 0x004738CC 0x004BCA88 0x004AFE78 0x004BFC18 0x004C0550 0x004C25C4 0x004C260C 0x004C26E0 0x004C2730 0x004C27BC 0x004C281C 0x004C2844 0x004C287C 0x004C2B20 0x004C2D28 0x004C436C 0x004AFE88 0x004AFEB8 0x004AFF08 0x004AFF10 0x004B7AEB 0x004B7B2F
+          python tools/trace_td32_multi_callers.py analysis-input/EmwatMethods.bpl1 "$out/callers-batch.md" 0x004012D8 0x00401348 0x004BFDB0 0x004C17CC 0x004C19C0 0x004C1A18 0x004C045E 0x004BC30C 0x004C25C4 0x004C260C 0x004C26E0 0x004C2730 0x004C27BC 0x004C281C 0x004C2844 0x004C287C 0x004C2B20 0x004C2D28 0x004C436C 0x004AFE88 0x004AFEB8 0x004AFF08 0x004AFF10 0x004B7AEB 0x004B7B2F
           python tools/list_td32_symbols.py analysis-input/EmwatMethods.bpl1 GetDocFieldIndex GetXmlFieldInfo SetFieldValue TXmlWordConfigField > "$out/wordconfig-field-symbols.md"
           python tools/list_td32_symbols.py analysis-input/EmwatMethods.bpl1 URLDecode Base64 DecodeString TIdURI TNetEncoding > "$out/encoding-helper-symbols.md"
-          python tools/list_td32_symbols.py analysis-input/EmwatMethods.bpl1 FillImageField AddImageToDoc MakeImageList GetImagesFromXML > "$out/image-field-symbols.md"
+          python tools/list_td32_symbols.py analysis-input/EmwatMethods.bpl1 FillImageField AddImageToDoc AddImagesToDoc EmbedTextToImage GetCaptionItemFont MakeImageList GetImagesFromXML > "$out/image-field-symbols.md"
           python tools/decode_pe_strings.py analysis-input/EmwatMethods.bpl1 0x004BFEE8 0x004BFF0C 0x004C1924 0x004C193C 0x004C1970 0x004C1998 0x004C2D68 0x004C2D84 0x004C2DA4 0x004C2DC8 0x004C2718 0x004C25C4 0x004C260C 0x004C26B8 0x004C26BC 0x004C26C4 0x004C26E0 0x004C2730 0x004C27BC 0x004C281C 0x004C2844 0x004C287C > "$out/caption-xml-strings.md"
           python tools/scan_pe_pointer_refs.py analysis-input/EmwatMethods.bpl1 0x004C436C "$out/embed-text-to-image-pointer-refs.md" || true
           python tools/scan_bpl_package_imports.py analysis-input/EmwatMethods.bpl1 0x0062ECB4 > "$out/bpl-string-helper-imports-0062ECB4.md"
           python tools/scan_bpl_package_imports.py analysis-input/EmwatMethods.bpl1 0x0062ECDC > "$out/bpl-string-helper-imports-0062ECDC.md"
           python tools/scan_bpl_package_imports.py analysis-input/EmwatMethods.bpl1 0x0062EC14 > "$out/bpl-string-helper-imports-0062EC14.md"
+          for slot in 00630D34 00630D1C 00630CF4 00630CF0; do
+            python tools/scan_bpl_package_imports.py analysis-input/EmwatMethods.bpl1 "0x$slot" >> "$out/imagegear-import-crosswalk.md"
+          done
           for target in 00401240 00401248 00401260 00401270 004012F8 00401348 00401350 00401358 00401378 00401388 00401390 00401488 00403248 00403268; do
             python tools/trace_pe_target.py analysis-input/EmwatMethods.bpl1 "0x$target" "$out/rtl-string-helper-$target.md" || true
           done
