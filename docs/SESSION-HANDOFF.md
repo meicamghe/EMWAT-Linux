@@ -402,3 +402,11 @@ No Linux release package was built. No additional workflow was dispatched. PR #2
 - Print-worker artifact 15278686342 from run 46183114860 confirms GDI+ imports: GdipSaveAddImage (IAT 0x006307CC), GdipSaveAdd (0x006307D0), GdipSaveImageToFile (0x006307D8), GdipDisposeImage (0x006307DC), GdipCreateBitmapFromFile (0x0063074C), and GdipLoadImageFromFile (0x006307EC).
 - TD32 symbols identify GDI+ import thunks at 0x00481C5C/0x00481C6C/0x00481C74 and TGPImage.Save overloads at 0x004908AC/0x004908E4/0x00490950/0x004909B4 plus SaveAdd overloads at 0x00490A18/0x00490A84.
 - These are symbol/import inventories, not proof of the actual TCreateTiff call order or final flush. The latest analysis workflow expands tracing to these bodies/callers and TCreateTiff.SeparateImages at 0x004A0148. Inspect the new artifact before implementing TIFF lifecycle behavior.
+
+
+## 2026-11-28 — exact RTL import and AnsiString correction
+
+- XMLRTL artifact 15278367576 from run 46183230174 resolves IAT slot 0x0062ED30 to rtl230.bpl descriptor 1, entry 76, symbol @System@@LStrAsg (AnsiString assignment).
+- This supersedes the earlier @UStrAsg hypothesis. The forceSinglePageFiles default literal no is assigned to an AnsiString output buffer before the attribute-presence check; absent-attribute default is AnsiString no.
+- TWordViwer.LoadDocument callsite 0x004B790A assigns the field at TWordViwer+0xF4 through the same @LStrAsg helper, establishing AnsiString storage for SignData. This does not decode the payload.
+- The latest workflow also traces callers of 0x00401250 and additional TXMLOutputType class methods; inspect its artifacts for any further confirmation. No runtime code changed.
