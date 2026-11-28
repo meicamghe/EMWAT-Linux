@@ -162,3 +162,14 @@ The SignData helper trace artifact 15278678165 identifies several RTL helpers us
 The GetCaptionItemFont path converts SignData from AnsiString to UnicodeString, measures the result against a 0x400 length boundary, and uses UnicodeString copy/delete operations while calling TWordViwer.SetFieldValue(TXmlWordConfigField, UnicodeString). This is evidence of segmented/field-oriented processing, but the delimiter, segment grammar, and field ordering are not yet identified. The CompareText/Trim calls belong to the typed field-conversion helper; they do not by themselves define the SignData grammar.
 
 The helper 0x004012F8 and 0x00401488 are still unresolved. The next run adds owner-procedure traces for adjacent image/sign-data debug strings and the WordConfig field type literals.
+
+
+## WordConfig field encoding dispatch — URL-encoded and Base64 branches (2026-11-28)
+
+The full SetFieldValue body at 0x004BFDB0 now proves that TXmlWordConfigField carries an encoding selector and the setter dispatches on two exact values:
+
+- urlencoded at 0x004BFEE8: the input UnicodeString is passed to helper 0x00455314 (decoder path), its output is converted back into UnicodeString via @UStrFromLStr, trimmed, and then converted/assigned into the field's destination type.
+- base64 at 0x004BFF0C: the input UnicodeString is converted to WideString via @WStrFromUStr, passed through helper 0x00455108, then through helper 0x004735D0, and converted back to UnicodeString via @UStrFromLStr.
+- Any other encoding follows the plain Trim path.
+
+This is direct evidence that WordConfig field values can be encoded per field and decoded by SetFieldValue. The exact helper identities for 0x00455314, 0x00455108 and 0x004735D0, plus the full field-name/index mapping in GetXmlFieldInfo/GetDocFieldIndex, are being traced. Do not infer that every SignData segment uses either encoding until the corresponding TXmlWordConfigField metadata is tied to that segment.
