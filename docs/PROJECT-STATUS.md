@@ -3777,3 +3777,14 @@ The five-part CI follow-up was carried through: workflow structure inspected, pa
 - Repair commit: f6d8b2aa195a6e25443ff414974ee2c369f071c4.
 - Run #77 (46189425303) has been created automatically by the corrective push. GitHub recognizes all seven independent jobs. At the latest check, all seven were still running; artifacts are not yet available. This is validation-in-progress, not a green CI result.
 - The separate workflow_dispatch event was not called because the push event already started the same workflow after the repair. PR #6 remains Draft/open/unmerged; no runtime behavior changed.
+
+
+## Run #77 interim artifact review — 2026-11-29
+
+Run 46189425303 has now completed five of seven lanes successfully: xmlrtl-contract, sign-data-caption, sign-data-producer, image-file-lifecycle, and gdiplus-dispatch-closure. WordConfig and print-worker remain in progress at the latest poll. Five artifacts are present and have been downloaded for static review; do not mark the full run green yet.
+
+Evidence notes from the downloaded artifacts:
+- SignData producer: LoadDocument at 0x005EE961 is a direct caller of 0x004B7724. The additional requested addresses 0x004B790A, 0x004B7AEB, and 0x004B7B2F have no direct CALL xrefs in the artifact, consistent with internal control-flow targets rather than independent call targets. The exact store into TWordViwer+0xF4 still needs confirmation in the procedure body; the producer-to-field chain is not closed.
+- Image lifecycle: 0x004AFE88 and 0x004AFEB8 are six-byte import-jump wrappers through IAT slots 0x00630D34 and 0x00630D1C. The ImageGear import crosswalk separately identifies IG_save_file and IG_image_is_valid nearby, but the exact wrapper-to-import slot pairing must be reconciled before attributing them. This is not yet a complete file create/consume/cleanup chain.
+- GDI+ dispatch: the three candidate interface tables at 0x004846C0, 0x00484B70, and 0x00485B08 contain ordered absolute-VA entries targeting wrapper bodies. The GDI+ import crosswalk identifies GdipSaveAddImage (IAT 0x006307CC), GdipSaveAdd (0x006307D0), GdipSaveImageToStream (0x006307D4), GdipSaveImageToFile (0x006307D8), GdipDisposeImage (0x006307DC), and GdipLoadImageFromFile (0x006307EC). This improves the dispatch crosswalk, but does not yet prove the runtime Save/SaveAdd/finalization order or TIFF frame order.
+- The artifacts are static-analysis outputs only. They do not prove runtime SignData decoding, WordConfig behavior against live Almas, physical printing/scanning, or Windows/Linux byte parity.
