@@ -163,3 +163,18 @@ The wrapper-body crosswalk is therefore:
 - `0x004908AC` calls `0x00481D14`; this follow-up artifact does not resolve that thunk, so the previous tentative `GdipGetImagePalette` label is not retained as confirmed evidence.
 
 This correction supersedes the earlier API mapping in “GDI+ wrapper bodies override stale TD32 labels” above. The interface calls inside `TCreateTiff.SeparateImages` at offsets `+0x48`, `+0x5C`, and `+0x58` are still not mapped to these wrapper bodies. Consequently, the actual per-page Save/SaveAdd/SaveAddImage order, encoder parameter values, and finalization sequence remain open. Do not implement the TIFF lifecycle yet.
+
+
+## GDI+ wrapper adjustor-thunk candidates (2026-11-28)
+
+Evidence: print-worker artifact `emwat-closure-next-print-worker` from run [46184635977](https://github.com/meicamghe/EMWAT-Linux/actions/runs/46184635977), artifact ID `15279028136`.
+
+The extended PE scan found three code clusters containing relative-jump stubs that target the GDI+ wrapper bodies. The stubs apply an EAX adjustment before jumping:
+
+- Cluster `0x004845C1–0x004845EC`: `add eax, -0x14; jmp wrapper`.
+- Cluster `0x00484A71–0x00484A9C`: `add eax, -0x18; jmp wrapper`.
+- Cluster `0x00485A09–0x00485A34`: `add eax, -0x18; jmp wrapper`.
+
+Across these clusters, candidate targets include `TGPImage.Save` and `SaveAdd` overload bodies at `0x004908E4`, `0x00490950`, `0x004909B4`, `0x00490A18`, `0x00490A84`, and `SelectActiveFrame` at `0x00490AE8`. These are consistent with Delphi interface-adjustor thunks and explain why a direct CALL-xref scan did not show the wrapper invocations from `SeparateImages`.
+
+**Important boundary:** the thunk instructions prove receiver-pointer adjustment and the final jump target. They do not yet prove which thunk address is stored in which interface vtable, nor which `SeparateImages` offsets `+0x48`, `+0x5C`, and `+0x58` select. A follow-up scans for references to the thunk entry points themselves. Keep the Save/SaveAdd/finalization order unresolved until those table references and interface identities are mapped.
