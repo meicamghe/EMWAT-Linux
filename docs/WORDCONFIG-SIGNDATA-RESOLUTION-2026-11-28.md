@@ -358,3 +358,8 @@ The two interface accessor offsets are identified by use (delimiter at `+0xB8`, 
 `EmbedTextToImage` converts its UnicodeString argument through a WideString/AnsiString path, obtains a PChar, and passes it to the Gear import thunk at `0x004AFE88` before image-resolution, color-promotion, validity, and subsequent image operations. The thunk is TD32-labelled `IG_save_file`, but its exact imported DLL entry is being resolved separately. Do not yet assume that the decoded segment is raw PNG bytes or a filesystem path; the native handoff consumes a string pointer, and the exact Gear API contract plus a paired Windows fixture must settle that distinction.
 
 This closes the parser control flow, but not byte-for-byte image equivalence. No runtime SignData implementation was changed in this step.
+
+
+## FillImageField direct caller established (2026-11-28)
+
+The WordConfig artifact 15279881376 confirms FillImageField at 0x004BC30C has two direct callsites, both inside FillTextField: 0x004BC9CB and 0x004BCA10. FillTextField therefore dispatches to image-field handling under two branches. This does not connect the separate "No sign data...FillImageField..." diagnostic to GetCaptionItemFont's empty SignData branch; that attribution remains open. The next run decodes the FillImageField field-name/type literals and traces FillTextField callers.
