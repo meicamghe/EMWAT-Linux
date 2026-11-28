@@ -118,13 +118,13 @@ jobs:
           set -euo pipefail
           out=closure-next/wordconfig-fields
           mkdir -p "$out"
-          python tools/trace_td32_multi_procedures.py analysis-input/EmwatMethods.bpl1 "$out" 0x004BFC18 0x004C0550 0x004BFDB0 0x004C19C0 0x00455314 0x00455108 0x004735D0
-          python tools/trace_td32_multi_callers.py analysis-input/EmwatMethods.bpl1 "$out/callers-batch.md" 0x004BFC18 0x004C0550 0x004BFDB0 0x00455314 0x00455108 0x004735D0
-          for target in 004012F8 00401348 00401350 00401358 00401488 00403248 00403268 00455314 00455108 004735D0; do
+          python tools/trace_td32_multi_procedures.py analysis-input/EmwatMethods.bpl1 "$out" 0x004BFC18 0x004C0550 0x004BFDB0 0x004C19C0 0x00455314 0x00455108 0x004735D0 0x004738CC
+          python tools/trace_td32_multi_callers.py analysis-input/EmwatMethods.bpl1 "$out/callers-batch.md" 0x004BFC18 0x004C0550 0x004BFDB0 0x00455314 0x00455108 0x004735D0 0x004738CC 0x00401398 0x00401388 0x00401390 0x00401368 0x00401378
+          for target in 004012F8 00401348 00401350 00401358 00401368 00401378 00401388 00401390 00401398 00401488 00403248 00403268 00455314 00455108 004735D0 004738CC; do
             python tools/trace_pe_target.py analysis-input/EmwatMethods.bpl1 "0x$target" "$out/helper-$target.md" || true
           done
-          python tools/decode_pe_strings.py analysis-input/EmwatMethods.bpl1 0x004BFEE8 0x004BFF0C 0x004C15E8 0x004C1648 > "$out/wordconfig-encoding-strings.md"
-          python tools/list_td32_symbols.py analysis-input/EmwatMethods.bpl1 GetDocFieldIndex GetXmlFieldInfo SetFieldValue TXmlWordConfigField TXmlWordConfig > "$out/wordconfig-field-symbols.md"
+          python tools/decode_pe_strings.py analysis-input/EmwatMethods.bpl1 0x004BFEE8 0x004BFF0C 0x004C1064 0x004C10A0 0x004C10DC 0x004C1130 0x004C1160 0x004C11C0 0x004C1224 0x004C12A4 0x004C12C4 0x004C1418 0x004C1468 0x004C1558 0x004C15E8 0x004C1648 0x004C16AC 0x004C1718 > "$out/wordconfig-encoding-strings.md"
+          python tools/list_td32_symbols.py analysis-input/EmwatMethods.bpl1 GetDocFieldIndex GetXmlFieldInfo SetFieldValue TXmlWordConfigField TXmlWordConfig Base64 Decode TBase64Encoding > "$out/wordconfig-field-symbols.md"
       - uses: actions/upload-artifact@v4
         if: always()
         with:
