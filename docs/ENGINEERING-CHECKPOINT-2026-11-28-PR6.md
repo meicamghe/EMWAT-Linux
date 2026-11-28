@@ -178,3 +178,10 @@ GetCaptionItemFont converts the AnsiString SignData field to UnicodeString, chec
 SetFieldValue at 0x004BFDB0 checks the TXmlWordConfigField encoding value. The exact UTF-16 literals are urlencoded (0x004BFEE8) and base64 (0x004BFF0C). The URL-encoded branch calls helper 0x00455314 and then converts/trims the result; the Base64 branch converts UnicodeString to WideString, calls 0x00455108 and 0x004735D0, then converts the result back. Other encodings use the plain Trim path.
 
 This proves per-field encoding dispatch, but not which SignData fields use which encoding. The helper bodies and GetXmlFieldInfo/GetDocFieldIndex field map are the next targets. No runtime decoder has been added.
+
+
+## SignData segmentation model established
+
+GetCaptionItemFont now provides a concrete parser outline: after AnsiString-to-UnicodeString conversion, it repeatedly obtains a delimiter through interface offset +0xB8, finds it in the current buffer via helper 0x00401398, copies the preceding segment with UStrCopy, obtains a TXmlWordConfigField descriptor through interface offset +0xB4, calls SetFieldValue for that segment, then removes the consumed prefix with UStrDelete. The final remainder is processed with the final field descriptor.
+
+SetFieldValue decodes each segment according to that descriptor's encoding (urlencoded, base64, or plain Trim). The delimiter is dynamic metadata, not a proven fixed character. Exact delimiter, field order/index mapping and helper identity for 0x00401398 remain open. The empty SignData branch logs that FillImageField is called to clear image fields.
