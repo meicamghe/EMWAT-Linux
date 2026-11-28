@@ -95,3 +95,15 @@ Corrected `tools/scan_pe_import_thunks.py` to match real x86 opcode bytes, corre
 Cross-callsite analysis now closes the default value for the scanner XML attribute. At 0x004EA7CF, the body at 0x004EA7A8 calls thunk 0x00401250 with the hidden output-string address in EAX and literal no in EDX, before checking whether forceSinglePageFiles exists. The same thunk is called at 0x004B790A with TWordViwer + 0xF4 as destination and a UnicodeString input as source. These two independent callsites match Delphi @UStrAsg's destination-in-EAX/source-in-EDX contract. Thus no is the absent-attribute output-string default, not a comparison operand.
 
 When the attribute is present, the method reads it and converts the Variant/interface value to a string for the output. Its TD32 symbol says Set_ForceSinglePageFiles, but the hidden output-string parameter and control flow are getter-shaped. The TD32-labelled body at 0x004EA760 registers the constraints child and is not this getter. The exact package import symbol behind IAT slot 0x0062ED30 is still pending Delphi .idata package-table analysis; accepted non-default lexical values still need a real XML fixture. No runtime code was changed.
+
+
+## New TIFF/GDI+ crosswalk (2026-11-28)
+
+Parallel closure run 46183114860, print-worker artifact 15278686342, recovered the GDI+ import inventory and Delphi wrapper symbols:
+
+- GDI+ IAT entries: GdipSaveAddImage 0x006307CC, GdipSaveAdd 0x006307D0, GdipSaveImageToFile 0x006307D8, GdipDisposeImage 0x006307DC, GdipCreateBitmapFromFile 0x0063074C, GdipLoadImageFromFile 0x006307EC.
+- Import-thunk symbol addresses: GdipSaveImageToFile 0x00481C5C, GdipSaveAdd 0x00481C6C, GdipSaveAddImage 0x00481C74.
+- TGPImage.Save overloads: 0x004908AC, 0x004908E4, 0x00490950, 0x004909B4. TGPImage.SaveAdd overloads: 0x00490A18 and 0x00490A84.
+- These names/addresses are inventory evidence only. The exact call chain from TCreateTiff, encoder parameter values, page sequence and final flush remain open.
+
+The print-worker lane has been extended to disassemble and collect callers for those wrappers and import thunks, and for TCreateTiff.SeparateImages at 0x004A0148. The new run must be inspected before drawing lifecycle conclusions.
