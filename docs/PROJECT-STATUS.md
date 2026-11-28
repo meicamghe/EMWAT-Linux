@@ -1,3 +1,16 @@
+## 2026-11-28 — Latest authoritative continuation snapshot
+
+- Current PR work branch head when this note was written: `0590ab1f9368d41c74fdc2b6dd11562e410ac418`; PR #6 remains Draft/open/unmerged, targeting `feature/recovery-retention-policy`.
+- Latest fully completed component CI on head `e60ddcf`: Python Bridge, GTK Desktop and Debian package all passed. Newer documentation commits have fresh validation runs; inspect Actions for the latest branch head before claiming those exact commits green.
+- Parallel closure workflow run 1 (`46181285312`) completed XMLRTL, SignData caption and print-worker jobs successfully. Corrected run `46181620053` also completed all three lanes successfully. A further run `46181854187` is tracing the ForceSinglePageFiles getter/setter bodies and expanded string references; inspect its artifacts before resolving the default.
+- Confirmed SignData caption path: `EmbedTextToImage` calls ImageGear `IG_save_file`, `IG_image_resolution_set`, `IG_IP_color_promote`, and `IG_image_is_valid`. `GetCaptionItems` reads `bold`, `italic`, `underline`, and `strikeout` XML attributes. This does not decode the non-empty external signData payload or prove output parity.
+- Confirmed print completion: `THidePrintingThread.Execute` stale-checks, polls, and finally tests `JobFinishes.GAM`; it is not waiting for the `.tif` image. The same procedure contains `Word.Application`, Word print lifecycle diagnostics, and `TIFF Creation Timed Out. Check Doc Margins`. Its timeout recovery kills `zvprtsrv.exe` and restarts the Windows Spooler; this Windows-specific global recovery must not be copied into Linux.
+- Confirmed scanner XML string names: `forceSinglePageFiles`, `constraints`, `colorDepth`, `minResolution`, `maxResolution`, and `maxFileSize`. ForceSinglePageFiles getter/setter locations are known; absent-value default and serialization semantics are pending direct body trace.
+- Current evidence and release gates: [Engineering checkpoint](ENGINEERING-CHECKPOINT-2026-11-28-PR6.md), [SignData/WordConfig resolution](WORDCONFIG-SIGNDATA-RESOLUTION-2026-11-28.md), [XMLRTL crosswalk](XMLRTL-HELPER-AND-SCHEMA-ACCESS-CROSSWALK-2026-11-28.md), [print-worker/TIFF crosswalk](PRINT-WORKER-TIFF-SIGNDATA-CROSSWALK-2026-11-28.md).
+- No live Almas persistence, Windows runtime, physical printer or scanner acceptance has been performed. No merge or release is approved.
+
+---
+
 ## 2026-11-28 — parallel CI cancellation fix and REA-assisted analysis plan
 
 - PR #6 work branch: `work/parallel-closure-2026-11-28`. GTK startup composition is implemented, but live Almas persistence is still not verified.
