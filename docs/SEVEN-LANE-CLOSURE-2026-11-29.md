@@ -38,3 +38,17 @@ Run seven independent, read-only analysis lanes against the captured EmwatMethod
 ## Current status
 
 Workflow expansion commit: ec331aea0faf002f36aec9361c6273812271d00d. The previous CI SyntaxError was caused by an escaped-quote expression inside an f-string. The current scanner source uses a precomputed module_desc value, which avoids that parser issue. The expanded workflow still needs a completed run and artifact review. PR #6 remains Draft/open/unmerged; no runtime behavior was changed by this expansion.
+
+
+## Workflow validation update — 2026-11-29
+
+Historical Actions review:
+- Run #70 and #71 passed all four original lanes and each produced four non-expired artifacts.
+- Runs #72 through #76 failed before GitHub created any jobs; no artifacts were produced.
+- The failure source was a YAML structure error: sign-data-producer was aligned at the workflow root instead of under jobs:. It has been corrected so GitHub recognizes all seven jobs.
+- The path trigger list now includes tools/list_td32_symbols.py and bpl-analysis/EmwatMethods-import-and-caller-trace.md, both used by workflow commands.
+- Repair commit: f6d8b2aa195a6e25443ff414974ee2c369f071c4.
+- Run #77 (46189425303) was automatically triggered by the repair push and GitHub created all seven expected jobs. At the time of this update they were still in progress; artifacts and final job conclusions remain pending.
+- The workflow_dispatch trigger remains available, but no separate manual dispatch was issued because the push-triggered validation run was already active.
+
+The successful historical four-lane runs are useful baseline evidence only. They do not validate the three newly added lanes, and static analysis artifacts do not establish live Almas or Windows/Linux parity.
