@@ -56,3 +56,14 @@ The corrected pointer-targeted extraction from parallel closure run [46181620053
 The symbol inventory identifies `TXMLOutputType.Get_ForceSinglePageFiles` at `0x004EA760` and `Set_ForceSinglePageFiles` at `0x004EA7A8`. The setter's caller checks `HasAttribute` for `forceSinglePageFiles` at `0x004EA7DB`. This closes the spelling and method locations, but not the getter's absent-attribute default or the setter's exact conversion/serialization behavior. A follow-up trace of both method bodies is running in workflow `46181854187`; do not infer a Boolean default from the property name or from the setter's presence check.
 
 The initial corrected schema-string run sampled `0x004EA9F8`, which is not a valid attribute-name pointer and produced undecodable bytes. It is intentionally not interpreted as a schema value. The other six names above were recovered from their actual immediate references in the accessor bodies.
+
+
+## Run 3 — ForceSinglePageFiles getter/setter body trace (2026-11-28)
+
+Workflow [46181854187](https://github.com/meicamghe/EMWAT-Linux/actions/runs/46181854187), XMLRTL artifact `15277553145`, confirms the full method bodies:
+
+- Getter `TXMLOutputType.Get_ForceSinglePageFiles` is `0x004EA760–0x004EA7A7`. It initializes a local/default value with `push 0`, calls helper `0x0044B508` with global `0x004E9BD8` and string pointer `0x004EA790`, then passes the result through helper `0x00401448`.
+- Setter `TXMLOutputType.Set_ForceSinglePageFiles` is `0x004EA7A8–0x004EA8A7`. It first references the literal `no` at `0x004EA86C`, then checks `HasAttribute` for `forceSinglePageFiles` at `0x004EA7DB`; on the present branch it reads the attribute with `GetAttribute` and converts the value through an interface call at `+0x50` before storing the result.
+- The setter's absence branch skips the attribute read and conversion. The getter's zero-initialized local is evidence for a candidate false/zero default, but the semantics of helper `0x0044B508`, conversion helper `0x00401448`, and string pointer `0x004EA790` have not yet been resolved. Do not declare the default false until those helpers are traced.
+
+A follow-up run now includes raw helper traces for `0x0044B508`, `0x00401448`, and `0x00401250`, plus the actual string pointer `0x004EA790`. Its output will determine whether zero is the effective absent-attribute default and what the `no` literal controls. Until then the property spelling and control-flow shape are confirmed, but its full Boolean serialization contract remains partially open.
