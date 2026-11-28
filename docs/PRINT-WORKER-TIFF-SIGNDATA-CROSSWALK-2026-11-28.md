@@ -178,3 +178,17 @@ The extended PE scan found three code clusters containing relative-jump stubs th
 Across these clusters, candidate targets include `TGPImage.Save` and `SaveAdd` overload bodies at `0x004908E4`, `0x00490950`, `0x004909B4`, `0x00490A18`, `0x00490A84`, and `SelectActiveFrame` at `0x00490AE8`. These are consistent with Delphi interface-adjustor thunks and explain why a direct CALL-xref scan did not show the wrapper invocations from `SeparateImages`.
 
 **Important boundary:** the thunk instructions prove receiver-pointer adjustment and the final jump target. They do not yet prove which thunk address is stored in which interface vtable, nor which `SeparateImages` offsets `+0x48`, `+0x5C`, and `+0x58` select. A follow-up scans for references to the thunk entry points themselves. Keep the Save/SaveAdd/finalization order unresolved until those table references and interface identities are mapped.
+
+
+## Delphi GDI+ interface adjustor-thunk groups (2026-11-28)
+
+The print-worker artifact 15279830643 adds an important distinction between the class method table and interface dispatch tables:
+
+- The contiguous RVA method table at 0x0064AF40 contains TGPImage/TGPBitmap method bodies.
+- Interface adjustor-thunk arrays are present in .text:
+  - table candidate at 0x004846C0 points to thunks beginning 0x004845A9; each thunk adjusts EAX by -0x14 before jumping to a TGPImage method.
+  - table candidate at 0x00484B70 points to thunks beginning 0x00484A59; these adjust EAX by -0x18.
+  - table candidate at 0x00485B08 points to thunks beginning 0x004859F1; these also adjust EAX by -0x18.
+- Example thunk 0x004845C1: add eax,-0x14; jmp 0x00490A18. Example 0x00484A71: add eax,-0x18; jmp 0x00490A18. These are interface this-adjustors, not GDI+ API thunks.
+
+The class method table at 0x0064AF40 maps slots to bodies (for example +0x48→0x00490C10 Clone, +0x58→0x00490B28 SetPalette, +0x5C→0x00490AE8 whose body calls GdipSaveAddImage, +0x70→0x004908E4 whose body calls GdipSaveImageToStream). However, the owner of this table and the exact interface table used by SeparateImages are not yet proven. The next workflow run dumps the three adjustor-thunk tables and scans all indirect CALLs through relevant slot displacements. Do not treat the class-table offsets as the final interface-slot map until the callsite/interface-table association is established.
