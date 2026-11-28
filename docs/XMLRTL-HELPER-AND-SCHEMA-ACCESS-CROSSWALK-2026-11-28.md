@@ -90,3 +90,17 @@ Review of run [46182337714](https://github.com/meicamghe/EMWAT-Linux/actions/run
 - `trace_import_and_callers.py` wrote its detailed Markdown report to `bpl-analysis/EmwatMethods-import-and-caller-trace.md`, while the workflow redirected only its one-line "Wrote ..." stdout message into the artifact. The prior artifact did not contain the actual import lookup report.
 
 Both tools and the workflow capture were corrected on the work branch. The next closure run will re-scan the IAT slot `0x0062ED30` with real opcode bytes and include the full import descriptor/caller report in the artifact. Until that rerun is inspected, the target of `0x00401250` remains unresolved; the `no` comparison semantics and ForceSinglePageFiles getter/default remain open. No runtime behavior was changed.
+
+
+## ForceSinglePageFiles output/default semantics — cross-callsite correction (2026-11-28)
+
+The corrected IAT thunk scan in run [46182994432](https://github.com/meicamghe/EMWAT-Linux/actions/runs/46182994432), XMLRTL artifact 15277829081, confirms 0x00401250 is the exact JMP [IAT] thunk at 0x00401250 → slot 0x0062ED30. The standard PE import-descriptor parser does not name that slot; its on-disk DWORD is 0x00231F32, outside the analyzed image. A dedicated Delphi .idata package-import scanner has been added; its output is pending.
+
+More importantly, the callsite argument flow resolves the helper's behavior independently of the unresolved package symbol:
+
+- At 0x004EA7CF, the body at 0x004EA7A8 passes EAX = ESI (the method's output-string address) and EDX = 0x004EA86C (literal no) to 0x00401250 before checking HasAttribute(forceSinglePageFiles). This is a default output-string assignment, not a comparison against no.
+- The same thunk is called at 0x004B790A after EAX is set to TWordViwer + 0xF4 and EDX to a UnicodeString input parameter, which independently matches Delphi @UStrAsg (destination address in EAX, source string in EDX). The 0x004EA7A8 call is therefore ABI-consistent with UnicodeString assignment.
+- If the XML attribute is absent, the method leaves the output string as no. If present, it reads the attribute and follows a Variant/interface-to-string conversion path before replacing the output.
+- The TD32 label on 0x004EA7A8 says Set_ForceSinglePageFiles, but its argument flow and body are getter-shaped (hidden output string). The TD32-labelled 0x004EA760 body registers the constraints child node and is not this Boolean/string getter.
+
+**Updated conclusion:** the absent-attribute default for forceSinglePageFiles is the string no, not a Boolean false inferred from push 0; the literal no is not compared. Exact import module/symbol identity and accepted non-default lexical values remain to be closed. No runtime serialization behavior has been changed.
