@@ -1,3 +1,29 @@
+# Latest session handoff — 2026-11-28 (SignData path + interface table)
+
+**Working branch:** `work/parallel-closure-2026-11-28`; observed head `80b6300e`. **PR #6:** Draft/Open/unmerged. Do not merge.
+
+## What is now proven
+
+1. External `signData` is loaded into `TWordViwer+0xF4` and consumed by `GetCaptionItemFont` when the caption key equals `signData`.
+2. `GetCaptionItemFont` splits the outer value using caption-item accessor `+0xB8` as delimiter; it obtains an encoding selector from `+0xB4`; each segment and the final tail pass through `SetFieldValue`.
+3. `SetFieldValue` URL-decodes `urlencoded` segments and Base64-decodes `base64` segments. Base64 decode is proven from the reverse lookup table at `0x00627F98`, decoded-size math at `0x00473608`, and byte output in `0x00473700`.
+4. The decoded UnicodeString is converted to AnsiString/PChar by `EmbedTextToImage` and passed to `GEAR32PD.DLL!IG_load_file`. Thus the segment is a path/filename to an image, not the raw PNG byte buffer.
+5. ImageGear IAT map: `0x00630D34=IG_load_file`, `0x00630CF4=IG_image_resolution_get`, `0x00630CF0=IG_image_resolution_set`, `0x00630D1C=IG_image_delete`. Previous one-slot-shifted labels are superseded.
+6. `SeparateImages` calls the same image-interface vtable at offsets `+0x48`, `+0x5C`, `+0x58`. The `0x00484B70` table candidate has entries `0x004849B1`, `0x004849D9`, `0x004849D1` at those offsets and uses a `-0x18` adjustor. Exact thunk targets are the next task.
+
+## Next tasks (keep parallel)
+
+- Trace the source/assignment path for `TWordViwer+0xF4`, especially the routine around `0x004B790A), to find who sets the external SignData value.
+- Trace the path producer and lifecycle for the decoded image filename: locate temp-file creation, upload/staging, path normalization, cleanup, and whether the file is request-scoped.
+- Resolve the exact Gear import table and confirm all image-processing calls; do not infer from TD32 names.
+- Trace `0x004849B1`, `0x004849D1`, and `0x004849D9` to their GDI+ wrappers, then map `SeparateImages` Save/SaveAdd/SelectActiveFrame ordering and finalization.
+- Continue XMLRTL lexical/schema fixture validation. Preserve the proven absent-attribute string output `no` without assuming Boolean coercion.
+- Do not change runtime SignData/TIFF code until the image-path producer and a paired Windows fixture are known. Do not claim live Almas acceptance, printer/scanner acceptance, or byte parity.
+
+## CI state at handoff
+
+Last fully green core validation known: `27f2ad4d`. `5174b38c` had Python Bridge passed while GTK/Debian were running; `87e37039` had Python running and other core jobs queued; observed head `80b6300e` had three core workflows and parallel closure run `46186705122` queued. Poll current runs before claiming green.
+
 ## Latest checkpoint — ForceSinglePageFiles correction and IAT follow-up (2026-11-28)
 
 - Current work branch head when written: `d36dc6aba57d9785cc1a946bdb935c13a2afbf11`; PR #6 remains Draft/open/unmerged, targeting `feature/recovery-retention-policy`.
