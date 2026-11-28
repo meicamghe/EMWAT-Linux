@@ -1,3 +1,13 @@
+## 2026-11-28 — ForceSinglePageFiles symbol/body correction
+
+- Follow-up analysis run `46182085889` completed all three jobs successfully. It resolves `0x0044B508` as `xmlrtl230.bpl!TXMLNode.RegisterChildNode` and `0x00401448` as `rtl230.bpl!TInterfacedObject.AfterConstruction`.
+- Therefore the TD32-labelled `TXMLOutputType.Get_ForceSinglePageFiles` at `0x004EA760` is not a verified Boolean getter: its body registers the `constraints` child node and calls AfterConstruction. The prior speculative false-default inference is withdrawn. The attribute spelling and setter body at `0x004EA7A8` remain confirmed, but the actual getter/default is still unresolved.
+- The setter's initial string compare helper at `0x00401250` uses IAT slot `0x0062ED30`, which did not resolve to a file-backed module in the first pass. New workflow `46182337714` adds exact IAT import-descriptor and thunk scans for that slot; inspect its artifact before interpreting the `no` literal.
+- Latest completed component CI on head `c00aef1`: Python Bridge, GTK Desktop and Debian package all passed. New helper/IAT analysis and newer docs CI are running; no green claim for those newer heads until completed.
+- Evidence details: `docs/XMLRTL-HELPER-AND-SCHEMA-ACCESS-CROSSWALK-2026-11-28.md`. PR #6 remains Draft/open/unmerged. No live Almas, Windows, printer or scanner acceptance is implied.
+
+---
+
 ## 2026-11-28 — Latest authoritative continuation snapshot
 
 - Current PR work branch head when this note was written: `0590ab1f9368d41c74fdc2b6dd11562e410ac418`; PR #6 remains Draft/open/unmerged, targeting `feature/recovery-retention-policy`.
