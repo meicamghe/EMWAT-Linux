@@ -164,3 +164,10 @@ Print-worker artifact 15279151269 from run 46183775668 shows that TD32 method la
 - 0x004908AC, labelled TGPImage.Save, → GdipGetImagePalette.
 
 The TCreateTiff.SeparateImages routine dispatches through interface offsets +0x48, +0x5C and +0x58. Absolute pointer scans did not locate static references to most wrapper addresses, so the interface table encoding/registration remains unresolved. Do not infer SaveAdd order or final flush from TD32 labels; correlate the actual slot mapping first.
+
+
+## SignData parsing helper inventory
+
+Run 46184135903, SignData artifact 15278678165, maps the Unicode helpers used in the consumer path: UStrLen (0x00401260), UStrCopy (0x00401388), UStrDelete (0x00401390), UStrCatN (0x00401378), SysUtils.CompareText (0x00403248), and SysUtils.Trim (0x00403268). It also maps UStrFromWStr (0x00401350) and WStrFromUStr (0x00401358).
+
+GetCaptionItemFont converts the AnsiString SignData field to UnicodeString, checks a 0x400 length boundary, and uses UnicodeString copy/delete operations while feeding TWordViwer.SetFieldValue(TXmlWordConfigField, UnicodeString). This supports field-oriented/segmented processing, but does not yet reveal the delimiter or payload grammar. The helper at 0x004012F8 and 0x00401488 remain unresolved.
