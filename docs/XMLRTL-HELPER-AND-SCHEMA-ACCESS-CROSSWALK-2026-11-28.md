@@ -80,3 +80,13 @@ The helper-level trace from workflow [46182085889](https://github.com/meicamghe/
 - The setter at `0x004EA7A8` remains independently body-confirmed to reference `no`, check the `forceSinglePageFiles` attribute, read it when present, and convert/store the result. The helper at `0x00401250` did not resolve to a file-backed module in this artifact, so the initial `no` comparison semantics remain open.
 
 **Superseding conclusion:** the ForceSinglePageFiles attribute name and setter path are confirmed; the getter/default remains unresolved. The previous statement that the getter's `push 0` suggested a false default is withdrawn. Resolve the actual getter through VMT/property metadata and its true callsites, and identify the `0x00401250` import target before implementing serialization. The separate `constraints` child-node constructor path must not be mistaken for that getter.
+
+
+## IAT follow-up instrumentation correction (2026-11-28)
+
+Review of run [46182337714](https://github.com/meicamghe/EMWAT-Linux/actions/runs/46182337714), artifact `15277939670`, found two analysis-output defects rather than a resolved import identity:
+
+- `scan_pe_import_thunks.py` compared against escaped textual byte sequences (`b"\\\\xff\\\\x25"` / `b"\\\\xff\\\\x15"`) instead of the actual x86 opcodes `FF 25` / `FF 15`. The earlier "No FF 25/FF 15" result is therefore invalid and is withdrawn.
+- `trace_import_and_callers.py` wrote its detailed Markdown report to `bpl-analysis/EmwatMethods-import-and-caller-trace.md`, while the workflow redirected only its one-line "Wrote ..." stdout message into the artifact. The prior artifact did not contain the actual import lookup report.
+
+Both tools and the workflow capture were corrected on the work branch. The next closure run will re-scan the IAT slot `0x0062ED30` with real opcode bytes and include the full import descriptor/caller report in the artifact. Until that rerun is inspected, the target of `0x00401250` remains unresolved; the `no` comparison semantics and ForceSinglePageFiles getter/default remain open. No runtime behavior was changed.
