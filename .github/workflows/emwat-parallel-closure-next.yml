@@ -124,7 +124,7 @@ jobs:
           out=closure-next/wordconfig-fields
           mkdir -p "$out"
           python tools/trace_td32_multi_procedures.py analysis-input/EmwatMethods.bpl1 "$out" 0x004BCA88 0x004BC30C 0x004BC9DA 0x004BFC18 0x004C0550 0x00478568 0x004786A4 0x004787F0 0x0047893C 0x00478A84 0x00478BC8 0x0061A6F0 0x0061A83C 0x0061A988 0x004BFDB0 0x004C19C0 0x00455314 0x00455108 0x004551FC 0x004735C4 0x004735D0 0x004735DC 0x00473608 0x00473644 0x00473700 0x004737E4 0x00473828 0x0047387C 0x004738CC
-          python tools/scan_td32_indirect_vtable_calls.py analysis-input/EmwatMethods.bpl1 "$out/wordconfig-field-interface-slots.md" 0xB0 0xB4 0xB8 0xBC 0xC0 0xC4 0xC8 0xCC 0xD0
+          python tools/scan_td32_indirect_vtable_calls.py analysis-input/EmwatMethods.bpl1 "$out/wordconfig-field-interface-slots.md" 0xB0 0xB4 0xB8 0xBC 0xC0 0xC4 0xC8 0xCC 0xD0 --modules=ScanRequestXML,WordResponseXML,WordConfigRequestXML,Wordviewer
           for target in 00478568 004786A4 004787F0 0047893C 00478A84 00478BC8 0061A6F0 0061A83C 0061A988; do
             python tools/scan_pe_pointer_refs_extended.py analysis-input/EmwatMethods.bpl1 "0x$target" "$out/xml-field-getter-refs-$target.md" || true
           done
@@ -202,7 +202,7 @@ jobs:
             python tools/scan_pe_pointer_refs_extended.py analysis-input/EmwatMethods.bpl1 "0x$target" "$out/gdiplus-interface-table-owner-$target.md" || true
           done
           python tools/scan_pe_pointer_refs_extended.py analysis-input/EmwatMethods.bpl1 0x0064AF94 "$out/gdiplus-interface-table-pointer-refs.md" || true
-          python tools/scan_td32_indirect_vtable_calls.py analysis-input/EmwatMethods.bpl1 "$out/indirect-vtable-call-sites.md" 0x48 0x4C 0x50 0x54 0x58 0x5C 0x60 0x64 0x68 0x6C 0x70 0x74
+          python tools/scan_td32_indirect_vtable_calls.py analysis-input/EmwatMethods.bpl1 "$out/indirect-vtable-call-sites.md" 0x48 0x4C 0x50 0x54 0x58 0x5C 0x60 0x64 0x68 0x6C 0x70 0x74 --modules=EmwatDocPrintHandlerUnit,CreateTiff
           python tools/trace_td32_multi_callers.py analysis-input/EmwatMethods.bpl1 "$out/callers-batch.md" 0x004A5F68 0x004A609C 0x004A90D4 0x004A9464 0x004A9884 0x004A9A08 0x004A9CB8 0x004AA148 0x004AA310 0x004AA33C 0x004AA340 0x004A0E88 0x004A121B 0x004A1370 0x004A1784 0x004A02B8 0x004A02C1 0x004A02D7 0x00481C5C 0x00481C64 0x00481C6C 0x00481C74 0x00481C7C 0x00481D14 0x004908AC 0x004908E4 0x00490950 0x004909B4 0x00490A18 0x00490A84 0x00490C10 0x004A0148
           python - <<'PY' > "$out/gdiplus-imports.md"
           import pefile
