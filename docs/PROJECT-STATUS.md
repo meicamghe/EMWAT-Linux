@@ -3765,3 +3765,15 @@ Therefore do not map interface slots from TD32 method names alone. The literal p
 ## 2026-11-29 — seven-lane analysis expansion
 
 The parallel closure workflow now defines seven independent read-only lanes: XMLRTL contracts, SignData caption/image processing, WordConfig field mapping, print worker, SignData producer/request handoff, image-file staging/lifecycle, and GDI+ interface/TIFF dispatch. Workflow expansion commit: ec331aea0faf002f36aec9361c6273812271d00d. This is analysis infrastructure only; no runtime semantics were changed. The previous scanner SyntaxError has been corrected in the current source, but the expanded workflow must complete and its artifacts be reviewed before the scanner repair or any new reverse-engineering hypothesis is considered validated. PR #6 remains Draft/open/unmerged; live Almas, Windows, printer, scanner, and byte-parity acceptance remain outstanding.
+
+
+## 2026-11-29 — seven-lane CI repair and validation
+
+The five-part CI follow-up was carried through: workflow structure inspected, path filters completed, a corrective run triggered, historical runs compared, and available artifacts inventoried.
+
+- Runs #70 and #71: original four lanes all passed; four artifacts per run are present and not expired.
+- Runs #72–#76: failed before job creation; no jobs or artifacts were returned. Source inspection identified the cause: sign-data-producer was at root indentation instead of inside jobs:.
+- The job indentation is repaired. Trigger paths now include the previously omitted tools/list_td32_symbols.py and bpl-analysis/EmwatMethods-import-and-caller-trace.md.
+- Repair commit: f6d8b2aa195a6e25443ff414974ee2c369f071c4.
+- Run #77 (46189425303) has been created automatically by the corrective push. GitHub recognizes all seven independent jobs. At the latest check, all seven were still running; artifacts are not yet available. This is validation-in-progress, not a green CI result.
+- The separate workflow_dispatch event was not called because the push event already started the same workflow after the repair. PR #6 remains Draft/open/unmerged; no runtime behavior changed.
