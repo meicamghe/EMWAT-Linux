@@ -379,7 +379,7 @@ The remaining binary-versus-path ambiguity is now resolved for the `EmbedTextToI
 - `GetCaptionItemFont` passes the per-segment decoded UnicodeString to `TWordViwer.EmbedTextToImage`.
 - `EmbedTextToImage` converts that UnicodeString through a WideString/AnsiString path, obtains a PChar using `rtl230.bpl!@System@@LStrToPChar` (thunk `0x004012E0`), and passes the pointer to Gear thunk `0x004AFE88`.
 - The BPL import crosswalk resolves IAT slot `0x00630D34` to `GEAR32PD.DLL!IG_load_file`. Thus the decoded string is consumed as an image filename/path by ImageGear, not passed as raw PNG bytes to the image loader.
-- The following calls resolve to `GEAR32PD.DLL!IG_image_resolution_get` (`0x00630CF4`), `IG_image_resolution_set` (`0x00630CF0`), `IG_image_is_valid` (`0x00630D1C` is separately mapped as `IG_image_delete` in the import table; verify call-role before describing cleanup), and color-promotion import `0x00630CF0`/adjacent slots as shown by the exact import crosswalk. Keep the API names attached to their exact IAT slots; do not infer from nearby thunk order.
+- The subsequent calls in this body resolve exactly: thunk `0x004AFF08` → IAT `0x00630CF4` → `GEAR32PD.DLL!IG_image_resolution_get`; thunk `0x004AFF10` → IAT `0x00630CF0` → `IG_image_resolution_set`; thunk `0x004AFEB8` → IAT `0x00630D1C` → `IG_image_delete`. This body does not call `IG_IP_color_promote` or `IG_image_is_valid`; earlier labels for those calls were one-slot-shifted and are superseded by this import crosswalk.
 
 This makes the generic native SignData flow:
 
