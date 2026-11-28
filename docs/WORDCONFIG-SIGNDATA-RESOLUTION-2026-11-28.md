@@ -363,3 +363,8 @@ This closes the parser control flow, but not byte-for-byte image equivalence. No
 ## FillImageField direct caller established (2026-11-28)
 
 The WordConfig artifact 15279881376 confirms FillImageField at 0x004BC30C has two direct callsites, both inside FillTextField: 0x004BC9CB and 0x004BCA10. FillTextField therefore dispatches to image-field handling under two branches. This does not connect the separate "No sign data...FillImageField..." diagnostic to GetCaptionItemFont's empty SignData branch; that attribution remains open. The next run decodes the FillImageField field-name/type literals and traces FillTextField callers.
+
+
+## TCaptionItem vtable attribution correction (2026-11-28)
+
+Correction to the immediately preceding IXMLFieldType attribution: TD32 names GetCaptionItemFont (0x004C19C0) with a TCaptionItem parameter, and the +0xB4/+0xB8 indirect calls in that procedure dereference the TCaptionItem parameter's vtable. They are not proven IXMLFieldType getters. The dynamic delimiter is therefore supplied by a TCaptionItem vtable property at +0xB8; +0xB4 supplies per-segment metadata/encoding. Exact property names remain unresolved. GetXmlFieldInfo at 0x004BCA88 separately returns IXMLFieldType for the document field-map path and must not be conflated with the TCaptionItem parser interface. A new symbol search targets TCaptionItem/GetCaptionItemFont.
