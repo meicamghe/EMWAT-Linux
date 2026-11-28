@@ -442,3 +442,11 @@ No Linux release package was built. No additional workflow was dispatched. PR #2
 - SignData field TWordViwer+0xF4 is stored as AnsiString via @LStrAsg, selected by @LStrEqual on the exact signData key, then converted into a UnicodeString local buffer via @UStrFromLStr.
 - This establishes the storage-to-consumer encoding boundary; it does not decode the SignData grammar or prove rendered-image parity.
 - Do not implement a payload parser until separators, field order, escaping, and the WordConfig field mapping are traced and validated against a paired fixture.
+
+
+## 2026-11-28 — GDI+ body/API evidence supersedes TD32 wrapper labels
+
+- Print-worker artifact 15279151269: 0x004908E4 calls GdipSaveImageToStream; 0x00490950 and 0x004909B4 call GdipSaveAdd; 0x00490A18 calls GdipSaveImageToStream; 0x00490A84 calls GdipGetImageGraphicsContext; 0x00490AFE calls GdipSaveAddImage; 0x004908AC calls GdipGetImagePalette.
+- Several of these bodies have TD32 names Save/SaveAdd/SelectActiveFrame that do not match the GDI+ API they call. Treat method labels as stale until verified by the body.
+- SeparateImages dispatches via interface offsets +0x48/+0x5C/+0x58. Static pointer scans do not map most wrapper addresses into a vtable, so the interface-table encoding remains unresolved.
+- Next: trace 0x00490AE8/0x00490B28/0x00490B64 and reconstruct the interface slots. Do not implement SaveAdd/finalization order yet.
