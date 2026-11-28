@@ -131,3 +131,10 @@ This closes the field's role as the signData caption value, not its payload gram
 Run 46183519646, SignData artifact 15278552535, resolves helper 0x004012D8 to rtl230.bpl @System@@LStrEqual. The GetCaptionItemFont branch compares the caption key to signData using AnsiString equality. This confirms the key comparison is case-sensitive RTL string equality (not a Unicode comparison or fuzzy match).
 
 The same trace labels 0x004BFDB0 as TWordViwer.SetFieldValue(TXmlWordConfigField, UnicodeString), a typed WordConfig field setter/converter, and 0x004C17CC as TCreateTiff.PrintWordDoc(UnicodeString). Neither should be treated as a SignData decoder. The helper at 0x00401348 goes through IAT slot 0x0062ECB4; its exact import symbol is pending the new package-table scan. SignData payload grammar remains unresolved.
+
+
+## TIFF pipeline: WordViewer caller link confirmed
+
+Run 46183688777, print-worker artifact 15279170983, finds TWordViwer.LoadDocument calls TCreateTiff.SeparateImages (0x004A0148) at 0x004B7A9C and 0x004B7ABD on two branches. SeparateImages creates/uses GDI+ image objects, iterates image frames and performs interface dispatch through vtable offsets +0x48, +0x5C and +0x58.
+
+The SaveAdd wrappers at 0x00490A18 and 0x00490A84 have no direct CALL xrefs; the current evidence is compatible with interface dispatch from SeparateImages, but the vtable slot-to-wrapper mapping is still unresolved. The print-worker lane now collects raw pointer references to those wrapper addresses so the interface table can be reconstructed. Do not hardcode a SaveAdd order yet.
