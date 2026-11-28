@@ -199,3 +199,8 @@ Do not yet claim the base64 branch is decoded by 0x004735D0: that body only call
 GetDocFieldIndex at 0x004C0550 builds/updates an f-array of document fields. Its strings identify the regex ^sign.*end[0-2]?[0-9]?$ for a signature-related field-name family, the SignsArea field, single versus multi-value XML extraction, and twin-field metadata (field index, XML index, twin status/name). It skips business-specific, repeated, or exceptional fields and aborts if a required twin field is missing. It also has a protected-GAM invalid-password abort path.
 
 GetXmlFieldInfo at 0x004BFC18 looks up a UnicodeString field key in the field map and returns field index/metadata. This connects the SignData parser's dynamic delimiter and per-field encoding to the document field map. Actual field names, indices, twin relationships and encoding values still require a real GAM/XML fixture.
+
+
+## Base64 direction remains unresolved
+
+Correction: SetFieldValue calls 0x004735D0 (TD32 CalcEncodedSize), which calls 0x004738CC (TD32 Base64.Finalization); that body calls 0x00473608 and 0x00473700 (TD32 Base64Encode labels). This is not the direct Base64Decode wrapper path. Treat the branch as a Base64 transform with direction unresolved until the encode helper bodies and parameter flow are fully checked. The direct Base64Decode wrappers at 0x004735C4/0x00473828/0x0047387C are not direct call targets from SetFieldValue.
