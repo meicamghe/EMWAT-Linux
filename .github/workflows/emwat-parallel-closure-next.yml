@@ -80,10 +80,10 @@ jobs:
           set -euo pipefail
           out=closure-next/sign-data
           mkdir -p "$out"
-          for target in 004012D8 00401348 004BFDB0 004C17CC 004C19C0 004C1A18 004C2B20 004C2D28 004C436C 004AFE88 004AFEB8 004AFF08 004AFF10 004B7AEB 004B7B2F; do
+          for target in 004012D8 00401348 004BFDB0 004C17CC 004C19C0 004C1A18 004C25C4 004C260C 004C26E0 004C2730 004C27BC 004C281C 004C2844 004C287C 004C2B20 004C2D28 004C436C 004AFE88 004AFEB8 004AFF08 004AFF10 004B7AEB 004B7B2F; do
             python tools/trace_td32_procedure_skipdata.py analysis-input/EmwatMethods.bpl1 "0x$target" "$out/procedure-$target.md" || true
           done
-          python tools/trace_td32_multi_callers.py analysis-input/EmwatMethods.bpl1 "$out/callers-batch.md" 0x004012D8 0x00401348 0x004BFDB0 0x004C17CC 0x004C19C0 0x004C1A18 0x004C2B20 0x004C2D28 0x004C436C 0x004AFE88 0x004AFEB8 0x004AFF08 0x004AFF10 0x004B7AEB 0x004B7B2F
+          python tools/trace_td32_multi_callers.py analysis-input/EmwatMethods.bpl1 "$out/callers-batch.md" 0x004012D8 0x00401348 0x004BFDB0 0x004C17CC 0x004C19C0 0x004C1A18 0x004C25C4 0x004C260C 0x004C26E0 0x004C2730 0x004C27BC 0x004C281C 0x004C2844 0x004C287C 0x004C2B20 0x004C2D28 0x004C436C 0x004AFE88 0x004AFEB8 0x004AFF08 0x004AFF10 0x004B7AEB 0x004B7B2F
           python tools/list_td32_symbols.py analysis-input/EmwatMethods.bpl1 GetDocFieldIndex SetFieldValue TXmlWordConfigField > "$out/wordconfig-field-symbols.md"
           python tools/decode_pe_strings.py analysis-input/EmwatMethods.bpl1 0x004BFEE8 0x004BFF0C 0x004C1924 0x004C193C 0x004C1970 0x004C1998 0x004C2D68 0x004C2D84 0x004C2DA4 0x004C2DC8 0x004C2718 0x004C25C4 0x004C260C 0x004C26B8 0x004C26BC 0x004C26C4 0x004C26E0 0x004C2730 0x004C27BC 0x004C281C 0x004C2844 0x004C287C > "$out/caption-xml-strings.md"
           python tools/scan_pe_pointer_refs.py analysis-input/EmwatMethods.bpl1 0x004C436C "$out/embed-text-to-image-pointer-refs.md" || true
