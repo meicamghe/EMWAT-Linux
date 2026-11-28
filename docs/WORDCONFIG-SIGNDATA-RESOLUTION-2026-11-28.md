@@ -394,12 +394,12 @@ The WordResponseXML symbol table and procedure bodies identify these getter pair
 
 | Property | Getter body | Interface adjustor thunk |
 |---|---:|---:|
-| Mimetype | 0x00478568 | 0x00474EEC |
-| Encryption | 0x004786A4 | 0x00474EF4 |
-| Separator | 0x004787F0 | 0x00474EFC |
-| Concator | 0x0047893C | 0x00474F04 |
-| ParamId | 0x00478A84 | 0x00474F0C |
-| IsNew | 0x00478BC8 | 0x00474F14 |
+| Mimetype | 0x00478568 | 0x00474EF0 |
+| Encryption | 0x004786A4 | 0x00474EF5 |
+| Separator | 0x004787F0 | 0x00474EFD |
+| Concator | 0x0047893C | 0x00474F05 |
+| ParamId | 0x00478A84 | 0x00474F0D |
+| IsNew | 0x00478BC8 | 0x00474F15 |
 
 Each thunk adjusts EAX by -0x50 before jumping to its getter body. This is a concrete interface-adjustor pattern. Semantically, Get_Encryption is the likely source for the per-field urlencoded/base64 selector, and Get_Concator is the likely SignData delimiter getter. The parser's +0xB4/+0xB8 slots are consistent with Encryption/Concator respectively, but the actual interface table entries are still being scanned; do not call the slot mapping final until those entries are matched.
 
