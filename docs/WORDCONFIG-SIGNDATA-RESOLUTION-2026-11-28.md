@@ -319,3 +319,14 @@ The PE data window independently confirms the decoder interpretation:
 This independent data-table evidence closes the direction question: the generic WordConfig `base64` branch decodes, not encodes. Earlier notes classifying its direction as unresolved are superseded by this code-and-table cross-check.
 
 The remaining work is to resolve the four RTL buffer helpers used around this decoder (`0x00401270`, `0x00401288`, `0x004012E0`, `0x004012F0`) and then prove whether the external `signData` parameter is passed through this exact field-conversion path. The decoded output's AnsiString-to-UnicodeString conversion still prevents any claim of byte-identical PNG preservation without a paired Windows fixture.
+
+
+## IXMLFieldType interface behind the dynamic SignData metadata (2026-11-28)
+
+A symbol cross-check distinguishes two similarly named routines:
+- 0x004BCA88 is the large TWordViwer.GetXmlFieldInfo routine returning IXMLFieldType (12,688 bytes).
+- 0x004BFC18 is a separate small dictionary lookup returning TXmlWordConfigField (285 bytes).
+
+The GetCaptionItemFont parser receives/uses an IXMLFieldType interface object and invokes interface slots +0xB8 and +0xB4. The +0xB8 result is converted from AnsiString to UnicodeString and passed as the search token to System.Pos (0x00401398); this is the dynamic delimiter. The +0xB4 call returns the per-field metadata/output information and encoding value used by SetFieldValue. Exact IXMLFieldType property names behind these two slots are still unresolved; do not rename them to separator/concater/concator until the getter mapping is proven.
+
+The empty-SignData diagnostic mentions FillImageField. Its TD32 method address is 0x004BC30C; 0x004BCA88 is GetXmlFieldInfo, not FillImageField. A new trace includes both routines and scans IXMLFieldType interface calls to map the getters and empty-data clearing path.
