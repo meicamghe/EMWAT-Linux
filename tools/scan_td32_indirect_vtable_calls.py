@@ -10,10 +10,18 @@ from analyze_emwat_td32 import find_td32, parse_td32
 
 def main():
     if len(sys.argv) < 4:
-        raise SystemExit("usage: scan_td32_indirect_vtable_calls.py <pe-file> <output.md> <slot-offset> [slot-offset ...]")
+        raise SystemExit("usage: scan_td32_indirect_vtable_calls.py <pe-file> <output.md> <slot-offset> [slot-offset ...] [--modules=name1,name2]")
     src = pathlib.Path(sys.argv[1])
     out = pathlib.Path(sys.argv[2])
-    slots = {int(value, 0) for value in sys.argv[3:]}
+    slots = set()
+    module_filter = None
+    for value in sys.argv[3:]:
+        if value.startswith("--modules="):
+            module_filter = set(value.split("=", 1)[1].split(","))
+        else:
+            slots.add(int(value, 0))
+    if not slots:
+        raise SystemExit("at least one slot offset is required")
     blob = src.read_bytes()
     pe = pefile.PE(data=blob, fast_load=False)
     hit = find_td32(blob)
@@ -42,6 +50,8 @@ def main():
         va = pe.OPTIONAL_HEADER.ImageBase + section.VirtualAddress + proc["offset"]
         instructions = list(md.disasm(blob[raw:raw + proc["size"]], va))
         module_name = names[module[0]] if module and 0 <= module[0] < len(names) else str(proc["module"])
+        if module_filter is not None and module_name not in module_filter:
+            continue
         for index, ins in enumerate(instructions):
             if ins.mnemonic != "call" or not ins.operands:
                 continue
@@ -65,6 +75,7 @@ def main():
         f"- Input: {src}",
         f"- Slot displacements: {', '.join(f'0x{x:X}' for x in sorted(slots))}",
         "- Scans TD32 procedure bodies once; identifies CALL memory operands by displacement.",
+        f"- Module filter: {\", \".join(sorted(module_filter)) if module_filter is not None else \"all modules\"}",
         "- A slot displacement alone does not identify the interface type or target method; correlate with the relevant vtable table.", ""
     ]
     for slot in sorted(slots):
