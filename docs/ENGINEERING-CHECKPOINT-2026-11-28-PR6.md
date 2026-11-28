@@ -192,3 +192,10 @@ SetFieldValue decodes each segment according to that descriptor's encoding (urle
 The body at 0x00455314 (TD32-labelled UrlEncode) actually decodes URL escapes: it converts %HH sequences to bytes and '+' to space. This is the decoder used by SetFieldValue for the urlencoded encoding value.
 
 Do not yet claim the base64 branch is decoded by 0x004735D0: that body only calls 0x004738CC (Base64.Finalization label), and 0x00455108 is labelled StringToWideString. Base64Decode procedures exist at 0x00473644, 0x00473828 and 0x0047387C, but they are not yet connected to the SetFieldValue callsite. Their callers and helper 0x00402908 are being traced.
+
+
+## WordConfig f-array mapping recovered
+
+GetDocFieldIndex at 0x004C0550 builds/updates an f-array of document fields. Its strings identify the regex ^sign.*end[0-2]?[0-9]?$ for a signature-related field-name family, the SignsArea field, single versus multi-value XML extraction, and twin-field metadata (field index, XML index, twin status/name). It skips business-specific, repeated, or exceptional fields and aborts if a required twin field is missing. It also has a protected-GAM invalid-password abort path.
+
+GetXmlFieldInfo at 0x004BFC18 looks up a UnicodeString field key in the field map and returns field index/metadata. This connects the SignData parser's dynamic delimiter and per-field encoding to the document field map. Actual field names, indices, twin relationships and encoding values still require a real GAM/XML fixture.
