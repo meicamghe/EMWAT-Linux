@@ -520,3 +520,10 @@ No Linux release package was built. No additional workflow was dispatched. PR #2
 - GetCaptionItemFont calls IXMLFieldType slots +0xB8 and +0xB4. +0xB8 yields the dynamic delimiter passed to System.Pos (0x00401398); +0xB4 yields per-field metadata/encoding for SetFieldValue.
 - Exact getter/property names remain unresolved; do not collapse separator/concater/concator.
 - FillImageField is 0x004BC30C; the empty-SignData log is not evidence that 0x004BCA88 itself is FillImageField.
+
+
+## 2026-11-28 — FillImageField attribution correction
+
+- GetCaptionItemFont's empty SignData branch calls GetXmlFieldInfo at 0x004BCA88 and returns; no direct FillImageField call appears in that body.
+- The "No sign data...FillImageField..." message belongs to an adjacent image-processing routine.
+- FillImageField is 0x004BC30C; its direct caller scan is now included. Keep the clearing-path relationship unproven until the caller trace confirms it.
