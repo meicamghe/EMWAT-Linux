@@ -460,3 +460,12 @@ No Linux release package was built. No additional workflow was dispatched. PR #2
 - 0x00401350 = @UStrFromWStr; 0x00401358 = @WStrFromUStr.
 - GetCaptionItemFont converts SignData AnsiString to UnicodeString, checks a 0x400 length boundary, and uses UnicodeString copy/delete while calling the typed WordConfig field setter. This is consistent with segmented field processing, but delimiters, grammar and field order remain unknown.
 - 0x004012F8 and 0x00401488 remain unresolved. New traces include adjacent debug strings and owner procedures.
+
+
+## 2026-11-28 — WordConfig per-field encoding dispatch
+
+- TWordViwer.SetFieldValue at 0x004BFDB0 checks exact encoding strings urlencoded and base64.
+- urlencoded branch: helper 0x00455314, then string conversion/Trim.
+- base64 branch: UnicodeString→WideString conversion, helpers 0x00455108 and 0x004735D0, then conversion back to UnicodeString.
+- Other values use plain Trim. These are per-field encoding rules; do not assume all SignData segments use the same encoding.
+- Next: resolve the three decoder/helper bodies and recover the GetXmlFieldInfo/GetDocFieldIndex field-name/index mapping before implementing any SignData parser.
