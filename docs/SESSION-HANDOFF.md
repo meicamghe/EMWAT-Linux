@@ -497,8 +497,8 @@ No Linux release package was built. No additional workflow was dispatched. PR #2
 - Exact field names/order/indexes/twin relationships still need the real XML/GAM fixture. No runtime code changed.
 
 
-## 2026-11-28 — Base64 direction correction
+## 2026-11-28 — Base64 field decoder confirmed
 
-- SetFieldValue calls 0x004735D0 → 0x004738CC; the latter calls 0x00473608 and 0x00473700, labelled Base64Encode.
-- The direct Base64Decode wrappers at 0x004735C4/0x00473828/0x0047387C are not called directly by SetFieldValue.
-- Do not describe the field branch as decoding yet; classify it as a Base64 transform with direction unresolved until the size/encode helper bodies and argument flow are confirmed.
+- Existing body-level trace and Wine 11 direct decoder probe establish SetFieldValue 0x004BFDB0 → 0x004735D0 → 0x004738CC → 0x00473608 (decoded-size calculation) → 0x00473700 (actual Base64 decoder).
+- The 0x00473608 and 0x00473700 bodies decode despite misleading TD32 Base64Encode labels. The result is converted from AnsiString to UnicodeString through @UStrFromLStr.
+- This closes generic WordConfig Base64 conversion. It does not yet prove that outer request signData traverses this field path or that arbitrary PNG bytes survive the AnsiString-to-UnicodeString conversion unchanged. Keep SignData opaque pending field-map association and paired Windows fixture/output.
