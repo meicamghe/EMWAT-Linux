@@ -139,3 +139,27 @@ The completed print-worker artifact 15279151269 from run 46183775668 exposes a c
 This confirms that the TD32 symbol labels around these methods are unreliable or stale, much like the XMLRTL method-label mismatch. The API-level call mapping is stronger than the labels, but it does not yet map the TCreateTiff interface slots to wrapper addresses.
 
 TCreateTiff.SeparateImages at 0x004A0148 calls through interface offsets +0x48, +0x5C, and +0x58. The raw absolute-pointer scan found no static pointer references to most of the Save/SaveAdd-labelled wrappers (only a debug-section reference to 0x004908AC), so the interface table may use another encoding or dispatch structure. A new run traces the surrounding method bodies and interface references; do not claim final SaveAdd/final-flush order until the slot map is proven.
+
+
+## Corrected GDI+ thunk map and wrapper-body semantics (2026-11-28)
+
+Evidence: print-worker artifact `emwat-closure-next-print-worker` from run [46184004625](https://github.com/meicamghe/EMWAT-Linux/actions/runs/46184004625), artifact ID `15279221533`. The artifact includes the actual thunk bodies at `0x00481C64–0x00481C84`; this corrects the earlier one-slot-shifted API mapping in the section above.
+
+| Thunk VA | IAT slot | Actual GDI+ API |
+|---|---|---|
+| `0x00481C64` | `0x006307D8` | `GdipSaveImageToFile` |
+| `0x00481C6C` | `0x006307D4` | `GdipSaveImageToStream` |
+| `0x00481C74` | `0x006307D0` | `GdipSaveAdd` |
+| `0x00481C7C` | `0x006307CC` | `GdipSaveAddImage` |
+| `0x00481C84` | `0x006307C8` | `GdipGetImageGraphicsContext` |
+
+The wrapper-body crosswalk is therefore:
+
+- `TGPImage.Save` body `0x004908E4` calls `0x00481C64` → `GdipSaveImageToFile`.
+- `TGPImage.Save` body `0x00490950` and overload body `0x004909B4` call `0x00481C6C` → `GdipSaveImageToStream`.
+- TD32-labelled `TGPImage.SaveAdd` body `0x00490A18` calls `0x00481C64` → `GdipSaveImageToFile`; its symbol label does not describe the API it invokes.
+- TD32-labelled `TGPImage.SaveAdd` body `0x00490A84` calls `0x00481C7C` → `GdipSaveAddImage`.
+- `TGPImage.SelectActiveFrame` body `0x00490AE8` calls `0x00481C74` → `GdipSaveAdd`; the TD32 method label is also misleading for this body.
+- `0x004908AC` calls `0x00481D14`; this follow-up artifact does not resolve that thunk, so the previous tentative `GdipGetImagePalette` label is not retained as confirmed evidence.
+
+This correction supersedes the earlier API mapping in “GDI+ wrapper bodies override stale TD32 labels” above. The interface calls inside `TCreateTiff.SeparateImages` at offsets `+0x48`, `+0x5C`, and `+0x58` are still not mapped to these wrapper bodies. Consequently, the actual per-page Save/SaveAdd/SaveAddImage order, encoder parameter values, and finalization sequence remain open. Do not implement the TIFF lifecycle yet.
