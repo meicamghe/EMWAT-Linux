@@ -279,3 +279,10 @@ This is body-confirmed Base64 decoding in the native WordConfig field-conversion
 ## URL decode helper cross-check
 
 The helper at `0x004551FC`, despite its TD32 name `UrlDecode`, parses hexadecimal digits into a numeric byte value; `0x00455314` calls it while processing `%xx` sequences. Together with the explicit plus-to-space branch, this independently confirms that the `urlencoded` conversion path is URL decoding, not encoding.
+
+
+## Base64 branch direction — corrected pending body-level confirmation (2026-11-28)
+
+The SetFieldValue base64 branch calls 0x004735D0. Its TD32 label is CalcEncodedSize, and its body calls 0x004738CC (TD32 label Base64.Finalization). The 0x004738CC body in turn calls 0x00473608 and 0x00473700, whose TD32 labels are Base64Encode. Therefore it is not yet justified to call this branch a Base64 decoder. It may be an encode/transform path; the exact direction depends on the bodies of 0x00473608 and 0x00473700 and the parameter flow through 0x004738CC.
+
+The separate Base64Decode wrappers at 0x004735C4/0x00473828/0x0047387C are not the direct targets called by SetFieldValue. A new run traces the size/encode helpers to determine whether the branch encodes, decodes, or performs a more complex transform. Keep the branch classified as "base64 transform, direction unresolved" until that is proven.
