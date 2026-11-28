@@ -174,7 +174,7 @@ jobs:
             python tools/scan_pe_pointer_refs_extended.py analysis-input/EmwatMethods.bpl1 "0x$target" "$out/gdiplus-interface-table-owner-$target.md" || true
           done
           python tools/scan_pe_pointer_refs_extended.py analysis-input/EmwatMethods.bpl1 0x0064AF94 "$out/gdiplus-interface-table-pointer-refs.md" || true
-          python tools/trace_td32_multi_callers.py analysis-input/EmwatMethods.bpl1 "$out/callers-batch.md" 0x004A5F68 0x004A609C 0x004A90D4 0x004A9464 0x004A9884 0x004A9A08 0x004A9CB8 0x004AA148 0x004AA310 0x004AA33C 0x004AA340 0x004A0E88 0x004A121B 0x004A1370 0x004A1784 0x004A02B8 0x004A02C1 0x004A02D7 0x00481C5C 0x00481C64 0x00481C6C 0x00481C74 0x00481C7C 0x00481D14 0x004908AC 0x004908E4 0x00490950 0x004909B4 0x00490A18 0x00490A84 0x004A0148
+          python tools/trace_td32_multi_callers.py analysis-input/EmwatMethods.bpl1 "$out/callers-batch.md" 0x004A5F68 0x004A609C 0x004A90D4 0x004A9464 0x004A9884 0x004A9A08 0x004A9CB8 0x004AA148 0x004AA310 0x004AA33C 0x004AA340 0x004A0E88 0x004A121B 0x004A1370 0x004A1784 0x004A02B8 0x004A02C1 0x004A02D7 0x00481C5C 0x00481C64 0x00481C6C 0x00481C74 0x00481C7C 0x00481D14 0x004908AC 0x004908E4 0x00490950 0x004909B4 0x00490A18 0x00490A84 0x00490C10 0x004A0148
           python - <<'PY' > "$out/gdiplus-imports.md"
           import pefile
           pe = pefile.PE("analysis-input/EmwatMethods.bpl1", fast_load=False)
