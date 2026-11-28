@@ -3663,3 +3663,27 @@ Base64/GDI+ load closure (run 46121270958): Base64Decode is a shared AnsiString-
 - SignData is substituted into the caption item whose key is `signData` and reaches EmbedTextToImage; exact payload decoding/rendering remains open.
 - TWordViwer has no published properties; OpenAsFree is private and has no direct writer found in this BPL. Host-side initialization remains the close-path blocker.
 - Full crosswalk: `docs/PRINT-WORKER-TIFF-SIGNDATA-CROSSWALK-2026-11-28.md`.
+
+
+## 2026-11-28 parallel reverse-engineering update
+
+### SignData / WordConfig
+
+- GetCaptionItemFont (0x004C19C0) parses SignData as a sequence of field values. It obtains a dynamic delimiter through IXMLFieldType slot +0xB8, searches with System.Pos (0x00401398), copies each segment with UStrCopy, removes it with UStrDelete, and passes each segment to SetFieldValue.
+- IXMLFieldType slot +0xB4 supplies per-field metadata/encoding. Exact XML property names behind +0xB4/+0xB8 remain unresolved; do not collapse separator, concater and concator spellings.
+- SetFieldValue (0x004BFDB0) has per-field urlencoded and base64 paths. The URL path decodes %HH and maps '+' to space, despite the TD32 UrlEncode label. The Base64 path is confirmed by body-level analysis and a Wine 11 direct probe: 0x004735D0 → 0x004738CC → 0x00473608 (decoded-size calculation) → 0x00473700 (decoder), despite misleading TD32 Base64Encode labels.
+- GetDocFieldIndex (0x004C0550) builds/updates the GAM f-array, handles single/multi XML values and twin fields, recognizes the signature-field regex ^sign.*end[0-2]?[0-9]?$ and SignsArea, and has business/repeat/exception skips plus missing-twin/protected-GAM abort paths.
+- GetXmlFieldInfo at 0x004BCA88 returns IXMLFieldType; 0x004BFC18 is a separate small dictionary lookup returning TXmlWordConfigField.
+- The empty SignData branch in GetCaptionItemFont calls GetXmlFieldInfo and returns; it does not directly call FillImageField. The "No sign data...FillImageField..." diagnostic is in an adjacent image-processing routine. FillImageField is 0x004BC30C and its caller path is being traced.
+- No SignData parser/runtime implementation was added: exact field order, actual delimiter/property, twin mapping, and binary-safe handling through AnsiString→UnicodeString still require a paired non-empty Windows GAM/XML fixture.
+
+### TIFF / GDI+ / print worker
+
+- THidePrintingThread.Execute waits for the exact sentinel JobFinishes.GAM; queue disappearance and TIFF existence are not substitutes.
+- The class method RVA table candidate at 0x0064AF40 and interface adjustor-thunk groups at 0x004846C0 (-0x14), 0x00484B70 (-0x18), and 0x00485B08 (-0x18) are now identified.
+- The class table's method bodies include Clone (0x00490C10), SetPalette (0x00490B28), SaveAddImage (0x00490AE8), SaveImageToStream (0x004908E4), and GetImagePalette (0x004908AC). The exact active interface table for SeparateImages and final SaveAdd/flush call order are still open.
+- A new batched indirect-call scan is mapping +0x48/+0x58/+0x5C/+0x64/+0x68/+0x70/+0x74 callsites. Do not implement TIFF finalization order until interface ownership and the flush call are proven.
+
+### Current implementation boundary
+
+These are static-analysis and CI-artifact findings. No runtime behavior has been changed for SignData parsing, TIFF SaveAdd ordering, printer emulation, or scanner handling. PR #6 remains Draft/Open and must not be merged without explicit user approval.
