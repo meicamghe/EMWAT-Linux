@@ -82,7 +82,7 @@ jobs:
             python tools/trace_td32_procedure_skipdata.py analysis-input/EmwatMethods.bpl1 "0x$target" "$out/procedure-$target.md" || true
             python tools/trace_td32_callers.py analysis-input/EmwatMethods.bpl1 "0x$target" "$out/callers-$target.md" || true
           done
-          python tools/decode_pe_strings.py analysis-input/EmwatMethods.bpl1 0x004C2D68 0x004C2D84 0x004C2DA4 0x004C2DC8 0x004C2718 > "$out/caption-xml-strings.md"
+          python tools/decode_pe_strings.py analysis-input/EmwatMethods.bpl1 0x004C2D68 0x004C2D84 0x004C2DA4 0x004C2DC8 0x004C2718 0x004C25C4 0x004C260C 0x004C26B8 0x004C26BC 0x004C26C4 0x004C26E0 0x004C2730 0x004C27BC 0x004C281C 0x004C2844 0x004C287C > "$out/caption-xml-strings.md"
           python tools/scan_pe_pointer_refs.py analysis-input/EmwatMethods.bpl1 0x004C436C "$out/embed-text-to-image-pointer-refs.md" || true
           for target in 004012D8 00401348; do
             python tools/trace_pe_target.py analysis-input/EmwatMethods.bpl1 "0x$target" "$out/rtl-string-helper-$target.md" || true
