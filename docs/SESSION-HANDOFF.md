@@ -495,3 +495,10 @@ No Linux release package was built. No additional workflow was dispatched. PR #2
 - Skips fields by business rules, repeat processing, or exceptions; missing twin field and invalid GAM password have abort paths.
 - GetXmlFieldInfo (0x004BFC18) performs UnicodeString-key lookup and returns field index/metadata. The SignData delimiter and encoding are therefore selected through the field map.
 - Exact field names/order/indexes/twin relationships still need the real XML/GAM fixture. No runtime code changed.
+
+
+## 2026-11-28 — Base64 direction correction
+
+- SetFieldValue calls 0x004735D0 → 0x004738CC; the latter calls 0x00473608 and 0x00473700, labelled Base64Encode.
+- The direct Base64Decode wrappers at 0x004735C4/0x00473828/0x0047387C are not called directly by SetFieldValue.
+- Do not describe the field branch as decoding yet; classify it as a Base64 transform with direction unresolved until the size/encode helper bodies and argument flow are confirmed.
