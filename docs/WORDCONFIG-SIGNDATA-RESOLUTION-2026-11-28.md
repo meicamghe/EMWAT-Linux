@@ -229,3 +229,15 @@ This is a confirmed URL-decoding path for WordConfig field values. It does not e
 Artifact 15278688748 shows that helper 0x00455314 is labelled UrlEncode in TD32, but its body performs URL decoding: it scans for percent escapes, converts the two following hexadecimal digits into a byte, and maps '+' to a space. In the urlencoded branch of SetFieldValue, this is the actual decode operation despite the stale/misleading method label.
 
 The base64 branch must not yet be described as decoded by 0x004735D0. The body at 0x004735D0 is only a short call into 0x004738CC (TD32-labelled Base64.Finalization), while 0x00455108 is TD32-labelled StringToWideString and uses a Windows string-conversion path. Separate Base64Decode symbols exist at 0x00473644, 0x00473828 and 0x0047387C, but the current callsite trace has not linked them to SetFieldValue. A new run traces these functions plus 0x004551FC and 0x00402908 to close the actual data path.
+
+
+## WordConfig conversion helpers and multi-value splitting resolved (2026-11-28)
+
+Follow-up evidence: WordConfig artifact `emwat-closure-next-wordconfig-fields` from run [46184807838](https://github.com/meicamghe/EMWAT-Linux/actions/runs/46184807838), artifact ID `15279396896`.
+
+- The helper calls in the multi-value path are now identified by exact RTL imports: `0x00401398` → `@System@Pos`, `0x00401388` → `@System@@UStrCopy`, and `0x00401390` → `@System@@UStrDelete`.
+- `GetDocFieldIndex` uses these operations in a repeated search/copy/delete loop and calls `SetFieldValue` for each extracted piece. This proves that the native multi-value path splits a UnicodeString using a delimiter string. The exact XML attribute supplying that delimiter and the per-field separator semantics remain to be mapped; preserve the raw separator metadata.
+- The encoding helper inventory identifies separate Base64 routines in `WordConfigRequestXML`: Base64Decode symbols at `0x004735C4`, `0x00473644`, `0x00473828`, and `0x0047387C`; Base64Encode symbols at `0x00473608`, `0x00473700`, and `0x004737E4`; plus size helpers at `0x004735D0` and `0x004735DC`.
+- Crucially, the current `SetFieldValue` Base64 branch directly calls `0x004735D0` (TD32-labelled `CalcEncodedSize`), not one of the Base64Decode-labelled entry points. That wrapper delegates to `0x004738CC`, whose body/symbol relationship is still under review. Therefore the presence of Base64Decode routines in the module does not prove that the `SetFieldValue` branch decodes the incoming field, and no Base64 behavior is implemented or claimed yet.
+
+The next analysis run traces the complete Base64 helper family and callers before deciding whether the `base64` branch is decoding, size calculation, finalization, or a different operation. The external SignData payload remains opaque until this is resolved against a non-empty Windows fixture.
