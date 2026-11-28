@@ -355,7 +355,7 @@ The two interface accessor offsets are identified by use (delimiter at `+0xB8`, 
 
 ### Image handoff boundary
 
-`EmbedTextToImage` converts its UnicodeString argument through a WideString/AnsiString path, obtains a PChar, and passes it to the Gear import thunk at `0x004AFE88` before image-resolution, color-promotion, validity, and subsequent image operations. The thunk is TD32-labelled `IG_save_file`, but its exact imported DLL entry is being resolved separately. Do not yet assume that the decoded segment is raw PNG bytes or a filesystem path; the native handoff consumes a string pointer, and the exact Gear API contract plus a paired Windows fixture must settle that distinction.
+`EmbedTextToImage` converts its UnicodeString argument through a WideString/AnsiString path, obtains a PChar, and passes it to the Gear import thunk at `0x004AFE88` before image-resolution, color-promotion, validity, and subsequent image operations. The thunk is TD32-labelled `IG_save_file`, but the BPL import table resolves its IAT slot to `GEAR32PD.DLL!IG_load_file`. The decoded segment is therefore consumed as an image filename/path, not as raw PNG bytes.
 
 This closes the parser control flow, but not byte-for-byte image equivalence. No runtime SignData implementation was changed in this step.
 
