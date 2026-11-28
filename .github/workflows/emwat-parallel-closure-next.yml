@@ -176,6 +176,11 @@ jobs:
           python tools/dump_pe_window.py analysis-input/EmwatMethods.bpl1 0x00484A60 0x70 "$out/adjustor-thunk-group-484A.md"
           python tools/dump_pe_window.py analysis-input/EmwatMethods.bpl1 0x00485A00 0x80 "$out/adjustor-thunk-group-485A.md"
           python tools/list_td32_symbols.py analysis-input/EmwatMethods.bpl1 TGPImage IGPImage IGPImageFormat IGPEncoderParameters TCreateTiff SeparateImages > "$out/gdiplus-interface-symbols.md"
+          for table in 004846C0 00484B70 00485B08; do
+            python tools/dump_pe_window.py analysis-input/EmwatMethods.bpl1 "0x$table" 0x90 "$out/interface-table-$table.md"
+            python tools/scan_pe_pointer_refs.py analysis-input/EmwatMethods.bpl1 "0x$table" "$out/interface-table-refs-$table.md" || true
+            python tools/scan_pe_pointer_refs_extended.py analysis-input/EmwatMethods.bpl1 "0x$table" "$out/interface-table-refs-extended-$table.md" || true
+          done
           for target in 004845C1 004845C9 004845D1 004845D9 004845E1 004845E9 00484A71 00484A79 00484A81 00484A89 00484A91 00484A99 00484AD1 00485A09 00485A11 00485A19 00485A21 00485A29 00485A31 00485A69; do
             python tools/scan_pe_pointer_refs.py analysis-input/EmwatMethods.bpl1 "0x$target" "$out/adjustor-thunk-refs-$target.md" || true
             python tools/scan_pe_pointer_refs_extended.py analysis-input/EmwatMethods.bpl1 "0x$target" "$out/adjustor-thunk-refs-extended-$target.md" || true
