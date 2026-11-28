@@ -222,3 +222,10 @@ This is a confirmed URL-decoding path for WordConfig field values. It does not e
 - The multi-value path searches and slices the field value using RTL helper thunks around `0x00401388`, `0x00401390`, and `0x00401398`. Their exact semantics and the field-specific separator contract are the next trace target; do not assume that the fixture's `separator="&"` or `concater="\\n"` applies identically to every field family.
 
 **Implementation boundary:** the Linux resolver should continue preserving raw `encoding`, `separator`, `concater`, and `concator` metadata. URL decoding can be implemented only behind the proven per-field `urlencoded` condition and with regression fixtures. Do not implement Base64 decoding or apply it to external SignData until `0x004738CC` and a non-empty Windows SignData fixture are resolved.
+
+
+## URL decoder body confirmed; Base64 chain still unresolved (2026-11-28)
+
+Artifact 15278688748 shows that helper 0x00455314 is labelled UrlEncode in TD32, but its body performs URL decoding: it scans for percent escapes, converts the two following hexadecimal digits into a byte, and maps '+' to a space. In the urlencoded branch of SetFieldValue, this is the actual decode operation despite the stale/misleading method label.
+
+The base64 branch must not yet be described as decoded by 0x004735D0. The body at 0x004735D0 is only a short call into 0x004738CC (TD32-labelled Base64.Finalization), while 0x00455108 is TD32-labelled StringToWideString and uses a Windows string-conversion path. Separate Base64Decode symbols exist at 0x00473644, 0x00473828 and 0x0047387C, but the current callsite trace has not linked them to SetFieldValue. A new run traces these functions plus 0x004551FC and 0x00402908 to close the actual data path.
