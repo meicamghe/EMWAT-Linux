@@ -201,6 +201,8 @@ GetDocFieldIndex at 0x004C0550 builds/updates an f-array of document fields. Its
 GetXmlFieldInfo at 0x004BFC18 looks up a UnicodeString field key in the field map and returns field index/metadata. This connects the SignData parser's dynamic delimiter and per-field encoding to the document field map. Actual field names, indices, twin relationships and encoding values still require a real GAM/XML fixture.
 
 
-## Base64 direction remains unresolved
+## Base64 field conversion — confirmed decoder path
 
-Correction: SetFieldValue calls 0x004735D0 (TD32 CalcEncodedSize), which calls 0x004738CC (TD32 Base64.Finalization); that body calls 0x00473608 and 0x00473700 (TD32 Base64Encode labels). This is not the direct Base64Decode wrapper path. Treat the branch as a Base64 transform with direction unresolved until the encode helper bodies and parameter flow are fully checked. The direct Base64Decode wrappers at 0x004735C4/0x00473828/0x0047387C are not direct call targets from SetFieldValue.
+This corrects the immediately preceding tentative status. Existing body-level analysis and the Wine 11 direct decoder probe in docs/WORD-FIELD-VALUE-DECODING.md establish that SetFieldValue calls 0x004735D0 → 0x004738CC; the wrapper computes decoded output length through 0x00473608 and calls the actual decoder at 0x00473700. The bodies at 0x00473608 and 0x00473700 decode Base64 despite misleading TD32 Base64Encode labels. The caller then converts the decoded AnsiString to UnicodeString through @UStrFromLStr.
+
+The generic WordConfig base64 branch is confirmed. Still unresolved: whether the external request signData value traverses this exact field conversion for the SignsStart†SignsEnd field, and whether arbitrary PNG bytes survive the AnsiString-to-UnicodeString boundary byte-for-byte. Keep the outer SignData binding opaque until the field-map association and a paired non-empty Windows fixture/output are verified.
