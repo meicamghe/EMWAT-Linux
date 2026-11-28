@@ -434,3 +434,11 @@ No Linux release package was built. No additional workflow was dispatched. PR #2
 - SeparateImages creates/uses GDI+ image objects, reads frame counts and iterates frames. It dispatches through interface slots +0x48, +0x5C and +0x58.
 - TGPImage.SaveAdd wrappers at 0x00490A18 and 0x00490A84 have no direct CALL xrefs; likely interface dispatch, but mapping is not yet proven.
 - Next analysis correlates interface-table pointer references to Save/SaveAdd wrappers with those dispatch offsets. TIFF lifecycle/finalization order remains open.
+
+
+## 2026-11-28 — SignData encoding boundary resolved
+
+- IAT slot 0x0062ECB4 resolves to rtl230.bpl @System@@UStrFromLStr.
+- SignData field TWordViwer+0xF4 is stored as AnsiString via @LStrAsg, selected by @LStrEqual on the exact signData key, then converted into a UnicodeString local buffer via @UStrFromLStr.
+- This establishes the storage-to-consumer encoding boundary; it does not decode the SignData grammar or prove rendered-image parity.
+- Do not implement a payload parser until separators, field order, escaping, and the WordConfig field mapping are traced and validated against a paired fixture.
