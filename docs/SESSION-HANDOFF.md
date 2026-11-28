@@ -517,7 +517,7 @@ No Linux release package was built. No additional workflow was dispatched. PR #2
 
 - 0x004BCA88 = large GetXmlFieldInfo returning IXMLFieldType.
 - 0x004BFC18 = separate small dictionary lookup returning TXmlWordConfigField.
-- GetCaptionItemFont calls IXMLFieldType slots +0xB8 and +0xB4. +0xB8 yields the dynamic delimiter passed to System.Pos (0x00401398); +0xB4 yields per-field metadata/encoding for SetFieldValue.
+- GetCaptionItemFont calls TCaptionItem vtable slots +0xB8 and +0xB4. +0xB8 yields the dynamic delimiter passed to System.Pos (0x00401398); +0xB4 yields per-field metadata/encoding for SetFieldValue.
 - Exact getter/property names remain unresolved; do not collapse separator/concater/concator.
 - FillImageField is 0x004BC30C; the empty-SignData log is not evidence that 0x004BCA88 itself is FillImageField.
 
