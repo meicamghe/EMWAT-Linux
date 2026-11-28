@@ -121,3 +121,15 @@ The body of TWordViwer.GetCaptionItemFont at 0x004C19C0 provides a direct consum
 - The resulting text then enters the caption text processing loop and is later passed through the EmbedTextToImage path. This confirms the consumer path, but not the SignData payload grammar, character encoding policy beyond AnsiString storage, or byte-level rendered output.
 
 A follow-up analysis run adds direct traces for 0x004BFDB0, 0x004C17CC, and string helpers 0x004012D8/0x00401348. These should be inspected before implementing parsing or validation.
+
+
+## SignData caption equality helper and processing-helper classification (2026-11-28)
+
+The follow-up SignData artifact 15278552535 from run 46183519646 resolves helper 0x004012D8 to rtl230.bpl!@System@@LStrEqual. Thus the comparison at 0x004C1AF9–0x004C1B20 is exact Delphi AnsiString equality against the literal signData; it is not a UnicodeString or case-folded comparison.
+
+The same artifact identifies:
+- 0x004BFDB0 as TWordViwer.SetFieldValue(TXmlWordConfigField, UnicodeString), a typed WordConfig field setter/converter. Its body branches on field-type identifiers and performs conversions; it is not yet a complete SignData payload decoder.
+- 0x004C17CC as TCreateTiff.PrintWordDoc(UnicodeString), not a SignData parser. Its call from GetCaptionItemFont is a separate print/validation path that must be understood in its own context.
+- 0x00401348 uses IAT slot 0x0062ECB4, but the exact import name is still unresolved. A package-import scan for that slot has been added.
+
+The consumer-side finding remains: when the caption key equals signData, the code reads TWordViwer+0xF4 into the text-processing path. The grammar and serialization boundaries of the non-empty payload remain open.
