@@ -119,3 +119,15 @@ This supersedes the earlier ABI-only hypothesis of @UStrAsg. The exact helper is
 The same @LStrAsg thunk is called at 0x004B790A with EAX = TWordViwer + 0xF4 and EDX = a stack-sourced string value. This confirms the SignData field at TWordViwer+0xF4 is assigned through the AnsiString helper; treat its storage as AnsiString unless a separate field/type trace disproves it.
 
 The TD32 label mismatch remains: 0x004EA7A8 is getter-shaped despite the Set_ForceSinglePageFiles name; 0x004EA760 registers the constraints child node despite the Get_ForceSinglePageFiles name. Accepted non-default lexical values and full property-registration metadata remain open. No runtime behavior changed.
+
+
+## Follow-up: ForceSinglePageFiles string-output contract (2026-11-28)
+
+Evidence: XMLRTL lane from parallel closure run [46184004625](https://github.com/meicamghe/EMWAT-Linux/actions/runs/46184004625), artifact `emwat-closure-next-xmlrtl` (artifact ID `15279400408`).
+
+- IAT slot `0x0062ED30`, reached by thunk `0x00401250`, resolves to `rtl230.bpl!@System@@LStrAsg` (AnsiString assignment). It is not a string comparison helper.
+- In the TD32-labelled `Set_ForceSinglePageFiles` body at `0x004EA7A8`, the incoming reference-string is first assigned the literal `no`; the body then checks for the `forceSinglePageFiles` attribute. If present, it reads the attribute and assigns the resulting string through the XML/interface accessor path. This proves an absent-attribute string output/default of `no` for this routine; it does not, by itself, prove Boolean parsing, accepted lexical alternatives, or the complete property registration contract.
+- `0x004EA760` remains the body that registers child node `constraints` through `xmlrtl230.bpl!TXMLNode.RegisterChildNode`, followed by `TInterfacedObject.AfterConstruction`. The stale TD32 `Get_ForceSinglePageFiles` label must not be treated as the actual getter.
+- The correct implementation boundary is to preserve the raw XML string and the proven absent-attribute default where the matching request/response contract requires it; do not coerce arbitrary values to booleans until a real XML fixture and caller contract establish the accepted values.
+
+No runtime behavior was changed from this static result.
