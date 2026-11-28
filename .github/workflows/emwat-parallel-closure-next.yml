@@ -120,14 +120,14 @@ jobs:
           set -euo pipefail
           out=closure-next/wordconfig-fields
           mkdir -p "$out"
-          python tools/trace_td32_multi_procedures.py analysis-input/EmwatMethods.bpl1 "$out" 0x004BFC18 0x004C0550 0x004BFDB0 0x004C19C0 0x00455314 0x00455108 0x004551FC 0x004735C4 0x004735D0 0x004735DC 0x00473608 0x00473644 0x00473700 0x004737E4 0x00473828 0x0047387C 0x004738CC
+          python tools/trace_td32_multi_procedures.py analysis-input/EmwatMethods.bpl1 "$out" 0x004BCA88 0x004BC30C 0x004BFC18 0x004C0550 0x004BFDB0 0x004C19C0 0x00455314 0x00455108 0x004551FC 0x004735C4 0x004735D0 0x004735DC 0x00473608 0x00473644 0x00473700 0x004737E4 0x00473828 0x0047387C 0x004738CC
           python tools/scan_td32_indirect_vtable_calls.py analysis-input/EmwatMethods.bpl1 "$out/wordconfig-field-interface-slots.md" 0xB0 0xB4 0xB8 0xBC 0xC0 0xC4 0xC8 0xCC 0xD0
           python tools/trace_td32_multi_callers.py analysis-input/EmwatMethods.bpl1 "$out/callers-batch.md" 0x004BFC18 0x004C0550 0x004BFDB0 0x00455314 0x00455108 0x004551FC 0x004735C4 0x004735D0 0x004735DC 0x00473608 0x00473644 0x00473700 0x004737E4 0x00473828 0x0047387C 0x004738CC 0x00401398 0x00401388 0x00401390 0x00401368 0x00401378
           for target in 00401270 00401288 004012E0 004012F0 004012F8 00402908 00401348 00401350 00401358 00401368 00401378 00401388 00401390 00401398 00401488 00403248 00403268 00455314 00455108 004551FC 004735C4 004735D0 004735DC 00473608 00473644 00473700 004737E4 00473828 0047387C 004738CC; do
             python tools/trace_pe_target.py analysis-input/EmwatMethods.bpl1 "0x$target" "$out/helper-$target.md" || true
           done
           python tools/decode_pe_strings.py analysis-input/EmwatMethods.bpl1 0x004BFEE8 0x004BFF0C 0x004C1064 0x004C10A0 0x004C10DC 0x004C1130 0x004C1160 0x004C11C0 0x004C1224 0x004C12A4 0x004C12C4 0x004C1418 0x004C1468 0x004C1558 0x004C15E8 0x004C1648 0x00455454 0x004C16AC 0x004C1718 > "$out/wordconfig-encoding-strings.md"
-          python tools/list_td32_symbols.py analysis-input/EmwatMethods.bpl1 GetDocFieldIndex GetXmlFieldInfo SetFieldValue TXmlWordConfigField TXmlWordConfig IXMLFieldType IXmlFieldType IXMLWordConfigField Base64 Decode TBase64Encoding > "$out/wordconfig-field-symbols.md"
+          python tools/list_td32_symbols.py analysis-input/EmwatMethods.bpl1 GetDocFieldIndex GetXmlFieldInfo SetFieldValue TXmlWordConfigField TXmlWordConfig IXMLFieldType IXmlFieldType IXMLWordConfigField TXMLFieldType FieldType Separator Concater Concator Base64 Decode TBase64Encoding > "$out/wordconfig-field-symbols.md"
           python tools/dump_pe_window.py analysis-input/EmwatMethods.bpl1 0x00627F40 0x100 "$out/base64-decode-table-627F40.md"
           python tools/dump_pe_window.py analysis-input/EmwatMethods.bpl1 0x00627F80 0x100 "$out/base64-decode-table-627F80.md"
           for slot in 0062ED20 0062ED14 0062ECE8 0062ECE0 0062F080; do
