@@ -150,3 +150,17 @@ Combined with the earlier findings, the pipeline is now:
 3. On match, @UStrFromLStr converts the stored SignData AnsiString to a UnicodeString local buffer for downstream text processing.
 
 This resolves the string-type boundary but not the payload grammar or output parity. No runtime decoder has been implemented.
+
+
+## TIFF wrapper/API mismatch found
+
+Print-worker artifact 15279151269 from run 46183775668 shows that TD32 method labels in the GDI+ wrapper region cannot be trusted without body/API confirmation:
+
+- 0x004908E4 → GdipSaveImageToStream.
+- 0x00490950 and 0x004909B4 → GdipSaveAdd.
+- 0x00490A18, although labelled TGPImage.SaveAdd, → GdipSaveImageToStream.
+- 0x00490A84, also labelled TGPImage.SaveAdd, → GdipGetImageGraphicsContext.
+- 0x00490AFE, in the TD32 SelectActiveFrame range, → GdipSaveAddImage.
+- 0x004908AC, labelled TGPImage.Save, → GdipGetImagePalette.
+
+The TCreateTiff.SeparateImages routine dispatches through interface offsets +0x48, +0x5C and +0x58. Absolute pointer scans did not locate static references to most wrapper addresses, so the interface table encoding/registration remains unresolved. Do not infer SaveAdd order or final flush from TD32 labels; correlate the actual slot mapping first.
