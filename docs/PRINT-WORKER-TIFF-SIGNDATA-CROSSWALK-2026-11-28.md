@@ -114,3 +114,12 @@ The print-worker artifact from parallel run 46183114860 (artifact 15278686342) n
 - The inventory establishes the available API and wrapper entry points, but not yet which overload is called by TCreateTiff, the exact encoder parameter values per call, or the finalization/flush order.
 
 The next parallel closure workflow expands the print lane to trace these wrapper bodies, their direct callers, the import-thunk targets, and TCreateTiff.SeparateImages at 0x004A0148. Do not implement a TIFF lifecycle from symbol names alone.
+
+
+## SeparateImages call-chain link from WordViewer.LoadDocument (2026-11-28)
+
+The batched caller artifact from run 46183688777, print-worker artifact 15279170983, establishes a direct upstream link: TWordViwer.LoadDocument calls TCreateTiff.SeparateImages at 0x004A0148 from two branches, at callsites 0x004B7A9C and 0x004B7ABD. One branch passes a null image pointer; the other passes a local image pointer, while both pass the output/path context and an out parameter.
+
+Inside SeparateImages, the code creates/uses GDI+ image objects, obtains frame counts, iterates image frames, and performs interface/VMT dispatch through offsets including +0x48, +0x5C, and +0x58. Direct-call scans show no direct caller references to TGPImage.SaveAdd wrappers 0x00490A18/0x00490A84, which is consistent with interface dispatch but does not prove which slot maps to which overload.
+
+Next: correlate the Save/SaveAdd wrapper addresses with TGPImage interface-table pointers and the +0x48/+0x5C/+0x58 callsites. Do not assume these slots are SaveAdd until the interface table is mapped.
