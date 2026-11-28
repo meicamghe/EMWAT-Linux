@@ -72,3 +72,12 @@ Older historical entries are retained as history, but current status must be rea
 - The corrected XMLRTL lane resolved the `forceSinglePageFiles` attribute at `0x004EA87C` and `constraints`, `colorDepth`, `minResolution`, `maxResolution`, and `maxFileSize` at their actual XML string pointers. The getter/setter method starts for ForceSinglePageFiles are `0x004EA760` and `0x004EA7A8`; a new run now traces both bodies to determine default and serialization behavior.
 - The follow-up workflow [run 46181854187](https://github.com/meicamghe/EMWAT-Linux/actions/runs/46181854187) is collecting the ForceSinglePageFiles getter/setter traces and corrected string set. Its artifacts are not yet inspected.
 - Current branch head before this checkpoint append: `300ee4728a38c32a0e5f5b594434374a97597586`. On head `76d8112`, Python Bridge, GTK Desktop and Debian package workflows all passed. Later doc/workflow commits have fresh validation runs in progress; inspect the latest branch-head checks before making a final green claim.
+
+
+## Important correction — ForceSinglePageFiles getter label (2026-11-28)
+
+The helper-level run [46182085889](https://github.com/meicamghe/EMWAT-Linux/actions/runs/46182085889) resolves `0x0044B508` to `xmlrtl230.bpl!TXMLNode.RegisterChildNode` and `0x00401448` to `rtl230.bpl!TInterfacedObject.AfterConstruction`. The body labelled by TD32 as `TXMLOutputType.Get_ForceSinglePageFiles` at `0x004EA760` calls RegisterChildNode with the string `constraints`, then AfterConstruction. It is therefore not a verified Boolean getter, and its `push 0` is not evidence of a false default. Withdraw the earlier tentative false-default interpretation.
+
+The setter at `0x004EA7A8` still body-checks `forceSinglePageFiles`, references the `no` literal, and performs a present-attribute read/convert path. The initial comparison helper `0x00401250` uses IAT slot `0x0062ED30`; the first raw trace did not identify its import. Follow-up run [46182337714](https://github.com/meicamghe/EMWAT-Linux/actions/runs/46182337714) now adds import-descriptor and exact thunk scans for that slot. Actual getter/default resolution remains open until the real property registration/VMT callsite and the compare import are established.
+
+Latest fully completed component CI on head `c00aef1` passed Python Bridge, GTK Desktop and Debian package. Newer helper/IAT analysis and docs CI must be checked separately.
