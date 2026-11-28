@@ -125,6 +125,8 @@ jobs:
           done
           python tools/decode_pe_strings.py analysis-input/EmwatMethods.bpl1 0x004BFEE8 0x004BFF0C 0x004C1064 0x004C10A0 0x004C10DC 0x004C1130 0x004C1160 0x004C11C0 0x004C1224 0x004C12A4 0x004C12C4 0x004C1418 0x004C1468 0x004C1558 0x004C15E8 0x004C1648 0x00455454 0x004C16AC 0x004C1718 > "$out/wordconfig-encoding-strings.md"
           python tools/list_td32_symbols.py analysis-input/EmwatMethods.bpl1 GetDocFieldIndex GetXmlFieldInfo SetFieldValue TXmlWordConfigField TXmlWordConfig Base64 Decode TBase64Encoding > "$out/wordconfig-field-symbols.md"
+          python tools/dump_pe_window.py analysis-input/EmwatMethods.bpl1 0x00627F40 0x100 "$out/base64-decode-table-627F40.md"
+          python tools/dump_pe_window.py analysis-input/EmwatMethods.bpl1 0x00627F80 0x100 "$out/base64-decode-table-627F80.md"
       - uses: actions/upload-artifact@v4
         if: always()
         with:
