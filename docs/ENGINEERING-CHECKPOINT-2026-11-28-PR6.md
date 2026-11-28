@@ -185,3 +185,10 @@ This proves per-field encoding dispatch, but not which SignData fields use which
 GetCaptionItemFont now provides a concrete parser outline: after AnsiString-to-UnicodeString conversion, it repeatedly obtains a delimiter through interface offset +0xB8, finds it in the current buffer via helper 0x00401398, copies the preceding segment with UStrCopy, obtains a TXmlWordConfigField descriptor through interface offset +0xB4, calls SetFieldValue for that segment, then removes the consumed prefix with UStrDelete. The final remainder is processed with the final field descriptor.
 
 SetFieldValue decodes each segment according to that descriptor's encoding (urlencoded, base64, or plain Trim). The delimiter is dynamic metadata, not a proven fixed character. Exact delimiter, field order/index mapping and helper identity for 0x00401398 remain open. The empty SignData branch logs that FillImageField is called to clear image fields.
+
+
+## URL-encoded branch resolved; Base64 remains open
+
+The body at 0x00455314 (TD32-labelled UrlEncode) actually decodes URL escapes: it converts %HH sequences to bytes and '+' to space. This is the decoder used by SetFieldValue for the urlencoded encoding value.
+
+Do not yet claim the base64 branch is decoded by 0x004735D0: that body only calls 0x004738CC (Base64.Finalization label), and 0x00455108 is labelled StringToWideString. Base64Decode procedures exist at 0x00473644, 0x00473828 and 0x0047387C, but they are not yet connected to the SetFieldValue callsite. Their callers and helper 0x00402908 are being traced.
