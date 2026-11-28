@@ -70,12 +70,13 @@ def main():
             )
             rows[displacement].append((module_name, proc["name"], ins.address, base_reg, index_reg, ins.op_str, context))
 
+    module_desc = ", ".join(sorted(module_filter)) if module_filter is not None else "all modules"
     lines = [
         "# Batched indirect Delphi VMT/interface call scan", "",
         f"- Input: {src}",
         f"- Slot displacements: {', '.join(f'0x{x:X}' for x in sorted(slots))}",
         "- Scans TD32 procedure bodies once; identifies CALL memory operands by displacement.",
-        f"- Module filter: {\", \".join(sorted(module_filter)) if module_filter is not None else \"all modules\"}",
+        f"- Module filter: {module_desc}",
         "- A slot displacement alone does not identify the interface type or target method; correlate with the relevant vtable table.", ""
     ]
     for slot in sorted(slots):
