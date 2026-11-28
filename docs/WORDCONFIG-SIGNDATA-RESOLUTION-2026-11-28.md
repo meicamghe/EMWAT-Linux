@@ -414,3 +414,13 @@ Evidence: SignData artifact `emwat-closure-next-sign-data-caption` from run [461
 - `GetCaptionItemFont` later reads this same field when the caption key is `signData`, completing the dataflow from a `LoadDocument` argument into the SignData split/decode path.
 
 The exact source-level name/type of the stack argument at `[EBP+0x10]` and the caller that supplies it are still open. The next trace targets the `LoadDocument` entry and all callsites to identify the request-binding boundary and the producer of the decoded image filename.
+
+
+## TXMLFieldType getter-label mismatch — body strings take precedence
+
+The first body-level attribute strings contradict several TD32 getter labels:
+- TD32 Get_Encryption at 0x004786A4 passes the literal at 0x0047871C, decoded as "mimetype".
+- TD32 Get_Separator at 0x004787F0 passes 0x00478868, decoded as "encryption".
+- TD32 Get_Concator at 0x0047893C passes 0x004789B4, decoded as "separator".
+
+Therefore do not map interface slots from TD32 method names alone. The literal passed to the XML attribute accessor at 0x0044B4C0 is the current body-level evidence. The +0xB4/+0xB8 slot mapping is still open; +0xB4 plausibly returns the encryption selector, and +0xB8 plausibly returns the separator delimiter, but the interface table must confirm. The "concator" attribute may be read by a later getter (the 0x00478A84/0x00478BC8 bodies have not yet had their string literals decoded).
