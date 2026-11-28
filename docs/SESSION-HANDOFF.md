@@ -478,3 +478,10 @@ No Linux release package was built. No additional workflow was dispatched. PR #2
 - SetFieldValue decodes according to per-field encoding metadata: urlencoded, base64, or plain Trim. The delimiter is dynamic; do not hardcode a character.
 - The empty SignData branch calls the image-field clearing path (FillImageField) and logs its completion.
 - Still needed: resolve 0x00401398, delimiter value, GetXmlFieldInfo/GetDocFieldIndex field map, field order, and paired fixture. No parser/runtime changes.
+
+
+## 2026-11-28 — decoder correction
+
+- urlencoded: 0x00455314's body decodes percent escapes (%HH) and maps '+' to space, despite TD32's UrlEncode label. This is the confirmed URL-decoding path used by SetFieldValue.
+- base64: the call path through 0x00455108/0x004735D0 is not yet proven to decode. 0x004735D0 is a short wrapper to 0x004738CC; Base64Decode procedures exist at 0x00473644/0x00473828/0x0047387C but are not linked to the field setter yet.
+- New trace targets include those Base64 procedures, 0x004551FC and 0x00402908. Do not implement the Base64 decoder until the caller chain is proven.
