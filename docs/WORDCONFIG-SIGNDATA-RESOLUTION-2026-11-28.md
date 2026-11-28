@@ -286,3 +286,20 @@ The helper at `0x004551FC`, despite its TD32 name `UrlDecode`, parses hexadecima
 The SetFieldValue base64 branch calls 0x004735D0. Its TD32 label is CalcEncodedSize, and its body calls 0x004738CC (TD32 label Base64.Finalization). The 0x004738CC body in turn calls 0x00473608 and 0x00473700, whose TD32 labels are Base64Encode. Therefore it is not yet justified to call this branch a Base64 decoder. It may be an encode/transform path; the exact direction depends on the bodies of 0x00473608 and 0x00473700 and the parameter flow through 0x004738CC.
 
 The separate Base64Decode wrappers at 0x004735C4/0x00473828/0x0047387C are not the direct targets called by SetFieldValue. A new run traces the size/encode helpers to determine whether the branch encodes, decodes, or performs a more complex transform. Keep the branch classified as "base64 transform, direction unresolved" until that is proven.
+
+
+## Final body-level resolution: SetFieldValue Base64 branch decodes (2026-11-28)
+
+This section supersedes the preceding note “Base64 branch direction — corrected pending body-level confirmation”. The previous uncertainty was based on misleading TD32 labels; the full instruction bodies resolve the direction.
+
+Evidence: artifact `emwat-wordconfig-base64-family` from parallel closure run [46185061966](https://github.com/meicamghe/EMWAT-Linux/actions/runs/46185061966), artifact ID `15279481238`.
+
+- `SetFieldValue` calls `0x004735D0`; this is a forwarding stub to `0x004738CC`.
+- `0x004738CC` obtains the source length and pointer, calls `0x00473608` to size the decoded output, allocates that output, then calls `0x00473700` with the source and destination buffers.
+- `0x00473608` requires the input length to be divisible by four and computes `(length / 4) * 3`, subtracting two bytes for a trailing `==` or one byte for a trailing `=`. This is the Base64 decoded-byte length formula, not the encoded-length formula.
+- `0x00473700` reads four input characters per iteration, maps each through a lookup table at `0x00627F98`, combines the six-bit values, and writes up to three output bytes. It explicitly handles `=` padding. The body is a Base64 decoder despite its TD32 `Base64Encode` label.
+- The caller then converts the resulting AnsiString to UnicodeString through `@System@@UStrFromLStr` at thunk `0x00401348`.
+
+Therefore the native WordConfig `base64` branch is confirmed to decode Base64. The table-window capture and RTL buffer-helper mapping are added to the next analysis run to independently verify the lookup-table and string-buffer contracts.
+
+**Still not closed:** this proves the generic WordConfig field conversion. It does not prove that the separately supplied outer request parameter `signData` traverses this same branch for the `SignsStart†SignsEnd` field, nor that arbitrary decoded PNG bytes remain byte-identical after the AnsiString-to-UnicodeString conversion. Keep the Linux external SignData payload opaque until the field-map association and a paired non-empty Windows request/output are verified.
