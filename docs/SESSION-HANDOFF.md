@@ -378,3 +378,11 @@ No Linux release package was built. No additional workflow was dispatched. PR #2
 - TWordViwer has no published properties; OpenAsFree remains private with no direct writer found in this BPL.
 - Next: decode caption XML attributes and image helper calls, trace main print-worker helpers and string xrefs, map Save/SaveAdd/Flush slots, and locate host-side OpenAsFree initialization.
 - Detailed report: `docs/PRINT-WORKER-TIFF-SIGNDATA-CROSSWALK-2026-11-28.md`.
+
+
+## 2026-11-28 — IAT analysis pipeline fix
+
+- Inspected XMLRTL artifact `15277939670` from run `46182337714`. It did not actually resolve `0x0062ED30`: the import-thunk scanner used over-escaped byte literals and therefore could not match `FF 25` / `FF 15`; the workflow also omitted the full import/caller report from the artifact.
+- Fixed `tools/scan_pe_import_thunks.py` to match the actual x86 opcode bytes, fixed `tools/trace_import_and_callers.py` to emit its detailed report to stdout, and fixed the closure workflow to include that report and watch the analysis scripts in its path filters.
+- New closure run `46182994432` and standard Python/GTK/Debian CI runs on head `766f10e` were in progress at the time of this note. Inspect artifacts and exact-head checks before claiming success.
+- The previous no-match result is withdrawn. The `0x00401250` target, `no` comparison semantics, and actual ForceSinglePageFiles getter/default remain unresolved. No runtime behavior was changed.
