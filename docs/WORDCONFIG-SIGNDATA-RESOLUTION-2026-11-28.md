@@ -257,3 +257,25 @@ The WordConfig field-map lane recovered the key string literals used by GetDocFi
 GetXmlFieldInfo at 0x004BFC18 is a dictionary/list lookup by UnicodeString key and returns field index plus field metadata. GetDocFieldIndex iterates the f-array and calls GetXmlFieldInfo for each field, so the SignData delimiter/encoding/field destination are selected from this field map, not from a hard-coded parser table.
 
 This gives the structural map, but the actual field names, XML indices, twin relationships and per-field encoding values still depend on the real GAM/XML fixture. No runtime decoder was added.
+
+
+## Base64 branch confirmed as a decoder (2026-11-28)
+
+Evidence: WordConfig artifact from parallel closure run [46185061966](https://github.com/meicamghe/EMWAT-Linux/actions/runs/46185061966), artifact ID `15279481238`.
+
+The previously open Base64 branch is now closed at the helper-body level:
+
+1. `SetFieldValue` compares its encoding argument with the literal `base64` and calls `0x00455108` (`Emwatutils.StringToWideString`) before the Base64 helper chain.
+2. It calls `0x004735D0`. Although TD32 labels this `Base64.CalcEncodedSize`, the body is a forwarding stub to `0x004738CC`.
+3. The body at `0x004738CC` computes the decoded output length through `0x00473608` and then calls `0x00473700` to transform Base64 alphabet symbols into output bytes.
+4. The body at `0x00473608` calculates decoded length as groups of four Base64 characters converted to three bytes, subtracting one or two bytes for trailing `=` padding.
+5. The body at `0x00473700` performs the actual decode: it maps input characters through the Base64 lookup table, reconstructs bytes, and writes them to the output buffer. Its TD32 `Base64Encode` label is therefore stale/misleading.
+6. After the decoder returns, `SetFieldValue` calls `rtl230.bpl!@System@@UStrFromLStr` to convert the resulting AnsiString into the field's UnicodeString value.
+
+This is body-confirmed Base64 decoding in the native WordConfig field-conversion path. Several TD32 labels in the Base64 unit are inconsistent with the code bodies; use the arithmetic and lookup-table behavior, not the names, as the evidence.
+
+**Remaining SignData boundary:** this proves the native `base64` conversion branch exists and is called by `SetFieldValue`; it does not yet prove that the external request parameter `signData` is passed through this exact field conversion, nor that arbitrary binary PNG bytes survive the AnsiString-to-UnicodeString conversion unchanged. The captured SignData field's `mimetype=image/png` and `encryption=base64` metadata make this the leading candidate path, but a paired non-empty Windows request and resulting caption/image output are still required before claiming SignData parity or changing the Linux payload handling.
+
+## URL decode helper cross-check
+
+The helper at `0x004551FC`, despite its TD32 name `UrlDecode`, parses hexadecimal digits into a numeric byte value; `0x00455314` calls it while processing `%xx` sequences. Together with the explicit plus-to-space branch, this independently confirms that the `urlencoded` conversion path is URL decoding, not encoding.
