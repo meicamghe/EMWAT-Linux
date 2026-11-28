@@ -94,9 +94,7 @@ jobs:
           python tools/scan_bpl_package_imports.py analysis-input/EmwatMethods.bpl1 0x0062ECB4 > "$out/bpl-string-helper-imports-0062ECB4.md"
           python tools/scan_bpl_package_imports.py analysis-input/EmwatMethods.bpl1 0x0062ECDC > "$out/bpl-string-helper-imports-0062ECDC.md"
           python tools/scan_bpl_package_imports.py analysis-input/EmwatMethods.bpl1 0x0062EC14 > "$out/bpl-string-helper-imports-0062EC14.md"
-          for slot in 00630D34 00630D1C 00630CF4 00630CF0; do
-            python tools/scan_bpl_package_imports.py analysis-input/EmwatMethods.bpl1 "0x$slot" >> "$out/imagegear-import-crosswalk.md"
-          done
+          python tools/scan_bpl_package_imports.py analysis-input/EmwatMethods.bpl1 0x00630CE0 0x00630CE4 0x00630CE8 0x00630CEC 0x00630CF0 0x00630CF4 0x00630CF8 0x00630CFC 0x00630D00 0x00630D04 0x00630D08 0x00630D0C 0x00630D10 0x00630D14 0x00630D18 0x00630D1C 0x00630D20 0x00630D24 0x00630D28 0x00630D2C 0x00630D30 0x00630D34 > "$out/imagegear-import-crosswalk.md"
           for target in 00401240 00401248 00401260 00401270 004012F8 00401348 00401350 00401358 00401378 00401388 00401390 00401488 00403248 00403268; do
             python tools/trace_pe_target.py analysis-input/EmwatMethods.bpl1 "0x$target" "$out/rtl-string-helper-$target.md" || true
           done
@@ -133,9 +131,7 @@ jobs:
           python tools/list_td32_symbols.py analysis-input/EmwatMethods.bpl1 GetDocFieldIndex GetXmlFieldInfo SetFieldValue TXmlWordConfigField TXmlWordConfig IXMLFieldType IXmlFieldType IXMLWordConfigField TXMLFieldType FieldType Separator Concater Concator Base64 Decode TBase64Encoding > "$out/wordconfig-field-symbols.md"
           python tools/dump_pe_window.py analysis-input/EmwatMethods.bpl1 0x00627F40 0x100 "$out/base64-decode-table-627F40.md"
           python tools/dump_pe_window.py analysis-input/EmwatMethods.bpl1 0x00627F80 0x100 "$out/base64-decode-table-627F80.md"
-          for slot in 0062ED20 0062ED14 0062ECE8 0062ECE0 0062F080; do
-            python tools/scan_bpl_package_imports.py analysis-input/EmwatMethods.bpl1 "0x$slot" >> "$out/base64-buffer-rtl-imports.md"
-          done
+          python tools/scan_bpl_package_imports.py analysis-input/EmwatMethods.bpl1 0x0062ED20 0x0062ED14 0x0062ECE8 0x0062ECE0 0x0062F080 > "$out/base64-buffer-rtl-imports.md"
       - uses: actions/upload-artifact@v4
         if: always()
         with:
