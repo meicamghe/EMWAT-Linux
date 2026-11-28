@@ -81,3 +81,10 @@ The helper-level run [46182085889](https://github.com/meicamghe/EMWAT-Linux/acti
 The setter at `0x004EA7A8` still body-checks `forceSinglePageFiles`, references the `no` literal, and performs a present-attribute read/convert path. The initial comparison helper `0x00401250` uses IAT slot `0x0062ED30`; the first raw trace did not identify its import. Follow-up run [46182337714](https://github.com/meicamghe/EMWAT-Linux/actions/runs/46182337714) now adds import-descriptor and exact thunk scans for that slot. Actual getter/default resolution remains open until the real property registration/VMT callsite and the compare import are established.
 
 Latest fully completed component CI on head `c00aef1` passed Python Bridge, GTK Desktop and Debian package. Newer helper/IAT analysis and docs CI must be checked separately.
+
+
+## Analysis tooling correction — IAT scan (2026-11-28)
+
+The first IAT follow-up artifact from run [46182337714](https://github.com/meicamghe/EMWAT-Linux/actions/runs/46182337714) did not establish the `0x0062ED30` import. Review found the scanner's opcode byte literals were over-escaped, so it could not match actual `FF 25` / `FF 15` instructions. The import/caller report was also written to a job-local file that the workflow did not copy into its artifact; the artifact contained only the status line. These are analysis-pipeline defects, not evidence about the native program.
+
+Corrected `tools/scan_pe_import_thunks.py` to match real x86 opcode bytes, corrected `tools/trace_import_and_callers.py` to emit the report to stdout as well as its file, and changed the workflow to capture that full report and trigger on changes to all relevant analysis scripts. A fresh three-lane run is in progress. The prior IAT result is withdrawn; no ForceSinglePageFiles default or `no` semantics are inferred. Runtime code remains unchanged.
