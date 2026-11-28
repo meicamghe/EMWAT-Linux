@@ -417,3 +417,12 @@ No Linux release package was built. No additional workflow was dispatched. PR #2
 - TWordViwer.GetCaptionItemFont at 0x004C19C0 compares the caption item's name to literal signData (0x004C2718) through helper 0x004012D8. On match, it reads TWordViwer+0xF4 as caption text; otherwise it reads the item's own XML/interface value.
 - The +0xF4 field is assigned via rtl230.bpl @System@@LStrAsg, so the SignData storage path is AnsiString. The consumer path leads into caption text processing and EmbedTextToImage.
 - New SignData trace targets include helpers 0x004BFDB0, 0x004C17CC, 0x004012D8 and 0x00401348. Inspect their artifacts before inferring SignData grammar or adding a decoder. Byte-level output parity remains unverified.
+
+
+## 2026-11-28 — SignData exact compare and helper classification
+
+- 0x004012D8 resolves to rtl230.bpl @System@@LStrEqual; GetCaptionItemFont compares the caption key to signData using AnsiString equality.
+- 0x004BFDB0 is TWordViwer.SetFieldValue(TXmlWordConfigField, UnicodeString), a typed WordConfig field setter/converter; it is not yet a SignData decoder.
+- 0x004C17CC is TCreateTiff.PrintWordDoc(UnicodeString), not a payload parser.
+- 0x00401348 uses IAT slot 0x0062ECB4; exact import resolution is queued through the Delphi .idata scanner.
+- SignData field storage and caption consumer are established, but non-empty payload grammar and byte-level image parity remain open.
