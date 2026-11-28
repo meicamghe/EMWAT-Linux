@@ -40,8 +40,11 @@ jobs:
             python tools/trace_td32_callers.py analysis-input/EmwatMethods.bpl1 "0x$target" "$out/callers-$target.md" || true
             python tools/scan_pe_pointer_refs.py analysis-input/EmwatMethods.bpl1 "0x$target" "$out/pointers-$target.md" || true
           done
-          python tools/decode_pe_strings.py analysis-input/EmwatMethods.bpl1 0x004EA6FC 0x004EA86C 0x004EA87C 0x004EA9E0 0x004EA9F8 0x004EAAC0 0x004EAC10 0x004EAD68 0x004EAEC0 > "$out/schema-strings.md"
+          python tools/decode_pe_strings.py analysis-input/EmwatMethods.bpl1 0x004EA6FC 0x004EA790 0x004EA86C 0x004EA87C 0x004EA9E0 0x004EA9F8 0x004EAAC0 0x004EAC10 0x004EAD68 0x004EAEC0 > "$out/schema-strings.md"
           python tools/list_td32_symbols.py analysis-input/EmwatMethods.bpl1 ForceSinglePageFiles TXMLConstraintsType > "$out/force-single-page-symbols.md"
+          python tools/trace_pe_target.py analysis-input/EmwatMethods.bpl1 0x0044B508 "$out/force-single-page-default-helper-0044B508.md" || true
+          python tools/trace_pe_target.py analysis-input/EmwatMethods.bpl1 0x00401448 "$out/force-single-page-conversion-helper-00401448.md" || true
+          python tools/trace_pe_target.py analysis-input/EmwatMethods.bpl1 0x00401250 "$out/force-single-page-input-compare-helper-00401250.md" || true
       - uses: actions/upload-artifact@v4
         if: always()
         with:
