@@ -80,3 +80,25 @@
 - Seed merge: [workflow run 46153451750](https://github.com/meicamghe/EMWAT-Linux/actions/runs/46153451750), artifact `rea-combined-seeds.tsv` (8,411 unique function addresses).
 - CFG/VMT/worker analysis: [workflow run 46154581970](https://github.com/meicamghe/EMWAT-Linux/actions/runs/46154581970), artifact `emwat-undelphi-rtti-and-rea-seeds`.
 - REA/Ghidra itself has not yet been run; the generated seed file is prepared for import.
+
+
+## Run 1 follow-up — SignData ImageGear calls and exact print sentinel (2026-11-28)
+
+Additional read-only evidence was collected by workflow [46181285312](https://github.com/meicamghe/EMWAT-Linux/actions/runs/46181285312). Artifacts: SignData caption `15277284195`; print worker `15277302762`.
+
+### SignData caption image helpers
+
+The caption renderer `EmbedTextToImage` (`0x004C436C–0x004C4653`) directly calls four ImageGear import thunks:
+
+- `0x004AFE88` → `IG_save_file`
+- `0x004AFF08` → `IG_image_resolution_set`
+- `0x004AFF10` → `IG_IP_color_promote`
+- `0x004AFEB8` → `IG_image_is_valid`
+
+The direct caller crosswalk confirms these are import thunks and places all four calls in the caption-rendering path. The observed order is save-file, set resolution (with two unit-conversion branches), colour promotion, then image-validity check, followed by an XML/interface result update. Exact file path/format, resolution units, colour target, and XML output attribute remain open. See `docs/WORDCONFIG-SIGNDATA-RESOLUTION-2026-11-28.md` for the complete address-level account.
+
+### Print completion sentinel
+
+The filename literal at `0x004A1784` is `JobFinishes.GAM`. `THidePrintingThread.Execute` uses this same literal for stale-file preflight, timed polling, and final success predicate. It is a completion sentinel, not the TIFF `.tif` image output. On timeout the worker attempts a staged recovery sequence: terminate `zvprtsrv.exe`, stop the Windows Spooler, then start it again; the newer-OS branch uses the `RunAs` ShellExecute verb. The final success byte is still set only when the sentinel appears.
+
+This narrows the cross-system translation target: Linux should wait on a scoped per-job CUPS/IPP completion result, not mimic a global Windows spooler restart or treat a TIFF file as the print-completion sentinel. The actual Windows sentinel producer and its path prefix remain unresolved.
