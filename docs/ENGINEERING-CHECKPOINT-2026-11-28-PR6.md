@@ -171,3 +171,10 @@ The TCreateTiff.SeparateImages routine dispatches through interface offsets +0x4
 Run 46184135903, SignData artifact 15278678165, maps the Unicode helpers used in the consumer path: UStrLen (0x00401260), UStrCopy (0x00401388), UStrDelete (0x00401390), UStrCatN (0x00401378), SysUtils.CompareText (0x00403248), and SysUtils.Trim (0x00403268). It also maps UStrFromWStr (0x00401350) and WStrFromUStr (0x00401358).
 
 GetCaptionItemFont converts the AnsiString SignData field to UnicodeString, checks a 0x400 length boundary, and uses UnicodeString copy/delete operations while feeding TWordViwer.SetFieldValue(TXmlWordConfigField, UnicodeString). This supports field-oriented/segmented processing, but does not yet reveal the delimiter or payload grammar. The helper at 0x004012F8 and 0x00401488 remain unresolved.
+
+
+## WordConfig encoding branches established
+
+SetFieldValue at 0x004BFDB0 checks the TXmlWordConfigField encoding value. The exact UTF-16 literals are urlencoded (0x004BFEE8) and base64 (0x004BFF0C). The URL-encoded branch calls helper 0x00455314 and then converts/trims the result; the Base64 branch converts UnicodeString to WideString, calls 0x00455108 and 0x004735D0, then converts the result back. Other encodings use the plain Trim path.
+
+This proves per-field encoding dispatch, but not which SignData fields use which encoding. The helper bodies and GetXmlFieldInfo/GetDocFieldIndex field map are the next targets. No runtime decoder has been added.
