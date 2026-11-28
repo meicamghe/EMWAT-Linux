@@ -109,3 +109,15 @@ The native routine checks each attribute and only enters the corresponding style
 The corrected Delphi BPL import-table scan resolves the shared helper used by the SignData field assignment. IAT slot 0x0062ED30 belongs to rtl230.bpl and names @System@@LStrAsg (AnsiString assignment), not @UStrAsg.
 
 In TWordViwer.LoadDocument, the call at 0x004B790A passes EAX = TWordViwer + 0xF4 and EDX = the source string to this helper. This proves the +0xF4 SignData storage field is assigned as an AnsiString long string. This is a type/assignment finding only: it does not decode the non-empty SignData payload, define its separator/concater semantics, or prove the image-rendering output parity. The previous note describing this field assignment as UnicodeString/@UStrAsg is superseded.
+
+
+## SignData caption-key consumer cross-check (2026-11-28)
+
+The body of TWordViwer.GetCaptionItemFont at 0x004C19C0 provides a direct consumer-side cross-check for the field type and role:
+
+- At 0x004C1AF9–0x004C1B20 it obtains the caption item's name/value, compares it with the exact literal signData at 0x004C2718 through helper 0x004012D8, and branches on the comparison result.
+- On the signData match branch, it copies TWordViwer + 0xF4 into the local text buffer via the RTL string helper path; on the other branch it obtains the caption item's own value through the XML/interface accessor.
+- The same +0xF4 field is assigned by @System@@LStrAsg in LoadDocument (0x004B790A), so its use as the signData caption value is consistent with AnsiString storage.
+- The resulting text then enters the caption text processing loop and is later passed through the EmbedTextToImage path. This confirms the consumer path, but not the SignData payload grammar, character encoding policy beyond AnsiString storage, or byte-level rendered output.
+
+A follow-up analysis run adds direct traces for 0x004BFDB0, 0x004C17CC, and string helpers 0x004012D8/0x00401348. These should be inspected before implementing parsing or validation.
