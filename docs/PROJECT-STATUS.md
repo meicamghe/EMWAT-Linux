@@ -3760,3 +3760,8 @@ The first body-level attribute strings contradict several TD32 getter labels:
 - TD32 Get_Concator at 0x0047893C passes 0x004789B4, decoded as "separator".
 
 Therefore do not map interface slots from TD32 method names alone. The literal passed to the XML attribute accessor at 0x0044B4C0 is the current body-level evidence. The +0xB4/+0xB8 slot mapping is still open; +0xB4 plausibly returns the encryption selector, and +0xB8 plausibly returns the separator delimiter, but the interface table must confirm. The "concator" attribute may be read by a later getter (the 0x00478A84/0x00478BC8 bodies have not yet had their string literals decoded).
+
+
+## 2026-11-29 — seven-lane analysis expansion
+
+The parallel closure workflow now defines seven independent read-only lanes: XMLRTL contracts, SignData caption/image processing, WordConfig field mapping, print worker, SignData producer/request handoff, image-file staging/lifecycle, and GDI+ interface/TIFF dispatch. Workflow expansion commit: ec331aea0faf002f36aec9361c6273812271d00d. This is analysis infrastructure only; no runtime semantics were changed. The previous scanner SyntaxError has been corrected in the current source, but the expanded workflow must complete and its artifacts be reviewed before the scanner repair or any new reverse-engineering hypothesis is considered validated. PR #6 remains Draft/open/unmerged; live Almas, Windows, printer, scanner, and byte-parity acceptance remain outstanding.
