@@ -168,6 +168,10 @@ jobs:
           python tools/dump_pe_window.py analysis-input/EmwatMethods.bpl1 0x00484A60 0x70 "$out/adjustor-thunk-group-484A.md"
           python tools/dump_pe_window.py analysis-input/EmwatMethods.bpl1 0x00485A00 0x80 "$out/adjustor-thunk-group-485A.md"
           python tools/list_td32_symbols.py analysis-input/EmwatMethods.bpl1 TGPImage IGPImage IGPImageFormat IGPEncoderParameters TCreateTiff SeparateImages > "$out/gdiplus-interface-symbols.md"
+          for target in 004845C1 004845C9 004845D1 004845D9 004845E1 004845E9 00484A71 00484A79 00484A81 00484A89 00484A91 00484A99 00484AD1 00485A09 00485A11 00485A19 00485A21 00485A29 00485A31 00485A69; do
+            python tools/scan_pe_pointer_refs.py analysis-input/EmwatMethods.bpl1 "0x$target" "$out/adjustor-thunk-refs-$target.md" || true
+            python tools/scan_pe_pointer_refs_extended.py analysis-input/EmwatMethods.bpl1 "0x$target" "$out/adjustor-thunk-refs-extended-$target.md" || true
+          done
           python tools/trace_td32_multi_procedures.py analysis-input/EmwatMethods.bpl1 "$out" 0x004A5F68 0x004A609C 0x004A90D4 0x004A9464 0x004A9884 0x004A9A08 0x004A9CB8 0x004AA148 0x004AA310 0x004AA33C 0x004AA340 0x004A0E88 0x004A121B 0x004A1370 0x004A1784 0x004A02B8 0x004A02C1 0x004A02D7 0x00481C5C 0x00481C64 0x00481C6C 0x00481C74 0x00481C7C 0x00481D14 0x004908AC 0x004908E4 0x00490950 0x004909B4 0x00490A18 0x00490A84 0x00490AE8 0x00490B28 0x00490B64 0x00490C10 0x004A0148
           python tools/dump_pe_window.py analysis-input/EmwatMethods.bpl1 0x0064AF00 0x100 "$out/gdiplus-interface-table-window.md"
           for target in 0064AF40 0064AF3C 0064AF44 0064AF38; do
