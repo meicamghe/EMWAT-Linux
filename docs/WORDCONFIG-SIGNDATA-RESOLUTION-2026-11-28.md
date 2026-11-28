@@ -86,3 +86,19 @@ This establishes that the native SignData caption path uses ImageGear file savin
 The current analysis workflow decoded the wrong addresses when initially sampling the caption XML strings (procedure entry/exception addresses rather than the immediate string pointers). Therefore no caption attribute names are inferred from that output. The next trace must decode the actual string references `0x004C2D68`, `0x004C2D84`, `0x004C2DA4`, and `0x004C2DC8` and validate them against the `GetCaptionItems` body.
 
 **Implementation boundary:** keep the Python external payload opaque and bounded. Do not call ImageGear APIs or mutate Writer content based only on these static callsites; first recover the exact path, image format, metadata mapping, and a paired non-empty Windows fixture.
+
+
+## Run 2 — caption XML style attributes resolved (2026-11-28)
+
+The corrected caption-string extraction in parallel closure workflow run [46181620053](https://github.com/meicamghe/EMWAT-Linux/actions/runs/46181620053), SignData artifact `15277838475`, targeted the actual immediate string pointers used by `TWordViwer.GetCaptionItems` (`0x004C2B20–0x004C2DDF`). It recovered four exact UTF-16LE attribute names:
+
+| String VA | XML attribute | Use in GetCaptionItems |
+|---|---|---|
+| `0x004C2D68` | `bold` | presence checked; value is read and applied to the caption item |
+| `0x004C2D84` | `italic` | presence checked; value is read and applied to the caption item |
+| `0x004C2DA4` | `underline` | presence checked; value is read and applied to the caption item |
+| `0x004C2DC8` | `strikeout` | presence checked; value is read and applied to the caption item |
+
+The native routine checks each attribute and only enters the corresponding style update branch when the attribute lookup returns a positive result. This closes the four style-attribute names, but not the complete caption schema: dimensions, units, alignment, font family/size, colour, image path and the final XML output association still require separate evidence. The earlier run's string extraction at procedure/exception addresses was invalid and is superseded by this corrected pointer-targeted result.
+
+**Linux consequence:** these four names can be added to a parser/schema inventory and covered by fixture tests once a real caption XML fixture exists. Do not synthesize values or assume boolean lexical forms from the attribute names alone.
