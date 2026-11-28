@@ -402,3 +402,15 @@ The WordResponseXML symbol table and procedure bodies identify these getter pair
 | IsNew | 0x00478BC8 | 0x00474F14 |
 
 Each thunk adjusts EAX by -0x50 before jumping to its getter body. This is a concrete interface-adjustor pattern. Semantically, Get_Encryption is the likely source for the per-field urlencoded/base64 selector, and Get_Concator is the likely SignData delimiter getter. The parser's +0xB4/+0xB8 slots are consistent with Encryption/Concator respectively, but the actual interface table entries are still being scanned; do not call the slot mapping final until those entries are matched.
+
+
+## SignData source field traced to LoadDocument argument (2026-11-28)
+
+Evidence: SignData artifact `emwat-closure-next-sign-data-caption` from run [46186705122](https://github.com/meicamghe/EMWAT-Linux/actions/runs/46186705122), artifact ID `15279353936`.
+
+- The assignment to `TWordViwer+0xF4` is inside `TWordViwer.LoadDocument`, procedure range `0x004B7724–0x004B8A83`.
+- At `0x004B7902–0x004B790A`, the routine computes `Self+0xF4`, loads the stack argument at `[EBP+0x10]`, and calls `rtl230.bpl!@System@@LStrAsg` through thunk `0x00401250`.
+- This confirms that `TWordViwer+0xF4` is an AnsiString field populated directly from a stack argument of `LoadDocument`; it is not synthesized by `GetCaptionItemFont`.
+- `GetCaptionItemFont` later reads this same field when the caption key is `signData`, completing the dataflow from a `LoadDocument` argument into the SignData split/decode path.
+
+The exact source-level name/type of the stack argument at `[EBP+0x10]` and the caller that supplies it are still open. The next trace targets the `LoadDocument` entry and all callsites to identify the request-binding boundary and the producer of the decoded image filename.
