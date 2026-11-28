@@ -124,3 +124,10 @@ Consequences:
 TWordViwer.GetCaptionItemFont at 0x004C19C0 explicitly compares a caption item's name against the exact signData literal at 0x004C2718 (helper 0x004012D8). When the names match, it loads TWordViwer+0xF4 as the caption text; otherwise it reads the item's own XML/interface value. The same field is assigned through rtl230.bpl @System@@LStrAsg in LoadDocument, confirming AnsiString storage. The value then flows into the caption text-processing loop and the EmbedTextToImage path.
 
 This closes the field's role as the signData caption value, not its payload grammar or rendering parity. A follow-up lane now traces the processing helpers 0x004BFDB0 and 0x004C17CC plus RTL string helpers 0x004012D8/0x00401348. No parser/runtime changes are made until those helper bodies are understood and a paired Windows fixture is available.
+
+
+## Exact SignData key comparison
+
+Run 46183519646, SignData artifact 15278552535, resolves helper 0x004012D8 to rtl230.bpl @System@@LStrEqual. The GetCaptionItemFont branch compares the caption key to signData using AnsiString equality. This confirms the key comparison is case-sensitive RTL string equality (not a Unicode comparison or fuzzy match).
+
+The same trace labels 0x004BFDB0 as TWordViwer.SetFieldValue(TXmlWordConfigField, UnicodeString), a typed WordConfig field setter/converter, and 0x004C17CC as TCreateTiff.PrintWordDoc(UnicodeString). Neither should be treated as a SignData decoder. The helper at 0x00401348 goes through IAT slot 0x0062ECB4; its exact import symbol is pending the new package-table scan. SignData payload grammar remains unresolved.
