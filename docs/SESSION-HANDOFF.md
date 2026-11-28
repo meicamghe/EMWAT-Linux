@@ -1,3 +1,14 @@
+## Current branch checkpoint — 2026-11-28 (latest CI and XMLRTL helper follow-up)
+
+- Current branch head at note time: `48d855567d6d7188272e4792081366b9019fd894`; PR #6 remains Draft/open/unmerged, base `feature/recovery-retention-policy`.
+- Python Bridge, GTK Desktop and Debian package workflows all passed on this exact head: runs `46182112114`, `46182112136`, and `46182112097`, respectively.
+- The previous static closure run `46181854187` passed all three jobs. Its ForceSinglePageFiles getter body initializes a zero candidate, calls `0x0044B508` with `0x004EA790` and global `0x004E9BD8`, then converts through `0x00401448`; setter references literal `no` and checks `forceSinglePageFiles`. Do not call the default false until helper semantics are closed.
+- A new helper-level follow-up run `46182085889` adds raw traces for `0x0044B508`, `0x00401448`, `0x00401250`, and string `0x004EA790`; XMLRTL and print-worker jobs were still in progress at the last poll. Inspect the artifacts before changing the default interpretation.
+- Current status and evidence are in `docs/PROJECT-STATUS.md` and `docs/ENGINEERING-CHECKPOINT-2026-11-28-PR6.md`. The README is reconciled with the GTK startup implementation.
+- No runtime behavior has been changed based on speculative signData, caption, TIFF, or ForceSinglePageFiles assumptions. No live Almas, Windows, physical printer, or scanner acceptance has been performed. Do not merge or release.
+
+---
+
 ## Latest continuation — 2026-11-28 (after XMLRTL/SignData/print closure)
 
 - Current work branch head at note time: `6c808db10cff296799c23e5095bfe4aaca227f1d`; PR #6 remains Draft/open/unmerged and targets `feature/recovery-retention-policy`.
