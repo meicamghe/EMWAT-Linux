@@ -78,12 +78,16 @@ jobs:
           set -euo pipefail
           out=closure-next/sign-data
           mkdir -p "$out"
-          for target in 004C19C0 004C1A18 004C2B20 004C2D28 004C436C 004AFE88 004AFEB8 004AFF08 004AFF10 004B7AEB 004B7B2F; do
+          for target in 004012D8 00401348 004BFDB0 004C17CC 004C19C0 004C1A18 004C2B20 004C2D28 004C436C 004AFE88 004AFEB8 004AFF08 004AFF10 004B7AEB 004B7B2F; do
             python tools/trace_td32_procedure_skipdata.py analysis-input/EmwatMethods.bpl1 "0x$target" "$out/procedure-$target.md" || true
             python tools/trace_td32_callers.py analysis-input/EmwatMethods.bpl1 "0x$target" "$out/callers-$target.md" || true
           done
           python tools/decode_pe_strings.py analysis-input/EmwatMethods.bpl1 0x004C2D68 0x004C2D84 0x004C2DA4 0x004C2DC8 0x004C2718 > "$out/caption-xml-strings.md"
           python tools/scan_pe_pointer_refs.py analysis-input/EmwatMethods.bpl1 0x004C436C "$out/embed-text-to-image-pointer-refs.md" || true
+          for target in 004012D8 00401348; do
+            python tools/trace_pe_target.py analysis-input/EmwatMethods.bpl1 "0x$target" "$out/rtl-string-helper-$target.md" || true
+            python tools/trace_td32_callers.py analysis-input/EmwatMethods.bpl1 "0x$target" "$out/rtl-string-helper-callers-$target.md" || true
+          done
       - uses: actions/upload-artifact@v4
         if: always()
         with:
