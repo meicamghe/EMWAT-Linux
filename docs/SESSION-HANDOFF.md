@@ -485,3 +485,13 @@ No Linux release package was built. No additional workflow was dispatched. PR #2
 - urlencoded: 0x00455314's body decodes percent escapes (%HH) and maps '+' to space, despite TD32's UrlEncode label. This is the confirmed URL-decoding path used by SetFieldValue.
 - base64: the call path through 0x00455108/0x004735D0 is not yet proven to decode. 0x004735D0 is a short wrapper to 0x004738CC; Base64Decode procedures exist at 0x00473644/0x00473828/0x0047387C but are not linked to the field setter yet.
 - New trace targets include those Base64 procedures, 0x004551FC and 0x00402908. Do not implement the Base64 decoder until the caller chain is proven.
+
+
+## 2026-11-28 — WordConfig field-map findings
+
+- GetDocFieldIndex (0x004C0550) builds/updates the GAM document f-array; it logs field count and completion.
+- Signature field regex: ^sign.*end[0-2]?[0-9]?$; separate SignsArea key.
+- Supports single and multi-value XML field extraction; tracks XML index and twin-field relationships.
+- Skips fields by business rules, repeat processing, or exceptions; missing twin field and invalid GAM password have abort paths.
+- GetXmlFieldInfo (0x004BFC18) performs UnicodeString-key lookup and returns field index/metadata. The SignData delimiter and encoding are therefore selected through the field map.
+- Exact field names/order/indexes/twin relationships still need the real XML/GAM fixture. No runtime code changed.
