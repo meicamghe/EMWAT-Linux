@@ -330,3 +330,8 @@ A symbol cross-check distinguishes two similarly named routines:
 The GetCaptionItemFont parser receives/uses an IXMLFieldType interface object and invokes interface slots +0xB8 and +0xB4. The +0xB8 result is converted from AnsiString to UnicodeString and passed as the search token to System.Pos (0x00401398); this is the dynamic delimiter. The +0xB4 call returns the per-field metadata/output information and encoding value used by SetFieldValue. Exact IXMLFieldType property names behind these two slots are still unresolved; do not rename them to separator/concater/concator until the getter mapping is proven.
 
 The empty-SignData diagnostic mentions FillImageField. Its TD32 method address is 0x004BC30C; 0x004BCA88 is GetXmlFieldInfo, not FillImageField. A new trace includes both routines and scans IXMLFieldType interface calls to map the getters and empty-data clearing path.
+
+
+## Empty-SignData / FillImageField attribution correction (2026-11-28)
+
+Correction to the earlier wording: the empty-data branch inside GetCaptionItemFont (0x004C19C0) calls GetXmlFieldInfo at 0x004BCA88 and returns; the trace does not show a direct call to FillImageField from this branch. The string "No sign data. but calling (FillImageField) for clearing image fields area completed." is located in an adjacent image-processing routine, not within the GetCaptionItemFont procedure body. The actual FillImageField method is 0x004BC30C. Its caller chain is being traced separately; do not attribute that log or the clearing action to GetCaptionItemFont until the direct/indirect call path is proven.
