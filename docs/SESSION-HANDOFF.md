@@ -410,3 +410,10 @@ No Linux release package was built. No additional workflow was dispatched. PR #2
 - This supersedes the earlier @UStrAsg hypothesis. The forceSinglePageFiles default literal no is assigned to an AnsiString output buffer before the attribute-presence check; absent-attribute default is AnsiString no.
 - TWordViwer.LoadDocument callsite 0x004B790A assigns the field at TWordViwer+0xF4 through the same @LStrAsg helper, establishing AnsiString storage for SignData. This does not decode the payload.
 - The latest workflow also traces callers of 0x00401250 and additional TXMLOutputType class methods; inspect its artifacts for any further confirmation. No runtime code changed.
+
+
+## 2026-11-28 — SignData consumer path and helper follow-up
+
+- TWordViwer.GetCaptionItemFont at 0x004C19C0 compares the caption item's name to literal signData (0x004C2718) through helper 0x004012D8. On match, it reads TWordViwer+0xF4 as caption text; otherwise it reads the item's own XML/interface value.
+- The +0xF4 field is assigned via rtl230.bpl @System@@LStrAsg, so the SignData storage path is AnsiString. The consumer path leads into caption text processing and EmbedTextToImage.
+- New SignData trace targets include helpers 0x004BFDB0, 0x004C17CC, 0x004012D8 and 0x00401348. Inspect their artifacts before inferring SignData grammar or adding a decoder. Byte-level output parity remains unverified.
