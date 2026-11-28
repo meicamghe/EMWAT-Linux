@@ -82,8 +82,6 @@ jobs:
           set -euo pipefail
           out=closure-next/sign-data
           mkdir -p "$out"
-          for target in 004012D8 00401348 004BFDB0 004C17CC 004C19C0 004C1A18 004C25C4 004C260C 004C26E0 004C2730 004C27BC 004C281C 004C2844 004C287C 004C2B20 004C2D28 004C436C 004AFE88 004AFEB8 004AFF08 004AFF10 004B7AEB 004B7B2F; do
-          done
           python tools/trace_td32_multi_procedures.py analysis-input/EmwatMethods.bpl1 "$out" 0x004012D8 0x00401348 0x004BFDB0 0x004C17CC 0x004C19C0 0x004C1A18 0x004C25C4 0x004C260C 0x004C26E0 0x004C2730 0x004C27BC 0x004C281C 0x004C2844 0x004C287C 0x004C2B20 0x004C2D28 0x004C436C 0x004AFE88 0x004AFEB8 0x004AFF08 0x004AFF10 0x004B7AEB 0x004B7B2F
           python tools/trace_td32_multi_callers.py analysis-input/EmwatMethods.bpl1 "$out/callers-batch.md" 0x004012D8 0x00401348 0x004BFDB0 0x004C17CC 0x004C19C0 0x004C1A18 0x004C25C4 0x004C260C 0x004C26E0 0x004C2730 0x004C27BC 0x004C281C 0x004C2844 0x004C287C 0x004C2B20 0x004C2D28 0x004C436C 0x004AFE88 0x004AFEB8 0x004AFF08 0x004AFF10 0x004B7AEB 0x004B7B2F
           python tools/list_td32_symbols.py analysis-input/EmwatMethods.bpl1 GetDocFieldIndex SetFieldValue TXmlWordConfigField > "$out/wordconfig-field-symbols.md"
@@ -116,8 +114,6 @@ jobs:
           set -euo pipefail
           out=closure-next/print-worker
           mkdir -p "$out"
-          for target in 004A5F68 004A609C 004A90D4 004A9464 004A9884 004A9A08 004A9CB8 004AA148 004AA310 004AA33C 004AA340 004A0E88 004A121B 004A1370 004A1784 004A02B8 004A02C1 004A02D7; do
-          done
           python tools/decode_pe_strings.py analysis-input/EmwatMethods.bpl1 0x004A15EC 0x004A1634 0x004A1684 0x004A16A8 0x004A16BC 0x004A16C8 0x004A16DC 0x004A16F0 0x004A16FC 0x004A170C 0x004A1724 0x004A1744 0x004A1784 0x004A17A4 0x004A17C0 0x004A1844 0x004A1860 0x004A1864 0x004A1894 0x004A18B0 0x004A18BC 0x004A18D8 0x004A18E0 0x004A18FC 0x004A1914 0x004A1938 0x004A199C 0x004A19F4 0x004A1A00 0x004A1A10 0x004A1A1C 0x004A1A28 0x004A1A3C 0x004A1A48 0x004A1A60 0x004A071C 0x004A08F4 0x004A0960 0x004A09C0 > "$out/worker-path-and-launch-strings.md"
           python tools/scan_pe_pointer_refs.py analysis-input/EmwatMethods.bpl1 0x004A1784 "$out/output-path-pointer-refs.md" || true
           python tools/list_td32_symbols.py analysis-input/EmwatMethods.bpl1 TGPImage SaveAdd GdipSaveImageToFile GdipSaveAdd TCreateTiff SeparateImages > "$out/gdiplus-tiff-symbols.md"
@@ -145,7 +141,7 @@ jobs:
           python - <<'PY' > "$out/gdiplus-imports.md"
           import pefile
           pe = pefile.PE("analysis-input/EmwatMethods.bpl1", fast_load=False)
-          print("# GDI+ import inventory\\n")
+          print("# GDI+ import inventory\n")
           for entry in getattr(pe, "DIRECTORY_ENTRY_IMPORT", []):
               dll = entry.dll.decode("ascii", "replace")
               for imp in entry.imports:
