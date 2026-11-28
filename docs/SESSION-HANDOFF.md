@@ -599,3 +599,14 @@ Therefore do not map interface slots from TD32 method names alone. The literal p
 - Seven lanes and their boundaries are listed in docs/SEVEN-LANE-CLOSURE-2026-11-29.md.
 - This workflow is static PE/TD32 analysis only. Do not claim live Almas acceptance, Windows output parity, printer/scanner acceptance, or TIFF/SignData byte parity. Keep PR #6 Draft/open/unmerged.
 - The connector's commit-to-workflow-runs lookup only reports pull-request-triggered runs; an empty result for the push commit is not evidence that the push workflow did not run. Verify through Actions UI or a run-list endpoint before reporting CI status.
+
+
+## 2026-11-29 — closure workflow failure diagnosis and repaired run
+
+- Historical runs #70 (46187432592) and #71 (46187515863) completed successfully with the original four lanes; all four jobs passed and each run produced four non-expired artifacts.
+- Runs #72–#76 (46189053468, 46189115692, 46189118891, 46189121357, 46189124249) failed before job creation; GitHub returned no jobs and no artifacts for these runs.
+- Root cause found in the workflow source: sign-data-producer was accidentally placed at root indentation rather than under jobs:. The workflow therefore failed validation before job creation. The three new lane keys are now consistently nested under jobs:.
+- The push.paths allowlist was also incomplete: it omitted tools/list_td32_symbols.py and bpl-analysis/EmwatMethods-import-and-caller-trace.md, both referenced by job commands. Both paths are now included.
+- Repair commit: f6d8b2aa195a6e25443ff414974ee2c369f071c4. The push automatically created run #77 (46189425303); GitHub has parsed seven separate jobs: XMLRTL, SignData caption, WordConfig, print worker, SignData producer, image-file lifecycle, and GDI+ dispatch. At handoff time all seven were in progress; final conclusions and artifacts are pending.
+- A manual workflow_dispatch was not separately invoked: the corrective push triggered the configured push event and produced the seven-job run. Do not report the run as green until all seven jobs complete and all artifacts are reviewed.
+- The three main project workflows on commit 3d9b81f (Python Bridge, GTK Desktop, Debian Package) passed independently. PR #6 remains Draft/open/unmerged. No runtime behavior was changed.
