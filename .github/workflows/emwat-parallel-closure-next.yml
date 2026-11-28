@@ -173,7 +173,7 @@ jobs:
           # Extended pointer scans found three groups of rel32 adjustor-thunk candidates.
           # Trace each thunk entry (the E9 opcode is four bytes before the rel32 field)
           # and dump the surrounding code windows; these are candidates until dispatch is mapped.
-          for target in 004845C1 004845C9 004845D1 004845D9 004845E1 004845E9 00484AD1 00484A71 00484A79 00484A81 00484A89 00484A91 00484A99 00485A09 00485A11 00485A19 00485A21 00485A29 00485A31 00485A69; do
+          for target in 004845C1 004845C9 004845D1 004845D9 004845E1 004845E9 00484AD1 00484A71 00484A79 00484A81 00484A89 00484A91 00484A99 004849B1 004849D1 004849D9 00485A09 00485A11 00485A19 00485A21 00485A29 00485A31 00485A69; do
             python tools/trace_pe_target.py analysis-input/EmwatMethods.bpl1 "0x$target" "$out/adjustor-thunk-$target.md" || true
           done
           python tools/dump_pe_window.py analysis-input/EmwatMethods.bpl1 0x004845B0 0x70 "$out/adjustor-thunk-group-4845.md"
