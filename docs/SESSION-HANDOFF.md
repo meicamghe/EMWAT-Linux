@@ -395,3 +395,10 @@ No Linux release package was built. No additional workflow was dispatched. PR #2
 - Cross-callsite ABI resolves the helper's behavior without guessing its module name: 0x004EA7CF passes the output-string address in EAX and literal no in EDX; 0x004B790A passes TWordViwer+0xF4 as destination and a UnicodeString input as source. This matches Delphi @UStrAsg (destination EAX, source EDX).
 - Therefore no is the output-string default when forceSinglePageFiles is absent, not a comparison value. When present, the attribute is read and converted to a string. The TD32 Set_ForceSinglePageFiles label at 0x004EA7A8 is getter-shaped; the TD32 Get_ForceSinglePageFiles label at 0x004EA760 actually registers the constraints child node.
 - Exact package import identity and accepted lexical values still need closing. No runtime code changed. New workflow run after the package-import and additional caller tracing updates is pending; inspect it before claiming final symbol resolution.
+
+
+## 2026-11-28 — GDI+ TIFF call-chain expansion
+
+- Print-worker artifact 15278686342 from run 46183114860 confirms GDI+ imports: GdipSaveAddImage (IAT 0x006307CC), GdipSaveAdd (0x006307D0), GdipSaveImageToFile (0x006307D8), GdipDisposeImage (0x006307DC), GdipCreateBitmapFromFile (0x0063074C), and GdipLoadImageFromFile (0x006307EC).
+- TD32 symbols identify GDI+ import thunks at 0x00481C5C/0x00481C6C/0x00481C74 and TGPImage.Save overloads at 0x004908AC/0x004908E4/0x00490950/0x004909B4 plus SaveAdd overloads at 0x00490A18/0x00490A84.
+- These are symbol/import inventories, not proof of the actual TCreateTiff call order or final flush. The latest analysis workflow expands tracing to these bodies/callers and TCreateTiff.SeparateImages at 0x004A0148. Inspect the new artifact before implementing TIFF lifecycle behavior.
