@@ -208,3 +208,24 @@ The ImageGear import table resolves the `EmbedTextToImage` calls and supersedes 
 The `0x004C436C` body converts the per-segment UnicodeString to AnsiString/PChar and passes it to `IG_load_file`; on success it reads and sets image resolution, then calls `IG_image_delete`. This body does not call `IG_save_file`, `IG_IP_color_promote`, or `IG_image_is_valid`. Those earlier TD32-derived labels were one-slot-shifted and must not be used for this function.
 
 This confirms the SignData segment is used as an image filename/path at this handoff. The actual path producer, staging directory, and lifetime are not yet known. This correction concerns the ImageGear SignData path only; the separate GDI+ TIFF Save/SaveAdd interface mapping remains open.
+
+
+## SeparateImages active-interface table narrowed to the -0x18 table (2026-11-28)
+
+Evidence: print-worker artifact from run [46186126168](https://github.com/meicamghe/EMWAT-Linux/actions/runs/46186126168), artifact ID `15280020491`.
+
+The three indirect calls in `TCreateTiff.SeparateImages` use the same interface-vtable pointer loaded from `[ebp-0x0C]`:
+
+- `0x004A0470`: `call [ebx+0x48]`, where EBX is the vtable pointer from `[ebp-0x0C]`.
+- `0x004A0507`: `call [edi+0x5C]`, where EDI is loaded from the same `[ebp-0x0C]` object.
+- `0x004A0568`: `call [ecx+0x58]`, where ECX is loaded from the same `[ebp-0x0C]` object.
+
+Of the three discovered interface-adjustor arrays, only the table candidate at `0x00484B70` has function entries at all three offsets. Its entries are:
+
+- vtable `+0x48` → thunk `0x004849B1`
+- vtable `+0x58` → thunk `0x004849D1`
+- vtable `+0x5C` → thunk `0x004849D9`
+
+These thunks belong to the `-0x18` receiver-adjustor group, consistent with an interface subobject at offset `+0x18` in the implementing object. The other candidate tables at `0x004846C0` and `0x00485B08` do not have callable entries at all three offsets within their pointer arrays.
+
+This narrows the active `SeparateImages` interface to the `0x00484B70` table candidate, but the exact wrapper targets and GUID/name association are not yet decoded. The next print-worker run traces `0x004849B1`, `0x004849D1`, and `0x004849D9`; do not yet label these as Save, SaveAdd, SelectActiveFrame, or finalization until those targets are resolved.
