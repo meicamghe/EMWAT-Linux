@@ -386,3 +386,19 @@ This makes the generic native SignData flow:
 `outer signData` → delimiter split → per-segment Base64/URL decode → UnicodeString → AnsiString/PChar → `IG_load_file(path)` → image processing.
 
 **Linux implication:** the compatibility layer must resolve the decoded path to an available image file in its request-scoped storage. It must not treat the decoded value as the PNG byte array. The producer and lifetime of that Windows-side path (temporary file creation, upload/staging, cleanup, and whether the path is absolute or relative) are the next investigation target. Do not hard-code Windows path translation until the path producer and a real request fixture are traced.
+
+
+## TXMLFieldType property getter / adjustor-thunk map (2026-11-28)
+
+The WordResponseXML symbol table and procedure bodies identify these getter pairs:
+
+| Property | Getter body | Interface adjustor thunk |
+|---|---:|---:|
+| Mimetype | 0x00478568 | 0x00474EEC |
+| Encryption | 0x004786A4 | 0x00474EF4 |
+| Separator | 0x004787F0 | 0x00474EFC |
+| Concator | 0x0047893C | 0x00474F04 |
+| ParamId | 0x00478A84 | 0x00474F0C |
+| IsNew | 0x00478BC8 | 0x00474F14 |
+
+Each thunk adjusts EAX by -0x50 before jumping to its getter body. This is a concrete interface-adjustor pattern. Semantically, Get_Encryption is the likely source for the per-field urlencoded/base64 selector, and Get_Concator is the likely SignData delimiter getter. The parser's +0xB4/+0xB8 slots are consistent with Encryption/Concator respectively, but the actual interface table entries are still being scanned; do not call the slot mapping final until those entries are matched.
