@@ -217,3 +217,10 @@ The print-worker artifact 15279830643 distinguishes the class RVA method table a
 - 0x00485B08 → group starting 0x004859F1; thunks subtract 0x18.
 
 The class table entries are consistent with Clone at +0x48, SetPalette at +0x58, SaveAddImage at +0x5C, SaveImageToStream at +0x70, and GetImagePalette at +0x74. But the class-table owner and the exact interface table used by SeparateImages are still open. A new lane dumps the adjustor-thunk tables and scans indirect calls by slot offset; only then can the interface-slot mapping be considered closed.
+
+
+## IXMLFieldType getter distinction
+
+0x004BCA88 is the large GetXmlFieldInfo returning IXMLFieldType; 0x004BFC18 is the separate 285-byte dictionary lookup returning TXmlWordConfigField. GetCaptionItemFont uses an IXMLFieldType interface and calls slots +0xB8 and +0xB4. The +0xB8 result becomes the dynamic delimiter searched by System.Pos (0x00401398); +0xB4 supplies per-field metadata/encoding for SetFieldValue. Exact property names are not yet mapped, so keep raw separator/concater/concator attributes distinct.
+
+The empty-SignData message mentions FillImageField, whose TD32 address is 0x004BC30C. Do not confuse it with GetXmlFieldInfo at 0x004BCA88.
