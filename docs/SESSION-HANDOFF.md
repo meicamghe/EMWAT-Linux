@@ -1,3 +1,14 @@
+## Latest checkpoint — ForceSinglePageFiles correction and IAT follow-up (2026-11-28)
+
+- Current work branch head when written: `d36dc6aba57d9785cc1a946bdb935c13a2afbf11`; PR #6 remains Draft/open/unmerged, targeting `feature/recovery-retention-policy`.
+- Latest completed component CI on head `c00aef1`: Python Bridge, GTK Desktop and Debian package all passed. Documentation commits after that head have new CI runs; check the current branch head before claiming them green.
+- Analysis run `46182085889` completed all three lanes. Crucial correction: `0x0044B508` is `xmlrtl230.bpl!TXMLNode.RegisterChildNode`, and `0x00401448` is `rtl230.bpl!TInterfacedObject.AfterConstruction`. The TD32-labelled `Get_ForceSinglePageFiles` body at `0x004EA760` registers the `constraints` child node; it is not a proven Boolean getter. Withdraw the previous tentative false-default inference.
+- `Set_ForceSinglePageFiles` at `0x004EA7A8` remains body-confirmed to reference `forceSinglePageFiles`, compare against literal `no`, and read/convert the attribute when present. The comparison helper `0x00401250` uses IAT slot `0x0062ED30`; exact import descriptor/thunk analysis is running in workflow `46182337714`.
+- Next: inspect `46182337714` artifacts, identify the `0x0062ED30` import, then find the actual ForceSinglePageFiles getter via XML property registration/VMT and real callers. Do not implement a default based on the stale TD32 symbol label.
+- SignData ImageGear chain, caption style attributes, and JobFinishes.GAM sentinel are documented in the current checkpoint and focused crosswalks. No payload decoder or real Almas/printer/scanner acceptance is claimed.
+
+---
+
 ## Current branch checkpoint — 2026-11-28 (latest CI and XMLRTL helper follow-up)
 
 - Current branch head at note time: `48d855567d6d7188272e4792081366b9019fd894`; PR #6 remains Draft/open/unmerged, base `feature/recovery-retention-policy`.
