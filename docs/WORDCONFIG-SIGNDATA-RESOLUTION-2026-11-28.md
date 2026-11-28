@@ -335,3 +335,26 @@ The empty-SignData diagnostic mentions FillImageField. Its TD32 method address i
 ## Empty-SignData / FillImageField attribution correction (2026-11-28)
 
 Correction to the earlier wording: the empty-data branch inside GetCaptionItemFont (0x004C19C0) calls GetXmlFieldInfo at 0x004BCA88 and returns; the trace does not show a direct call to FillImageField from this branch. The string "No sign data. but calling (FillImageField) for clearing image fields area completed." is located in an adjacent image-processing routine, not within the GetCaptionItemFont procedure body. The actual FillImageField method is 0x004BC30C. Its caller chain is being traced separately; do not attribute that log or the clearing action to GetCaptionItemFont until the direct/indirect call path is proven.
+
+
+## Outer SignData is split and decoded per caption-item metadata (2026-11-28)
+
+Evidence: SignData artifact `emwat-closure-next-sign-data-caption` from run [46185267792](https://github.com/meicamghe/EMWAT-Linux/actions/runs/46185267792), artifact ID `15279546265`.
+
+The previously open link between the external `signData` parameter and `SetFieldValue` is now present in the body-level call chain:
+
+1. `TWordViwer.GetCaptionItemFont` at `0x004C19C0` compares the caption item's key with the literal `signData`. On that match, it loads the external value from `TWordViwer+0xF4`.
+2. It obtains a delimiter string through the caption-item interface accessor at vtable offset `+0xB8`. That string is passed to RTL `Pos` (`0x00401398`) to find boundaries in the external SignData value.
+3. For each delimited piece, it uses RTL `UStrCopy` (`0x00401388`) to extract the piece, obtains a second string through the caption-item accessor at `+0xB4`, and passes both to `TWordViwer.SetFieldValue` (`0x004BFDB0`). The `+0xB4` string is the encoding selector because `SetFieldValue` compares it with `urlencoded` and `base64`.
+4. It removes the processed prefix and delimiter with RTL `UStrDelete` (`0x00401390`) and repeats. When no delimiter remains, it processes the final tail through the same `+0xB4` encoding path.
+5. `GetCaptionItemFont` is called by `TWordViwer.AddImagesToDoc` at `0x004C048C`; it calls `TWordViwer.EmbedTextToImage` at `0x004C2186` with the resulting UnicodeString and caption-item array.
+
+This establishes the native SignData grammar at the control-flow level: **one external SignData string → split by the caption item's delimiter → decode each segment according to that caption item's encoding selector → pass the resulting value into the image/caption processing path.** The Base64 decoder and URL decoder identified above are therefore directly reachable from the external SignData consumer, not merely from an unrelated WordConfig field path.
+
+The two interface accessor offsets are identified by use (delimiter at `+0xB8`, encoding selector at `+0xB4`); their exact XML property names and the per-segment field ordering still need the live fixture/crosswalk. The current capture's `separator` and `encryption` attributes are candidate mappings, not yet asserted as the only source for every caption item.
+
+### Image handoff boundary
+
+`EmbedTextToImage` converts its UnicodeString argument through a WideString/AnsiString path, obtains a PChar, and passes it to the Gear import thunk at `0x004AFE88` before image-resolution, color-promotion, validity, and subsequent image operations. The thunk is TD32-labelled `IG_save_file`, but its exact imported DLL entry is being resolved separately. Do not yet assume that the decoded segment is raw PNG bytes or a filesystem path; the native handoff consumes a string pointer, and the exact Gear API contract plus a paired Windows fixture must settle that distinction.
+
+This closes the parser control flow, but not byte-for-byte image equivalence. No runtime SignData implementation was changed in this step.
