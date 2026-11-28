@@ -138,3 +138,15 @@ The same trace labels 0x004BFDB0 as TWordViwer.SetFieldValue(TXmlWordConfigField
 Run 46183688777, print-worker artifact 15279170983, finds TWordViwer.LoadDocument calls TCreateTiff.SeparateImages (0x004A0148) at 0x004B7A9C and 0x004B7ABD on two branches. SeparateImages creates/uses GDI+ image objects, iterates image frames and performs interface dispatch through vtable offsets +0x48, +0x5C and +0x58.
 
 The SaveAdd wrappers at 0x00490A18 and 0x00490A84 have no direct CALL xrefs; the current evidence is compatible with interface dispatch from SeparateImages, but the vtable slot-to-wrapper mapping is still unresolved. The print-worker lane now collects raw pointer references to those wrapper addresses so the interface table can be reconstructed. Do not hardcode a SaveAdd order yet.
+
+
+## SignData conversion path closed
+
+Run 46183775668, SignData artifact 15278886882, resolves IAT slot 0x0062ECB4 to rtl230.bpl @System@@UStrFromLStr. The helper converts an AnsiString source into a UnicodeString destination.
+
+Combined with the earlier findings, the pipeline is now:
+1. TWordViwer+0xF4 is assigned as AnsiString via @LStrAsg.
+2. GetCaptionItemFont compares the caption key to signData via @LStrEqual.
+3. On match, @UStrFromLStr converts the stored SignData AnsiString to a UnicodeString local buffer for downstream text processing.
+
+This resolves the string-type boundary but not the payload grammar or output parity. No runtime decoder has been implemented.
