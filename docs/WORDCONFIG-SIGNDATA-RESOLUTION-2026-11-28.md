@@ -303,3 +303,19 @@ Evidence: artifact `emwat-wordconfig-base64-family` from parallel closure run [4
 Therefore the native WordConfig `base64` branch is confirmed to decode Base64. The table-window capture and RTL buffer-helper mapping are added to the next analysis run to independently verify the lookup-table and string-buffer contracts.
 
 **Still not closed:** this proves the generic WordConfig field conversion. It does not prove that the separately supplied outer request parameter `signData` traverses this same branch for the `SignsStart†SignsEnd` field, nor that arbitrary decoded PNG bytes remain byte-identical after the AnsiString-to-UnicodeString conversion. Keep the Linux external SignData payload opaque until the field-map association and a paired non-empty Windows request/output are verified.
+
+
+## Base64 direction independently confirmed by lookup tables (2026-11-28)
+
+Evidence: WordConfig artifact from run [46185462727](https://github.com/meicamghe/EMWAT-Linux/actions/runs/46185462727), artifact ID `15279248868`.
+
+The PE data window independently confirms the decoder interpretation:
+
+- The table at `0x00627F58` contains the forward Base64 alphabet `ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/`.
+- The table used by `0x00473700` at `0x00627F98` is the reverse lookup: invalid characters map to `0xFF`, `A–Z` map to 0–25, `a–z` to 26–51, `0–9` to 52–61, `+` to 62 and `/` to 63.
+- `0x00473700` indexes that reverse table using the four input characters, combines the six-bit values, and writes one to three decoded bytes while honoring `=` padding.
+- `0x00473608` calculates the exact decoded byte count from the input's four-character groups and trailing padding. This matches the output buffer length allocated by `0x004738CC` before it calls `0x00473700`.
+
+This independent data-table evidence closes the direction question: the generic WordConfig `base64` branch decodes, not encodes. Earlier notes classifying its direction as unresolved are superseded by this code-and-table cross-check.
+
+The remaining work is to resolve the four RTL buffer helpers used around this decoder (`0x00401270`, `0x00401288`, `0x004012E0`, `0x004012F0`) and then prove whether the external `signData` parameter is passed through this exact field-conversion path. The decoded output's AnsiString-to-UnicodeString conversion still prevents any claim of byte-identical PNG preservation without a paired Windows fixture.
