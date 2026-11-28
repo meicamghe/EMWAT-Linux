@@ -241,3 +241,19 @@ Follow-up evidence: WordConfig artifact `emwat-closure-next-wordconfig-fields` f
 - Crucially, the current `SetFieldValue` Base64 branch directly calls `0x004735D0` (TD32-labelled `CalcEncodedSize`), not one of the Base64Decode-labelled entry points. That wrapper delegates to `0x004738CC`, whose body/symbol relationship is still under review. Therefore the presence of Base64Decode routines in the module does not prove that the `SetFieldValue` branch decodes the incoming field, and no Base64 behavior is implemented or claimed yet.
 
 The next analysis run traces the complete Base64 helper family and callers before deciding whether the `base64` branch is decoding, size calculation, finalization, or a different operation. The external SignData payload remains opaque until this is resolved against a non-empty Windows fixture.
+
+
+## WordConfig field map / GAM f-array behavior (2026-11-28)
+
+The WordConfig field-map lane recovered the key string literals used by GetDocFieldIndex at 0x004C0550:
+
+- "f-Array fields count: " and "f-array being Updated." show that the routine builds/updates an f-array of document fields.
+- Regex literal: ^sign.*end[0-2]?[0-9]?$ — used to recognize a signature-related field-name family.
+- "SignsArea" is a separate named field/area in the mapping path.
+- It logs single-value versus multi-value XML extraction, and tracks field index, XML index, twin status and twin field name.
+- It can skip fields by business rules, repeated processing, or exceptions; a missing twin field triggers an abort path.
+- A separate abort string reports that the GAM document is protected with an invalid password.
+
+GetXmlFieldInfo at 0x004BFC18 is a dictionary/list lookup by UnicodeString key and returns field index plus field metadata. GetDocFieldIndex iterates the f-array and calls GetXmlFieldInfo for each field, so the SignData delimiter/encoding/field destination are selected from this field map, not from a hard-coded parser table.
+
+This gives the structural map, but the actual field names, XML indices, twin relationships and per-field encoding values still depend on the real GAM/XML fixture. No runtime decoder was added.
