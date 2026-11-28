@@ -53,3 +53,13 @@ Older historical entries are retained as history, but current status must be rea
 - GTK startup injection is implemented on this PR branch; live Almas acceptance is not.
 - The previous Python CI stall is resolved and the latest Python/GTK/Debian checks on the PR head are green.
 - No signData decoding, TIFF/GDI+ parity, real printer/scanner acceptance, or release readiness is claimed.
+
+
+## Follow-up evidence — parallel closure run 1 (2026-11-28)
+
+- Parallel workflow [run 1](https://github.com/meicamghe/EMWAT-Linux/actions/runs/46181285312) completed successfully in all three jobs: XMLRTL contract, SignData caption, and print worker. Artifacts: XMLRTL `15277856865`, SignData `15277284195`, print worker `15277302762`.
+- SignData caption path now has four exact ImageGear import-thunk identities: `IG_save_file` (`0x004AFE88`), `IG_image_resolution_set` (`0x004AFF08`), `IG_IP_color_promote` (`0x004AFF10`), and `IG_image_is_valid` (`0x004AFEB8`). `EmbedTextToImage` calls them in that order, then performs an XML/interface result update. Payload decoding, exact image path/format, resolution units and output binding remain open.
+- Print worker path at `THidePrintingThread.Execute` now has an exact sentinel: `JobFinishes.GAM` at `0x004A1784`. Stale-file preflight, timed poll, and final success predicate all test this same file. It is not the `.tif` output. The fallback attempts `taskkill.exe /f /t /im zvprtsrv.exe`, `net stop Spooler`, then `net start Spooler`; newer Windows uses `RunAs`. The sentinel producer/path prefix remain unresolved. See `docs/THIDEPRINTINGTHREAD-FILE-WAIT-ANALYSIS-2026-11-28.md`.
+- Corrected the next analysis workflow to decode the actual caption XML string pointers (`0x004C2D68`, `0x004C2D84`, `0x004C2DA4`, `0x004C2DC8`), actual scanner XML attribute references, and all path/command strings surrounding `JobFinishes.GAM`. Its rerun [46181620053](https://github.com/meicamghe/EMWAT-Linux/actions/runs/46181620053) was in progress at the time of this checkpoint. Do not use the earlier mis-targeted caption/schema string output as evidence.
+- Latest fully completed PR validation at the then-current docs/code head `c22fdce`: Python Bridge run 1349, GTK run 401, and Debian package run 168 all passed. Later documentation-only commits triggered fresh checks; see current Actions before claiming the latest branch head green.
+- README and session handoff have been reconciled. PR #6 remains Draft/open/unmerged. No live Almas, Windows, printer, or scanner acceptance has been performed.
