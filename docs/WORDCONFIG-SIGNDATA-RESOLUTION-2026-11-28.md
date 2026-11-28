@@ -368,3 +368,21 @@ The WordConfig artifact 15279881376 confirms FillImageField at 0x004BC30C has tw
 ## TCaptionItem vtable attribution correction (2026-11-28)
 
 Correction to the immediately preceding IXMLFieldType attribution: TD32 names GetCaptionItemFont (0x004C19C0) with a TCaptionItem parameter, and the +0xB4/+0xB8 indirect calls in that procedure dereference the TCaptionItem parameter's vtable. They are not proven IXMLFieldType getters. The dynamic delimiter is therefore supplied by a TCaptionItem vtable property at +0xB8; +0xB4 supplies per-segment metadata/encoding. Exact property names remain unresolved. GetXmlFieldInfo at 0x004BCA88 separately returns IXMLFieldType for the document field-map path and must not be conflated with the TCaptionItem parser interface. A new symbol search targets TCaptionItem/GetCaptionItemFont.
+
+
+## Decoded SignData segment is consumed as an ImageGear filename (2026-11-28)
+
+Evidence: SignData artifact `emwat-closure-next-sign-data-caption` from run [46186126168](https://github.com/meicamghe/EMWAT-Linux/actions/runs/46186126168), artifact ID `15278829295`.
+
+The remaining binary-versus-path ambiguity is now resolved for the `EmbedTextToImage` path:
+
+- `GetCaptionItemFont` passes the per-segment decoded UnicodeString to `TWordViwer.EmbedTextToImage`.
+- `EmbedTextToImage` converts that UnicodeString through a WideString/AnsiString path, obtains a PChar using `rtl230.bpl!@System@@LStrToPChar` (thunk `0x004012E0`), and passes the pointer to Gear thunk `0x004AFE88`.
+- The BPL import crosswalk resolves IAT slot `0x00630D34` to `GEAR32PD.DLL!IG_load_file`. Thus the decoded string is consumed as an image filename/path by ImageGear, not passed as raw PNG bytes to the image loader.
+- The following calls resolve to `GEAR32PD.DLL!IG_image_resolution_get` (`0x00630CF4`), `IG_image_resolution_set` (`0x00630CF0`), `IG_image_is_valid` (`0x00630D1C` is separately mapped as `IG_image_delete` in the import table; verify call-role before describing cleanup), and color-promotion import `0x00630CF0`/adjacent slots as shown by the exact import crosswalk. Keep the API names attached to their exact IAT slots; do not infer from nearby thunk order.
+
+This makes the generic native SignData flow:
+
+`outer signData` → delimiter split → per-segment Base64/URL decode → UnicodeString → AnsiString/PChar → `IG_load_file(path)` → image processing.
+
+**Linux implication:** the compatibility layer must resolve the decoded path to an available image file in its request-scoped storage. It must not treat the decoded value as the PNG byte array. The producer and lifetime of that Windows-side path (temporary file creation, upload/staging, cleanup, and whether the path is absolute or relative) are the next investigation target. Do not hard-code Windows path translation until the path producer and a real request fixture are traced.
