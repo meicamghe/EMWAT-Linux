@@ -224,3 +224,8 @@ The class table entries are consistent with Clone at +0x48, SetPalette at +0x58,
 0x004BCA88 is the large GetXmlFieldInfo returning IXMLFieldType; 0x004BFC18 is the separate 285-byte dictionary lookup returning TXmlWordConfigField. GetCaptionItemFont uses an IXMLFieldType interface and calls slots +0xB8 and +0xB4. The +0xB8 result becomes the dynamic delimiter searched by System.Pos (0x00401398); +0xB4 supplies per-field metadata/encoding for SetFieldValue. Exact property names are not yet mapped, so keep raw separator/concater/concator attributes distinct.
 
 The empty-SignData message mentions FillImageField, whose TD32 address is 0x004BC30C. Do not confuse it with GetXmlFieldInfo at 0x004BCA88.
+
+
+## Empty-SignData clearing-path attribution correction
+
+GetCaptionItemFont's empty-data branch calls GetXmlFieldInfo (0x004BCA88) and returns; it does not directly call FillImageField in the traced body. The "No sign data...FillImageField..." diagnostic is in an adjacent image-processing routine. FillImageField itself is 0x004BC30C and its caller chain is under separate trace. Avoid claiming that GetCaptionItemFont performs the clearing until that path is proven.
