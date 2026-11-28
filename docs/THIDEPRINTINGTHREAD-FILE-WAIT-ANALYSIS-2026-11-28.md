@@ -125,3 +125,22 @@ The calls are visible at `0x004A1261–0x004A12D8` and `0x004A12DF–0x004A134A`
 Do not conflate these four concepts. The direct sentinel consumer is now established; the exact producer and its relationship to the GAM spooler/monitor process still need a caller/driver-side trace. The fallback's explicit termination of `zvprtsrv.exe` and Spooler restart is strong evidence of a recovery path, not proof that either component is the sentinel producer.
 
 **Linux consequence:** implement neither Windows process killing nor global spooler restart as a Linux behavior. First identify the sentinel producer/consumer contract and translate it to a scoped, per-job CUPS/IPP completion signal with bounded cleanup.
+
+
+## Run 2 — Word automation and timeout diagnostics (2026-11-28)
+
+The corrected worker string extraction from parallel closure run [46181620053](https://github.com/meicamghe/EMWAT-Linux/actions/runs/46181620053), artifact `15277544221`, adds these exact inline strings from `THidePrintingThread.Execute`:
+
+- `PrintWordDoc function called.` (`0x004A15EC`)
+- `PrintWordDoc loading doc file : ` (`0x004A1634`)
+- `Word.Application` (`0x004A1684`)
+- `PrintWordDoc Printing...` (`0x004A1744`)
+- `JobFinishes.GAM` (`0x004A1784`)
+- `PrintWordDoc waitout for completting print job of MS.Word...` (`0x004A17C0`)
+- `TIFF Creation Timed Out. Check Doc Margins ` (`0x004A1938`)
+- `PrintWordDoc print job of MS.Word complet.` (`0x004A199C`)
+- `PrintWordDoc function succeed.` (`0x004A1A60`)
+
+This strengthens the interpretation that this helper automates the Word printing session and then waits for the GAM completion sentinel before returning to the TIFF conversion path. The literal `Word.Application` is present in this procedure; the exact COM activation, print invocation and sentinel producer remain to be traced. The timeout message specifically points users to document margins, but does not prove which margin setting or page geometry caused a timeout.
+
+The prior Run-1 fallback remains unchanged: it attempts to kill `zvprtsrv.exe` and restart the Windows Spooler, then still requires the final `JobFinishes.GAM` existence predicate to succeed. Linux must not reproduce a global Windows spooler restart; translate only the proven per-job completion semantics.
