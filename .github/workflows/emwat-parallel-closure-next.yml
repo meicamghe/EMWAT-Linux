@@ -44,7 +44,7 @@ jobs:
             python tools/trace_td32_callers.py analysis-input/EmwatMethods.bpl1 "0x$target" "$out/callers-$target.md" || true
             python tools/scan_pe_pointer_refs.py analysis-input/EmwatMethods.bpl1 "0x$target" "$out/pointers-$target.md" || true
           done
-          python tools/decode_pe_strings.py analysis-input/EmwatMethods.bpl1 0x004EA6FC 0x004EA790 0x004EA86C 0x004EA87C 0x004EA9E0 0x004EA9F8 0x004EAAC0 0x004EAC10 0x004EAD68 0x004EAEC0 > "$out/schema-strings.md"
+          python tools/decode_pe_strings.py analysis-input/EmwatMethods.bpl1 0x004EA6FC 0x004EA73C 0x004EA790 0x004EA86C 0x004EA87C 0x004EA920 0x004EA9E0 0x004EA9F8 0x004EAAC0 0x004EAC10 0x004EAD68 0x004EAEC0 > "$out/schema-strings.md"
           python tools/list_td32_symbols.py analysis-input/EmwatMethods.bpl1 ForceSinglePageFiles TXMLConstraintsType > "$out/force-single-page-symbols.md"
           python tools/list_td32_symbols.py analysis-input/EmwatMethods.bpl1 TXMLOutputType OutputType > "$out/output-type-class-symbols.md"
           python tools/scan_pe_pointer_refs.py analysis-input/EmwatMethods.bpl1 0x004EA7A8 "$out/force-single-page-setter-vmt-refs.md" || true
