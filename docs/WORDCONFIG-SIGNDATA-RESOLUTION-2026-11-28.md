@@ -173,3 +173,20 @@ The full SetFieldValue body at 0x004BFDB0 now proves that TXmlWordConfigField ca
 - Any other encoding follows the plain Trim path.
 
 This is direct evidence that WordConfig field values can be encoded per field and decoded by SetFieldValue. The exact helper identities for 0x00455314, 0x00455108 and 0x004735D0, plus the full field-name/index mapping in GetXmlFieldInfo/GetDocFieldIndex, are being traced. Do not infer that every SignData segment uses either encoding until the corresponding TXmlWordConfigField metadata is tied to that segment.
+
+
+## SignData segmentation algorithm — dynamic delimiter and per-field decode (2026-11-28)
+
+The complete GetCaptionItemFont body at 0x004C19C0 now exposes the segmentation loop:
+
+1. It selects the SignData AnsiString only when the caption key equals signData, then converts it to a UnicodeString buffer with @UStrFromLStr.
+2. It obtains a delimiter string through an interface property call at vtable offset +0xB8 and searches the current buffer with helper 0x00401398 (call shape is delimiter, buffer, start index 1).
+3. It obtains the current TXmlWordConfigField descriptor through an interface property call at offset +0xB4.
+4. It copies the substring before the delimiter with @UStrCopy, passes that segment and the field descriptor to TWordViwer.SetFieldValue, then removes the consumed prefix with @UStrDelete.
+5. It repeats until no delimiter remains, then sends the final remainder through SetFieldValue using the final field descriptor.
+
+SetFieldValue applies the field's own encoding metadata: urlencoded or base64, otherwise plain Trim. Thus SignData is a sequence of ordered field values whose separator is obtained dynamically from XML/field metadata; it is not safe to hardcode a delimiter. Each segment is checked against a 0x400 length boundary before the PrintWordDoc path is used.
+
+When SignData is empty, the same method logs "No sign data. but calling (FillImageField) for clearing image fields area completed." and calls the image-field clearing path. It also loads igLzw32s.Dll in the non-empty image-processing path.
+
+The exact delimiter value, field order/index mapping, and helper identity at 0x00401398 remain open. The new run traces GetXmlFieldInfo (0x004BFC18), GetDocFieldIndex (0x004C0550), and the 0x00401398 helper. No parser/runtime changes have been made.
