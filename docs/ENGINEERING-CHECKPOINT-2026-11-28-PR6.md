@@ -107,3 +107,13 @@ Parallel closure run 46183114860, print-worker artifact 15278686342, recovered t
 - These names/addresses are inventory evidence only. The exact call chain from TCreateTiff, encoder parameter values, page sequence and final flush remain open.
 
 The print-worker lane has been extended to disassemble and collect callers for those wrappers and import thunks, and for TCreateTiff.SeparateImages at 0x004A0148. The new run must be inspected before drawing lifecycle conclusions.
+
+
+## Exact RTL helper identity and SignData storage type (2026-11-28)
+
+The dedicated Delphi .idata package scanner has now resolved the previously unknown helper. In run 46183230174, XMLRTL artifact 15278367576, slot 0x0062ED30 is descriptor 1, module rtl230.bpl, entry 76, import symbol @System@@LStrAsg (AnsiString assignment). This replaces the prior ABI-only @UStrAsg hypothesis.
+
+Consequences:
+- ForceSinglePageFiles method body 0x004EA7A8 passes its output-string address in EAX and literal no in EDX to @LStrAsg before checking attribute presence. Absent-attribute default is AnsiString no, not a comparison.
+- TWordViwer.LoadDocument callsite 0x004B790A passes TWordViwer+0xF4 as destination to the same @LStrAsg helper, proving the SignData field is assigned as AnsiString.
+- Non-empty SignData decoding, lexical validation for forceSinglePageFiles, and output parity remain open. No runtime code changed.
