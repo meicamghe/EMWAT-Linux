@@ -35,12 +35,12 @@ jobs:
           set -euo pipefail
           out=closure-next/xmlrtl
           mkdir -p "$out"
-          for target in 0044B488 0044B498 0044B4C0 0044B4D8 0044B508 004EA94C 004EAA08 004EAAD8 004EAB58 004EAC2C 004EACB0 004EAD84 004EAE08; do
+          for target in 0044B488 0044B498 0044B4C0 0044B4D8 0044B508 004EA760 004EA7A8 004EA94C 004EAA08 004EAAD8 004EAB58 004EAC2C 004EACB0 004EAD84 004EAE08; do
             python tools/trace_td32_procedure_skipdata.py analysis-input/EmwatMethods.bpl1 "0x$target" "$out/procedure-$target.md" || true
             python tools/trace_td32_callers.py analysis-input/EmwatMethods.bpl1 "0x$target" "$out/callers-$target.md" || true
             python tools/scan_pe_pointer_refs.py analysis-input/EmwatMethods.bpl1 "0x$target" "$out/pointers-$target.md" || true
           done
-          python tools/decode_pe_strings.py analysis-input/EmwatMethods.bpl1 0x004EA87C 0x004EA9E0 0x004EA9F8 0x004EAAC0 0x004EAC10 0x004EAD68 0x004EAEC0 > "$out/schema-strings.md"
+          python tools/decode_pe_strings.py analysis-input/EmwatMethods.bpl1 0x004EA6FC 0x004EA86C 0x004EA87C 0x004EA9E0 0x004EA9F8 0x004EAAC0 0x004EAC10 0x004EAD68 0x004EAEC0 > "$out/schema-strings.md"
           python tools/list_td32_symbols.py analysis-input/EmwatMethods.bpl1 ForceSinglePageFiles TXMLConstraintsType > "$out/force-single-page-symbols.md"
       - uses: actions/upload-artifact@v4
         if: always()
