@@ -1,3 +1,40 @@
+# Latest engineering status — 2026-11-28 (SignData and TIFF follow-up)
+
+**Branch:** `work/parallel-closure-2026-11-28` (observed head `80b6300e` at this checkpoint). **PR #6:** Open, Draft, not merged. Do not merge without explicit instruction.
+
+## Confirmed SignData path
+
+- `TWordViwer.GetCaptionItemFont` checks the caption key `signData` and reads the external value from `TWordViwer+0xF4`.
+- It gets a delimiter from caption-item interface accessor `+0xB8`, splits the outer string with RTL `Pos` / `UStrCopy` / `UStrDelete`, gets an encoding selector from accessor `+0xB4`, and calls `SetFieldValue` for each segment and the final tail.
+- `SetFieldValue` has body-confirmed URL decoding (`%xx` and `+` → space) and Base64 decoding. The Base64 direction is independently confirmed by the reverse alphabet lookup table at `0x00627F98` and four-input-character to up-to-three-output-byte logic.
+- The decoded segment is converted to UnicodeString, then `EmbedTextToImage` converts it to AnsiString/PChar and passes it to `GEAR32PD.DLL!IG_load_file`. It is therefore consumed as an image filename/path, not as raw PNG bytes.
+- `EmbedTextToImage` then calls `IG_image_resolution_get`, `IG_image_resolution_set`, and `IG_image_delete`. Correct IAT mapping: `0x00630D34=IG_load_file`, `0x00630CF4=IG_image_resolution_get`, `0x00630CF0=IG_image_resolution_set`, `0x00630D1C=IG_image_delete`. Do not use the earlier one-slot-shifted TD32 labels.
+- Still unknown: exact XML property names behind the +0xB4/+0xB8 accessors, producer/staging/lifetime of the decoded image path, and whether every segment uses Base64. No runtime SignData code changed; no live Almas or byte-parity claim.
+
+## TIFF interface progress
+
+- `TCreateTiff.SeparateImages` uses the same image-interface vtable pointer for virtual calls at `+0x48`, `+0x5C`, and `+0x58`.
+- Candidate interface table `0x00484B70` has callable entries at all three offsets: `+0x48→0x004849B1`, `+0x58→0x004849D1`, `+0x5C→0x004849D9`. Its adjustor group applies `this -= 0x18`. The next analysis run traces these exact thunks; do not yet label them Save/SaveAdd/SelectActiveFrame/finalization.
+- The earlier GDI+ API map was corrected: `0x00481C64→GdipSaveImageToFile`, `0x00481C6C→GdipSaveImageToStream`, `0x00481C74→GdipSaveAdd`, `0x00481C7C→GdipSaveAddImage`. Full TIFF page order and finalization remain open.
+
+## Other confirmed findings
+
+- WordConfig `urlencoded` branch is a URL decoder despite the stale TD32 `UrlEncode` label.
+- WordConfig Base64 helper labels are also stale; use body/table evidence rather than TD32 names.
+- XMLRTL `forceSinglePageFiles` routine assigns the absent-attribute output string `no`; this does not prove Boolean lexical parsing.
+- No runtime behavior was changed from static reverse engineering. Installation success is not Almas acceptance; physical printer/scanner behavior remains unverified.
+
+## CI snapshot
+
+- Last fully green core validation known at this checkpoint: commit `27f2ad4d` (Python Bridge, GTK Desktop, Debian package).
+- On commit `5174b38c`, Python Bridge passed; GTK and Debian were still running at last poll.
+- On `87e37039`, Python Bridge was running and the other core jobs queued.
+- Current observed head `80b6300e`: three core workflows queued; parallel closure run `46186705122` queued. These are not green until completed.
+
+See the focused crosswalks: `docs/WORDCONFIG-SIGNDATA-RESOLUTION-2026-11-28.md`, `docs/PRINT-WORKER-TIFF-SIGNDATA-CROSSWALK-2026-11-28.md`, and `docs/XMLRTL-HELPER-AND-SCHEMA-ACCESS-CROSSWALK-2026-11-28.md`.
+
+---
+
 ## 2026-11-28 — ForceSinglePageFiles symbol/body correction
 
 - Follow-up analysis run `46182085889` completed all three jobs successfully. It resolves `0x0044B508` as `xmlrtl230.bpl!TXMLNode.RegisterChildNode` and `0x00401448` as `rtl230.bpl!TInterfacedObject.AfterConstruction`.
