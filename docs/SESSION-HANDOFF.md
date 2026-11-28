@@ -469,3 +469,12 @@ No Linux release package was built. No additional workflow was dispatched. PR #2
 - base64 branch: UnicodeString→WideString conversion, helpers 0x00455108 and 0x004735D0, then conversion back to UnicodeString.
 - Other values use plain Trim. These are per-field encoding rules; do not assume all SignData segments use the same encoding.
 - Next: resolve the three decoder/helper bodies and recover the GetXmlFieldInfo/GetDocFieldIndex field-name/index mapping before implementing any SignData parser.
+
+
+## 2026-11-28 — SignData parser loop recovered
+
+- GetCaptionItemFont converts SignData AnsiString to UnicodeString, then repeatedly reads a delimiter through interface slot +0xB8 and searches the buffer using helper 0x00401398.
+- It copies the segment before the delimiter with UStrCopy, gets a TXmlWordConfigField descriptor through interface slot +0xB4, calls SetFieldValue, and removes the consumed prefix with UStrDelete. The last remainder is handled after the loop.
+- SetFieldValue decodes according to per-field encoding metadata: urlencoded, base64, or plain Trim. The delimiter is dynamic; do not hardcode a character.
+- The empty SignData branch calls the image-field clearing path (FillImageField) and logs its completion.
+- Still needed: resolve 0x00401398, delimiter value, GetXmlFieldInfo/GetDocFieldIndex field map, field order, and paired fixture. No parser/runtime changes.
