@@ -327,7 +327,7 @@ A symbol cross-check distinguishes two similarly named routines:
 - 0x004BCA88 is the large TWordViwer.GetXmlFieldInfo routine returning IXMLFieldType (12,688 bytes).
 - 0x004BFC18 is a separate small dictionary lookup returning TXmlWordConfigField (285 bytes).
 
-The GetCaptionItemFont parser receives/uses an IXMLFieldType interface object and invokes interface slots +0xB8 and +0xB4. The +0xB8 result is converted from AnsiString to UnicodeString and passed as the search token to System.Pos (0x00401398); this is the dynamic delimiter. The +0xB4 call returns the per-field metadata/output information and encoding value used by SetFieldValue. Exact IXMLFieldType property names behind these two slots are still unresolved; do not rename them to separator/concater/concator until the getter mapping is proven.
+The GetCaptionItemFont receives a TCaptionItem parameter; its vtable slots +0xB8 and +0xB4 supply the dynamic delimiter and per-segment metadata/encoding. IXMLFieldType is a separate interface returned by GetXmlFieldInfo. The +0xB8 result is converted from AnsiString to UnicodeString and passed as the search token to System.Pos (0x00401398); this is the dynamic delimiter. The +0xB4 call returns per-segment metadata/output information and the encoding value used by SetFieldValue. Exact IXMLFieldType property names behind these two slots are still unresolved; do not rename them to separator/concater/concator until the getter mapping is proven.
 
 The empty-SignData diagnostic mentions FillImageField. Its TD32 method address is 0x004BC30C; 0x004BCA88 is GetXmlFieldInfo, not FillImageField. A new trace includes both routines and scans IXMLFieldType interface calls to map the getters and empty-data clearing path.
 
