@@ -511,3 +511,12 @@ No Linux release package was built. No additional workflow was dispatched. PR #2
 - Example: 0x004845C1 adds -0x14 to EAX then jumps to 0x00490A18; 0x00484A71 adds -0x18 then jumps to the same method body.
 - Class-table slots align with Clone (+0x48), SetPalette (+0x58), SaveAddImage (+0x5C), SaveImageToStream (+0x70), GetImagePalette (+0x74), but the object/interface owner is not yet proven.
 - Next: inspect table contents/owners and all indirect CALL sites for +0x48/+0x58/+0x5C/+0x64/+0x68/+0x70/+0x74. Do not claim final SaveAdd/flush order until the active interface is identified.
+
+
+## 2026-11-28 — IXMLFieldType interface metadata
+
+- 0x004BCA88 = large GetXmlFieldInfo returning IXMLFieldType.
+- 0x004BFC18 = separate small dictionary lookup returning TXmlWordConfigField.
+- GetCaptionItemFont calls IXMLFieldType slots +0xB8 and +0xB4. +0xB8 yields the dynamic delimiter passed to System.Pos (0x00401398); +0xB4 yields per-field metadata/encoding for SetFieldValue.
+- Exact getter/property names remain unresolved; do not collapse separator/concater/concator.
+- FillImageField is 0x004BC30C; the empty-SignData log is not evidence that 0x004BCA88 itself is FillImageField.
