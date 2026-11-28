@@ -92,3 +92,36 @@ Cross-correlation with the Run-67 GearImgProc traces resolves helper `0x004010A8
 - This matches Delphi `TObject.ClassType` behavior.
 
 Therefore the WordViewer loop at `0x004B7D57` compares `ESI.ClassType` with the imported `EFOpenError` class pointer at `0x0062F850`. It repeats while the object's class is EFOpenError, pumping application messages and sleeping 5 ms, for up to 101 iterations. This is a bounded wait for an object currently in an EFOpenError class state to change; it is not the printer-worker completion signal. The remaining unknown is which object ESI references and which operation changes its class/state.
+
+
+## Run 1 — exact awaited sentinel and spooler-recovery fallback (2026-11-28)
+
+Evidence: parallel closure workflow [46181285312](https://github.com/meicamghe/EMWAT-Linux/actions/runs/46181285312), print-worker artifact `emwat-closure-next-print-worker` (artifact ID `15277302762`), procedure `0x004A0E88–0x004A1A9F`.
+
+The earlier unresolved filename at `0x004A1784` is now decoded as **`JobFinishes.GAM`**. This is not the `.tif` output extension. The worker constructs a path using this filename and passes that path to `FileExists(..., True)` at all three observed sites:
+
+- `0x004A1029`: stale-output preflight; if present, the path is passed to the delete helper at `0x004026B4`.
+- `0x004A11E1`: timed poll, with `Sleep(10)` between absent-file checks until the calculated deadline.
+- `0x004A121B`: final completion predicate; if present, the worker sets its success byte at `0x004A1370`.
+
+This corrects the earlier uncertainty: the file-existence gate in `THidePrintingThread.Execute` specifically waits for the `JobFinishes.GAM` sentinel. It must not be described as a direct wait for the TIFF file itself. The sentinel's producer, exact directory/path prefix, and atomic-write/flush behavior are still unresolved.
+
+### OS-version-specific recovery commands
+
+After the final sentinel check fails, the worker queries `GetVersionExW` using a 276-byte `OSVERSIONINFOW`-sized structure. It then invokes `ShellExecuteW` in three staged operations, checking each returned HINSTANCE against the success threshold 32:
+
+- For the legacy branch (major version <= 5): `taskkill.exe /f /t /im zvprtsrv.exe`, then `net stop Spooler`, wait 3 seconds, then `net start Spooler`, wait 50 ms.
+- For the newer branch (major version > 5): the same staged operations are issued with the `RunAs` verb instead of `Open`.
+
+The calls are visible at `0x004A1261–0x004A12D8` and `0x004A12DF–0x004A134A`; string literals are decoded at `0x004A1864`, `0x004A1894`, `0x004A18B0`, `0x004A18BC`, `0x004A18D8`, `0x004A18E0`, and `0x004A18FC`. ShellExecute success alone does not mark the worker successful: only the final `FileExists(JobFinishes.GAM)` branch sets the success byte.
+
+### Corrected signal relationship
+
+- Word spool-queue disappearance is a separate earlier print-stage gate.
+- `JobFinishes.GAM` is the exact file sentinel consumed by `THidePrintingThread.Execute`.
+- The `.tif` output extension is separately used by the later TIFF/image pipeline.
+- Agent heartbeat remains a separate service-liveness signal.
+
+Do not conflate these four concepts. The direct sentinel consumer is now established; the exact producer and its relationship to the GAM spooler/monitor process still need a caller/driver-side trace. The fallback's explicit termination of `zvprtsrv.exe` and Spooler restart is strong evidence of a recovery path, not proof that either component is the sentinel producer.
+
+**Linux consequence:** implement neither Windows process killing nor global spooler restart as a Linux behavior. First identify the sentinel producer/consumer contract and translate it to a scoped, per-job CUPS/IPP completion signal with bounded cleanup.
