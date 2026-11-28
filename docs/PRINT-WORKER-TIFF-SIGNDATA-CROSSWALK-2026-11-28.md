@@ -102,3 +102,15 @@ The direct caller crosswalk confirms these are import thunks and places all four
 The filename literal at `0x004A1784` is `JobFinishes.GAM`. `THidePrintingThread.Execute` uses this same literal for stale-file preflight, timed polling, and final success predicate. It is a completion sentinel, not the TIFF `.tif` image output. On timeout the worker attempts a staged recovery sequence: terminate `zvprtsrv.exe`, stop the Windows Spooler, then start it again; the newer-OS branch uses the `RunAs` ShellExecute verb. The final success byte is still set only when the sentinel appears.
 
 This narrows the cross-system translation target: Linux should wait on a scoped per-job CUPS/IPP completion result, not mimic a global Windows spooler restart or treat a TIFF file as the print-completion sentinel. The actual Windows sentinel producer and its path prefix remain unresolved.
+
+
+## GDI+ TIFF Save/SaveAdd symbol and import inventory (2026-11-28)
+
+The print-worker artifact from parallel run 46183114860 (artifact 15278686342) now provides a concrete symbol/import inventory for the TIFF encoder path:
+
+- GDI+ import slots: GdipSaveAddImage at 0x006307CC; GdipSaveAdd at 0x006307D0; GdipSaveImageToFile at 0x006307D8; GdipDisposeImage at 0x006307DC; GdipCreateBitmapFromFile at 0x0063074C; GdipLoadImageFromFile at 0x006307EC.
+- GDI+ import-thunk symbols: GdipSaveImageToFile at 0x00481C5C; GdipSaveAdd at 0x00481C6C; GdipSaveAddImage at 0x00481C74.
+- Delphi wrapper symbols: TGPImage.Save overloads at 0x004908AC, 0x004908E4, 0x00490950, and 0x004909B4; TGPImage.SaveAdd overloads at 0x00490A18 and 0x00490A84.
+- The inventory establishes the available API and wrapper entry points, but not yet which overload is called by TCreateTiff, the exact encoder parameter values per call, or the finalization/flush order.
+
+The next parallel closure workflow expands the print lane to trace these wrapper bodies, their direct callers, the import-thunk targets, and TCreateTiff.SeparateImages at 0x004A0148. Do not implement a TIFF lifecycle from symbol names alone.
