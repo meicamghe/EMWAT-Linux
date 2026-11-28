@@ -3669,7 +3669,7 @@ Base64/GDI+ load closure (run 46121270958): Base64Decode is a shared AnsiString-
 
 ### SignData / WordConfig
 
-- GetCaptionItemFont (0x004C19C0) parses SignData as a sequence of field values. It obtains a dynamic delimiter through IXMLFieldType slot +0xB8, searches with System.Pos (0x00401398), copies each segment with UStrCopy, removes it with UStrDelete, and passes each segment to SetFieldValue.
+- GetCaptionItemFont (0x004C19C0) parses SignData as a sequence of field values. It obtains a dynamic delimiter through the TCaptionItem vtable slot +0xB8, searches with System.Pos (0x00401398), copies each segment with UStrCopy, removes it with UStrDelete, and passes each segment to SetFieldValue.
 - IXMLFieldType slot +0xB4 supplies per-field metadata/encoding. Exact XML property names behind +0xB4/+0xB8 remain unresolved; do not collapse separator, concater and concator spellings.
 - SetFieldValue (0x004BFDB0) has per-field urlencoded and base64 paths. The URL path decodes %HH and maps '+' to space, despite the TD32 UrlEncode label. The Base64 path is confirmed by body-level analysis and a Wine 11 direct probe: 0x004735D0 → 0x004738CC → 0x00473608 (decoded-size calculation) → 0x00473700 (decoder), despite misleading TD32 Base64Encode labels.
 - GetDocFieldIndex (0x004C0550) builds/updates the GAM f-array, handles single/multi XML values and twin fields, recognizes the signature-field regex ^sign.*end[0-2]?[0-9]?$ and SignsArea, and has business/repeat/exception skips plus missing-twin/protected-GAM abort paths.
