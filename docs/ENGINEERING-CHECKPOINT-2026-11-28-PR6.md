@@ -117,3 +117,10 @@ Consequences:
 - ForceSinglePageFiles method body 0x004EA7A8 passes its output-string address in EAX and literal no in EDX to @LStrAsg before checking attribute presence. Absent-attribute default is AnsiString no, not a comparison.
 - TWordViwer.LoadDocument callsite 0x004B790A passes TWordViwer+0xF4 as destination to the same @LStrAsg helper, proving the SignData field is assigned as AnsiString.
 - Non-empty SignData decoding, lexical validation for forceSinglePageFiles, and output parity remain open. No runtime code changed.
+
+
+## SignData field consumer path confirmed (2026-11-28)
+
+TWordViwer.GetCaptionItemFont at 0x004C19C0 explicitly compares a caption item's name against the exact signData literal at 0x004C2718 (helper 0x004012D8). When the names match, it loads TWordViwer+0xF4 as the caption text; otherwise it reads the item's own XML/interface value. The same field is assigned through rtl230.bpl @System@@LStrAsg in LoadDocument, confirming AnsiString storage. The value then flows into the caption text-processing loop and the EmbedTextToImage path.
+
+This closes the field's role as the signData caption value, not its payload grammar or rendering parity. A follow-up lane now traces the processing helpers 0x004BFDB0 and 0x004C17CC plus RTL string helpers 0x004012D8/0x00401348. No parser/runtime changes are made until those helper bodies are understood and a paired Windows fixture is available.
