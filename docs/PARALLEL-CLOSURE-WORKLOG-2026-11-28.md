@@ -144,3 +144,14 @@ Closure criteria:
 ## Execution rule
 
 Workstreams may proceed independently, but changes that affect shared protocol contracts must be integrated only after their evidence and tests are available. Keep changes isolated, avoid merging the long-lived feature branch into `main` until its nine-commit divergence is reconciled, and never report a workflow or hardware path as passed without an observed result.
+
+
+## 2026-11-29 — seven independent closure lanes
+
+Commit ec331aea0faf002f36aec9361c6273812271d00d adds three focused jobs to the parallel closure workflow:
+
+1. SignData producer — traces the upstream writer/request handoff around 0x004B790A and callers of the SignData/image-caption path.
+2. Image-file lifecycle — traces ImageGear helpers, WordViewer image split call sites, output/path strings, and potential staging/cleanup edges. These scans generate candidates; they do not prove a temp-file lifecycle unless callers and file APIs line up.
+3. GDI+ dispatch closure — correlates the known interface-table candidates, indirect slot calls, wrapper bodies, and import slots. It deliberately does not assign Save/SaveAdd semantics from TD32 labels alone.
+
+The four existing jobs remain: XMLRTL helper contracts, SignData caption/image helpers, WordConfig field map, and print-worker/file-wait handoff. The resulting seven jobs are read-only static analysis. Review all seven artifacts and update the focused crosswalks only with body-confirmed evidence. No runtime code was changed; PR #6 remains Draft/unmerged.
