@@ -386,3 +386,12 @@ No Linux release package was built. No additional workflow was dispatched. PR #2
 - Fixed `tools/scan_pe_import_thunks.py` to match the actual x86 opcode bytes, fixed `tools/trace_import_and_callers.py` to emit its detailed report to stdout, and fixed the closure workflow to include that report and watch the analysis scripts in its path filters.
 - New closure run `46182994432` and standard Python/GTK/Debian CI runs on head `766f10e` were in progress at the time of this note. Inspect artifacts and exact-head checks before claiming success.
 - The previous no-match result is withdrawn. The `0x00401250` target, `no` comparison semantics, and actual ForceSinglePageFiles getter/default remain unresolved. No runtime behavior was changed.
+
+
+## 2026-11-28 — ForceSinglePageFiles default closed by cross-callsite ABI
+
+- Run 46182994432, XMLRTL artifact 15277829081, fixed the earlier thunk-scan false negative: 0x00401250 is a real JMP [IAT] thunk through slot 0x0062ED30.
+- The IAT slot is not named by pefile's standard import descriptor table; raw on-disk value 0x00231F32 is outside the analyzed image. A Delphi .idata package-import scanner was added to resolve the package descriptor and thunk relation.
+- Cross-callsite ABI resolves the helper's behavior without guessing its module name: 0x004EA7CF passes the output-string address in EAX and literal no in EDX; 0x004B790A passes TWordViwer+0xF4 as destination and a UnicodeString input as source. This matches Delphi @UStrAsg (destination EAX, source EDX).
+- Therefore no is the output-string default when forceSinglePageFiles is absent, not a comparison value. When present, the attribute is read and converted to a string. The TD32 Set_ForceSinglePageFiles label at 0x004EA7A8 is getter-shaped; the TD32 Get_ForceSinglePageFiles label at 0x004EA760 actually registers the constraints child node.
+- Exact package import identity and accepted lexical values still need closing. No runtime code changed. New workflow run after the package-import and additional caller tracing updates is pending; inspect it before claiming final symbol resolution.
