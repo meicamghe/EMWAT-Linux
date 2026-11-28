@@ -39,7 +39,7 @@ jobs:
           set -euo pipefail
           out=closure-next/xmlrtl
           mkdir -p "$out"
-          for target in 0044B488 0044B498 0044B4C0 0044B4D8 0044B508 004EA760 004EA7A8 004EA94C 004EAA08 004EAAD8 004EAB58 004EAC2C 004EACB0 004EAD84 004EAE08; do
+          for target in 00401250 0044B488 0044B498 0044B4C0 0044B4D8 0044B508 004EA6C4 004EA760 004EA7A8 004EA8A8 004EA94C 004EAA08 004EAAD8 004EAB58 004EAC2C 004EACB0 004EAD84 004EAE08; do
             python tools/trace_td32_procedure_skipdata.py analysis-input/EmwatMethods.bpl1 "0x$target" "$out/procedure-$target.md" || true
             python tools/trace_td32_callers.py analysis-input/EmwatMethods.bpl1 "0x$target" "$out/callers-$target.md" || true
             python tools/scan_pe_pointer_refs.py analysis-input/EmwatMethods.bpl1 "0x$target" "$out/pointers-$target.md" || true
