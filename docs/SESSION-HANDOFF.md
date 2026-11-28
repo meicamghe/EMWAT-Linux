@@ -517,7 +517,7 @@ No Linux release package was built. No additional workflow was dispatched. PR #2
 
 - 0x004BCA88 = large GetXmlFieldInfo returning IXMLFieldType.
 - 0x004BFC18 = separate small dictionary lookup returning TXmlWordConfigField.
-- GetCaptionItemFont calls TCaptionItem vtable slots +0xB8 and +0xB4. +0xB8 yields the dynamic delimiter passed to System.Pos (0x00401398); +0xB4 yields per-field metadata/encoding for SetFieldValue.
+- GetCaptionItemFont calls +0xB8/+0xB4 on the interface pointer stored in the TCaptionItem record. +0xB8 yields the dynamic delimiter passed to System.Pos (0x00401398); +0xB4 yields per-field metadata/encoding for SetFieldValue.
 - Exact getter/property names remain unresolved; do not collapse separator/concater/concator.
 - FillImageField is 0x004BC30C; the empty-SignData log is not evidence that 0x004BCA88 itself is FillImageField.
 
@@ -536,4 +536,4 @@ The WordConfig artifact 15279881376 confirms FillImageField at 0x004BC30C has tw
 
 ## TCaptionItem vtable attribution correction (2026-11-28)
 
-Correction to the immediately preceding IXMLFieldType attribution: TD32 names GetCaptionItemFont (0x004C19C0) with a TCaptionItem parameter, and the +0xB4/+0xB8 indirect calls in that procedure dereference the TCaptionItem parameter's vtable. They are not proven IXMLFieldType getters. The dynamic delimiter is therefore supplied by a TCaptionItem vtable property at +0xB8; +0xB4 supplies per-segment metadata/encoding. Exact property names remain unresolved. GetXmlFieldInfo at 0x004BCA88 separately returns IXMLFieldType for the document field-map path and must not be conflated with the TCaptionItem parser interface. A new symbol search targets TCaptionItem/GetCaptionItemFont.
+Correction to the immediately preceding IXMLFieldType attribution: TD32 names GetCaptionItemFont (0x004C19C0) with a TCaptionItem parameter, and the +0xB4/+0xB8 indirect calls in that procedure dereference the TCaptionItem parameter's vtable. They are not proven IXMLFieldType getters. The dynamic delimiter is supplied by the interface pointer stored in the TCaptionItem record at +0xB8; +0xB4 supplies per-segment metadata/encoding. The exact interface type remains under crosswalk. Exact property names remain unresolved. GetXmlFieldInfo at 0x004BCA88 separately returns IXMLFieldType for the document field-map path and must not be conflated with the TCaptionItem parser interface. A new symbol search targets TCaptionItem/GetCaptionItemFont.
