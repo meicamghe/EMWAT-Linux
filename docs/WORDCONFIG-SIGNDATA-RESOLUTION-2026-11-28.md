@@ -190,3 +190,35 @@ SetFieldValue applies the field's own encoding metadata: urlencoded or base64, o
 When SignData is empty, the same method logs "No sign data. but calling (FillImageField) for clearing image fields area completed." and calls the image-field clearing path. It also loads igLzw32s.Dll in the non-empty image-processing path.
 
 The exact delimiter value, field order/index mapping, and helper identity at 0x00401398 remain open. The new run traces GetXmlFieldInfo (0x004BFC18), GetDocFieldIndex (0x004C0550), and the 0x00401398 helper. No parser/runtime changes have been made.
+
+
+## WordConfig field encoding branches — first body-level closure (2026-11-28)
+
+Evidence: parallel closure run [46184635977](https://github.com/meicamghe/EMWAT-Linux/actions/runs/46184635977), WordConfig artifact `emwat-closure-next-wordconfig-fields` (artifact ID `15279317150`).
+
+The native `TWordViwer.SetFieldValue` routine at `0x004BFDB0` compares the field's encoding label against two exact strings:
+
+- `urlencoded` at `0x004BFEE8`
+- `base64` at `0x004BFF0C`
+
+### urlencoded branch
+
+- The branch calls `0x00455314`, whose TD32 symbol says `Emwatutils.UrlEncode`.
+- The actual body does the reverse operation: it recognizes `%xx` sequences, converts the two following hexadecimal characters to a byte, changes `+` to a space, and copies other bytes unchanged. Its observed behavior is URL decoding, so the body semantics override the misleading `UrlEncode` symbol name.
+- The result is converted from AnsiString to UnicodeString through `rtl230.bpl!@System@@UStrFromLStr` (thunk `0x00401348`), passed through UnicodeString trimming, and then stored in the field.
+
+This is a confirmed URL-decoding path for WordConfig field values. It does not establish that every field uses this encoding; the native branch is conditional on the field's encoding metadata.
+
+### base64 branch — still open
+
+- The branch first calls `0x00455108`, identified by TD32 as `Emwatutils.StringToWideString`.
+- It then calls the wrapper at `0x004735D0`, whose TD32 symbol is `Base64.CalcEncodedSize`; that wrapper delegates to `0x004738CC`.
+- The resulting value is converted to UnicodeString via `@UStrFromLStr` before being stored. The helper at `0x004738CC` has not yet been traced, so the exact Base64 operation, input/output type, and whether this path decodes the payload are not claimed.
+
+### Single- and multi-value WordConfig path
+
+- `TWordViwer.GetDocFieldIndex` at `0x004C0550` calls `SetFieldValue` for the single-value path and inside a separate multi-value loop.
+- The associated diagnostic strings decode to `(single) value of field readed from xml.` and `(multi) values of field extracted from xml.`.
+- The multi-value path searches and slices the field value using RTL helper thunks around `0x00401388`, `0x00401390`, and `0x00401398`. Their exact semantics and the field-specific separator contract are the next trace target; do not assume that the fixture's `separator="&"` or `concater="\\n"` applies identically to every field family.
+
+**Implementation boundary:** the Linux resolver should continue preserving raw `encoding`, `separator`, `concater`, and `concator` metadata. URL decoding can be implemented only behind the proven per-field `urlencoded` condition and with regression fixtures. Do not implement Base64 decoding or apply it to external SignData until `0x004738CC` and a non-empty Windows SignData fixture are resolved.
