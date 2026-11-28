@@ -67,3 +67,16 @@ Workflow [46181854187](https://github.com/meicamghe/EMWAT-Linux/actions/runs/461
 - The setter's absence branch skips the attribute read and conversion. The getter's zero-initialized local is evidence for a candidate false/zero default, but the semantics of helper `0x0044B508`, conversion helper `0x00401448`, and string pointer `0x004EA790` have not yet been resolved. Do not declare the default false until those helpers are traced.
 
 A follow-up run now includes raw helper traces for `0x0044B508`, `0x00401448`, and `0x00401250`, plus the actual string pointer `0x004EA790`. Its output will determine whether zero is the effective absent-attribute default and what the `no` literal controls. Until then the property spelling and control-flow shape are confirmed, but its full Boolean serialization contract remains partially open.
+
+
+## Correction — TD32 ForceSinglePageFiles getter label is not body-validated (2026-11-28)
+
+The helper-level trace from workflow [46182085889](https://github.com/meicamghe/EMWAT-Linux/actions/runs/46182085889), XMLRTL artifact `15277857978`, invalidates the earlier tentative interpretation of `0x004EA760` as a Boolean getter:
+
+- `0x0044B508` is an import thunk to `xmlrtl230.bpl!@Xml@Xmldoc@TXMLNode@RegisterChildNode`.
+- `0x004EA790` is the string `constraints`.
+- `0x00401448` is an import thunk to `rtl230.bpl!@System@TInterfacedObject@AfterConstruction`.
+- The body at `0x004EA760` pushes zero as an argument, calls `RegisterChildNode` for `constraints`, then calls `AfterConstruction`. This is structurally a child-node registration/construction path, not a Boolean conversion. The TD32 label `TXMLOutputType.Get_ForceSinglePageFiles` is therefore stale or incorrectly associated and must not be used as proof of the property's getter or default.
+- The setter at `0x004EA7A8` remains independently body-confirmed to reference `no`, check the `forceSinglePageFiles` attribute, read it when present, and convert/store the result. The helper at `0x00401250` did not resolve to a file-backed module in this artifact, so the initial `no` comparison semantics remain open.
+
+**Superseding conclusion:** the ForceSinglePageFiles attribute name and setter path are confirmed; the getter/default remains unresolved. The previous statement that the getter's `push 0` suggested a false default is withdrawn. Resolve the actual getter through VMT/property metadata and its true callsites, and identify the `0x00401250` import target before implementing serialization. The separate `constraints` child-node constructor path must not be mistaken for that getter.
