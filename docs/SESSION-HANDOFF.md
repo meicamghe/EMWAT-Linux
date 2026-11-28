@@ -527,3 +527,8 @@ No Linux release package was built. No additional workflow was dispatched. PR #2
 - GetCaptionItemFont's empty SignData branch calls GetXmlFieldInfo at 0x004BCA88 and returns; no direct FillImageField call appears in that body.
 - The "No sign data...FillImageField..." message belongs to an adjacent image-processing routine.
 - FillImageField is 0x004BC30C; its direct caller scan is now included. Keep the clearing-path relationship unproven until the caller trace confirms it.
+
+
+## FillImageField direct caller established (2026-11-28)
+
+The WordConfig artifact 15279881376 confirms FillImageField at 0x004BC30C has two direct callsites, both inside FillTextField: 0x004BC9CB and 0x004BCA10. FillTextField therefore dispatches to image-field handling under two branches. This does not connect the separate "No sign data...FillImageField..." diagnostic to GetCaptionItemFont's empty SignData branch; that attribution remains open. The next run decodes the FillImageField field-name/type literals and traces FillTextField callers.
