@@ -123,3 +123,19 @@ The batched caller artifact from run 46183688777, print-worker artifact 15279170
 Inside SeparateImages, the code creates/uses GDI+ image objects, obtains frame counts, iterates image frames, and performs interface/VMT dispatch through offsets including +0x48, +0x5C, and +0x58. Direct-call scans show no direct caller references to TGPImage.SaveAdd wrappers 0x00490A18/0x00490A84, which is consistent with interface dispatch but does not prove which slot maps to which overload.
 
 Next: correlate the Save/SaveAdd wrapper addresses with TGPImage interface-table pointers and the +0x48/+0x5C/+0x58 callsites. Do not assume these slots are SaveAdd until the interface table is mapped.
+
+
+## GDI+ wrapper bodies override stale TD32 labels (2026-11-28)
+
+The completed print-worker artifact 15279151269 from run 46183775668 exposes a critical symbol/body mismatch. Use the imported GDI+ API reached by each body, not the TD32 method label, as the semantic evidence:
+
+- 0x004908E4 calls 0x00481C64, which is GdipSaveImageToStream.
+- 0x00490950 and 0x004909B4 call 0x00481C6C, which is GdipSaveAdd.
+- 0x00490A18 (TD32-labelled TGPImage.SaveAdd) calls 0x00481C64 / GdipSaveImageToStream, so this body is not a GdipSaveAdd implementation.
+- 0x00490A84 (also TD32-labelled TGPImage.SaveAdd) calls 0x00481C7C / GdipGetImageGraphicsContext, so this body is not a GdipSaveAdd implementation either.
+- 0x00490AFE, inside the TD32-labelled SelectActiveFrame range, calls 0x00481C74 / GdipSaveAddImage.
+- 0x004908AC (TD32-labelled TGPImage.Save) calls 0x00481D14 / GdipGetImagePalette.
+
+This confirms that the TD32 symbol labels around these methods are unreliable or stale, much like the XMLRTL method-label mismatch. The API-level call mapping is stronger than the labels, but it does not yet map the TCreateTiff interface slots to wrapper addresses.
+
+TCreateTiff.SeparateImages at 0x004A0148 calls through interface offsets +0x48, +0x5C, and +0x58. The raw absolute-pointer scan found no static pointer references to most of the Save/SaveAdd-labelled wrappers (only a debug-section reference to 0x004908AC), so the interface table may use another encoding or dispatch structure. A new run traces the surrounding method bodies and interface references; do not claim final SaveAdd/final-flush order until the slot map is proven.
