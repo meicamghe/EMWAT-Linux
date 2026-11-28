@@ -46,3 +46,43 @@ Until these are available, the correct status is: WordConfig is parsed, catalogu
 - `GetCaptionItems` (`0x004C2B20`) parses the caption-item structure and maps multiple attributes into XML.
 - This establishes a caption/image-rendering consumer for SignData. It does not establish how the base64 value is decoded or how the PNG/TIFF bytes are produced; do not decode/split the external payload by assumption.
 - The WordConfig fixture's `mimetype=image/png` and `encryption=base64` remain the authoritative metadata for the external binding; the native caption path explains where it is consumed, not the exact byte-level transformation.
+
+
+## Run 1 — ImageGear caption helper identity and call order (2026-11-28)
+
+Evidence: workflow [46181285312](https://github.com/meicamghe/EMWAT-Linux/actions/runs/46181285312), artifact `emwat-closure-next-sign-data-caption` (artifact ID `15277284195`), input BPL SHA-256 recorded in the print/SignData crosswalk.
+
+The new direct-call trace resolves four previously opaque helper addresses as ImageGear import thunks:
+
+| VA | Resolved ImageGear API | Caller evidence |
+|---|---|---|
+| `0x004AFE88` | `IG_save_file` | sole direct caller `EmbedTextToImage` at `0x004C43C7` |
+| `0x004AFF08` | `IG_image_resolution_set` | `EmbedTextToImage` at `0x004C43EE`; also used by `TGearImgProc.GearType` |
+| `0x004AFEB8` | `IG_image_is_valid` | `EmbedTextToImage` at `0x004C44E0`, plus independent image-editor callsites |
+| `0x004AFF10` | `IG_IP_color_promote` | `EmbedTextToImage` at `0x004C44D7` |
+
+The target procedures are six-byte import thunks (single indirect jump through their IAT slots), not locally implemented image algorithms. The caller scan independently corroborates the API labels and shows these calls belong to the caption renderer.
+
+### Confirmed EmbedTextToImage order
+
+Within `EmbedTextToImage` (`0x004C436C–0x004C4653`):
+
+1. It receives a UnicodeString and a dynamic array of `TCaptionItem`; initializes the output integer to zero.
+2. It converts a caption value through helper calls and invokes `IG_save_file` at `0x004C43C7`. A nonzero result branches to cleanup; the success path continues.
+3. It invokes `IG_image_resolution_set` at `0x004C43EE` with the caption-derived image parameters. The return value is then branched on values 2 and 4; those values select distinct unit-conversion constants before the output dimensions are normalized.
+4. It calls `IG_IP_color_promote` at `0x004C44D7` with six stack arguments.
+5. It calls `IG_image_is_valid` at `0x004C44E0`, then enters the XML/interface result-update path on the normal branch.
+
+This establishes that the native SignData caption path uses ImageGear file saving, resolution metadata, colour promotion and image validity checks. It is more specific than the earlier generic description “image/rendering helpers”.
+
+### What remains unproven
+
+- The exact file path and file format passed to `IG_save_file`, including whether the value is a temporary image, a source image, or an intermediate output.
+- The meaning and units of each `IG_image_resolution_set` argument and the two unit-conversion branches.
+- The exact `IG_IP_color_promote` argument semantics and colour-space target.
+- The XML node/attribute updated by the final interface call and how that output is associated with the signer field.
+- The non-empty SignData payload decoder and its delimiter/concater semantics.
+
+The current analysis workflow decoded the wrong addresses when initially sampling the caption XML strings (procedure entry/exception addresses rather than the immediate string pointers). Therefore no caption attribute names are inferred from that output. The next trace must decode the actual string references `0x004C2D68`, `0x004C2D84`, `0x004C2DA4`, and `0x004C2DC8` and validate them against the `GetCaptionItems` body.
+
+**Implementation boundary:** keep the Python external payload opaque and bounded. Do not call ImageGear APIs or mutate Writer content based only on these static callsites; first recover the exact path, image format, metadata mapping, and a paired non-empty Windows fixture.
