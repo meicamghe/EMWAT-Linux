@@ -3750,3 +3750,13 @@ The WordResponseXML symbol table and procedure bodies identify these getter pair
 | IsNew | 0x00478BC8 | 0x00474F15 |
 
 The Mimetype entry at 0x00474EF0 is a direct JMP; the remaining getter stubs at 0x00474EF5/0x00474EFD/0x00474F05/0x00474F0D/0x00474F15 first add -0x50 to EAX, then jump to their getter bodies. This is a concrete interface-adjustor pattern. Semantically, Get_Encryption is the likely source for the per-field urlencoded/base64 selector, and Get_Concator is the likely SignData delimiter getter. The parser's +0xB4/+0xB8 slots are consistent with Encryption/Concator respectively, but the actual interface table entries are still being scanned; do not call the slot mapping final until those entries are matched.
+
+
+## TXMLFieldType getter-label mismatch — body strings take precedence
+
+The first body-level attribute strings contradict several TD32 getter labels:
+- TD32 Get_Encryption at 0x004786A4 passes the literal at 0x0047871C, decoded as "mimetype".
+- TD32 Get_Separator at 0x004787F0 passes 0x00478868, decoded as "encryption".
+- TD32 Get_Concator at 0x0047893C passes 0x004789B4, decoded as "separator".
+
+Therefore do not map interface slots from TD32 method names alone. The literal passed to the XML attribute accessor at 0x0044B4C0 is the current body-level evidence. The +0xB4/+0xB8 slot mapping is still open; +0xB4 plausibly returns the encryption selector, and +0xB8 plausibly returns the separator delimiter, but the interface table must confirm. The "concator" attribute may be read by a later getter (the 0x00478A84/0x00478BC8 bodies have not yet had their string literals decoded).
