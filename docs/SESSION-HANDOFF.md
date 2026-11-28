@@ -426,3 +426,11 @@ No Linux release package was built. No additional workflow was dispatched. PR #2
 - 0x004C17CC is TCreateTiff.PrintWordDoc(UnicodeString), not a payload parser.
 - 0x00401348 uses IAT slot 0x0062ECB4; exact import resolution is queued through the Delphi .idata scanner.
 - SignData field storage and caption consumer are established, but non-empty payload grammar and byte-level image parity remain open.
+
+
+## 2026-11-28 — TIFF pipeline caller link
+
+- TWordViwer.LoadDocument calls TCreateTiff.SeparateImages (0x004A0148) at 0x004B7A9C and 0x004B7ABD from two branches.
+- SeparateImages creates/uses GDI+ image objects, reads frame counts and iterates frames. It dispatches through interface slots +0x48, +0x5C and +0x58.
+- TGPImage.SaveAdd wrappers at 0x00490A18 and 0x00490A84 have no direct CALL xrefs; likely interface dispatch, but mapping is not yet proven.
+- Next analysis correlates interface-table pointer references to Save/SaveAdd wrappers with those dispatch offsets. TIFF lifecycle/finalization order remains open.
