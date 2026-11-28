@@ -502,3 +502,12 @@ No Linux release package was built. No additional workflow was dispatched. PR #2
 - Existing body-level trace and Wine 11 direct decoder probe establish SetFieldValue 0x004BFDB0 → 0x004735D0 → 0x004738CC → 0x00473608 (decoded-size calculation) → 0x00473700 (actual Base64 decoder).
 - The 0x00473608 and 0x00473700 bodies decode despite misleading TD32 Base64Encode labels. The result is converted from AnsiString to UnicodeString through @UStrFromLStr.
 - This closes generic WordConfig Base64 conversion. It does not yet prove that outer request signData traverses this field path or that arbitrary PNG bytes survive the AnsiString-to-UnicodeString conversion unchanged. Keep SignData opaque pending field-map association and paired Windows fixture/output.
+
+
+## 2026-11-28 — GDI+ adjustor thunks
+
+- Class RVA method table candidate: 0x0064AF40.
+- Interface adjustor-thunk table candidates: 0x004846C0 (this adjustment -0x14), 0x00484B70 (-0x18), 0x00485B08 (-0x18).
+- Example: 0x004845C1 adds -0x14 to EAX then jumps to 0x00490A18; 0x00484A71 adds -0x18 then jumps to the same method body.
+- Class-table slots align with Clone (+0x48), SetPalette (+0x58), SaveAddImage (+0x5C), SaveImageToStream (+0x70), GetImagePalette (+0x74), but the object/interface owner is not yet proven.
+- Next: inspect table contents/owners and all indirect CALL sites for +0x48/+0x58/+0x5C/+0x64/+0x68/+0x70/+0x74. Do not claim final SaveAdd/flush order until the active interface is identified.
