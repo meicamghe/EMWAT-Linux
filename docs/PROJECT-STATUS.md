@@ -3687,3 +3687,8 @@ Base64/GDI+ load closure (run 46121270958): Base64Decode is a shared AnsiString-
 ### Current implementation boundary
 
 These are static-analysis and CI-artifact findings. No runtime behavior has been changed for SignData parsing, TIFF SaveAdd ordering, printer emulation, or scanner handling. PR #6 remains Draft/Open and must not be merged without explicit user approval.
+
+
+## FillImageField direct caller established (2026-11-28)
+
+The WordConfig artifact 15279881376 confirms FillImageField at 0x004BC30C has two direct callsites, both inside FillTextField: 0x004BC9CB and 0x004BCA10. FillTextField therefore dispatches to image-field handling under two branches. This does not connect the separate "No sign data...FillImageField..." diagnostic to GetCaptionItemFont's empty SignData branch; that attribution remains open. The next run decodes the FillImageField field-name/type literals and traces FillTextField callers.
