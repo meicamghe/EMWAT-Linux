@@ -104,3 +104,18 @@ More importantly, the callsite argument flow resolves the helper's behavior inde
 - The TD32 label on 0x004EA7A8 says Set_ForceSinglePageFiles, but its argument flow and body are getter-shaped (hidden output string). The TD32-labelled 0x004EA760 body registers the constraints child node and is not this Boolean/string getter.
 
 **Updated conclusion:** the absent-attribute default for forceSinglePageFiles is the string no, not a Boolean false inferred from push 0; the literal no is not compared. Exact import module/symbol identity and accepted non-default lexical values remain to be closed. No runtime serialization behavior has been changed.
+
+
+## Exact import resolution — supersedes the ABI-only @UStrAsg hypothesis (2026-11-28)
+
+The corrected Delphi BPL package-import scan in run 46183230174, XMLRTL artifact 15278367576, resolves IAT slot 0x0062ED30 directly:
+
+- Descriptor module: rtl230.bpl.
+- FirstThunk slot: 0x0062ED30 (descriptor 1, entry 76).
+- Import lookup symbol: @System@@LStrAsg$qqrr27System@%AnsiStringT$us$i0$%x27System@%AnsiStringT$us$i0$%.
+
+This supersedes the earlier ABI-only hypothesis of @UStrAsg. The exact helper is Delphi @LStrAsg (AnsiString assignment), not UnicodeString assignment. Therefore the 0x004EA7CF call assigns the literal no to an AnsiString output buffer before checking HasAttribute(forceSinglePageFiles). The default is the AnsiString value no when the attribute is absent. When present, the getter-shaped body reads the attribute and converts the Variant/interface result into the output string.
+
+The same @LStrAsg thunk is called at 0x004B790A with EAX = TWordViwer + 0xF4 and EDX = a stack-sourced string value. This confirms the SignData field at TWordViwer+0xF4 is assigned through the AnsiString helper; treat its storage as AnsiString unless a separate field/type trace disproves it.
+
+The TD32 label mismatch remains: 0x004EA7A8 is getter-shaped despite the Set_ForceSinglePageFiles name; 0x004EA760 registers the constraints child node despite the Get_ForceSinglePageFiles name. Accepted non-default lexical values and full property-registration metadata remain open. No runtime behavior changed.
