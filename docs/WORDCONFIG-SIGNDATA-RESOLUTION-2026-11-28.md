@@ -133,3 +133,15 @@ The same artifact identifies:
 - 0x00401348 uses IAT slot 0x0062ECB4, but the exact import name is still unresolved. A package-import scan for that slot has been added.
 
 The consumer-side finding remains: when the caption key equals signData, the code reads TWordViwer+0xF4 into the text-processing path. The grammar and serialization boundaries of the non-empty payload remain open.
+
+
+## AnsiString-to-UnicodeString conversion resolved (2026-11-28)
+
+The dedicated .idata scan for IAT slot 0x0062ECB4, in SignData artifact 15278886882 from run 46183775668, resolves 0x00401348 to rtl230.bpl!@System@@UStrFromLStr (UnicodeString destination, AnsiString source).
+
+This closes the consumer conversion step:
+- TWordViwer+0xF4 is stored/assigned as AnsiString through @LStrAsg.
+- GetCaptionItemFont compares the caption key to signData through @LStrEqual.
+- On a match, it calls @UStrFromLStr to convert the AnsiString SignData field into a UnicodeString local buffer before subsequent text processing and WordConfig-field operations.
+
+Thus the storage type is AnsiString, while the downstream caption-processing buffer is UnicodeString. This is a confirmed conversion path, not a payload decoder. The SignData serialization grammar, separators/escaping, field order, and byte-for-byte image output remain unresolved.
