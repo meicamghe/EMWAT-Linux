@@ -145,3 +145,20 @@ This closes the consumer conversion step:
 - On a match, it calls @UStrFromLStr to convert the AnsiString SignData field into a UnicodeString local buffer before subsequent text processing and WordConfig-field operations.
 
 Thus the storage type is AnsiString, while the downstream caption-processing buffer is UnicodeString. This is a confirmed conversion path, not a payload decoder. The SignData serialization grammar, separators/escaping, field order, and byte-for-byte image output remain unresolved.
+
+
+## Unicode processing helpers in the SignData consumer path (2026-11-28)
+
+The SignData helper trace artifact 15278678165 identifies several RTL helpers used by the consumer/WordConfig path:
+
+- 0x00401260 → rtl230.bpl @System@@UStrLen (UnicodeString length).
+- 0x00401388 → rtl230.bpl @System@@UStrCopy (UnicodeString substring).
+- 0x00401390 → rtl230.bpl @System@@UStrDelete (UnicodeString deletion).
+- 0x00401378 → rtl230.bpl @System@@UStrCatN (UnicodeString concatenation).
+- 0x00403248 → rtl230.bpl SysUtils.CompareText(UnicodeString).
+- 0x00403268 → rtl230.bpl SysUtils.Trim(UnicodeString).
+- 0x00401350 → rtl230.bpl @System@@UStrFromWStr; 0x00401358 → @System@@WStrFromUStr.
+
+The GetCaptionItemFont path converts SignData from AnsiString to UnicodeString, measures the result against a 0x400 length boundary, and uses UnicodeString copy/delete operations while calling TWordViwer.SetFieldValue(TXmlWordConfigField, UnicodeString). This is evidence of segmented/field-oriented processing, but the delimiter, segment grammar, and field ordering are not yet identified. The CompareText/Trim calls belong to the typed field-conversion helper; they do not by themselves define the SignData grammar.
+
+The helper 0x004012F8 and 0x00401488 are still unresolved. The next run adds owner-procedure traces for adjacent image/sign-data debug strings and the WordConfig field type literals.
