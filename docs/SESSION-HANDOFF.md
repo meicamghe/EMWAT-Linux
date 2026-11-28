@@ -589,3 +589,13 @@ The first body-level attribute strings contradict several TD32 getter labels:
 - TD32 Get_Concator at 0x0047893C passes 0x004789B4, decoded as "separator".
 
 Therefore do not map interface slots from TD32 method names alone. The literal passed to the XML attribute accessor at 0x0044B4C0 is the current body-level evidence. The +0xB4/+0xB8 slot mapping is still open; +0xB4 plausibly returns the encryption selector, and +0xB8 plausibly returns the separator delimiter, but the interface table must confirm. The "concator" attribute may be read by a later getter (the 0x00478A84/0x00478BC8 bodies have not yet had their string literals decoded).
+
+
+## 2026-11-29 — seven-lane parallel closure continuation
+
+- Expanded .github/workflows/emwat-parallel-closure-next.yml from four to seven independent read-only analysis jobs. New jobs: sign-data-producer, image-file-lifecycle, and gdiplus-dispatch-closure; existing XMLRTL, SignData caption, WordConfig, and print-worker lanes remain intact.
+- Workflow expansion commit: ec331aea0faf002f36aec9361c6273812271d00d. The change is on work/parallel-closure-2026-11-28; it does not alter runtime behavior or merge PR #6.
+- The indirect-VMT scanner source currently has the safe intermediate module_desc expression and no escaped quote sequence inside the f-string. The earlier CI SyntaxError was recorded at line 78 in the prior run; the fetched current source is already corrected. Re-run the expanded workflow and inspect each artifact before treating this as closed.
+- Seven lanes and their boundaries are listed in docs/SEVEN-LANE-CLOSURE-2026-11-29.md.
+- This workflow is static PE/TD32 analysis only. Do not claim live Almas acceptance, Windows output parity, printer/scanner acceptance, or TIFF/SignData byte parity. Keep PR #6 Draft/open/unmerged.
+- The connector's commit-to-workflow-runs lookup only reports pull-request-triggered runs; an empty result for the push commit is not evidence that the push workflow did not run. Verify through Actions UI or a run-list endpoint before reporting CI status.
