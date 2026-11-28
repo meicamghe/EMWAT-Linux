@@ -192,3 +192,19 @@ The print-worker artifact 15279830643 adds an important distinction between the 
 - Example thunk 0x004845C1: add eax,-0x14; jmp 0x00490A18. Example 0x00484A71: add eax,-0x18; jmp 0x00490A18. These are interface this-adjustors, not GDI+ API thunks.
 
 The class method table at 0x0064AF40 maps slots to bodies (for example +0x48→0x00490C10 Clone, +0x58→0x00490B28 SetPalette, +0x5C→0x00490AE8 whose body calls GdipSaveAddImage, +0x70→0x004908E4 whose body calls GdipSaveImageToStream). However, the owner of this table and the exact interface table used by SeparateImages are not yet proven. The next workflow run dumps the three adjustor-thunk tables and scans all indirect CALLs through relevant slot displacements. Do not treat the class-table offsets as the final interface-slot map until the callsite/interface-table association is established.
+
+
+## ImageGear SignData import identity correction (2026-11-28)
+
+The ImageGear import table resolves the `EmbedTextToImage` calls and supersedes the earlier TD32-name mapping above:
+
+| Code thunk | IAT slot | Actual GEAR32PD.DLL import |
+|---|---|---|
+| `0x004AFE88` | `0x00630D34` | `IG_load_file` |
+| `0x004AFEB8` | `0x00630D1C` | `IG_image_delete` |
+| `0x004AFF08` | `0x00630CF4` | `IG_image_resolution_get` |
+| `0x004AFF10` | `0x00630CF0` | `IG_image_resolution_set` |
+
+The `0x004C436C` body converts the per-segment UnicodeString to AnsiString/PChar and passes it to `IG_load_file`; on success it reads and sets image resolution, then calls `IG_image_delete`. This body does not call `IG_save_file`, `IG_IP_color_promote`, or `IG_image_is_valid`. Those earlier TD32-derived labels were one-slot-shifted and must not be used for this function.
+
+This confirms the SignData segment is used as an image filename/path at this handoff. The actual path producer, staging directory, and lifetime are not yet known. This correction concerns the ImageGear SignData path only; the separate GDI+ TIFF Save/SaveAdd interface mapping remains open.
