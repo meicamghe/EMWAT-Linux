@@ -1,3 +1,14 @@
+## Latest checkpoint — 2026-11-28 (after PR #6 CI repair and parallel-lane expansion)
+
+- Current branch head when this note was written: `f2c8d323ac466c2ded2cdcda611a7b9d0ecaaf97`; PR #6 remains Draft/open/unmerged, base `feature/recovery-retention-policy`.
+- On preceding code/doc head `81f9e62`, Python Bridge run 1349, GTK run 401, and Debian package run 168 all passed. The prior Python stall was diagnosed from its artifact and fixed; Python run 1329 on `714b06f` passed.
+- Added `.github/workflows/emwat-parallel-closure-next.yml` with independent read-only jobs for XMLRTL helper contracts, SignData caption/image helpers, and print-worker/file-wait handoff. Run ID `46181285312` was in progress at the last poll; inspect all three artifacts before treating any trace as evidence.
+- Added `docs/ENGINEERING-CHECKPOINT-2026-11-28-PR6.md` and corrected the README's stale statement that GTK did not inject/start the BridgeSupervisor. The implementation is present on this PR branch; live Almas persistence remains unverified.
+- New commits triggered fresh Python/GTK/Debian validation runs on the current head. At the last poll they were in progress; do not claim those latest runs green until checked.
+- Next: inspect workflow `46181285312` artifacts; cross-check the XMLRTL helper bodies, caption attribute strings, print-worker path fragments and helper call chains; update the focused evidence reports with only independently confirmed findings. Then inspect the latest PR-head Python/GTK/Debian runs.
+- Do not decode or split non-empty signData without a sanitized Windows fixture; do not infer GDI+ Save/SaveAdd/Flush slots from raw interface metadata; do not conflate worker file existence, spool queue disappearance, JobFinishes.GAM, and Agent heartbeat.
+- No live Almas, Windows runtime, printer, or scanner acceptance has been performed. No merge or release is authorized.
+
 ## 2026-11-28 — persistent per-test Python CI diagnostics
 
 - Current diagnostic workflow commit: `adb12c426c3fbc0baef73f4bb516e7310f747e69`.
