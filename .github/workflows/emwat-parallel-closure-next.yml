@@ -11,6 +11,7 @@ on:
       - 'tools/trace_pe_target.py'
       - 'tools/trace_import_and_callers.py'
       - 'tools/scan_pe_import_thunks.py'
+      - 'tools/scan_bpl_package_imports.py'
       - 'tools/decode_pe_strings.py'
       - '.github/workflows/emwat-parallel-closure-next.yml'
   workflow_dispatch:
@@ -50,6 +51,7 @@ jobs:
           python tools/trace_pe_target.py analysis-input/EmwatMethods.bpl1 0x0044B508 "$out/force-single-page-default-helper-0044B508.md" || true
           python tools/trace_pe_target.py analysis-input/EmwatMethods.bpl1 0x00401448 "$out/force-single-page-conversion-helper-00401448.md" || true
           python tools/trace_pe_target.py analysis-input/EmwatMethods.bpl1 0x00401250 "$out/force-single-page-input-compare-helper-00401250.md" || true
+          python tools/scan_bpl_package_imports.py analysis-input/EmwatMethods.bpl1 0x0062ED30 > "$out/bpl-package-imports-0062ED30.md"
           python tools/trace_import_and_callers.py analysis-input/EmwatMethods.bpl1 0x0062ED30 0x00401250 > "$out/force-single-page-input-compare-import-0062ED30.md"
           cat bpl-analysis/EmwatMethods-import-and-caller-trace.md >> "$out/force-single-page-input-compare-import-0062ED30.md"
           python tools/scan_pe_import_thunks.py analysis-input/EmwatMethods.bpl1 0x0062ED30 > "$out/force-single-page-input-compare-thunks-0062ED30.md"
