@@ -19,6 +19,8 @@ on:
       - 'tools/scan_pe_import_thunks.py'
       - 'tools/scan_bpl_package_imports.py'
       - 'tools/decode_pe_strings.py'
+      - 'bpl-analysis/EmwatMethods-import-and-caller-trace.md'
+      - 'tools/list_td32_symbols.py'
       - '.github/workflows/emwat-parallel-closure-next.yml'
   workflow_dispatch:
 
@@ -232,7 +234,7 @@ jobs:
           path: closure-next/print-worker/
           if-no-files-found: warn
           retention-days: 14
-sign-data-producer:
+  sign-data-producer:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
