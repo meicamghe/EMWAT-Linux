@@ -450,3 +450,13 @@ No Linux release package was built. No additional workflow was dispatched. PR #2
 - Several of these bodies have TD32 names Save/SaveAdd/SelectActiveFrame that do not match the GDI+ API they call. Treat method labels as stale until verified by the body.
 - SeparateImages dispatches via interface offsets +0x48/+0x5C/+0x58. Static pointer scans do not map most wrapper addresses into a vtable, so the interface-table encoding remains unresolved.
 - Next: trace 0x00490AE8/0x00490B28/0x00490B64 and reconstruct the interface slots. Do not implement SaveAdd/finalization order yet.
+
+
+## 2026-11-28 — SignData Unicode helper inventory
+
+- 0x00401260 = rtl230.bpl @System@@UStrLen.
+- 0x00401388 = @System@@UStrCopy; 0x00401390 = @System@@UStrDelete; 0x00401378 = @System@@UStrCatN.
+- 0x00403248 = SysUtils.CompareText(UnicodeString); 0x00403268 = SysUtils.Trim(UnicodeString).
+- 0x00401350 = @UStrFromWStr; 0x00401358 = @WStrFromUStr.
+- GetCaptionItemFont converts SignData AnsiString to UnicodeString, checks a 0x400 length boundary, and uses UnicodeString copy/delete while calling the typed WordConfig field setter. This is consistent with segmented field processing, but delimiters, grammar and field order remain unknown.
+- 0x004012F8 and 0x00401488 remain unresolved. New traces include adjacent debug strings and owner procedures.
