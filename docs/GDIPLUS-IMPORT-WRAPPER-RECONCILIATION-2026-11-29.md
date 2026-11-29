@@ -1,70 +1,114 @@
-# GDI+ import / wrapper / interface-dispatch reconciliation — 2026-11-29
+# GDI+ export names, TGPImage interface ownership and TIFF dispatch — 2026-11-29
 
-## Why this addendum exists
+## Executive correction
 
-Run #77 added a better callsite scan and constructor-provenance evidence. A second inspection of both Run #77 artifacts and the earlier GDI+ wrapper artifact exposed a more specific problem: the PE import thunks are now mapped unambiguously, but several TD32 procedure labels/signatures and their native-call bodies do not agree. Consequently, the earlier operation-level Save/SaveAdd narrative must be treated as an ABI/control-flow hypothesis, not a fully closed interface-slot crosswalk.
+The prior `GDIPLUS-IMPORT-WRAPPER-RECONCILIATION-2026-11-29.md` version incorrectly treated TD32 procedure names as reliable at the wrapper addresses. The PE export address table (EAT) gives the correct exported names, and the wrapper bodies agree with the PE-resolved GDI+ imports. The earlier claims of wrapper/API ABI contradictions are withdrawn.
 
-This is static analysis of `analysis-input/EmwatMethods.bpl1`; it is not a live trace.
+This report uses:
+- the PE export directory and EAT;
+- raw `.text` adjustor thunks;
+- the Delphi `TGPImage` VMT and its interface table;
+- the `TCreateTiff.SeparateImages` callsites;
+- PE IAT-resolved GDI+ API names.
 
-## 1. PE thunk mapping (authoritative for the thunk destination)
+It remains static analysis, not a live Almas execution trace.
 
-The import-slot artifact and the actual six-byte `FF 25 <IAT VA>` thunk bytes agree:
+## 1. 0x0064AF00 is the PE Export Address Table
 
-| Thunk VA | IAT VA | Imported API |
-|---|---:|---|
-| `0x00481C5C` | `0x006307DC` | `gdiplus.dll!GdipDisposeImage` |
-| `0x00481C64` | `0x006307D8` | `gdiplus.dll!GdipSaveImageToFile` |
-| `0x00481C6C` | `0x006307D4` | `gdiplus.dll!GdipSaveImageToStream` |
-| `0x00481C74` | `0x006307D0` | `gdiplus.dll!GdipSaveAdd` |
-| `0x00481C7C` | `0x006307CC` | `gdiplus.dll!GdipSaveAddImage` |
+The PE export directory reports:
+- `NumberOfFunctions = 10198`, `NumberOfNames = 10198`;
+- `AddressOfFunctions RVA = 0x00247028`;
+- EAT VA range `[0x00647028, 0x00650F80)`;
+- `0x0064AF00` lies inside the EAT at DWORD index 4022.
 
-The PE thunk bytes directly jump through those IAT addresses. The TD32 names at the same VAs are displaced relative to these imports (for example, TD32 labels `0x00481C5C` as SaveImageToFile although its IAT destination is DisposeImage). For this narrow question, the PE import descriptor plus thunk bytes outrank TD32 names.
+Therefore the earlier label “candidate GDI+ interface/method table at 0x0064AF00” was wrong. It is an EAT region in `.edata`; references into it must not be used as VMT ownership evidence.
 
-## 2. Wrapper-body contradictions
+## 2. Correct exported wrapper names and native API destinations
 
-The TD32 symbol index labels these bodies as TGPImage Save/SaveAdd overloads, but the native calls do not consistently match the named signature:
+The export table maps these exact addresses to their actual Delphi export names:
 
-| Wrapper VA / TD32 label | Native call in body | PE-resolved API | Status |
+| Wrapper VA | PE export name | Native thunk | IAT-resolved API |
 |---|---|---|---|
-| `0x004908AC` Save(UnicodeString, CodecInfo, EncoderParameters) | `0x00481D14` | `GdipImageRotateFlip` | Signature/body mismatch |
-| `0x004908E4` Save(IStream, ImageFormat, EncoderParameters) | `0x00481C64` | `GdipSaveImageToFile` | Needs ABI reconciliation |
-| `0x00490950` Save(IStream, CodecInfo, EncoderParameters) | `0x00481C6C` | `GdipSaveImageToStream` | Candidate stream save; parameter identity still needs proof |
-| `0x004909B4` Save(UnicodeString, ImageFormat, EncoderParameters) | `0x00481C6C` | `GdipSaveImageToStream` | Signature/body mismatch |
-| `0x00490A18` SaveAdd(IGPImage, EncoderParameters) | `0x00481C64` | `GdipSaveImageToFile` | Strong argument-shape mismatch |
-| `0x00490A84` SaveAdd(EncoderParameters) | `0x00481C7C` | `GdipSaveAddImage` | Strong argument-shape mismatch |
+| `0x004908AC` | `TGPImage.RotateFlip` | `0x00481D14` | `GdipImageRotateFlip` |
+| `0x004908E4` | `TGPImage.Save(UnicodeString, IGPImageCodecInfo, IGPEncoderParameters)` | `0x00481C64` | `GdipSaveImageToFile` |
+| `0x00490950` | `TGPImage.Save(IStream, IGPImageFormat, IGPEncoderParameters)` | `0x00481C6C` | `GdipSaveImageToStream` |
+| `0x004909B4` | `TGPImage.Save(IStream, IGPImageCodecInfo, IGPEncoderParameters)` | `0x00481C6C` | `GdipSaveImageToStream` |
+| `0x00490A18` | `TGPImage.Save(UnicodeString, IGPImageFormat, IGPEncoderParameters)` | `0x00481C64` | `GdipSaveImageToFile` |
+| `0x00490A84` | `TGPImage.SaveAdd(IGPImage, IGPEncoderParameters)` | `0x00481C7C` | `GdipSaveAddImage` |
+| `0x00490AE8` | `TGPImage.SaveAdd(IGPEncoderParameters)` | `0x00481C74` | `GdipSaveAdd` |
+| `0x00490B28` | `TGPImage.SelectActiveFrame(GUID, UINT)` | `0x00481D0C` | `GdipImageSelectActiveFrame` |
 
-The `0x00490A18` body converts an image-interface argument via `0x00401320`, obtains native handles, and passes three values (base image, second image-like value, encoder parameters) to the thunk. That shape resembles `GdipSaveAddImage`, not `GdipSaveImageToFile` (whose second argument is a filename). Conversely, the one-parameter TD32 label at `0x00490A84` reaches `GdipSaveAddImage` while its body obtains two interface-derived values plus the base handle. These are not safe to reconcile by merely swapping symbol names.
+This mapping is internally consistent: the export names, argument/register shapes in each wrapper body, thunk bytes, and imported GDI+ APIs agree. The TD32 symbol labels observed in earlier procedure reports are displaced/misaligned across this wrapper range and must not be used to assign method names by address.
 
-The interface-table artifact also contains adjustor thunks in table `0x00485B08` leading to both `0x00490A18` and `0x00490A84`; this establishes that both wrappers are represented in a candidate TGPImage-related table, not that either is the method used by the five SeparateImages callsites.
+The authoritative import thunk mapping remains:
+- `0x00481C5C -> GdipDisposeImage`
+- `0x00481C64 -> GdipSaveImageToFile`
+- `0x00481C6C -> GdipSaveImageToStream`
+- `0x00481C74 -> GdipSaveAdd`
+- `0x00481C7C -> GdipSaveAddImage`
 
-## 3. What the five SeparateImages callsites support
+## 3. TGPImage class VMT and interface table ownership
 
-The machine-level argument setup supports these *operation hypotheses*:
+The TGPImage class VMT is at `0x00484780`:
+- VMT self-pointer field at `0x00484728` contains `0x00484780`;
+- class-name field at `0x00484748` points to shortstring `TGPImage` at `0x004847AE`;
+- instance size is `0x1C`;
+- parent VMT pointer is `0x0047DD2C`;
+- the VMT interface-table pointer field at `0x0048472C` contains `0x00484704`.
 
-| Site | Observed setup | ABI/control-flow interpretation | Confidence boundary |
-|---|---|---|---|
-| `0x004A0470` / slot `+0x48` | base image, output-path-like value, codec/config object | initial image-save operation candidate | Actual table entry and wrapper target not proven |
-| `0x004A04BA` / slot `+0x70` | image plus GUID-like global; return retained as count | frame-count/dimension query candidate | Exact method unresolved |
-| `0x004A04F9` / slot `+0x74` | image, GUID-like global, loop index | matches SelectActiveFrame argument shape | Exact slot target not yet tied to a verified live table |
-| `0x004A0507` / slot `+0x5C` | base image, next image, encoder-parameter interface | matches SaveAdd(image, encoder-parameters) call shape | Wrapper body at the matching TD32 label contradicts the PE API target |
-| `0x004A0568` / slot `+0x58` | base image plus encoder-parameter interface, after encoder value 20 is set | final SaveAdd/Flush candidate | Exact slot target not yet tied to a verified live table |
+The interface table at `0x00484704` begins with one entry. Its first entry contains:
+- GUID bytes at `0x00484708–0x00484717`;
+- interface VTable pointer `0x00484678` at `0x00484718`;
+- interface subobject offset `0x14` at `0x0048471C`;
+- the following field at `0x00484720` is zero.
 
-The earlier document's proposed initial Save → per-page SaveAddImage → final SaveAdd(Flush) ordering remains a useful hypothesis because the calls' argument shapes and loop/finally positions fit it. It is **not** considered proven until the object pointer at each callsite is traced to the actual table and each table slot resolves to a wrapper whose native API and arguments agree.
+This matches `SeparateImages`: each `TGPImage` constructor returns the object pointer in EAX; the caller adds `0x14` and stores that interface-subobject pointer in `[EBP-0x0C]` or `[EBP-0x10]`. The interface pointer's first DWORD is therefore the vtable pointer `0x00484678`. The adjustor thunks in this vtable subtract `0x14` from EAX before jumping to TGPImage methods, matching the interface offset in the VMT entry.
 
-## 4. Candidate table limitation
+This resolves the object-to-interface-table ownership that was previously open. The tables at `0x00484B70` and `0x00485B08` are other interface-related structures for the same class; they are not the table used by the five `SeparateImages` callsites.
 
-Run #77 provides candidate tables at `0x004846C0`, `0x00484B70`, and `0x00485B08`. Their extents and adjustor thunks differ. The table at `0x00485B08` includes entries targeting Save/SaveAdd/SelectActiveFrame wrappers, but its visible contiguous run ends before the highest SeparateImages displacements. The table at `0x00484B70` spans more entries but its adjustor thunks lead to a different set of method bodies. Constructor return adjustment (+0x14) alone does not identify which interface pointer is loaded at `[EBP-0x0C]` and `[EBP-0x10]`.
+## 4. Resolved SeparateImages slots
 
-Do not assign the five callsites to a table by matching only table length, method names, or the `-0x18` adjustor thunk pattern. The next proof must follow the constructor's interface assignment/query path, the exact pointer stored in each local, and the vtable pointer loaded immediately before each indirect call.
+The verified interface vtable base is `0x00484678`. The five callsite offsets now resolve as follows:
 
-## 5. Next extraction targets
+| SeparateImages callsite | VTable slot | Slot cell | Adjustor thunk | Wrapper | Native operation |
+|---|---:|---:|---|---|---|
+| `0x004A0470` | `+0x48` | `0x004846C0` | `0x004845C1` | `0x00490A18` | initial `Save(filename, image format, encoder parameters)` → `GdipSaveImageToFile` |
+| `0x004A04BA` | `+0x70` | `0x004846E8` | `0x00484611` | pending direct thunk target trace | frame-count query; argument shape is GUID and result is retained as loop count |
+| `0x004A04F9` | `+0x74` | `0x004846EC` | `0x00484619` | pending direct thunk target trace | active-frame selection; argument shape is GUID plus frame index |
+| `0x004A0507` | `+0x5C` | `0x004846D4` | `0x004845E9` | `0x00490A84` | `SaveAdd(image, encoder parameters)` → `GdipSaveAddImage` |
+| `0x004A0568` | `+0x58` | `0x004846D0` | `0x004845E1` | `0x00490AE8` | final `SaveAdd(encoder parameters)` → `GdipSaveAdd` |
 
-1. Trace `0x00401320` and the native-handle/interface conversion helpers used by wrappers `0x00490A18` and `0x00490A84`.
-2. Decode the full constructor `0x0048FF60` and all helper calls after the `+0x14` pointer adjustment; identify the concrete interface subobject and the pointer written to each local.
-3. Recover raw DWORDs at the candidate interface metadata/table pointer (including the previously noted `0x0062EEA0` candidate) and prove the pointer is actually installed in the constructed object.
-4. Resolve the exact code targets for `+0x48/+0x58/+0x5C/+0x70/+0x74` from that verified table, then reconcile each wrapper body against the PE import table and calling convention.
-5. Only after those steps, promote the TIFF Save/SaveAdd/Flush sequence from hypothesis to confirmed static call graph. Runtime multipage TIFF output and live Almas acceptance remain separate gates.
+For the three resolved Save/SaveAdd slots, the thunk bodies subtract `0x14` and jump to the exact exported wrapper addresses. The +0x70/+0x74 table cells and thunk addresses are now identified; the final wrapper-target/body check is the remaining narrow static-analysis step for those two slots.
 
-## 6. Implementation boundary
+## 5. TIFF lifecycle control flow
 
-No Linux runtime code was changed. The known encoder configuration (LZW compression value 2 and MultiFrame value 18; final value 20 candidate for Flush) is retained as static evidence, not runtime acceptance. Frame count/order, TIFF byte parity, file finalization, and Almas consumption still require a real fixture and live test.
+The call ordering in `TCreateTiff.SeparateImages` is now supported by the verified interface table and wrapper/API mapping:
+
+1. Construct the primary `TGPImage` wrapper for the output/first image.
+2. Call interface slot `+0x48`: initial Save to the TIFF output path.
+3. Call slot `+0x70`: obtain the frame count for the supplied frame-dimension GUID.
+4. For each frame, call slot `+0x74` with GUID and frame index, then slot `+0x5C` with the next image and encoder parameters.
+5. After the frame loop, set the final encoder parameter value (20 in the current static trace) and call slot `+0x58`: `GdipSaveAdd` finalization/Flush operation.
+
+Thus the earlier Save → per-frame SaveAddImage → final SaveAdd(Flush) hypothesis is now strongly established for the three Save-related slots and their exact interface ownership. The frame-count and SelectActiveFrame wrapper targets still need the final direct thunk trace.
+
+## 6. Constructor helper identity
+
+The constructor at `0x0048FF60` is exported as `TGPImage.Create`. Its code:
+- receives a UnicodeString filename/path argument;
+- calls `0x00401320`, whose PE import thunk resolves to `rtl230.bpl!@System@@UStrToPWChar`;
+- passes the resulting wide-character path and the native-image output field at object offset `+0x0C` to one of two GDI+ file-loading thunks, selected by the constructor flag;
+- returns the constructed object, after which `SeparateImages` adjusts the pointer by the interface offset `+0x14`.
+
+The exact IAT names for the two constructor file-loading thunks and the RTL interface-assignment helpers are being collected in the current follow-up lane. Do not infer the bool's exact public property semantics until that import crosswalk is captured.
+
+## 7. Implementation and acceptance boundary
+
+No Linux runtime code was changed. Static analysis now gives a concrete TIFF dispatch model, but it does not prove:
+- that the Windows worker produces the same bytes on a real Almas request;
+- TIFF frame count/order and final file closure under runtime execution;
+- Almas acceptance/persistence of the produced TIFF;
+- Windows/Linux byte parity;
+- real printer/scanner behavior.
+
+The next work is narrowly scoped to resolve `0x00484611` and `0x00484619`, complete the constructor's two GDI+ file-load import identities, and then validate a real multi-frame TIFF fixture and live Almas round trip.
