@@ -634,3 +634,10 @@ Evidence notes from the downloaded artifacts:
 ## 2026-11-29 — GDI+ import/wrapper reconciliation correction
 
 The dedicated audit `docs/GDIPLUS-IMPORT-WRAPPER-RECONCILIATION-2026-11-29.md` supersedes any earlier wording that described the SeparateImages Save/SaveAdd slot map as fully closed. The PE import descriptor and raw six-byte jump thunks now establish: `0x00481C5C -> GdipDisposeImage`, `0x00481C64 -> GdipSaveImageToFile`, `0x00481C6C -> GdipSaveImageToStream`, `0x00481C74 -> GdipSaveAdd`, and `0x00481C7C -> GdipSaveAddImage`. Several TD32 labels/wrapper signatures disagree with those destinations and with their argument shapes. The five SeparateImages sites support initial-save / frame-query / SelectActiveFrame / SaveAdd(image) / final-Flush hypotheses, but the live object-to-table mapping is still unproven. No runtime implementation changes are permitted from this static evidence alone.
+
+
+## 2026-11-29 — GDI+ TIFF dispatch correction and ownership closure
+
+A direct PE export-directory parse establishes that `0x0064AF00` is part of the Export Address Table, not a method/VMT table. EAT names correct the earlier TD32 misattribution: Save(filename, image format, encoder parameters) at `0x00490A18`; SaveAdd(image, encoder parameters) at `0x00490A84`; SaveAdd(encoder parameters) at `0x00490AE8`; SelectActiveFrame at `0x00490B28`. Their wrapper bodies agree with the IAT-resolved GDI+ APIs.
+
+The TGPImage VMT is `0x00484780`; its interface table at `0x00484704` specifies vtable `0x00484678` and interface offset `0x14`. This matches the constructor return-pointer adjustment in SeparateImages. The exact callsite slots are now located in that vtable: +0x48 (`0x004846C0`), +0x70 (`0x004846E8`), +0x74 (`0x004846EC`), +0x5C (`0x004846D4`), +0x58 (`0x004846D0`). +0x48/+0x5C/+0x58 now map to Save / SaveAddImage / SaveAdd and their exact GDI+ native APIs. +0x70/+0x74 thunk target verification remains in progress. No Linux runtime changes. Full evidence: `docs/GDIPLUS-IMPORT-WRAPPER-RECONCILIATION-2026-11-29.md`.
