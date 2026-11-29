@@ -146,11 +146,14 @@ Cancel-سپس-بستن دوباره، روی Ubuntu آزمایش شده و مو�
 رابط کامل دسکتاپ و بسته نصب نهایی هنوز تکمیل نشده‌اند. پروژه هنوز آماده انتشار
 یا استفاده عملیاتی نیست.
 
-## Latest component verification — 2026-11-23
+## Latest component verification — 2026-11-29
 
-- Python bridge: [workflow 45186092495](https://github.com/meicamghe/EMWAT-Linux/actions/runs/45186092495) passed **289 tests**; package install and the doctor, GTK application and desktop-entry helper console commands passed.
-- Native image core: [workflow 45186091897](https://github.com/meicamghe/EMWAT-Linux/actions/runs/45186091897) passed build/CTest (**4/4**), ASan/UBSan (**4/4**) and Debian package lifecycle, including fake SANE page-reader tests.
-- GTK desktop: [workflow 45184251362](https://github.com/meicamghe/EMWAT-Linux/actions/runs/45184251362) passed **6 smoke tests**; per-user launcher install, desktop-file validation and uninstall passed.
-- LibreOffice UNO: [workflow 45182739787](https://github.com/meicamghe/EMWAT-Linux/actions/runs/45182739787) passed **25 tests** on a code-equivalent head; subsequent changes were scanner-native tests and documentation/workflow updates.
+- Python bridge run [#1657](https://github.com/meicamghe/EMWAT-Linux/actions/runs/46257554716) passed **346 tests, 3 skipped**.
+- GTK desktop smoke run [#722](https://github.com/meicamghe/EMWAT-Linux/actions/runs/46257554732) passed.
+- Debian application package lifecycle run [#489](https://github.com/meicamghe/EMWAT-Linux/actions/runs/46257554785) passed build, install, upgrade and removal.
+- Native image core run [#908](https://github.com/meicamghe/EMWAT-Linux/actions/runs/46257554819) passed build/CTest, ASan/UBSan and Debian package lifecycle.
+- Ubuntu 26.04 amd64 offline installer run [#9](https://github.com/meicamghe/EMWAT-Linux/actions/runs/46257554827) passed the clean-container installation with networking disabled, doctor/entry-point checks, and artifact upload. Artifact: `emwat-linux-offline-ubuntu-26.04-amd64` (about 218 MB).
 
-These are component-level CI results, not release acceptance. Live Almas browser integration, verified Cancel/Discard response semantics, complete WordConfig/signature/image mapping, Windows .easz interoperability, physical scanner acceptance, and complete production bridge packaging/supervision remain open. PR #2 remains Draft and unmerged.
+The seven parallel reverse-engineering follow-up jobs are not all complete yet: native regression passed in both workflows and ImageEn acquisition passed; image UI/VMT, Word print COM, scanner result ownership and Word printer-thread analysis were still running at the latest poll. Do not report those lanes as fully closed until their runs and artifacts are reviewed.
+
+These are component and packaging CI results, not release acceptance. Live Almas browser integration and Almas persistence, complete WordConfig/signature/image mapping, Windows .easz interoperability, physical scanner/printer acceptance, and TIFF byte parity remain open. PR #6 is Draft/open/unmerged (base: `feature/recovery-retention-policy`); do not merge without explicit instruction.
