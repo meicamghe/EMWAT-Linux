@@ -68,7 +68,7 @@ jobs:
               for idx in range(st.NumberOfFunctions):
                   rva=pe.get_dword_at_rva(st.AddressOfFunctions+idx*4)
                   va=base+rva if rva else 0
-                  if 0x00490000 <= va <= 0x00492000:
+                  if (0x0048E000 <= va <= 0x0048F500) or (0x00490000 <= va <= 0x00492000):
                       out.append(f"- EAT[{idx}] -> 0x{va:08X}: {', '.join(names.get(va,[])) or 'ordinal-only / unnamed'}")
           Path("gdiplus-ownership/export/export-directory.md").write_text("\\n".join(out)+"\\n")
           PY
@@ -203,15 +203,29 @@ jobs:
           base=pe.OPTIONAL_HEADER.ImageBase
           def read(va,n):
               return blob[pe.get_offset_from_rva(va-base):pe.get_offset_from_rva(va-base)+n]
-          addresses=[0x0062A804,0x0062A84C,0x0062A810,0x006280B8,0x006280E8,0x00628108,0x00628118,0x006280F8]
           out=["# Encoder / frame GUID byte map",""]
-          for va in addresses:
+          for slot in [0x0062A804,0x0062A84C,0x0062A810]:
+              ptr=int.from_bytes(read(slot,4),"little")
+              raw=read(ptr,16)
+              out.append(f"- pointer slot 0x{slot:08X} -> GUID VA 0x{ptr:08X}: {raw.hex(' ')} -> {uuid.UUID(bytes_le=raw)}")
+          out += ["","## Image-format GUID constants",""]
+          for va in [0x006280B8,0x006280E8,0x00628108,0x00628118,0x006280F8]:
               raw=read(va,16)
-              out.append(f"- 0x{va:08X}: {raw.hex(' ')} → {uuid.UUID(bytes_le=raw)}")
-          out += ["","## Codec-cache global pointers",""]
+              out.append(f"- 0x{va:08X}: {raw.hex(' ')} -> {uuid.UUID(bytes_le=raw)}")
+          out += ["","## Codec-cache globals (section/raw backing)",""]
           for va in [0x0062B32C,0x0062B330,0x0062B334,0x0062B338,0x0062B33C]:
-              raw=read(va,4)
-              out.append(f"- 0x{va:08X}: 0x{int.from_bytes(raw,'little'):08X}")
+              rva=va-base
+              section=next((s for s in pe.sections if s.VirtualAddress <= rva < s.VirtualAddress+s.Misc_VirtualSize),None)
+              if section is None:
+                  out.append(f"- 0x{va:08X}: no containing section")
+              else:
+                  name=section.Name.rstrip(b"\\0").decode("ascii","replace")
+                  delta=rva-section.VirtualAddress
+                  backed=delta+4 <= section.SizeOfRawData
+                  out.append(f"- 0x{va:08X}: section {name}, raw-backed={backed}, raw_size=0x{section.SizeOfRawData:X}, virtual_size=0x{section.Misc_VirtualSize:X}")
+                  if backed:
+                      raw=read(va,4)
+                      out.append(f"  - raw DWORD: 0x{int.from_bytes(raw,'little'):08X}")
           Path("gdiplus-ownership/encoder/guid-map.md").write_text("\\n".join(out)+"\\n")
           PY
       - uses: actions/upload-artifact@v4
