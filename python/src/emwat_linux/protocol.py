@@ -7,6 +7,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 import base64
+from decimal import Decimal, InvalidOperation
 from types import MappingProxyType
 from typing import Mapping
 import xml.etree.ElementTree as ET
@@ -50,7 +51,14 @@ def parse_method_call(payload: bytes, *, max_bytes: int = 16 * 1024 * 1024) -> M
     if root.tag != "emwat":
         raise ProtocolError("unexpected_root")
     version = root.attrib.get("version", "")
-    if version != "1.0":
+    try:
+        numeric_version = Decimal(version)
+    except (InvalidOperation, ValueError):
+        raise ProtocolError("unsupported_version") from None
+    # The Windows service parses this attribute numerically and compares it
+    # with exactly 1. Keep the original text in MethodCall, but mirror that
+    # numeric comparison instead of requiring the literal string "1.0".
+    if not numeric_version.is_finite() or numeric_version != Decimal(1):
         raise ProtocolError("unsupported_version")
 
     methods = list(root)
