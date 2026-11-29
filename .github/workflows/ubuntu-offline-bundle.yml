@@ -51,7 +51,7 @@ jobs:
           docker run --rm --network none --platform linux/amd64 \
             -v "$bundle:/bundle:ro" ubuntu:26.04 bash -euxc '
               /bundle/install-offline-bundle.sh
-              dpkg-query -W -f="${Version}" emwat-linux | grep -Fx 0.1.0
+              dpkg-query -W -f="\${Version}" emwat-linux | grep -Fx 0.1.0
               python3 -c "import emwat_linux; import emwat_linux.gtk_desktop"
               emwat-linux-doctor --json > /tmp/emwat-doctor.json
               grep -F "\"name\": \"uno\"" /tmp/emwat-doctor.json
