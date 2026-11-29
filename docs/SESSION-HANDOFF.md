@@ -715,3 +715,8 @@ No runtime implementation changed. Static evidence and passing CI do not replace
 ### ImageEn acquisition edge closed (Run #56 artifact)
 
 Correction to the immediately preceding ImageEn note: `0x004B012C` is the actual `PKIECtrl23.bpl!TImageEnMIO.Acquire` thunk (IAT `0x00630D84`), called from `TfrmImageTools.InsertPicture` at `0x0050A364`. `0x004B0154` is `TImageEnMIO.PrintImage` (IAT `0x00630D70`) and belongs to `DoPrintingPanel`; `0x00624F4C` only decrements `0x0062B404`. Scanner selection, source configuration, ADF/duplex mapping remain open. Full note: `docs/PARALLEL-REVERSE-ENGINEERING-FOLLOWUP-2026-11-29.md`.
+
+
+## 2026-11-29 — Cross-document correction: Word event slots and scanner XML names
+
+A reconciliation against the older detailed contracts corrected two overstatements in the parallel follow-up note. First, Word event-field layout—not stale TD32 names—maps `0x004CD154` to `FOnDocumentBeforeClose`, `0x004CD54C` to `FOnDocumentBeforeSave`, and `0x004CD9C0` to `FOnNewDocument`; `+0x88` is conditional BeforePrint/LoadOptions. The ReadyToClose=0 Cancel write belongs to BeforeClose at 0x004CD154. `0x004CCBBC` is a print-field filter helper, not the registered close callback. Second, scanner XML names were already recovered: root `scan-document`, child `constraints`, properties `colorDepth`, `minResolution`, `maxResolution`, `maxFileSize`, and error property `error`. The remaining XML gap is defaults/empty values/serialization order and ownership of `none/jpg/yes/no` literals. Corrected note: `docs/PARALLEL-REVERSE-ENGINEERING-FOLLOWUP-2026-11-29.md`.
