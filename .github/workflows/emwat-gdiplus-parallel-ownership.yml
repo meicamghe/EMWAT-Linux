@@ -100,9 +100,9 @@ jobs:
             0x0048FF60 0x00401320 0x00401428 0x00401208 0x00401420 0x004013B8 \
             0x00401370 0x0048ED8C 0x004011B8 0x004011A8 0x004011C8
           python tools/trace_td32_multi_callers.py analysis-input/EmwatMethods.bpl1 "$out/callers-batch.md" \
-            0x0048FF60 0x00401320 0x00401428 0x00401370 0x0048ED8C
+            0x0048FF60 0x00401320 0x00401428 0x00401370 0x0048ED8C 0x0048EDA8 0x0049021C 0x00490B28
           python tools/scan_bpl_package_imports.py analysis-input/EmwatMethods.bpl1 0x0062EC44 0x0062EC48 > "$out/rtl-interface-helper-imports.md"
-          for target in 0x0048FF60 0x00401320 0x00401428 0x00401208 0x00401420 0x00401370 0x0048ED8C 0x00481C3C 0x00481C4C; do
+          for target in 0x0048FF60 0x00401320 0x00401428 0x00401208 0x00401420 0x00401370 0x0048ED8C 0x0048EDA8 0x0049021C 0x00490B28 0x00481C0C 0x00481C3C 0x00481C4C; do
             safe=${target#0x}
             python tools/trace_pe_target.py analysis-input/EmwatMethods.bpl1 "$target" "$out/pe-target-$safe.md" 12 || true
           done
