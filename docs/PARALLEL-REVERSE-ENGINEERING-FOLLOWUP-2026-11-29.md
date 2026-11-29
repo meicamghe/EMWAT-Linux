@@ -489,3 +489,19 @@ These are proven import names and callsites, not yet a complete semantic ABI. In
 - GetNextPage dispatches command state byte +0x28 across values 1–4, then builds XML through interface slots +0xB8, +0xB4, +0x68 and image-result slots. The previous generated pointer-table artifact was not a valid state table and is withdrawn.
 - Response key candidates at 0x004F2A28, 0x004F2A78, 0x004F2A8C, 0x004F29A0, and 0x004F29F4 are added to the next XML extraction workflow. State labels and complete response schema remain open.
 - GEAR mapping workflow now traces the two scanner-preview source-selection callsites and crop-preview callsite in addition to TGearImgProc methods.
+
+## Final correction — OpenAsFree field writer operands (2026-11-29)
+
+The previous section in this report that assigned the OpenAsFree/+0x5F comparison to 0x004BA350/0x004BA368/0x004BA388 is incorrect and is superseded here.
+
+The exact writer is in TWordViwer.OnTmrAutoSave at 0x004B95DE–0x004B9682:
+1. Read Status through the document-config getter at vtable slot +0xAC.
+2. Compare it with the UTF-16LE literal "edit" at 0x004BAB28. The branch treats a match as OpenAsFree=true.
+3. If Status did not match, read ViewMode through slot +0xB0 and compare it with "free" at 0x004BAB40. A match is OpenAsFree=true.
+4. If neither string matched, test the returned ViewMode value; a null/empty value also selects true.
+5. Otherwise the flag is false. The final byte is written to TWordViwer+0x5F at 0x004B9682.
+
+Thus the exact predicate is:
+OpenAsFree = (Status == "edit") OR (ViewMode == "free") OR (ViewMode is empty/null).
+
+The separate strings at 0x004BA350 ("view"), 0x004BA368 ("readonly"), and 0x004BA388 ("protected") are compared earlier in the same timer for a different branch; they are not the operands that write +0x5F. The workflow now dumps both address groups to prevent this mix-up. This is a static predicate; actual Almas document status/view-mode values and Word Save/Discard/Cancel runtime behavior still need live acceptance.
