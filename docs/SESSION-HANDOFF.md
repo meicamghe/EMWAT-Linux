@@ -1221,3 +1221,13 @@ The screenshots `when open.png` and `when close.png` committed on 2026-11-25 exp
 - Expanded `test_image_field_anchor_audit.py` from five to seven focused cases, adding both custom-property candidate categories. The tests have **not** been executed.
 - Added [Writer image-field anchor audit](WRITER-IMAGE-ANCHOR-AUDIT.md) and linked it from README. It records the evidence boundary, empty `signData` limitation in the available capture, opaque `letterImages`/`signData` handling, and required fixture/native-trace work before insertion is implemented.
 - Branch `feat/writer-field-alignment-audit` remains unmerged and ahead of `main`; recheck the compare view before any merge. No PR, merge, CI, or Actions run was started.
+
+
+## 2026-11-29 — transport-only service diagnostics
+
+- Added `emwat-linux-bridge-check` (`emwat_linux.service_diagnostics`) and the `emwat-linux-bridge-check` console entry point.
+- The read-only probe checks exact `GET /healthz` JSON and captured `GET /?heartbeat` `TickTack` response on IPv4 loopback only; exit code is zero only when both pass.
+- Added focused unit tests for both-route success, partial failure, loopback restriction, invalid port and timeout. Tests have **not** been run in this session.
+- Added `docs/BRIDGE-SERVICE-DIAGNOSTICS.md` and linked it from README.
+- Strict boundary: this validates transport only. It does not prove the Almas Referer/init handshake, XML method registry, UNO document lifecycle, Windows-compatible cancellation/error response, or Almas persistence.
+- Production service launcher remains blocked on verified origin configuration and the actual Windows cancellation/error wire envelope. Do not invent a response factory or weaken CORS/origin checks.
