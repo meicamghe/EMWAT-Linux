@@ -40,13 +40,6 @@ jobs:
             python tools/trace_td32_callers.py analysis-input/EmwatMethods.bpl1 "$target" \
               "gear-resolution/callers-$safe.md" || true
           done
-      - uses: actions/upload-artifact@v4
-        if: always()
-        with:
-          name: emwat-gear-resolution-field-mapping
-          path: gear-resolution/
-          if-no-files-found: error
-
       - name: Cross-check GEAR scanner import symbol ownership
         shell: bash
         run: |
@@ -74,3 +67,11 @@ jobs:
                   "analysis-input/EmwatMethods.bpl1",va,
                   f"gear-resolution/import-callers-{safe}.md"],check=True)
           PY
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: emwat-gear-resolution-field-mapping
+          path: gear-resolution/
+          if-no-files-found: error
+
