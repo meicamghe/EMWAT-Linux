@@ -897,3 +897,35 @@ Keep the signals separate:
 
 The external producer of JobFinishes.GAM remains unresolved. The queue count reaching zero or the printer becoming unpaused is not proof that the sentinel has been written. On Linux, use a per-job CUPS/IPP completion event plus explicit output verification; do not emulate a global Windows Spooler restart.
 
+## GEAR32PD complete scanner/image-I/O thunk crosswalk — 2026-11-29
+
+The import table and thunk disassembly correct an easy naming trap in TfrmGScanPreview.SelectScanner: thunk 0x004AFF20 is **IG_save_JPEG_quality_set** (IAT 0x00630CEC), not IG_scan_get_default_DS. The caller passes constant 0x41 (decimal 65), so this path sets JPEG quality to 65 before the subsequent scanner calls.
+
+### Exact imported thunks
+
+| Thunk | IAT | GEAR32PD export |
+|---|---:|---|
+| 0x004AFE98 | 0x00630D2C | IG_load_FD |
+| 0x004AFEA0 | 0x00630D28 | IG_save_FD |
+| 0x004AFEB8 | 0x00630D1C | IG_image_delete |
+| 0x004AFEC0 | 0x00630D18 | IG_image_is_valid |
+| 0x004AFED8 | 0x00630D0C | IG_error_check |
+| 0x004AFEE0 | 0x00630D08 | IG_error_clear |
+| 0x004AFEE8 | 0x00630D04 | IG_error_get |
+| 0x004AFF20 | 0x00630CEC | IG_save_JPEG_quality_set |
+| 0x004AFF28 | 0x00630CE8 | IG_scan_source_select |
+| 0x004AFF30 | 0x00630CE4 | IG_scan_pages |
+| 0x004AFF38 | 0x00630CE0 | IG_IP_crop |
+
+The export name IG_scan_get_default_DS appears in the DLL export catalog, but it is not one of the BPL's static imports in this import table. Do not infer a call to it from thunk 0x004AFF20.
+
+### Callsite separation
+
+- IG_scan_pages: called by TGearImgProc.SelectScanner at 0x004EFA96; the EAX return is stored in TGearImgProc+0x4C. It is also called twice by TfrmGScanPreview.SelectScanner at 0x0061E036 and 0x0061E059. Those two preview calls push different constants (0x28 versus 2) and a final flag 1; the full parameter semantics remain unresolved.
+- IG_scan_source_select: called by TGearImgProc.SetCurrentPage at 0x004EFF83 and TfrmGScanPreview.ShowCropRectangle at 0x0061E3DF. The SetCurrentPage path treats a zero return as failure. The exact argument type/meaning is not proven by the symbol name.
+- IG_save_JPEG_quality_set: called by TfrmGScanPreview.SelectScanner at 0x0061DF66 with 65 (0x41).
+- TfrmGScanPreview.Scan (0x0061DC80) loops over image pages and uses IG_load_FD, IG_save_FD, and IG_image_delete for file-descriptor/image handling. This is downstream image processing, not the acquisition call itself.
+- IG_error_check/get/clear are used in the GEAR scanner-selection and preview paths for error-state handling.
+- IG_IP_crop is imported, but the inspected direct-call scan did not yet establish its direct caller.
+
+This narrows the scanner contract but does not establish ADF/duplex behavior. In particular, the two IG_scan_pages call modes (0x28 and 2) must not be relabeled as simplex/duplex until the legacy ABI or device traces prove that mapping. Keep the GEAR scanner path separate from ImageEn/WIA and SANE.
