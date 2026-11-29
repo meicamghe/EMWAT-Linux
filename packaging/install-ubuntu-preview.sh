@@ -48,7 +48,7 @@ fi
 
 say "Creating a virtual environment with access to Ubuntu GTK and UNO bindings."
 if [[ ! -x "$VENV/bin/python" ]]; then python3 -m venv --system-site-packages "$VENV"; fi
-"$VENV/bin/python" -c 'import setuptools; from packaging.version import Version; assert Version(setuptools.__version__) >= Version("68")' 2>/dev/null || die "System setuptools >=68 is required. Install it with: sudo apt install python3-setuptools"
+"$VENV/bin/python" -c 'import setuptools' 2>/dev/null || die "System setuptools is required. Install it with: sudo apt install python3-setuptools"
 say "Installing the application without downloading Python dependencies."
 "$VENV/bin/python" -m pip install --no-deps --no-build-isolation "$APP_ROOT/python"
 
