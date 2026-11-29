@@ -1,0 +1,97 @@
+# Parallel reverse-engineering follow-up — 2026-11-29
+
+## Validation snapshot
+
+- Branch: `work/parallel-closure-2026-11-28`
+- Analyzed head: `80547b881bfd6364109d06f5b361f8c602d0b71c`
+- Reverse-engineering run #85: [46228412666](https://github.com/meicamghe/EMWAT-Linux/actions/runs/46228412666) — all three jobs succeeded.
+- Deep follow-up run #56: [46227610621](https://github.com/meicamghe/EMWAT-Linux/actions/runs/46227610621) — all four jobs succeeded.
+- GDI+ ownership/codec run #11: [46227178460](https://github.com/meicamghe/EMWAT-Linux/actions/runs/46227178460) — all five jobs succeeded.
+- The PR-triggered Debian package, GTK smoke, native image core, and Python bridge checks for the analyzed head also succeeded (run IDs 46228416704, 46228416675, 46228416668, 46228416655).
+- Artifacts reviewed: Word/print dispatch, image/scanner UI, scanner result ownership, ImageEn acquisition helpers, GDI+ TIFF encoder/worker, and connector handler traces.
+
+All findings below are static PE/TD32 evidence. Passing CI validates the analysis jobs and existing Linux regression suite; it is not a live Almas, Word, scanner, or physical-printer acceptance test.
+
+## Lane A — Word COM event wiring and save/close behavior
+
+### Event callback records
+
+The bounded code range `0x004B8C80–0x004B8D20` writes method pointers and the associated `TWordViwer` instance into an event-context object at offsets:
+
+| Context offset | Handler VA | TD32 identity |
+|---|---:|---|
+| `+0x80/+0x84` | `0x004CD154` | `WordAppDocumentBeforeSave` |
+| `+0x90/+0x94` | `0x004CD54C` | `WordAppNewDocument` |
+| `+0x98/+0x9C` | `0x004CD9C0` | `WordAppWindowActivate` |
+| `+0x88/+0x8C` | conditional | `LoadOptions` (`0x004D00AC`) or `WordAppDocumentBeforePrintBGPrint` (`0x004CE030`) |
+
+The branch selecting the `+0x88` callback tests byte `[event-context+0x3C]`. This is evidence of callback-context population; it does not alone prove that COM connection-point Advise has completed or that a callback fired at runtime.
+
+### BeforeSave handler
+
+`WordAppDocumentBeforeSave` is `0x004CD154–0x004CD54B`. It first checks that the event document matches the active document stored at `TWordViwer+0x48`. If the option byte `TWordViwer+0x5E` is zero, it writes `0xFFFF` to the by-reference Boolean at `[EBP+8]` (the COM Cancel parameter) and exits that path. If enabled, it proceeds through document preparation and field/config processing. This is a concrete Cancel write, but the exact user-visible save policy and all enabled-path outcomes still require full branch/data-flow review and live Word tests.
+
+### BeforeClose handler
+
+`WordAppDocumentBeforeClose` (`0x004CCBBC–0x004CCDC7`) also checks the active-document identity and calls `TWordViwer.GetXmlFieldInfo` at `0x004BCA88`. The handler's parameter and return-value flow are not yet fully decoded; do not claim that it snapshots, saves, discards, or cancels the close based only on the method name. Preserve the already-observed LibreOffice acceptance behavior (Save persists, Discard does not, Cancel leaves Writer open) as a separate runtime result.
+
+## Lane B — Scanner request XML and paging contract
+
+### Request loading
+
+`TScanCommand.LoadRequestXML` (`0x004F2B18–0x004F2C4B`) gates loading on two initialized global XML/interface objects (`0x0062A7FC`, `0x0062A850`). It dispatches XML interface methods through offsets `+0xB8`, `+0xBC`, `+0x68`, and `+0x54`, and records an error result through global `0x0062B3CC` on the error path. The decoded diagnostics include `error` and `<ScanDoc HasError>. ErrorXML: `. The XML property names behind the interface calls remain unresolved; raw globals and vtable offsets must not be renamed by guesswork.
+
+### Constraint values and object fields
+
+`TScanCommand.VerifyConstraints` (`0x004F2C4C–0x004F323F`) compares XML values against the literal strings `none`, `jpg`, `yes`, and `no`. It stores normalized enum/Boolean-like values in the command object at offsets `+0x08`, `+0x0C`, `+0x10`, `+0x18`, `+0x19`, `+0x1A`, `+0x1B`, `+0x1C`, `+0x1D`, `+0x1E`, `+0x29`, and `+0x38`. The current artifact establishes the string comparisons and destination offsets, but not the semantic field names; the XML interface schema and constructor/consumer references are still needed to assign names.
+
+Persian validation messages are confirmed:
+- `تصوير بايد %s باشد.`
+- `رزولوشن تصوير بايد حد اقل %d باشد.`
+- `رزولوشن تصوير بايد بين %d و %d باشد.`
+- `رزولوشن تصوير بايد حداكثر %d باشد.`
+
+### Paging protocol
+
+The scanner path contains the exact messages `SCAN: NextPage Requested.` and `SCAN: NewDocument.`, plus `success`, `base64`, `document`, `.tmp`, and `[Invoke ScanDocument].`. `GetNextPage` is `0x004F2558–0x004F2A93`; `HasError` is `0x004F2A94–0x004F2B17`. The deep follow-up artifact traces the response-image ownership through `TSetOfSinglePageImages` and `TSetOfMultiPageImages`, and traces paging callers, but the complete request/response XML schema and page-advance semantics are not yet closed.
+
+## Lane C — ImageEn and image-editor boundary correction
+
+The latest ImageEn artifact does **not** prove that VA `0x00624F4C` is an acquisition routine: it is an eight-byte `.itext` procedure that decrements global `0x0062B404` and returns. The nearby `0x004B0154` address is an import-jump thunk (`jmp [0x00630D70]`), not a TD32-bounded implementation; four direct callsites are in `TfrmImageTools.DoPrintingPanel` (`0x0050A7C3`, `0x0050A8A6`, `0x0050A999`, `0x0050AA85`). Its IAT import identity must be resolved before assigning it an ImageEn acquisition name.
+
+The `TfrmSimpleImageEditor` VMT candidate at `0x004F046C` has a matching self pointer, instance size `0x43C`, and parent `TCustomForm`. Treat this as a UI/editor class candidate, not proof of scanner hardware acquisition. The current TWAIN/WIA expansion job succeeded, but a usable acquisition call graph still needs import-name resolution and a confirmed caller-to-form action path.
+
+## Lane D — GAM printer configuration and TIFF producer
+
+### Printer configuration
+
+The `Zanprinter` traces establish the following code boundaries:
+- `GetPrinterName` at `0x0047CAF0` enumerates printer records and compares their names against `zvprt1`.
+- `GetZanInstallDir` at `0x0047CC94` checks the installed driver path, using the uninstall registry location `Software\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\zvprt50` and `UninstallString`; its fallback path checks for `GAMPrinterSetup.exe` and can invoke `Open`/ `RunAs`.
+- `SetPrinterForTiffout` at `0x0047D238` reads the `policy` and `allusersfolder` settings and constructs a `zvprt50\\` destination path.
+- `CheckPrinterPaused` at `0x0047D448` writes printer configuration through the profile-API helper. The helper crosswalk identifies `GetPrivateProfileIntW`, `GetPrivateProfileStringW`, `WritePrivateProfileStringW`, `RegOpenKeyExW`, and `RegQueryValueExW`.
+
+The configuration literals are now grouped by file:
+- `save.ini`: section/key literals `save`, `folder`, `basefilename`, `popupdialog`, and `filexistact`.
+- `image.ini`: section `image`; keys `fileformat`, `imagecolor`, `compression`, `pagetype`, and `rowsperstrip`; corresponding literals include `tiff`, `256`, `lzw`, `0`, and `Each page as a single strip`.
+- `general.ini`: section `general`; keys `hidestsdialog` and `sentinel`; values include `1` and `JobFinishes.GAM`.
+
+These strings and profile-write callsites provide a much stronger Linux printer-adapter contract, but the helper argument order and effective INI file paths should be confirmed before implementing a config writer.
+
+### TIFF and job completion remain distinct
+
+The GDI+ static sequence is already closed in the preceding TIFF audit: initial MultiFrame Save, frame count, frame selection, SaveAddImage per additional page, and final SaveAdd(Flush), with LZW compression. The print worker's `JobFinishes.GAM` is a separate printer-job completion sentinel. New trace work has expanded the producer search into GAM printer/VCL callers and Winspool status helpers; do not treat the sentinel as the TIFF itself, and do not port global Windows Spooler restart behavior to Linux.
+
+## Next concrete work
+
+1. Resolve `0x00630D70` to its exact imported DLL/API and trace the `DoPrintingPanel` loops to identify the object being iterated.
+2. Finish scanner XML schema mapping: correlate `VerifyConstraints` object offsets with constructor fields, XML interface property names, and result consumers.
+3. Trace the GAM TIFF producer through `Zanprinter` profile writes and the `JobFinishes.GAM` producer/consumer chain; determine whether the sentinel is created by the driver, monitor, or spooler callback.
+4. Decode the active Word event connection-point setup and the full BeforeClose/BeforeSave Cancel data flow; preserve live Save/Discard/Cancel behavior as the acceptance oracle.
+5. Only after those contracts are stable, implement scoped Linux equivalents (CUPS/IPP job completion, TIFF file lifecycle, scanner result paging). No Windows-only process killing or global spooler restart.
+
+## Guardrails
+
+- No runtime behavior was changed in this analysis batch.
+- No claim of live Almas, physical printer, scanner, or Windows Word validation is made.
+- PR #6 remains Draft/open/unmerged unless explicitly directed otherwise.
