@@ -45,8 +45,11 @@ jobs:
             python tools/scan_pe_pointer_refs.py analysis-input/EmwatMethods.bpl1 "$target" \
               "scanner-xml-interface/pointers-$safe.md" || true
           done
-          python tools/trace_pe_target.py analysis-input/EmwatMethods.bpl1 0x00401250 scanner-xml-interface/helper-00401250.md 64 || true
-          python tools/trace_pe_target.py analysis-input/EmwatMethods.bpl1 0x00401448 scanner-xml-interface/helper-00401448.md 48 || true
+          for helper in 0x00401250 0x00401448 0x0044B488 0x0044B498 0x0044B4C0 0x0044B4D8 0x0044B508 0x004012F8 0x00403520 0x00403518 0x00401238; do
+            safe=${helper#0x}
+            python tools/trace_pe_target.py analysis-input/EmwatMethods.bpl1 "$helper" \
+              "scanner-xml-interface/helper-$safe.md" 48 || true
+          done
           python tools/resolve_delphi_vmt_slots.py analysis-input/EmwatMethods.bpl1 scanner-xml-interface/delphi-vmt-slots.md || true
           python tools/inspect_delphi_vmt_address.py analysis-input/EmwatMethods.bpl1 0x004E98A4 scanner-xml-interface/txmloutputtype-vmt.md || true
           python tools/inspect_delphi_vmt_address.py analysis-input/EmwatMethods.bpl1 0x004E958C scanner-xml-interface/txmlconfigtype-vmt.md || true
