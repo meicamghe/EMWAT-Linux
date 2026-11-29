@@ -136,6 +136,7 @@ jobs:
             0x0047871C 0x00478868 0x004789B4 \
             0x004C2E70 0x004C2E88 0x004C2EA4 0x004C2EBC 0x004C2ED0 0x004C2EEC \
             0x004C2D4C 0x004C2D68 0x004C2D84 0x004C2DA4 0x004C2DC8 \
+            0x005EE9F4 0x005EEA0C 0x005EEA88 0x005EEAA0 0x005EEABC 0x005EEAD4 0x005EEB0C \
             > "$out/sign-data-and-field-strings.md" || true
           for target in 00401270 00401288 004012E0 004012F0 00401388 00401390 00401398 00401348 00401358 00401378 004013B0 00401438; do
             python tools/trace_pe_target.py analysis-input/EmwatMethods.bpl1 0x$target "$out/rtl-helper-$target.md" 900 ret || true
