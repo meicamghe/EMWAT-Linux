@@ -30,7 +30,9 @@ jobs:
           out=result-image-vmt
           mkdir -p "$out"
           python tools/inspect_delphi_vmt_address.py analysis-input/EmwatMethods.bpl1 0x004F0414 \
-            "$out/vmt-004F0414.md"
+            "$out/classref-004F0414.md"
+          python tools/inspect_delphi_vmt_address.py analysis-input/EmwatMethods.bpl1 0x004F046C \
+            "$out/vmt-004F046C.md"
           python tools/trace_pe_target.py analysis-input/EmwatMethods.bpl1 0x00404D5C \
             "$out/factory-helper-00404D5C.md" 900 ret
           python tools/trace_td32_callers.py analysis-input/EmwatMethods.bpl1 0x00404D5C \
@@ -39,7 +41,7 @@ jobs:
             "$out/force-single-interface-helper-004AFEE8.md" 900 ret
           python tools/trace_td32_callers.py analysis-input/EmwatMethods.bpl1 0x004AFEE8 \
             "$out/force-single-interface-callers-004AFEE8.md"
-          for target in 004F21DC 004F0084 004EF088 004EC8B4 004ED168 004ED298; do
+          for target in 004F21DC 004F0084 004EF088 004F0160 004EF3D0 004EC8B4 004ED168 004ED298; do
             python tools/trace_td32_procedure.py analysis-input/EmwatMethods.bpl1 0x$target \
               "$out/procedure-$target.md" || true
             python tools/trace_td32_callers.py analysis-input/EmwatMethods.bpl1 0x$target \
