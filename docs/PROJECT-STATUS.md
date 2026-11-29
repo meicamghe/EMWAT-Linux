@@ -3913,3 +3913,7 @@ Runtime change: native TIFF now emits one strip per page to match Windows `rowsp
 
 The EMWAT scanner contract supports colorDepth 1/4/8/24. Current SANE implementation accepts only 8-bit Gray or 8-bit/channel RGB (24-bit total), rejects 1/4-bit frames, and has no indexed 8-bit palette PixelFormat. Only grayscale-8 and RGB-24 are currently representable. A colorDepth-to-SANE-mode mapping and original-depth-preserving TIFF output remain implementation work; no silent depth conversion is allowed.
 
+## 2026-11-29 — Scanner config contract closed
+
+The five config properties and nested enum values are now mapped to TScanCommand state: type none/jpg → default TIFF/JPEG; driverDialog none/yes → modes 1/2; imageEditor and multiJpegSupport are disabled only by literal no; previousImageName is a path whose existence sets +0x29. Getter slots +0xAC..+0xBC are documented in the parallel follow-up. Output `forceSinglePageFiles` default is AnsiString no, but its downstream file-splitting behavior remains a separate open question.
+

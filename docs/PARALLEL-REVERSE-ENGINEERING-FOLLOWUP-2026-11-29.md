@@ -367,3 +367,19 @@ The current `native/src/sane_scanner.cpp` accepts only `params.depth == 8` and i
 
 Therefore only the 8-bit grayscale and 24-bit RGB cases are currently representable. There is no automatic mapping from EMWAT `colorDepth` to SANE `mode` yet. Do not silently expand 1/4-bit input to Gray8 and claim source-depth parity. Correct implementation requires retaining source depth metadata and extending TIFF output/pixel formats or explicitly rejecting unsupported requested depths.
 
+## Scanner config property ownership — closed 2026-11-29
+
+The five `TXMLConfigType` properties are now mapped to the exact `TScanCommand.VerifyConstraints` interface calls and state fields; the earlier statement that nested `none/jpg/yes/no` ownership was unresolved is superseded:
+
+| XML property | Values / default behavior | Internal state |
+|---|---|---|
+| `type` | `none` selects default TIFF path; `jpg` selects JPEG path; absent/other falls back to index 1 | `+0x1D=1/2`; companion `+0x1B) marks explicit `none` |
+| `driverDialog` | `none` default; `yes` selects enabled dialog mode | `+0x1E=1/2`; companion `+0x1C); `yes` sets `+0x18` |
+| `imageEditor` | literal `no` disables; any other value including empty enables | `+0x19` |
+| `multiJpegSupport` | literal `no` disables; any other value including empty enables | `+0x1A` |
+| `previousImageName` | path string; file existence is tested | path `+0x2C`, exists flag `+0x29` |
+
+The generated config interface getter slots are `+0xAC=Get_Type`, `+0xB0=Get_DriverDialog`, `+0xB4=Get_ImageEditor`, `+0xB8=Get_MultiJpegSupport`, `+0xBC=Get_PreviousImageName`. This mapping is from the actual VerifyConstraints vtable call order and value comparisons, not from property names alone.
+
+The separate output model still exposes `forceSinglePageFiles` with absent AnsiString default `no`; its setter/getter bodies are mapped, but its complete downstream single-vs-multipage effect is not yet proven. Keep that question separate from the `type`/driverDialog config fields.
+

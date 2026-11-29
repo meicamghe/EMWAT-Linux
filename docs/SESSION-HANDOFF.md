@@ -803,3 +803,13 @@ See the parallel follow-up report for details. Physical scanner/printer and live
 
 Current SANE reader accepts only 8-bit per channel: Gray8 or RGB8 (24 bits/pixel), including planar RGB. It rejects 1-bit/4-bit frames and has no indexed 8-bit palette format. This covers EMWAT colorDepth 8 grayscale and 24-bit RGB only; the 8-bit 256-color alternative and 1/4-bit modes are not implemented. No mode negotiation from EMWAT colorDepth is wired yet. Do not silently normalize bitonal/4-bit input to Gray8; preserve original depth or reject explicitly.
 
+## 2026-11-29 — Scanner config property mapping completed
+
+The nested `none/jpg/yes/no` values are now mapped:
+- `type`: `none` → default TIFF index 1; `jpg` → JPEG index 2; internal +0x1D, explicit-none +0x1B.
+- `driverDialog`: `none` → mode 1; `yes` → mode 2; internal +0x1E, companion +0x1C and yes flag +0x18.
+- `imageEditor`: `no` disables; otherwise enabled at +0x19.
+- `multiJpegSupport`: `no` disables; otherwise enabled at +0x1A.
+- `previousImageName`: path +0x2C; existence flag +0x29.
+Interface getter slots: +0xAC Type, +0xB0 DriverDialog, +0xB4 ImageEditor, +0xB8 MultiJpegSupport, +0xBC PreviousImageName. The output-model `forceSinglePageFiles` property remains separate; its full downstream file-splitting semantics are not yet proven.
+

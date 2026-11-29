@@ -47,3 +47,7 @@ The property names appear in both getter/setter-related code paths. The XML prop
 
 The output model's `forceSinglePageFiles` getter-shaped routine at 0x004EA7A8 defaults to AnsiString `no` via rtl230 @LStrAsg, then reads/converts the attribute if present. The setter-shaped routine at 0x004EA8A8 writes the attribute through XMLRTL SetAttribute. 0x004EA760 registers the separate `constraints` child. Next-page output suffixes are .tif/.jpg/.bmp. Response remains response-scan v1.0 with status, errorCode and scanedimage/imageName/encoding.
 
+## 2026-11-29 — Config value ownership closed
+
+Under the scan-document config model: `type` accepts `none/jpg` (default TIFF/JPEG selection); `driverDialog` accepts `none/yes`; `imageEditor` and `multiJpegSupport` are disabled only by literal `no`; `previousImageName` is a path checked for existence. These map to TScanCommand offsets +0x1D/+0x1B, +0x1E/+0x1C/+0x18, +0x19, +0x1A, and +0x2C/+0x29 respectively. The separate output attribute `forceSinglePageFiles` defaults to AnsiString `no`; downstream file-splitting semantics remain open.
+

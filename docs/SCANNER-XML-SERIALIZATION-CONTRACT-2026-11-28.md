@@ -183,3 +183,15 @@ The TD32 labels are stale/swapped: `0x004EA7A8` is getter-shaped despite `Set_Fo
 
 ForceSinglePageFiles getter-shaped routine 0x004EA7A8 defaults output AnsiString to `no` via rtl230 @LStrAsg; if attribute exists, it reads/converts it. Setter-shaped routine 0x004EA8A8 calls XMLRTL SetAttribute. 0x004EA760 registers child `constraints`. Preserve `no` as text. Nested none/jpg/yes/no property ownership remains unresolved.
 
+## 2026-11-29 — Config property values and internal state
+
+The config interface property order used by VerifyConstraints is +0xAC Type, +0xB0 DriverDialog, +0xB4 ImageEditor, +0xB8 MultiJpegSupport, +0xBC PreviousImageName.
+
+- `type=none` maps to default TIFF index 1; `type=jpg` maps to JPEG index 2 (TScanCommand +0x1D; explicit-none flag +0x1B).
+- `driverDialog=none/yes` maps to mode 1/2 (TScanCommand +0x1E; companion +0x1C; yes flag +0x18).
+- `imageEditor=no` disables editor; any other value, including empty, enables +0x19.
+- `multiJpegSupport=no` disables multi-JPEG; any other value, including empty, enables +0x1A.
+- `previousImageName` is copied to +0x2C and FileExists controls +0x29.
+
+The output `forceSinglePageFiles` attribute is separate and defaults to AnsiString `no`; its setter/getter are resolved, but the full downstream single-vs-multipage behavior remains unproven.
+
