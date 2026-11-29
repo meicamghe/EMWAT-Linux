@@ -130,3 +130,7 @@ Evidence: workflow run 46227178460; full crosswalk in docs/GDIPLUS-IMPORT-WRAPPE
 
 The analyzed BPL imports Winspool EnumPrintersA/W, OpenPrinterA/W, GetPrinterA, EnumJobsW and ClosePrinter for printer/job inspection. No StartDocPrinter, WritePrinter or SetPrinter import was found. The BPL configures GAM driver INI and inspects queue state; no job-submission path is proven in this module. THidePrintingThread consumes JobFinishes.GAM (stale removal, 10 ms polling, 30 s + 2 s/page); producer remains external/unproven.
 
+## 2026-11-29 — GAM installer discovery boundary
+
+`InstallZanPrinter` (0x0047CC6C) only probes GetPrinterName and returns 0 when present or 2 when absent. `GetZanInstallDir` (0x0047CC94), called by TCreateTiff.SeparteImages after a missing printer check, examines registry/install state, waits up to 300×100 ms for the printer to register, and invokes SetPrinterForTiffout after success. Its fallback installer launch uses helper 0x0040275C; command strings/verb are not yet decoded. This does not identify the JobFinishes.GAM producer.
+

@@ -383,3 +383,20 @@ The generated config interface getter slots are `+0xAC=Get_Type`, `+0xB0=Get_Dri
 
 The separate output model still exposes `forceSinglePageFiles` with absent AnsiString default `no`; its setter/getter bodies are mapped, but its complete downstream single-vs-multipage effect is not yet proven. Keep that question separate from the `type`/driverDialog config fields.
 
+## Result-image factory and GAM installer boundary — 2026-11-29
+
+### Result-image factory
+
+The skipdata trace closes the complete body of `TResultImage` factory at `0x004EC8B4`. The runtime call from `TScanCommand.GetNextPage` passes the `type` index (`+0x1D)), the `driverDialog` mode (`+0x1E)), and the output path/list. Dispatch:
+- type index 1 (default TIFF): mode 1 calls `TResultImage.DeleteAllImages` on the single-page image collection; mode 2 calls `TSetOfMultiPageImages.DeleteImageFile`.
+- type indices 2/3/4 create `TSetOfMultiPageImages` through constructor `0x004ED298`.
+- `TSetOfSinglePageImages` constructor `0x004ED168` is called by unit `Ipresultimageunit.Finalization` at `0x004ED61C`, not directly by the GetNextPage runtime path.
+
+This is the factory's observed dispatch, not proof that the output attribute `forceSinglePageFiles` controls these branches. That attribute's getter/setter/default are known, but its downstream effect on file splitting is still unresolved. Do not equate it with `driverDialog`.
+
+### GAM install probe
+
+`Zanprinter.InstallZanPrinter` at `0x0047CC6C` is a status probe despite its name: it calls `GetPrinterName`; if the target printer exists it copies the global configured path and returns 0, otherwise returns 2. It does not itself install the driver.
+
+`Zanprinter.GetZanInstallDir` at `0x0047CC94` is called from `TCreateTiff.SeparteImages` when `GetPrinterName` fails. It checks the installed-printer/registry state, waits in 100 ms increments up to 300 iterations (30 seconds) for the printer to appear, and on success calls `SetPrinterForTiffout`. Its fallback path builds installer/registry command arguments and calls a Windows launch helper at `0x0040275C`; exact command strings and verb remain pending the targeted string-dump artifact. Do not label this as ShellExecute/RunAs until those arguments are decoded.
+

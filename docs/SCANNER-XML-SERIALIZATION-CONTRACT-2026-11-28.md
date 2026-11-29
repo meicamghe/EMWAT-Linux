@@ -195,3 +195,7 @@ The config interface property order used by VerifyConstraints is +0xAC Type, +0x
 
 The output `forceSinglePageFiles` attribute is separate and defaults to AnsiString `no`; its setter/getter are resolved, but the full downstream single-vs-multipage behavior remains unproven.
 
+## 2026-11-29 — Result-image factory boundary
+
+`TResultImage` factory at `0x004EC8B4` receives type index +0x1D and driverDialog mode +0x1E. Type index 1 dispatches DeleteAllImages for mode 1 and DeleteImageFile for mode 2; indices 2/3/4 create TSetOfMultiPageImages. The TSetOfSinglePageImages constructor is only directly called from unit Finalization in the traced binary. This does not prove the output `forceSinglePageFiles` attribute controls the factory; its downstream effect remains open.
+

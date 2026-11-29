@@ -3917,3 +3917,7 @@ The EMWAT scanner contract supports colorDepth 1/4/8/24. Current SANE implementa
 
 The five config properties and nested enum values are now mapped to TScanCommand state: type none/jpg → default TIFF/JPEG; driverDialog none/yes → modes 1/2; imageEditor and multiJpegSupport are disabled only by literal no; previousImageName is a path whose existence sets +0x29. Getter slots +0xAC..+0xBC are documented in the parallel follow-up. Output `forceSinglePageFiles` default is AnsiString no, but its downstream file-splitting behavior remains a separate open question.
 
+## 2026-11-29 — Result-image and printer install trace
+
+The result-image factory dispatch is mapped by type index and driverDialog mode; the output `forceSinglePageFiles` property is still not proven to control this branch. GAM install logic is clearer: InstallZanPrinter is a status probe; GetZanInstallDir performs registry/path checks, waits up to 30 s for the queue to appear, and then configures TIFF output. The fallback installer launch helper's exact command strings remain pending. Sentinel producer remains outside the proven BPL path.
+
