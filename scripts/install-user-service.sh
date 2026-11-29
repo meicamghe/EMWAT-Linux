@@ -1,0 +1,76 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+ROOT="$(cd -- "$(dirname -- "\${BASH_SOURCE[0]}")/.." && pwd)"
+CONFIG_DIR="\${XDG_CONFIG_HOME:-$HOME/.config}/emwat-linux"
+DATA_DIR="\${XDG_DATA_HOME:-$HOME/.local/share}/emwat-linux"
+UNIT_DIR="\${XDG_CONFIG_HOME:-$HOME/.config}/systemd/user"
+VENV="\${DATA_DIR}/venv"
+
+if [[ "$(uname -s)" != "Linux" ]]; then
+  echo "This installer supports Linux only." >&2
+  exit 2
+fi
+
+for command in python3 systemctl install; do
+  command -v "$command" >/dev/null 2>&1 || {
+    echo "Missing required command: $command" >&2
+    exit 2
+  }
+done
+
+command -v soffice >/dev/null 2>&1 || {
+  echo "LibreOffice Writer is missing. Install libreoffice-writer first." >&2
+  exit 2
+}
+
+python3 - <<'PY'
+try:
+    import uno
+    import unohelper
+except ImportError as exc:
+    raise SystemExit(
+        "Python UNO is unavailable. Install the distribution package python3-uno "
+        "for the same system Python used by python3."
+    ) from exc
+print("Python UNO: OK")
+PY
+
+systemctl --user show-environment >/dev/null 2>&1 || {
+  echo "The systemd user manager is unavailable for this desktop session." >&2
+  exit 2
+}
+
+mkdir -p "$CONFIG_DIR" "$DATA_DIR" "$UNIT_DIR"
+chmod 700 "$CONFIG_DIR" "$DATA_DIR"
+
+if [[ ! -e "$CONFIG_DIR/bridge.env" ]]; then
+  install -m 600 "$ROOT/packaging/systemd/bridge.env.example" "$CONFIG_DIR/bridge.env"
+  echo "Created $CONFIG_DIR/bridge.env; review EMWAT_PARENT_ORIGINS before starting."
+else
+  chmod 600 "$CONFIG_DIR/bridge.env"
+fi
+
+python3 -m venv --system-site-packages "$VENV"
+"$VENV/bin/python" -m pip install --no-deps --no-build-isolation "$ROOT/python"
+
+install -m 644 \
+  "$ROOT/packaging/systemd/emwat-linux-bridge.service" \
+  "$UNIT_DIR/emwat-linux-bridge.service"
+
+# Pass the active graphical-session variables to the user service manager.
+systemctl --user import-environment \
+  DISPLAY WAYLAND_DISPLAY XAUTHORITY DBUS_SESSION_BUS_ADDRESS XDG_RUNTIME_DIR \
+  2>/dev/null || true
+
+systemctl --user daemon-reload
+systemctl --user enable --now emwat-linux-bridge.service
+
+echo
+echo "Native EMWAT bridge installation requested."
+echo "Check: systemctl --user status emwat-linux-bridge.service"
+echo "Logs:  journalctl --user -u emwat-linux-bridge.service -f"
+echo "Probe: $VENV/bin/emwat-linux-bridge-check"
+echo
+echo "The installer does not stop or remove the Wine service."
+echo "Stop the old service yourself before starting this one if it owns port 1984."
