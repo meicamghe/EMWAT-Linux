@@ -42,7 +42,7 @@ jobs:
             '
       - name: Package source, installer and checksums
         run: |
-          tar -czf dist/app-source.tar.gz --exclude=.git --exclude=.github -C "$GITHUB_WORKSPACE" .
+          tar -czf dist/app-source.tar.gz --exclude=.git --exclude=.github --exclude=dist -C "$GITHUB_WORKSPACE" .
           cp packaging/install-offline-ubuntu-26.04-amd64.sh dist/install-offline.sh
           cat > dist/README-OFFLINE.txt <<'EOF'
           EMWAT Linux offline preview
