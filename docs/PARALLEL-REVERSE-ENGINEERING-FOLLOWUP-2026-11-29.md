@@ -471,3 +471,13 @@ The OpenAsFree literals are now decoded: `K_status = "edit"` and `K_viewMode = "
 `OpenAsFree = (Status == "edit") OR (ViewMode == "free") OR (ViewMode is empty)`.
 This supersedes the earlier “literal values pending” note.
 
+## Word literal correction and GEAR source-selection callsites — 2026-11-29
+
+The latest Word artifact resolves a prior address-selection mistake: `OnTmrAutoSave` compares the Status value at `0x004BA350`, and ViewMode at `0x004BA368` and `0x004BA388`. The previously dumped `0x004BAB28`=`edit` and `0x004BAB40`=`free` strings are not these operands. The workflow now dumps the three actual addresses; literal values await that run.
+
+The GEAR import/callsite artifact closes two exact call edges:
+- `0x004AFF30 → IAT 0x00630CE4 → GEAR32PD.DLL!IG_scan_pages`; direct caller `TGearImgProc.SelectScanner` at `0x004EFA96`, where the returned EAX is stored at `TGearImgProc+0x4C`. The same thunk is called twice from `TfrmGScanPreview.SelectScanner` at `0x0061E036` and `0x0061E059`.
+- `0x004AFF28 → IAT 0x00630CE8 → GEAR32PD.DLL!IG_scan_source_select`; direct caller `TGearImgProc.SetCurrentPage` at `0x004EFF83`, where a zero return is treated as failure, and `TfrmGScanPreview.ShowCropRectangle` at `0x0061E3DF`.
+
+These are proven import names and callsites, not yet a complete semantic ABI. In particular, do not infer ADF, duplex, or scanner source-selection semantics from function names alone. The legacy exports are not proven equivalent to newer `IG_TWAIN_*` APIs. The current SANE ADF simplex implementation remains separate pending a field/argument and live-device crosswalk.
+

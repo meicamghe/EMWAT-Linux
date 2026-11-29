@@ -752,3 +752,26 @@ The ImageEn editor acquisition path resolves as TIEWia.GetRoot (0x004B0104) → 
 
 Other imports: PrintImage 0x004B0154, GetImageCount 0x004B0174, GetMultiSelectedImagesCount 0x004B0184, GetMultiSelectedImages 0x004B0194, MultiSelectSortList 0x004B01B4, SetJpegQuality 0x004B01EC, MoveImage 0x004B020C. DoPrintingPanel calls PrintImage four times and enumerates image count/multi-selection. ScanPicture remains a one-byte ret stub. This editor path is distinct from production GEAR.
 
+## GEAR32PD scanner API — import and direct-call crosswalk (2026-11-29)
+
+The import table confirms the actual legacy DLL exports and thunk mapping:
+
+| EMWAT thunk | IAT slot | Imported symbol |
+|---|---:|---|
+| `0x004AFF30` | `0x00630CE4` | `GEAR32PD.DLL!IG_scan_pages` |
+| `0x004AFF28` | `0x00630CE8` | `GEAR32PD.DLL!IG_scan_source_select` |
+
+Direct callsites:
+
+- `IG_scan_pages`: `TGearImgProc.SelectScanner` at `0x004EFA96`; returned EAX is stored in `TGearImgProc+0x4C`. Also called by `TfrmGScanPreview.SelectScanner` at `0x0061E036` and `0x0061E059`.
+- `IG_scan_source_select`: `TGearImgProc.SetCurrentPage` at `0x004EFF83`; zero return is treated as failure. Also called by `TfrmGScanPreview.ShowCropRectangle` at `0x0061E3DF`.
+
+This establishes the imported API names and the application call graph, but not the precise parameter ABI or behavioral semantics. The name `IG_scan_pages` is not enough to assert ADF behavior; the use of `IG_scan_source_select` in a current-page routine likewise means the symbol name must not be translated directly into user-facing semantics without the call argument and callee contract. The TWAIN docs for newer `IG_TWAIN_*` exports are not proof of equivalence to these legacy `IG_scan_*` exports.
+
+### Linux porting implications
+
+- Keep GEAR scanner selection separate from the ImageEn/WIA image-editor acquisition path.
+- Keep scanner selection, current-page selection, crop preview, scan execution, and page delivery as distinct operations in the Linux adapter.
+- Do not claim duplex support based on this static evidence.
+- Current SANE support remains one-page scan and ADF simplex only; physical device validation remains pending.
+

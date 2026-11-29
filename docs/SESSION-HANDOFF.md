@@ -834,3 +834,9 @@ The internal connector request keys are confirmed: `wordConfig`, `wordBody`, `le
 
 OpenAsFree constants are now decoded: Status `edit`, ViewMode `free`; predicate is `Status=="edit" OR ViewMode=="free" OR ViewMode empty`. The SignData field source and argument order are closed; the context class VMT and exact consumer field mapping remain.
 
+## 2026-11-29 — Word constant correction and GEAR import crosswalk
+
+- Word `OpenAsFree` predicate operands are `0x004BA350`, `0x004BA368`, and `0x004BA388`. The earlier `0x004BAB28`=`edit` and `0x004BAB40`=`free` candidates are unrelated to this predicate and must not be used as its literal values. The workflow now dumps the actual operands.
+- GEAR callsites are now exact: `0x004AFF30 → GEAR32PD.DLL!IG_scan_pages` called from `TGearImgProc.SelectScanner` and `TfrmGScanPreview.SelectScanner`; `0x004AFF28 → GEAR32PD.DLL!IG_scan_source_select` called from `TGearImgProc.SetCurrentPage` and `TfrmGScanPreview.ShowCropRectangle`. These call edges do not alone establish the full API ABI or ADF/duplex support.
+- Latest PR-triggered native image, GTK and Python bridge checks passed. Debian package lifecycle failed before build because Ubuntu mirror/security downloads for four Python keyring dependencies timed out. The package workflow now requests APT retries and longer network timeouts; package build/install/upgrade/remove steps have not yet been reached on that failing run.
+

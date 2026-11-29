@@ -188,3 +188,13 @@ The exact predicate for the byte at `TWordViwer+0x5F` is:
 
 This supersedes the earlier note that the literal values were pending. The flag is still document-mode dependent; it is not a global user preference.
 
+## Word autosave mode constants — address correction and next extraction (2026-11-29)
+
+The latest `OnTmrAutoSave` artifact confirms the exact comparison operands in the predicate are **0x004BA350, 0x004BA368, and 0x004BA388**:
+
+- Status is read through document-config vtable slot `+0xAC` and compared against `0x004BA350`.
+- ViewMode is read through slot `+0xB0` and compared against `0x004BA368`, then separately against `0x004BA388`.
+- The control flow sets `TWordViwer+0x5F` true when the status comparison matches, or when either ViewMode comparison matches; the second ViewMode comparison is the empty-string branch. This is the exact structural predicate; the three literal values are pending byte decoding.
+
+**Correction:** the earlier candidate strings at `0x004BAB28` (`edit`) and `0x004BAB40` (`free`) are not the operands used by this branch. They must not be described as the `Status`/`ViewMode` values. The Word workflow now dumps the three actual operands at `0x004BA350`, `0x004BA368`, and `0x004BA388`; the next workflow run will settle their lexical values.
+

@@ -3925,3 +3925,11 @@ The result-image factory dispatch is mapped by type index and driverDialog mode;
 
 Static contracts now include the corrected scanner XML accessor map and full response-scan structure, Word ApplicationEvents2 DISPID crosswalk and OpenAsFree predicate, GEAR IAT map plus GScanPreview multi-page UI path, and the hidden Word/GAM print-worker sequence including timeout recovery. WordConfig image fields use image/* with base64/urlencoded encodings; print content-control names and the Persian copy prefix are documented. Remaining evidence gates are GEAR result-image class identity, TCaptionItem interface slots, LoadDocument caller/source argument, signature temp-file producer/lifetime, literal OpenAsFree strings, and GAM sentinel producer. No runtime code or physical-device acceptance is implied.
 
+## 2026-11-29 — New static evidence and CI correction
+
+GEAR32PD import thunks and direct callsites are now recorded in `docs/IMAGE-SCANNER-EDITOR-CALLGRAPH-INVENTORY.md`. The two confirmed calls are `IG_scan_pages` from the GEAR scanner-selection routines and `IG_scan_source_select` from page-selection/crop-preview routines. This is not sufficient to claim scanner source, ADF, or duplex semantics; the exact API argument contract remains open.
+
+Word `OpenAsFree` literal candidates were corrected: the predicate compares addresses `0x004BA350`, `0x004BA368`, and `0x004BA388`; `edit` and `free` at `0x004BAB28` and `0x004BAB40` are unrelated. The Word workflow now dumps the correct operands.
+
+CI: native image core, GTK and Python bridge passed on head `124ba32b`. Debian package lifecycle failed during APT dependency installation due Ubuntu mirror/security connection timeouts, before package build or lifecycle checks. The workflow was updated with APT retries and longer timeouts; rerun is pending.
+
