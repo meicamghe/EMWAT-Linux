@@ -110,3 +110,65 @@ The GDI+ static sequence is already closed in the preceding TIFF audit: initial 
 ### ImageEn acquisition correction — exact import and caller
 
 The `emwat-deep-imageen-acquisition` artifact from Run #56 resolves the Acquire import: `0x004B012C → IAT 0x00630D84 → PKIECtrl23.bpl!TImageEnMIO.Acquire`. The direct caller at `0x0050A364` is inside `TfrmImageTools.InsertPicture`, immediately after the MIO object's `+0x38` byte is set. Conversely, `0x004B0154 → IAT 0x00630D70 → TImageEnMIO.PrintImage`; it belongs to the printing-panel lane. This closes the method-name ambiguity but not scanner selection, source configuration, or ADF/duplex behavior.
+
+## Parallel closure update 2 — 2026-11-29
+
+This update incorporates the scanner/ImageEn, printer-profile, and Word autosave artifacts. These are static findings from the EmwatMethods BPL analysis; they do not establish physical-device behavior.
+
+### Scanner XML — request, output, and response models separated
+
+The request/config object exposes the following string properties through the generated XML accessors:
+
+- `type`
+- `driverDialog`
+- `imageEditor`
+- `multiJpegSupport`
+- `previousImageName`
+
+The output object is separate and exposes `forceSinglePageFiles` plus a `constraints` child. The constraints child exposes integer properties `colorDepth`, `minResolution`, `maxResolution`, and `maxFileSize`.
+
+A useful correction to the TD32 names: the getter at `0x004EA760` accesses the XML key `constraints`, while the getter at `0x004EA8A8` accesses `forceSinglePageFiles`. Their TD32 getter labels appear swapped. The setter at `0x004EA7A8` writes the key `forceSinglePageFiles`; it explicitly compares the supplied value with the literal `no` before inserting the value into the dictionary. This proves the key and a special `no` branch, but does not yet prove the default when the property is absent or empty.
+
+The string comparisons in `TScanCommand.VerifyConstraints` now align with the generated getter order: `type` is tested against `none` and `jpg`; `driverDialog` against `none` and `yes`; `imageEditor` against `yes`; `multiJpegSupport` against `no`; and `previousImageName` against `no`. This is a static accessor/vtable crosswalk, not a captured runtime XML sample. The numeric constraints and Persian validation messages remain as previously recorded.
+
+The response object is distinct again: its constructor creates a version-`1.0` `response-scan` root. Its generated properties are `status`, `errorCode`, and `scanedimage`; the nested scanned-image object exposes `imageName` and `encoding`. Do not collapse this response schema into the request's `scan-document` root.
+
+Still open: missing/empty defaults, exact serialized XML ordering, complete `forceSinglePageFiles` semantics, response status/error values, and the remaining consumer mapping for the constraint object fields.
+
+### Word — source of the close/save mode flag narrowed
+
+The byte at `TWordViwer+0x5F` is the mode flag consulted by the corrected BeforeClose and BeforeSave handlers (previously described as the `OpenAsFree` flag based on its behavior). Its writer is now located in `TWordViwer.OnTmrAutoSave` at `0x004B9682`.
+
+That timer reads the XML document-config object at `TWordViwer+0x40`, calls its status getter (vtable slot `+0xAC`) and view-mode getter (slot `+0xB0`), compares those returned strings against two embedded constants, and writes the resulting Boolean to `+0x5F`. The exact constant strings and their semantic values still need decoding; therefore the derivation is located, but the full truth table is not yet claimed.
+
+The adjacent `+0x5E` ReadyToClose gate is also actively managed by the same timer: it is cleared during the timer's transition and set again on later paths. The existing event analysis remains: BeforeClose checks `+0x5E`, and when the gate is closed writes Cancel=-1; when open it checks Word's Saved state and, if `+0x5F` is set, offers Save/Discard/Cancel. BeforeSave also consults `+0x5F` before its custom Save path.
+
+Next Word work: decode the two embedded status/view-mode constants, establish where the XML config object is populated, and preserve the existing real Save/Discard/Cancel acceptance test as the behavioral oracle.
+
+### GAM printer — correct the INI key/value crosswalk
+
+`Zanprinter.CheckPrinterPaused` at `0x0047D448` uses the `WritePrivateProfileStringW` thunk (`0x00402910`) to write the driver's `general.ini`. The exact entries are:
+
+- `[general] hidestsdialog=1`
+- `[general] sentinel=1`
+- `[general] sentinelfile=JobFinishes.GAM`
+
+This corrects the earlier shorthand that associated `JobFinishes.GAM` with the `sentinel` key. The filename is the value of `sentinelfile`; the separate `sentinel` switch is `1`.
+
+The print path calls `CheckPrinterPaused` from `TCreateTiff.SeparteImages` before invoking `THidePrintingThread.Execute`. This establishes that EMWAT configures the GAM printer's sentinel name; it does not show EMWAT itself creating that file. The producer remains outside the proven BPL call path and is most likely in the installed GAM printer/monitor component, but that attribution is not yet proven. Do not implement a Linux sentinel producer until its create/delete timing and job association are captured.
+
+### Scanner acquisition — GEAR and ImageEn are independent paths
+
+The production scanner command path reaches `TGearImgProc.SelectScanner` (`0x004EFA96`), which calls `GEAR32PD.DLL!IG_scan_pages` (IAT `0x00630CE4`). `TGearImgProc.SetCurrentPage` (`0x004EFF83`) calls `GEAR32PD.DLL!IG_scan_source_select` (IAT `0x00630CE8`). `TScanDocument.PerformMethod` enters the Word viewer/load path; this GEAR route is distinct from the editor's ImageEn acquisition call.
+
+The separate editor path is `TfrmImageTools.InsertPicture` at `0x0050A364`: it checks `TIEWia.GetRoot` and then calls `TImageEnMIO.Acquire` through `0x004B012C` / IAT `0x00630D84`. `0x004B0154` is `TImageEnMIO.PrintImage`, not Acquire. TWAIN initialization/finalization imports are present, but no direct app-level TWAIN acquisition callsite has been established.
+
+Consequences for Linux parity:
+- Do not treat ImageEn/WIA acquisition as proof of the production GEAR scan contract.
+- Do not equate the current SANE ADF-simplex path with GEAR behavior.
+- The actual meaning of the GEAR source-selection arguments, feeder/ADF mode, duplex flags, and page completion sequence remain open.
+
+### CI and implementation boundary
+
+The four PR workflows for commit `b6310071d311b795f8b002d5e718038749092f51` completed successfully: native image core, GTK desktop smoke, Python bridge transport, and Debian package lifecycle. These validate the current build/package/test paths only. No runtime code was changed in this analysis update; no physical scanner, printer, Almas, or Windows Word acceptance is claimed.
+
