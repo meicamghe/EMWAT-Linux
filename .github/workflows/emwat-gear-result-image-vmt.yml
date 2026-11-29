@@ -41,7 +41,7 @@ jobs:
             "$out/force-single-interface-helper-004AFEE8.md" 900 ret
           python tools/trace_td32_callers.py analysis-input/EmwatMethods.bpl1 0x004AFEE8 \
             "$out/force-single-interface-callers-004AFEE8.md"
-          for target in 004F21DC 004F0084 004EF088 004F0160 004EF3D0 004EC8B4 004ED168 004ED298 004F1CE0 004F1644 004F1D04 004F1D2C; do
+          for target in 004F21DC 004F0084 004EF088 004F0160 004EF3D0 004EC8B4 004ED168 004ED298 004F1A04 004F1620 004F116C 004F1140 004F17B4 004F1860 004F1988 004F1CE0 004F1644 004F1D04 004F1D2C; do
             python tools/trace_td32_procedure.py analysis-input/EmwatMethods.bpl1 0x$target \
               "$out/procedure-$target.md" || true
             python tools/trace_td32_callers.py analysis-input/EmwatMethods.bpl1 0x$target \
