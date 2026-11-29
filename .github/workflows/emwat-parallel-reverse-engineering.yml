@@ -176,6 +176,15 @@ jobs:
             0x0047D880 0x0047D8A0 \
             0x0047D161 0x0047D170 0x0047D1EC 0x0047D218 0x0047D228 0x0047D168 \
             > parallel-re/word-print/printer-string-constants.md
+      - name: Decode Word content-control field names and controller keys
+        run: |
+          python tools/decode_pe_strings.py analysis-input/EmwatMethods.bpl1 \
+            0x004A5F1C 0x004A8F48 \
+            0x004A9098 0x004A90BC 0x004A90D0 \
+            0x004A9340 0x004A9360 0x004A9388 0x004A93AC 0x004A93D8 \
+            0x004A97F0 0x004A9814 0x004A999C \
+            0x004A9C40 0x004A9C60 0x004A9C70 \
+            > parallel-re/word-print/content-control-field-constants.md
       - name: Resolve Winspool printer enumeration helper
         run: |
           mkdir -p parallel-re/word-print/printer-api
