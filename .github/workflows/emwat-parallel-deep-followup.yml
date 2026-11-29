@@ -726,8 +726,12 @@ jobs:
                   f"deep-followup/word-printer/fill-img-fields-callers-{safe}.md"
               ], check=True)
           PY
-          python tools/trace_pe_range.py analysis-input/EmwatMethods.bpl1 0x004B8C80 0x004B8CE0 \
-            deep-followup/word-printer/on-timer-pointer-context.md
+          python tools/trace_pe_range.py analysis-input/EmwatMethods.bpl1 0x004B8C80 0x004B8E20 \
+            deep-followup/word-printer/word-event-sink-registration-range.md
+          python tools/trace_td32_procedure_skipdata.py analysis-input/EmwatMethods.bpl1 0x004BA3C8 \
+            deep-followup/word-printer/word-event-sink-object-004BA3C8.md
+          python tools/trace_td32_callers.py analysis-input/EmwatMethods.bpl1 0x004BA3C8 \
+            deep-followup/word-printer/word-event-sink-object-callers-004BA3C8.md
       - name: Resolve registered Word event target methods
         run: |
           for target in 0x004D00AC 0x004CE030 0x004CD154 0x004CD54C 0x004CD9C0; do
