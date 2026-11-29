@@ -41,26 +41,31 @@ test -n "$(find "$bundle_dir/debs" -maxdepth 1 -type f -name 'emwat-linux_*_all.
 
 tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT HUP INT TERM
-mkdir -p "$tmp/lists/partial"
+mkdir -p "$tmp/lists/partial" "$tmp/archives/partial"
 
 # Use an isolated APT source list containing only the bundle's local file
-# repository. --no-download prevents APT from fetching anything externally.
+# repository. A temporary writable cache keeps the transferred bundle intact.
+# --no-download prevents APT from fetching anything externally.
 bundle_uri=$(printf '%s' "$bundle_dir" | sed -e 's/%/%25/g' -e 's/ /%20/g' -e 's/#/%23/g')
 printf 'deb [trusted=yes] file:%s/debs ./\n' "$bundle_uri" > "$tmp/sources.list"
+
+for package_file in "$bundle_dir"/debs/*.deb; do
+    ln -s "$package_file" "$tmp/archives/"
+done
 
 apt_local() {
     apt-get \
         -o "Dir::Etc::sourcelist=$tmp/sources.list" \
         -o 'Dir::Etc::sourceparts=-' \
         -o "Dir::State::lists=$tmp/lists" \
-        -o "Dir::Cache::archives=$bundle_dir/debs" \
+        -o "Dir::Cache::archives=$tmp/archives" \
         -o 'APT::Get::List-Cleanup=0' \
         -o 'Acquire::Languages=none' \
         "$@"
 }
 
 apt_local update
-apt_local --no-download --no-install-recommends install -y emwat-linux
+apt_local --no-download --no-install-recommends install -y emwat-linux python3-cryptography python3-keyring
 
 echo "EMWAT Linux offline installation completed."
 echo "Run 'emwat-linux-doctor' to inspect the local runtime."
