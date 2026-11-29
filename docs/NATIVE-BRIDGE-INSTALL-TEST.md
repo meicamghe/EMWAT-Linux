@@ -54,11 +54,12 @@ PyUNO modules remain visible, installs the local Python package without
 downloading dependencies, installs a user systemd unit, and enables it for
 the user session. It does not stop, disable, or delete the Wine service.
 
-If port 1984 is still occupied by the Wine Agent, stop that old service using
-the service manager that owns it, then start the native service:
+If port 1984 is still occupied by the Wine Agent, the installer leaves the
+native unit installed but does not enable or start it. Stop that old service
+using the service manager that owns it, then start the native service:
 
 ~~~sh
-systemctl --user restart emwat-linux-bridge.service
+systemctl --user enable --now emwat-linux-bridge.service
 ~~~
 
 If the old Agent is a system service rather than a user service, stop it through
