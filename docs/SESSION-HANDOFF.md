@@ -758,3 +758,7 @@ No runtime code changed. PR #6 remains Draft/open/unmerged.
 
 The TGPImage interface/VMT and GDI+ API sequence is now statically closed: initial Save(MultiFrame), GetFrameCount, SelectActiveFrame, SaveAddImage for each additional page, and final SaveAdd(Flush). EncoderCompression is LZW (2); EncoderSaveFlag values are MultiFrame (18), FrameDimensionPage (23), Flush (20). The five interface slots and constructor provenance are documented in `docs/PRINT-WORKER-GDIPLUS-VMT-2026-11-29.md` and `docs/GDIPLUS-IMPORT-WRAPPER-RECONCILIATION-2026-11-29.md`. Byte-for-byte TIFF output and live Almas acceptance remain unverified.
 
+## 2026-11-29 — OpenAsFree formula and next artifact
+
+The `OnTmrAutoSave` writer now has a known predicate: `OpenAsFree = (Status == K_status) OR (ViewMode == K_viewMode) OR (ViewMode is empty)`. The two literals are at `0x004BAB28` and `0x004BAB40`. The workflow `.github/workflows/emwat-word-close-bridge-next.yml` was updated to dump raw bytes and decoded text for these addresses, but no run was triggered from the current connector session; execute that workflow manually to obtain the strings. Current branch HEAD at the time of this handoff is `a4c0bd66e73c47af9fe4772d1d4a562873193415`.
+

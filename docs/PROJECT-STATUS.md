@@ -3883,3 +3883,7 @@ See `docs/PARALLEL-REVERSE-ENGINEERING-FOLLOWUP-2026-11-29.md`: `forceSinglePage
 
 The TGPImage VMT/interface slots and GDI+ multipage TIFF sequence are statically closed (Save MultiFrame → GetFrameCount → SelectActiveFrame → SaveAddImage per additional page → SaveAdd Flush; LZW compression). See `docs/PRINT-WORKER-GDIPLUS-VMT-2026-11-29.md`. Runtime TIFF byte parity and live Almas acceptance remain open; no runtime implementation was changed.
 
+## 2026-11-29 — OpenAsFree formula narrowed
+
+`OnTmrAutoSave` computes `OpenAsFree` as `Status == K_status OR ViewMode == K_viewMode OR ViewMode is empty`. Literal addresses are `0x004BAB28` and `0x004BAB40`; the Word close-bridge workflow now dumps them, but that workflow has not yet been executed on the latest branch. See the parallel follow-up and Word event crosswalk. Runtime Save/Discard/Cancel behavior remains a separate acceptance gate.
+

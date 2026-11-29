@@ -144,3 +144,11 @@ The VMT inspection now confirms `TWordViwer.Create=0x004D0D24` and the Destroy s
 
 The earlier statements that no direct write to `TWordViwer+0x5F` was found and that its host-side initialization remained unresolved are superseded. `TWordViwer.OnTmrAutoSave` writes the field at `0x004B9682`. The timer reads the document-config object at `Self+0x40`, invokes its status and view-mode getters through vtable slots `+0xAC` and `+0xB0`, compares the returned strings with two embedded constants, and writes the resulting Boolean to `Self+0x5F`. The BeforeClose and BeforeSave handlers consume this flag. Exact constant strings and the full truth table remain unresolved. This closes the writer location, not the runtime value for a specific document.
 
+## 2026-11-29 — OpenAsFree predicate recovered
+
+The writer of `TWordViwer+0x5F` is `OnTmrAutoSave` at `0x004B9682`. Its branch structure gives this exact predicate, with two literal values still unknown:
+
+`OpenAsFree = (Status == K_status) OR (ViewMode == K_viewMode) OR (ViewMode is empty)`.
+
+Status is read through the document-config object's vtable slot `+0xAC`; ViewMode through `+0xB0`. The compared literals are at `0x004BAB28` and `0x004BAB40`. The workflow `.github/workflows/emwat-word-close-bridge-next.yml` now dumps both addresses as raw bytes and candidate text; it has not yet been run on this branch. This narrows the predicate but does not establish the actual mode value for a particular Almas document.
+
