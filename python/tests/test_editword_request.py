@@ -21,7 +21,7 @@ class EditWordDocumentRequestTests(unittest.TestCase):
             version="1.0",
         )
 
-    def test_decodes_document_and_inner_config_but_preserves_sign_data(self):
+    def test_decodes_document_and_preserves_native_image_parameters_opaque(self):
         config_xml = (
             b'<word-document status="edit">'
             b'<permission allowSave="true"/>'
@@ -29,18 +29,34 @@ class EditWordDocumentRequestTests(unittest.TestCase):
             b'</word-document>'
         )
         doc_bytes = bytes.fromhex("d0cf11e0a1b11ae1") + b"synthetic-doc"
+        letter_images = "image-slot=1%26opaque"
+        sign_data = "one%26two&three"
         call = self.make_call(
             wordConfig=b64(config_xml),
             wordBody=b64(doc_bytes),
-            signData="one%26two&three",
+            letterImages=letter_images,
+            signData=sign_data,
             customFlag="opaque",
         )
         request = parse_editword_request(call)
         self.assertEqual(request.config.root_attributes["status"], "edit")
         self.assertEqual(request.config.fields[0].text, "A%20B")
         self.assertEqual(request.document_bytes, doc_bytes)
-        self.assertEqual(request.sign_data_text, "one%26two&three")
+        self.assertEqual(request.letter_images_text, letter_images)
+        self.assertEqual(request.sign_data_text, sign_data)
         self.assertEqual(request.extra_parameters["customFlag"], "opaque")
+        self.assertNotIn("letterImages", request.extra_parameters)
+        self.assertNotIn("signData", request.extra_parameters)
+
+    def test_missing_optional_image_parameters_default_to_empty_text(self):
+        request = parse_editword_request(
+            self.make_call(
+                wordConfig=b64(b"<word-document/>"),
+                wordBody=b64(b"document"),
+            )
+        )
+        self.assertEqual(request.letter_images_text, "")
+        self.assertEqual(request.sign_data_text, "")
 
     def test_rejects_wrong_class_and_missing_required_parameters(self):
         wrong = MethodCall("OtherMethod", MappingProxyType({}), "1.0")
