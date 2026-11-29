@@ -89,3 +89,8 @@ The next local extraction command should include the class metadata and the cand
     python3 scripts/dump_pe_va_ranges.py analysis-input/EmwatMethods.bpl1 --range 0x00484700:0x300 --range 0x0047DD2C:0xA0 --range 0x0062EE88:0x90
 
 This exposes the candidate VMT/class records around `0x00484728`, the interface metadata, and the candidate pointer region. The actual pointer values must be checked against executable PE sections and TD32 procedure boundaries before assigning method names. No code/workflow change was made here because changing `tools/**` would trigger another push workflow.
+
+
+## Correction — 2026-11-29 import/wrapper audit
+
+The operation-level Save/SaveAdd/Flush sequence described above is retained as an ABI/control-flow hypothesis, but the slot-to-wrapper mapping is not fully closed. A direct comparison of the raw PE thunk bytes, PE import descriptors, TD32 procedure labels, and wrapper bodies found disagreements. In particular, `0x00490A18` is labelled SaveAdd(image, encoder parameters) but calls `0x00481C64`, whose actual IAT target is `GdipSaveImageToFile`; the three native arguments appear image/image/encoder-parameters shaped, not image/filename/encoder-parameters. The exact five callsite-to-interface-table mapping remains open. See `docs/GDIPLUS-IMPORT-WRAPPER-RECONCILIATION-2026-11-29.md`; this correction supersedes the earlier “functional cycle complete” phrasing.
