@@ -2,7 +2,7 @@ import unittest
 
 from emwat_linux.image_field_anchor_audit import audit_image_field_anchor_candidates
 from emwat_linux.word_fields import DecodedWordField, parse_word_field_identifier
-from emwat_linux.writer_inspector import WriterDocumentCatalog
+from emwat_linux.writer_inspector import WriterDocumentCatalog, WriterTextFieldInfo
 
 
 def image_field(field_id, mimetype="image/png"):
@@ -56,6 +56,32 @@ class ImageFieldAnchorAuditTests(unittest.TestCase):
         self.assertEqual(
             [(item.field_part, item.anchor_kind, item.anchor_name) for item in result.candidates],
             [("full", "text_frame", "LetterHeader")],
+        )
+
+    def test_matches_custom_document_property_names(self):
+        result = audit_image_field_anchor_candidates(
+            [image_field("SignatureImage")],
+            catalog(custom_document_properties_in_info_order=("SignatureImage",)),
+        )[0]
+        self.assertEqual(
+            [(item.anchor_kind, item.anchor_name) for item in result.candidates],
+            [("custom_document_property", "SignatureImage")],
+        )
+
+    def test_matches_docinfo_custom_field_reference_names(self):
+        field = WriterTextFieldInfo(
+            implementation_name="com.sun.star.comp.Writer.SwXTextField",
+            property_names=("Name",),
+            supported_services=("com.sun.star.text.TextField.DocInfo.Custom",),
+            custom_property_name="SignatureImage",
+        )
+        result = audit_image_field_anchor_candidates(
+            [image_field("SignatureImage")],
+            catalog(text_fields=(field,)),
+        )[0]
+        self.assertEqual(
+            [(item.anchor_kind, item.anchor_name) for item in result.candidates],
+            [("docinfo_custom_text_field", "SignatureImage")],
         )
 
     def test_matching_is_case_sensitive(self):
