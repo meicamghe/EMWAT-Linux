@@ -2428,3 +2428,12 @@ This narrows the critical unknown: capture and decode the POST body and response
 
 
 **Evidence boundary clarification:** the handler address `0x005EE82C` is selected through the `TEditWordDocument` VMT crosswalk, although its stale/conflicting TD32 decorated label says `TScanDocument.PerformMethod`. Do not rely on that decorated label alone. The new audit performs a diagnostic exact-name correlation between `paramId` and the parsed method-parameter dictionary; it does not prove that native code resolves every `paramId` by that mechanism. Native trace confirms `wordBody` supplies the document filename/data used to create a local file, but does not yet explain downstream `letterImages`/`signData` transformations.
+
+
+## Parallel request-boundary and image-metadata work — 2026-11-29
+
+- `EditWordDocumentRequest` now preserves both native image-related method parameters explicitly as opaque text: `letter_images_text` and `sign_data_text`. `letterImages` is no longer buried in generic extras. Missing optional values become empty strings; no decoding or concatenation is applied.
+- Request-parser regression tests now verify both values remain byte-for-byte/text-for-text unchanged, are excluded from generic extras, and default safely when absent.
+- Expanded `external_parameter_audit.py` to retain the original field order and raw XML transformation metadata (`mimetype`, `encryption`, `separator`, `concater`, `concator`) alongside exact `paramId` presence/length. It intentionally preserves the two distinct attribute spellings and does not infer what either means.
+- Added a regression case proving raw separator/concater/concator values are preserved without normalization. The focused tests remain **unexecuted**; no CI or Actions run.
+- Native evidence still only establishes that the handler reads `letterImages` and `signData`; their exact runtime grammar, transformation, and relationship to `FillImageField`/Word image anchors are not yet established. No Writer image insertion was guessed or added.
