@@ -20,9 +20,13 @@ VENV="$APP_ROOT/.venv"
 if [[ "$(id -u)" -eq 0 ]]; then APT=(apt-get); else command -v sudo >/dev/null 2>&1 || die "sudo is required to install Ubuntu system packages."; APT=(sudo apt-get); fi
 say "Installing bundled Ubuntu 26.04 packages without network access."
 if [[ "$(id -u)" -eq 0 ]]; then
-  DEBIAN_FRONTEND=noninteractive "${APT[@]}" install -y --no-download --no-install-recommends "$DEB_DIR"/*.deb
+  install -m 0644 "$DEB_DIR"/*.deb /var/cache/apt/archives/
+  dpkg -i "$DEB_DIR"/*.deb || true
+  DEBIAN_FRONTEND=noninteractive apt-get -f install -y --no-download --no-install-recommends
 else
-  sudo env DEBIAN_FRONTEND=noninteractive apt-get install -y --no-download --no-install-recommends "$DEB_DIR"/*.deb
+  sudo install -m 0644 "$DEB_DIR"/*.deb /var/cache/apt/archives/
+  sudo dpkg -i "$DEB_DIR"/*.deb || true
+  sudo env DEBIAN_FRONTEND=noninteractive apt-get -f install -y --no-download --no-install-recommends
 fi
 say "Installing the bundled EMWAT application source and wheel."
 mkdir -p "$APP_ROOT" "$BIN_DIR"
