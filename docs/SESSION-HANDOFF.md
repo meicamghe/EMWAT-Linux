@@ -1101,3 +1101,17 @@ The likely sentinel producer is the GAM printer monitor/driver service associate
 - Read [`docs/PARALLEL-CLOSURE-UPDATE-2026-11-29-2.md`](PARALLEL-CLOSURE-UPDATE-2026-11-29-2.md) before continuing. It records the GEAR `IG_scan_pages` call-site argument provenance, scanner XML implementation boundary, distinct GAM/queue/output completion gates, unresolved Word mode literals, and TIFF parity status.
 - Existing scanner request parser and response serializer are implemented with unit tests; they are not evidence of scanner dispatcher integration or hardware parity. Keep the unregistered method at 501 until the exact outer class/request fixture, imageName producer and errorCode mapping are recovered.
 - No runtime behavior changed and no Actions run was started in this checkpoint. PR #6 must remain Draft/open/unmerged unless explicitly instructed otherwise.
+
+
+---
+
+## 2026-11-29 — parallel continuation, BPL inventory and offline CI repair
+
+- Current branch head at this note: `b36c0e16bb43bfab51b28f263c5da17ca54fc2f7`. PR #6 remains Draft/open/unmerged, base `feature/recovery-retention-policy`; do not merge without explicit instruction.
+- Added `docs/EMWATMETHODS-STRING-INVENTORY-2026-11-29.md` from the user-uploaded 5.77 MB `EmwatMethods-Strings.txt`. It records the connector class names, Word/image/print/scanner symbol groups, XML response vocabulary, image config RTTI (including exact `Movalbe` spelling), and observed error strings. It explicitly separates static strings from runtime proof.
+- Added `docs/OFFLINE-INSTALLER-CI-FIX-2026-11-29.md`. The offline installer CI failure was a Bash `set -u` expansion of the dpkg format token `${Version}`, after the package had already installed in a no-network Ubuntu 26.04 amd64 container. Workflow fix commit: `20642bd2f7a177a3cfa5bbc71ce064565ec3d2f8`.
+- Offline installer runs #7 (`46257461236`) and #8 (`46257489910`) passed all steps, including clean-container installation with networking disabled, doctor/entry-point checks, and artifact upload. Artifacts: `15308358645` and `15308527015` (about 218 MB each). Run #9 (`46257554827`) is the latest follow-up and must be checked before treating the newest head as green.
+- Python bridge run #1657 (`46257554716`) passed 346 tests with 3 optional skips. GTK smoke run #722 (`46257554732`) passed; Debian package lifecycle run #489 (`46257554785`) passed.
+- Native image core run #908 (`46257554819`) and the seven parallel reverse-engineering jobs (runs `46257548359` and `46257548345`) were still in progress at the time of this note. Review all job conclusions and artifacts before reporting their lanes as complete.
+- Corrected the stale scanner parser docstring to name the runtime `ScanDocument` connector. Corrected `docs/PARALLEL-CLOSURE-UPDATE-2026-11-29-2.md`: the service class/VMT crosswalk confirms `TScanDocument` at `0x005EEB48`; the TD32 label `TFaxDocument.PerformMethod` at that address is stale. The Linux ScanDocument handler remains unregistered pending a sanitized request fixture, imageName producer, complete errorCode mapping and SANE option/format mapping.
+- No live Almas persistence, physical scanner/printer parity, or TIFF byte parity is claimed. Wine remains outside the Linux product runtime.
