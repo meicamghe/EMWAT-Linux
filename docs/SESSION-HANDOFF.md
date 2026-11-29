@@ -621,3 +621,11 @@ Evidence notes from the downloaded artifacts:
 - Image lifecycle: 0x004AFE88 and 0x004AFEB8 are six-byte import-jump wrappers through IAT slots 0x00630D34 and 0x00630D1C. The ImageGear import crosswalk separately identifies IG_save_file and IG_image_is_valid nearby, but the exact wrapper-to-import slot pairing must be reconciled before attributing them. This is not yet a complete file create/consume/cleanup chain.
 - GDI+ dispatch: the three candidate interface tables at 0x004846C0, 0x00484B70, and 0x00485B08 contain ordered absolute-VA entries targeting wrapper bodies. The GDI+ import crosswalk identifies GdipSaveAddImage (IAT 0x006307CC), GdipSaveAdd (0x006307D0), GdipSaveImageToStream (0x006307D4), GdipSaveImageToFile (0x006307D8), GdipDisposeImage (0x006307DC), and GdipLoadImageFromFile (0x006307EC). This improves the dispatch crosswalk, but does not yet prove the runtime Save/SaveAdd/finalization order or TIFF frame order.
 - The artifacts are static-analysis outputs only. They do not prove runtime SignData decoding, WordConfig behavior against live Almas, physical printing/scanning, or Windows/Linux byte parity.
+
+
+## Run #77 final result and Print Worker follow-up — 2026-11-29
+
+- Run #77 (`46189425303`) completed with all seven jobs successful and seven non-expired artifacts. This supersedes the interim five-of-seven/two-pending status recorded above.
+- The Print Worker job completed successfully; its downloaded artifact was inspected locally. The extended indirect-call scan found five SeparateImages sites at `0x004A0470` (+0x48), `0x004A04BA` (+0x70), `0x004A04F9` (+0x74), `0x004A0507` (+0x5C), and `0x004A0568` (+0x58).
+- New detailed analysis: `docs/PRINT-WORKER-GDIPLUS-VMT-2026-11-29.md`. Important correction: wrapper symbols and native call targets reveal a semantic mismatch in part of the current GDI+ import crosswalk. Do not treat the native-call map or VMT slot mapping as fully closed until the IAT/imports and object interface ownership are revalidated.
+- The workflow is static analysis only. Live Almas, physical printer/scanner, TIFF frame ordering, and Windows/Linux byte parity remain acceptance gates. PR #6 remains Draft/open/unmerged.
