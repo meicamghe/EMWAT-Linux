@@ -128,7 +128,7 @@ jobs:
           set -euo pipefail
           out=word-image-field-path/sign-data
           mkdir -p "$out"
-          for target in 004B7724 005EE82C 005EE961 004C19C0 004BFDB0 004C2186 004BCA88 004BC30C 004C048C 00478568 004786A4 004787F0 0047893C 00478A84 00478BC8 0061B9E8 0061BB30 0061BC7C 0047A1EC; do
+          for target in 004B7724 004B8A84 005EE82C 005EE961 004C19C0 004BFDB0 004C2186 004BCA88 004BC30C 004C048C 00478568 004786A4 004787F0 0047893C 00478A84 00478BC8 0061B9E8 0061BB30 0061BC7C 0047A1EC; do
             python tools/trace_td32_procedure.py analysis-input/EmwatMethods.bpl1 0x$target "$out/procedure-$target.md" || true
             python tools/trace_td32_callers.py analysis-input/EmwatMethods.bpl1 0x$target "$out/callers-$target.md" || true
             python tools/scan_pe_pointer_refs.py analysis-input/EmwatMethods.bpl1 0x$target "$out/pointers-$target.md" || true
@@ -148,7 +148,7 @@ jobs:
             python tools/trace_pe_target.py analysis-input/EmwatMethods.bpl1 0x$target "$out/gear-helper-$target.md" 900 ret || true
             python tools/trace_td32_callers.py analysis-input/EmwatMethods.bpl1 0x$target "$out/gear-helper-callers-$target.md" || true
           done
-          python tools/scan_td32_class_field_refs.py analysis-input/EmwatMethods.bpl1 TWordViwer "$out/TWordViwer-signData-field.md" --offsets 0xF4 0x40 0x44 0x48 0x4C
+          python tools/scan_td32_class_field_refs.py analysis-input/EmwatMethods.bpl1 TWordViwer "$out/TWordViwer-signData-field.md" --offsets 0x40 0x44 0x48 0x4C 0x60 0x64 0x68 0xF4
           python tools/inspect_delphi_vmt_address.py analysis-input/EmwatMethods.bpl1 0x004B104C \
             "$out/sign-data-context-class-vmt-004B104C.md" || true
           python tools/scan_pe_pointer_refs.py analysis-input/EmwatMethods.bpl1 0x004B104C \
