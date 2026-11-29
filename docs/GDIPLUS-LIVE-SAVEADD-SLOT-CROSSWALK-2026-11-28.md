@@ -98,3 +98,21 @@ The operation-level Save/SaveAdd/Flush sequence described above is retained as a
 ## Correction — TIFF slot ownership (2026-11-29)
 
 The earlier “candidate table ownership unresolved” wording is superseded. The TGPImage VMT at `0x00484780` references interface table `0x00484704`; its entry specifies vtable `0x00484678` and interface subobject offset `0x14`. This matches the `+0x14` pointer adjustment in both SeparateImages constructor paths and the `-0x14` adjustor thunks. From this verified vtable: `+0x48` → `0x00490A18` Save(filename, image format, encoder parameters) → GdipSaveImageToFile; `+0x5C` → `0x00490A84` SaveAdd(image, encoder parameters) → GdipSaveAddImage; `+0x58` → `0x00490AE8` SaveAdd(encoder parameters) → GdipSaveAdd. The +0x70 and +0x74 cells are at `0x004846E8` and `0x004846EC`; their thunk targets are the last two narrow static-analysis tasks. The exact EAT-based wrapper map and evidence are in `docs/GDIPLUS-IMPORT-WRAPPER-RECONCILIATION-2026-11-29.md`.
+
+
+## 2026-11-29 — Full TGPImage TIFF dispatch closure
+
+The final parallel artifact resolves all five SeparateImages indirect slots through the verified TGPImage interface vtable at `0x00484678`:
+
+- `+0x48` → `TGPImage.Save(UnicodeString, IGPImageFormat, IGPEncoderParameters)` → `GdipSaveImageToFile`.
+- `+0x70` → `TGPImage.GetFrameCount(GUID)` → `GdipImageGetFrameCount` (wrapper `0x0049021C`, thunk `0x00481D04`, IAT `0x00630788`).
+- `+0x74` → `TGPImage.SelectActiveFrame(GUID, UINT)` → `GdipImageSelectActiveFrame` (wrapper `0x00490B28`, thunk `0x00481D0C`, IAT `0x00630784`).
+- `+0x5C` → `TGPImage.SaveAdd(IGPImage, IGPEncoderParameters)` → `GdipSaveAddImage`.
+- `+0x58` → `TGPImage.SaveAdd(IGPEncoderParameters)` → `GdipSaveAdd`.
+
+Constructor provenance is also closed: `0x0048FF60` converts the UnicodeString path with `rtl230.bpl!@System@@UStrToPWChar`; the false embedded-color-management flag at both SeparateImages constructor sites selects `GdipLoadImageFromFile` (not the ICM variant); the object is converted to its interface subobject with offset `0x14`; `IntfCopy` and `IntfClear` manage the interface locals. The VMT interface entry's vtable pointer and offset match this exactly.
+
+This establishes the static native sequence: **Save(MultiFrame) → GetFrameCount → SelectActiveFrame → SaveAddImage(FrameDimensionPage) for each additional frame → SaveAdd(Flush)**. Encoder GUID/value semantics and runtime file/Almas acceptance remain separate gates. No Linux runtime implementation was changed from static evidence.
+
+Analysis workflow run: https://github.com/meicamghe/EMWAT-Linux/actions/runs/46226716628
+Detailed evidence: `docs/GDIPLUS-IMPORT-WRAPPER-RECONCILIATION-2026-11-29.md`.

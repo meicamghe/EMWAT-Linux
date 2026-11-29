@@ -73,12 +73,12 @@ The verified interface vtable base is `0x00484678`. The five callsite offsets no
 | SeparateImages callsite | VTable slot | Slot cell | Adjustor thunk | Wrapper | Native operation |
 |---|---:|---:|---|---|---|
 | `0x004A0470` | `+0x48` | `0x004846C0` | `0x004845C1` | `0x00490A18` | initial `Save(filename, image format, encoder parameters)` → `GdipSaveImageToFile` |
-| `0x004A04BA` | `+0x70` | `0x004846E8` | `0x00484611` | `0x0049021C` | `TGPImage.GetFrameCount(GUID)`; result is retained as the loop count |
-| `0x004A04F9` | `+0x74` | `0x004846EC` | `0x00484619` | `0x00490B28` | `TGPImage.SelectActiveFrame(GUID, UINT)`; wrapper calls `GdipImageSelectActiveFrame` via `0x00481D0C` |
+| `0x004A04BA` | `+0x70` | `0x004846E8` | `0x00484611` | `0x0049021C` | `TGPImage.GetFrameCount(GUID)` → `0x00481D04` → `GdipImageGetFrameCount`; result is retained as loop count |
+| `0x004A04F9` | `+0x74` | `0x004846EC` | `0x00484619` | `0x00490B28` | `TGPImage.SelectActiveFrame(GUID, UINT)` → `0x00481D0C` → `GdipImageSelectActiveFrame` |
 | `0x004A0507` | `+0x5C` | `0x004846D4` | `0x004845E9` | `0x00490A84` | `SaveAdd(image, encoder parameters)` → `GdipSaveAddImage` |
 | `0x004A0568` | `+0x58` | `0x004846D0` | `0x004845E1` | `0x00490AE8` | final `SaveAdd(encoder parameters)` → `GdipSaveAdd` |
 
-All five callsites now resolve through the same verified vtable. Each adjustor thunk subtracts `0x14` and jumps to the corresponding TGPImage wrapper. The +0x70 thunk reaches the EAT-identified `GetFrameCount` wrapper at `0x0049021C`; the +0x74 thunk reaches the EAT-identified `SelectActiveFrame` wrapper at `0x00490B28`. The active-frame wrapper's native target is confirmed as `GdipImageSelectActiveFrame`; the GetFrameCount wrapper's native import is being cross-checked in the current CI artifact.
+All five callsites now resolve through the same verified vtable. Each adjustor thunk subtracts `0x14` and jumps to the corresponding TGPImage wrapper. The +0x70 thunk reaches `GetFrameCount` at `0x0049021C`, whose body calls `0x00481D04` → IAT `0x00630788` → `GdipImageGetFrameCount`. The +0x74 thunk reaches `SelectActiveFrame` at `0x00490B28`, whose body calls `0x00481D0C` → IAT `0x00630784` → `GdipImageSelectActiveFrame`.
 
 ## 5. TIFF lifecycle control flow
 
@@ -90,7 +90,7 @@ The call ordering in `TCreateTiff.SeparateImages` is now supported by the verifi
 4. For each frame, call slot `+0x74` with GUID and frame index, then slot `+0x5C` with the next image and encoder parameters.
 5. After the frame loop, set the final encoder parameter value (20 in the current static trace) and call slot `+0x58`: `GdipSaveAdd` finalization/Flush operation.
 
-Thus the static Save → frame-count → SelectActiveFrame → per-frame SaveAddImage → final SaveAdd(Flush) dispatch sequence is now established at the interface-slot and exported-wrapper level. The current workflow is checking the native GDI+ import reached by the GetFrameCount wrapper; SelectActiveFrame is already resolved to GdipImageSelectActiveFrame.
+Thus the complete static sequence is established down to the native GDI+ imports: initial Save → GetFrameCount → SelectActiveFrame → per-frame SaveAddImage → final SaveAdd(Flush).
 
 ## 6. Constructor helper identity
 
@@ -115,4 +115,4 @@ No Linux runtime code was changed. Static analysis now gives a concrete TIFF dis
 - Windows/Linux byte parity;
 - real printer/scanner behavior.
 
-The next work is narrowly scoped to resolve `0x00484611` and `0x00484619`, complete the constructor's two GDI+ file-load import identities, and then validate a real multi-frame TIFF fixture and live Almas round trip.
+The next work is now encoder/format semantics: prove the three GUIDs at `0x0062A804`, `0x0062A84C`, and `0x0062A810`; identify the TIFF codec object copied from `0x0062B338`; then validate a real multi-frame TIFF fixture, worker handoff, and live Almas round trip.

@@ -641,3 +641,21 @@ The dedicated audit `docs/GDIPLUS-IMPORT-WRAPPER-RECONCILIATION-2026-11-29.md` s
 A direct PE export-directory parse establishes that `0x0064AF00` is part of the Export Address Table, not a method/VMT table. EAT names correct the earlier TD32 misattribution: Save(filename, image format, encoder parameters) at `0x00490A18`; SaveAdd(image, encoder parameters) at `0x00490A84`; SaveAdd(encoder parameters) at `0x00490AE8`; SelectActiveFrame at `0x00490B28`. Their wrapper bodies agree with the IAT-resolved GDI+ APIs.
 
 The TGPImage VMT is `0x00484780`; its interface table at `0x00484704` specifies vtable `0x00484678` and interface offset `0x14`. This matches the constructor return-pointer adjustment in SeparateImages. The exact callsite slots are now located in that vtable: +0x48 (`0x004846C0`), +0x70 (`0x004846E8`), +0x74 (`0x004846EC`), +0x5C (`0x004846D4`), +0x58 (`0x004846D0`). +0x48/+0x5C/+0x58 now map to Save / SaveAddImage / SaveAdd and their exact GDI+ native APIs. +0x70/+0x74 thunk target verification remains in progress. No Linux runtime changes. Full evidence: `docs/GDIPLUS-IMPORT-WRAPPER-RECONCILIATION-2026-11-29.md`.
+
+
+## 2026-11-29 — Full TGPImage TIFF dispatch closure
+
+The final parallel artifact resolves all five SeparateImages indirect slots through the verified TGPImage interface vtable at `0x00484678`:
+
+- `+0x48` → `TGPImage.Save(UnicodeString, IGPImageFormat, IGPEncoderParameters)` → `GdipSaveImageToFile`.
+- `+0x70` → `TGPImage.GetFrameCount(GUID)` → `GdipImageGetFrameCount` (wrapper `0x0049021C`, thunk `0x00481D04`, IAT `0x00630788`).
+- `+0x74` → `TGPImage.SelectActiveFrame(GUID, UINT)` → `GdipImageSelectActiveFrame` (wrapper `0x00490B28`, thunk `0x00481D0C`, IAT `0x00630784`).
+- `+0x5C` → `TGPImage.SaveAdd(IGPImage, IGPEncoderParameters)` → `GdipSaveAddImage`.
+- `+0x58` → `TGPImage.SaveAdd(IGPEncoderParameters)` → `GdipSaveAdd`.
+
+Constructor provenance is also closed: `0x0048FF60` converts the UnicodeString path with `rtl230.bpl!@System@@UStrToPWChar`; the false embedded-color-management flag at both SeparateImages constructor sites selects `GdipLoadImageFromFile` (not the ICM variant); the object is converted to its interface subobject with offset `0x14`; `IntfCopy` and `IntfClear` manage the interface locals. The VMT interface entry's vtable pointer and offset match this exactly.
+
+This establishes the static native sequence: **Save(MultiFrame) → GetFrameCount → SelectActiveFrame → SaveAddImage(FrameDimensionPage) for each additional frame → SaveAdd(Flush)**. Encoder GUID/value semantics and runtime file/Almas acceptance remain separate gates. No Linux runtime implementation was changed from static evidence.
+
+Analysis workflow run: https://github.com/meicamghe/EMWAT-Linux/actions/runs/46226716628
+Detailed evidence: `docs/GDIPLUS-IMPORT-WRAPPER-RECONCILIATION-2026-11-29.md`.
