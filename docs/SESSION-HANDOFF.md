@@ -701,3 +701,12 @@ The worker computes a deadline from the page count: Time + (30 + 2 × page_count
 The .tif extension literal at 0x004A071C is separately referenced by SeparateImages; it is not the JobFinishes.GAM sentinel. The worker's timeout is therefore a printer-job completion wait, not the final GDI+ SaveAdd/Flush call. Do not port Windows process killing or global Spooler restart to Linux; implement a scoped per-job CUPS/IPP completion signal and bounded cleanup after the producer contract is established.
 
 Evidence: five-lane workflow run 46227178460, artifacts emwat-gdiplus-tiff-encoder-guid-codec-map and emwat-worker-output-sentinel-lifecycle.
+
+
+## 2026-11-29 — Parallel reverse-engineering follow-up (Run #85 / Deep #56)
+
+The branch advanced to `80547b881bfd6364109d06f5b361f8c602d0b71c` before this follow-up. Run #85 (46228412666) passed all three jobs; Deep follow-up Run #56 (46227610621) passed all four; GDI+ ownership/codec Run #11 (46227178460) passed all five. The PR-triggered Debian package, GTK smoke, native image core, and Python bridge checks for the analyzed head also passed.
+
+New evidence is consolidated in `docs/PARALLEL-REVERSE-ENGINEERING-FOLLOWUP-2026-11-29.md`. Highlights: Word event-context callback records populate BeforeSave/NewDocument/WindowActivate and a conditional BeforeClose-or-BGPrint slot; BeforeSave has a direct write of 0xFFFF to its by-reference Cancel argument when TWordViwer+0x5E is zero. Scanner VerifyConstraints compares none/jpg/yes/no and stores normalized values at known object offsets, but XML property names remain unresolved. The ImageEn trace corrects a misleading acquisition label: 0x00624F4C is a decrement-and-return helper, while 0x004B0154 is an unresolved import thunk called from DoPrintingPanel. GAM printer configuration INI literals and profile/registry API imports are mapped; effective file paths and helper argument order still need confirmation.
+
+No runtime implementation changed. Static evidence and passing CI do not replace live Almas, Word, physical printer, or scanner acceptance. PR #6 remains Draft/open/unmerged.
