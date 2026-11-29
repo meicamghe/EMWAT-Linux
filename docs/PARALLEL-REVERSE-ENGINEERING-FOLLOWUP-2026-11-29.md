@@ -693,3 +693,20 @@ The new immediate-reference artifact (workflow run 46247051412, artifact 1530402
 - The literal references for ErrorCode (0x004EBAF0), imageName (0x004EBCF8), and encoding (0x004EBE40) occur only inside their generated setter bodies in the immediate-reference scan. No direct immediate caller was found in the scanned BPL procedures. This does not rule out indirect VMT/interface calls or another module, so it is not proof that ErrorCode/imageName are unused.
 
 The current GetNextPage path sets status=success, encoding=base64, and the Base64 child text. The exact producer of imageName and the setter/value path for ErrorCode remain unresolved. The fallback error message and request-side error attribute are not substitutes for the response ErrorCode value.
+
+## TScanCommand VMT field table — final object layout (2026-11-29)
+
+The completed VMT/field-table artifact (workflow run 46246499897, artifact 15304881124) identifies TScanCommand VMT 0x004F1F94, instance size 0x40, and the following Delphi fields:
+
+| Offset | Exact TD32 field name | Meaning |
+|---:|---|---|
+| +0x20 | ResultImage | Current TResultImage object |
+| +0x24 | FEditorForm | Image editor form reference |
+| +0x28 | FCommandState | GetNextPage/DoRequest state byte (observed values 1–4) |
+| +0x29 | FIsNextPageRequest | Boolean selecting NextPage vs NewDocument path |
+| +0x2C | FPreviousReturnedFileName | Previous returned image filename |
+| +0x30 | FRequestXML | Request-side scan-document XML object |
+| +0x34 | FResponseXML | Response-side response-scan XML object |
+| +0x38 | FHasConstraints | Constraint-presence flag |
+
+This supersedes any earlier tentative naming of +0x29 as a generic error flag: it is FIsNextPageRequest. The state byte at +0x28 is FCommandState; its values 1–4 are still not fully semantically named. The request and response XML objects are separate fields, not one shared document object. The class's constructor initializes FResponseXML.Status to "error"; the successful GetNextPage path changes it to "success".

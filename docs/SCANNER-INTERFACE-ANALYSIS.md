@@ -847,3 +847,20 @@ The focused GEAR artifact (run 46246225477, artifact 15304395077) decodes the br
 This proves that the 0x28-versus-2 branch is selected by the output filename extension, not by an ADF/duplex setting. The values are format-path selectors in this call context; their exact GEAR enum names remain unproven. The preview DFM exposes TIFF/JPEG radio buttons and defaults TIFF checked, which is consistent with—but does not alone prove—the extension mapping.
 
 The separate TfrmGScanPreview.Scan method loops through pages and uses IG_load_FD/IG_save_FD/IG_image_delete to build the selected output container. Its format-like argument is 0x40028 when this+0x434 equals 1, otherwise 0x80028. Keep these raw values tied to the observed TIFF/JPEG UI state until the legacy GEAR prototype confirms the exact enum labels.
+
+## TScanCommand VMT field table — final object layout (2026-11-29)
+
+The completed VMT/field-table artifact (workflow run 46246499897, artifact 15304881124) identifies TScanCommand VMT 0x004F1F94, instance size 0x40, and the following Delphi fields:
+
+| Offset | Exact TD32 field name | Meaning |
+|---:|---|---|
+| +0x20 | ResultImage | Current TResultImage object |
+| +0x24 | FEditorForm | Image editor form reference |
+| +0x28 | FCommandState | GetNextPage/DoRequest state byte (observed values 1–4) |
+| +0x29 | FIsNextPageRequest | Boolean selecting NextPage vs NewDocument path |
+| +0x2C | FPreviousReturnedFileName | Previous returned image filename |
+| +0x30 | FRequestXML | Request-side scan-document XML object |
+| +0x34 | FResponseXML | Response-side response-scan XML object |
+| +0x38 | FHasConstraints | Constraint-presence flag |
+
+This supersedes any earlier tentative naming of +0x29 as a generic error flag: it is FIsNextPageRequest. The state byte at +0x28 is FCommandState; its values 1–4 are still not fully semantically named. The request and response XML objects are separate fields, not one shared document object. The class's constructor initializes FResponseXML.Status to "error"; the successful GetNextPage path changes it to "success".
