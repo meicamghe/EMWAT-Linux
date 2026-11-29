@@ -1213,3 +1213,11 @@ The screenshots `when open.png` and `when close.png` committed on 2026-11-25 exp
 - Exact, case-sensitive intersections are reported as candidates only; unmatched image fields remain visible with an empty candidate list. The audit does not inspect document text/image contents or mutate Writer.
 - Added five focused tests for twin-part matches, full-ID matches, case sensitivity, non-image exclusion, and unmatched fields. Tests are **not executed**.
 - This creates a safe way to compare real Almas templates with Writer structure once representative documents are available. A match is not proof of native anchor semantics; do not insert images automatically based on this report.
+
+
+## Parallel Writer image-anchor audit extension — 2026-11-29
+
+- Extended `image_field_anchor_audit.py` beyond structural Writer names to also compare image-field IDs against existing custom document property names and `DocInfo.Custom` text-field references. These remain exact-name candidates only; no image insertion or semantic equivalence is inferred.
+- Expanded `test_image_field_anchor_audit.py` from five to seven focused cases, adding both custom-property candidate categories. The tests have **not** been executed.
+- Added [Writer image-field anchor audit](WRITER-IMAGE-ANCHOR-AUDIT.md) and linked it from README. It records the evidence boundary, empty `signData` limitation in the available capture, opaque `letterImages`/`signData` handling, and required fixture/native-trace work before insertion is implemented.
+- Latest branch comparison: `feat/writer-field-alignment-audit` is **37 commits ahead, 0 behind** `main`. No PR, merge, CI, or Actions run was started.
