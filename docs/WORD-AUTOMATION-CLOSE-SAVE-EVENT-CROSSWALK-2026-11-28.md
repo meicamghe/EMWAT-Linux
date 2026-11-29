@@ -168,3 +168,12 @@ The flag is false only when Status is not `edit`, ViewMode is not `free`, and Vi
 
 The writer at OnTmrAutoSave (0x004B9682) compares Status against UTF-16LE `edit` (0x004BAB28) and ViewMode against UTF-16LE `free` (0x004BAB40), and also treats empty ViewMode as true. Exact predicate: `OpenAsFree = (Status=="edit") OR (ViewMode=="free") OR (ViewMode=="")`. This is static logic; live Almas values for each document type still require capture.
 
+## OpenAsFree formula and event IDs — 2026-11-29
+
+`TWordViwer+0x5F` is written by `OnTmrAutoSave` at `0x004B9682) using:
+`OpenAsFree = (Status == K_status) OR (ViewMode == K_viewMode) OR (ViewMode is empty)`.
+
+The compared strings are at `0x004BAB28` and `0x004BAB40`; their literal values remain pending the next workflow artifact.
+
+The event fields map to ApplicationEvents2 DISPIDs 6–9: BeforeClose (6), BeforePrint (7), BeforeSave (8), NewDocument (9). The type-library IID is `000209FE-0000-0000-C000-000000000046`; the raw connection-point IID has not been recovered from the registration code.
+

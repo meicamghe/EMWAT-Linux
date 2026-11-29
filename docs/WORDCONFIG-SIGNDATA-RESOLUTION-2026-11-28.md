@@ -424,3 +424,14 @@ The first body-level attribute strings contradict several TD32 getter labels:
 - TD32 Get_Concator at 0x0047893C passes 0x004789B4, decoded as "separator".
 
 Therefore do not map interface slots from TD32 method names alone. The literal passed to the XML attribute accessor at 0x0044B4C0 is the current body-level evidence. The +0xB4/+0xB8 slot mapping is still open; +0xB4 plausibly returns the encryption selector, and +0xB8 plausibly returns the separator delimiter, but the interface table must confirm. The "concator" attribute may be read by a later getter (the 0x00478A84/0x00478BC8 bodies have not yet had their string literals decoded).
+
+## WordConfig / SignData field and print-control update — 2026-11-29
+
+The image-field path's confirmed discriminator is MIME type `image/*`; encoding branches include `base64` and `urlencoded`. The field metadata object exposes `mimetype`, `encryption`, `separator`, `concator`, `paramId`, and `isNew`. `FillImageField` writes decoded field content to either Word `CustomDocumentProperties` or the field result text area, then locks the field. The GEAR embed path applies caption text to the signature image.
+
+Caption formatting literals are confirmed: Tahoma; bold/italic/underline/strikeout; horizontal left/center/right; vertical top/middle/bottom.
+
+The separate print handler's content controls are `Receivers`, `ReceiverDeps`, `ccReceivers`, and `ccReceiverDeps`. The selected-recipient path prefixes `رونوشت: ` before the text. This control path is separate from the WordConfig image metadata.
+
+Still open: exact TCaptionItem interface slots/property ownership, caller-supplied LoadDocument stack string, decoded signature-image temporary-file producer/lifetime, and the actual literal values behind the OpenAsFree status/view-mode comparisons. The SignData workflow has been extended to dump these items; no runtime change is justified until its artifact is inspected.
+

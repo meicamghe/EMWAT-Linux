@@ -244,3 +244,9 @@ The sentinel contract is also fully distinguished from TIFF output: `THidePrinti
 
 The TGPImage interface vtable at `0x00484678` maps `SeparateImages` slots exactly: `+0x48 Save/GdipSaveImageToFile`, `+0x70 GetFrameCount/GdipImageGetFrameCount`, `+0x74 SelectActiveFrame/GdipImageSelectActiveFrame`, `+0x5C SaveAdd(image)/GdipSaveAddImage`, and `+0x58 SaveAdd(parameters)/GdipSaveAdd`. The static sequence is Save(MultiFrame) → GetFrameCount → SelectActiveFrame → SaveAddImage for additional pages → SaveAdd(Flush). Encoder values: SaveFlag 18=MultiFrame, 23=FrameDimensionPage, 20=Flush; Compression 2=LZW. This supersedes the earlier unresolved slot-map paragraphs; see `docs/PRINT-WORKER-GDIPLUS-VMT-2026-11-29.md` for constructor and interface evidence. Runtime TIFF byte parity and Almas acceptance remain open.
 
+## Word/GAM print-worker and content-control crosswalk — 2026-11-29
+
+The hidden Word print worker creates Word.Application, disables alerts/visibility, sets ActivePrinter to the GAM queue, opens the document and calls PrintOut. It waits for BackgroundPrintingStatus and the JobFinishes.GAM sentinel; on timeout it kills zvprtsrv.exe and restarts the Windows Spooler. See the GAM printer recovery note for the exact 10 ms polling, 30 s + 2 s/page deadline, and Open/RunAs branches.
+
+The separate `TEmwatDocPrintHandler` uses Word content controls named `Receivers`, `ReceiverDeps`, `ccReceivers`, and `ccReceiverDeps`. The selected-recipient path prepends Persian `رونوشت: ` to receiver text. This is distinct from the WordConfig XML image-field metadata and from the user's interactive Save/Discard/Cancel close flow.
+
