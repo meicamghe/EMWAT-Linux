@@ -1,0 +1,66 @@
+name: EMWAT GEAR scanner callsite and mode-string closure
+on:
+  push:
+    paths:
+      - 'analysis-input/EmwatMethods.bpl1'
+      - 'tools/trace_td32_procedure_skipdata.py'
+      - '.github/workflows/emwat-gear-scan-contract.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: emwat-gear-scan-contract-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  gear-scan-contract:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pip install pefile capstone
+      - name: Trace only the scanner acquisition and preview callsites
+        shell: bash
+        run: |
+          mkdir -p gear-scan-contract
+          for target in 0x004EF9CC 0x004EFF6C 0x004EFF83 0x0061DEF4 0x0061DC80 0x0061E3C8 0x0061D888 0x0061E680; do
+            safe=${target#0x}
+            python tools/trace_td32_procedure_skipdata.py analysis-input/EmwatMethods.bpl1 "$target" "gear-scan-contract/procedure-$safe.md" || true
+          done
+          python - <<'PY'
+          from pathlib import Path
+          import pefile
+          blob=Path("analysis-input/EmwatMethods.bpl1").read_bytes()
+          pe=pefile.PE(data=blob,fast_load=True)
+          base=pe.OPTIONAL_HEADER.ImageBase
+          addresses={
+              0x0061E130,0x0061E148,0x0061E3A8,0x0061E0F8,
+              0x0061DEE8,0x0061DF64,0x0061DF66,0x0061E036,
+              0x0061E059,0x0061E3DF,0x004EFA96,0x004EFF83
+          }
+          out=["# GEAR scanner preview mode strings and call constants",""]
+          for va in sorted(addresses):
+              try:
+                  off=pe.get_offset_from_rva(va-base)
+                  raw=blob[off:off+160]
+                  out.append(f"## 0x{va:08X} (raw 0x{off:08X})")
+                  out.append(f"- bytes: {raw[:80].hex(' ')}")
+                  for enc in ("utf-16le","latin1"):
+                      s=raw.decode(enc,"ignore").split("\0",1)[0]
+                      if s and sum(ch.isprintable() for ch in s)>3:
+                          out.append(f"- {enc}: {s!r}")
+              except Exception as exc:
+                  out.append(f"- error: {exc}")
+          Path("gear-scan-contract/inline-strings.md").write_text("\n".join(out)+"\n")
+          PY
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: emwat-gear-scan-contract
+          path: gear-scan-contract/
+          if-no-files-found: error
