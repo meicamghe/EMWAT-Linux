@@ -71,7 +71,7 @@ jobs:
             0x004BC82C 0x004BC8A8 0x004BC910 0x004BC938 0x004BC95C \
             0x004BFEE8 0x004BFF0C 0x004C04DC 0x004C0510 0x004C052C \
             0x004C2E70 0x004C2E88 0x004C2EA4 0x004C2EBC 0x004C2ED0 0x004C2EEC \
-            0x004C2D4C 0x004C2D68 0x004C2D84 0x004C2DA4 0x004C2DC8 \
+            0x004C2D4C 0x004C2D68 0x004C2D84 0x004C2DA4 0x004C2DC8 0x004A91A0 0x004A91C0 0x004A91E0 \
             0x004C4590 0x004C459C \
             0x004C57F4 0x004C5830 0x004C5898 0x004C5920 \
             0x004C59D0 0x004C5A70 0x004C5AC0 0x004C5AD8 0x004C5AE8 \
@@ -126,7 +126,7 @@ jobs:
           set -euo pipefail
           out=word-image-field-path/sign-data
           mkdir -p "$out"
-          for target in 004B7724 004C19C0 004BFDB0 004C2186 004BCA88 004BC30C 004C048C 00478568 004786A4 004787F0 0047893C 00478A84 00478BC8; do
+          for target in 004B7724 005EE961 004C19C0 004BFDB0 004C2186 004BCA88 004BC30C 004C048C 00478568 004786A4 004787F0 0047893C 00478A84 00478BC8 0061B9E8 0061BB30 0061BC7C 0047A1EC; do
             python tools/trace_td32_procedure.py analysis-input/EmwatMethods.bpl1 0x$target "$out/procedure-$target.md" || true
             python tools/trace_td32_callers.py analysis-input/EmwatMethods.bpl1 0x$target "$out/callers-$target.md" || true
             python tools/scan_pe_pointer_refs.py analysis-input/EmwatMethods.bpl1 0x$target "$out/pointers-$target.md" || true
@@ -146,7 +146,7 @@ jobs:
           done
           python tools/scan_td32_class_field_refs.py analysis-input/EmwatMethods.bpl1 TWordViwer "$out/TWordViwer-signData-field.md" --offsets 0xF4 0x40 0x44 0x48 0x4C
           python tools/list_td32_symbols.py analysis-input/EmwatMethods.bpl1 \
-            TCaptionItem TXMLFieldType Get_Encryption Get_Separator Get_Concator Get_ParamId Get_IsNew \
+            TCaptionItem TXMLFieldType TXMLCaptionType TXMLCaptionsType TXMLContentType Get_Encryption Get_Separator Get_Concator Get_ParamId Get_IsNew \
             > "$out/caption-item-and-field-type-symbols.md"
       - uses: actions/upload-artifact@v4
         with:
