@@ -1186,3 +1186,10 @@ The screenshots `when open.png` and `when close.png` committed on 2026-11-25 exp
 - External `signData` parameter fields remain unresolved and must not be treated as inline image bytes.
 - Tests have not been executed and no Actions run was triggered. Run focused tests and then the full Python suite when a working checkout/runtime is available.
 - Next: inspect native `letterImages` and `signData` data flow, especially the external parameter transformation and image anchor/placement path. Do not infer concatenation from the strings dump alone.
+
+
+### External method-parameter reference audit — 2026-11-29
+- Native static trace identifies `TEditWordDocument.PerformMethod` inputs `wordConfig`, `wordBody`, `letterImages`, and `signData`; `wordConfig` is required. `LoadDocument` extracts `DocFileName` from `wordBody` and writes the supplied document data to a local file stream.
+- Added `external_parameter_audit.py` and five tests. It checks exact case-sensitive presence of `paramId` references in the original method parameter map and reports only presence/empty/character-length metadata.
+- Tests are unexecuted; no Actions run. This is a data-boundary audit, not implementation of image decoding, signData transformation, concatenation, signature assembly, or Writer placement.
+- Next: inspect the native `LoadDocument` body for `letterImages`/`signData` handling and follow the confirmed call path into image insertion. Keep native Linux/LibreOffice as the only product target; do not use Wine as acceptance evidence.
