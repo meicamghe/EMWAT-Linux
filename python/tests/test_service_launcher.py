@@ -22,6 +22,12 @@ def test_load_config_uses_captured_almas_and_local_bridge_origins():
     assert config.parent_origins == frozenset({"https://automation.bsi.ir"})
 
 
+def test_parent_origins_are_normalized_case_insensitively():
+    assert _parse_parent_origins("HTTPS://AUTOMATION.BSI.IR") == frozenset(
+        {"https://automation.bsi.ir"}
+    )
+
+
 def test_load_config_accepts_multiple_explicit_parent_origins():
     config = load_config(
         {
@@ -45,6 +51,7 @@ def test_load_config_accepts_multiple_explicit_parent_origins():
         "https://automation.bsi.ir?x=1",
         "ftp://automation.bsi.ir",
         "https://automation.bsi.ir:99999",
+        "https://automation.bsi.ir\\n.evil",
     ],
 )
 def test_parent_origin_parser_rejects_non_origin_values(raw):
