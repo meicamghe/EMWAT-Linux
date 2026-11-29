@@ -1160,3 +1160,12 @@ Do not implement guessed `signData` joining or claim end-to-end Almas registrati
 The screenshots `when open.png` and `when close.png` committed on 2026-11-25 expose a close-time localhost request. The selected request is `POST http://127.0.0.1:1984/?invoke=29501`, status 200, request content type `text/plain; charset=UTF-8`, referer `http://127.0.0.1:1984/?init=84760_34426`. The response headers show `Content-Length: 1166820`, `Content-Type: text/html; charset=ISO-8859-1`, and `Connection: close`. These observations are recorded in [the Nov 25 runtime capture](RUNTIME-CAPTURE-2026-11-25.md).
 
 **Resume from the capture, not from a fresh static-analysis pass:** obtain the sanitized Payload and Response tab/body for this same POST, decode the response bytes using the observed charset only after checking the actual bytes, and correlate the request Initiator stack with the parent-page message / Word close sequence. The screenshot proves a large 200 response but does not reveal its body or prove its semantic format. Preserve the distinction between the registered BeforeSave callback and the still-unidentified close-time trigger.
+
+## 2026-11-29 — EmwatMethods.bpl strings inventory
+
+- Added `docs/EMWAT-METHODS-BPL-STRING-ANALYSIS.md` based on the user-supplied `EmwatMethods-Strings.txt` dump (5,769,506 bytes).
+- The static inventory groups observed strings into XML envelope/response and error identifiers, Word/OLE lifecycle, Word fields/twin fields, image editing and signatures, TIFF, scanner, printing, and Excel response clues.
+- The document explicitly separates observed strings from runtime behavior and Linux implementation status. It does not claim a complete XML schema, method call order, active feature set, or Almas end-to-end success.
+- README now links the new analysis document.
+- Documentation-only change; no application code, tests, installer, or CI workflow changed or run in this documentation update.
+- Product direction remains native Linux with LibreOffice UNO; Wine is not a product dependency or acceptance target.
