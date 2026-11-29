@@ -101,7 +101,8 @@ jobs:
             0x00401370 0x0048ED8C 0x004011B8 0x004011A8 0x004011C8
           python tools/trace_td32_multi_callers.py analysis-input/EmwatMethods.bpl1 "$out/callers-batch.md" \
             0x0048FF60 0x00401320 0x00401428 0x00401370 0x0048ED8C
-          for target in 0x0048FF60 0x00401320 0x00401428 0x00401208 0x00401420 0x00401370 0x0048ED8C; do
+          python tools/scan_bpl_package_imports.py analysis-input/EmwatMethods.bpl1 0x0062EC44 0x0062EC48 > "$out/rtl-interface-helper-imports.md"
+          for target in 0x0048FF60 0x00401320 0x00401428 0x00401208 0x00401420 0x00401370 0x0048ED8C 0x00481C3C 0x00481C4C; do
             safe=${target#0x}
             python tools/trace_pe_target.py analysis-input/EmwatMethods.bpl1 "$target" "$out/pe-target-$safe.md" 12 || true
           done
@@ -139,14 +140,14 @@ jobs:
           out=gdiplus-ownership/separate-images
           mkdir -p "$out"
           python tools/trace_td32_multi_procedures.py analysis-input/EmwatMethods.bpl1 "$out" 0x004A0148
-          for spec in '0x004846C0 0x100' '0x00484B70 0x100' '0x00485B08 0x100' '0x00484728 0x100'; do
+          for spec in '0x004846B0 0x90' '0x00484B50 0xB0' '0x00485AE0 0xA0' '0x00484728 0x80' '0x00484930 0x180'; do
             set -- $spec
             safe=${1#0x}
             python tools/dump_pe_window.py analysis-input/EmwatMethods.bpl1 "$1" "$2" "$out/table-window-$safe.md"
           done
-          for target in 0x004845C1 0x004845C9 0x004845D1 0x004845D9 0x004845E1 0x004845E9 \
-                        0x00484A71 0x00484A79 0x00484A81 0x00484A89 0x00484A91 0x00484A99 \
-                        0x00485A09 0x00485A11 0x00485A19 0x00485A21 0x00485A29 0x00485A31 \
+          for target in 0x004845B9 0x004845C1 0x004845C9 0x004845D1 0x004845D9 0x004845E1 0x004845E9 \
+                        0x00484A61 0x00484A69 0x00484A71 0x00484A79 0x00484A81 0x00484A89 0x00484A91 0x00484A99 \
+                        0x004859F1 0x004859F9 0x00485A01 0x00485A09 0x00485A11 0x00485A19 0x00485A21 0x00485A29 0x00485A31 \
                         0x00485A39 0x00485A41 0x00485A49 0x00485A51 0x00485A59 0x00485A61 \
                         0x00485A69 0x00485A71 0x00485A79 0x00485A81 0x00485A89 \
                         0x00485979 0x00485981 0x00485989 0x00485991 0x00485999; do
