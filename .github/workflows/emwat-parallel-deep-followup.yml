@@ -640,6 +640,12 @@ jobs:
                   f"deep-followup/word-printer/procedure-skipdata-{safe}.md"
               ], check=True)
           PY
+      - name: Decode GAM printer install registry and command strings
+        run: |
+          python tools/decode_pe_strings.py analysis-input/EmwatMethods.bpl1 \
+            0x0047CF90 0x0047CFB8 0x0047CFC4 0x0047CFDC 0x0047CFEC \
+            0x0047D00C 0x0047D02C 0x0047D048 0x0062B310 --max-bytes 0x100 \
+            > deep-followup/word-printer/printer-install-strings.md
       - name: Resolve Word close and archive helper candidates
         run: |
           for target in 0x004BCA88 0x004AEBBC 0x004CD154; do
