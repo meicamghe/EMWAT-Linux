@@ -40,7 +40,7 @@ jobs:
           mkdir -p deep-followup/scanner-result
           python tools/list_td32_symbols.py analysis-input/EmwatMethods.bpl1 \
             TResultImage TSetOfSinglePageImages TSetOfMultiPageImages \
-            GetScanFilePath GetResponseFileName ShiftSerial \
+            GetScanFilePath GetResponseFileName ShiftSerial Ipresultimageunit@Finalization \
             > deep-followup/scanner-result/symbol-index.md
           python - <<'PY'
           from pathlib import Path
@@ -58,7 +58,7 @@ jobs:
               name = cols[4].strip("`")
               if any(term in name.casefold() for term in (
                   "tresultimage", "tsetofsinglepageimages", "tsetofmultipageimages",
-                  "getscanfilepath", "getresponsefilename", "shiftserial"
+                  "getscanfilepath", "getresponsefilename", "shiftserial", "ipresultimageunit@finalization"
               )):
                   rows.append((address, name))
           rows = sorted(set(rows))
