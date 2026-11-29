@@ -2445,3 +2445,12 @@ This narrows the critical unknown: capture and decode the POST body and response
 - Exact, case-sensitive intersections are reported as candidates only; unmatched image fields remain visible with an empty candidate list. The audit does not inspect document text/image contents or mutate Writer.
 - Added five focused tests for twin-part matches, full-ID matches, case sensitivity, non-image exclusion, and unmatched fields. Tests are **not executed**.
 - This creates a safe way to compare real Almas templates with Writer structure once representative documents are available. A match is not proof of native anchor semantics; do not insert images automatically based on this report.
+
+
+## عیب‌یابی سرویس Bridge — 2026-11-29
+
+- فرمان فقط‌خواندنی `emwat-linux-bridge-check` اضافه شد؛ پاسخ دقیق `/healthz` و heartbeat ثبت‌شده‌ی `/?heartbeat` را روی IPv4 loopback بررسی می‌کند.
+- خروجی JSON صریحاً دامنه را `transport_only` اعلام می‌کند و موارد اثبات‌نشده شامل handshake الماس، dispatch متد XML، LibreOffice UNO، قرارداد پاسخ `EditWordDocument` و ثبت نهایی در الماس را فهرست می‌کند.
+- تست‌های واحد برای پاسخ کامل/ناقص، محدودیت loopback، پورت و timeout اضافه شدند؛ **در این مرحله اجرا نشده‌اند**.
+- راهنمای `docs/BRIDGE-SERVICE-DIAGNOSTICS.md` اضافه شد.
+- مانع ساخت launcher تولیدی هنوز حل نشده: originهای واقعی نصب و قرارداد wire پاسخ Cancel/Discard/خطا باید از capture معتبر استخراج شوند. پاسخ موفقیت ساختگی یا origin wildcard اضافه نشود.
