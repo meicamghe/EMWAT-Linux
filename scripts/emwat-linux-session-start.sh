@@ -47,4 +47,4 @@ if ! systemctl --user is-active --quiet "$SERVICE" \
 fi
 
 systemctl --user reset-failed "$SERVICE" 2>/dev/null || true
-systemctl --user start "$SERVICE"
+systemctl --user restart "$SERVICE"
