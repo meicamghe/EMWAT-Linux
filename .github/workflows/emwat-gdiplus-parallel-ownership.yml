@@ -181,8 +181,9 @@ jobs:
           out=gdiplus-ownership/encoder
           mkdir -p "$out"
           python tools/trace_td32_multi_procedures.py analysis-input/EmwatMethods.bpl1 "$out" \
-            0x0048EBAC 0x0048ECFC 0x0048ED28 0x0048ED70 0x0048ED8C \
-            0x0048EDA8 0x0048EF90 0x0048F03C 0x0048F064 0x004A0148
+            0x0048EBAC 0x0048EC04 0x0048ECFC 0x0048ED18 0x0048ED28 \
+            0x0048ED44 0x0048ED54 0x0048ED70 0x0048ED8C 0x0048EDA8 \
+            0x0048EF90 0x0048F03C 0x0048F064 0x004A0148
           python tools/trace_td32_multi_callers.py analysis-input/EmwatMethods.bpl1 "$out/callers.md" \
             0x0048ED70 0x0048ED8C 0x0048EDA8 0x004A0148
           for spec in '0x0062A7F0 0x90' '0x006280A0 0x90' '0x0062B320 0x50' '0x0062A800 0x80'; do
