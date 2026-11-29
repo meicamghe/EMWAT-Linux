@@ -256,3 +256,13 @@ The response builder obtains the response XML interface from TScanCommand+0x34 a
 
 The previous five response-key candidates were therefore over-broad: 0x004F29A0 and 0x004F29F4 are log messages, and 0x004F2A28 is a fallback error message, not an XML field. Only success, base64, and error are currently proven property keys. The response-state byte at +0x28 still has four observed branches; do not assign human-readable state names without the caller/consumer contract.
 
+## 2026-11-29 — Generated response XML object model recovered
+
+The scanner XML interface workflow (run 46245133717, artifact 15303319939) recovered the response class model from TD32 symbols and constructor/accessor callsites:
+
+- TScanCommand constructs TXMLResponseScanType at 0x004EB7F4 and stores the resulting interface at TScanCommand+0x34.
+- TXMLResponseScanType exposes Status (getter 0x004EB8BC / setter 0x004EB908), ErrorCode (getter 0x004EB9C0 / setter 0x004EBA48), and Scanedimage (getter 0x004EBB04).
+- TXMLScanedImageType exposes ImageName (getter 0x004EBB90 / setter 0x004EBC50) and Encoding (getter 0x004EBD0C / setter 0x004EBD98).
+- The response root constructor registers a node name through interface slot +0x8C using a string pointer at 0x004EB890. The child/property accessors use string pointers at 0x004EB8EC, 0x004EBA38, 0x004EBB7C, 0x004EBC24, 0x004EBC40, 0x004EBCF8, 0x004EBD84, and 0x004EBE40.
+
+The exact lexical root and property names are now included in the next string-closure workflow. Do not infer them from Delphi property symbols alone: the GetNextPage callsite separately proves literal XML keys "success" and "base64", while LoadRequestXML proves "error". The accessor-to-wire-name mapping, especially whether Status maps to success and Encoding maps to base64, awaits the decoded literal bytes. This response class model is distinct from the request-side TXMLScanDocumentType with Config/Output/Constraints.

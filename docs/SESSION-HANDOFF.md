@@ -929,3 +929,6 @@ The export name IG_scan_get_default_DS appears in the DLL export catalog, but it
 - IG_IP_crop is imported, but the inspected direct-call scan did not yet establish its direct caller.
 
 This narrows the scanner contract but does not establish ADF/duplex behavior. In particular, the two IG_scan_pages call modes (0x28 and 2) must not be relabeled as simplex/duplex until the legacy ABI or device traces prove that mapping. Keep the GEAR scanner path separate from ImageEn/WIA and SANE.
+## 2026-11-29 — Scanner response class model
+
+TScanCommand creates TXMLResponseScanType at 0x004EB7F4 and stores it at +0x34. The class exposes Status, ErrorCode and Scanedimage; the nested TXMLScanedImageType exposes ImageName and Encoding. The root/property string addresses are included in the next XML string-closure run; wire names are not guessed from Delphi symbols. Confirmed callsite keys remain success, base64 and error.
