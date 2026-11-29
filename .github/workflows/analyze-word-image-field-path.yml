@@ -132,9 +132,9 @@ jobs:
             python tools/scan_pe_pointer_refs.py analysis-input/EmwatMethods.bpl1 0x$target "$out/pointers-$target.md" || true
           done
           python tools/decode_pe_strings.py analysis-input/EmwatMethods.bpl1 \
-            0x0047871C 0x00478868 0x004789B4 0x00478A?? 0x00478B?? \
-            0x004C19C0 0x004C1A00 0x004C1A20 0x004C1A40 \
-            0x004C2186 0x004C21B0 0x004C21D0 \
+            0x0047871C 0x00478868 0x004789B4 \
+            0x004C2E70 0x004C2E88 0x004C2EA4 0x004C2EBC 0x004C2ED0 0x004C2EEC \
+            0x004C2D4C 0x004C2D68 0x004C2D84 0x004C2DA4 0x004C2DC8 \
             > "$out/sign-data-and-field-strings.md" || true
           for target in 00401270 00401288 004012E0 004012F0 00401388 00401390 00401398 00401348 00401358 00401378 004013B0 00401438; do
             python tools/trace_pe_target.py analysis-input/EmwatMethods.bpl1 0x$target "$out/rtl-helper-$target.md" 900 ret || true
