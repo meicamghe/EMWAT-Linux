@@ -2407,3 +2407,11 @@ This narrows the critical unknown: capture and decode the POST body and response
 - The previous Python parser compared the raw string only with `"1.0"`, which was stricter than the recovered native behavior and could reject `version="1"`.
 - The parser now uses finite decimal numeric comparison to exactly 1 while preserving the original attribute text in `MethodCall.version`. Regression tests cover `1`, `1.0`, `1.000`, `1e0`, `+1`, non-numeric values, non-finite values and other numbers.
 - This is a protocol-compatibility correction only. It does not add any new method handler or claim Almas end-to-end compatibility.
+
+## 2026-11-29 — Read-only Word-field / Writer-property alignment audit
+
+- Added `writer_field_alignment.py` to compare EMWAT `wordConfig` field IDs with existing LibreOffice custom-property names using exact spelling only.
+- Exact matches are reported as **candidates**, not approved mappings. Duplicate EMWAT IDs are marked ambiguous; unmatched fields and unused Writer property names remain visible.
+- The audit never reads document/property values, changes the document, normalizes case, or uses UNO property enumeration order.
+- This creates a safe inspection step before any `wordConfig` value is applied to Writer. It does not establish that EMWAT field IDs and Writer property names are semantically equivalent.
+- Four focused unit tests were added. They have **not** been executed in this environment; no Actions run was triggered.
