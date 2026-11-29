@@ -30,7 +30,7 @@ jobs:
           out=result-image-vmt
           mkdir -p "$out"
           python tools/inspect_delphi_vmt_address.py analysis-input/EmwatMethods.bpl1 0x004F0414 \
-            > "$out/vmt-004F0414.md"
+            "$out/vmt-004F0414.md"
           python tools/trace_pe_target.py analysis-input/EmwatMethods.bpl1 0x00404D5C \
             "$out/factory-helper-00404D5C.md" 900 ret
           python tools/trace_td32_callers.py analysis-input/EmwatMethods.bpl1 0x00404D5C \
