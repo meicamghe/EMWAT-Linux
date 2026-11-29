@@ -63,3 +63,12 @@ Evidence notes from the downloaded artifacts:
 - Image lifecycle: 0x004AFE88 and 0x004AFEB8 are six-byte import-jump wrappers through IAT slots 0x00630D34 and 0x00630D1C. The ImageGear import crosswalk separately identifies IG_save_file and IG_image_is_valid nearby, but the exact wrapper-to-import slot pairing must be reconciled before attributing them. This is not yet a complete file create/consume/cleanup chain.
 - GDI+ dispatch: the three candidate interface tables at 0x004846C0, 0x00484B70, and 0x00485B08 contain ordered absolute-VA entries targeting wrapper bodies. The GDI+ import crosswalk identifies GdipSaveAddImage (IAT 0x006307CC), GdipSaveAdd (0x006307D0), GdipSaveImageToStream (0x006307D4), GdipSaveImageToFile (0x006307D8), GdipDisposeImage (0x006307DC), and GdipLoadImageFromFile (0x006307EC). This improves the dispatch crosswalk, but does not yet prove the runtime Save/SaveAdd/finalization order or TIFF frame order.
 - The artifacts are static-analysis outputs only. They do not prove runtime SignData decoding, WordConfig behavior against live Almas, physical printing/scanning, or Windows/Linux byte parity.
+
+
+## Run #77 final result — 2026-11-29
+
+Run `46189425303` completed successfully: all seven jobs passed and seven non-expired artifacts were produced. This supersedes the interim status above that reported five completed lanes and two running lanes.
+
+Print Worker follow-up analysis is recorded in `docs/PRINT-WORKER-GDIPLUS-VMT-2026-11-29.md`. Five indirect calls in `TCreateTiff.SeparateImages` were located at `0x004A0470`, `0x004A04BA`, `0x004A04F9`, `0x004A0507`, and `0x004A0568`. Wrapper symbols for Save/SaveAdd/SelectActiveFrame were recovered, but an apparent mismatch between some wrapper signatures and native-call import labels means the callsite-to-VMT mapping and runtime Save/SaveAdd/finalization order are still unresolved. Do not claim the TIFF cycle is closed.
+
+All results remain static-analysis evidence. Runtime parity, live Almas persistence, physical printer/scanner behavior, TIFF frame order, and Windows/Linux byte comparison remain separate gates. PR #6 remains Draft/open/unmerged.
