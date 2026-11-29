@@ -1,0 +1,70 @@
+name: Build Ubuntu 26.04 amd64 offline bundle
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - "release/ubuntu-installer-preview"
+    paths:
+      - "packaging/install-offline-ubuntu-26.04-amd64.sh"
+      - ".github/workflows/ubuntu-26.04-offline-bundle.yml"
+      - "python/**"
+      - "packaging/**"
+      - "src/**"
+      - "docs/**"
+
+permissions:
+  contents: read
+
+jobs:
+  build-offline-bundle:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Build the application wheel
+        run: |
+          python -m pip install --upgrade build
+          python -m build --wheel --outdir dist/wheelhouse python
+      - name: Download complete Ubuntu 26.04 runtime package set
+        run: |
+          mkdir -p dist/debs
+          docker run --rm \
+            -v "$PWD/dist/debs:/out" \
+            ubuntu:26.04 bash -euxc '
+              apt-get update
+              apt-get install -y --download-only --no-install-recommends \
+                ca-certificates git python3 python3-venv python3-gi python3-uno \
+                gir1.2-gtk-4.0 libreoffice-writer
+              cp /var/cache/apt/archives/*.deb /out/
+            '
+      - name: Package source, installer and checksums
+        run: |
+          tar -czf dist/app-source.tar.gz --exclude=.git --exclude=.github -C "$GITHUB_WORKSPACE" .
+          cp packaging/install-offline-ubuntu-26.04-amd64.sh dist/install-offline.sh
+          cat > dist/README-OFFLINE.txt <<'EOF'
+          EMWAT Linux offline preview
+          Target: Ubuntu 26.04 LTS, amd64
+          
+          Extract this archive, disconnect the target machine from the network,
+          then run: bash install-offline.sh
+          
+          The installer uses only bundled .deb files and the bundled Python wheel.
+          It requires sudo for system package installation.
+          EOF
+          (cd dist && find debs wheelhouse -type f -print0 | sort -z | xargs -0 sha256sum > SHA256SUMS)
+          tar -czf emwat-linux-ubuntu-26.04-amd64-offline.tar.gz -C dist .
+      - name: Verify offline apt dependency closure in a clean Ubuntu 26.04 container
+        run: |
+          docker run --rm -v "$PWD/dist/debs:/bundle:ro" ubuntu:26.04 bash -euxc '
+            apt-get install -y --no-download --no-install-recommends /bundle/*.deb
+            dpkg-query -W python3-uno libreoffice-writer gir1.2-gtk-4.0
+          '
+      - uses: actions/upload-artifact@v4
+        with:
+          name: emwat-linux-ubuntu-26.04-amd64-offline
+          path: emwat-linux-ubuntu-26.04-amd64-offline.tar.gz
+          if-no-files-found: error
+          retention-days: 30
