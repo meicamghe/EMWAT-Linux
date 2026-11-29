@@ -70,6 +70,7 @@ The error block around lines 164972–164996 contains:
 
 | Code | Exact message |
 |---|---|
+| `Err_0` | Identifier present; no adjacent message string was recovered. |
 | `Err_20000` | `Exception:` |
 | `Err_20001` | `Request XML is invalid.` |
 | `Err_20002` | `Request Doc is Empty.` |
