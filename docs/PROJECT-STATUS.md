@@ -3871,3 +3871,7 @@ The parallel follow-up note has been corrected against the detailed contracts. A
 
 The latest static reverse-engineering crosswalk has been expanded. See `docs/PARALLEL-REVERSE-ENGINEERING-FOLLOWUP-2026-11-29.md` for the full evidence and open questions. Key corrections: scanner XML request/output/response are separate models; `forceSinglePageFiles` is an output property; Word's `+0x5F` flag is derived in `OnTmrAutoSave` from document-config status/view-mode; GAM printer INI uses `sentinel=1` and `sentinelfile=JobFinishes.GAM`; production GEAR scanner calls are distinct from ImageEn/WIA editor acquisition. Four PR workflows on commit `b6310071` passed. No runtime implementation or physical-device acceptance is implied.
 
+## 2026-11-29 — Evidence correction after helper cross-check
+
+See `docs/PARALLEL-REVERSE-ENGINEERING-FOLLOWUP-2026-11-29.md` for the corrected evidence. The absent-attribute `forceSinglePageFiles` value is AnsiString `no` (not Boolean false); `0x004EA760` registers the `constraints` child. `TWordViwer+0x5F` is written by `OnTmrAutoSave` from status/view-mode getters. The GAM worker consumes `JobFinishes.GAM` with 10 ms polling and a 30 s + 2 s/page deadline; its producer remains unresolved. The correct `general.ini` entries are `hidestsdialog=1`, `sentinel=1`, and `sentinelfile=JobFinishes.GAM`. Four latest CI workflows on `ec07b912` passed. No runtime change or physical-device acceptance is implied.
+
