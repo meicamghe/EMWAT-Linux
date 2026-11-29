@@ -150,7 +150,9 @@ jobs:
           done
           python tools/scan_td32_class_field_refs.py analysis-input/EmwatMethods.bpl1 TWordViwer "$out/TWordViwer-signData-field.md" --offsets 0x40 0x44 0x48 0x4C 0x60 0x64 0x68 0xF4
           python tools/inspect_delphi_vmt_address.py analysis-input/EmwatMethods.bpl1 0x004B104C \
-            "$out/sign-data-context-class-vmt-004B104C.md" || true
+            "$out/sign-data-context-classref-004B104C.md" || true
+          python tools/inspect_delphi_vmt_address.py analysis-input/EmwatMethods.bpl1 0x004B10A4 \
+            "$out/sign-data-inner-wordviewer-vmt-004B10A4.md" || true
           python tools/scan_pe_pointer_refs.py analysis-input/EmwatMethods.bpl1 0x004B104C \
             "$out/sign-data-context-class-pointer-refs-004B104C.md" || true
           python tools/trace_pe_target.py analysis-input/EmwatMethods.bpl1 0x004D0D24 \
