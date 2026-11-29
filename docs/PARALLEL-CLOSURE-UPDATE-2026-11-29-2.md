@@ -32,11 +32,11 @@ The current branch already contains:
 
 The static method path is:
 1. Outer method dispatch resolves the class name by prefixing `T`; Linux must use an explicit allowlist, not reflection.
-2. `TFaxDocument.PerformMethod` reads outer dictionary key `document`.
+2. The runtime `TScanDocument.PerformMethod` target at `0x005EEB48` reads outer dictionary key `document` (the TD32 label at this address is the stale `TFaxDocument.PerformMethod`).
 3. Its value is the inner `scan-document` XML.
 4. It constructs `TScanCommand`, calls `GetNextPage`, then returns the separate `response-scan` XML object.
 
-**Still blocking scanner-handler registration:** exact outer class string/real request fixture, a proven imageName producer, complete response errorCode values, and SANE option/format mapping. The text `[Invoke ScanDocument]` is a diagnostic, not proof of the outer class name. Keep dispatcher behavior at 501 for this unregistered handler; do not guess the class.
+**Still blocking scanner-handler registration:** a sanitized real request fixture, a proven imageName producer, complete response errorCode values, and SANE option/format mapping. The runtime connector class `ScanDocument` is established by the service class/VMT crosswalk; the stale TD32 label and the `[Invoke ScanDocument]` diagnostic must not be used as the sole basis for class identity. Keep dispatcher behavior at 501 until the remaining request/result contract is closed; do not guess missing fields.
 
 ## 3. GAM print completion — keep all completion signals distinct
 
