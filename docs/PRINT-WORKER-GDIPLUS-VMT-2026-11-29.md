@@ -81,3 +81,8 @@ In `TCreateTiff.SeparateImages`, the local at `[EBP-0x0C]` is initialized at `0x
 - adjusted pointer is stored through `0x00401428` into the local at `[EBP-0x0C]`.
 
 A second construction path begins at `0x004A040E` and uses the same constructor/class reference for the local at `[EBP-0x10]`. This is useful object-provenance evidence, but it does not by itself identify the installed method table: the candidate table windows contain differing thunk-adjustment values and lengths, and the observed `+0x48/+0x58/+0x5C/+0x70/+0x74` calls still need a consistent interface-subobject/table explanation. Keep the table-to-object mapping unresolved until the constructor's complete interface-query/assignment behavior and the pointed-to vtable are reconciled.
+
+
+## Import/wrapper reconciliation correction — 2026-11-29
+
+A follow-up comparison of Run #77 and the earlier GDI+ artifact resolves the PE thunk destinations but exposes wrapper ABI contradictions. The actual mapping is `481C5C=GdipDisposeImage`, `481C64=GdipSaveImageToFile`, `481C6C=GdipSaveImageToStream`, `481C74=GdipSaveAdd`, `481C7C=GdipSaveAddImage`. Some TD32 names and wrapper bodies disagree; in particular the TD32-labelled `TGPImage.SaveAdd(IGPImage, IGPEncoderParameters)` body at `0x00490A18` reaches `GdipSaveImageToFile` despite an image/image/encoder-parameter argument shape. The five SeparateImages sites now have ABI-level operation hypotheses (initial save, frame query, SelectActiveFrame, SaveAdd(image), final Flush), but the installed table and wrapper/API agreement are not proven. The complete audit is `docs/GDIPLUS-IMPORT-WRAPPER-RECONCILIATION-2026-11-29.md`. No runtime change.
