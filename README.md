@@ -24,6 +24,7 @@ EMWAT واسط محلی بین اتوماسیون تحت وب الماس گام 
 - [تحلیل رشته‌ای جامع EmwatMethods.bpl و دامنه متدها](docs/EMWAT-METHODS-BPL-STRING-ANALYSIS.md)
 - [تحلیل connector و ساختار XML گردش‌کار Word](docs/WORD-DOCUMENT-PROTOCOL-ANALYSIS.md)
 - [تحلیل ایستای چرخه Word و اختلاف VMT/TD32](docs/WORD-LIFECYCLE-STATIC-TRACE.md)
+- [ممیزی نامزدهای محل درج تصویر در LibreOffice Writer](docs/WRITER-IMAGE-ANCHOR-AUDIT.md)
 - [تحلیل سرویس HTTP محلی و bridge](docs/HTTP-LOCAL-API-ANALYSIS.md)
 - [تحلیل Import Table و وابستگی‌های Windows](docs/IMPORT-TABLE-ANALYSIS.md)
 - [تحلیل Office Automation و COM](docs/OFFICE-COM-ANALYSIS.md)
