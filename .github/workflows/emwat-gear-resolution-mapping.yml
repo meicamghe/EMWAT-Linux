@@ -33,7 +33,7 @@ jobs:
           python tools/list_td32_symbols.py analysis-input/EmwatMethods.bpl1 \
             TGearImgProc TImageFormat TImageResolution GetResolution Resolution TfrmGScanPreview TfrmImageTools SelectScanner ShowCropRectangle PaintBoxMouseDown LoadImageToGearHandle GearErrorHandling TScanCommand TResultImage TSetOfSinglePageImages TSetOfMultiPageImages IG_scan_pages IG_scan_source_select IG_IP_crop IG_scan_source IG_scan_select_source IG_scan_source_open IG_scan_source_close IG_scan_source_get IG_scan_source_enum IG_scan_source_list \
             > gear-resolution/symbol-index.md
-          for target in 0x004AFF00 0x004AFF08 0x004AFF10 0x004AFF18 0x004AFF20 0x004AFF28 0x004AFF30 0x004AFF38 0x004EEF30 0x004EEEC4 0x004ECD60 0x004EF088 0x004EF9CC 0x004EFA96 0x004EFF6C 0x004EFF83 0x004F0084 0x004F21DC 0x004F22E4 0x004F2558 0x004EC8B4 0x004ED168 0x004ED298 0x0061DEF4 0x0061DC80; do
+          for target in 0x004AFF00 0x004AFF08 0x004AFF10 0x004AFF18 0x004AFF20 0x004AFF28 0x004AFF30 0x004AFF38 0x004EEF30 0x004EEEC4 0x004ECD60 0x004EF088 0x004EF9CC 0x004EFA96 0x004EFF6C 0x004EFF83 0x0061E036 0x0061E059 0x0061E3DF 0x004F0084 0x004F21DC 0x004F22E4 0x004F2558 0x004EC8B4 0x004ED168 0x004ED298 0x0061DEF4 0x0061DC80; do
             safe=${target#0x}
             python tools/trace_td32_procedure_skipdata.py analysis-input/EmwatMethods.bpl1 "$target" \
               "gear-resolution/procedure-$safe.md" || true
