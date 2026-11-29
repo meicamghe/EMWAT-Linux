@@ -17,6 +17,14 @@ static ImagePage page(std::uint8_t seed) {
         {seed, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12}}, 300.0, 300.0};
 }
 
+static ImagePage tall_page() {
+    constexpr std::uint32_t width = 64;
+    constexpr std::uint32_t height = 256;
+    constexpr std::size_t stride = width * 3;
+    return ImagePage{PixelBuffer{width, height, stride, PixelFormat::RGB8,
+        std::vector<std::uint8_t>(stride * height, 20)}, 300.0, 300.0};
+}
+
 int main() {
     const auto root = std::filesystem::temp_directory_path();
     const auto png = root / "emwat-codec-test.png";
@@ -59,7 +67,7 @@ int main() {
     catch (const CodecError&) { corrupt_tiff_rejected = true; }
     assert(corrupt_tiff_rejected);
 
-    save_image_file({page(1), page(20)}, tif);
+    save_image_file({page(1), tall_page()}, tif);
     {
         TIFF* raw = TIFFOpen(tif.string().c_str(), "r");
         assert(raw != nullptr);
@@ -80,9 +88,10 @@ int main() {
     }
     auto tif_pages = load_image_file(tif);
     assert(tif_pages.size() == 2);
-    assert(tif_pages[0].pixels.width == 2 && tif_pages[1].pixels.height == 2);
+    assert(tif_pages[0].pixels.width == 2 && tif_pages[1].pixels.width == 64);
+    assert(tif_pages[1].pixels.height == 256);
     assert(tif_pages[0].pixels.bytes == page(1).pixels.bytes);
-    assert(tif_pages[1].pixels.bytes == page(20).pixels.bytes);
+    assert(tif_pages[1].pixels.bytes == tall_page().pixels.bytes);
     assert(tif_pages[0].dpi_x.has_value());
 
     // A TIFF whose payload/IFD data is cut off must fail instead of
