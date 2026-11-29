@@ -1220,4 +1220,4 @@ The screenshots `when open.png` and `when close.png` committed on 2026-11-25 exp
 - Extended `image_field_anchor_audit.py` beyond structural Writer names to also compare image-field IDs against existing custom document property names and `DocInfo.Custom` text-field references. These remain exact-name candidates only; no image insertion or semantic equivalence is inferred.
 - Expanded `test_image_field_anchor_audit.py` from five to seven focused cases, adding both custom-property candidate categories. The tests have **not** been executed.
 - Added [Writer image-field anchor audit](WRITER-IMAGE-ANCHOR-AUDIT.md) and linked it from README. It records the evidence boundary, empty `signData` limitation in the available capture, opaque `letterImages`/`signData` handling, and required fixture/native-trace work before insertion is implemented.
-- Latest branch comparison: `feat/writer-field-alignment-audit` is **37 commits ahead, 0 behind** `main`. No PR, merge, CI, or Actions run was started.
+- Latest branch comparison: `feat/writer-field-alignment-audit` is **38 commits ahead, 0 behind** `main`. No PR, merge, CI, or Actions run was started.
