@@ -2416,3 +2416,12 @@ This narrows the critical unknown: capture and decode the POST body and response
 - Fields that reference an external parameter such as `signData` are reported as external and are not mistaken for empty inline images. This does not decode the external parameter or insert images into Writer.
 - Six focused tests were added for the image audit. They have **not** been executed; no Actions run was triggered.
 - Image anchor/placement, signature assembly and the complete `signData` transformation remain unimplemented until the native data flow and representative fixtures are verified.
+
+
+## 2026-11-29 — external method-parameter reference audit
+
+- Static trace of `TEditWordDocument.PerformMethod` identifies four consumed parameters: `wordConfig` (required), `wordBody`, `letterImages`, and `signData`. The `LoadDocument` trace shows `DocFileName` is extracted from `wordBody`, document bytes are written to a local file stream, and that path is later registered with the viewer.
+- Added `external_parameter_audit.py` as a metadata-only consistency check between each decoded `wordConfig.fields[*].paramId` and the original method parameter map. It reports exact, case-sensitive presence, empty/non-empty state, and character length only; it never returns parameter values or decodes/transforms them.
+- Added five focused tests covering present, missing, empty, case-mismatched, repeated, and inline fields. These tests have **not** been executed.
+- This audit verifies only reference resolution at the Python data-model boundary. It does not prove that every `paramId` is consumed identically by native code, nor does it implement the `letterImages`/ `signData` concatenation, encoding, signature assembly, or Writer anchor placement.
+- The next evidence target is the native body of `LoadDocument` around its handling of `letterImages` and `signData`, followed by `FillImageField`/image insertion call sites. Do not infer payload concatenation or image order from parameter names alone.
