@@ -101,7 +101,7 @@ if command -v ss >/dev/null 2>&1 && ss -ltnH | awk '$4 ~ /:1984$/ { found=1 } EN
   echo "The native package and user unit are installed, but the service was NOT started or enabled."
   echo "Stop the existing Wine Agent, then run:"
   echo "  systemctl --user enable --now emwat-linux-bridge.service"
-  echo "The desktop-login autostart will also retry after the port becomes available."
+  echo "The desktop-login autostart will try again at the next desktop login."
   exit 0
 fi
 
