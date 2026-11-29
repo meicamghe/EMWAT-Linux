@@ -818,3 +818,13 @@ Interface getter slots: +0xAC Type, +0xB0 DriverDialog, +0xB4 ImageEditor, +0xB8
 - `TResultImage` factory `0x004EC8B4` receives config `type` index +0x1D and `driverDialog` mode +0x1E. Default TIFF index 1/mode 1 dispatches DeleteAllImages; index 1/mode 2 dispatches TSetOfMultiPageImages.DeleteImageFile; format indices 2/3/4 construct TSetOfMultiPageImages. TSetOfSinglePageImages constructor is called from unit Finalization, not the GetNextPage runtime path. Do not infer that `forceSinglePageFiles` selects it; downstream semantics remain open.
 - `InstallZanPrinter` is only a printer-exists status probe (0 if present, 2 if absent), despite its name. `GetZanInstallDir` is called by TCreateTiff when the printer is absent; it checks registry/install state, waits up to 30 s in 100 ms intervals, and calls SetPrinterForTiffout after printer discovery. It builds a fallback installer command through helper 0x0040275C; exact command/verb strings still pending.
 
+## 2026-11-29 — final parallel crosswalk additions
+
+- Scanner XML accessor map: 0x004EA760=Get_Constraints; 0x004EA7A8=Get_ForceSinglePageFiles (absent default AnsiString `no`); 0x004EA8A8=Set_ForceSinglePageFiles. Response XML is v1.0 root `response-scan`, attrs `status/errorCode`, child `scaned-image` with attrs `imageName/encoding`; Base64 is child text.
+- GEAR IAT map and GScanPreview UI calls are in the parallel follow-up. Multi-page page iteration is evidenced; duplex is not proven.
+- Word events map to ApplicationEvents2 DISPIDs 6–9. OpenAsFree formula is known; its two compared literal strings remain pending.
+- GAM print worker creates hidden Word.Application, prints through the GAM queue, checks BackgroundPrintingStatus and JobFinishes.GAM, and uses Windows-only taskkill/Spooler recovery on timeout. Sentinel producer remains external/unproven.
+- WordConfig image fields use image/* with base64/urlencoded encodings; print content controls are Receivers, ReceiverDeps, ccReceivers, ccReceiverDeps with Persian `رونوشت: ` prefix.
+
+No runtime code changed. PR #6 remains Draft/open/unmerged. Outstanding: GEAR result-image class VMT, TCaptionItem slots, LoadDocument caller/source, signature temp-file lifetime, literal OpenAsFree strings, and GAM sentinel producer.
+

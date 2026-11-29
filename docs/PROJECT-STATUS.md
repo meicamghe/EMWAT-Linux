@@ -3921,3 +3921,7 @@ The five config properties and nested enum values are now mapped to TScanCommand
 
 The result-image factory dispatch is mapped by type index and driverDialog mode; the output `forceSinglePageFiles` property is still not proven to control this branch. GAM install logic is clearer: InstallZanPrinter is a status probe; GetZanInstallDir performs registry/path checks, waits up to 30 s for the queue to appear, and then configures TIFF output. The fallback installer launch helper's exact command strings remain pending. Sentinel producer remains outside the proven BPL path.
 
+## 2026-11-29 — parallel closure update 3
+
+Static contracts now include the corrected scanner XML accessor map and full response-scan structure, Word ApplicationEvents2 DISPID crosswalk and OpenAsFree predicate, GEAR IAT map plus GScanPreview multi-page UI path, and the hidden Word/GAM print-worker sequence including timeout recovery. WordConfig image fields use image/* with base64/urlencoded encodings; print content-control names and the Persian copy prefix are documented. Remaining evidence gates are GEAR result-image class identity, TCaptionItem interface slots, LoadDocument caller/source argument, signature temp-file producer/lifetime, literal OpenAsFree strings, and GAM sentinel producer. No runtime code or physical-device acceptance is implied.
+

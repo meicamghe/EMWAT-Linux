@@ -400,3 +400,55 @@ This is the factory's observed dispatch, not proof that the output attribute `fo
 
 `Zanprinter.GetZanInstallDir` at `0x0047CC94` is called from `TCreateTiff.SeparteImages` when `GetPrinterName` fails. It checks the installed-printer/registry state, waits in 100 ms increments up to 300 iterations (30 seconds) for the printer to appear, and on success calls `SetPrinterForTiffout`. Its fallback path builds installer/registry command arguments and calls a Windows launch helper at `0x0040275C`; exact command strings and verb remain pending the targeted string-dump artifact. Do not label this as ShellExecute/RunAs until those arguments are decoded.
 
+## Parallel closure update 3 — 2026-11-29
+
+### Scanner XML final accessor and response crosswalk
+
+TD32 labels are shifted. Actual `TXMLOutputType` bodies:
+- `0x004EA760`: Get `constraints` child via XMLRTL `RegisterChildNode`.
+- `0x004EA7A8`: Get `forceSinglePageFiles`; initializes AnsiString to `no`, then reads the attribute if present. Absent default is string `no`, not Boolean false.
+- `0x004EA8A8`: Set `forceSinglePageFiles` via XMLRTL `TXMLNode.SetAttribute`.
+- Literal keys: `constraints` at `0x004EA9C7`; `forceSinglePageFiles` at `0x004EA920`.
+
+The separate response XML document is version 1.0, root `response-scan`, root attributes `status` and string-valued `errorCode`, and child `scaned-image` (exact spelling). The child attributes are `imageName` and `encoding`; Base64 payload is the child text value, not a data attribute. Successful GetNextPage sets `status=success`, `encoding=base64`, and obtains imageName from `TResultImage.GetResponseFileName`. Response getter bodies: `0x004EB8BC` → child `scaned-image`; `0x004EB9C0` → `status`; `0x004EBB04` → `errorCode`. Child accessors: imageName `0x004EBB90/0x004EBC50`; encoding `0x004EBD0C/0x004EBD98`. Error-code vocabulary remains unknown.
+
+The similarly named `TGearImgProc.GetForceSinglePage/SetForceSinglePage` is a separate result-image interface pointer, not a Boolean field. TScanCommand constructs an object through class reference `0x004F0414` and helper `0x00404D5C`, then attaches it to TGearImgProc. The class identity is pending VMT analysis. Do not equate this property with XML `forceSinglePageFiles` without proof.
+
+### GEAR scanner IAT and UI path
+
+Actual IAT map (PE imports supersede stale TD32 thunk labels):
+- `0x004AFF00 → 0x00630CF8 → IG_image_dimensions_get`
+- `0x004AFF08 → 0x00630CF4 → IG_image_resolution_get`
+- `0x004AFF10 → 0x00630CF0 → IG_image_resolution_set`
+- `0x004AFF18 → 0x00630CD8 → IG_IP_color_promote`
+- `0x004AFF20 → 0x00630CEC → IG_save_JPEG_quality_set`
+- `0x004AFF28 → 0x00630CE8 → IG_scan_source_select`
+- `0x004AFF30 → 0x00630CE4 → IG_scan_pages`
+- `0x004AFF38 → 0x00630CE0 → IG_IP_crop`
+
+GScanPreview calls: SelectScanner sets JPEG quality to 65 and calls IG_scan_pages twice; ShowCropRectangle calls IG_scan_source_select; PaintBoxMouseDown calls IG_IP_crop; LoadImageToGearHandle calls IG_image_dimensions_get; Scan iterates pages and writes page files using Win32 file I/O. Production TGearImgProc.SelectScanner/SetCurrentPage call IG_scan_pages/IG_scan_source_select. Multi-page iteration is evidenced; duplex and ADF flag semantics remain unproven. ImageEn/WIA editor acquisition is a separate path.
+
+### Word events and OpenAsFree
+
+The registered callbacks match Word ApplicationEvents2 DISPIDs: 6 DocumentBeforeClose, 7 DocumentBeforePrint, 8 DocumentBeforeSave, 9 NewDocument. BPL field mapping: +0x80/+0x84 → 0x004CD154; +0x88/+0x8C → 0x004D00AC or 0x004CE030; +0x90/+0x94 → 0x004CD54C; +0x98/+0x9C → 0x004CD9C0. ApplicationEvents2 IID: `000209FE-0000-0000-C000-000000000046`. External type-library cross-check, not raw IID extraction from the BPL registration routine.
+
+`TWordViwer+0x5F` is written by OnTmrAutoSave at `0x004B9682`:
+`OpenAsFree = (Status == K_status) OR (ViewMode == K_viewMode) OR (ViewMode is empty)`.
+The compared literals are at `0x004BAB28` and `0x004BAB40`; their decoded values remain pending.
+
+### GAM printer worker — full static sequence
+
+THidePrintingThread creates hidden Word.Application, sets DisplayAlerts=0 and Visible=0, assigns ActivePrinter to the selected GAM queue, opens the document through Documents.Open and invokes ActiveDocument.PrintOut. It checks Word BackgroundPrintingStatus, then deletes a stale JobFinishes.GAM sentinel and polls FileExists every 10 ms. Deadline: 30 seconds + 2 seconds per page.
+
+Timeout recovery: `taskkill.exe /f /t /im zvprtsrv.exe`, `net stop Spooler`, sleep 3000 ms, `net start Spooler`, sleep 50 ms. Older Windows uses ShellExecute verb Open; newer Windows uses RunAs. Cleanup sets Word documents' Saved property true, closes them, then quits Word.Application. Helper map includes FileExists 0x004032C0, DeleteFileW 0x004026B4, Sleep 0x004028D0, GetVersionExW 0x00402818, ShellExecuteW 0x00404494, Sysutils.Time 0x00403398, VarCmpGT 0x00403578, TApplication.ProcessMessages 0x00404F04, and Variants.DispInvoke 0x00403488. Worker consumes but does not create the sentinel; producer remains external/unproven.
+
+GetZanInstallDir launches GAMPrinterSetup.exe via ShellExecuteW 0x00404494, no command-line arguments, hidden show mode, Open/RunAs by OS major version, and polls the zvprt1 queue up to 300 × 100 ms. Helper 0x0040275C is GetPrivateProfileStringW, reading ZVPsrc\save.ini / [save] basefilename; it is not ShellExecuteW. CheckPrinterPaused writes general.ini: hidestsdialog=1, sentinel=1, sentinelfile=JobFinishes.GAM.
+
+### WordConfig / SignData and print content controls
+
+WordConfig image-field metadata includes mimetype, encryption, separator, concator, paramId, and isNew. FillImageField uses MIME type image/* and base64/urlencoded encoding branches; decoded content is stored in CustomDocumentProperties or Field.Result.Text, then the field is locked. The GEAR image path overlays captions. Caption literals: Tahoma; bold/italic/underline/strikeout; horizontal left/center/right; vertical top/middle/bottom.
+
+The separate TEmwatDocPrintHandler uses content controls Receivers, ReceiverDeps, ccReceivers, ccReceiverDeps; selected-recipient text is prefixed with Persian `رونوشت: `. This is distinct from WordConfig XML image metadata.
+
+Remaining evidence gates: TCaptionItem interface slot/property ownership, LoadDocument caller and stack string source, signature temp-file producer/lifetime, literal OpenAsFree strings, GEAR result-image class identity, and GAM sentinel producer. No runtime code changed.
+
