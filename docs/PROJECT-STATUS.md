@@ -2408,10 +2408,11 @@ This narrows the critical unknown: capture and decode the POST body and response
 - The parser now uses finite decimal numeric comparison to exactly 1 while preserving the original attribute text in `MethodCall.version`. Regression tests cover `1`, `1.0`, `1.000`, `1e0`, `+1`, non-numeric values, non-finite values and other numbers.
 - This is a protocol-compatibility correction only. It does not add any new method handler or claim Almas end-to-end compatibility.
 
-## 2026-11-29 — Read-only Word-field / Writer-property alignment audit
+## 2026-11-29 — Writer field alignment review and image payload audit
 
-- Added `writer_field_alignment.py` to compare EMWAT `wordConfig` field IDs with existing LibreOffice custom-property names using exact spelling only.
-- Exact matches are reported as **candidates**, not approved mappings. Duplicate EMWAT IDs are marked ambiguous; unmatched fields and unused Writer property names remain visible.
-- The audit never reads document/property values, changes the document, normalizes case, or uses UNO property enumeration order.
-- This creates a safe inspection step before any `wordConfig` value is applied to Writer. It does not establish that EMWAT field IDs and Writer property names are semantically equivalent.
-- Four focused unit tests were added. They have **not** been executed in this environment; no Actions run was triggered.
+- Review found that the repository already contains the appropriate evidence-bounded comparison in `field_mapping_audit.py`: it compares the native-shaped Word custom-property names with Writer's raw UNO property-name enumeration, reports exact-name intersections only, and does not equate enumeration order.
+- The temporary duplicate field-ID-to-property-name audit was removed. No automatic Word-to-Writer property mapping was introduced.
+- Added `image_payload_audit.py` to inspect decoded inline image fields without exposing their bytes or writing files. It detects PNG, JPEG, GIF, TIFF and BMP signatures, checks declared MIME compatibility, and distinguishes empty, non-binary, unknown-signature, MIME-mismatch and external-parameter cases.
+- Fields that reference an external parameter such as `signData` are reported as external and are not mistaken for empty inline images. This does not decode the external parameter or insert images into Writer.
+- Six focused tests were added for the image audit. They have **not** been executed; no Actions run was triggered.
+- Image anchor/placement, signature assembly and the complete `signData` transformation remain unimplemented until the native data flow and representative fixtures are verified.
