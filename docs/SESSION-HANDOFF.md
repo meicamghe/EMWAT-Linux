@@ -1040,3 +1040,12 @@ Added python/src/emwat_linux/scan_request.py with immutable request/config/outpu
 The parser preserves lexical strings (including colorDepth such as "024"), preserves unknown attributes/child tags, leaves unproven Config defaults absent, and applies only the proven absent Output.forceSinglePageFiles default "no". It rejects malformed XML, DTD/entity declarations, duplicate known nodes, invalid UTF-8, and oversized input.
 
 Six tests cover the request hierarchy, lexical preservation, unknown extension fields, the proven forceSinglePageFiles default, absent nodes, malformed/unsafe input, duplicate nodes and size/type bounds. This is a parser/contract layer only: no scanner hardware is invoked, no errorCode values are invented, and no dispatcher handler is registered until the outer class fixture and SANE option mapping are validated.
+
+## Response status initialization and setter ownership — 2026-11-29
+
+The new immediate-reference artifact (workflow run 46247051412, artifact 15304028883) adds two useful facts:
+
+- TScanCommand constructor at 0x004F21DC initializes TXMLResponseScanType.Status with the literal "error" at 0x004F22A4. GetNextPage overwrites Status with "success" only on the success serializer path. Thus "error" is the proven initial status value.
+- The literal references for ErrorCode (0x004EBAF0), imageName (0x004EBCF8), and encoding (0x004EBE40) occur only inside their generated setter bodies in the immediate-reference scan. No direct immediate caller was found in the scanned BPL procedures. This does not rule out indirect VMT/interface calls or another module, so it is not proof that ErrorCode/imageName are unused.
+
+The current GetNextPage path sets status=success, encoding=base64, and the Base64 child text. The exact producer of imageName and the setter/value path for ErrorCode remain unresolved. The fallback error message and request-side error attribute are not substitutes for the response ErrorCode value.
