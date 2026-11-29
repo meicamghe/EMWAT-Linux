@@ -13,3 +13,6 @@ package-dir = {"" = "src"}
 
 [tool.setuptools.packages.find]
 where = ["src"]
+
+[project.scripts]
+emwat-linux-bridge-check = "emwat_linux.service_diagnostics:main"
