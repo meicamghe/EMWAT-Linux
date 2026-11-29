@@ -2400,3 +2400,10 @@ Python bridge CI در run `44031548179` موفق شد: **111 تست موفق، 2
 Two DevTools screenshots now provide runtime evidence for the close-time local bridge transaction. The selected request is a POST to `127.0.0.1:1984/?invoke=29501`, returning HTTP 200. Request content type is `text/plain; charset=UTF-8`; response headers report 1,166,820 bytes and `text/html; charset=ISO-8859-1`, with connection close. The request referer includes the local `?init=84760_34426` endpoint. Full evidence boundaries and next actions are documented in [RUNTIME-CAPTURE-2026-11-25.md](RUNTIME-CAPTURE-2026-11-25.md).
 
 This narrows the critical unknown: capture and decode the POST body and response body, then correlate the Initiator stack with the parent-page `postMessage` and Word close sequence. The screenshots do not prove the response is an HTML document or identify the exact document payload. No production-compatible response parser or Almas end-to-end behavior is claimed from headers alone.
+
+### Native XML version validation correction — 2026-11-29
+
+- The service PE analysis records that the Windows root validator parses the `version` attribute numerically and compares the result with exactly `1` (see this document's invoke bridge/version confirmation section).
+- The previous Python parser compared the raw string only with `"1.0"`, which was stricter than the recovered native behavior and could reject `version="1"`.
+- The parser now uses finite decimal numeric comparison to exactly 1 while preserving the original attribute text in `MethodCall.version`. Regression tests cover `1`, `1.0`, `1.000`, `1e0`, `+1`, non-numeric values, non-finite values and other numbers.
+- This is a protocol-compatibility correction only. It does not add any new method handler or claim Almas end-to-end compatibility.
