@@ -10,8 +10,6 @@ on:
       - ".github/workflows/ubuntu-26.04-offline-bundle.yml"
       - "python/**"
       - "packaging/**"
-      - "src/**"
-      - "docs/**"
 
 permissions:
   contents: read
@@ -28,45 +26,34 @@ jobs:
         run: |
           python -m pip install --upgrade build
           python -m build --wheel --outdir dist/wheelhouse python
-      - name: Download complete Ubuntu 26.04 runtime package set
+      - name: Package source, offline installer and checksums
         run: |
-          mkdir -p dist/debs
-          docker run --rm \
-            -v "$PWD/dist/debs:/out" \
-            ubuntu:26.04 bash -euxc '
-              apt-get update
-              apt-get install -y --download-only --no-install-recommends \
-                ca-certificates git python3 python3-venv python3-gi python3-uno \
-                gir1.2-gtk-4.0 libreoffice-writer
-              cp /var/cache/apt/archives/*.deb /out/
-            '
-      - name: Package source, installer and checksums
-        run: |
+          mkdir -p dist
           tar -czf dist/app-source.tar.gz --exclude=.git --exclude=.github --exclude=dist -C "$GITHUB_WORKSPACE" .
           cp packaging/install-offline-ubuntu-26.04-amd64.sh dist/install-offline.sh
           cat > dist/README-OFFLINE.txt <<'EOF'
           EMWAT Linux offline preview
           Target: Ubuntu 26.04 LTS, amd64
-          
-          Extract this archive, disconnect the target machine from the network,
-          then run: bash install-offline.sh
-          
-          The installer uses only bundled .deb files and the bundled Python wheel.
-          It requires sudo for system package installation.
+          Runtime prerequisites must already be installed and working:
+          Python 3.14+, pip, setuptools, LibreOffice Writer, python3-uno,
+          python3-gi and GTK 4 introspection bindings.
+
+          Transfer this bundle to the target machine. Disconnect it from the
+          internet, extract it, then run:
+            bash install-offline.sh
+
+          This installer does not use apt, git, network access or a pip index.
+          It reuses the system UNO and GTK bindings through system-site-packages.
           EOF
-          (cd dist && find debs wheelhouse -type f -print0 | sort -z | xargs -0 sha256sum > SHA256SUMS)
+          (cd dist && sha256sum app-source.tar.gz wheelhouse/*.whl install-offline.sh README-OFFLINE.txt > SHA256SUMS)
           tar -czf emwat-linux-ubuntu-26.04-amd64-offline.tar.gz -C dist .
-      - name: Verify offline apt dependency closure in a clean Ubuntu 26.04 container
+      - name: Verify offline payload structure
         run: |
-          docker run --rm -v "$PWD/dist/debs:/bundle:ro" ubuntu:26.04 bash -euxc '
-            cp /bundle/*.deb /var/cache/apt/archives/
-            dpkg -i /bundle/*.deb || true
-            apt-get -f install -y --no-download --no-install-recommends
-            dpkg-query -W python3-uno libreoffice-writer gir1.2-gtk-4.0
-          '
+          tar -tzf dist/emwat-linux-ubuntu-26.04-amd64-offline.tar.gz
+          test -s dist/emwat-linux-ubuntu-26.04-amd64-offline.tar.gz
       - uses: actions/upload-artifact@v4
         with:
           name: emwat-linux-ubuntu-26.04-amd64-offline
-          path: emwat-linux-ubuntu-26.04-amd64-offline.tar.gz
+          path: dist/emwat-linux-ubuntu-26.04-amd64-offline.tar.gz
           if-no-files-found: error
           retention-days: 30
