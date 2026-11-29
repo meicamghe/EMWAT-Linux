@@ -53,7 +53,8 @@ def parse_method_call(payload: bytes, *, max_bytes: int = 16 * 1024 * 1024) -> M
         raise ProtocolError("unexpected_root")
     version = root.attrib.get("version", "")
     numeric_text = version.strip()
-    if not re.fullmatch(r"[+-]?(?:[0-9]+(?:\\.[0-9]*)?|\\.[0-9]+)(?:[eE][+-]?[0-9]+)?", numeric_text):
+    numeric_pattern = r"[+-]?(?:[0-9]+(?:\.[0-9]*)?|\.[0-9]+)(?:[eE][+-]?[0-9]+)?"
+    if not re.fullmatch(numeric_pattern, numeric_text):
         raise ProtocolError("unsupported_version")
     try:
         numeric_version = Decimal(numeric_text)
