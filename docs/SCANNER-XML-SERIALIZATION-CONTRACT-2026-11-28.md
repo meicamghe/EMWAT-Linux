@@ -153,3 +153,10 @@ The four contiguous option values begin at `TScanCommand+0x08`: colour selector 
 `FHasConstraints` at `+0x38` is computed by summing the colour byte and the three numeric option values and testing whether the sum is positive. This is the literal implementation; do not replace it with a guessed null/empty policy without checking signed-value behavior and upstream validation.
 
 This is static callsite evidence, not a live scanner capture. It closes the numeric selector mapping but does not prove the physical scanner driver's accepted modes, bit-depth behavior, or SANE backend equivalence.
+
+## 2026-11-29 — ForceSinglePageFiles default correction
+
+The later XMLRTL helper/callsite cross-check supersedes the earlier “default unresolved” notes above. The output attribute `forceSinglePageFiles` is resolved by the getter-shaped body at `0x004EA7A8` (TD32 labels are shifted): it initializes an AnsiString output to the literal `no` through `rtl230.bpl!@System@@LStrAsg`, then reads and converts the attribute if it is present. If absent, the value remains the string `no`. This is a lexical string default, not Boolean false; preserve it as text until the accepted non-default values and caller contract are captured.
+
+The body at `0x004EA760` registers the `constraints` child node and calls AfterConstruction; it is not the ForceSinglePageFiles getter. The `none/jpg/yes/no` comparisons in `VerifyConstraints` traverse nested XML interfaces, so their exact owning properties remain unresolved. See `docs/XMLRTL-HELPER-AND-SCHEMA-ACCESS-CROSSWALK-2026-11-28.md` and the final correction in `docs/PARALLEL-REVERSE-ENGINEERING-FOLLOWUP-2026-11-29.md`.
+

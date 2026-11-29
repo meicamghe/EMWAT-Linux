@@ -181,3 +181,28 @@ The actual values in SeparateImages are Compression=2 (LZW), SaveFlag=18 (MultiF
 ## Run 31 — print completion sentinel is not the TIFF output file
 
 THidePrintingThread.Execute waits for JobFinishes.GAM via FileExists, with a 10 ms poll and a deadline of 30 seconds + 2 seconds per page. The timeout path kills zvprtsrv.exe and restarts Spooler on Windows; Linux must use a scoped per-job completion signal instead. The .tif suffix used by SeparateImages is a separate path. The sentinel producer is not present in this BPL and remains an external GAM printer/monitor investigation target.
+
+## GDI+ multipage TIFF closure — 2026-11-29
+
+The final TGPImage interface/VMT trace is complete. The verified interface vtable at `0x00484678` maps the five `TCreateTiff.SeparteImages` indirect calls as follows:
+
+- `+0x48`: `TGPImage.Save(filename, TIFF codec, encoder parameters)` → `GdipSaveImageToFile`.
+- `+0x70`: `TGPImage.GetFrameCount(FrameDimensionPage)` → `GdipImageGetFrameCount`.
+- `+0x74`: `TGPImage.SelectActiveFrame(FrameDimensionPage, index)` → `GdipImageSelectActiveFrame`.
+- `+0x5C`: `TGPImage.SaveAdd(image, encoder parameters)` → `GdipSaveAddImage`.
+- `+0x58`: `TGPImage.SaveAdd(encoder parameters)` → `GdipSaveAdd`.
+
+Constructor provenance is closed: input paths are converted to wide filenames and the non-ICM `GdipLoadImageFromFile` branch is selected. The static native sequence is:
+
+`Save(MultiFrame) → GetFrameCount → SelectActiveFrame → SaveAddImage(FrameDimensionPage) for each additional frame → SaveAdd(Flush)`.
+
+Encoder values are also resolved:
+- EncoderSaveFlag GUID `292266FC-AC40-47BF-8CFC-A85B89A655DE`: `18=MultiFrame`, `23=FrameDimensionPage`, `20=Flush`.
+- EncoderCompression GUID `E09D739D-CCD4-44EE-8EBA-3FBF8BE4FC58`: `2=LZW`.
+- FrameDimensionPage GUID: `7462DC86-6180-4C7E-8E3F-EE7333A7A483`.
+
+This closes the static GDI+ API, interface-slot, and encoder-parameter contract. It does not prove byte-for-byte TIFF output parity or live Almas acceptance. Authoritative crosswalks: `docs/PRINT-WORKER-GDIPLUS-VMT-2026-11-29.md` and `docs/GDIPLUS-IMPORT-WRAPPER-RECONCILIATION-2026-11-29.md`. No runtime code changed.
+
+
+This final section supersedes earlier paragraphs in this historical pipeline note that described the TGPImage Save/SaveAdd slot mapping as unresolved. The static interface/VMT/API contract is closed; runtime output parity remains open.
+

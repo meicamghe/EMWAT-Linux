@@ -240,3 +240,7 @@ The previous statement that no write to `TWordViwer+0x5F` was found is supersede
 
 The sentinel contract is also fully distinguished from TIFF output: `THidePrintingThread.Execute` consumes `JobFinishes.GAM`, removes stale files, polls every 10 ms, and uses a 30-second-plus-two-seconds-per-page deadline. Its true result is a hard precondition for `TCreateTiff.SeparteImages` to continue. `CheckPrinterPaused` configures `general.ini` with `hidestsdialog=1`, `sentinel=1`, and `sentinelfile=JobFinishes.GAM`. The external sentinel producer remains unproven. Do not port Windows process killing or global Spooler restart to Linux.
 
+## GDI+ slot/API closure — supersedes earlier open VMT notes (2026-11-29)
+
+The TGPImage interface vtable at `0x00484678` maps `SeparateImages` slots exactly: `+0x48 Save/GdipSaveImageToFile`, `+0x70 GetFrameCount/GdipImageGetFrameCount`, `+0x74 SelectActiveFrame/GdipImageSelectActiveFrame`, `+0x5C SaveAdd(image)/GdipSaveAddImage`, and `+0x58 SaveAdd(parameters)/GdipSaveAdd`. The static sequence is Save(MultiFrame) → GetFrameCount → SelectActiveFrame → SaveAddImage for additional pages → SaveAdd(Flush). Encoder values: SaveFlag 18=MultiFrame, 23=FrameDimensionPage, 20=Flush; Compression 2=LZW. This supersedes the earlier unresolved slot-map paragraphs; see `docs/PRINT-WORKER-GDIPLUS-VMT-2026-11-29.md` for constructor and interface evidence. Runtime TIFF byte parity and Almas acceptance remain open.
+

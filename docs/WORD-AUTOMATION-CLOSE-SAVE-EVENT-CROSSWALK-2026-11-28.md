@@ -139,3 +139,8 @@ The `+0xD8` getter and `+0xDC` setter are consistent with the Word `Document.Sav
 ## VMT/property cross-check correction — 2026-11-28
 
 The VMT inspection now confirms `TWordViwer.Create=0x004D0D24` and the Destroy slot `0x004D1148`. The TD32 labels around these addresses are stale; the VMT and constructor body take precedence. `TWordViwer` has no published/extended properties, so `OpenAsFree` is not exposed as a property. The `TWordDocument` property table also confirms `OnClose +0x70` and the `Saved` getter/setter wrappers at `0x0042BD94`/`0x0042BDF8`.
+
+## 2026-11-29 — OpenAsFree/+0x5F writer located
+
+The earlier statements that no direct write to `TWordViwer+0x5F` was found and that its host-side initialization remained unresolved are superseded. `TWordViwer.OnTmrAutoSave` writes the field at `0x004B9682`. The timer reads the document-config object at `Self+0x40`, invokes its status and view-mode getters through vtable slots `+0xAC` and `+0xB0`, compares the returned strings with two embedded constants, and writes the resulting Boolean to `Self+0x5F`. The BeforeClose and BeforeSave handlers consume this flag. Exact constant strings and the full truth table remain unresolved. This closes the writer location, not the runtime value for a specific document.
+

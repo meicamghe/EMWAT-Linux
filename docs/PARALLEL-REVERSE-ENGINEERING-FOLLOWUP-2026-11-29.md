@@ -232,3 +232,7 @@ These are useful API-family research leads only. They do not prove that this leg
 
 No runtime implementation changed. Live Almas, Word, physical printer, and physical scanner acceptance remain outstanding.
 
+## GDI+ TIFF dispatch — closure cross-reference (2026-11-29)
+
+The static GDI+ VMT/API sequence is now closed, superseding earlier open-slot notes in this report: `+0x48 Save → +0x70 GetFrameCount → +0x74 SelectActiveFrame → +0x5C SaveAddImage per additional page → +0x58 SaveAdd(Flush)`. EncoderSaveFlag values are 18=MultiFrame, 23=FrameDimensionPage, 20=Flush; EncoderCompression value 2=LZW. Full slot and constructor provenance is in `docs/PRINT-WORKER-GDIPLUS-VMT-2026-11-29.md` and `docs/GDIPLUS-IMPORT-WRAPPER-RECONCILIATION-2026-11-29.md`. Runtime TIFF byte parity and live Almas acceptance remain open.
+

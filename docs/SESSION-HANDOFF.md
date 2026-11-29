@@ -754,3 +754,7 @@ No runtime code changed. PR #6 remains Draft/open/unmerged.
 
 No runtime code changed. PR #6 remains Draft/open/unmerged.
 
+## 2026-11-29 — GDI+ TIFF static closure
+
+The TGPImage interface/VMT and GDI+ API sequence is now statically closed: initial Save(MultiFrame), GetFrameCount, SelectActiveFrame, SaveAddImage for each additional page, and final SaveAdd(Flush). EncoderCompression is LZW (2); EncoderSaveFlag values are MultiFrame (18), FrameDimensionPage (23), Flush (20). The five interface slots and constructor provenance are documented in `docs/PRINT-WORKER-GDIPLUS-VMT-2026-11-29.md` and `docs/GDIPLUS-IMPORT-WRAPPER-RECONCILIATION-2026-11-29.md`. Byte-for-byte TIFF output and live Almas acceptance remain unverified.
+

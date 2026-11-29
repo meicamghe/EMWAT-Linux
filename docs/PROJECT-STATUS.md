@@ -3879,3 +3879,7 @@ See `docs/PARALLEL-REVERSE-ENGINEERING-FOLLOWUP-2026-11-29.md` for the corrected
 
 See `docs/PARALLEL-REVERSE-ENGINEERING-FOLLOWUP-2026-11-29.md`: `forceSinglePageFiles` absent-attribute default is AnsiString `no` (not Boolean false); `0x004EA760` registers `constraints`, while `0x004EA7A8` resolves the attribute. `TWordViwer+0x5F` is written by `OnTmrAutoSave`. The print worker consumes `JobFinishes.GAM` with 10 ms polling and a 30 s + 2 s/page deadline; the producer remains unresolved. Public Accusoft TWAIN/ISIS docs are research leads only, not proof of legacy API equivalence. No runtime change or hardware acceptance is implied.
 
+## 2026-11-29 — GDI+ TIFF static closure
+
+The TGPImage VMT/interface slots and GDI+ multipage TIFF sequence are statically closed (Save MultiFrame → GetFrameCount → SelectActiveFrame → SaveAddImage per additional page → SaveAdd Flush; LZW compression). See `docs/PRINT-WORKER-GDIPLUS-VMT-2026-11-29.md`. Runtime TIFF byte parity and live Almas acceptance remain open; no runtime implementation was changed.
+
