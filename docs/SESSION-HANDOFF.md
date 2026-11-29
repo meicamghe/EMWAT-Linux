@@ -1177,3 +1177,11 @@ The screenshots `when open.png` and `when close.png` committed on 2026-11-25 exp
 - Regression coverage added for integer/decimal/scientific forms, malformed strings, non-finite values and unsupported numbers.
 - Work is isolated on `fix/numeric-xml-version-validation`; no production method registry changes and no Wine dependency.
 - Tests/CI have not yet been run for this branch.
+
+## Resume checkpoint — Writer alignment audit
+
+- Continue on branch `feat/writer-field-alignment-audit`, based on `fix/numeric-xml-version-validation`.
+- New read-only module: `python/src/emwat_linux/writer_field_alignment.py`; tests: `python/tests/test_writer_field_alignment.py`.
+- It reports exact field-ID/property-name spelling overlaps as candidates only, flags duplicate field IDs, and ignores UNO enumeration order. It does not read values or mutate Writer.
+- Run focused tests and then the full Python suite when a working checkout/runtime is available. Do not claim these tests passed until executed.
+- Next evidence needed: sanitized real Almas `wordConfig` plus a representative Writer document/template containing the corresponding fields/properties. Only then can candidate mappings be verified and a separate explicit mapping table introduced.
