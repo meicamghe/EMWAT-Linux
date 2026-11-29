@@ -744,3 +744,13 @@ The latest parallel follow-up report now includes a correction section supersedi
 
 No runtime code changed. PR #6 remains Draft/open/unmerged.
 
+## 2026-11-29 — Final cross-callsite corrections
+
+- `forceSinglePageFiles`: absent-attribute default is AnsiString `no`; `0x004EA760` registers the `constraints` child node, while `0x004EA7A8` is the getter-shaped attribute resolver despite its stale TD32 Set label. Do not Boolean-coerce it. The `none/jpg/yes/no` branches still traverse nested XML interfaces and are not mapped to flat properties.
+- `TWordViwer+0x5F` is written by `OnTmrAutoSave` at `0x004B9682`, from document-config status/view-mode getters. Exact constants/truth table remain open; the previous “no writer found” note is superseded.
+- GAM sentinel: `THidePrintingThread.Execute` consumes `JobFinishes.GAM`, removes stale output, polls every 10 ms, and uses 30 s + 2 s/page. `general.ini` keys are `hidestsdialog=1`, `sentinel=1`, `sentinelfile=JobFinishes.GAM`. The producer remains unresolved.
+- Accusoft's public TWAIN/ISIS documentation is recorded as a research lead only; it does not establish that the legacy `IG_scan_pages` / `IG_scan_source_select` exports in this binary use those newer API contracts.
+- Four CI workflows on `ec07b912` passed. The next docs-only commit has new workflows pending; poll those before reporting latest-head status.
+
+No runtime code changed. PR #6 remains Draft/open/unmerged.
+

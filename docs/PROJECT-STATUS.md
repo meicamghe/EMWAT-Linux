@@ -3875,3 +3875,7 @@ The latest static reverse-engineering crosswalk has been expanded. See `docs/PAR
 
 See `docs/PARALLEL-REVERSE-ENGINEERING-FOLLOWUP-2026-11-29.md` for the corrected evidence. The absent-attribute `forceSinglePageFiles` value is AnsiString `no` (not Boolean false); `0x004EA760` registers the `constraints` child. `TWordViwer+0x5F` is written by `OnTmrAutoSave` from status/view-mode getters. The GAM worker consumes `JobFinishes.GAM` with 10 ms polling and a 30 s + 2 s/page deadline; its producer remains unresolved. The correct `general.ini` entries are `hidestsdialog=1`, `sentinel=1`, and `sentinelfile=JobFinishes.GAM`. Four latest CI workflows on `ec07b912` passed. No runtime change or physical-device acceptance is implied.
 
+## 2026-11-29 — Final cross-callsite corrections
+
+See `docs/PARALLEL-REVERSE-ENGINEERING-FOLLOWUP-2026-11-29.md`: `forceSinglePageFiles` absent-attribute default is AnsiString `no` (not Boolean false); `0x004EA760` registers `constraints`, while `0x004EA7A8` resolves the attribute. `TWordViwer+0x5F` is written by `OnTmrAutoSave`. The print worker consumes `JobFinishes.GAM` with 10 ms polling and a 30 s + 2 s/page deadline; the producer remains unresolved. Public Accusoft TWAIN/ISIS docs are research leads only, not proof of legacy API equivalence. No runtime change or hardware acceptance is implied.
+

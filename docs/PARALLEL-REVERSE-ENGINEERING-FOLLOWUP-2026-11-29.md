@@ -196,3 +196,39 @@ The `CheckPrinterPaused` profile write configures `general.ini` as `[general] hi
 
 No runtime implementation changed. Physical scanner/printer and live Almas acceptance remain outstanding.
 
+## Final correction and external API cross-check — 2026-11-29
+
+### ForceSinglePageFiles: exact default and method-label correction
+
+The earlier parallel update's mapping of `0x004EA760` as a getter and its direct assignment of the `none/jpg/yes/no` branches to flat config properties were premature. The XMLRTL helper report provides the decisive cross-callsite evidence:
+
+- `0x004EA760` registers the `constraints` child node via `xmlrtl230.bpl!TXMLNode.RegisterChildNode`, then calls `TInterfacedObject.AfterConstruction`. It is not the ForceSinglePageFiles getter; the TD32 label is stale.
+- `0x004EA7A8` is getter-shaped despite its TD32 `Set_ForceSinglePageFiles` label. It initializes its AnsiString output to `no` through `rtl230.bpl!@System@@LStrAsg`; if the XML attribute `forceSinglePageFiles` exists, it reads and converts that attribute into the output. If absent, the output remains the literal string `no`.
+- Therefore the absent-attribute default is AnsiString `no`, not Boolean false. Preserve this lexical string and do not coerce arbitrary values to Boolean without a real XML fixture and a confirmed caller contract.
+- The `none`, `jpg`, `yes`, and `no` branches in `VerifyConstraints` call through nested XML interfaces. The prior direct mapping to a flat ordered list of `TXMLConfigType` properties is withdrawn; exact owning nested properties remain unresolved.
+
+The request root `scan-document`, its `constraints` values, the output-level `forceSinglePageFiles` attribute, and the separate `response-scan` v1.0 structure must remain distinct.
+
+### Word flag writer
+
+The earlier claim that no write to `TWordViwer+0x5F` had been found is superseded. `TWordViwer.OnTmrAutoSave` writes it at `0x004B9682`. The timer reads the document-config object at `Self+0x40`, calls the status and view-mode getters through vtable slots `+0xAC` and `+0xB0`, compares their strings with two embedded constants, and writes the derived Boolean to `Self+0x5F`. The corrected BeforeClose/BeforeSave handlers consume this flag. Exact constants and the truth table remain unresolved, but the writer is inside the BPL and is no longer an open host-side initialization question.
+
+### GAM sentinel consumer and configuration
+
+`THidePrintingThread.Execute` consumes the exact `JobFinishes.GAM` sentinel. It removes stale output before starting, polls `FileExists` every 10 ms, and computes a deadline of 30 seconds plus 2 seconds per page. The final FileExists predicate sets the worker success byte; `TCreateTiff.SeparteImages` requires that true result before continuing TIFF conversion. This sentinel is not the TIFF `.tif` output.
+
+`Zanprinter.CheckPrinterPaused` configures `general.ini` with:
+- `[general] hidestsdialog=1`
+- `[general] sentinel=1`
+- `[general] sentinelfile=JobFinishes.GAM`
+
+The sentinel producer remains unproven and is not present as a literal writer in this BPL. Do not infer that `zvprtsrv.exe` or the Windows Spooler is the producer merely because the timeout recovery path targets them. Keep queue disappearance, the GAM sentinel, TIFF output existence, and Agent heartbeat as separate signals.
+
+### GEAR/ImageGear API documentation — research lead only
+
+The EMWAT binary calls legacy exports `IG_scan_pages` and `IG_scan_source_select` from its GEAR scanner path. Public Accusoft ImageGear documentation for the newer TWAIN API family says `IG_TWAIN_scan_pages` handles one or more ADF pages, while `IG_TWAIN_acquire` is generally used for a single flatbed image ([Accusoft Scan and Acquire Pages](https://help.accusoft.com/ImageGear/v19.2/Windows/DLL/ScanAcquirePages.html)). Its source-selection guide describes `IG_TWAIN_source_open` and source enumeration ([Accusoft Open the Source](https://help.accusoft.com/ImageGear/v19.3/Windows/DLL/OpeningSource.html)). Newer ISIS documentation separately describes feeder/flatbed and duplex scan-type values ([IG_ISIS_TAG_SCANTYPE](https://help.accusoft.com/ImageGear/v20.3/Windows/DLL/IGDLL-23-176.html)).
+
+These are useful API-family research leads only. They do not prove that this legacy binary's `IG_scan_pages` or `IG_scan_source_select` are aliases for the newer TWAIN/ISIS functions. No ADF/duplex behavior is inferred from these docs. The GEAR callsite and ImageEn/WIA editor acquisition remain separate paths.
+
+No runtime implementation changed. Live Almas, Word, physical printer, and physical scanner acceptance remain outstanding.
+

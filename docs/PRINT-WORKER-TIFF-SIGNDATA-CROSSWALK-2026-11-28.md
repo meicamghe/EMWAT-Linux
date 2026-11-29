@@ -234,3 +234,9 @@ This narrows the active `SeparateImages` interface to the `0x00484B70` table can
 
 The earlier statement that no direct write to `TWordViwer+0x5F` was found and that its host-side initialization remained unresolved is superseded. `TWordViwer.OnTmrAutoSave` writes the field at `0x004B9682`. The timer reads the document-config object at `Self+0x40), calls its status and view-mode getters through vtable slots `+0xAC` and `+0xB0`, compares the returned strings with embedded constants, then stores the derived Boolean at `Self+0x5F`. The corrected BeforeClose and BeforeSave handlers consume this flag. Exact constant strings and the complete truth table remain unresolved. This is static analysis; it does not replace live Word/Almas Save/Discard/Cancel acceptance.
 
+## Correction — OpenAsFree writer and sentinel wait contract (2026-11-29)
+
+The previous statement that no write to `TWordViwer+0x5F` was found is superseded. `OnTmrAutoSave` writes the byte at `0x004B9682` after reading the document-config object's status and view-mode getters at `Self+0x40` (vtable slots `+0xAC` and `+0xB0`). This derived flag is consumed by BeforeClose and BeforeSave. The embedded comparison constants and truth table remain unresolved.
+
+The sentinel contract is also fully distinguished from TIFF output: `THidePrintingThread.Execute` consumes `JobFinishes.GAM`, removes stale files, polls every 10 ms, and uses a 30-second-plus-two-seconds-per-page deadline. Its true result is a hard precondition for `TCreateTiff.SeparteImages` to continue. `CheckPrinterPaused` configures `general.ini` with `hidestsdialog=1`, `sentinel=1`, and `sentinelfile=JobFinishes.GAM`. The external sentinel producer remains unproven. Do not port Windows process killing or global Spooler restart to Linux.
+
