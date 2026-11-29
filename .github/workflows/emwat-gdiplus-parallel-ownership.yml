@@ -101,6 +101,10 @@ jobs:
             0x00401370 0x0048ED8C 0x004011B8 0x004011A8 0x004011C8
           python tools/trace_td32_multi_callers.py analysis-input/EmwatMethods.bpl1 "$out/callers-batch.md" \
             0x0048FF60 0x00401320 0x00401428 0x00401370 0x0048ED8C
+          for target in 0x0048FF60 0x00401320 0x00401428 0x00401208 0x00401420 0x00401370 0x0048ED8C; do
+            safe=${target#0x}
+            python tools/trace_pe_target.py analysis-input/EmwatMethods.bpl1 "$target" "$out/pe-target-$safe.md" 12 || true
+          done
           for target in 0x00484728 0x00484780 0x00483FA4 0x00483F4C 0x00485B08 0x00484B70 0x004846C0; do
             safe=${target#0x}
             python tools/scan_pe_pointer_refs_extended.py analysis-input/EmwatMethods.bpl1 "$target" "$out/refs-$safe.md" || true
