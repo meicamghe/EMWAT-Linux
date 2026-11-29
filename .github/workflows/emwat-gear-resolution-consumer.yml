@@ -29,7 +29,7 @@ jobs:
         shell: bash
         run: |
           mkdir -p gear-resolution-consumer
-          for target in 0x004EEEC4 0x004EEF30 0x004AFF08 0x004F32F4; do
+          for target in 0x004EEEC4 0x004EEF30 0x004AFF08 0x004F32F4 0x004EF9CC 0x004EFA96 0x004EFF83 0x004EF048 0x004EF1DC 0x0061DEF4; do
             safe=${target#0x}
             python tools/trace_td32_procedure_skipdata.py analysis-input/EmwatMethods.bpl1 "$target" \
               "gear-resolution-consumer/procedure-$safe.md" || true
