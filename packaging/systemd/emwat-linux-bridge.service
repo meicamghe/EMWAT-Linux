@@ -1,6 +1,5 @@
 [Unit]
 Description=EMWAT native Linux bridge for Almas
-Wants=graphical-session.target
 After=graphical-session.target
 StartLimitIntervalSec=0
 
