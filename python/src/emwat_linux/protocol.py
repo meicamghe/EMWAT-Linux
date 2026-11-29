@@ -139,7 +139,8 @@ def serialize_scan_response(
     encoding. Successful page responses use status="success", encoding="base64",
     and put the Base64 payload in the scaned-image element text. The serializer
     accepts status/error values from its caller rather than inventing an error
-    code mapping. It implements the recovered XML shape, not byte-for-byte
+    code mapping. An empty bytes payload is emitted as an empty/self-closing child.
+    It implements the recovered XML shape, not byte-for-byte
     Delphi XML writer parity (declaration, whitespace and attribute ordering
     remain unverified).
     """
