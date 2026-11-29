@@ -3861,3 +3861,8 @@ All are static-analysis results. No runtime changes were made; live Almas, physi
 ### ImageEn acquisition import correction
 
 The deep ImageEn artifact resolves `0x004B012C → IAT 0x00630D84 → TImageEnMIO.Acquire`; its caller is `TfrmImageTools.InsertPicture` at `0x0050A364`. `0x004B0154` resolves to `TImageEnMIO.PrintImage`, not Acquire. `0x00624F4C` is only a decrement-and-return helper. Scanner selection/source configuration and ADF/duplex semantics remain unresolved. See `docs/PARALLEL-REVERSE-ENGINEERING-FOLLOWUP-2026-11-29.md`.
+
+
+## 2026-11-29 — Corrected Word event and scanner XML interpretation
+
+The parallel follow-up note has been corrected against the detailed contracts. Actual Word COM field assignment: `+0x80` BeforeClose → `0x004CD154`; `+0x88` conditional BeforePrint/LoadOptions; `+0x90` BeforeSave → `0x004CD54C`; `+0x98` NewDocument → `0x004CD9C0`. TD32 labels are stale. The ReadyToClose Cancel gate is BeforeClose, not BeforeSave; `0x004CCBBC` is a print-field helper. Scanner XML root and property names were already established (scan-document/constraints/colorDepth/minResolution/maxResolution/maxFileSize/error); unresolved items are defaults, empty values, serialization order, and mapping of `none/jpg/yes/no` to individual properties. See `docs/PARALLEL-REVERSE-ENGINEERING-FOLLOWUP-2026-11-29.md`.
