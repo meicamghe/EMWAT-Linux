@@ -1080,3 +1080,14 @@ The completed Word/printer thread artifact (run 46246499892, artifact 1530463669
 This is the **Word/print-to-GAM/TIFF** path, not the GEAR scanner acquisition path. The separate TFaxDocument → TScanCommand → IG_scan_pages route handles scanner acquisition and returns response-scan XML. Do not use JobFinishes.GAM as a scanner-page completion signal.
 
 The likely sentinel producer is the GAM printer monitor/driver service associated with zvprtsrv.exe, because that process is explicitly targeted by timeout recovery. This remains circumstantial: the BPL only proves the consumer and the recovery target, not the file writer. A copy of GAMPrinterSetup.exe or the installed zvprtsrv.exe/print processor is required to prove the producer. Do not port Windows taskkill or global Spooler restart to Linux; use per-job CUPS/IPP completion and output verification.
+
+
+---
+
+## 2026-11-29 — latest parallel continuation checkpoint 2
+
+- Verified branch head immediately before this note: `885580662b0aa9f241a50a4765113c454e66f63d`; PR #6 is Draft/open/unmerged, base `feature/recovery-retention-policy`.
+- The checked-in BPL and extracted strings are available under `analysis-input/` and repository root; continue static work from those inputs instead of blocking on repeated Actions artifact downloads.
+- Read [`docs/PARALLEL-CLOSURE-UPDATE-2026-11-29-2.md`](PARALLEL-CLOSURE-UPDATE-2026-11-29-2.md) before continuing. It records the GEAR `IG_scan_pages` call-site argument provenance, scanner XML implementation boundary, distinct GAM/queue/output completion gates, unresolved Word mode literals, and TIFF parity status.
+- Existing scanner request parser and response serializer are implemented with unit tests; they are not evidence of scanner dispatcher integration or hardware parity. Keep the unregistered method at 501 until the exact outer class/request fixture, imageName producer and errorCode mapping are recovered.
+- No runtime behavior changed and no Actions run was started in this checkpoint. PR #6 must remain Draft/open/unmerged unless explicitly instructed otherwise.

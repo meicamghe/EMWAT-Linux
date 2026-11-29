@@ -4065,3 +4065,15 @@ The completed Word/printer thread artifact (run 46246499892, artifact 1530463669
 This is the **Word/print-to-GAM/TIFF** path, not the GEAR scanner acquisition path. The separate TFaxDocument → TScanCommand → IG_scan_pages route handles scanner acquisition and returns response-scan XML. Do not use JobFinishes.GAM as a scanner-page completion signal.
 
 The likely sentinel producer is the GAM printer monitor/driver service associated with zvprtsrv.exe, because that process is explicitly targeted by timeout recovery. This remains circumstantial: the BPL only proves the consumer and the recovery target, not the file writer. A copy of GAMPrinterSetup.exe or the installed zvprtsrv.exe/print processor is required to prove the producer. Do not port Windows taskkill or global Spooler restart to Linux; use per-job CUPS/IPP completion and output verification.
+
+
+## 2026-11-29 — parallel closure checkpoint 2
+
+- Current branch head before this documentation update: `885580662b0aa9f241a50a4765113c454e66f63d`; PR #6 remains Draft/open/unmerged.
+- Checked-in analysis inputs include `analysis-input/EmwatMethods.bpl1` (11,106,148 bytes) and extracted string inventories. Static analysis can continue from repository inputs without waiting for Actions artifact downloads.
+- GEAR call-site evidence is consolidated in [the parallel closure report](PARALLEL-CLOSURE-UPDATE-2026-11-29-2.md): `IG_scan_pages` receives an HWND, path-like value, selector-mapped format code, and caller byte in the Gear path. The deployed ABI, format values, ADF and duplex semantics remain open.
+- Scanner request parsing and `response-scan` serialization are already present in Python with focused tests. Do not register the scanner dispatcher method until the outer class value, real request fixture, imageName producer and errorCode mapping are proven.
+- GAM job sentinel, hidden-worker output file, Winspool queue disappearance and final TIFF success remain separate completion gates. The sentinel producer is unresolved; no synthetic producer or global spooler restart is approved.
+- Word BeforeClose/BeforeSave control flow is mapped, but the two mode literals at `0x004BAB28` and `0x004BAB40` remain unresolved. LibreOffice Save/Discard/Cancel tests are not Word/Almas acceptance.
+- No runtime code changed and no Actions workflow was triggered in this checkpoint. No live Almas, physical scanner/printer or byte-for-byte TIFF parity is claimed.
+- Next bounded tasks and exact evidence limits: [parallel closure checkpoint 2](PARALLEL-CLOSURE-UPDATE-2026-11-29-2.md).
