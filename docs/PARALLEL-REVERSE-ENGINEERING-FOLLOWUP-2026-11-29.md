@@ -57,9 +57,15 @@ The scanner path contains the exact messages `SCAN: NextPage Requested.` and `SC
 
 ## Lane C — ImageEn and image-editor boundary correction
 
-The latest ImageEn artifact does **not** prove that VA `0x00624F4C` is an acquisition routine: it is an eight-byte `.itext` procedure that decrements global `0x0062B404` and returns. The nearby `0x004B0154` address is an import-jump thunk (`jmp [0x00630D70]`), not a TD32-bounded implementation; four direct callsites are in `TfrmImageTools.DoPrintingPanel` (`0x0050A7C3`, `0x0050A8A6`, `0x0050A999`, `0x0050AA85`). Its IAT import identity must be resolved before assigning it an ImageEn acquisition name.
+The latest ImageEn artifact closes the first acquisition edge and corrects the earlier candidate interpretation:
 
-The `TfrmSimpleImageEditor` VMT candidate at `0x004F046C` has a matching self pointer, instance size `0x43C`, and parent `TCustomForm`. Treat this as a UI/editor class candidate, not proof of scanner hardware acquisition. The current TWAIN/WIA expansion job succeeded, but a usable acquisition call graph still needs import-name resolution and a confirmed caller-to-form action path.
+- `0x004B012C` is an import-jump thunk through IAT `0x00630D84` to `PKIECtrl23.bpl!TImageEnMIO.Acquire`.
+- `TfrmImageTools.InsertPicture` (`0x0050A29C–0x0050A413`) calls that Acquire thunk at `0x0050A364`, after obtaining the active `TImageEnMView`/MIO object and setting byte `[MIO+0x38]` to 1. This is the strongest current application-to-ImageEn acquisition callsite.
+- `0x004B0154` is not acquisition: it is `PKIECtrl23.bpl!TImageEnMIO.PrintImage` through IAT `0x00630D70`. Its four direct callsites are in `TfrmImageTools.DoPrintingPanel` (`0x0050A7C3`, `0x0050A8A6`, `0x0050A999`, `0x0050AA85`).
+- `0x00624F4C` is an eight-byte `.itext` routine named `iewia` that only decrements global `0x0062B404` and returns; it is not the Acquire implementation.
+- `TfrmImageTools.ScanPicture` at `0x0050A298` is a one-byte `ret` stub. The actionable acquisition edge is in `InsertPicture`, not this stub.
+
+The `TfrmSimpleImageEditor` VMT candidate at `0x004F046C` has a matching self pointer, instance size `0x43C`, and parent `TCustomForm`. Treat it as a UI/editor class candidate, not proof of scanner hardware acquisition. The TWAIN/WIA lane still needs the upstream caller/command that selects a scanner, the actual `TImageEnMIO` source configuration, and ADF/duplex property mapping.
 
 ## Lane D — GAM printer configuration and TIFF producer
 
@@ -95,3 +101,8 @@ The GDI+ static sequence is already closed in the preceding TIFF audit: initial 
 - No runtime behavior was changed in this analysis batch.
 - No claim of live Almas, physical printer, scanner, or Windows Word validation is made.
 - PR #6 remains Draft/open/unmerged unless explicitly directed otherwise.
+
+
+### ImageEn acquisition correction — exact import and caller
+
+The `emwat-deep-imageen-acquisition` artifact from Run #56 resolves the Acquire import: `0x004B012C → IAT 0x00630D84 → PKIECtrl23.bpl!TImageEnMIO.Acquire`. The direct caller at `0x0050A364` is inside `TfrmImageTools.InsertPicture`, immediately after the MIO object's `+0x38` byte is set. Conversely, `0x004B0154 → IAT 0x00630D70 → TImageEnMIO.PrintImage`; it belongs to the printing-panel lane. This closes the method-name ambiguity but not scanner selection, source configuration, or ADF/duplex behavior.
