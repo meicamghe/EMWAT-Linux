@@ -1,11 +1,11 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-ROOT="$(cd -- "$(dirname -- "\${BASH_SOURCE[0]}")/.." && pwd)"
-CONFIG_DIR="\${XDG_CONFIG_HOME:-$HOME/.config}/emwat-linux"
-DATA_DIR="\${XDG_DATA_HOME:-$HOME/.local/share}/emwat-linux"
-UNIT_DIR="\${XDG_CONFIG_HOME:-$HOME/.config}/systemd/user"
-VENV="\${DATA_DIR}/venv"
+ROOT="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)"
+CONFIG_DIR="$HOME/.config/emwat-linux"
+DATA_DIR="$HOME/.local/share/emwat-linux"
+UNIT_DIR="$HOME/.config/systemd/user"
+VENV="$DATA_DIR/venv"
 
 if [[ "$(uname -s)" != "Linux" ]]; then
   echo "This installer supports Linux only." >&2
