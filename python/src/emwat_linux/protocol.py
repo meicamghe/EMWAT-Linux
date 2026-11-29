@@ -172,10 +172,20 @@ def serialize_scan_response(
             raise ProtocolError("response_size_invalid")
         return response
 
+    # Empty text is serialized by ElementTree as a self-closing element.
+    # Measure that exact representation separately; non-empty Base64 text
+    # uses the one-character placeholder below for preflight sizing.
+    assert image_node is not None
+    if not image_data:
+        image_node.text = ""
+        response = ET.tostring(root, encoding="utf-8")
+        if len(response) > max_response_bytes:
+            raise ProtocolError("response_size_invalid")
+        return response
+
     # Base64 is ASCII and does not need XML escaping. Measure the final XML
     # shape with a one-character placeholder before allocating encoded data.
     encoded_size = 4 * ((len(image_data) + 2) // 3)
-    assert image_node is not None
     image_node.text = "A"
     template = ET.tostring(root, encoding="utf-8")
     expected_size = len(template) - 1 + encoded_size

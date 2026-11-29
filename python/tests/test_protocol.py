@@ -171,7 +171,7 @@ class MethodEnvelopeTests(unittest.TestCase):
         self.assertIsNotNone(image)
         self.assertEqual(image.attrib["imageName"], 'page "A"&B.tif')
         self.assertEqual(image.attrib["encoding"], "base64")
-        self.assertEqual(image.text, "")
+        self.assertIn(image.text, (None, ""))
 
     def test_scan_response_can_represent_error_without_image_child(self):
         response = serialize_scan_response(
