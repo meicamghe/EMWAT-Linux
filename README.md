@@ -99,3 +99,8 @@ The native bridge now includes the observed Agent liveness route GET /?heartbeat
 ## بررسی سرویس محلی
 
 پس از نصب بسته Python می‌توان وضعیت پایه HTTP را با `emwat-linux-bridge-check` بررسی کرد. این ابزار فقط `GET /healthz` و `GET /?heartbeat` را آزمایش می‌کند؛ موفقیت آن به معنی تکمیل ارتباط الماس، اجرای UNO یا ثبت نهایی نامه نیست. جزئیات و تفسیر خروجی در [راهنمای عیب‌یابی سرویس](docs/BRIDGE-SERVICE-DIAGNOSTICS.md) آمده است.
+
+
+## نصب سرویس بومی برای آزمایش با الماس
+
+برای اجرای Bridge بومی به‌صورت سرویس کاربر systemd و بازکردن سند در LibreOffice، راهنمای [نصب و آزمایش سرویس Native](docs/NATIVE-BRIDGE-INSTALL-TEST.md) را ببینید. نصب‌کننده در scripts/install-user-service.sh قرار دارد و از Wine استفاده نمی‌کند. پیش از اجرای آن، پیش‌نیازهای LibreOffice Writer و Python UNO باید نصب باشند. این نسخه برای آزمون اولیه مسیر EditWordDocument است و هنوز جایگزین کامل همه قابلیت‌های EMWAT یا تأیید نهایی Almas E2E محسوب نمی‌شود.
