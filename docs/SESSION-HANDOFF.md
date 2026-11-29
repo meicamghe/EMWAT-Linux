@@ -840,3 +840,10 @@ OpenAsFree constants are now decoded: Status `edit`, ViewMode `free`; predicate 
 - GEAR callsites are now exact: `0x004AFF30 → GEAR32PD.DLL!IG_scan_pages` called from `TGearImgProc.SelectScanner` and `TfrmGScanPreview.SelectScanner`; `0x004AFF28 → GEAR32PD.DLL!IG_scan_source_select` called from `TGearImgProc.SetCurrentPage` and `TfrmGScanPreview.ShowCropRectangle`. These call edges do not alone establish the full API ABI or ADF/duplex support.
 - Latest PR-triggered native image, GTK and Python bridge checks passed. Debian package lifecycle failed before build because Ubuntu mirror/security downloads for four Python keyring dependencies timed out. The package workflow now requests APT retries and longer network timeouts; package build/install/upgrade/remove steps have not yet been reached on that failing run.
 
+
+
+## 2026-11-29 — Scanner ColorDepth and NextPage response-state work
+
+- Exact ColorDepth mapping: 1=black/white, 4=grayscale, 8=grayscale-or-256-color, 24=24-bit color.
+- GetNextPage branches on the command's +0x28 state byte (values 1–4) and constructs XML through the response interface. Response key candidates are being dumped by the expanded XML workflow.
+- A prior pointer-table artifact was invalid as a semantic state map and must not be reused.

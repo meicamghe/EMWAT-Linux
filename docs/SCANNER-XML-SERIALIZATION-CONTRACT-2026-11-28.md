@@ -210,3 +210,32 @@ The TD32 labels are shifted. Preserve the value as a string; it is not a Boolean
 
 The distinct response document is XML v1.0 with root `response-scan`, attributes `status` and string-valued `errorCode`, child `scaned-image`, and child attributes `imageName` and `encoding`. The Base64 payload is the child text value, not a separate data attribute. The success path sets `status=success` and `encoding=base64`. The literal child spelling is `scaned-image`.
 
+
+
+## 2026-11-29 — ColorDepth enum and response-state trace
+
+### Exact ColorDepth mapping
+
+The output-side TScanCommand.Finalization trace at 0x004F32F4 maps the numeric colorDepth selector to four labels and writes the selected label into XML. The request path stores the same numeric values in TScanCommand+0x08:
+
+| Numeric value | Meaning |
+|---:|---|
+| 1 | Black and white |
+| 4 | Grayscale |
+| 8 | Grayscale or 256 colors |
+| 24 | 24-bit color |
+| 0 / other | No recognized label / default branch |
+
+Do not collapse 4 and 8: the binary preserves them as distinct selectors and emits different labels. This is a static contract; device support for each mode remains hardware/driver dependent.
+
+### GetNextPage response construction — state labels still open
+
+TScanCommand.GetNextPage (0x004F2558–0x004F2A93) calls VerifyConstraints and LoadRequestXML, then branches on the byte at command offset +0x28. Observed values 1–4 select distinct response-building branches. The common path dispatches XML interface methods through slots +0xB8, +0xB4, +0x68, and image/result interface slots +0x08, +0x18, +0x1C.
+
+For state 2, the result-image path passes the image object at +0x20 through helper 0x004ECE2C and conversion/copy helper 0x004735C4; states 3 and 4 initialize the local response string through the RTL string-clear helper. Response-node/property key candidates at 0x004F2A28, 0x004F2A78, 0x004F2A8C, 0x004F29A0, and 0x004F29F4 are now included in the XML string workflow. Their decoded values and semantic names for states 1–4 remain open.
+
+The previous generated next-page-state-table.md artifact is not a reliable state table: it read a static pointer-table location whose entries are not the live state table. Do not use it to assign page-state meanings.
+
+### DoRequest state assignment
+
+TScanCommand.DoRequest (0x004F22E4–0x004F2557) calls VerifyConstraints at 0x004F23B4. It writes state byte +0x28 with values 1, 2, or 3 along distinct branches, including constraints-validation success/failure and retry/cancel handling. Do not name those values success/error/next-page without the response contract and live request samples.

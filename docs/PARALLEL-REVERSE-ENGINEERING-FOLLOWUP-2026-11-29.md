@@ -481,3 +481,11 @@ The GEAR import/callsite artifact closes two exact call edges:
 
 These are proven import names and callsites, not yet a complete semantic ABI. In particular, do not infer ADF, duplex, or scanner source-selection semantics from function names alone. The legacy exports are not proven equivalent to newer `IG_TWAIN_*` APIs. The current SANE ADF simplex implementation remains separate pending a field/argument and live-device crosswalk.
 
+
+
+## Additional closure work — scanner enum and response states (2026-11-29)
+
+- The scanner colorDepth selector is cross-checked request-to-output: 1=black/white, 4=grayscale, 8=grayscale-or-256-color, 24=24-bit color. These are distinct wire values; do not merge 4 and 8.
+- GetNextPage dispatches command state byte +0x28 across values 1–4, then builds XML through interface slots +0xB8, +0xB4, +0x68 and image-result slots. The previous generated pointer-table artifact was not a valid state table and is withdrawn.
+- Response key candidates at 0x004F2A28, 0x004F2A78, 0x004F2A8C, 0x004F29A0, and 0x004F29F4 are added to the next XML extraction workflow. State labels and complete response schema remain open.
+- GEAR mapping workflow now traces the two scanner-preview source-selection callsites and crop-preview callsite in addition to TGearImgProc methods.

@@ -3933,3 +3933,8 @@ Word `OpenAsFree` literal candidates were corrected: the predicate compares addr
 
 CI: native image core, GTK and Python bridge passed on head `124ba32b`. Debian package lifecycle failed during APT dependency installation due Ubuntu mirror/security connection timeouts, before package build or lifecycle checks. The workflow was updated with APT retries and longer timeouts; rerun is pending.
 
+
+
+## 2026-11-29 — Scanner contract advanced
+
+ColorDepth values are now cross-checked from request storage through output serialization: 1=black/white, 4=grayscale, 8=grayscale-or-256-color, 24=24-bit color. GetNextPage response state byte +0x28 has four observed branches; semantic names and full response schema remain open. The next XML workflow dumps five response-key candidates. The GEAR workflow includes GScanPreview scanner-selection and crop callsites.
