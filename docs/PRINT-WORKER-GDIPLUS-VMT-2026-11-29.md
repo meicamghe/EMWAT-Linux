@@ -69,3 +69,15 @@ The `0x00484B70` entries include thunks leading to Save/SaveAdd/SelectActiveFram
 3. Reconcile native-call target addresses `0x00481C64/6C/74/7C` with the actual IAT slots and imported DLL names; preserve any symbol/import mismatch as an explicit finding.
 4. Recover the encoder parameter structures passed to the wrappers and the control-flow path around the first/last frame.
 5. Only then assert Save → SaveAdd → finalization order; retain live Almas and Windows-vs-Linux output comparison as separate acceptance gates.
+
+
+## Constructor/object provenance clue (additional pass)
+
+In `TCreateTiff.SeparateImages`, the local at `[EBP-0x0C]` is initialized at `0x004A03DE–0x004A03F4`:
+
+- `EAX = 0x00484728` (class/interface metadata reference used by the TGPImage constructor path)
+- `call 0x0048FF60` (TD32 symbol: `TGPImage@$bctr`)
+- returned EAX is moved to EDX and adjusted with `sub edx,-0x14` (i.e. add `0x14`)
+- adjusted pointer is stored through `0x00401428` into the local at `[EBP-0x0C]`.
+
+A second construction path begins at `0x004A040E` and uses the same constructor/class reference for the local at `[EBP-0x10]`. This is useful object-provenance evidence, but it does not by itself identify the installed method table: the candidate table windows contain differing thunk-adjustment values and lengths, and the observed `+0x48/+0x58/+0x5C/+0x70/+0x74` calls still need a consistent interface-subobject/table explanation. Keep the table-to-object mapping unresolved until the constructor's complete interface-query/assignment behavior and the pointed-to vtable are reconciled.
