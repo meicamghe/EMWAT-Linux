@@ -14,36 +14,40 @@ All findings below are static PE/TD32 evidence. Passing CI validates the analysi
 
 ## Lane A — Word COM event wiring and save/close behavior
 
-### Event callback records
+### Event callback records — corrected COM field crosswalk
 
-The bounded code range `0x004B8C80–0x004B8D20` writes method pointers and the associated `TWordViwer` instance into an event-context object at offsets:
+The bounded code range `0x004B8C80–0x004B8D20` writes method pointers and the associated `TWordViwer` instance into the Word event object. The actual COM event-field offsets and behavior crosswalk supersedes stale TD32 procedure labels:
 
-| Context offset | Handler VA | TD32 identity |
+| Event field / offset | Handler VA | Actual event meaning |
 |---|---:|---|
-| `+0x80/+0x84` | `0x004CD154` | `WordAppDocumentBeforeSave` |
-| `+0x90/+0x94` | `0x004CD54C` | `WordAppNewDocument` |
-| `+0x98/+0x9C` | `0x004CD9C0` | `WordAppWindowActivate` |
-| `+0x88/+0x8C` | conditional | `LoadOptions` (`0x004D00AC`) or `WordAppDocumentBeforePrintBGPrint` (`0x004CE030`) |
+| `FOnDocumentBeforeClose +0x80/+0x84` | `0x004CD154` | close/save-decision callback |
+| `FOnDocumentBeforePrint +0x88/+0x8C` | conditional | `LoadOptions` (`0x004D00AC`) or `WordAppDocumentBeforePrintBGPrint` (`0x004CE030`) |
+| `FOnDocumentBeforeSave +0x90/+0x94` | `0x004CD54C` | custom save callback |
+| `FOnNewDocument +0x98/+0x9C` | `0x004CD9C0` | new-document callback |
 
-The branch selecting the `+0x88` callback tests byte `[event-context+0x3C]`. This is evidence of callback-context population; it does not alone prove that COM connection-point Advise has completed or that a callback fired at runtime.
+The branch selecting the `+0x88` callback tests `TWordViwer+0x3C` (the background-printing flag). The TD32 labels for the three other procedures are shifted/stale: `0x004CD154` is labelled BeforeSave but is assigned to BeforeClose; `0x004CD54C` is labelled NewDocument but is assigned to BeforeSave; `0x004CD9C0` is labelled WindowActivate but is assigned to NewDocument. Use event-field layout and callback body, not symbol names.
 
-### BeforeSave handler
+### BeforeClose callback — 0x004CD154
 
-`WordAppDocumentBeforeSave` is `0x004CD154–0x004CD54B`. It first checks that the event document matches the active document stored at `TWordViwer+0x48`. If the option byte `TWordViwer+0x5E` is zero, it writes `0xFFFF` to the by-reference Boolean at `[EBP+8]` (the COM Cancel parameter) and exits that path. If enabled, it proceeds through document preparation and field/config processing. This is a concrete Cancel write, but the exact user-visible save policy and all enabled-path outcomes still require full branch/data-flow review and live Word tests.
+It first checks that the event document matches the active document at `TWordViwer+0x48`. If `ReadyToClose` at `+0x5E` is zero, it writes `0xFFFF` to the by-reference COM Cancel argument and exits: this is a busy/close gate, not the BeforeSave behavior. When the gate is open, it pauses the autosave timer, queries Word's Document.Saved property through slot `+0xD8`, and, when unsaved and `OpenAsFree` is set, displays the custom Persian Yes/No/Cancel prompt. Cancel sets the event Cancel flag; Yes selects SaveChanges=-1; No selects SaveChanges=0. The callback then calls Word `_Document.Close` through slot `+0x29C` with three Variant arguments, releases the document interface and clears the window state. `OpenAsFree` source/value remains unresolved. The formal event DISPID is not mapped, but the field assignment and callback body establish its BeforeClose role.
 
-### BeforeClose handler
+### BeforeSave callback — 0x004CD54C
 
-`WordAppDocumentBeforeClose` (`0x004CCBBC–0x004CCDC7`) also checks the active-document identity and calls `TWordViwer.GetXmlFieldInfo` at `0x004BCA88`. The handler's parameter and return-value flow are not yet fully decoded; do not claim that it snapshots, saves, discards, or cancels the close based only on the method name. Preserve the already-observed LibreOffice acceptance behavior (Save persists, Discard does not, Cancel leaves Writer open) as a separate runtime result.
+The actual BeforeSave callback is `0x004CD54C`, not `0x004CD154`. It checks `IsSaveWithAutoSave`, document identity and `OpenAsFree`; its custom path sets busy/save flags, calls Word Document.Save through slot `+0x2BC`, optionally invokes the GAM print-options path for the matching document window, marks the Word document Saved through slot `+0xDC`, resets flags, and cancels Word's default BeforeSave event. The no-permission path emits the Persian access-denied message. Exact external COM type metadata and live Word/Almas event behavior remain separate acceptance gates.
+
+### BeforeClose-named symbol is not the callback
+
+`0x004CCBBC` (`WordAppDocumentBeforeClose` in TD32) is a print-field filtering helper. Its bounded direct caller is `FillImgFldsForPrint` at `0x004CCF8F`, itself called during `GetFieldIndexInList`; it returns a Boolean used by the print-field loop. It is not the registered close event.
 
 ## Lane B — Scanner request XML and paging contract
 
 ### Request loading
 
-`TScanCommand.LoadRequestXML` (`0x004F2B18–0x004F2C4B`) gates loading on two initialized global XML/interface objects (`0x0062A7FC`, `0x0062A850`). It dispatches XML interface methods through offsets `+0xB8`, `+0xBC`, `+0x68`, and `+0x54`, and records an error result through global `0x0062B3CC` on the error path. The decoded diagnostics include `error` and `<ScanDoc HasError>. ErrorXML: `. The XML property names behind the interface calls remain unresolved; raw globals and vtable offsets must not be renamed by guesswork.
+`TScanCommand.LoadRequestXML` (`0x004F2B18–0x004F2C4B`) gates loading on two initialized global XML/interface objects (`0x0062A7FC`, `0x0062A850`). It dispatches XML interface methods through offsets `+0xB8`, `+0xBC`, `+0x68`, and `+0x54`, and records an error result through global `0x0062B3CC` on the error path. Exact static XML names are already established by `docs/SCANNER-XML-ROOT-AND-PROPERTY-NAMES-2026-11-28.md`: root `scan-document`; child `constraints`; constraint fields `colorDepth`, `minResolution`, `maxResolution`, `maxFileSize`; error property `error`. The root string is passed by `NewScanDocument` to XML interface slot `+0x8C`. Remaining uncertainty concerns absent/empty defaults, serialization ordering and exact values—not the property spellings.
 
 ### Constraint values and object fields
 
-`TScanCommand.VerifyConstraints` (`0x004F2C4C–0x004F323F`) compares XML values against the literal strings `none`, `jpg`, `yes`, and `no`. It stores normalized enum/Boolean-like values in the command object at offsets `+0x08`, `+0x0C`, `+0x10`, `+0x18`, `+0x19`, `+0x1A`, `+0x1B`, `+0x1C`, `+0x1D`, `+0x1E`, `+0x29`, and `+0x38`. The current artifact establishes the string comparisons and destination offsets, but not the semantic field names; the XML interface schema and constructor/consumer references are still needed to assign names.
+`TScanCommand.VerifyConstraints` (`0x004F2C4C–0x004F323F`) compares some values against `none`, `jpg`, `yes`, and `no`; these literals are confirmed, but their individual property ownership is not. The established numeric mapping is: `colorDepth` 1/4/8/24; `minResolution` at command offset `+0x0C`; `maxResolution` at `+0x10`; `maxFileSize` at `+0x14` in KiB. `FHasConstraints` is stored at `+0x38`. Other observed destination offsets (`+0x18`, `+0x19`, `+0x1A`, `+0x1B`, `+0x1C`, `+0x1D`, `+0x1E`, `+0x29`) need consumer correlation before assigning semantic names.
 
 Persian validation messages are confirmed:
 - `تصوير بايد %s باشد.`
