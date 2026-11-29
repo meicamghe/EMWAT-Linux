@@ -1169,3 +1169,11 @@ The screenshots `when open.png` and `when close.png` committed on 2026-11-25 exp
 - README now links the new analysis document.
 - Documentation-only change; no application code, tests, installer, or CI workflow changed or run in this documentation update.
 - Product direction remains native Linux with LibreOffice UNO; Wine is not a product dependency or acceptance target.
+
+## 2026-11-29 — numeric XML version compatibility fix
+
+- Corrected `parse_method_call`: native service analysis says the root `version` is parsed numerically and compared with exactly 1; Python previously required the literal string `1.0`.
+- Python now accepts finite decimal representations whose numeric value is exactly 1 and retains the original version string in the parsed call.
+- Regression coverage added for integer/decimal/scientific forms, malformed strings, non-finite values and unsupported numbers.
+- Work is isolated on `fix/numeric-xml-version-validation`; no production method registry changes and no Wine dependency.
+- Tests/CI have not yet been run for this branch.
