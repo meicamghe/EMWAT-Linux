@@ -51,3 +51,9 @@ The output model's `forceSinglePageFiles` getter-shaped routine at 0x004EA7A8 de
 
 Under the scan-document config model: `type` accepts `none/jpg` (default TIFF/JPEG selection); `driverDialog` accepts `none/yes`; `imageEditor` and `multiJpegSupport` are disabled only by literal `no`; `previousImageName` is a path checked for existence. These map to TScanCommand offsets +0x1D/+0x1B, +0x1E/+0x1C/+0x18, +0x19, +0x1A, and +0x2C/+0x29 respectively. The separate output attribute `forceSinglePageFiles` defaults to AnsiString `no`; downstream file-splitting semantics remain open.
 
+## Final response-schema and accessor correction — 2026-11-29
+
+The `TXMLOutputType` accessors are shifted in TD32: `0x004EA760` resolves the `constraints` child; `0x004EA7A8` reads `forceSinglePageFiles` and defaults the returned AnsiString to `no` when absent; `0x004EA8A8` writes the `forceSinglePageFiles` attribute.
+
+The response is a separate XML document: XML version 1.0, root `response-scan`, attributes `status` and string-valued `errorCode`, and child `scaned-image`. The child has `imageName` and `encoding` attributes; the Base64 image is the element text. The successful page path writes `status=success` and `encoding=base64`. Do not spell the child as `scanedimage`; the literal is `scaned-image`.
+

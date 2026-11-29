@@ -67,3 +67,16 @@ However, the formal COM event DISPID for that record is still not mapped. Use th
 `0x004CCBBC`, despite its `WordAppDocumentBeforeClose` TD32 label, is a different routine. Its bounded direct caller is `FillImgFldsForPrint` (`0x004CCF8F`), where its Boolean return participates in print-field filtering. It is not the callback that releases the HTTP request.
 
 Evidence crosswalk: Run-153 request/wait artifacts; Run 50 Word/Printer artifact `15104841284`; Run 29 re-audit of event registration and helper callers.
+
+## ApplicationEvents2 DISPID crosswalk — 2026-11-29
+
+The registered Word callback set matches the legacy `ApplicationEvents2` dispinterface (IID `000209FE-0000-0000-C000-000000000046`). Type-library references corroborate:
+- DISPID 6: `DocumentBeforeClose(Document, var Cancel)`
+- DISPID 7: `DocumentBeforePrint(Document, var Cancel)`
+- DISPID 8: `DocumentBeforeSave(Document, SaveAsUI, var Cancel)`
+- DISPID 9: `NewDocument(Document)`
+
+BPL event-field mapping: `+0x80/+0x84` → `0x004CD154` BeforeClose; `+0x88/+0x8C` → `0x004D00AC` or `0x004CE030` BeforePrint; `+0x90/+0x94` → `0x004CD54C` BeforeSave; `+0x98/+0x9C` → `0x004CD9C0` NewDocument.
+
+External references: https://www.betaarchive.com/wiki/index.php?title=Microsoft_KB_Archive/309294 and https://www.developpez.net/forums/d12069/environnements-developpement/delphi/api-com-sdks/com-utiliser-evenements-word/ . The BPL registration routine has not yielded a raw connection-point IID, so this is a type-library cross-check rather than byte-level IID proof.
+

@@ -199,3 +199,14 @@ The output `forceSinglePageFiles` attribute is separate and defaults to AnsiStri
 
 `TResultImage` factory at `0x004EC8B4` receives type index +0x1D and driverDialog mode +0x1E. Type index 1 dispatches DeleteAllImages for mode 1 and DeleteImageFile for mode 2; indices 2/3/4 create TSetOfMultiPageImages. The TSetOfSinglePageImages constructor is only directly called from unit Finalization in the traced binary. This does not prove the output `forceSinglePageFiles` attribute controls the factory; its downstream effect remains open.
 
+## Final accessor/response contract correction — 2026-11-29
+
+This section supersedes earlier tentative getter/setter assignments in this historical note. The method bodies establish:
+- `0x004EA760`: Get `constraints` child (registers the child node).
+- `0x004EA7A8`: Get `forceSinglePageFiles`; absent attribute returns AnsiString `no`.
+- `0x004EA8A8`: Set `forceSinglePageFiles` via XMLRTL `TXMLNode.SetAttribute`.
+
+The TD32 labels are shifted. Preserve the value as a string; it is not a Boolean. Its downstream effect remains unproven.
+
+The distinct response document is XML v1.0 with root `response-scan`, attributes `status` and string-valued `errorCode`, child `scaned-image`, and child attributes `imageName` and `encoding`. The Base64 payload is the child text value, not a separate data attribute. The success path sets `status=success` and `encoding=base64`. The literal child spelling is `scaned-image`.
+
