@@ -710,3 +710,8 @@ The branch advanced to `80547b881bfd6364109d06f5b361f8c602d0b71c` before this fo
 New evidence is consolidated in `docs/PARALLEL-REVERSE-ENGINEERING-FOLLOWUP-2026-11-29.md`. Highlights: Word event-context callback records populate BeforeSave/NewDocument/WindowActivate and a conditional BeforeClose-or-BGPrint slot; BeforeSave has a direct write of 0xFFFF to its by-reference Cancel argument when TWordViwer+0x5E is zero. Scanner VerifyConstraints compares none/jpg/yes/no and stores normalized values at known object offsets, but XML property names remain unresolved. The ImageEn trace corrects a misleading acquisition label: 0x00624F4C is a decrement-and-return helper, while 0x004B0154 is an unresolved import thunk called from DoPrintingPanel. GAM printer configuration INI literals and profile/registry API imports are mapped; effective file paths and helper argument order still need confirmation.
 
 No runtime implementation changed. Static evidence and passing CI do not replace live Almas, Word, physical printer, or scanner acceptance. PR #6 remains Draft/open/unmerged.
+
+
+### ImageEn acquisition edge closed (Run #56 artifact)
+
+Correction to the immediately preceding ImageEn note: `0x004B012C` is the actual `PKIECtrl23.bpl!TImageEnMIO.Acquire` thunk (IAT `0x00630D84`), called from `TfrmImageTools.InsertPicture` at `0x0050A364`. `0x004B0154` is `TImageEnMIO.PrintImage` (IAT `0x00630D70`) and belongs to `DoPrintingPanel`; `0x00624F4C` only decrements `0x0062B404`. Scanner selection, source configuration, ADF/duplex mapping remain open. Full note: `docs/PARALLEL-REVERSE-ENGINEERING-FOLLOWUP-2026-11-29.md`.
