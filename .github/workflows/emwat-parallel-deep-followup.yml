@@ -482,6 +482,14 @@ jobs:
             deep-followup/imageen/import-004B01FC.md 8
           python tools/trace_pe_target.py analysis-input/EmwatMethods.bpl1 0x004B0204 \
             deep-followup/imageen/import-004B0204.md 8
+          python tools/trace_pe_target.py analysis-input/EmwatMethods.bpl1 0x004B0104 \
+            deep-followup/imageen/import-004B0104.md 8
+          python tools/trace_pe_target.py analysis-input/EmwatMethods.bpl1 0x004B0124 \
+            deep-followup/imageen/import-004B0124.md 8
+          python tools/trace_pe_target.py analysis-input/EmwatMethods.bpl1 0x004B01EC \
+            deep-followup/imageen/import-004B01EC.md 8
+          python tools/trace_pe_target.py analysis-input/EmwatMethods.bpl1 0x004B020C \
+            deep-followup/imageen/import-004B020C.md 8
       - name: Resolve ImageEn acquisition helper thunk
         run: |
           python tools/trace_td32_procedure.py analysis-input/EmwatMethods.bpl1 0x004B0154 \
