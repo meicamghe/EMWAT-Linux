@@ -73,12 +73,12 @@ The verified interface vtable base is `0x00484678`. The five callsite offsets no
 | SeparateImages callsite | VTable slot | Slot cell | Adjustor thunk | Wrapper | Native operation |
 |---|---:|---:|---|---|---|
 | `0x004A0470` | `+0x48` | `0x004846C0` | `0x004845C1` | `0x00490A18` | initial `Save(filename, image format, encoder parameters)` → `GdipSaveImageToFile` |
-| `0x004A04BA` | `+0x70` | `0x004846E8` | `0x00484611` | pending direct thunk target trace | frame-count query; argument shape is GUID and result is retained as loop count |
-| `0x004A04F9` | `+0x74` | `0x004846EC` | `0x00484619` | pending direct thunk target trace | active-frame selection; argument shape is GUID plus frame index |
+| `0x004A04BA` | `+0x70` | `0x004846E8` | `0x00484611` | `0x0049021C` | `TGPImage.GetFrameCount(GUID)`; result is retained as the loop count |
+| `0x004A04F9` | `+0x74` | `0x004846EC` | `0x00484619` | `0x00490B28` | `TGPImage.SelectActiveFrame(GUID, UINT)`; wrapper calls `GdipImageSelectActiveFrame` via `0x00481D0C` |
 | `0x004A0507` | `+0x5C` | `0x004846D4` | `0x004845E9` | `0x00490A84` | `SaveAdd(image, encoder parameters)` → `GdipSaveAddImage` |
 | `0x004A0568` | `+0x58` | `0x004846D0` | `0x004845E1` | `0x00490AE8` | final `SaveAdd(encoder parameters)` → `GdipSaveAdd` |
 
-For the three resolved Save/SaveAdd slots, the thunk bodies subtract `0x14` and jump to the exact exported wrapper addresses. The +0x70/+0x74 table cells and thunk addresses are now identified; the final wrapper-target/body check is the remaining narrow static-analysis step for those two slots.
+All five callsites now resolve through the same verified vtable. Each adjustor thunk subtracts `0x14` and jumps to the corresponding TGPImage wrapper. The +0x70 thunk reaches the EAT-identified `GetFrameCount` wrapper at `0x0049021C`; the +0x74 thunk reaches the EAT-identified `SelectActiveFrame` wrapper at `0x00490B28`. The active-frame wrapper's native target is confirmed as `GdipImageSelectActiveFrame`; the GetFrameCount wrapper's native import is being cross-checked in the current CI artifact.
 
 ## 5. TIFF lifecycle control flow
 
@@ -90,17 +90,21 @@ The call ordering in `TCreateTiff.SeparateImages` is now supported by the verifi
 4. For each frame, call slot `+0x74` with GUID and frame index, then slot `+0x5C` with the next image and encoder parameters.
 5. After the frame loop, set the final encoder parameter value (20 in the current static trace) and call slot `+0x58`: `GdipSaveAdd` finalization/Flush operation.
 
-Thus the earlier Save → per-frame SaveAddImage → final SaveAdd(Flush) hypothesis is now strongly established for the three Save-related slots and their exact interface ownership. The frame-count and SelectActiveFrame wrapper targets still need the final direct thunk trace.
+Thus the static Save → frame-count → SelectActiveFrame → per-frame SaveAddImage → final SaveAdd(Flush) dispatch sequence is now established at the interface-slot and exported-wrapper level. The current workflow is checking the native GDI+ import reached by the GetFrameCount wrapper; SelectActiveFrame is already resolved to GdipImageSelectActiveFrame.
 
 ## 6. Constructor helper identity
 
-The constructor at `0x0048FF60` is exported as `TGPImage.Create`. Its code:
-- receives a UnicodeString filename/path argument;
-- calls `0x00401320`, whose PE import thunk resolves to `rtl230.bpl!@System@@UStrToPWChar`;
-- passes the resulting wide-character path and the native-image output field at object offset `+0x0C` to one of two GDI+ file-loading thunks, selected by the constructor flag;
-- returns the constructed object, after which `SeparateImages` adjusts the pointer by the interface offset `+0x14`.
+The constructor at `0x0048FF60` is exported as `TGPImage.Create`. Its code and PE imports establish:
+- the constructor receives a UnicodeString filename/path;
+- `0x00401320` resolves to `rtl230.bpl!@System@@UStrToPWChar`;
+- `0x00481C3C` resolves to `GdipLoadImageFromFile`;
+- `0x00481C4C` resolves to `GdipLoadImageFromFileICM`;
+- the constructor flag selects between these two APIs; both SeparateImages construction sites push zero for this flag, so these images use the non-ICM `GdipLoadImageFromFile` path;
+- the native image handle is stored at object offset `+0x0C`;
+- `0x00401428` resolves to `rtl230.bpl!@System@@IntfCopy`, and `0x00401420` resolves to `rtl230.bpl!@System@@IntfClear`;
+- after construction, SeparateImages adds the interface offset `+0x14` and stores that interface pointer using IntfCopy.
 
-The exact IAT names for the two constructor file-loading thunks and the RTL interface-assignment helpers are being collected in the current follow-up lane. Do not infer the bool's exact public property semantics until that import crosswalk is captured.
+The TGPImage interface table entry and the constructor pointer adjustment therefore agree exactly; this is the object/interface ownership proof.
 
 ## 7. Implementation and acceptance boundary
 
