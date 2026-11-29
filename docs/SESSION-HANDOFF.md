@@ -629,3 +629,8 @@ Evidence notes from the downloaded artifacts:
 - The Print Worker job completed successfully; its downloaded artifact was inspected locally. The extended indirect-call scan found five SeparateImages sites at `0x004A0470` (+0x48), `0x004A04BA` (+0x70), `0x004A04F9` (+0x74), `0x004A0507` (+0x5C), and `0x004A0568` (+0x58).
 - New detailed analysis: `docs/PRINT-WORKER-GDIPLUS-VMT-2026-11-29.md`. Important correction: wrapper symbols and native call targets reveal a semantic mismatch in part of the current GDI+ import crosswalk. Do not treat the native-call map or VMT slot mapping as fully closed until the IAT/imports and object interface ownership are revalidated.
 - The workflow is static analysis only. Live Almas, physical printer/scanner, TIFF frame ordering, and Windows/Linux byte parity remain acceptance gates. PR #6 remains Draft/open/unmerged.
+
+
+## 2026-11-29 — GDI+ import/wrapper reconciliation correction
+
+The dedicated audit `docs/GDIPLUS-IMPORT-WRAPPER-RECONCILIATION-2026-11-29.md` supersedes any earlier wording that described the SeparateImages Save/SaveAdd slot map as fully closed. The PE import descriptor and raw six-byte jump thunks now establish: `0x00481C5C -> GdipDisposeImage`, `0x00481C64 -> GdipSaveImageToFile`, `0x00481C6C -> GdipSaveImageToStream`, `0x00481C74 -> GdipSaveAdd`, and `0x00481C7C -> GdipSaveAddImage`. Several TD32 labels/wrapper signatures disagree with those destinations and with their argument shapes. The five SeparateImages sites support initial-save / frame-query / SelectActiveFrame / SaveAdd(image) / final-Flush hypotheses, but the live object-to-table mapping is still unproven. No runtime implementation changes are permitted from this static evidence alone.
