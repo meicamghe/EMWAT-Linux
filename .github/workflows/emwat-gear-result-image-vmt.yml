@@ -52,6 +52,8 @@ jobs:
           python tools/list_td32_symbols.py analysis-input/EmwatMethods.bpl1 \
             TScanCommand TGearImgProc TResultImage TSetOfSinglePageImages TSetOfMultiPageImages \
             > "$out/result-image-symbols.md"
+          python tools/scan_td32_class_field_refs.py analysis-input/EmwatMethods.bpl1 TfrmSimpleImageEditor \
+            "$out/simple-image-editor-field-refs.md" --offsets 0x3FC 0x404 0x408 0x418 0x430
       - uses: actions/upload-artifact@v4
         with:
           name: emwat-gear-result-image-vmt
