@@ -149,6 +149,14 @@ jobs:
             python tools/trace_td32_callers.py analysis-input/EmwatMethods.bpl1 0x$target "$out/gear-helper-callers-$target.md" || true
           done
           python tools/scan_td32_class_field_refs.py analysis-input/EmwatMethods.bpl1 TWordViwer "$out/TWordViwer-signData-field.md" --offsets 0xF4 0x40 0x44 0x48 0x4C
+          python tools/inspect_delphi_vmt_address.py analysis-input/EmwatMethods.bpl1 0x004B104C \
+            > "$out/sign-data-context-class-vmt-004B104C.md" || true
+          python tools/scan_pe_pointer_refs.py analysis-input/EmwatMethods.bpl1 0x004B104C \
+            "$out/sign-data-context-class-pointer-refs-004B104C.md" || true
+          python tools/trace_pe_target.py analysis-input/EmwatMethods.bpl1 0x004D0D24 \
+            "$out/sign-data-context-constructor-helper-004D0D24.md" 900 ret || true
+          python tools/trace_td32_callers.py analysis-input/EmwatMethods.bpl1 0x004D0D24 \
+            "$out/sign-data-context-constructor-callers-004D0D24.md" || true
           python tools/scan_bpl_package_imports.py analysis-input/EmwatMethods.bpl1 \
             0x0062ED20 0x0062ED14 0x0062ECE8 0x0062ECE0 0x0062EC8C 0x0062EC80 \
             0x0062ECB4 0x0062ECAC 0x0062EC9C 0x0062EC94 0x0062EC90 0x0062EC3C \
