@@ -80,6 +80,11 @@ jobs:
                   f"deep-followup/scanner-result/callers-{safe}.md"
               ], check=True)
           PY
+          for va in 0x004EC8B4 0x004ED168 0x004ED298 0x004ED61C; do
+            safe=${va#0x}
+            python tools/trace_td32_procedure_skipdata.py analysis-input/EmwatMethods.bpl1 "$va" \
+              "deep-followup/scanner-result/procedure-$safe-skipdata.md"
+          done
       - name: Inspect global scan-state table and paging references
         run: |
           python tools/scan_pe_pointer_refs.py analysis-input/EmwatMethods.bpl1 0x0062A7F0 \
