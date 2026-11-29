@@ -48,6 +48,6 @@ installer acceptance.
 
 ## Remove launchers
 
-    ~/.local/share/emwat-linux/packaging/uninstall-ubuntu-preview.sh
+    bash ~/.local/share/emwat-linux/packaging/uninstall-ubuntu-preview.sh
 
 The source checkout and virtual environment remain on disk for review.
