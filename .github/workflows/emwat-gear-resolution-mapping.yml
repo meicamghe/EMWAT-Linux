@@ -31,9 +31,9 @@ jobs:
         run: |
           mkdir -p gear-resolution
           python tools/list_td32_symbols.py analysis-input/EmwatMethods.bpl1 \
-            TGearImgProc TImageFormat TImageResolution GetResolution Resolution \
+            TGearImgProc TImageFormat TImageResolution GetResolution Resolution IG_scan_pages IG_scan_source_select IG_IP_crop IG_scan_source IG_scan_select_source IG_scan_source_open IG_scan_source_close IG_scan_source_get IG_scan_source_enum IG_scan_source_list \
             > gear-resolution/symbol-index.md
-          for target in 0x004AFF08 0x004EEF30 0x004ECD60 0x004EF9CC 0x004EFA96 0x004EFF83 0x0061DEF4 0x0061DC80 0x004AFF30 0x004AFF28; do
+          for target in 0x004AFF00 0x004AFF08 0x004AFF20 0x004AFF28 0x004AFF30 0x004AFF38 0x004EEF30 0x004EEEC4 0x004ECD60 0x004EF9CC 0x004EFA96 0x004EFF6C 0x004EFF83 0x0061DEF4 0x0061DC80; do
             safe=${target#0x}
             python tools/trace_td32_procedure_skipdata.py analysis-input/EmwatMethods.bpl1 "$target" \
               "gear-resolution/procedure-$safe.md" || true
@@ -46,3 +46,31 @@ jobs:
           name: emwat-gear-resolution-field-mapping
           path: gear-resolution/
           if-no-files-found: error
+
+      - name: Cross-check GEAR scanner import symbol ownership
+        shell: bash
+        run: |
+          python - <<'PY'
+          from pathlib import Path
+          import re, subprocess, sys
+          p=Path("gear-resolution/symbol-index.md")
+          text=p.read_text()
+          rows=[]
+          for line in text.splitlines():
+              m=re.match(r"\| `(0x[0-9A-Fa-f]+)` \|.*\| `([^|]+)` \|$", line)
+              if not m: continue
+              va,name=m.groups()
+              folded=name.casefold()
+              if any(k in folded for k in ("ig_scan","ig_ip_crop","ig_image_resolution")):
+                  rows.append((va,name))
+          Path("gear-resolution/gear-import-candidates.txt").write_text(
+              "\n".join(f"{va} {name}" for va,name in rows)+"\n")
+          for va,name in rows:
+              safe=va[2:]
+              subprocess.run([sys.executable,"tools/trace_td32_procedure_skipdata.py",
+                  "analysis-input/EmwatMethods.bpl1",va,
+                  f"gear-resolution/import-{safe}.md"],check=True)
+              subprocess.run([sys.executable,"tools/trace_td32_callers.py",
+                  "analysis-input/EmwatMethods.bpl1",va,
+                  f"gear-resolution/import-callers-{safe}.md"],check=True)
+          PY
