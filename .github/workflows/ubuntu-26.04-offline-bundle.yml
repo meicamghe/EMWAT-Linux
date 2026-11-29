@@ -46,7 +46,7 @@ jobs:
           It reuses the system UNO and GTK bindings through system-site-packages.
           EOF
           (cd dist && sha256sum app-source.tar.gz wheelhouse/*.whl install-offline.sh README-OFFLINE.txt > SHA256SUMS)
-          tar -czf emwat-linux-ubuntu-26.04-amd64-offline.tar.gz -C dist .
+          tar -czf dist/emwat-linux-ubuntu-26.04-amd64-offline.tar.gz -C dist .
       - name: Verify offline payload structure
         run: |
           tar -tzf dist/emwat-linux-ubuntu-26.04-amd64-offline.tar.gz
