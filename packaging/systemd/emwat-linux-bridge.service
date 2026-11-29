@@ -2,8 +2,7 @@
 Description=EMWAT native Linux bridge for Almas
 Wants=graphical-session.target
 After=graphical-session.target
-StartLimitIntervalSec=60
-StartLimitBurst=5
+StartLimitIntervalSec=0
 
 [Service]
 Type=simple
@@ -13,7 +12,7 @@ UMask=0077
 ExecStartPre=%h/.local/share/emwat-linux/venv/bin/emwat-linux-bridge-serve --check-runtime
 ExecStart=%h/.local/share/emwat-linux/venv/bin/emwat-linux-bridge-serve
 Restart=on-failure
-RestartSec=3
+RestartSec=15
 TimeoutStopSec=10
 KillSignal=SIGTERM
 NoNewPrivileges=true
