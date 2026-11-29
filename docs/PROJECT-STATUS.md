@@ -3895,3 +3895,7 @@ The two embedded UTF-16LE constants were recovered from the Word close-bridge ar
 
 Static Word `OpenAsFree` predicate is complete (`edit` / `free` / empty ViewMode). Withdraw the earlier claim that absent `forceSinglePageFiles` defaults to string `no`: the TD32 getter label at `0x004EA760` conflicts with its actual `constraints` key, and the setter at `0x004EA7A8` writes the separate `forceSinglePageFiles` attribute; helper `0x00401250` still needs decoding. `TGearImgProc` VMT `0x004EE074`, its first three virtual slots, key field names, and raw `IG_scan_pages` / `IG_scan_source_select` call arguments are now documented. Legacy ImageGear mode values and ADF/duplex behavior remain unresolved. No runtime code changed.
 
+## 2026-11-29 — Field-table parser correction
+
+The exact TGearImgProc field-name/offset mapping previously appended is withdrawn. Only VMT self/size/class name, first virtual slots, and direct field offsets observed in method bodies are retained. The raw RTTI field table has not yet been parsed; implement a format-aware parser and validate against method code before assigning names. Scanner XML helper `0x00401250` remains an unresolved package thunk, so `forceSinglePageFiles` absent/empty default remains unknown. No runtime change.
+

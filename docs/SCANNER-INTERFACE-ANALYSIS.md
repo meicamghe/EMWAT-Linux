@@ -820,3 +820,7 @@ The TD32-labelled `SetCurrentPage` at `0x004EFF6C` does not reference its intege
 
 No physical scanner acceptance is claimed.
 
+## 2026-11-29 — VMT/field table correction
+
+The class VMT and leading virtual slots are verified, but the earlier field-name/offset pairs are withdrawn. The current inspection script emitted raw field-table bytes without decoding entries. Direct evidence only: `HasError` reads object offset +0x24 and calls interface slot +0x0C; `SelectScanner` reads +0x28 and calls interface slots +0x0C/+0x04; `IG_scan_pages` return is stored at +0x4C. The long body at `0x004EFF94` behaves as an integer page-index setter (bounds +0x30, writes +0x34), while the short body labelled SetCurrentPage ignores its integer argument and calls `IG_scan_source_select`. Do not assign field names until a parser and code cross-check are complete.
+

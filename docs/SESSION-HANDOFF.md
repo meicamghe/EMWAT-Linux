@@ -777,3 +777,9 @@ The Word close-bridge artifact (workflow run `46232068102`, artifact `1529780460
 
 See `docs/PARALLEL-REVERSE-ENGINEERING-FOLLOWUP-2026-11-29.md` and the scanner callgraph inventory. No runtime code changed.
 
+## 2026-11-29 — Final field-table correction
+
+The TGearImgProc VMT self-pointer, instance size, class name, and first three virtual slots are verified. The previous exact field-name/offset pairs are withdrawn because the field-table bytes were emitted raw, not parsed, and they conflict with code-body evidence. Keep only direct offsets: HasError reads +0x24 via interface slot +0x0C; SelectScanner reads +0x28 via interface slots +0x0C/+0x04, calls IG_scan_pages, and stores its return at +0x4C. The long TD32-labelled SetEditorForm body at +0x004EFF94 treats EDX as page index, bounds it using +0x30, and writes +0x34. The short TD32-labelled SetCurrentPage at +0x004EFF6C ignores EDX and calls IG_scan_source_select with virtual slot +0 result. Names/types of these fields and exact GEAR argument meanings remain open.
+
+Scanner XML helper cross-check: +0x00401448 resolves to rtl230 TInterfacedObject.AfterConstruction; +0x00401250 is a package jump whose runtime target is outside the file-backed PE, so the literal `no` at +0x004EA86C has no proven default meaning. Do not reassert the absent-attribute default.
+

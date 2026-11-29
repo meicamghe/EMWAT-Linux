@@ -302,3 +302,23 @@ Public Accusoft documentation for newer ImageGear versions explains that newer T
 
 The targeted Word close bridge, scanner XML string decode, scanner XML interface contract, GEAR resolution mapping, GEAR resolution consumer, and printer queue correlation workflows have all completed successfully for their respective analysis commits. The newest scanner XML helper/VMT expansion is still running at the time of this update. No runtime implementation changed.
 
+## Final VMT/field-table validation correction — 2026-11-29
+
+The first TGearImgProc VMT inspection confirmed the class self-pointer, instance size, class name, and first three virtual slots. However, the earlier attempt to pair every field-table name with an exact offset was not validated by a parser and conflicts with direct method-body cross-checks. Withdraw those exact field-name/offset pairs.
+
+What is safe to retain from the binary:
+- VMT candidate `0x004EE074`: self-pointer matches; instance size `0x60`; class name `TGearImgProc`.
+- Leading virtual slots: `+0` points to TD32-labelled `HasError` (`0x004EF1C4`); `+4` to `CheckOutputParameter` (`0x004EEB60`); `+8` to `SelectScanner` (`0x004EF9CC`).
+- `HasError` reads object field offset `+0x24` and invokes interface-like slot `+0x0C`; do not assign a field name until the RTTI field table is parsed correctly.
+- `SelectScanner` reads object field `+0x28`, invokes interface-like slots `+0x0C` and `+0x04`, calls `IG_scan_pages` at `0x004EFA96`, and stores the export return at object offset `+0x4C`. Exact field names/types remain unresolved.
+- The long TD32-labelled `SetEditorForm` body at `0x004EFF94` treats its EDX argument as an integer: it compares it with object offsets `+0x34` and `+0x30`, then stores it at `+0x34`. Behaviorally, `+0x30` is the upper page bound/count and `+0x34` the current page index in this method; the TD32 symbol name does not match that behavior.
+- The short TD32-labelled `SetCurrentPage` body at `0x004EFF6C` does not read its integer argument. It calls `IG_scan_source_select` with the result of virtual slot `+0`. Treat its TD32 method name as suspect until the VMT and caller semantics are fully reconciled.
+
+The raw field-table bytes contain candidate names (including `FImageHandle`, `FEditorForm`, `FResultImage`, `FOpened`, `FPageCount`, `FCurrentPage`, `FErrorCode`), but `inspect_delphi_vmt_address.py` only emitted the raw table and did not parse its entry layout. The previous report's exact offset/name mapping is withdrawn. A correct Delphi field-table parser plus code cross-check is required before naming these fields.
+
+### Scanner XML helper/VMT trace
+
+The scanner XML helper expansion confirms `0x00401448` is a thunk to `rtl230.bpl!@System@TInterfacedObject@AfterConstruction$qqrv`. `0x00401250` is a package jump thunk through global `0x0062ED30`, whose static pointer target is outside the file-backed PE; its RTL operation remains unidentified. Therefore the `no` literal at `0x004EA86C` still cannot be assigned default semantics.
+
+The `TXMLOutputType` and `TXMLConfigType` VMT candidates have no decoded published-field table. The `resolve_delphi_vmt_slots.py` output beyond the actual VMT boundary is heuristic and must not be interpreted as real virtual slots. The TD32 name for `0x004EA760` conflicts with its actual `constraints` key; the getter/setter/default crosswalk remains open as stated above.
+

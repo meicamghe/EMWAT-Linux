@@ -742,3 +742,7 @@ The production scanner's `TGearImgProc` VMT is at `0x004EE074` (self-pointer con
 
 The method named `SetCurrentPage` does not read its integer argument and calls `IG_scan_source_select` with VMT slot +0 result. `TfrmGScanPreview.ShowCropRectangle` is a second direct source-select caller. Keep this separate from the UI preview's two `IG_scan_pages` calls.
 
+## 2026-11-29 — TGearImgProc field offset correction
+
+Withdraw the prior exact field-name/offset mapping. The class VMT and first three virtual slots are confirmed; field-table output is still raw and not parsed. Direct method-body offsets only: HasError reads +0x24; SelectScanner reads +0x28 and stores IG_scan_pages result at +0x4C; the long method at +0x004EFF94 bounds an integer by +0x30 and stores it at +0x34. The short method labelled SetCurrentPage ignores its integer argument and calls IG_scan_source_select with virtual slot +0 result. Keep these as raw facts until the field table is decoded.
+
