@@ -3866,3 +3866,8 @@ The deep ImageEn artifact resolves `0x004B012C → IAT 0x00630D84 → TImageEnMI
 ## 2026-11-29 — Corrected Word event and scanner XML interpretation
 
 The parallel follow-up note has been corrected against the detailed contracts. Actual Word COM field assignment: `+0x80` BeforeClose → `0x004CD154`; `+0x88` conditional BeforePrint/LoadOptions; `+0x90` BeforeSave → `0x004CD54C`; `+0x98` NewDocument → `0x004CD9C0`. TD32 labels are stale. The ReadyToClose Cancel gate is BeforeClose, not BeforeSave; `0x004CCBBC` is a print-field helper. Scanner XML root and property names were already established (scan-document/constraints/colorDepth/minResolution/maxResolution/maxFileSize/error); unresolved items are defaults, empty values, serialization order, and mapping of `none/jpg/yes/no` to individual properties. See `docs/PARALLEL-REVERSE-ENGINEERING-FOLLOWUP-2026-11-29.md`.
+
+## 2026-11-29 — Parallel closure update 2
+
+The latest static reverse-engineering crosswalk has been expanded. See `docs/PARALLEL-REVERSE-ENGINEERING-FOLLOWUP-2026-11-29.md` for the full evidence and open questions. Key corrections: scanner XML request/output/response are separate models; `forceSinglePageFiles` is an output property; Word's `+0x5F` flag is derived in `OnTmrAutoSave` from document-config status/view-mode; GAM printer INI uses `sentinel=1` and `sentinelfile=JobFinishes.GAM`; production GEAR scanner calls are distinct from ImageEn/WIA editor acquisition. Four PR workflows on commit `b6310071` passed. No runtime implementation or physical-device acceptance is implied.
+
