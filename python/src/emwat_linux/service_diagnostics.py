@@ -27,7 +27,7 @@ def probe_endpoint(url: str, *, expected: bytes, timeout: float) -> tuple[bool, 
 
 
 def run_diagnostics(host: str = "127.0.0.1", port: int = 1984, timeout: float = 2.0) -> dict[str, object]:
-    if host not in {"127.0.0.1", "localhost"}:
+    if host != "127.0.0.1":
         raise ValueError("diagnostics are restricted to loopback")
     if not 1 <= port <= 65535:
         raise ValueError("port must be between 1 and 65535")
