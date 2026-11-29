@@ -830,3 +830,7 @@ The class VMT and leading virtual slots are verified, but the earlier field-name
 
 TGearImgProc VMT 0x004EE074 has verified self-pointer/size/class and leading slots +0 HasError, +4 CheckOutputParameter, +8 SelectScanner. Exact field-name/offset pairs remain withdrawn until raw RTTI is parsed. Direct code only: HasError reads +0x24 and calls interface slot +0x0C; SelectScanner reads +0x28, calls slots +0x0C/+0x04, calls IG_scan_pages and stores result at +0x4C. Long TD32-labelled SetEditorForm bounds integer using +0x30 and writes +0x34; short SetCurrentPage ignores its integer argument and calls IG_scan_source_select. No ADF/Duplex semantics assigned.
 
+## 2026-11-29 — SANE depth mapping gap
+
+The current SANE reader accepts only 8-bit Gray or 8-bit/channel RGB (24-bit total); 1-bit and 4-bit frames are rejected. No indexed 8-bit palette output is represented. The Windows scanner contract's colorDepth 1/4/8/24 therefore maps only partially: Gray8 and RGB24 are covered, while bitonal, 4-bit grayscale, and 256-color palette output remain unsupported. No automatic mode negotiation is implemented. Preserve original depth or reject; do not silently convert and claim parity.
+

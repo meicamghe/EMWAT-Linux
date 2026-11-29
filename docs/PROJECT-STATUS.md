@@ -3909,3 +3909,7 @@ Scanner XML helper names and the ForceSinglePageFiles getter/setter pair are res
 
 Runtime change: native TIFF now emits one strip per page to match Windows `rowsperstrip`; a 64×256 fixture asserts full-height strips, LZW and multipage output. Native core, Sanitizer, GTK, Python bridge and Debian lifecycle passed on code commit `2f713ee`. GAM sentinel producer and physical hardware/Almas acceptance remain open.
 
+## 2026-11-29 — Scanner color-depth parity gap
+
+The EMWAT scanner contract supports colorDepth 1/4/8/24. Current SANE implementation accepts only 8-bit Gray or 8-bit/channel RGB (24-bit total), rejects 1/4-bit frames, and has no indexed 8-bit palette PixelFormat. Only grayscale-8 and RGB-24 are currently representable. A colorDepth-to-SANE-mode mapping and original-depth-preserving TIFF output remain implementation work; no silent depth conversion is allowed.
+

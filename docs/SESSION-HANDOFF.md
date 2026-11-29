@@ -799,3 +799,7 @@ A prior correction withdrew the default because the latest trace stopped at the 
 
 See the parallel follow-up report for details. Physical scanner/printer and live Almas acceptance remain open.
 
+## 2026-11-29 — SANE color-depth limitation
+
+Current SANE reader accepts only 8-bit per channel: Gray8 or RGB8 (24 bits/pixel), including planar RGB. It rejects 1-bit/4-bit frames and has no indexed 8-bit palette format. This covers EMWAT colorDepth 8 grayscale and 24-bit RGB only; the 8-bit 256-color alternative and 1/4-bit modes are not implemented. No mode negotiation from EMWAT colorDepth is wired yet. Do not silently normalize bitonal/4-bit input to Gray8; preserve original depth or reject explicitly.
+

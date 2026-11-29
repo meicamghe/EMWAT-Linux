@@ -361,3 +361,9 @@ Winspool imports are inspection-only: EnumPrintersA/W, OpenPrinterA/W, GetPrinte
 
 Linux TIFF now sets `TIFFTAG_ROWSPERSTRIP=page.height` to match Windows `rowsperstrip=Each page as a single strip`. Regression uses a 64×256 page and asserts full-height strip per directory, LZW, and two pages. Native core, Sanitizer, GTK smoke, Python bridge, Debian lifecycle passed on code commit `2f713ee`.
 
+## SANE color-depth parity gap — 2026-11-29
+
+The current `native/src/sane_scanner.cpp` accepts only `params.depth == 8` and interleaved `SANE_FRAME_GRAY` or `SANE_FRAME_RGB`, plus planar 8-bit RGB. This maps to `PixelFormat::Gray8` (8 bits/pixel) or `PixelFormat::RGB8` (24 bits/pixel). It rejects 1-bit and 4-bit SANE frames. It also has no indexed/palettized 8-bit output representation; the EMWAT 8-bit label permits grayscale or 256 colors, while current Linux only models Gray8.
+
+Therefore only the 8-bit grayscale and 24-bit RGB cases are currently representable. There is no automatic mapping from EMWAT `colorDepth` to SANE `mode` yet. Do not silently expand 1/4-bit input to Gray8 and claim source-depth parity. Correct implementation requires retaining source depth metadata and extending TIFF output/pixel formats or explicitly rejecting unsupported requested depths.
+
