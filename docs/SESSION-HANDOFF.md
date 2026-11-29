@@ -720,3 +720,16 @@ Correction to the immediately preceding ImageEn note: `0x004B012C` is the actual
 ## 2026-11-29 — Cross-document correction: Word event slots and scanner XML names
 
 A reconciliation against the older detailed contracts corrected two overstatements in the parallel follow-up note. First, Word event-field layout—not stale TD32 names—maps `0x004CD154` to `FOnDocumentBeforeClose`, `0x004CD54C` to `FOnDocumentBeforeSave`, and `0x004CD9C0` to `FOnNewDocument`; `+0x88` is conditional BeforePrint/LoadOptions. The ReadyToClose=0 Cancel write belongs to BeforeClose at 0x004CD154. `0x004CCBBC` is a print-field filter helper, not the registered close callback. Second, scanner XML names were already recovered: root `scan-document`, child `constraints`, properties `colorDepth`, `minResolution`, `maxResolution`, `maxFileSize`, and error property `error`. The remaining XML gap is defaults/empty values/serialization order and ownership of `none/jpg/yes/no` literals. Corrected note: `docs/PARALLEL-REVERSE-ENGINEERING-FOLLOWUP-2026-11-29.md`.
+
+## 2026-11-29 — Parallel closure update 2
+
+New static findings are recorded in `docs/PARALLEL-REVERSE-ENGINEERING-FOLLOWUP-2026-11-29.md`:
+
+- Scanner XML now separates request/config properties (`type`, `driverDialog`, `imageEditor`, `multiJpegSupport`, `previousImageName`), output (`forceSinglePageFiles`, `constraints`), and response (`response-scan` v1.0 with `status`, `errorCode`, `scanedimage/imageName/encoding`). TD32 getter labels for `constraints` and `forceSinglePageFiles` appear swapped; key-string evidence is stronger than those labels.
+- `TWordViwer+0x5F`, the flag used by BeforeClose/BeforeSave, is written by `OnTmrAutoSave` from the document-config status and view-mode getters. The two embedded comparison constants and full truth table remain unresolved.
+- Correct GAM printer INI mapping: `general/hidestsdialog=1`, `general/sentinel=1`, `general/sentinelfile=JobFinishes.GAM`. EMWAT configures the filename; the actual sentinel file producer is not proven in this BPL.
+- Production scanner GEAR path is separate from ImageEn/WIA editor acquisition: `TGearImgProc.SelectScanner → IG_scan_pages`; `SetCurrentPage → IG_scan_source_select`. ADF/duplex arguments remain unresolved.
+- Four PR workflows for `b6310071` passed (native image core, GTK smoke, Python bridge, Debian package lifecycle). This is not physical hardware or Almas acceptance.
+
+No runtime behavior was changed. Keep PR #6 Draft/open/unmerged. Do not add scanner/printer runtime behavior until the XML/GEAR/driver contracts are sufficiently grounded and covered by tests.
+
