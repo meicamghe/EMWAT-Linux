@@ -3799,3 +3799,8 @@ The Print Worker artifact identifies five indirect callsites in `TCreateTiff.Sep
 A discrepancy was found between several wrapper signatures and the current native import labels (notably `TGPImage.SaveAdd(IGPImage, IGPEncoderParameters)` at `0x00490A18` calling `0x00481C64`). This means the current IAT/import crosswalk must be revalidated; it is not safe to assert that the five SeparateImages VMT calls correspond to a particular Save/SaveAdd/finalize sequence yet. Candidate interface tables at `0x004846C0`, `0x00484B70`, and `0x00485B08` still require object-pointer provenance and constructor/interface-query tracing.
 
 Detailed evidence and next steps: `docs/PRINT-WORKER-GDIPLUS-VMT-2026-11-29.md`. No runtime implementation was changed. PR #6 remains Draft/open/unmerged; live Almas, physical printer/scanner, TIFF frame ordering, and Windows/Linux byte-parity acceptance remain outstanding.
+
+
+## 2026-11-29 — GDI+ import and TIFF slot ownership correction
+
+The PE export table, not TD32 labels, is authoritative for the GDI+ wrapper names. The range `0x0064AF00` belongs to the PE EAT, so previous interface-table interpretation is withdrawn. TGPImage VMT `0x00484780` points to interface table `0x00484704`; the interface entry gives vtable `0x00484678` and offset `0x14`, matching SeparateImages constructor pointer adjustment. The vtable's +0x48/+0x5C/+0x58 entries map to `TGPImage.Save` → `GdipSaveImageToFile`, `TGPImage.SaveAdd(image)` → `GdipSaveAddImage`, and `TGPImage.SaveAdd(parameters)` → `GdipSaveAdd`. +0x70/+0x74 direct thunk targets remain under final confirmation. The detailed corrected analysis is `docs/GDIPLUS-IMPORT-WRAPPER-RECONCILIATION-2026-11-29.md`. Runtime and live Almas gates remain unchanged.
