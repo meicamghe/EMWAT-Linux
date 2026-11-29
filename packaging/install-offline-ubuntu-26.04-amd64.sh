@@ -35,7 +35,7 @@ done
 say "Running local runtime diagnostics."
 "$BIN_DIR/emwat-linux-doctor" || die "Runtime diagnostics failed."
 say "Installing desktop launcher."
-"$APP_ROOT/packaging/install-desktop-entry.sh"
+bash "$APP_ROOT/packaging/install-desktop-entry.sh"
 cat <<EOF
 
 EMWAT Linux offline preview installed.
