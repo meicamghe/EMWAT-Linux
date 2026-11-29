@@ -1,0 +1,71 @@
+# Print Worker / GDI+ VMT follow-up — 2026-11-29
+
+## Scope and evidence
+
+Source artifact: `emwat-closure-next-print-worker.zip`, produced by Run #77 (workflow run `46189425303`). This is static PE/TD32 analysis of `analysis-input/EmwatMethods.bpl1`; it is not a runtime trace.
+
+## Confirmed SeparateImages indirect-call sites
+
+The scanner found five indirect calls in `TCreateTiff.SeparateImages` (procedure begins at `0x004A0148`):
+
+| VA | Operand | Immediate context |
+|---|---|---|
+| `0x004A0470` | `[ebx+0x48]` | after image/frame field setup; followed by a call through another object at `+0x1C` |
+| `0x004A04BA` | `[ecx+0x70]` | return value saved in EBX |
+| `0x004A04F9` | `[edi+0x74]` | passes ESI as an argument |
+| `0x004A0507` | `[edi+0x5C]` | occurs in the frame loop; ESI is incremented immediately after |
+| `0x004A0568` | `[ecx+0x58]` | occurs after a prior `+0x20` call and before subsequent property/configuration calls |
+
+These offsets are call-site displacements, not method names. They must not be equated with GDI+ Save/SaveAdd APIs without proving the dynamic object's interface pointer and table ownership.
+
+## GDI+ wrapper identities and native calls
+
+TD32 symbols identify the following wrapper bodies:
+
+- `0x004908AC`: `TGPImage.Save(UnicodeString, IGPImageCodecInfo, IGPEncoderParameters)`
+- `0x004908E4`: `TGPImage.Save(IStream, IGPImageFormat, IGPEncoderParameters)`
+- `0x00490950`: `TGPImage.Save(IStream, IGPImageCodecInfo, IGPEncoderParameters)`
+- `0x004909B4`: `TGPImage.Save(UnicodeString, IGPImageFormat, IGPEncoderParameters)`
+- `0x00490A18`: `TGPImage.SaveAdd(IGPImage, IGPEncoderParameters)`
+- `0x00490A84`: `TGPImage.SaveAdd(IGPEncoderParameters)`
+- `0x00490AE8`: `TGPImage.SelectActiveFrame(GUID, UINT)`
+
+The wrapper bodies show native calls at these addresses:
+
+| Wrapper | Native call target |
+|---|---|
+| `0x004908AC` | `0x00481D14` |
+| `0x004908E4` | `0x00481C64` |
+| `0x00490950` | `0x00481C6C` |
+| `0x004909B4` | `0x00481C6C` |
+| `0x00490A18` | `0x00481C64` |
+| `0x00490A84` | `0x00481C7C` |
+| `0x00490AE8` | `0x00481C74` |
+
+The earlier IAT crosswalk labels `0x00481C64`, `0x00481C6C`, `0x00481C74`, and `0x00481C7C` as GDI+ SaveImageToFile, SaveImageToStream, SaveAdd, and SaveAddImage respectively. There is an apparent semantic mismatch between some Delphi wrapper symbols/signatures and those native-call labels (notably `0x00490A18` calling `0x00481C64`). Do not silently normalize this discrepancy: revalidate the import thunks/IAT slots and calling conventions before treating the crosswalk as final.
+
+## Interface-table interpretation
+
+The artifact contains three candidate method tables:
+
+- `0x004846C0`: 17 contiguous entries at 4-byte intervals, followed by interface metadata.
+- `0x00484B70`: 29 contiguous entries, with many adjustor thunks of the form `add eax,-0x18; jmp <TGPImage method>`.
+- `0x00485B08`: 22 contiguous entries, also using `-0x18` adjustor thunks.
+
+The `0x00484B70` entries include thunks leading to Save/SaveAdd/SelectActiveFrame overloads, among other TGPImage methods. This supports a TGPImage-related interface-table interpretation, but it does not yet prove which of the three tables is installed in each live object at the five SeparateImages call sites. Table ownership and interface subobject offset must be established from constructor writes and object-pointer provenance.
+
+## Current conclusion
+
+- Confirmed: five SeparateImages indirect-call sites and their exact displacements.
+- Confirmed: Delphi wrapper symbols for the Save, SaveAdd, and SelectActiveFrame overloads.
+- Confirmed: each wrapper's native call target as listed above.
+- Not yet proven: callsite-to-table ownership, mapping of the five SeparateImages slots to specific wrapper methods, runtime ordering of initial Save / subsequent SaveAdd / finalization, TIFF frame order, and encoder parameter values.
+- No Linux runtime behavior should be changed from this static evidence alone.
+
+## Next reverse-engineering steps
+
+1. Trace constructor `0x0048FF60` and interface-query/assignment helpers to identify which interface table is stored in each SeparateImages local.
+2. Decode the full adjustor-thunk sequences around `0x004849A9` and `0x00485979`, not only the initial entries, and map each method-table index to its target symbol.
+3. Reconcile native-call target addresses `0x00481C64/6C/74/7C` with the actual IAT slots and imported DLL names; preserve any symbol/import mismatch as an explicit finding.
+4. Recover the encoder parameter structures passed to the wrappers and the control-flow path around the first/last frame.
+5. Only then assert Save → SaveAdd → finalization order; retain live Almas and Windows-vs-Linux output comparison as separate acceptance gates.
