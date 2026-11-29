@@ -834,3 +834,16 @@ TGearImgProc VMT 0x004EE074 has verified self-pointer/size/class and leading slo
 
 The current SANE reader accepts only 8-bit Gray or 8-bit/channel RGB (24-bit total); 1-bit and 4-bit frames are rejected. No indexed 8-bit palette output is represented. The Windows scanner contract's colorDepth 1/4/8/24 therefore maps only partially: Gray8 and RGB24 are covered, while bitonal, 4-bit grayscale, and 256-color palette output remain unsupported. No automatic mode negotiation is implemented. Preserve original depth or reject; do not silently convert and claim parity.
 
+## GEAR preview mode branch decoded — 2026-11-29
+
+The focused GEAR artifact (run 46246225477, artifact 15304395077) decodes the branch condition inside TfrmGScanPreview.SelectScanner:
+
+- The path/extension string at this+0x458 is compared with the UTF-16LE literal ".tif" at 0x0061E130.
+- If the extension is ".tif", the subsequent IG_scan_pages call at 0x0061E036 pushes mode constant 0x28; otherwise the call at 0x0061E059 pushes mode constant 2.
+- Both branches pass the output path, the value returned by helper 0x004049CC, and trailing flag 1 to IG_scan_pages. Interpreted in logical stack order, the observed arguments are (helper-return, path, mode, 1).
+- Before the format branch, the routine calls IG_save_JPEG_quality_set with 0x41 (65), and the operation/log strings decode to "Scan-Set JPEG Quality" and "Scan-Scan Pages".
+- After the call, it checks the global GEAR error state, invokes the current-page helper, and validates the image handle at this+0x428 with IG_image_is_valid.
+
+This proves that the 0x28-versus-2 branch is selected by the output filename extension, not by an ADF/duplex setting. The values are format-path selectors in this call context; their exact GEAR enum names remain unproven. The preview DFM exposes TIFF/JPEG radio buttons and defaults TIFF checked, which is consistent with—but does not alone prove—the extension mapping.
+
+The separate TfrmGScanPreview.Scan method loops through pages and uses IG_load_FD/IG_save_FD/IG_image_delete to build the selected output container. Its format-like argument is 0x40028 when this+0x434 equals 1, otherwise 0x80028. Keep these raw values tied to the observed TIFF/JPEG UI state until the legacy GEAR prototype confirms the exact enum labels.
