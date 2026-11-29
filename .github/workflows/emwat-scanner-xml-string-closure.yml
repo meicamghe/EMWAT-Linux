@@ -48,7 +48,9 @@ jobs:
           procdir=Path("scanner-xml-strings")
           addrs={0x004E9188,0x004E9DE4,0x004E9E00,0x004F2BF8,0x004F2C0C,
                  0x004F31F8,0x004F3210,0x004F3224,0x004F3238,
-                 0x004F2A28,0x004F2A78,0x004F2A8C,0x004F29E0,0x004F29F4}
+                 0x004F2A28,0x004F2A78,0x004F2A8C,0x004F29E0,0x004F29F4,
+                 0x004EB87C,0x004EB890,0x004EB8AC,0x004EB8EC,0x004EB9B0,
+                 0x004EBA38,0x004EBAF0,0x004EBB7C}
           for p in procdir.glob("procedure-*.md"):
               txt=p.read_text()
               for m in re.finditer(r"(?:mov|push)\s+(?:edx|ecx|eax)?,?\s*(0x[0-9a-fA-F]{6,8})",txt):
