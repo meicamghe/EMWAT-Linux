@@ -109,12 +109,12 @@ jobs:
             safe=${target#0x}
             python tools/scan_pe_pointer_refs_extended.py analysis-input/EmwatMethods.bpl1 "$target" "$out/refs-$safe.md" || true
           done
-          for spec in '0x00484700 0x180' '0x00485AE8 0x100' '0x00484B50 0x100' '0x004846A0 0x100' '0x00485B60 0xC0'; do
+          for spec in '0x00484700 0x180' '0x00484900 0x200' '0x00485AE8 0x100' '0x00484B50 0x100' '0x004846A0 0x100' '0x00485B60 0xC0'; do
             set -- $spec
             safe=${1#0x}
             python tools/dump_pe_window.py analysis-input/EmwatMethods.bpl1 "$1" "$2" "$out/window-$safe.md"
           done
-          python tools/inspect_delphi_vmt_address.py analysis-input/EmwatMethods.bpl1 0x00484728 "$out/inspect-vmt-00484728.md" || true
+          python tools/inspect_delphi_vmt_address.py analysis-input/EmwatMethods.bpl1 0x00484780 "$out/inspect-vmt-00484780.md" || true
       - uses: actions/upload-artifact@v4
         if: always()
         with:
@@ -148,7 +148,8 @@ jobs:
                         0x00484A71 0x00484A79 0x00484A81 0x00484A89 0x00484A91 0x00484A99 \
                         0x00485A09 0x00485A11 0x00485A19 0x00485A21 0x00485A29 0x00485A31 \
                         0x00485A39 0x00485A41 0x00485A49 0x00485A51 0x00485A59 0x00485A61 \
-                        0x00485A69 0x00485A71 0x00485A79 0x00485A81 0x00485A89; do
+                        0x00485A69 0x00485A71 0x00485A79 0x00485A81 0x00485A89 \
+                        0x00485979 0x00485981 0x00485989 0x00485991 0x00485999; do
             safe=${target#0x}
             python tools/trace_pe_target.py analysis-input/EmwatMethods.bpl1 "$target" "$out/thunk-$safe.md" 4 || true
           done
