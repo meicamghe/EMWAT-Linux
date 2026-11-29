@@ -1020,3 +1020,15 @@ The earlier note that the none/jpg/yes/no comparisons in VerifyConstraints were 
 - Output.forceSinglePageFiles remains a separate AnsiString attribute whose absent default is no; do not confuse it with Config.type or the Constraints child.
 
 This closes ownership of the four lexical values none/jpg/yes/no. Exact absent/empty defaults for every Config property, accepted values beyond those observed, and downstream forceSinglePageFiles splitting behavior remain open.
+
+## Top-level scanner method bridge — outer parameter recovered (2026-11-29)
+
+The connector-handler trace (run 46246499897, artifact 15304675732) confirms the outer-to-inner request path:
+
+- TEmwatMethod.Invoke reads the XML class value, resolves the Delphi class by prefixing T, and calls its PerformMethod. This is why the Linux dispatcher must use an explicit allowlist rather than unrestricted reflection.
+- TFaxDocument.PerformMethod at 0x005EEB48 extracts the outer dictionary key document. Its value is the inner scan-document XML string.
+- It constructs TScanCommand (0x004F21DC), calls GetNextPage (0x004F2558), obtains the response XML from TScanCommand+0x34 through interface slot +0x54, and returns that XML string to the outer bridge.
+- The error/log text in this handler says "[Invoke ScanDocument].", but this is not sufficient to prove the outer XML class value. The exact class string used to resolve TFaxDocument remains to be extracted from a real request or the class-registration/constructor path. Do not register a guessed class name.
+- TScanDocument.PerformMethod at 0x005EE82C is a separate handler: it consumes wordConfig, wordBody, letterImages, and signData and calls TWordViwer.LoadDocument. Do not confuse this Word-document path with TFaxDocument's scanner path.
+
+The Python serialize_scan_response helper now produces the inner response-scan XML shape, but it is not yet connected to a dispatcher handler. Remaining integration gates are the exact outer class value, exact outer request envelope fixture, imageName producer, and errorCode mapping. The inner document parameter name "document" and inner root "scan-document" are proven.
