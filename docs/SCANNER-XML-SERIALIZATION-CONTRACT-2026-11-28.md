@@ -279,3 +279,22 @@ The prior note that called the strings "success" and "base64" response property 
 - The fallback text "Operation failure. Unknown Error!" remains an error message, not a field name. "SCAN: NextPage Requested." and "SCAN: NewDocument." are diagnostic log strings.
 
 The response state byte +0x28 still has four observed branches. The exact status/errorCode values for every branch and the complete error mapping remain to be correlated.
+
+## Final response XML wire schema — string bytes decoded (2026-11-29)
+
+Workflow run 46245828238, artifact 15304275131, decodes the response-root and accessor literals directly from the BPL:
+
+| VA | UTF-16LE value | Wire role |
+|---|---|---|
+| 0x004EB890 | response-scan | response document root |
+| 0x004EB9B0 / 0x004EBA38 | status | response status attribute |
+| 0x004EBAF0 / 0x004EBB7C | errorCode | response errorCode attribute |
+| 0x004EB8EC / 0x004EBC24 | scaned-image | child element (literal spelling has one n in scaned) |
+| 0x004EBCF8 / 0x004EBD84 | imageName | child image-name attribute |
+| 0x004EBE40 | encoding | child encoding attribute |
+
+The successful GetNextPage path supplies the values status=success and encoding=base64; the Base64 payload is the scaned-image element text. The errorCode is a string field. The literal error at 0x004F2BF8 belongs to LoadRequestXML's separate request-side error parsing path, not the response's errorCode attribute.
+
+Several TD32 accessor labels are shifted relative to their bodies: e.g. the body at 0x004EBD0C reads imageName despite its Get_Encoding label; 0x004EB9C0 reads status despite Get_ErrorCode; 0x004EBB04 reads errorCode despite Get_Scanedimage. Use the UTF-16LE literal and the caller/interface role, not the stale symbol label, to name the wire field. The encoding setter body at 0x004EBD98 writes encoding; no separate encoding getter was proven in this traced range.
+
+This closes the static response XML root and wire names. It does not establish every status/errorCode value for all branches, exact XML whitespace/attribute ordering, or byte-for-byte serialization. Existing native ScanResponseMetadata and test_scan_result.cpp already represent and assert status=success, errorCode as a string, imageName and encoding=base64; they do not yet serialize the full XML document.
