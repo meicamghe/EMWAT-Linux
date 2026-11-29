@@ -160,3 +160,14 @@ The later XMLRTL helper/callsite cross-check supersedes the earlier “default u
 
 The body at `0x004EA760` registers the `constraints` child node and calls AfterConstruction; it is not the ForceSinglePageFiles getter. The `none/jpg/yes/no` comparisons in `VerifyConstraints` traverse nested XML interfaces, so their exact owning properties remain unresolved. See `docs/XMLRTL-HELPER-AND-SCHEMA-ACCESS-CROSSWALK-2026-11-28.md` and the final correction in `docs/PARALLEL-REVERSE-ENGINEERING-FOLLOWUP-2026-11-29.md`.
 
+## 2026-11-29 — ForceSinglePageFiles getter/setter label conflict
+
+A fresh trace supersedes the previous default claim:
+
+- TD32 labels `0x004EA760` as `Get_ForceSinglePageFiles`, but the body passes literal `constraints` at `0x004EA790` to helper `0x0044B508`, then calls `0x00401448`. The symbol label is inconsistent with the requested key.
+- TD32 labels `0x004EA7A8` as `Set_ForceSinglePageFiles`; this body uses `forceSinglePageFiles` at `0x004EA87C`, tests HasAttribute, gets AttributeNodes, finds the named node, and writes NodeValue.
+- The literal `no` at `0x004EA86C` is passed through helper `0x00401250` before the setter's attribute test. Its semantics are not yet known.
+- Therefore the previous assertion that a missing `forceSinglePageFiles` attribute defaults to AnsiString `no` is withdrawn. The key and setter path are established; the getter ownership and absent/empty default are unresolved.
+
+Do not Boolean-coerce the value or implement a serializer default until helper `0x00401250`, getter ownership, and real XML samples are resolved.
+

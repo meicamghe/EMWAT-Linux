@@ -807,3 +807,16 @@ Workflow run `43157168446` با موفقیت اجرا شد؛ artifact `139165262
 - Added hardware-independent boundary tests for exact-fit rejection, negative/zero sizes, the 256-byte maximum and oversize descriptors.
 - This limits allocation exposure from malformed or hostile SANE backends; it does not expand scanner functionality or establish ADF/duplex support.
 - CI for code head 1474babe6b1caed58d014bc0a85c76bf67268633 is running; record the final workflow results only after completion.
+
+# GEAR32PD callsite and VMT correction — 2026-11-29
+
+The production scanner path now has a verified `TGearImgProc` VMT/field crosswalk. VMT `0x004EE074`, instance size `0x60`; first virtual slots are `+0 HasError`, `+4 CheckOutputParameter`, `+8 SelectScanner`. Field RTTI names include `FResultImage +0x24`, `FOpened +0x28`, `FPageCount +0x2C`, `FCurrentPage +0x30`, `FImageFileName +0x34`, `FErrorCode +0x4C`.
+
+`TGearImgProc.SelectScanner` calls `IG_scan_pages` at `0x004EFA96` and stores the return in `FErrorCode`. `FOpened` is accessed through interface-like virtual slots `+0x0C` and `+0x04`; its precise type remains unknown. `GetEditorModalResult` maps byte values 0,1,2,3 to 0,`0x80028`,`0x15`,2. The call frame also includes a caller Boolean and other values. These raw arguments are not assigned scanner mode meanings.
+
+The TD32-labelled `SetCurrentPage` at `0x004EFF6C` does not reference its integer argument and calls `IG_scan_source_select` at `0x004EFF83` with the return from VMT slot +0 (HasError). `TfrmGScanPreview.ShowCropRectangle` at `0x0061E3DF` is a second caller, passing helper `0x004049CC` output. Thus this export is not proven to be a page-index setter.
+
+`TfrmGScanPreview.SelectScanner` is a distinct acquisition path: it sets JPEG quality `0x41`, calls `IG_scan_pages` in two branches with raw constants `(1,0x28)` and `(1,2)`, output path and helper-produced argument, then validates an image handle. Do not map these constants to duplex/ADF until the deployed legacy GEAR32PD prototype is identified.
+
+No physical scanner acceptance is claimed.
+

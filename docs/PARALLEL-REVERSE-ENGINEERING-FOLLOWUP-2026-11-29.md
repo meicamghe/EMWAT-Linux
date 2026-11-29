@@ -259,3 +259,46 @@ Control-flow check: if Status equals `edit`, the flag is set true; otherwise Vie
 
 This completes the static predicate and both literal values. It still does not tell us which status/view-mode values Almas supplies for each real document type; that requires a captured config/runtime sample. The BeforeClose and BeforeSave callbacks consume this flag as documented above.
 
+## GEAR VMT and scanner XML correction — 2026-11-29
+
+### Word close flag — now fully statically resolved
+
+Workflow run `46232068102` / artifact `15297804603` decodes `0x004BAB28 = "edit"` and `0x004BAB40 = "free"` (UTF-16LE). `OnTmrAutoSave` writes `TWordViwer+0x5F` at `0x004B9682` using the exact predicate:
+
+`OpenAsFree = (Status == "edit") OR (ViewMode == "free") OR (ViewMode == "")`.
+
+The flag is false only when all three alternatives are false. Live Almas values for each document type remain a runtime-capture question.
+
+### Scanner XML — withdraw the prior ForceSinglePageFiles default claim
+
+A fresh procedure trace of the two adjacent accessors requires a correction to earlier reports:
+
+- `0x004EA760` is labelled by TD32 as `TXMLOutputType.Get_ForceSinglePageFiles`, but its body passes the literal at `0x004EA790` (`constraints`) to helper `0x0044B508`, then calls `0x00401448`. Therefore its TD32 property label does not match the key it actually requests; treat the symbol label as stale until the helper/VMT mapping is complete.
+- `0x004EA7A8` is labelled `Set_ForceSinglePageFiles`; its body uses the literal at `0x004EA87C` (`forceSinglePageFiles`), checks `HasAttribute` through `0x0044B498`, obtains `AttributeNodes` through `0x0044B488`, finds the named attribute and writes its NodeValue. This is setter-shaped and does not establish an absent-attribute getter default.
+- The literal `no` at `0x004EA86C` is passed through helper `0x00401250` before the setter's attribute check. Until that helper is decoded, this does not prove that a missing attribute resolves to `no` or Boolean false.
+- Accordingly, the earlier claim that absent `forceSinglePageFiles` defaults to AnsiString `no` is withdrawn. The correct status is: key and setter path confirmed; getter ownership and absent/empty default unresolved.
+
+The `constraints` child name is present at `0x004EA790` and also at the separate constraints-child accessor `0x004EA9E0`. Do not infer that `forceSinglePageFiles` and `constraints` share a getter or output representation.
+
+### Production GEAR scanner — VMT and field layout recovered
+
+Workflow run `46233087522` / artifact `15298827964` inspected `TGearImgProc` VMT `0x004EE074`:
+
+- Self-pointer matches; instance size `0x60`; class name `TGearImgProc`.
+- First virtual slots: `+0x00 → HasError (0x004EF1C4)`, `+0x04 → CheckOutputParameter (0x004EEB60)`, `+0x08 → SelectScanner (0x004EF9CC)`.
+- The class field table names `+0x24 FResultImage`, `+0x28 FOpened`, `+0x2C FPageCount`, `+0x30 FCurrentPage`, `+0x34 FImageFileName`, and `+0x4C FErrorCode`. `FOpened` is used as an interface-like pointer in SelectScanner, but its exact RTTI/interface type is still unresolved.
+- `SelectScanner` calls `IG_scan_pages` at `0x004EFA96`; its return is stored in `FErrorCode` (+0x4C). Before the call it queries `FOpened` through interface slots `+0x0C` and `+0x04`, obtains the editor modal-result mapping from `GetEditorModalResult` (`0x004EF048)), and pushes the caller Boolean and other values. These are recorded as raw call arguments; no argument is labelled ADF, duplex, color or source mode without the matching legacy prototype.
+- `GetEditorModalResult` maps its byte input as follows: 0→0, 1→0x80028, 2→0x15, 3→2; this is the actual value passed in the IG_scan_pages call frame.
+- The TD32-labelled `SetCurrentPage` at `0x004EFF6C` does not read its explicit integer argument. It calls `IG_scan_source_select` at `0x004EFF83` with the result of VMT slot `+0x00` (HasError). A second direct `IG_scan_source_select` caller is `TfrmGScanPreview.ShowCropRectangle` at `0x0061E3DF`, passing the result of helper `0x004049CC`. Thus the source-select export has two distinct callers; do not describe it as a proven page-index setter.
+- The separate `TfrmGScanPreview.SelectScanner` path calls `IG_scan_pages` twice, with stack constants `(1, 0x28)` or `(1, 2)` plus output path and helper-produced value. It sets JPEG quality to `0x41` and validates the returned image handle. These integer values remain opaque pending the exact deployed GEAR32PD prototype.
+
+The older statement that the `TGearImgProc+0x28` field was already identified as a scanner/provider interface is narrowed: the RTTI field name is `FOpened`; its actual interface type and the semantic meaning of its two virtual calls remain open.
+
+### Legacy ImageGear API boundary
+
+Public Accusoft documentation for newer ImageGear versions explains that newer TWAIN `IG_TWAIN_scan_pages` is ADF/multipage-oriented and newer ISIS `IG_ISIS_TAG_SCANTYPE` has explicit flatbed/feeder/front-only/duplex modes. These docs are research context only: they do not prove that the legacy `IG_scan_pages` export in this binary has the same prototype, mode values, or duplex semantics. No ADF or duplex behavior is inferred from `0x28`, `2`, or the editor modal-result values.
+
+### CI status
+
+The targeted Word close bridge, scanner XML string decode, scanner XML interface contract, GEAR resolution mapping, GEAR resolution consumer, and printer queue correlation workflows have all completed successfully for their respective analysis commits. The newest scanner XML helper/VMT expansion is still running at the time of this update. No runtime implementation changed.
+

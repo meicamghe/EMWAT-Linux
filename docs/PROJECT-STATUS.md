@@ -3891,3 +3891,7 @@ The TGPImage VMT/interface slots and GDI+ multipage TIFF sequence are statically
 
 The two embedded UTF-16LE constants were recovered from the Word close-bridge artifact: `edit` at `0x004BAB28`, `free` at `0x004BAB40`. `OnTmrAutoSave` sets `TWordViwer+0x5F` when `Status == "edit" OR ViewMode == "free" OR ViewMode == ""`. This closes static analysis of the flag; live Almas document-config values and Word acceptance remain separate.
 
+## 2026-11-29 — GEAR VMT and XML correction
+
+Static Word `OpenAsFree` predicate is complete (`edit` / `free` / empty ViewMode). Withdraw the earlier claim that absent `forceSinglePageFiles` defaults to string `no`: the TD32 getter label at `0x004EA760` conflicts with its actual `constraints` key, and the setter at `0x004EA7A8` writes the separate `forceSinglePageFiles` attribute; helper `0x00401250` still needs decoding. `TGearImgProc` VMT `0x004EE074`, its first three virtual slots, key field names, and raw `IG_scan_pages` / `IG_scan_source_select` call arguments are now documented. Legacy ImageGear mode values and ADF/duplex behavior remain unresolved. No runtime code changed.
+

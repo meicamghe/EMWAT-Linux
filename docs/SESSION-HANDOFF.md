@@ -766,3 +766,14 @@ The `OnTmrAutoSave` writer now has a known predicate: `OpenAsFree = (Status == K
 
 The Word close-bridge artifact (workflow run `46232068102`, artifact `15297804603`) decoded the two UTF-16LE constants: `0x004BAB28 = "edit"`, `0x004BAB40 = "free"`. The exact `OnTmrAutoSave` predicate is `Status == "edit" OR ViewMode == "free" OR ViewMode == ""`; only when all three alternatives are false is `TWordViwer+0x5F` cleared. This closes the static writer/predicate/literal chain. Runtime status/view-mode samples for actual Almas document types remain outstanding.
 
+## 2026-11-29 — GEAR VMT and XML accessor correction
+
+- Word flag fully statically resolved: `OpenAsFree = Status=="edit" OR ViewMode=="free" OR ViewMode==""`; UTF-16LE literals are at `0x004BAB28` and `0x004BAB40`.
+- Important scanner XML correction: withdraw the earlier absent-`forceSinglePageFiles` default `no` claim. `0x004EA760` is TD32-labelled Get_ForceSinglePageFiles but requests `constraints`; `0x004EA7A8` is setter-shaped and writes the `forceSinglePageFiles` attribute. Literal `no` is passed through unresolved helper `0x00401250`; default semantics remain open.
+- `TGearImgProc` VMT `0x004EE074` and instance size `0x60` recovered. Slots +0/+4/+8 are HasError/CheckOutputParameter/SelectScanner. Fields include `FResultImage +0x24`, `FOpened +0x28`, `FPageCount +0x2C`, `FCurrentPage +0x30`, `FImageFileName +0x34`, `FErrorCode +0x4C`.
+- GEAR SelectScanner calls `IG_scan_pages`; return stored in FErrorCode. GetEditorModalResult maps byte 0/1/2/3 to 0/`0x80028`/`0x15`/2. The raw arguments remain opaque.
+- `SetCurrentPage` does not read its integer argument; it calls `IG_scan_source_select` with VMT slot +0 result. `TfrmGScanPreview.ShowCropRectangle` is a second direct caller, passing helper `0x004049CC` output. Do not infer page-index semantics.
+- Newer Accusoft TWAIN/ISIS docs are research leads only, not proof of legacy GEAR mode semantics.
+
+See `docs/PARALLEL-REVERSE-ENGINEERING-FOLLOWUP-2026-11-29.md` and the scanner callgraph inventory. No runtime code changed.
+

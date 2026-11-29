@@ -733,3 +733,12 @@ The deep scanner artifact `15263439921` cross-checks `TScanCommand.VerifyConstra
 - `0` is the unmatched/default stored value, not a fifth supported mode.
 
 The selector is a byte at `TScanCommand+0x08`; the adjacent option fields are min resolution `+0x0C`, max resolution `+0x10`, and max file size `+0x14`. This closes the static numeric enum crosswalk, not physical-device or SANE parity. Detailed evidence: `docs/SCANNER-XML-SERIALIZATION-CONTRACT-2026-11-28.md`.
+
+## 2026-11-29 — TGearImgProc VMT/field crosswalk
+
+The production scanner's `TGearImgProc` VMT is at `0x004EE074` (self-pointer confirmed; instance size `0x60`). First virtual slots: `+0 HasError`, `+4 CheckOutputParameter`, `+8 SelectScanner`. Field table includes `FResultImage +0x24`, `FOpened +0x28`, `FPageCount +0x2C`, `FCurrentPage +0x30`, `FImageFileName +0x34`, `FErrorCode +0x4C`.
+
+`TGearImgProc.SelectScanner` calls `IG_scan_pages` at `0x004EFA96`; return goes to `FErrorCode`. It calls interface-like methods on `FOpened` at slots +0x0C and +0x04, and uses `GetEditorModalResult` to map byte 0/1/2/3 to 0/`0x80028`/`0x15`/2. These are raw arguments only; no ADF/duplex semantics are assigned.
+
+The method named `SetCurrentPage` does not read its integer argument and calls `IG_scan_source_select` with VMT slot +0 result. `TfrmGScanPreview.ShowCropRectangle` is a second direct source-select caller. Keep this separate from the UI preview's two `IG_scan_pages` calls.
+
