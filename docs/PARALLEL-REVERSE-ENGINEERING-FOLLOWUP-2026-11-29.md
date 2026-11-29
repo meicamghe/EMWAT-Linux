@@ -172,3 +172,27 @@ Consequences for Linux parity:
 
 The four PR workflows for commit `b6310071d311b795f8b002d5e718038749092f51` completed successfully: native image core, GTK desktop smoke, Python bridge transport, and Debian package lifecycle. These validate the current build/package/test paths only. No runtime code was changed in this analysis update; no physical scanner, printer, Almas, or Windows Word acceptance is claimed.
 
+## Evidence correction — 2026-11-29 (supersedes over-broad mappings in Parallel closure update 2)
+
+### ForceSinglePageFiles
+
+The prior update correctly separated the output property from the `constraints` child, but its getter-address and enum crosswalk needs correction:
+
+- `0x004EA760` is not a ForceSinglePageFiles getter. Its body calls XMLRTL `TXMLNode.RegisterChildNode` for the literal `constraints`, then `TInterfacedObject.AfterConstruction`. The TD32 `Get_ForceSinglePageFiles` label is stale.
+- `0x004EA7A8` is getter-shaped despite the TD32 `Set_ForceSinglePageFiles` label. It initializes the output AnsiString to the literal `no` through `rtl230.bpl!@System@@LStrAsg`, checks whether the `forceSinglePageFiles` attribute exists, and if present reads/converts that attribute into the output string. Thus the absent-attribute default is the string `no`, not Boolean false. Preserve the lexical string; do not coerce it to a Boolean without a matching XML fixture.
+- The `none`, `jpg`, `yes`, and `no` comparisons in `VerifyConstraints` traverse nested XML interfaces. The previous attempt to assign them directly to a flat ordered list of `TXMLConfigType` properties was premature and is withdrawn. Their exact owning nested properties remain unresolved.
+
+The output model still has a `constraints` child with `colorDepth`, `minResolution`, `maxResolution`, and `maxFileSize`. The separate `response-scan` v1.0 schema remains as recorded above.
+
+### Word mode flag writer
+
+The prior detailed print crosswalk said no write to `TWordViwer+0x5F` had been found. That statement is superseded: `TWordViwer.OnTmrAutoSave` writes the byte at `0x004B9682`. It reads the document-config object at `Self+0x40`, calls the status and view-mode getters (slots `+0xAC` and `+0xB0`), compares their strings against embedded constants, and writes the derived Boolean to `Self+0x5F`. This is the flag consumed by the corrected BeforeClose/BeforeSave handlers. The exact literals and truth table remain open; the host-side writer is no longer an open question.
+
+### GAM sentinel lifecycle
+
+The print-worker wait analysis independently confirms that `THidePrintingThread.Execute` consumes the exact `JobFinishes.GAM` file sentinel: it removes a stale file, polls `FileExists` every 10 ms, and uses a deadline of 30 seconds plus 2 seconds per page. If the final existence check succeeds, it sets the worker success byte; `TCreateTiff.SeparteImages` requires that true result before continuing the TIFF path. The sentinel is not the `.tif` output.
+
+The `CheckPrinterPaused` profile write configures `general.ini` as `[general] hidestsdialog=1`, `sentinel=1`, and `sentinelfile=JobFinishes.GAM`. The producer of the sentinel remains outside the proven BPL writer path. Keep the Windows timeout recovery (taskkill `zvprtsrv.exe`, stop/start Spooler) as observed Windows behavior only; do not port it to Linux.
+
+No runtime implementation changed. Physical scanner/printer and live Almas acceptance remain outstanding.
+
