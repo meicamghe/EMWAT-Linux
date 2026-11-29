@@ -733,3 +733,14 @@ New static findings are recorded in `docs/PARALLEL-REVERSE-ENGINEERING-FOLLOWUP-
 
 No runtime behavior was changed. Keep PR #6 Draft/open/unmerged. Do not add scanner/printer runtime behavior until the XML/GEAR/driver contracts are sufficiently grounded and covered by tests.
 
+## 2026-11-29 — Evidence correction after helper cross-check
+
+The latest parallel follow-up report now includes a correction section superseding parts of its earlier update 2:
+
+- `forceSinglePageFiles` absent-attribute default is the AnsiString `no`; `0x004EA760` registers the `constraints` child node and is not its getter. Do not Boolean-coerce the attribute. Ownership of the `none/jpg/yes/no` branches remains unresolved because they traverse nested XML interfaces.
+- `TWordViwer+0x5F` is written by `OnTmrAutoSave` at `0x004B9682` from document-config status/view-mode getters. Exact constants/truth table remain open; the previous “no writer found” note is superseded.
+- `THidePrintingThread.Execute` consumes `JobFinishes.GAM`, removes stale output, polls every 10 ms, and uses a deadline of 30 s + 2 s/page. `CheckPrinterPaused` writes `general.ini`: `hidestsdialog=1`, `sentinel=1`, `sentinelfile=JobFinishes.GAM`. The sentinel producer is still unproven and must not be invented.
+- Four CI workflows on latest docs HEAD `ec07b912` completed successfully (native image core, GTK smoke, Python bridge, Debian package lifecycle).
+
+No runtime code changed. PR #6 remains Draft/open/unmerged.
+
