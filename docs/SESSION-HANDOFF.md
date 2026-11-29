@@ -1193,3 +1193,6 @@ The screenshots `when open.png` and `when close.png` committed on 2026-11-25 exp
 - Added `external_parameter_audit.py` and five tests. It checks exact case-sensitive presence of `paramId` references in the original method parameter map and reports only presence/empty/character-length metadata.
 - Tests are unexecuted; no Actions run. This is a data-boundary audit, not implementation of image decoding, signData transformation, concatenation, signature assembly, or Writer placement.
 - Next: inspect the native `LoadDocument` body for `letterImages`/`signData` handling and follow the confirmed call path into image insertion. Keep native Linux/LibreOffice as the only product target; do not use Wine as acceptance evidence.
+
+
+**Evidence boundary clarification:** the handler address `0x005EE82C` is selected through the `TEditWordDocument` VMT crosswalk, although its stale/conflicting TD32 decorated label says `TScanDocument.PerformMethod`. Do not rely on that decorated label alone. The new audit performs a diagnostic exact-name correlation between `paramId` and the parsed method-parameter dictionary; it does not prove that native code resolves every `paramId` by that mechanism. Native trace confirms `wordBody` supplies the document filename/data used to create a local file, but does not yet explain downstream `letterImages`/`signData` transformations.
