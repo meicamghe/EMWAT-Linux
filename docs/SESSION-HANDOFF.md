@@ -1205,3 +1205,11 @@ The screenshots `when open.png` and `when close.png` committed on 2026-11-25 exp
 - Expanded `external_parameter_audit.py` to retain the original field order and raw XML transformation metadata (`mimetype`, `encryption`, `separator`, `concater`, `concator`) alongside exact `paramId` presence/length. It intentionally preserves the two distinct attribute spellings and does not infer what either means.
 - Added a regression case proving raw separator/concater/concator values are preserved without normalization. The focused tests remain **unexecuted**; no CI or Actions run.
 - Native evidence still only establishes that the handler reads `letterImages` and `signData`; their exact runtime grammar, transformation, and relationship to `FillImageField`/Word image anchors are not yet established. No Writer image insertion was guessed or added.
+
+
+### Writer image-anchor candidate audit — 2026-11-29
+
+- Added `image_field_anchor_audit.py` to compare image-field identifiers (full ID and, for twin fields, each dagger-separated member) against Writer's existing structural catalog: bookmarks, named ranges, sections, tables, frames, graphic objects, and indexes.
+- Exact, case-sensitive intersections are reported as candidates only; unmatched image fields remain visible with an empty candidate list. The audit does not inspect document text/image contents or mutate Writer.
+- Added five focused tests for twin-part matches, full-ID matches, case sensitivity, non-image exclusion, and unmatched fields. Tests are **not executed**.
+- This creates a safe way to compare real Almas templates with Writer structure once representative documents are available. A match is not proof of native anchor semantics; do not insert images automatically based on this report.
