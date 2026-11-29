@@ -787,7 +787,6 @@ jobs:
         run: |
           python tools/list_td32_symbols.py analysis-input/EmwatMethods.bpl1 \
             THidePrintingThread TCreateTiff TEmwatDocPrintHandler euResetMemory euUnArchive \
-            T7zOutArchive T7zInArchive GetOutArchive SaveToStream SetPassword \
             > deep-followup/word-printer/print-archive-symbol-candidates.md
           python - <<'PY'
           from pathlib import Path
@@ -804,8 +803,7 @@ jobs:
               folded = name.casefold()
               if any(term in folded for term in (
                   "thideprintingthread", "tcreatetiff", "temwatdocprinthandler",
-                  "euresetmemory", "euunarchive", "t7zoutarchive", "t7zinarchive",
-                  "getoutarchive", "savetostream", "setpassword"
+                  "euresetmemory", "euunarchive"
               )):
                   rows.append((address, name))
           rows = sorted(set(rows))
