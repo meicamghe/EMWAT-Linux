@@ -3954,3 +3954,6 @@ Thus the exact predicate is:
 OpenAsFree = (Status == "edit") OR (ViewMode == "free") OR (ViewMode is empty/null).
 
 The separate strings at 0x004BA350 ("view"), 0x004BA368 ("readonly"), and 0x004BA388 ("protected") are compared earlier in the same timer for a different branch; they are not the operands that write +0x5F. The workflow now dumps both address groups to prevent this mix-up. This is a static predicate; actual Almas document status/view-mode values and Word Save/Discard/Cancel runtime behavior still need live acceptance.
+## 2026-11-29 — Scanner response XML advanced
+
+The GetNextPage callsite confirms response property keys success and base64; LoadRequestXML consumes error as an error property. “Operation failure. Unknown Error!” is fallback text, while “SCAN: NextPage Requested.” and “SCAN: NewDocument.” are diagnostic logs. The XML root name, success value/type and state-byte meanings remain open.

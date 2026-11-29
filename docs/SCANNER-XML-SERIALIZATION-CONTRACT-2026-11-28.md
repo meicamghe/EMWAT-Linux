@@ -239,3 +239,20 @@ The previous generated next-page-state-table.md artifact is not a reliable state
 ### DoRequest state assignment
 
 TScanCommand.DoRequest (0x004F22E4–0x004F2557) calls VerifyConstraints at 0x004F23B4. It writes state byte +0x28 with values 1, 2, or 3 along distinct branches, including constraints-validation success/failure and retry/cancel handling. Do not name those values success/error/next-page without the response contract and live request samples.
+## 2026-11-29 — GetNextPage response fields and error path
+
+The completed XML string-closure artifact (workflow run 46245133763, artifact 15303378823) decodes the five targeted response/diagnostic strings and the callsite trace assigns their roles:
+
+| Address | Exact text | Role supported by callsite |
+|---|---|---|
+| 0x004F29A0 | SCAN: NextPage Requested. | Diagnostic log emitted at entry to GetNextPage |
+| 0x004F29F4 | SCAN: NewDocument. | Diagnostic log emitted on the alternate new-document branch |
+| 0x004F2A28 | Operation failure. Unknown Error! | Fallback error text used by the state-1 error branch |
+| 0x004F2A78 | success | XML response property key |
+| 0x004F2A8C | base64 | XML response property key |
+| 0x004F2BF8 | error | XML error property key consumed by LoadRequestXML |
+
+The response builder obtains the response XML interface from TScanCommand+0x34 and dispatches through its vtable slots +0xB8, +0xB4, and +0x68 with the literal keys success and base64. LoadRequestXML uses the literal error with its response/error interface path and emits the diagnostic prefix "<ScanDoc HasError>. ErrorXML: ". The exact XML root name and success property's serialized value/type are still not established by these string/callsite facts alone.
+
+The previous five response-key candidates were therefore over-broad: 0x004F29A0 and 0x004F29F4 are log messages, and 0x004F2A28 is a fallback error message, not an XML field. Only success, base64, and error are currently proven property keys. The response-state byte at +0x28 still has four observed branches; do not assign human-readable state names without the caller/consumer contract.
+
