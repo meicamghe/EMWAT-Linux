@@ -5,7 +5,7 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "emwat-linux-bridge"
 version = "0.1.0"
-description = "Native Linux loopback transport foundation for EMWAT"
+description = "Native Linux EMWAT bridge for LibreOffice and Almas"
 requires-python = ">=3.10"
 
 [tool.setuptools]
@@ -16,3 +16,4 @@ where = ["src"]
 
 [project.scripts]
 emwat-linux-bridge-check = "emwat_linux.service_diagnostics:main"
+emwat-linux-bridge-serve = "emwat_linux.service:main"
