@@ -869,3 +869,31 @@ The separate strings at 0x004BA350 ("view"), 0x004BA368 ("readonly"), and 0x004B
 - LoadRequestXML error property key: error.
 - 0x004F2A28 is fallback text “Operation failure. Unknown Error!”, not a response property. 0x004F29A0 and 0x004F29F4 are SCAN diagnostic log strings.
 - XML root name, success value/type and four state meanings remain open.
+## Winspool import ownership and separate completion signals — 2026-11-29
+
+The printer API artifact (run 46232068102, artifact 15299150783) gives the authoritative thunk-to-IAT map:
+
+| EMWAT thunk | IAT slot | Winspool export |
+|---|---:|---|
+| 0x004044B4 | 0x0062F9FC | ClosePrinter |
+| 0x004044BC | 0x0062F9F8 | EnumJobsW |
+| 0x004044C4 | 0x0062F9F4 | EnumPrintersW |
+| 0x004044CC | 0x0062F9F0 | EnumPrintersA |
+| 0x004044D4 | 0x0062F9EC | GetPrinterA |
+| 0x004044DC | 0x0062F9E8 | OpenPrinterW |
+| 0x004044E4 | 0x0062F9E4 | OpenPrinterA |
+
+Cross-callsite findings:
+- Emwatutils.getPrinterNumJobs at 0x00456258 calls EnumJobsW via 0x004044DC and returns the job count. It is called by TrimLF at 0x004A6173 and TWordViwer.BGPrintWithGamPrintOptions at 0x004C6099.
+- Zanprinter.GetPrinterName at 0x0047CAF0 calls EnumPrintersA (level 8) and matches the installed printer name.
+- Zanprinter.Finalization at 0x0047D8BC calls OpenPrinterA, probes and retrieves PRINTER_INFO_2 through GetPrinterA (level 2), closes the handle, then tests the status field at buffer offset +0x48 for value 1 (PRINTER_STATUS_PAUSED). This is a paused-state query, not a print-completion callback.
+- These APIs expose queue count, printer enumeration, open/close and paused status. No direct write of JobFinishes.GAM is found in these BPL call paths.
+
+Keep the signals separate:
+1. Winspool queue job count (EnumJobsW).
+2. PRINTER_INFO_2 paused status (GetPrinterA level 2).
+3. JobFinishes.GAM sentinel consumed by THidePrintingThread.
+4. TIFF output and page count.
+
+The external producer of JobFinishes.GAM remains unresolved. The queue count reaching zero or the printer becoming unpaused is not proof that the sentinel has been written. On Linux, use a per-job CUPS/IPP completion event plus explicit output verification; do not emulate a global Windows Spooler restart.
+
