@@ -171,3 +171,9 @@ A fresh trace supersedes the previous default claim:
 
 Do not Boolean-coerce the value or implement a serializer default until helper `0x00401250`, getter ownership, and real XML samples are resolved.
 
+## Final ForceSinglePageFiles default — 2026-11-29
+
+The completed package-import analysis from workflow `46184004625`, artifact `15279400408`, resolves IAT `0x0062ED30` to `rtl230.bpl!@System@@LStrAsg`. In the body at `0x004EA7A8`, ESI is the output AnsiString address and the call at `0x004EA7CF` assigns the literal `no` before the `HasAttribute(forceSinglePageFiles)` check. When the attribute is absent, the output remains the string `no`; when present, the attribute is read and converted to the output string. This is a string default, not Boolean false.
+
+The TD32 labels are stale/swapped: `0x004EA7A8` is getter-shaped despite `Set_ForceSinglePageFiles`; `0x004EA760` registers the `constraints` child via XMLRTL and calls `AfterConstruction` despite `Get_ForceSinglePageFiles`. Preserve raw lexical values; accepted non-default values and exact conversion behavior remain open.
+

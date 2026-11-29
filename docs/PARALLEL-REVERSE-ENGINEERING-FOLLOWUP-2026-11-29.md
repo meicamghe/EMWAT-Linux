@@ -322,3 +322,14 @@ The scanner XML helper expansion confirms `0x00401448` is a thunk to `rtl230.bpl
 
 The `TXMLOutputType` and `TXMLConfigType` VMT candidates have no decoded published-field table. The `resolve_delphi_vmt_slots.py` output beyond the actual VMT boundary is heuristic and must not be interpreted as real virtual slots. The TD32 name for `0x004EA760` conflicts with its actual `constraints` key; the getter/setter/default crosswalk remains open as stated above.
 
+## Superseding ForceSinglePageFiles result — earlier 2026-11-29 withdrawal was incorrect
+
+The previous section withdrawing the absent-attribute default was based on a new helper trace that stopped at the relocated package-import pointer. It missed the already-completed Delphi BPL package-import scan from workflow run `46184004625`, artifact `15279400408`. That artifact resolves the import conclusively:
+
+- IAT `0x0062ED30` belongs to `rtl230.bpl` and resolves to `@System@@LStrAsg` (Delphi AnsiString assignment).
+- In `0x004EA7A8`, `ESI` is the output AnsiString address; the call at `0x004EA7CF` sets `EAX=ESI`, `EDX=0x004EA86C` (literal `no`), and calls `0x00401250` → `@LStrAsg`.
+- The routine then checks for the `forceSinglePageFiles` attribute. If absent, it leaves the output AnsiString as `no`. If present, it reads the attribute and assigns the converted result to the output string through the XML/interface path.
+- Thus `0x004EA7A8` is getter-shaped despite the TD32 `Set_ForceSinglePageFiles` label. Conversely, `0x004EA760` registers the `constraints` child via `TXMLNode.RegisterChildNode` and calls `AfterConstruction`, despite the TD32 `Get_ForceSinglePageFiles` label.
+
+**Final conclusion:** absent `forceSinglePageFiles` attribute defaults to the AnsiString `no`. Preserve it as a string; do not coerce it to Boolean. The attribute spelling, absent default, and getter body are confirmed. Accepted non-default lexical values and the exact Variant/interface-to-string conversion semantics remain open. This supersedes the 2026-11-29 “default unresolved” correction above.
+

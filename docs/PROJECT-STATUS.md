@@ -3899,3 +3899,7 @@ Static Word `OpenAsFree` predicate is complete (`edit` / `free` / empty ViewMode
 
 The exact TGearImgProc field-name/offset mapping previously appended is withdrawn. Only VMT self/size/class name, first virtual slots, and direct field offsets observed in method bodies are retained. The raw RTTI field table has not yet been parsed; implement a format-aware parser and validate against method code before assigning names. Scanner XML helper `0x00401250` remains an unresolved package thunk, so `forceSinglePageFiles` absent/empty default remains unknown. No runtime change.
 
+## 2026-11-29 — ForceSinglePageFiles final correction
+
+The earlier same-day withdrawal of the absent-attribute default is superseded by completed package-import artifact `15279400408` from workflow `46184004625`: IAT `0x0062ED30` resolves to `rtl230.bpl!@System@@LStrAsg`. `0x004EA7A8` is the getter-shaped body: it initializes the output AnsiString to `no`, then replaces it if `forceSinglePageFiles` exists. Missing attribute therefore yields AnsiString `no`; preserve it as text. `0x004EA760` registers `constraints` and calls AfterConstruction. TD32 labels are stale/swapped. Do not infer accepted non-default values.
+

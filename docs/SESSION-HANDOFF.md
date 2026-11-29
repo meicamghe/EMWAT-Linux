@@ -783,3 +783,7 @@ The TGearImgProc VMT self-pointer, instance size, class name, and first three vi
 
 Scanner XML helper cross-check: +0x00401448 resolves to rtl230 TInterfacedObject.AfterConstruction; +0x00401250 is a package jump whose runtime target is outside the file-backed PE, so the literal `no` at +0x004EA86C has no proven default meaning. Do not reassert the absent-attribute default.
 
+## 2026-11-29 — ForceSinglePageFiles default restored from completed package-import artifact
+
+A prior correction withdrew the default because the latest trace stopped at the relocated IAT pointer. That withdrawal was incorrect: earlier completed workflow `46184004625`, artifact `15279400408`, contains the Delphi BPL package-import crosswalk and resolves `0x0062ED30` to `rtl230.bpl!@System@@LStrAsg`. In `0x004EA7A8`, ESI is the output AnsiString address and the call at `0x004EA7CF` assigns literal `no` before checking `forceSinglePageFiles`. If absent, the output remains AnsiString `no`; if present, the attribute is read and converted to a string. `0x004EA760` registers the `constraints` child and calls AfterConstruction. The TD32 getter/setter labels are stale/swapped. Preserve the default as string `no`, not Boolean false. Accepted non-default values remain open.
+

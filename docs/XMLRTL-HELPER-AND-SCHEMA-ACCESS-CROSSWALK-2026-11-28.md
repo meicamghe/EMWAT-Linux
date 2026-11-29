@@ -131,3 +131,10 @@ Evidence: XMLRTL lane from parallel closure run [46184004625](https://github.com
 - The correct implementation boundary is to preserve the raw XML string and the proven absent-attribute default where the matching request/response contract requires it; do not coerce arbitrary values to booleans until a real XML fixture and caller contract establish the accepted values.
 
 No runtime behavior was changed from this static result.
+
+## Final package-import resolution — 2026-11-29
+
+The latest helper trace alone could not resolve `0x00401250` because the target is in the relocated package import table. This is closed by the earlier dedicated BPL .idata package-import artifact: workflow `46184004625`, artifact `15279400408`, file `bpl-package-imports-0062ED30.md`. Descriptor 1 identifies module `rtl230.bpl`; IAT `0x0062ED30` resolves to `@System@@LStrAsg` (AnsiString assignment).
+
+Consequently, `0x004EA7A8` is a getter-shaped routine with EDX as the output AnsiString address. It initializes that output to literal `no`, then checks `forceSinglePageFiles`; if present, it reads/converts the attribute and replaces the output. If absent, the value remains AnsiString `no`. The TD32 Set label is stale. The adjacent `0x004EA760` routine registers the `constraints` child and calls AfterConstruction; its TD32 Get label is stale. This supersedes the older unresolved-default paragraphs above. Do not coerce the default to Boolean.
+

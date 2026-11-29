@@ -33,3 +33,13 @@ The property names appear in both getter/setter-related code paths. The XML prop
 2. Trace `LoadRequestXML` field-by-field to establish required/optional fields and defaults.
 3. Determine whether `colorDepth` accepts only the four selector values already observed (1, 4, 8, 24) or has string aliases.
 4. Confirm serialization order and exact handling of absent/empty constraints.
+
+## ForceSinglePageFiles final body crosswalk (2026-11-29)
+
+- XML output attribute: `forceSinglePageFiles`.
+- Getter-shaped routine: `0x004EA7A8` (TD32 says Set, but its EDX parameter is an output AnsiString address).
+- Default: AnsiString `no`, assigned by `@System@@LStrAsg` via IAT `0x0062ED30` before checking the attribute.
+- If the attribute is absent, the output stays `no`; if present, it is read and converted to a string.
+- `0x004EA760` is the `constraints` child-node registration/AfterConstruction path, not the ForceSinglePageFiles getter.
+- Do not Boolean-coerce; accepted non-default lexical values remain to be established.
+
