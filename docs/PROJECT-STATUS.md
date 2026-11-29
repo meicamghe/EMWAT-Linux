@@ -3856,3 +3856,8 @@ New static findings and corrections are documented in `docs/PARALLEL-REVERSE-ENG
 4. GAM printer profile keys and registry/profile API imports are mapped at the string/callsite level. Effective INI paths and helper parameter order remain open.
 
 All are static-analysis results. No runtime changes were made; live Almas, physical printer/scanner, and real Word event behavior remain acceptance gates. PR #6 remains Draft/open/unmerged.
+
+
+### ImageEn acquisition import correction
+
+The deep ImageEn artifact resolves `0x004B012C → IAT 0x00630D84 → TImageEnMIO.Acquire`; its caller is `TfrmImageTools.InsertPicture` at `0x0050A364`. `0x004B0154` resolves to `TImageEnMIO.PrintImage`, not Acquire. `0x00624F4C` is only a decrement-and-return helper. Scanner selection/source configuration and ADF/duplex semantics remain unresolved. See `docs/PARALLEL-REVERSE-ENGINEERING-FOLLOWUP-2026-11-29.md`.
