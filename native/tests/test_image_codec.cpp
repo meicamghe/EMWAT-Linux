@@ -66,8 +66,13 @@ int main() {
         std::uint32_t directory_count = 0;
         do {
             std::uint16_t compression = 0;
+            std::uint32_t image_height = 0;
+            std::uint32_t rows_per_strip = 0;
             assert(TIFFGetField(raw, TIFFTAG_COMPRESSION, &compression) == 1);
             assert(compression == COMPRESSION_LZW);
+            assert(TIFFGetField(raw, TIFFTAG_IMAGELENGTH, &image_height) == 1);
+            assert(TIFFGetField(raw, TIFFTAG_ROWSPERSTRIP, &rows_per_strip) == 1);
+            assert(rows_per_strip == image_height);
             ++directory_count;
         } while (TIFFReadDirectory(raw));
         assert(directory_count == 2);
