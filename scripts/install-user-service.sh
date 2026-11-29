@@ -5,7 +5,9 @@ ROOT="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)"
 CONFIG_DIR="$HOME/.config/emwat-linux"
 DATA_DIR="$HOME/.local/share/emwat-linux"
 UNIT_DIR="$HOME/.config/systemd/user"
+AUTOSTART_DIR="$HOME/.config/autostart"
 VENV="$DATA_DIR/venv"
+SESSION_START="$DATA_DIR/bin/emwat-linux-session-start"
 
 if [[ "$(uname -s)" != "Linux" ]]; then
   echo "This installer supports Linux only." >&2
@@ -41,7 +43,7 @@ systemctl --user show-environment >/dev/null 2>&1 || {
   exit 2
 }
 
-mkdir -p "$CONFIG_DIR" "$DATA_DIR" "$UNIT_DIR"
+mkdir -p "$CONFIG_DIR" "$DATA_DIR" "$DATA_DIR/bin" "$UNIT_DIR" "$AUTOSTART_DIR"
 chmod 700 "$CONFIG_DIR" "$DATA_DIR"
 
 if [[ ! -e "$CONFIG_DIR/bridge.env" ]]; then
@@ -57,11 +59,39 @@ python3 -m venv --system-site-packages "$VENV"
 install -m 644 \
   "$ROOT/packaging/systemd/emwat-linux-bridge.service" \
   "$UNIT_DIR/emwat-linux-bridge.service"
+install -m 755 \
+  "$ROOT/scripts/emwat-linux-session-start.sh" \
+  "$SESSION_START"
 
-# Pass the active graphical-session variables to the user service manager.
-systemctl --user import-environment \
-  DISPLAY WAYLAND_DISPLAY XAUTHORITY DBUS_SESSION_BUS_ADDRESS XDG_RUNTIME_DIR \
-  2>/dev/null || true
+# XDG autostart runs inside the logged-in desktop session. The helper imports
+# its actual DISPLAY/Wayland/DBus environment into systemd before starting the
+# service, avoiding the boot-time race caused by default.target.
+cat > "$AUTOSTART_DIR/emwat-linux-bridge.desktop" <<EOF
+[Desktop Entry]
+Type=Application
+Name=EMWAT Linux Bridge
+Comment=Start the native EMWAT bridge after desktop login
+Exec="$SESSION_START"
+Terminal=false
+NoDisplay=true
+X-GNOME-Autostart-enabled=true
+EOF
+chmod 644 "$AUTOSTART_DIR/emwat-linux-bridge.desktop"
+
+# Pass the active graphical-session variables to the user service manager
+# for an immediate start during this installation session.
+session_vars=()
+for name in DISPLAY WAYLAND_DISPLAY XAUTHORITY DBUS_SESSION_BUS_ADDRESS XDG_RUNTIME_DIR XDG_SESSION_TYPE; do
+  if [[ -n "${!name:-}" ]]; then
+    session_vars+=("$name")
+  fi
+done
+if (("${#session_vars[@]}")); then
+  systemctl --user import-environment "${session_vars[@]}" 2>/dev/null || true
+  if command -v dbus-update-activation-environment >/dev/null 2>&1; then
+    dbus-update-activation-environment --systemd "${session_vars[@]}" 2>/dev/null || true
+  fi
+fi
 
 systemctl --user daemon-reload
 
@@ -71,13 +101,17 @@ if command -v ss >/dev/null 2>&1 && ss -ltnH | awk '$4 ~ /:1984$/ { found=1 } EN
   echo "The native package and user unit are installed, but the service was NOT started or enabled."
   echo "Stop the existing Wine Agent, then run:"
   echo "  systemctl --user enable --now emwat-linux-bridge.service"
+  echo "The desktop-login autostart will also retry after the port becomes available."
   exit 0
 fi
 
-systemctl --user enable --now emwat-linux-bridge.service
+systemctl --user enable emwat-linux-bridge.service
+systemctl --user reset-failed emwat-linux-bridge.service 2>/dev/null || true
+systemctl --user start emwat-linux-bridge.service
 
 echo
-echo "Native EMWAT bridge installation requested."
+echo "Native EMWAT bridge installation completed."
+echo "Desktop-login autostart: $AUTOSTART_DIR/emwat-linux-bridge.desktop"
 echo "Check: systemctl --user status emwat-linux-bridge.service"
 echo "Logs:  journalctl --user -u emwat-linux-bridge.service -f"
 echo "Probe: $VENV/bin/emwat-linux-bridge-check"
