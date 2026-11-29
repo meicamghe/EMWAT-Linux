@@ -152,3 +152,15 @@ The writer of `TWordViwer+0x5F` is `OnTmrAutoSave` at `0x004B9682`. Its branch s
 
 Status is read through the document-config object's vtable slot `+0xAC`; ViewMode through `+0xB0`. The compared literals are at `0x004BAB28` and `0x004BAB40`. The workflow `.github/workflows/emwat-word-close-bridge-next.yml` now dumps both addresses as raw bytes and candidate text; it has not yet been run on this branch. This narrows the predicate but does not establish the actual mode value for a particular Almas document.
 
+## 2026-11-29 — Exact OpenAsFree literals and predicate
+
+Workflow run `46232068102` / artifact `15297804603` decoded:
+- `0x004BAB28`: UTF-16LE `edit`
+- `0x004BAB40`: UTF-16LE `free`
+
+The writer `TWordViwer.OnTmrAutoSave` at `0x004B9682` sets `TWordViwer+0x5F` using:
+
+`OpenAsFree = (Status == "edit") OR (ViewMode == "free") OR (ViewMode == "")`.
+
+The flag is false only when Status is not `edit`, ViewMode is not `free`, and ViewMode is non-empty. This completes the static constant and branch predicate. It does not establish which values the live Almas config returns for each document class; capture those values before altering Linux close/save behavior.
+

@@ -3887,3 +3887,7 @@ The TGPImage VMT/interface slots and GDI+ multipage TIFF sequence are statically
 
 `OnTmrAutoSave` computes `OpenAsFree` as `Status == K_status OR ViewMode == K_viewMode OR ViewMode is empty`. Literal addresses are `0x004BAB28` and `0x004BAB40`; the Word close-bridge workflow now dumps them, but that workflow has not yet been executed on the latest branch. See the parallel follow-up and Word event crosswalk. Runtime Save/Discard/Cancel behavior remains a separate acceptance gate.
 
+## 2026-11-29 — OpenAsFree static predicate complete
+
+The two embedded UTF-16LE constants were recovered from the Word close-bridge artifact: `edit` at `0x004BAB28`, `free` at `0x004BAB40`. `OnTmrAutoSave` sets `TWordViwer+0x5F` when `Status == "edit" OR ViewMode == "free" OR ViewMode == ""`. This closes static analysis of the flag; live Almas document-config values and Word acceptance remain separate.
+

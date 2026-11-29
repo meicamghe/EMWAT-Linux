@@ -244,3 +244,18 @@ The `OnTmrAutoSave` branch at `0x004B95DE–0x004B9682` gives the Boolean formul
 
 The status value is read from the document-config object's vtable slot `+0xAC`; view mode is read from slot `+0xB0`. The constants are at `0x004BAB28` and `0x004BAB40`. The workflow `.github/workflows/emwat-word-close-bridge-next.yml` now emits raw bytes and decoded text for both addresses in addition to its existing close-bridge traces. No run has been triggered for that workflow change yet, so the literal values remain unresolved.
 
+## OpenAsFree exact string constants recovered — 2026-11-29
+
+The Word close-bridge artifact from workflow run `46232068102` (artifact `15297804603`) contains the actual bytes at the two compared addresses:
+
+- `0x004BAB28` → UTF-16LE `edit`
+- `0x004BAB40` → UTF-16LE `free`
+
+The `OnTmrAutoSave` disassembly at `0x004B95EA–0x004B9682` now gives the exact predicate:
+
+`OpenAsFree = (Status == "edit") OR (ViewMode == "free") OR (ViewMode == "")`.
+
+Control-flow check: if Status equals `edit`, the flag is set true; otherwise ViewMode is compared with `free`; if that is not equal, the getter result is checked for an empty string. Only when Status is not `edit`, ViewMode is not `free`, and ViewMode is non-empty is the flag cleared. The resulting byte is written to `TWordViwer+0x5F` at `0x004B9682`.
+
+This completes the static predicate and both literal values. It still does not tell us which status/view-mode values Almas supplies for each real document type; that requires a captured config/runtime sample. The BeforeClose and BeforeSave callbacks consume this flag as documented above.
+

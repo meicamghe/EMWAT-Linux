@@ -762,3 +762,7 @@ The TGPImage interface/VMT and GDI+ API sequence is now statically closed: initi
 
 The `OnTmrAutoSave` writer now has a known predicate: `OpenAsFree = (Status == K_status) OR (ViewMode == K_viewMode) OR (ViewMode is empty)`. The two literals are at `0x004BAB28` and `0x004BAB40`. The workflow `.github/workflows/emwat-word-close-bridge-next.yml` was updated to dump raw bytes and decoded text for these addresses, but no run was triggered from the current connector session; execute that workflow manually to obtain the strings. Current branch HEAD at the time of this handoff is `a4c0bd66e73c47af9fe4772d1d4a562873193415`.
 
+## 2026-11-29 — OpenAsFree exact predicate closed
+
+The Word close-bridge artifact (workflow run `46232068102`, artifact `15297804603`) decoded the two UTF-16LE constants: `0x004BAB28 = "edit"`, `0x004BAB40 = "free"`. The exact `OnTmrAutoSave` predicate is `Status == "edit" OR ViewMode == "free" OR ViewMode == ""`; only when all three alternatives are false is `TWordViwer+0x5F` cleared. This closes the static writer/predicate/literal chain. Runtime status/view-mode samples for actual Almas document types remain outstanding.
+
