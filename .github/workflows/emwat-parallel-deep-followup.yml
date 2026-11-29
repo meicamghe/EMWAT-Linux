@@ -490,6 +490,10 @@ jobs:
             deep-followup/imageen/import-004B01EC.md 8
           python tools/trace_pe_target.py analysis-input/EmwatMethods.bpl1 0x004B020C \
             deep-followup/imageen/import-004B020C.md 8
+      - name: Resolve ImageEn package import names
+        run: |
+          python tools/scan_bpl_package_imports.py analysis-input/EmwatMethods.bpl1 0x00630D88 \
+            > deep-followup/imageen/package-import-00630D88.md
       - name: Resolve ImageEn acquisition helper thunk
         run: |
           python tools/trace_td32_procedure.py analysis-input/EmwatMethods.bpl1 0x004B0154 \
