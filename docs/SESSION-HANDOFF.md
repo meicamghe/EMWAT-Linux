@@ -1,3 +1,13 @@
+# 2026-11-29 — current user test and native-product boundary
+
+- User reports that launching Windows EMWAT under Wine removes the UI message “EMWAT service is not running”, but LibreOffice does not open. This is a Wine-only observation; no logs or request trace were supplied, so the mechanism is unknown.
+- Do not count this as native Linux progress, UNO integration success, or Almas acceptance. Wine remains optional reverse-engineering/test infrastructure only and must not be a product runtime dependency.
+- The product target remains a native loopback HTTP bridge on 127.0.0.1:1984, native XML dispatch, and LibreOffice Writer through UNO. The real acceptance path is Almas → native bridge → Writer → returned DOC → Almas persistence.
+- `docs/WINUX-RUNTIME-VALIDATION.md` records the observation and its limits.
+- Documentation-only commit `e08ff7e1fcd1b89d32e93be085b69527d2163a10` updates that Wine validation record. No workflow run was associated with this docs-only commit; it does not change code or test status.
+
+---
+
 # Latest session handoff — 2026-11-28 (SignData path + interface table)
 
 **Working branch:** `work/parallel-closure-2026-11-28`; observed head `80b6300e`. **PR #6:** Draft/Open/unmerged. Do not merge.
