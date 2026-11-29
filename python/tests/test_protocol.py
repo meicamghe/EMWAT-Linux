@@ -33,7 +33,7 @@ class MethodEnvelopeTests(unittest.TestCase):
         self.assertEqual(call.class_name, "FutureMethod")
 
     def test_accepts_numeric_version_one_representations(self):
-        for version in ("1", "1.0", "1.000", "1e0", "+1"):
+        for version in ("1", "1.0", "1.000", "1e0", "+1", " 1.0 "):
             with self.subTest(version=version):
                 payload = (
                     f'<emwat version="{version}"><method class="X"/></emwat>'
@@ -42,7 +42,7 @@ class MethodEnvelopeTests(unittest.TestCase):
                 self.assertEqual(call.version, version)
 
     def test_rejects_non_numeric_non_finite_or_non_one_versions(self):
-        for version in ("", "one", "1.1", "2", "NaN", "Infinity", "-Infinity"):
+        for version in ("", "one", "1.1", "2", "NaN", "Infinity", "-Infinity", "1_0", "0x1"):
             with self.subTest(version=version):
                 payload = (
                     f'<emwat version="{version}"><method class="X"/></emwat>'
