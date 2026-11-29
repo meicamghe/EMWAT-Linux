@@ -229,3 +229,8 @@ Of the three discovered interface-adjustor arrays, only the table candidate at `
 These thunks belong to the `-0x18` receiver-adjustor group, consistent with an interface subobject at offset `+0x18` in the implementing object. The other candidate tables at `0x004846C0` and `0x00485B08` do not have callable entries at all three offsets within their pointer arrays.
 
 This narrows the active `SeparateImages` interface to the `0x00484B70` table candidate, but the exact wrapper targets and GUID/name association are not yet decoded. The next print-worker run traces `0x004849B1`, `0x004849D1`, and `0x004849D9`; do not yet label these as Save, SaveAdd, SelectActiveFrame, or finalization until those targets are resolved.
+
+## Word close/save mode flag writer — correction (2026-11-29)
+
+The earlier statement that no direct write to `TWordViwer+0x5F` was found and that its host-side initialization remained unresolved is superseded. `TWordViwer.OnTmrAutoSave` writes the field at `0x004B9682`. The timer reads the document-config object at `Self+0x40), calls its status and view-mode getters through vtable slots `+0xAC` and `+0xB0`, compares the returned strings with embedded constants, then stores the derived Boolean at `Self+0x5F`. The corrected BeforeClose and BeforeSave handlers consume this flag. Exact constant strings and the complete truth table remain unresolved. This is static analysis; it does not replace live Word/Almas Save/Discard/Cancel acceptance.
+
