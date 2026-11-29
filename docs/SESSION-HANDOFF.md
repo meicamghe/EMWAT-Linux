@@ -999,3 +999,11 @@ The focused GEAR artifact (run 46246225477, artifact 15304395077) decodes the br
 This proves that the 0x28-versus-2 branch is selected by the output filename extension, not by an ADF/duplex setting. The values are format-path selectors in this call context; their exact GEAR enum names remain unproven. The preview DFM exposes TIFF/JPEG radio buttons and defaults TIFF checked, which is consistent with—but does not alone prove—the extension mapping.
 
 The separate TfrmGScanPreview.Scan method loops through pages and uses IG_load_FD/IG_save_FD/IG_image_delete to build the selected output container. Its format-like argument is 0x40028 when this+0x434 equals 1, otherwise 0x80028. Keep these raw values tied to the observed TIFF/JPEG UI state until the legacy GEAR prototype confirms the exact enum labels.
+
+## 2026-11-29 — Linux scan response serializer implemented
+
+A pure serializer is now implemented in python/src/emwat_linux/protocol.py as serialize_scan_response(). It emits the recovered response-scan shape: root status and optional errorCode attributes; optional scaned-image child; imageName and encoding attributes; Base64 payload in child text. The caller supplies status/error_code/image_name/image_data, so the implementation does not invent error-code mappings or filename ownership. Empty payloads serialize as an empty child; Base64 size is preflighted before expansion.
+
+Four protocol tests cover successful Base64 round-trip, XML attribute escaping and empty payload, error response without image child, input validation and response-size bounds. Python bridge CI on commit 38a9979b passed all 340 tests with 3 skipped. Native image core passed all five CTest suites including sanitizer/build-test; GTK activation and Debian package lifecycle passed.
+
+This is a shape-level serializer, not byte-for-byte Delphi XML writer parity: XML declaration, whitespace and attribute ordering remain unverified. It is not yet connected to an EMWAT scanner method handler because the top-level scan method class/parameter names, imageName producer, and full errorCode mapping remain open. The existing dispatcher still correctly returns 501 for unregistered methods.
