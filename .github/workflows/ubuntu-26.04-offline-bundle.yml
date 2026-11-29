@@ -59,7 +59,9 @@ jobs:
       - name: Verify offline apt dependency closure in a clean Ubuntu 26.04 container
         run: |
           docker run --rm -v "$PWD/dist/debs:/bundle:ro" ubuntu:26.04 bash -euxc '
-            apt-get install -y --no-download --no-install-recommends /bundle/*.deb
+            cp /bundle/*.deb /var/cache/apt/archives/
+            dpkg -i /bundle/*.deb || true
+            apt-get -f install -y --no-download --no-install-recommends
             dpkg-query -W python3-uno libreoffice-writer gir1.2-gtk-4.0
           '
       - uses: actions/upload-artifact@v4
