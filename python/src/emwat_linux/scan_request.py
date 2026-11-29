@@ -1,7 +1,7 @@
 """Parser for the recovered inner scan-document XML payload.
 
 The outer EMWAT method envelope remains in protocol.py. This module parses
-only the document parameter carried by the FaxDocument connector.
+only the document parameter carried by the runtime ScanDocument connector (the TD32 procedure label at its target is stale).
 """
 from __future__ import annotations
 
