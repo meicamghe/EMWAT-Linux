@@ -3788,3 +3788,14 @@ Evidence notes from the downloaded artifacts:
 - Image lifecycle: 0x004AFE88 and 0x004AFEB8 are six-byte import-jump wrappers through IAT slots 0x00630D34 and 0x00630D1C. The ImageGear import crosswalk separately identifies IG_save_file and IG_image_is_valid nearby, but the exact wrapper-to-import slot pairing must be reconciled before attributing them. This is not yet a complete file create/consume/cleanup chain.
 - GDI+ dispatch: the three candidate interface tables at 0x004846C0, 0x00484B70, and 0x00485B08 contain ordered absolute-VA entries targeting wrapper bodies. The GDI+ import crosswalk identifies GdipSaveAddImage (IAT 0x006307CC), GdipSaveAdd (0x006307D0), GdipSaveImageToStream (0x006307D4), GdipSaveImageToFile (0x006307D8), GdipDisposeImage (0x006307DC), and GdipLoadImageFromFile (0x006307EC). This improves the dispatch crosswalk, but does not yet prove the runtime Save/SaveAdd/finalization order or TIFF frame order.
 - The artifacts are static-analysis outputs only. They do not prove runtime SignData decoding, WordConfig behavior against live Almas, physical printing/scanning, or Windows/Linux byte parity.
+
+
+## 2026-11-29 — Run #77 final and Print Worker dispatch refinement
+
+Run #77 (`46189425303`) is green: all seven independent jobs completed successfully and all seven artifacts were available for review. This replaces the interim status above that had WordConfig and Print Worker pending.
+
+The Print Worker artifact identifies five indirect callsites in `TCreateTiff.SeparateImages`: `0x004A0470` (+0x48), `0x004A04BA` (+0x70), `0x004A04F9` (+0x74), `0x004A0507` (+0x5C), and `0x004A0568` (+0x58). The artifact also confirms Delphi wrapper symbols for the TGPImage Save, SaveAdd, and SelectActiveFrame overloads and records the native call target of each wrapper.
+
+A discrepancy was found between several wrapper signatures and the current native import labels (notably `TGPImage.SaveAdd(IGPImage, IGPEncoderParameters)` at `0x00490A18` calling `0x00481C64`). This means the current IAT/import crosswalk must be revalidated; it is not safe to assert that the five SeparateImages VMT calls correspond to a particular Save/SaveAdd/finalize sequence yet. Candidate interface tables at `0x004846C0`, `0x00484B70`, and `0x00485B08` still require object-pointer provenance and constructor/interface-query tracing.
+
+Detailed evidence and next steps: `docs/PRINT-WORKER-GDIPLUS-VMT-2026-11-29.md`. No runtime implementation was changed. PR #6 remains Draft/open/unmerged; live Almas, physical printer/scanner, TIFF frame ordering, and Windows/Linux byte-parity acceptance remain outstanding.
