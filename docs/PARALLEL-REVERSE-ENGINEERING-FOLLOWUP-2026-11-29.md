@@ -592,3 +592,16 @@ The scanner XML interface workflow (run 46245133717, artifact 15303319939) recov
 - The response root constructor registers a node name through interface slot +0x8C using a string pointer at 0x004EB890. The child/property accessors use string pointers at 0x004EB8EC, 0x004EBA38, 0x004EBB7C, 0x004EBC24, 0x004EBC40, 0x004EBCF8, 0x004EBD84, and 0x004EBE40.
 
 The exact lexical root and property names are now included in the next string-closure workflow. Do not infer them from Delphi property symbols alone: the GetNextPage callsite separately proves literal XML keys "success" and "base64", while LoadRequestXML proves "error". The accessor-to-wire-name mapping, especially whether Status maps to success and Encoding maps to base64, awaits the decoded literal bytes. This response class model is distinct from the request-side TXMLScanDocumentType with Config/Output/Constraints.
+
+## Final semantic correction — response XML property values vs names (2026-11-29)
+
+The prior note that called the strings "success" and "base64" response property keys was imprecise and is superseded.
+
+- TScanCommand+0x34 is a TXMLResponseScanType object, not a generic untyped response node.
+- The generated response model is XML v1.0 root response-scan, with status and errorCode attributes and a scaned-image child. The child has imageName and encoding attributes; the image Base64 payload is its text.
+- In GetNextPage, literal "success" is passed as the **value** for Status; literal "base64" is passed as the **value** for the child Encoding field. They are not XML property names.
+- The property names are supplied by the generated accessors: status, errorCode, scaned-image, imageName, and encoding. The response string workflow now dumps the underlying addresses to independently verify these spellings.
+- The literal "error" at 0x004F2BF8 belongs to LoadRequestXML's request-side error parsing/diagnostic path; it must not be conflated with the response model's ErrorCode attribute.
+- The fallback text "Operation failure. Unknown Error!" remains an error message, not a field name. "SCAN: NextPage Requested." and "SCAN: NewDocument." are diagnostic log strings.
+
+The response state byte +0x28 still has four observed branches. The exact status/errorCode values for every branch and the complete error mapping remain to be correlated.

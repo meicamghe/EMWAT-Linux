@@ -57,3 +57,15 @@ The `TXMLOutputType` accessors are shifted in TD32: `0x004EA760` resolves the `c
 
 The response is a separate XML document: XML version 1.0, root `response-scan`, attributes `status` and string-valued `errorCode`, and child `scaned-image`. The child has `imageName` and `encoding` attributes; the Base64 image is the element text. The successful page path writes `status=success` and `encoding=base64`. Do not spell the child as `scanedimage`; the literal is `scaned-image`.
 
+## Final semantic correction — response XML property values vs names (2026-11-29)
+
+The prior note that called the strings "success" and "base64" response property keys was imprecise and is superseded.
+
+- TScanCommand+0x34 is a TXMLResponseScanType object, not a generic untyped response node.
+- The generated response model is XML v1.0 root response-scan, with status and errorCode attributes and a scaned-image child. The child has imageName and encoding attributes; the image Base64 payload is its text.
+- In GetNextPage, literal "success" is passed as the **value** for Status; literal "base64" is passed as the **value** for the child Encoding field. They are not XML property names.
+- The property names are supplied by the generated accessors: status, errorCode, scaned-image, imageName, and encoding. The response string workflow now dumps the underlying addresses to independently verify these spellings.
+- The literal "error" at 0x004F2BF8 belongs to LoadRequestXML's request-side error parsing/diagnostic path; it must not be conflated with the response model's ErrorCode attribute.
+- The fallback text "Operation failure. Unknown Error!" remains an error message, not a field name. "SCAN: NextPage Requested." and "SCAN: NewDocument." are diagnostic log strings.
+
+The response state byte +0x28 still has four observed branches. The exact status/errorCode values for every branch and the complete error mapping remain to be correlated.

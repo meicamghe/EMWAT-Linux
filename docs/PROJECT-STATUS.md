@@ -3957,3 +3957,16 @@ The separate strings at 0x004BA350 ("view"), 0x004BA368 ("readonly"), and 0x004B
 ## 2026-11-29 — Scanner response XML advanced
 
 The GetNextPage callsite confirms response property keys success and base64; LoadRequestXML consumes error as an error property. “Operation failure. Unknown Error!” is fallback text, while “SCAN: NextPage Requested.” and “SCAN: NewDocument.” are diagnostic logs. The XML root name, success value/type and state-byte meanings remain open.
+
+## Final semantic correction — response XML property values vs names (2026-11-29)
+
+The prior note that called the strings "success" and "base64" response property keys was imprecise and is superseded.
+
+- TScanCommand+0x34 is a TXMLResponseScanType object, not a generic untyped response node.
+- The generated response model is XML v1.0 root response-scan, with status and errorCode attributes and a scaned-image child. The child has imageName and encoding attributes; the image Base64 payload is its text.
+- In GetNextPage, literal "success" is passed as the **value** for Status; literal "base64" is passed as the **value** for the child Encoding field. They are not XML property names.
+- The property names are supplied by the generated accessors: status, errorCode, scaned-image, imageName, and encoding. The response string workflow now dumps the underlying addresses to independently verify these spellings.
+- The literal "error" at 0x004F2BF8 belongs to LoadRequestXML's request-side error parsing/diagnostic path; it must not be conflated with the response model's ErrorCode attribute.
+- The fallback text "Operation failure. Unknown Error!" remains an error message, not a field name. "SCAN: NextPage Requested." and "SCAN: NewDocument." are diagnostic log strings.
+
+The response state byte +0x28 still has four observed branches. The exact status/errorCode values for every branch and the complete error mapping remain to be correlated.
