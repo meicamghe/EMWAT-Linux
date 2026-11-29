@@ -1178,10 +1178,11 @@ The screenshots `when open.png` and `when close.png` committed on 2026-11-25 exp
 - Work is isolated on `fix/numeric-xml-version-validation`; no production method registry changes and no Wine dependency.
 - Tests/CI have not yet been run for this branch.
 
-## Resume checkpoint — Writer alignment audit
+## Resume checkpoint — Writer alignment and image payload audit
 
 - Continue on branch `feat/writer-field-alignment-audit`, based on `fix/numeric-xml-version-validation`.
-- New read-only module: `python/src/emwat_linux/writer_field_alignment.py`; tests: `python/tests/test_writer_field_alignment.py`.
-- It reports exact field-ID/property-name spelling overlaps as candidates only, flags duplicate field IDs, and ignores UNO enumeration order. It does not read values or mutate Writer.
-- Run focused tests and then the full Python suite when a working checkout/runtime is available. Do not claim these tests passed until executed.
-- Next evidence needed: sanitized real Almas `wordConfig` plus a representative Writer document/template containing the corresponding fields/properties. Only then can candidate mappings be verified and a separate explicit mapping table introduced.
+- The repository's existing `field_mapping_audit.py` is the correct Word/Writer comparison path. Do not add a second audit that compares raw XML field IDs directly with Writer custom-property names; the native Word descriptor construction uses Word custom-property names and a corresponding `wordConfig.fields` index.
+- Added `python/src/emwat_linux/image_payload_audit.py` and six focused tests. It validates inline image signatures and MIME metadata only; it does not write or insert images.
+- External `signData` parameter fields remain unresolved and must not be treated as inline image bytes.
+- Tests have not been executed and no Actions run was triggered. Run focused tests and then the full Python suite when a working checkout/runtime is available.
+- Next: inspect native `letterImages` and `signData` data flow, especially the external parameter transformation and image anchor/placement path. Do not infer concatenation from the strings dump alone.
