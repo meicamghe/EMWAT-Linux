@@ -64,6 +64,16 @@ systemctl --user import-environment \
   2>/dev/null || true
 
 systemctl --user daemon-reload
+
+# Never race the existing Windows/Wine Agent for the captured port.
+if command -v ss >/dev/null 2>&1 && ss -ltnH | awk '$4 ~ /:1984$/ { found=1 } END { exit !found }'; then
+  echo "Port 1984 is already listening."
+  echo "The native package and user unit are installed, but the service was NOT started or enabled."
+  echo "Stop the existing Wine Agent, then run:"
+  echo "  systemctl --user enable --now emwat-linux-bridge.service"
+  exit 0
+fi
+
 systemctl --user enable --now emwat-linux-bridge.service
 
 echo
