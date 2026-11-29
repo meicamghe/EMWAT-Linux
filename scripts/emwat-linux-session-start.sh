@@ -12,7 +12,7 @@ fi
 
 # XDG autostart normally runs after the desktop is ready. Keep a bounded wait
 # for slower sessions so DISPLAY/WAYLAND_DISPLAY are not missed at login.
-for _ in $(seq 1 60); do
+for ((attempt = 0; attempt < 60; attempt++)); do
   if [[ -n "${DISPLAY:-}" || -n "${WAYLAND_DISPLAY:-}" ]]; then
     break
   fi
