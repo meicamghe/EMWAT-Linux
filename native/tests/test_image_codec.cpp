@@ -60,6 +60,19 @@ int main() {
     assert(corrupt_tiff_rejected);
 
     save_image_file({page(1), page(20)}, tif);
+    {
+        TIFF* raw = TIFFOpen(tif.string().c_str(), "r");
+        assert(raw != nullptr);
+        std::uint32_t directory_count = 0;
+        do {
+            std::uint16_t compression = 0;
+            assert(TIFFGetField(raw, TIFFTAG_COMPRESSION, &compression) == 1);
+            assert(compression == COMPRESSION_LZW);
+            ++directory_count;
+        } while (TIFFReadDirectory(raw));
+        assert(directory_count == 2);
+        TIFFClose(raw);
+    }
     auto tif_pages = load_image_file(tif);
     assert(tif_pages.size() == 2);
     assert(tif_pages[0].pixels.width == 2 && tif_pages[1].pixels.height == 2);
