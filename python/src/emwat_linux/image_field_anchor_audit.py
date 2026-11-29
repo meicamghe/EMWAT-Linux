@@ -33,9 +33,10 @@ def audit_image_field_anchor_candidates(
     """Find exact structural-name intersections for image field identifiers.
 
     For a twin field, the full identifier and both dagger-separated members
-    are checked independently. Matching is case-sensitive and preserves
-    Writer catalog order. An intersection is a lead for manual verification,
-    never proof of an insertion anchor.
+    are checked independently. Besides document structures, this includes
+    custom-property names and DocInfo.Custom field references. All matches
+    are case-sensitive and preserve catalog order. They are leads for manual
+    verification, never proof of an insertion anchor.
     """
     structures = (
         ("bookmark", writer_catalog.bookmarks),
@@ -45,6 +46,15 @@ def audit_image_field_anchor_candidates(
         ("text_frame", writer_catalog.text_frames),
         ("graphic_object", writer_catalog.graphic_objects),
         ("document_index", writer_catalog.document_indexes),
+        ("custom_document_property", writer_catalog.custom_document_properties_in_info_order),
+        (
+            "docinfo_custom_text_field",
+            tuple(
+                field.custom_property_name
+                for field in writer_catalog.text_fields
+                if field.custom_property_name is not None
+            ),
+        ),
     )
     audits: list[ImageFieldAnchorAudit] = []
     for field in fields:
