@@ -3839,3 +3839,20 @@ The complete SeparateImages dispatch is Save(filename/TIFF codec) → GetFrameCo
 The Word print worker's JobFinishes.GAM sentinel is a separate stage: FileExists polling every 10 ms, deadline 30 seconds + 2 seconds per page, then Windows-only taskkill/Spooler recovery. The sentinel producer is not in this BPL. The .tif output suffix is separate; do not conflate it with JobFinishes.GAM. Linux should use a scoped per-job CUPS/IPP completion signal rather than global spooler recovery.
 
 Evidence: workflow run 46227178460; full crosswalk in docs/GDIPLUS-IMPORT-WRAPPER-RECONCILIATION-2026-11-29.md.
+
+
+## 2026-11-29 — Parallel lanes: Word events, scanner XML, ImageEn, GAM printer
+
+- Branch head at analysis: `80547b881bfd6364109d06f5b361f8c602d0b71c`.
+- Reverse-engineering Run #85 (46228412666): 3/3 jobs successful.
+- Deep follow-up Run #56 (46227610621): 4/4 jobs successful.
+- GDI+ ownership/codec Run #11 (46227178460): 5/5 jobs successful.
+- PR checks on the analyzed head: Debian package, GTK smoke, native image core, Python bridge all successful.
+
+New static findings and corrections are documented in `docs/PARALLEL-REVERSE-ENGINEERING-FOLLOWUP-2026-11-29.md`:
+1. Word event context stores BeforeSave, NewDocument, WindowActivate, and a conditional BeforeClose/BGPrint callback pair. BeforeSave writes TRUE to its by-reference Cancel flag when TWordViwer+0x5E is zero; BeforeClose semantics remain unresolved.
+2. Scanner VerifyConstraints compares `none`, `jpg`, `yes`, and `no`, writes normalized values into identified object offsets, and emits four Persian image/resolution validation messages. XML property names are not yet proven.
+3. Correction: `0x00624F4C` is a decrement-and-return helper, not a confirmed acquisition routine. `0x004B0154` is an import thunk at IAT `0x00630D70`; exact imported API remains open.
+4. GAM printer profile keys and registry/profile API imports are mapped at the string/callsite level. Effective INI paths and helper parameter order remain open.
+
+All are static-analysis results. No runtime changes were made; live Almas, physical printer/scanner, and real Word event behavior remain acceptance gates. PR #6 remains Draft/open/unmerged.
