@@ -828,3 +828,9 @@ Interface getter slots: +0xAC Type, +0xB0 DriverDialog, +0xB4 ImageEditor, +0xB8
 
 No runtime code changed. PR #6 remains Draft/open/unmerged. Outstanding: GEAR result-image class VMT, TCaptionItem slots, LoadDocument caller/source, signature temp-file lifetime, literal OpenAsFree strings, and GAM sentinel producer.
 
+## 2026-11-29 — SignData call boundary closed
+
+The internal connector request keys are confirmed: `wordConfig`, `wordBody`, `letterImages`, `signData`. `wordConfig` is a required non-null receiver object; the call is `wordConfig.LoadDocument(wordBody, letterImages, signData)`. Missing wordConfig raises the binary's exact message `Requset XML is not valid (wordConfig parameter is null)`. Inside LoadDocument a separate per-document context object (class reference `0x004B104C`, identity pending VMT) stores letterImages at `+0x40` and signData at `+0xF4). Correction: this is not a field on TWordViwer itself.
+
+OpenAsFree constants are now decoded: Status `edit`, ViewMode `free`; predicate is `Status=="edit" OR ViewMode=="free" OR ViewMode empty`. The SignData field source and argument order are closed; the context class VMT and exact consumer field mapping remain.
+

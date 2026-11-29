@@ -452,3 +452,22 @@ The separate TEmwatDocPrintHandler uses content controls Receivers, ReceiverDeps
 
 Remaining evidence gates: TCaptionItem interface slot/property ownership, LoadDocument caller and stack string source, signature temp-file producer/lifetime, literal OpenAsFree strings, GEAR result-image class identity, and GAM sentinel producer. No runtime code changed.
 
+## WordConfig/SignData request contract and OpenAsFree literals — 2026-11-29
+
+The full `TScanDocument.PerformMethod` caller now confirms the internal request keys and argument order:
+
+- `wordConfig`: required non-null receiver object. It is used as `Self` for the `LoadDocument` call.
+- `wordBody`: document-body string, passed in EDX. If missing/empty, the method normalizes it to an empty string rather than raising the wordConfig-null error.
+- `letterImages`: optional interface/object, passed in ECX.
+- `signData`: optional string, passed as the final stack argument.
+
+The call is effectively `wordConfig.LoadDocument(wordBody, letterImages, signData)`. If `wordConfig` is absent/null, the BPL raises the exact message `Requset XML is not valid (wordConfig parameter is null)` (the misspelling is in the binary). The method brackets the call with CoInitialize/CoUninitialize and sets its completion byte after success.
+
+Inside `TWordViwer.LoadDocument`, the viewer creates a separate per-document context object using class reference `0x004B104C). It stores the `letterImages` interface at context offset `+0x40` and copies the `signData` string from stack argument `[EBP+0x10]` to context offset `+0xF4`. This is not `TWordViwer+0xF4`; the context object's class identity is pending VMT inspection. The context is then passed through the WordConfig field-dictionary population path. The Linux JSON adapter's Base64 `wordConfig` XML is a higher-level representation; do not equate that serialized field with the internal COM receiver object.
+
+The four internal keys decode exactly to `wordConfig`, `wordBody`, `letterImages`, and `signData`. The error string is `Requset XML is not valid (wordConfig parameter is null)`; thread lifecycle strings are `CoInitializing thread` and `CoUnInitializing thread. ok.`.
+
+The OpenAsFree literals are now decoded: `K_status = "edit"` and `K_viewMode = "free"`. Exact predicate:
+`OpenAsFree = (Status == "edit") OR (ViewMode == "free") OR (ViewMode is empty)`.
+This supersedes the earlier “literal values pending” note.
+

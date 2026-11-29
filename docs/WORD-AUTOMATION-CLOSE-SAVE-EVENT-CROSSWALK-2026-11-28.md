@@ -177,3 +177,14 @@ The compared strings are at `0x004BAB28` and `0x004BAB40`; their literal values 
 
 The event fields map to ApplicationEvents2 DISPIDs 6–9: BeforeClose (6), BeforePrint (7), BeforeSave (8), NewDocument (9). The type-library IID is `000209FE-0000-0000-C000-000000000046`; the raw connection-point IID has not been recovered from the registration code.
 
+## OpenAsFree literal values resolved — 2026-11-29
+
+The two constants read by `OnTmrAutoSave` are now decoded:
+- `K_status = "edit"` at `0x004BAB28`.
+- `K_viewMode = "free"` at `0x004BAB40`.
+
+The exact predicate for the byte at `TWordViwer+0x5F` is:
+`OpenAsFree = (Status == "edit") OR (ViewMode == "free") OR (ViewMode is empty)`.
+
+This supersedes the earlier note that the literal values were pending. The flag is still document-mode dependent; it is not a global user preference.
+

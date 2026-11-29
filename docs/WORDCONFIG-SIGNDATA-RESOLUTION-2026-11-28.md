@@ -435,3 +435,22 @@ The separate print handler's content controls are `Receivers`, `ReceiverDeps`, `
 
 Still open: exact TCaptionItem interface slots/property ownership, caller-supplied LoadDocument stack string, decoded signature-image temporary-file producer/lifetime, and the actual literal values behind the OpenAsFree status/view-mode comparisons. The SignData workflow has been extended to dump these items; no runtime change is justified until its artifact is inspected.
 
+## Internal connector argument contract — 2026-11-29
+
+The `TScanDocument.PerformMethod` body at `0x005EE82C–0x005EEB47` now decodes the four dictionary keys and the direct `LoadDocument` call:
+- `wordConfig`: required non-null receiver object; EAX/This for `LoadDocument`.
+- `wordBody`: document-body string; EDX argument.
+- `letterImages`: interface/object; ECX argument.
+- `signData`: final stack string argument.
+
+The call is `wordConfig.LoadDocument(wordBody, letterImages, signData)`. A null wordConfig raises the exact BPL text `Requset XML is not valid (wordConfig parameter is null)`. Missing/empty wordBody is normalized to an empty string; letterImages and signData are read as optional values. The caller performs CoInitialize/CoUninitialize around this call.
+
+`LoadDocument` constructs a separate per-document context object through class reference `0x004B104C). It stores the `letterImages` interface at context offset `+0x40` and the `signData` string from `[EBP+0x10]` at context offset `+0xF4). This is not `TWordViwer+0xF4`; the context class identity is pending the VMT artifact. The object is then used by the WordConfig field dictionary and image-field pipeline.
+
+The external Linux adapter remains a higher-level JSON layer: its `wordConfig` parameter is Base64 XML parsed by `parse_word_config`, while `letterImages` and `signData` are preserved as opaque external parameters and bound by `paramId`. Do not assume the JSON `wordConfig` string is byte-identical to the internal COM receiver object.
+
+## OpenAsFree literal values — 2026-11-29
+
+The two status/view-mode constants are decoded: `K_status="edit"`, `K_viewMode="free"`. Thus:
+`OpenAsFree = (Status == "edit") OR (ViewMode == "free") OR (ViewMode is empty)`.
+
