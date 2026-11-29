@@ -586,7 +586,7 @@ jobs:
           mkdir -p deep-followup/word-printer
           python tools/list_td32_symbols.py analysis-input/EmwatMethods.bpl1 \
             THidePrintingThread TCreateTiff SeparteImages GetPrinterName \
-            SetPrinterForTiffout CheckPrinterPaused Zanprinter@Finalization Get_ActivePrinter Set_ActivePrinter \
+            SetPrinterForTiffout CheckPrinterPaused InstallZanPrinter GetZanInstallDir Zanprinter@Finalization Get_ActivePrinter Set_ActivePrinter \
             > deep-followup/word-printer/symbol-index.md
           python - <<'PY'
           from pathlib import Path
@@ -602,7 +602,7 @@ jobs:
               address, name = cols[0].strip("`"), cols[4].strip("`")
               if any(term in name.casefold() for term in (
                   "thideprintingthread", "separteimages", "getprintername",
-                  "setprinterfortiffout", "checkprinterpaused", "zanprinter@finalization", "get_activeprinter",
+                  "setprinterfortiffout", "checkprinterpaused", "installzanprinter", "getzaninstalldir", "zanprinter@finalization", "get_activeprinter",
                   "set_activeprinter"
               )):
                   rows.append((address, name))
