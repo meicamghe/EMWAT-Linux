@@ -155,6 +155,8 @@ jobs:
           python tools/find_td32_class_procedures.py analysis-input/EmwatMethods.bpl1 \
             TWordViwer TXMLFieldType TXMLCaptionType TXMLCaptionsType TfrmSimpleImageEditor \
             TSetOfSinglePageImages TSetOfMultiPageImages > "$out/class-procedure-index.md"
+          strings -el analysis-input/EmwatMethods.bpl1 | grep -Ei 'image/\\*|base64|urlencoded|signData|separator|paramId|concator|mimetype|encryption' \
+            > "$out/utf16-field-and-sign-data-strings.txt" || true
           python tools/inspect_delphi_vmt_address.py analysis-input/EmwatMethods.bpl1 0x004B104C \
             "$out/sign-data-context-classref-004B104C.md" || true
           python tools/inspect_delphi_vmt_address.py analysis-input/EmwatMethods.bpl1 0x004B10A4 \
