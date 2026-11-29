@@ -48,7 +48,10 @@ def _parse_parent_origins(raw: str) -> frozenset[str]:
         except ValueError:
             valid_port = False
         if (
-            parsed.scheme not in {"http", "https"}
+            not origin.isascii()
+            or any(ch.isspace() or ord(ch) < 33 for ch in origin)
+            or "\\" in origin
+            or parsed.scheme not in {"http", "https"}
             or not parsed.netloc
             or parsed.hostname is None
             or parsed.username is not None
@@ -60,7 +63,10 @@ def _parse_parent_origins(raw: str) -> frozenset[str]:
             or not valid_port
         ):
             raise ValueError(f"invalid bare HTTP(S) origin: {origin!r}")
-    return origins
+    return frozenset(
+        f"{urlsplit(origin).scheme.lower()}://{urlsplit(origin).netloc.lower()}"
+        for origin in origins
+    )
 
 
 def load_config(environ: dict[str, str] | None = None) -> BridgeServiceConfig:
