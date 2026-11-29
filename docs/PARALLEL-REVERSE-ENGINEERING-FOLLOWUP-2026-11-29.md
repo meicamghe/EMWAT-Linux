@@ -333,3 +333,31 @@ The previous section withdrawing the absent-attribute default was based on a new
 
 **Final conclusion:** absent `forceSinglePageFiles` attribute defaults to the AnsiString `no`. Preserve it as a string; do not coerce it to Boolean. The attribute spelling, absent default, and getter body are confirmed. Accepted non-default lexical values and the exact Variant/interface-to-string conversion semantics remain open. This supersedes the 2026-11-29 “default unresolved” correction above.
 
+## Consolidated parallel closure — 2026-11-29
+
+### XMLRTL and ForceSinglePageFiles
+
+Resolved XMLRTL helpers: `44B488=GetAttributeNodes`, `44B498=HasAttribute`, `44B4C0=SetAttribute`, `44B4D8=GetChildNodes`, `44B508=RegisterChildNode`.
+
+Final ForceSinglePageFiles pair (supersedes earlier same-day corrections):
+- `0x004EA7A8` is getter-shaped despite TD32 `Set_ForceSinglePageFiles`. EDX is an output AnsiString address; `rtl230.bpl!@System@@LStrAsg` (IAT `0x0062ED30`) initializes it to `no`. It then checks `HasAttribute("forceSinglePageFiles")`; if present it reads/converts the attribute, otherwise output remains AnsiString `no`.
+- `0x004EA8A8` is setter-shaped despite TD32 `Get_Constraints`; it calls `TXMLNode.SetAttribute` with key `forceSinglePageFiles`.
+- `0x004EA760` registers child `constraints` and calls AfterConstruction.
+Preserve `no` as a string. Accepted non-default lexical values remain open.
+
+### Scanner constraints/output
+
+`TScanCommand.Finalization` maps `colorDepth`: 1=`سياه/سفيد` (black/white), 4=`طيف سياه و سفيد` (grayscale), 8=`طيف سياه و سفيد يا 256 رنگ` (grayscale/256 colors), 24=`رنگي 24 بيت` (24-bit color). Numeric fields: `minResolution +0x0C`, `maxResolution +0x10`, `maxFileSize +0x14` KiB; file size is compared in bytes against `maxFileSize*1024`. Next-page extension table contains `.tif`, `.jpg`, `.bmp`. `TFaxDocument.PerformMethod` uses `euGetASFileName` to generate a non-colliding name, calls `TScanCommand.GetNextPage`, and returns the image name through response-scan. Nested `none/jpg/yes/no` property ownership remains unresolved.
+
+### ImageEn vs GEAR
+
+Editor path: `TIEWia.GetRoot (4B0104) → TImageEnMIO.SelectAcquireSource (4B0124) → TImageEnMIO.Acquire (4B012C)`; `InsertPicture` sets MIO +0x38=1 before Acquire. Global set byte `0x0050A410=0x01`; current ImageEn docs describe TWAIN/WIA/DCIM API choices, but exact legacy enum bit remains conditional pending PKIECtrl23 RTTI. Other imports: PrintImage `4B0154`, GetImageCount `4B0174`, GetMultiSelectedImagesCount `4B0184`, GetMultiSelectedImages `4B0194`, MultiSelectSortList `4B01B4`, SetJpegQuality `4B01EC`, MoveImage `4B020C`. ScanPicture is a one-byte ret stub. Keep this editor route separate from production GEAR.
+
+GEAR VMT `0x004EE074`: self-pointer/size/class confirmed; first slots +0 HasError, +4 CheckOutputParameter, +8 SelectScanner. Exact field-name/offset mapping is withdrawn pending a real field-table parser. Direct code: HasError reads +0x24 and calls interface slot +0x0C; SelectScanner reads +0x28, calls slots +0x0C/+0x04, calls `IG_scan_pages`, stores result at +0x4C. The long TD32-labelled SetEditorForm body bounds an integer with +0x30 and writes +0x34; the short SetCurrentPage body ignores its integer argument and calls `IG_scan_source_select`. No ADF/Duplex semantics assigned.
+
+### Printer and TIFF
+
+Winspool imports are inspection-only: EnumPrintersA/W, OpenPrinterA/W, GetPrinterA, EnumJobsW, ClosePrinter. No StartDocPrinter, WritePrinter, or SetPrinter import in this BPL. Sentinel consumer `JobFinishes.GAM`: stale-file removal, 10 ms polling, deadline 30 s + 2 s/page; producer remains external/unproven.
+
+Linux TIFF now sets `TIFFTAG_ROWSPERSTRIP=page.height` to match Windows `rowsperstrip=Each page as a single strip`. Regression uses a 64×256 page and asserts full-height strip per directory, LZW, and two pages. Native core, Sanitizer, GTK smoke, Python bridge, Debian lifecycle passed on code commit `2f713ee`.
+

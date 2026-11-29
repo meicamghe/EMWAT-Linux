@@ -164,3 +164,7 @@ The writer `TWordViwer.OnTmrAutoSave` at `0x004B9682` sets `TWordViwer+0x5F` usi
 
 The flag is false only when Status is not `edit`, ViewMode is not `free`, and ViewMode is non-empty. This completes the static constant and branch predicate. It does not establish which values the live Almas config returns for each document class; capture those values before altering Linux close/save behavior.
 
+## 2026-11-29 — OpenAsFree predicate completed
+
+The writer at OnTmrAutoSave (0x004B9682) compares Status against UTF-16LE `edit` (0x004BAB28) and ViewMode against UTF-16LE `free` (0x004BAB40), and also treats empty ViewMode as true. Exact predicate: `OpenAsFree = (Status=="edit") OR (ViewMode=="free") OR (ViewMode=="")`. This is static logic; live Almas values for each document type still require capture.
+

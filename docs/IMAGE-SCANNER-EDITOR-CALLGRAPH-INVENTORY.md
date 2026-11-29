@@ -746,3 +746,9 @@ The method named `SetCurrentPage` does not read its integer argument and calls `
 
 Withdraw the prior exact field-name/offset mapping. The class VMT and first three virtual slots are confirmed; field-table output is still raw and not parsed. Direct method-body offsets only: HasError reads +0x24; SelectScanner reads +0x28 and stores IG_scan_pages result at +0x4C; the long method at +0x004EFF94 bounds an integer by +0x30 and stores it at +0x34. The short method labelled SetCurrentPage ignores its integer argument and calls IG_scan_source_select with virtual slot +0 result. Keep these as raw facts until the field table is decoded.
 
+## 2026-11-29 — ImageEn editor acquisition and print imports
+
+The ImageEn editor acquisition path resolves as TIEWia.GetRoot (0x004B0104) → TImageEnMIO.SelectAcquireSource (0x004B0124) → TImageEnMIO.Acquire (0x004B012C). InsertPicture passes global API-set byte 0x0050A410=0x01, sets MIO +0x38=1, then calls Acquire. Exact TIEAcquireApi enum bit remains conditional pending PKIECtrl23 RTTI; current ImageEn docs list TWAIN/WIA/DCIM options, so TWAIN-only is not asserted.
+
+Other imports: PrintImage 0x004B0154, GetImageCount 0x004B0174, GetMultiSelectedImagesCount 0x004B0184, GetMultiSelectedImages 0x004B0194, MultiSelectSortList 0x004B01B4, SetJpegQuality 0x004B01EC, MoveImage 0x004B020C. DoPrintingPanel calls PrintImage four times and enumerates image count/multi-selection. ScanPicture remains a one-byte ret stub. This editor path is distinct from production GEAR.
+

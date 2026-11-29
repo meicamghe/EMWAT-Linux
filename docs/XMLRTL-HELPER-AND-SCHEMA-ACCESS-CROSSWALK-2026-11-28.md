@@ -138,3 +138,17 @@ The latest helper trace alone could not resolve `0x00401250` because the target 
 
 Consequently, `0x004EA7A8` is a getter-shaped routine with EDX as the output AnsiString address. It initializes that output to literal `no`, then checks `forceSinglePageFiles`; if present, it reads/converts the attribute and replaces the output. If absent, the value remains AnsiString `no`. The TD32 Set label is stale. The adjacent `0x004EA760` routine registers the `constraints` child and calls AfterConstruction; its TD32 Get label is stale. This supersedes the older unresolved-default paragraphs above. Do not coerce the default to Boolean.
 
+## Final XMLRTL helper/accessor crosswalk — 2026-11-29
+
+- `0x0044B488`: `TXMLNode.GetAttributeNodes`
+- `0x0044B498`: `TXMLNode.HasAttribute`
+- `0x0044B4C0`: `TXMLNode.SetAttribute`
+- `0x0044B4D8`: `TXMLNode.GetChildNodes`
+- `0x0044B508`: `TXMLNode.RegisterChildNode`
+
+ForceSinglePageFiles:
+- `0x004EA7A8` is getter-shaped despite the TD32 Set label. EDX is the output AnsiString address; IAT `0x0062ED30` resolves to `rtl230.bpl!@System@@LStrAsg`, which initializes output to literal `no`. If attribute `forceSinglePageFiles` exists it is read/converted; if absent, output remains AnsiString `no`.
+- `0x004EA8A8` is setter-shaped despite TD32 Get_Constraints; it calls SetAttribute with key `forceSinglePageFiles`.
+- `0x004EA760` registers child `constraints` and calls AfterConstruction.
+This supersedes prior same-day conflicting interpretations. Preserve the default as text, not Boolean.
+

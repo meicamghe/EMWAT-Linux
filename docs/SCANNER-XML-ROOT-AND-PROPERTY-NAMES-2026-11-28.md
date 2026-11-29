@@ -43,3 +43,7 @@ The property names appear in both getter/setter-related code paths. The XML prop
 - `0x004EA760` is the `constraints` child-node registration/AfterConstruction path, not the ForceSinglePageFiles getter.
 - Do not Boolean-coerce; accepted non-default lexical values remain to be established.
 
+## 2026-11-29 — Output property and response contract
+
+The output model's `forceSinglePageFiles` getter-shaped routine at 0x004EA7A8 defaults to AnsiString `no` via rtl230 @LStrAsg, then reads/converts the attribute if present. The setter-shaped routine at 0x004EA8A8 writes the attribute through XMLRTL SetAttribute. 0x004EA760 registers the separate `constraints` child. Next-page output suffixes are .tif/.jpg/.bmp. Response remains response-scan v1.0 with status, errorCode and scanedimage/imageName/encoding.
+

@@ -824,3 +824,9 @@ No physical scanner acceptance is claimed.
 
 The class VMT and leading virtual slots are verified, but the earlier field-name/offset pairs are withdrawn. The current inspection script emitted raw field-table bytes without decoding entries. Direct evidence only: `HasError` reads object offset +0x24 and calls interface slot +0x0C; `SelectScanner` reads +0x28 and calls interface slots +0x0C/+0x04; `IG_scan_pages` return is stored at +0x4C. The long body at `0x004EFF94` behaves as an integer page-index setter (bounds +0x30, writes +0x34), while the short body labelled SetCurrentPage ignores its integer argument and calls `IG_scan_source_select`. Do not assign field names until a parser and code cross-check are complete.
 
+## 2026-11-29 — Production scanner constraints and GEAR boundary
+
+`TScanCommand.Finalization` maps colorDepth values 1/4/8/24 to black/white, grayscale, grayscale-or-256-colors, and 24-bit color. minResolution is command +0x0C, maxResolution +0x10, maxFileSize +0x14 KiB. The next-page suffix table is .tif/.jpg/.bmp. The connector uses euGetASFileName for unique output naming and calls GetNextPage.
+
+TGearImgProc VMT 0x004EE074 has verified self-pointer/size/class and leading slots +0 HasError, +4 CheckOutputParameter, +8 SelectScanner. Exact field-name/offset pairs remain withdrawn until raw RTTI is parsed. Direct code only: HasError reads +0x24 and calls interface slot +0x0C; SelectScanner reads +0x28, calls slots +0x0C/+0x04, calls IG_scan_pages and stores result at +0x4C. Long TD32-labelled SetEditorForm bounds integer using +0x30 and writes +0x34; short SetCurrentPage ignores its integer argument and calls IG_scan_source_select. No ADF/Duplex semantics assigned.
+

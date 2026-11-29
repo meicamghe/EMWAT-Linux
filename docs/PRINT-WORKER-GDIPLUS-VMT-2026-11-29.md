@@ -125,3 +125,8 @@ The complete SeparateImages dispatch is Save(filename/TIFF codec) → GetFrameCo
 The Word print worker's JobFinishes.GAM sentinel is a separate stage: FileExists polling every 10 ms, deadline 30 seconds + 2 seconds per page, then Windows-only taskkill/Spooler recovery. The sentinel producer is not in this BPL. The .tif output suffix is separate; do not conflate it with JobFinishes.GAM. Linux should use a scoped per-job CUPS/IPP completion signal rather than global spooler recovery.
 
 Evidence: workflow run 46227178460; full crosswalk in docs/GDIPLUS-IMPORT-WRAPPER-RECONCILIATION-2026-11-29.md.
+
+## 2026-11-29 — Printer queue API boundary
+
+The analyzed BPL imports Winspool EnumPrintersA/W, OpenPrinterA/W, GetPrinterA, EnumJobsW and ClosePrinter for printer/job inspection. No StartDocPrinter, WritePrinter or SetPrinter import was found. The BPL configures GAM driver INI and inspects queue state; no job-submission path is proven in this module. THidePrintingThread consumes JobFinishes.GAM (stale removal, 10 ms polling, 30 s + 2 s/page); producer remains external/unproven.
+

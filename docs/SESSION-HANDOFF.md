@@ -787,3 +787,15 @@ Scanner XML helper cross-check: +0x00401448 resolves to rtl230 TInterfacedObject
 
 A prior correction withdrew the default because the latest trace stopped at the relocated IAT pointer. That withdrawal was incorrect: earlier completed workflow `46184004625`, artifact `15279400408`, contains the Delphi BPL package-import crosswalk and resolves `0x0062ED30` to `rtl230.bpl!@System@@LStrAsg`. In `0x004EA7A8`, ESI is the output AnsiString address and the call at `0x004EA7CF` assigns literal `no` before checking `forceSinglePageFiles`. If absent, the output remains AnsiString `no`; if present, the attribute is read and converted to a string. `0x004EA760` registers the `constraints` child and calls AfterConstruction. The TD32 getter/setter labels are stale/swapped. Preserve the default as string `no`, not Boolean false. Accepted non-default values remain open.
 
+## 2026-11-29 — Consolidated handoff
+
+- Word: `OpenAsFree = Status=="edit" OR ViewMode=="free" OR ViewMode==""`; UTF-16LE literals at `0x004BAB28` and `0x004BAB40`.
+- XMLRTL helpers: GetAttributeNodes `44B488`, HasAttribute `44B498`, SetAttribute `44B4C0`, GetChildNodes `44B4D8`, RegisterChildNode `44B508`. ForceSinglePageFiles getter-shaped routine `4EA7A8` defaults to AnsiString `no`; setter-shaped routine `4EA8A8` writes the attribute; `4EA760` registers `constraints`. TD32 labels stale.
+- Scanner: colorDepth 1/4/8/24 maps to black/white, grayscale, grayscale-or-256-colors, 24-bit. minResolution +0x0C, maxResolution +0x10, maxFileSize +0x14 KiB. Output suffixes .tif/.jpg/.bmp; connector calls euGetASFileName and GetNextPage.
+- ImageEn editor path: GetRoot → SelectAcquireSource(mask 0x01) → Acquire; MIO +0x38 set to 1. Enum bit is conditional pending deployed PKIECtrl23 RTTI. ScanPicture is stub. Separate from GEAR.
+- GEAR VMT first slots confirmed; raw field offsets not assigned. IG_scan_pages and IG_scan_source_select arguments remain opaque.
+- GAM Winspool imports are queue/printer inspection only; sentinel consumer waits 10 ms intervals, 30 s + 2 s/page; producer remains unproven.
+- Linux TIFF now uses one full-height strip per page; 64×256 regression verifies rowsperstrip, LZW and multipage. Four standard CI workflows passed on code commit `2f713ee`.
+
+See the parallel follow-up report for details. Physical scanner/printer and live Almas acceptance remain open.
+

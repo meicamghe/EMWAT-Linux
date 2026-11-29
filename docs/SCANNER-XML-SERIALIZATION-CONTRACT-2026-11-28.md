@@ -177,3 +177,9 @@ The completed package-import analysis from workflow `46184004625`, artifact `152
 
 The TD32 labels are stale/swapped: `0x004EA7A8` is getter-shaped despite `Set_ForceSinglePageFiles`; `0x004EA760` registers the `constraints` child via XMLRTL and calls `AfterConstruction` despite `Get_ForceSinglePageFiles`. Preserve raw lexical values; accepted non-default values and exact conversion behavior remain open.
 
+## 2026-11-29 — Constraint enum and output path closure
+
+`colorDepth` values are 1=`سياه/سفيد` (black/white), 4=`طيف سياه و سفيد` (grayscale), 8=`طيف سياه و سفيد يا 256 رنگ` (grayscale/256 colors), 24=`رنگي 24 بيت` (24-bit color). Command fields: minResolution +0x0C, maxResolution +0x10, maxFileSize +0x14 KiB; size comparison is bytes vs maxFileSize*1024. Next-page output suffix table: .tif, .jpg, .bmp. TFaxDocument.PerformMethod calls euGetASFileName for a non-colliding path and TScanCommand.GetNextPage before returning the image name through response-scan.
+
+ForceSinglePageFiles getter-shaped routine 0x004EA7A8 defaults output AnsiString to `no` via rtl230 @LStrAsg; if attribute exists, it reads/converts it. Setter-shaped routine 0x004EA8A8 calls XMLRTL SetAttribute. 0x004EA760 registers child `constraints`. Preserve `no` as text. Nested none/jpg/yes/no property ownership remains unresolved.
+

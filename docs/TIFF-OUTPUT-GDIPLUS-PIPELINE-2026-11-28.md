@@ -206,3 +206,7 @@ This closes the static GDI+ API, interface-slot, and encoder-parameter contract.
 
 This final section supersedes earlier paragraphs in this historical pipeline note that described the TGPImage Save/SaveAdd slot mapping as unresolved. The static interface/VMT/API contract is closed; runtime output parity remains open.
 
+## 2026-11-29 — Linux single-strip TIFF parity
+
+Windows image.ini explicitly uses `rowsperstrip=Each page as a single strip`. The Linux writer now sets TIFFTAG_ROWSPERSTRIP to each page's full height instead of TIFFDefaultStripSize. The regression fixture uses a 64×256 page and asserts for every directory that ROWSPERSTRIP equals IMAGELENGTH, compression is LZW, and the output has two pages. This is semantic tag parity, not byte-identical GDI+ vs libtiff output.
+

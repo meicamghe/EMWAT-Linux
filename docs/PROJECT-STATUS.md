@@ -3903,3 +3903,9 @@ The exact TGearImgProc field-name/offset mapping previously appended is withdraw
 
 The earlier same-day withdrawal of the absent-attribute default is superseded by completed package-import artifact `15279400408` from workflow `46184004625`: IAT `0x0062ED30` resolves to `rtl230.bpl!@System@@LStrAsg`. `0x004EA7A8` is the getter-shaped body: it initializes the output AnsiString to `no`, then replaces it if `forceSinglePageFiles` exists. Missing attribute therefore yields AnsiString `no`; preserve it as text. `0x004EA760` registers `constraints` and calls AfterConstruction. TD32 labels are stale/swapped. Do not infer accepted non-default values.
 
+## 2026-11-29 — Consolidated closure
+
+Scanner XML helper names and the ForceSinglePageFiles getter/setter pair are resolved; absent attribute defaults to AnsiString `no`. Color-depth mapping (1/4/8/24), resolution/file-size constraints, and .tif/.jpg/.bmp next-page suffixes are recorded. ImageEn editor acquisition is distinct from production GEAR; its API set byte is 0x01, but exact legacy enum meaning remains conditional. GEAR field-name offsets remain intentionally unassigned until the raw field table is parsed.
+
+Runtime change: native TIFF now emits one strip per page to match Windows `rowsperstrip`; a 64×256 fixture asserts full-height strips, LZW and multipage output. Native core, Sanitizer, GTK, Python bridge and Debian lifecycle passed on code commit `2f713ee`. GAM sentinel producer and physical hardware/Almas acceptance remain open.
+
