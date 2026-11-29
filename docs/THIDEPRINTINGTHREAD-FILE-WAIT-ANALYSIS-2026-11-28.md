@@ -144,3 +144,13 @@ The corrected worker string extraction from parallel closure run [46181620053](h
 This strengthens the interpretation that this helper automates the Word printing session and then waits for the GAM completion sentinel before returning to the TIFF conversion path. The literal `Word.Application` is present in this procedure; the exact COM activation, print invocation and sentinel producer remain to be traced. The timeout message specifically points users to document margins, but does not prove which margin setting or page geometry caused a timeout.
 
 The prior Run-1 fallback remains unchanged: it attempts to kill `zvprtsrv.exe` and restart the Windows Spooler, then still requires the final `JobFinishes.GAM` existence predicate to succeed. Linux must not reproduce a global Windows spooler restart; translate only the proven per-job completion semantics.
+
+
+
+## Run 31 — exact wait formula and TIFF-vs-sentinel distinction (2026-11-29)
+
+The new worker artifact confirms helper identities: 0x004032C0 → rtl230.bpl FileExists; 0x00403398 → rtl230.bpl Time; 0x004028D0 → kernel32 Sleep; 0x00404494 → shell32 ShellExecuteW; 0x00402818 → GetVersionExW.
+
+The deadline calculation is exact: current Time plus (30 + 2 × page_count) / 86400 days, i.e. 30 seconds plus 2 seconds per page. The worker checks FileExists(JobFinishes.GAM) and sleeps 10 ms between polls. After timeout it tries to terminate zvprtsrv.exe and restart Spooler; this is Windows-only recovery and must not be copied into Linux.
+
+The four literal references to JobFinishes.GAM are all reads in THidePrintingThread.Execute; the producer is not present as a literal writer in this BPL. The .tif extension at 0x004A071C is separately referenced by SeparateImages, so the sentinel is not the TIFF output file. The timeout text “TIFF Creation Timed Out. Check Doc Margins” belongs to the Word print-worker wait path, not the GDI+ SaveAdd/Flush dispatch.

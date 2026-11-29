@@ -164,3 +164,20 @@ PE import identities and direct wrapper callsites now resolve the relevant GDI+ 
 In `SeparteImages`, the live interface call at `+0x48` (`0x004A0470`) is the initial SaveImageToFile path. The call at `+0x5C` (`0x004A0507`) passes the base image, next page image and encoder parameters inside the page loop, matching SaveAddImage. After the loop, the call at `+0x58` (`0x004A0568`) passes only the base image and encoder parameters; the code has just set the encoder SaveFlag to 20 (`Flush`), matching final SaveAdd. The initial Save includes the first page; later pages are appended; final Flush terminates the multipage encoder sequence.
 
 The static TGPImage RTTI/interface blocks remain non-flat Delphi metadata. The functional slot mapping is high-confidence from call-site argument shape, import thunk identities and loop/finalization placement; this does not claim a full raw VMT pointer-table reconstruction. Runtime TIFF bytes and Almas acceptance are still required.
+
+
+
+## Run 31 — exact GDI+ TIFF codec and multipage encoder semantics (2026-11-29)
+
+The full PE export map and GUID dereference now close the TIFF encoder selection. TGPImageFormat.GetTiff is at 0x0048ED8C and copies the TIFF codec cache entry at 0x0062B338. InitializeCodecs is at 0x0048EDA8; it enumerates native codec metadata and maps BMP/JPEG/GIF/TIFF/PNG FormatId GUIDs into cache globals. EAT names are authoritative here because the TD32 labels are shifted.
+
+The three encoder GUIDs are:
+- EncoderSaveFlag: 292266FC-AC40-47BF-8CFC-A85B89A655DE (pointer slot 0x0062A804).
+- EncoderCompression: E09D739D-CCD4-44EE-8EBA-3FBF8BE4FC58 (pointer slot 0x0062A84C).
+- FrameDimensionPage: 7462DC86-6180-4C7E-8E3F-EE7333A7A483 (pointer slot 0x0062A810).
+
+The actual values in SeparateImages are Compression=2 (LZW), SaveFlag=18 (MultiFrame) for initial Save, SaveFlag=23 (FrameDimensionPage) for each appended page, and SaveFlag=20 (Flush) for final SaveAdd. The static GDI+ sequence is fully identified, but a real Windows output fixture and Linux parity comparison remain required.
+
+## Run 31 — print completion sentinel is not the TIFF output file
+
+THidePrintingThread.Execute waits for JobFinishes.GAM via FileExists, with a 10 ms poll and a deadline of 30 seconds + 2 seconds per page. The timeout path kills zvprtsrv.exe and restarts Spooler on Windows; Linux must use a scoped per-job completion signal instead. The .tif suffix used by SeparateImages is a separate path. The sentinel producer is not present in this BPL and remains an external GAM printer/monitor investigation target.

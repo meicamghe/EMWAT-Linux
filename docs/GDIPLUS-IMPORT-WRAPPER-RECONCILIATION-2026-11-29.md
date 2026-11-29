@@ -115,4 +115,46 @@ No Linux runtime code was changed. Static analysis now gives a concrete TIFF dis
 - Windows/Linux byte parity;
 - real printer/scanner behavior.
 
-The next work is now encoder/format semantics: prove the three GUIDs at `0x0062A804`, `0x0062A84C`, and `0x0062A810`; identify the TIFF codec object copied from `0x0062B338`; then validate a real multi-frame TIFF fixture, worker handoff, and live Almas round trip.
+The next work is runtime acceptance: generate a controlled multi-frame fixture, compare metadata/frame order and output bytes against the Windows reference, and trace the external producer of JobFinishes.GAM in the GAM printer package before the live Almas round trip.
+
+
+
+## 8. Encoder GUIDs, TIFF codec cache, and exact save flags
+
+The parallel encoder artifact resolves the GUID indirections (the values at 0x0062A804/84C/810 are pointers, not inline GUIDs):
+
+| Pointer slot | GUID address | GUID | Meaning |
+|---|---:|---|---|
+| 0x0062A804 | 0x00628228 | 292266FC-AC40-47BF-8CFC-A85B89A655DE | GDI+ EncoderSaveFlag |
+| 0x0062A84C | 0x00628198 | E09D739D-CCD4-44EE-8EBA-3FBF8BE4FC58 | GDI+ EncoderCompression |
+| 0x0062A810 | 0x00628168 | 7462DC86-6180-4C7E-8E3F-EE7333A7A483 | FrameDimensionPage |
+
+The TGPImageCodecInfo enumeration compares native codec FormatId values with image-format GUIDs and fills BSS cache slots:
+
+| Image format GUID VA | Format | Cache global |
+|---|---|---:|
+| 0x006280B8 | BMP | 0x0062B32C |
+| 0x006280E8 | JPEG | 0x0062B330 |
+| 0x00628108 | GIF | 0x0062B334 |
+| 0x00628118 | TIFF | 0x0062B338 |
+| 0x006280F8 | PNG | 0x0062B33C |
+
+The PE EAT corrects another TD32 label shift: 0x0048EDA8 is TGPImageFormat.InitializeCodecs; 0x0048ED8C is TGPImageFormat.GetTiff, and it copies the TIFF cache interface at 0x0062B338. Nearby exports are GetCodecId=0x0048ED18, GetGif=0x0048ED28, GetGuid=0x0048ED44, GetJpeg=0x0048ED54, GetPng=0x0048ED70, GetTiff=0x0048ED8C. The previous TD32 labels in this range are shifted and must not be used as the export-name source.
+
+The encoder parameter values in SeparateImages now have exact GUID semantics:
+- EncoderCompression = 2 → LZW.
+- EncoderSaveFlag = 18 → MultiFrame on the initial Save.
+- EncoderSaveFlag = 23 → FrameDimensionPage for each additional page.
+- EncoderSaveFlag = 20 → Flush in the final SaveAdd.
+
+This closes the static GDI+ multipage TIFF sequence, including the TIFF codec identity. It does not yet establish byte-for-byte parity or live Almas acceptance.
+
+## 9. Word print worker sentinel is a separate completion stage
+
+THidePrintingThread.Execute (0x004A0E88) uses RTL FileExists (0x004032C0) to poll for JobFinishes.GAM (0x004A1784). The string has four literal references, all in this worker's wait loop; the BPL contains no matching producer reference. The producer is therefore outside this module and is likely in the GAM virtual-printer/monitor process, but that external ownership is not yet proven.
+
+The worker computes a deadline from the page count: Time + (30 + 2 × page_count) / 86400 days, i.e. 30 seconds plus 2 seconds per page. It polls with Sleep(10) (10 ms). If the sentinel remains absent, it checks OS version and invokes ShellExecuteW to run taskkill.exe /f /t /im zvprtsrv.exe, then net stop Spooler and net start Spooler (the newer branch uses the RunAs verb). The timeout message “TIFF Creation Timed Out. Check Doc Margins” is emitted on this worker path.
+
+The .tif extension literal at 0x004A071C is separately referenced by SeparateImages; it is not the JobFinishes.GAM sentinel. The worker's timeout is therefore a printer-job completion wait, not the final GDI+ SaveAdd/Flush call. Do not port Windows process killing or global Spooler restart to Linux; implement a scoped per-job CUPS/IPP completion signal and bounded cleanup after the producer contract is established.
+
+Evidence: five-lane workflow run 46227178460, artifacts emwat-gdiplus-tiff-encoder-guid-codec-map and emwat-worker-output-sentinel-lifecycle.
