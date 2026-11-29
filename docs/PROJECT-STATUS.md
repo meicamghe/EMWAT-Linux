@@ -2454,3 +2454,14 @@ This narrows the critical unknown: capture and decode the POST body and response
 - تست‌های واحد برای پاسخ کامل/ناقص، محدودیت loopback، پورت و timeout اضافه شدند؛ **در این مرحله اجرا نشده‌اند**.
 - راهنمای `docs/BRIDGE-SERVICE-DIAGNOSTICS.md` اضافه شد.
 - مانع ساخت launcher تولیدی هنوز حل نشده: originهای واقعی نصب و قرارداد wire پاسخ Cancel/Discard/خطا باید از capture معتبر استخراج شوند. پاسخ موفقیت ساختگی یا origin wildcard اضافه نشود.
+
+
+## سرویس اجرایی Native برای آزمایش — 2026-11-29
+
+- فرمان اجرایی emwat-linux-bridge-serve به بسته افزوده شد؛ تنظیمات از environment file خوانده می‌شود و origin والد الماس اجباری و بدون wildcard است.
+- تنظیمات بر مبنای capture موجود هستند: POST Origin برابر http://127.0.0.1:1984 و parent Referer برابر https://automation.bsi.ir؛ origin والد قابل تنظیم است.
+- سرویس فقط روی 127.0.0.1 bind می‌شود، LibreOffice را از طریق UNO به‌صورت visible و per-document اجرا می‌کند و هنگام بسته‌شدن سند خروجی DOC را در response-word برمی‌گرداند.
+- unit کاربر systemd، فایل نمونه تنظیمات و نصب‌کننده آفلاین‌محور اضافه شدند. نصب‌کننده Wine را متوقف یا حذف نمی‌کند.
+- برای حالت payload بازنگشته، پاسخ HTTP 500 غیرموفق برگردانده می‌شود؛ success جعلی ساخته نمی‌شود. Cancel/Discard wire semantics هنوز از اجرای واقعی Windows به‌طور کامل استخراج نشده‌اند.
+- تست‌های launcher اضافه شده‌اند اما در این مرحله اجرا نشده‌اند. نصب واقعی، نمایش Writer در نشست گرافیکی و ثبت نهایی در Almas هنوز نیازمند آزمایش روی سیستم هدف هستند.
+- راهنمای نصب و تست: docs/NATIVE-BRIDGE-INSTALL-TEST.md.
