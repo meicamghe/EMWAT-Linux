@@ -36,7 +36,7 @@ jobs:
             AddChild ChildNodes Attributes GetDocumentElement NodeName NodeValue \
             NewScanDocument LoadRequestXML VerifyConstraints Finalization \
             > scanner-xml-interface/symbol-index.md
-          for target in 0x004E9D5C 0x004F2B18 0x004F2C4C 0x004F32F4 0x004E9188 0x0062A7FC 0x0062A850 0x004EA760 0x004EA7A8 0x0044B498 0x0044B488 0x0044B4C0 0x0044B4D8 0x0044B508; do
+          for target in 0x004E9D5C 0x004F2B18 0x004F2C4C 0x004F32F4 0x004E9188 0x0062A7FC 0x0062A850 0x004EA760 0x004EA7A8 0x004EB7F4 0x004EB8BC 0x004EB908 0x004EB9C0 0x004EBA48 0x004EBB04 0x004F2558 0x004F2A94 0x0044B498 0x0044B488 0x0044B4C0 0x0044B4D8 0x0044B508; do
             safe=${target#0x}
             python tools/trace_td32_procedure_skipdata.py analysis-input/EmwatMethods.bpl1 "$target" \
               "scanner-xml-interface/procedure-$safe.md" || true
@@ -53,7 +53,7 @@ jobs:
           python tools/resolve_delphi_vmt_slots.py analysis-input/EmwatMethods.bpl1 scanner-xml-interface/delphi-vmt-slots.md || true
           python tools/inspect_delphi_vmt_address.py analysis-input/EmwatMethods.bpl1 0x004E98A4 scanner-xml-interface/txmloutputtype-vmt.md || true
           python tools/inspect_delphi_vmt_address.py analysis-input/EmwatMethods.bpl1 0x004E958C scanner-xml-interface/txmlconfigtype-vmt.md || true
-          python tools/list_td32_symbols.py analysis-input/EmwatMethods.bpl1 TXMLConfigType TXMLOutputType TXMLConstraintsType TXMLResponseScanType TXMLScanDocumentType \
+          python tools/list_td32_symbols.py analysis-input/EmwatMethods.bpl1 TXMLConfigType TXMLOutputType TXMLConstraintsType TXMLResponseScanType TXMLScanDocumentType TXMLScanedImageType TXMLScannedImageType TXMLScanedImage TXMLScannedImage Get_ImageName Set_ImageName Get_Encoding Set_Encoding Get_Image Set_Image Get_Data Set_Data \
             > scanner-xml-interface/schema-accessor-symbols.md
           python - <<'PY'
           from pathlib import Path
