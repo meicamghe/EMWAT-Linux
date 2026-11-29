@@ -841,7 +841,7 @@ jobs:
           for target in 0x004032C0 0x004026B4 0x004028D0 0x00402818 0x00404494 \
                         0x00404F04 0x00403398 0x004034D0 0x00403488 0x00403510 \
                         0x00403578 0x004041DC 0x0040422C 0x00404244 0x00403450 0x004034E0; do
-            safe=\${target#0x}
+            safe=${target#0x}
             python tools/trace_pe_target.py analysis-input/EmwatMethods.bpl1 "$target" \
               "$out/print-worker-helper-$safe.md" || true
             python tools/trace_td32_callers.py analysis-input/EmwatMethods.bpl1 "$target" \
