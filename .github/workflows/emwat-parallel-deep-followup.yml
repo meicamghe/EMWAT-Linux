@@ -494,6 +494,8 @@ jobs:
         run: |
           python tools/scan_bpl_package_imports.py analysis-input/EmwatMethods.bpl1 0x00630D88 \
             > deep-followup/imageen/package-import-00630D88.md
+          python tools/inspect_pe_va.py analysis-input/EmwatMethods.bpl1 0x0050A410 \
+            --before 0x20 --after 0x40 > deep-followup/imageen/acquire-api-global-0050A410.md
       - name: Resolve ImageEn acquisition helper thunk
         run: |
           python tools/trace_td32_procedure.py analysis-input/EmwatMethods.bpl1 0x004B0154 \
