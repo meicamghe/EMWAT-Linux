@@ -1231,3 +1231,14 @@ The screenshots `when open.png` and `when close.png` committed on 2026-11-25 exp
 - Added `docs/BRIDGE-SERVICE-DIAGNOSTICS.md` and linked it from README.
 - Strict boundary: this validates transport only. It does not prove the Almas Referer/init handshake, XML method registry, UNO document lifecycle, Windows-compatible cancellation/error response, or Almas persistence.
 - Production service launcher remains blocked on verified origin configuration and the actual Windows cancellation/error wire envelope. Do not invent a response factory or weaken CORS/origin checks.
+
+
+## 2026-11-29 — Native bridge service launcher checkpoint
+
+- Added runnable CLI emwat-linux-bridge-serve, backed by create_libreoffice_bridge_server and the existing LibreOffice UNO adapter.
+- Added fail-closed config parsing. The captured POST Origin is derived from loopback port 1984; the captured Almas parent origin https://automation.bsi.ir is supplied in the example env file and can be replaced/extended only with verified bare origins.
+- Added a user systemd unit and scripts/install-user-service.sh. It checks soffice, python3-uno, UNO helper and graphical-session prerequisites, creates a system-site-packages venv, installs the local package without fetching Python dependencies, and enables the service.
+- Installer does not stop or uninstall the Wine Agent; stop the existing owner of port 1984 manually before starting the native service. Keep rollback available.
+- The successful response-word DOC/CFB path is composed. A non-returned result is HTTP 500, not fabricated success. Cancel/error wire compatibility and complete field/image/signature mapping remain unproven.
+- Added test_service_launcher.py; tests have not been executed. No local service run, no real Almas POST, no Actions run.
+- Target-side instructions: docs/NATIVE-BRIDGE-INSTALL-TEST.md.
