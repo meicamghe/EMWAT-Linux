@@ -1,3 +1,11 @@
+## 2026-11-29 — نخستین مشاهده عملی Almas → LibreOffice → Almas
+
+- تست دستی کاربر: Almas فایل `incoming.doc` را در LibreOffice Writer باز کرد؛ محتوا نمایش داده شد؛ پس از یک پیام اولیه password-protected و باقی‌ماندن در Read-only با Cancel، امکان ویرایش بدون رمز فراهم شد؛ کاربر ثبت را انجام داد و گزارش کرد نتیجه به Almas برگشت. پنجره Save نیز نمایش داده شد.
+- محدودیت مشاهده‌شده: در بعضی قسمت‌های سند فاصله‌گذاری/چیدمان نادرست یا بیش از حد باز است. نوع فاصله و علت هنوز مشخص نیست.
+- سطح ادعا محدود است: هنوز روشن نیست در این تست سرویس native جدید فعال بوده یا Wine؛ ماندگاری پس از بازگشایی مجدد و جزئیات خطاهای اولیه Almas نیز ثبت نشده‌اند.
+- مرجع جزئیات و اقدامات بعدی: `docs/ALMAS-LIBREOFFICE-REAL-WORLD-TEST-2026-11-29.md`.
+- فعلاً سرویس/تنظیمات موفق را بی‌دلیل تغییر ندهید. نمونه بی‌اطلاعات محرمانه از بخش دارای مشکل قالب‌بندی جمع‌آوری شود.
+
 ## 2026-11-18 — CI verification and recovery trigger coverage
 
 - Native image core run `44240525477` completed successfully on `ecf4fa8a8784b2403272ecd79186fd073e1a8e1b`: both `build-test` and `sanitizer-test` passed, including the ASan/UBSan test step.
