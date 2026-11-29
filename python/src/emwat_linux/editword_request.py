@@ -19,6 +19,7 @@ class EditWordDocumentRequestError(ValueError):
 class EditWordDocumentRequest:
     config: WordDocumentConfig
     document_bytes: bytes
+    letter_images_text: str
     sign_data_text: str
     extra_parameters: Mapping[str, str]
 
@@ -30,11 +31,12 @@ def parse_editword_request(
     max_encoded_document_chars: int = 90 * 1024 * 1024,
     max_config_bytes: int = 16 * 1024 * 1024,
 ) -> EditWordDocumentRequest:
-    """Decode the two confirmed Base64 parameters and retain signData opaque.
+    """Decode confirmed Base64 parameters and retain image parameters opaque.
 
-    The captured request confirms Base64 wordConfig and wordBody. signData is
-    deliberately retained as text because the inner config describes its
-    concatenation and per-field encoding; it is not necessarily one Base64 blob.
+    The native handler reads wordConfig, wordBody, letterImages and signData.
+    Captured requests confirm Base64 wordConfig and wordBody. The two image
+    parameters remain opaque text: their per-field encodings and native
+    concatenation/assembly rules are not sufficiently established to decode.
     """
     if call.class_name != "EditWordDocument":
         raise EditWordDocumentRequestError("unexpected_method_class")
@@ -65,15 +67,17 @@ def parse_editword_request(
     if not document_bytes or len(document_bytes) > max_document_bytes:
         raise EditWordDocumentRequestError("document_decoded_size_invalid")
 
+    letter_images = call.params.get("letterImages", "")
     sign_data = call.params.get("signData", "")
     extras = {
         key: value
         for key, value in call.params.items()
-        if key not in {"wordConfig", "wordBody", "signData"}
+        if key not in {"wordConfig", "wordBody", "letterImages", "signData"}
     }
     return EditWordDocumentRequest(
         config=config,
         document_bytes=document_bytes,
+        letter_images_text=letter_images,
         sign_data_text=sign_data,
         extra_parameters=MappingProxyType(extras),
     )
