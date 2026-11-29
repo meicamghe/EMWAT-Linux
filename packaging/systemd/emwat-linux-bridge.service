@@ -1,0 +1,27 @@
+[Unit]
+Description=EMWAT native Linux bridge for Almas
+Wants=graphical-session.target
+After=graphical-session.target
+StartLimitIntervalSec=60
+StartLimitBurst=5
+
+[Service]
+Type=simple
+EnvironmentFile=%h/.config/emwat-linux/bridge.env
+Environment=PYTHONUNBUFFERED=1
+UMask=0077
+ExecStartPre=%h/.local/share/emwat-linux/venv/bin/emwat-linux-bridge-serve --check-runtime
+ExecStart=%h/.local/share/emwat-linux/venv/bin/emwat-linux-bridge-serve
+Restart=on-failure
+RestartSec=3
+TimeoutStopSec=10
+KillSignal=SIGTERM
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=full
+ProtectKernelTunables=true
+ProtectControlGroups=true
+RestrictAddressFamilies=AF_UNIX AF_INET
+
+[Install]
+WantedBy=default.target
