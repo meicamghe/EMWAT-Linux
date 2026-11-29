@@ -81,8 +81,6 @@ jobs:
 
           The immediate-reference reports identify code sites that pass the response status/errorCode/imageName/encoding literals to XML helpers. They do not detect computed pointers or indirect VMT calls.
           EOF
-          # The inline Python heredoc above has already closed; keep upload step below.
-          PY
       - uses: actions/upload-artifact@v4
         if: always()
         with:
