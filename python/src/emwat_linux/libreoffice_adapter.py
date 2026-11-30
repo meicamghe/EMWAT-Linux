@@ -26,6 +26,7 @@ from emwat_linux.editword_request import EditWordDocumentRequest
 from emwat_linux.office_adapter import CloseDisposition, OfficeCloseEvent
 from emwat_linux.recovery_store import RecoverySnapshotStore
 from emwat_linux.writer_fields import refresh_writer_text_fields
+from emwat_linux.writer_direction_audit import WriterTextDirectionAudit, inspect_writer_text_direction
 from emwat_linux.writer_inspector import WriterDocumentCatalog, inspect_writer_document
 from emwat_linux.writer_properties import set_custom_document_properties
 
@@ -622,6 +623,14 @@ class LibreOfficeAdapter:
         runtime_lock = handle.runtime.uno_lock if handle.runtime is not None else _NullLock()
         with handle.snapshot_lock, runtime_lock:
             return inspect_writer_document(handle.document)
+
+    def inspect_text_direction(self, handle: object) -> WriterTextDirectionAudit:
+        """Inspect RTL-relevant paragraph/run formatting without reading text."""
+        if not isinstance(handle, _OfficeHandle):
+            raise TypeError("invalid_libreoffice_handle")
+        runtime_lock = handle.runtime.uno_lock if handle.runtime is not None else _NullLock()
+        with handle.snapshot_lock, runtime_lock:
+            return inspect_writer_text_direction(handle.document)
 
     def apply_custom_property_updates(
         self,
