@@ -24,6 +24,8 @@ class WordConfigFieldAuditRow:
     has_separator: bool
     has_concater: bool
     has_concator: bool
+    native_concater_ignored: bool
+    native_concator_present: bool
     empty_text: bool
 
 
@@ -37,6 +39,7 @@ class WordConfigSchemaAudit:
     external_parameter_counts: tuple[tuple[str, int], ...]
     twin_field_count: int
     fields_without_encoding: tuple[str, ...]
+    fields_with_native_ignored_concater: tuple[str, ...]
 
 
 def audit_word_config_schema(config: WordDocumentConfig) -> WordConfigSchemaAudit:
@@ -47,6 +50,7 @@ def audit_word_config_schema(config: WordDocumentConfig) -> WordConfigSchemaAudi
     mimetypes: Counter[str] = Counter()
     external: Counter[str] = Counter()
     no_encoding: list[str] = []
+    ignored_concater: list[str] = []
     twin_count = 0
 
     for index, field in enumerate(config.fields):
@@ -71,6 +75,8 @@ def audit_word_config_schema(config: WordDocumentConfig) -> WordConfigSchemaAudi
             mimetypes[mimetype] += 1
         if parameter:
             external[parameter] += 1
+        if "concater" in attrs:
+            ignored_concater.append(field_id)
         ids.append(field_id)
         rows.append(WordConfigFieldAuditRow(
             index=index,
@@ -82,6 +88,8 @@ def audit_word_config_schema(config: WordDocumentConfig) -> WordConfigSchemaAudi
             has_separator="separator" in attrs,
             has_concater="concater" in attrs,
             has_concator="concator" in attrs,
+            native_concater_ignored="concater" in attrs,
+            native_concator_present="concator" in attrs,
             empty_text=not field.text,
         ))
 
@@ -96,6 +104,7 @@ def audit_word_config_schema(config: WordDocumentConfig) -> WordConfigSchemaAudi
         external_parameter_counts=tuple(sorted(external.items())),
         twin_field_count=twin_count,
         fields_without_encoding=tuple(no_encoding),
+        fields_with_native_ignored_concater=tuple(ignored_concater),
     )
 
 
