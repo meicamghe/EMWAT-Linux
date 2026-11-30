@@ -162,3 +162,13 @@ A previously downloaded native field-analysis artifact (artifact `14201844295`) 
 The Python helper `should_enable_native_special_field_transform()` now mirrors this key-based gate as a pure function. It is not connected to production document mutation yet because the Linux runtime still lacks the verified EMWAT-field-to-Writer destination binding. Tests were added but not run.
 
 This supersedes the earlier statements that the source of +0xF0 was unknown. The exact string/value semantics of every `TDocumentCProperty` entry and the mapping of registration fields to Writer targets remain separate questions.
+
+## 2026-11-30 — Recipient fields explicitly use Word Field.Result.Text
+
+The image-field artifact `14204378458` decodes the constants used by `FillImageField` and confirms the branch behavior:
+
+- The three registration/date IDs are `LetterRegistrationDate`, `LetterRegistrationNo`, and `ProduceDate`.
+- The next four IDs are exactly `Receivers`, `ReceiverDeps`, `ccReceivers`, and `ccReceiverDeps`.
+- In `FillImageField`, these four recipient/CC identifiers branch around the `TDocumentCProperty` dictionary-backed custom-property update path. They proceed through the alternative Word field path, whose native log is `field value stored on Field.Result.Text area.` and whose following COM operation updates the field result.
+- Consequently, the recipient spacing symptom is especially relevant to Writer text-field/anchor formatting and bidirectional paragraph/run properties. It is not enough to update a custom property or apply right alignment globally.
+- The Writer direction audit now also records the text-field service names and, for `DocInfo.Custom` fields only, the safe `Name` identifier. It still does not read `CurrentPresentation`, field result text, or paragraph strings. This lets a future target-template audit associate `Receivers`/CC field runs with their paragraph RTL metadata.
