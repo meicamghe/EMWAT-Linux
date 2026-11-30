@@ -1455,3 +1455,12 @@ The screenshots `when open.png` and `when close.png` committed on 2026-11-25 exp
 - Base64 output remains opaque bytes. The audit does not classify Base64 bytes as UTF-8 text or image data; native conversion semantics and a synthetic paired fixture are still required.
 - Hardened Writer audit locale handling: only exact scalar types are rendered; arbitrary locale component objects are not stringified.
 - No production request-path wiring, Writer mutation, user-system changes, or manual Almas tests. Test/CI status must be checked after the code commit push.
+
+
+## 2026-11-30 — Payload audit CI correction and final verification
+
+- First Python run on `9ce3341` exposed two test failures: the binary fixture used escaped backslash text instead of raw bytes, and the Writer audit still stringified a non-scalar Locale component.
+- Corrected both in `544c7cd6f811cd9a18404de5d8a6a704780deb76`: exact scalar type checks now guard both direct values and Locale components; the fixture now contains actual byte values.
+- Latest Python bridge run `46417146016`: success, 245 passed, 3 skipped, 77 subtests passed.
+- Latest LibreOffice UNO integration run `46417146036`: success, including adapter unit and real UNO roundtrip step.
+- No manual Almas/Ubuntu test, no production request-path wiring, no Writer field mutation, no service installation/update, and no merge to main. Main remains at `4d09a1e8ac7d990fe1a83839ce445899ebb0f6cd`; feature head at verification was `544c7cd`.

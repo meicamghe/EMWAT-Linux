@@ -258,3 +258,11 @@ A separate diagnostic now summarizes decoded field payload shapes without exposi
 - The Writer direction audit now also refuses to stringify non-scalar Locale components, closing a secondary metadata-leak path.
 
 The audit is diagnostic-only and is not wired into the production request path. Focused tests are authored; no manual Almas validation is claimed.
+
+
+## CI verification — 2026-11-30
+
+- The initial Python run exposed two test defects; both were fixed in commit `544c7cd` (correct raw-byte fixture and strict scalar-only Locale rendering).
+- Python bridge run `46417146016` passed: 245 passed, 3 skipped, 77 subtests passed.
+- LibreOffice UNO integration run `46417146036` passed, including adapter unit and real UNO roundtrip.
+- CI success does not replace testing against the user's actual Almas template and Linux desktop. The new payload audit remains diagnostic-only and is not connected to production field writes.

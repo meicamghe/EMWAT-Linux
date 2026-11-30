@@ -2666,3 +2666,12 @@ This narrows the critical unknown: capture and decode the POST body and response
 - Base64 همچنان bytes باقی می‌ماند؛ audit عمداً ادعا نمی‌کند bytes متنی UTF-8 هستند یا تصویرند. تفکیک قطعی text/image هنوز به trace native و fixture مصنوعی نیاز دارد.
 - مرز حریم خصوصی `writer_direction_audit._safe_value()` نیز سخت‌تر شد: اجزای Locale فقط وقتی حفظ می‌شوند که scalar با نوع دقیق str/int/float/bool باشند؛ object ناشناخته دیگر با f-string به متن تبدیل نمی‌شود.
 - تست‌های رگرسیون برای payload metadata و Locale object اضافه شدند. این commit هنوز ارسال/تست نشده؛ تست دستی Almas انجام نشده و هیچ runtime mutation یا logging اضافه نشده است.
+
+
+## نتیجه نهایی CI برای ممیزی payload و سخت‌سازی Locale — 2026-11-30
+
+- اجرای نخست Python روی commit `9ce3341` دو شکست تست داشت: fixture باینری به‌اشتباه escape شده بود و Locale component ناشناخته با f-string stringify می‌شد.
+- هر دو مورد اصلاح شدند؛ commit نهایی کد `544c7cd`.
+- Python bridge CI: run `46417146016` موفق؛ **245 passed, 3 skipped, 77 subtests passed**.
+- LibreOffice UNO integration CI: run `46417146036` موفق؛ مرحله adapter unit و real UNO roundtrip با موفقیت تمام شد.
+- این نتایج CI هستند، نه تست روی سیستم الماس/Ubuntu یا قالب واقعی کاربر. هیچ تغییر runtime/سرویس نصب‌شده و هیچ merge به main انجام نشده است.
