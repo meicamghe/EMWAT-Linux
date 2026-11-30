@@ -148,3 +148,17 @@ A deeper static-analysis checkpoint from the historical `work/template-mapping-i
 - Added `writer_direction_audit.py` and `LibreOfficeAdapter.inspect_text_direction()` as a read-only diagnostic path. It reports formatting metadata only; it does not mutate the document or log text/value content.
 - Added a focused fake-UNO unit test for an RTL paragraph containing Persian and Latin runs. The test has been authored but not executed.
 - No automatic field mapping, text normalization, or RTL formatting changes have been enabled.
+
+## 2026-11-30 — viewer +0xF0 special-field gate resolved
+
+A previously downloaded native field-analysis artifact (artifact `14201844295`) includes the full `GetDocFieldName` body and the generic dictionary enumerator helper. This closes the earlier open question about the source of viewer flag `+0xF0`:
+
+1. `GetDocFieldName` resets viewer `+0xF0` to false at `0x004BB990`.
+2. It obtains an enumerator for the runtime dictionary at viewer `+0x64` (`TDictionary<UnicodeString,TDocumentCProperty>`) via `0x004D3F24`.
+3. Each `TPairEnumerator` pair is read through `0x004D4528`; the key is compared against the literal `RtlDate` at `0x004BBE9C` using `0x00403248` (`System.SysUtils.CompareText`).
+4. If **any** dictionary key compares unequal to `RtlDate`, the routine sets viewer `+0xF0` to true at `0x004BB9D4`. The loop advances through `0x004D45CC` (`TPairEnumerator.DoMoveNext`).
+5. Therefore the gate is not a registry/config setting. It is derived from the keys currently present in the runtime custom-property dictionary: empty or RtlDate-only → false; at least one non-RtlDate key → true (case-insensitive comparison).
+
+The Python helper `should_enable_native_special_field_transform()` now mirrors this key-based gate as a pure function. It is not connected to production document mutation yet because the Linux runtime still lacks the verified EMWAT-field-to-Writer destination binding. Tests were added but not run.
+
+This supersedes the earlier statements that the source of +0xF0 was unknown. The exact string/value semantics of every `TDocumentCProperty` entry and the mapping of registration fields to Writer targets remain separate questions.
