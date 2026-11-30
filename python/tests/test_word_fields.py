@@ -197,6 +197,16 @@ class WordFieldDecodingTests(unittest.TestCase):
         self.assertEqual(fields[2].value, "a b")
         self.assertEqual(fields[3].value, "a+b")
 
+    def test_base64_plus_and_slash_are_not_url_decoded(self):
+        config = parse(
+            '<word-document><fields>'
+            '<field id="opaque" encryption="base64">+///</field>'
+            '</fields></word-document>'
+        )
+        decoded = decode_word_fields(config)[0]
+        self.assertEqual(decoded.value, bytes.fromhex("fbffff"))
+        self.assertIsInstance(decoded.value, bytes)
+
     def test_decodes_base64_image_bytes(self):
         config = parse(
             '<word-document><fields>'
