@@ -2691,3 +2691,8 @@ This narrows the critical unknown: capture and decode the POST body and response
 - `EmbedTextToImage` Base64-decodes data and passes it through image-oriented helpers that process dimensions/scales. This does not establish that all Base64 fields are images or that external `signData` follows the same schema.
 - Detailed offsets, evidence boundaries, Linux audit limitations, and next fixture requirements: [NATIVE-TEXT-IMAGE-FIELD-CALL-PATH-2026-11-30.md](NATIVE-TEXT-IMAGE-FIELD-CALL-PATH-2026-11-30.md).
 - No production image insertion or field mutation, service update, manual Almas test, or CI execution is claimed. Existing Python/UNO CI results remain the previously recorded runs, not validation of this static-analysis addition.
+
+
+### Clarification: native image MIME comparison — 2026-11-30
+- `AddImagesToDoc` compares the supplied MIME text to the exact UTF-16LE sentinel `image/*` via `System.SysUtils.CompareText`; the image helper branch requires case-insensitive equality. This is not a wildcard/prefix match for values such as `image/png`.
+- Linux image payload audit remains diagnostic-only and its MIME-family detection must not be mistaken for the native insertion gate. See [native call-path evidence](NATIVE-TEXT-IMAGE-FIELD-CALL-PATH-2026-11-30.md).
