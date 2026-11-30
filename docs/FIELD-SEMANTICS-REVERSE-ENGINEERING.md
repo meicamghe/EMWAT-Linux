@@ -50,7 +50,7 @@ The captured request includes inline image fields and a `paramId="signData"` ext
 
 ### F. Special registration/date transforms
 
-The component-reversal transform is gated by viewer +0xF0. Its source is now known: after FillPrintOptionForm removes parsed tokenizedReceivers keys, GetDocFieldName enables the flag if any remaining TDocumentCProperty key differs from RtlDate under CompareText.
+The component-reversal transform is gated by viewer +0xF0. GetDocFieldName runs FillPrintOptionForm's dictionary key-removal pass before enumerating the remaining TDocumentCProperty keys; the exact business association of those removed keys is not established. The flag is enabled if any remaining key differs from RtlDate under CompareText.
 
 **Next proof required:** validate the post-filter key set on an anonymized matching DOC/CFB + wordConfig fixture and determine the exact target template's key/index. Do not connect the gate to a guessed wordConfig Boolean.
 
@@ -126,7 +126,7 @@ A deeper static-analysis checkpoint from the historical `work/template-mapping-i
 
 ### Recipient / CC path
 
-- FillPrintOptionForm is at 0x004D1808; it reads optional tokenizedReceivers and splits its encoded list using U+2020 DAGGER (†). ShowRecAndCcOptionForm is a separate routine at 0x004D1B30 and invokes FillPrintOptionForm.
+- FillPrintOptionForm is at 0x004D1808 and performs a dictionary key-removal/preparation pass. ShowRecAndCcOptionForm is at 0x004D1B30; it reads optional tokenizedReceivers and uses U+2020 DAGGER (†) when constructing the receiver list.
 - The four XML-config keys are exactly Receivers, ReceiverDeps, ccReceivers, and ccReceiverDeps. The constructor at 0x004D08B4 initializes four corresponding field slots (names at viewer offsets +0xA8, +0xB8, +0xC8, +0xD8; descriptor pointers at +0xB4, +0xC4, +0xD4, +0xE4). ShowRecAndCcOptionForm contains five direct calls to SetFieldValue: four for the configured fields and one for the tokenizedReceivers optional attribute. Its five collections map to +0x8C Receivers, +0x90 tokenizedReceivers, +0x94 ReceiverDeps, +0x98 ccReceivers, and +0x9C ccReceiverDeps.
 - This is a dedicated recipient/CC workflow, not generic text-field substitution. The collection-to-source-group association is mapped, but UI selection/filtering and final text assembly remain unresolved; do not invent further splitting or joining rules.
 - The native URL-decoder used by `SetFieldValue` maps `+` to space and percent-decodes `%HH`. Thus a recipient display problem can originate before Writer's layout engine; compare the decoded value and selected recipient structure before changing alignment.
@@ -186,7 +186,7 @@ A new pure helper, native_field_target_semantics.native_fill_image_field_destina
 
 ### Recipient workflow correction from artifact 14201844295
 
-- FillPrintOptionForm is 0x004D1808, not 0x004D1B30; it parses tokenizedReceivers using the dagger separator and prepares option-form data.
+- FillPrintOptionForm is 0x004D1808; ShowRecAndCcOptionForm is 0x004D1B30. The latter parses tokenizedReceivers using the dagger separator and prepares option-form data.
 - ShowRecAndCcOptionForm is 0x004D1B30. It has five direct SetFieldValue call sites: four correspond to the configured fields Receivers, ReceiverDeps, ccReceivers, and ccReceiverDeps; the additional call handles the optional tokenizedReceivers attribute found while scanning the optional-attribute collection. The five collections at +0x8C through +0x9C are a separate set of runtime collections.
 - The five viewer collections are now associated with their data groups from the adjacent SetFieldValue and collection-update call sites: +0x8C Receivers, +0x90 tokenizedReceivers, +0x94 ReceiverDeps, +0x98 ccReceivers, and +0x9C ccReceiverDeps. The finer selection/filtering semantics and exact final rendered string construction remain unresolved.
 - This is not enough evidence to reconstruct a receiver string or decide Writer paragraph formatting. Keep receiver payload out of logs and compare decoded structure, selected values, and Writer RTL metadata independently.
@@ -197,11 +197,11 @@ The classifier and its unit tests have been added on feat/writer-field-alignment
 
 The direct-call sites in artifact 14201844295 establish this order inside GetDocFieldName:
 
-1. FillPrintOptionForm (0x004D1808) runs first at call site 0x004BB897. Its tokenizedReceivers parser calls TDictionary.Remove (0x004D3B78) for parsed keys.
+1. FillPrintOptionForm (0x004D1808) runs first at call site 0x004BB897. It performs a dictionary key-removal pass through TDictionary.Remove (0x004D3B78); the exact semantic mapping of the removed keys is not established by this trace.
 2. GetDocFieldName then derives viewer +0xF0 by enumerating the current dictionary and comparing remaining keys with RtlDate.
-3. ShowRecAndCcOptionForm (0x004D1B30) runs afterward at call site 0x004BBA51. It contains five direct SetFieldValue calls: four configured recipient/CC field descriptors plus the tokenizedReceivers optional attribute.
+3. ShowRecAndCcOptionForm (0x004D1B30) runs afterward at call site 0x004BBA51. It parses the optional tokenizedReceivers attribute and contains five direct SetFieldValue calls: four configured recipient/CC field descriptors plus that optional attribute.
 
-Therefore should_enable_native_special_field_transform() must be given the dictionary key set as it exists after FillPrintOptionForm has removed tokenized receiver keys. Passing the original pre-filter key set may produce a different +0xF0 result. This ordering is now part of the evidence boundary; the helper itself remains a pure function and does not perform receiver filtering.
+Therefore should_enable_native_special_field_transform() must be given the dictionary key set as it exists after FillPrintOptionForm's key-removal pass. Do not assume that this pass is identical to tokenizedReceivers parsing; the latter is observed in ShowRecAndCcOptionForm, which runs afterward. The helper remains pure and does not perform either operation.
 
 ### Collection-to-field association refinement
 
