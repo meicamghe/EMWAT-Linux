@@ -1,3 +1,11 @@
+## 2026-11-30 — Writer audit metadata sanitization
+
+- Static review found that `_safe_value()` previously returned arbitrary ASCII `str(value)` for unknown UNO objects. An object's string representation can contain document-specific values even when the inspected property itself is allowlisted.
+- Branch `fix/writer-audit-safe-enum-rendering-2026-11-30`, commit `044590e`: unknown objects now reduce to their Python type name; locale components remain readable; fully-qualified `com.sun.star.*` enum symbols are preserved only when they match a strict enum-constant pattern.
+- Regression tests cover both private ASCII repr suppression and enum-symbol preservation. This is diagnostic-output hardening only; no Writer mutation or field transformation was enabled.
+- Python bridge and LibreOffice UNO workflows were automatically triggered for this commit and were still running at handoff time. Check their final conclusions before claiming verification.
+- Keep this branch isolated; do not merge to `main` or change the user's installed service.
+
 ## رفع CI قرمز و پوشش UNO برای ممیزی جهت متن — 2026-11-30
 
 - CI اولیه پس از تغییرات اخیر شکست داشت: تست‌های coordinator و UNO دو فراخوانی `EditWordDocumentRequest` بدون `letter_images_text` داشتند؛ یک fixture در `test_writer_field_target_audit.py` برخلاف انتظار هنوز `DocInfo.Custom` هم‌نام داشت؛ دو تست جدید pytest-style بودند ولی workflow فقط unittest را اجرا می‌کرد.

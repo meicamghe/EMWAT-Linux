@@ -1,3 +1,10 @@
+## سخت‌سازی مرز حریم خصوصی ممیزی Writer — 2026-11-30
+
+- بازبینی ایستا نشان داد fallback قبلی `_safe_value()` هر نمایش متنی ASCII از اشیای ناشناخته UNO را وارد گزارش می‌کرد؛ این رفتار با مرز metadata-only سازگار نبود، چون repr یک struct ناشناخته می‌تواند مقدار وابسته به سند داشته باشد.
+- در شاخه `fix/writer-audit-safe-enum-rendering-2026-11-30` این fallback محدود شد: فقط scalarهای مجاز، اجزای locale و نماد enum با قالب fully-qualified از `com.sun.star.*` حفظ می‌شوند؛ سایر objectها فقط نام نوع خود را گزارش می‌کنند.
+- دو تست رگرسیون برای عدم افشای repr دلخواه و حفظ نماد enum اضافه شد. این تغییر صرفاً audit output را محدودتر می‌کند و Writer را mutate نمی‌کند.
+- CI خودکار commit `044590e` در زمان ثبت این یادداشت در حال اجراست؛ نتیجه تا پایان run قطعی نیست. تست دستی روی Almas/Ubuntu انجام نشده است.
+
 ## رفع CI قرمز و پوشش UNO برای ممیزی جهت متن — 2026-11-30
 
 - CI اولیه پس از تغییرات اخیر شکست داشت: تست‌های coordinator و UNO دو فراخوانی `EditWordDocumentRequest` بدون `letter_images_text` داشتند؛ یک fixture در `test_writer_field_target_audit.py` برخلاف انتظار هنوز `DocInfo.Custom` هم‌نام داشت؛ دو تست جدید pytest-style بودند ولی workflow فقط unittest را اجرا می‌کرد.
