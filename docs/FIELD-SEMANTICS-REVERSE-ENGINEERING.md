@@ -246,3 +246,15 @@ Additional control-flow inspection of ShowRecAndCcOptionForm at 0x004D1B30 estab
 - The corresponding first-item removal is not present in the Receivers (+0x8C) or ReceiverDeps (+0x94) cleanup loops.
 
 Added `drop_native_cc_collection_first_item()` to model only the proven post-trim removal. It accepts an already-cleaned collection, preserves all remaining values exactly, and does not infer whether the removed entry is a UI placeholder, aggregate, or other sentinel. The helper is not connected to runtime.
+
+## Metadata-only payload-shape audit — 2026-11-30
+
+A separate diagnostic now summarizes decoded field payload shapes without exposing field identity or content:
+
+- It emits only source ordinal, normalized encoding category, MIME family, decoded text/binary kind, byte/character lengths, an image-declared Boolean, and whether an external parameter is present.
+- It intentionally does not emit the field ID, complete MIME type, external parameter name (including `signData`), field value, or payload bytes.
+- Base64 decoding continues to produce opaque bytes. No UTF-8 conversion, image decoding, splitting, concatenation, anchor placement, or Writer insertion is inferred.
+- This diagnostic can establish whether a decoded field is byte-shaped and whether the schema declares an image family; it cannot prove the native meaning of those bytes. A synthetic fixture with both Base64 text and image payloads plus native call-path evidence remains required.
+- The Writer direction audit now also refuses to stringify non-scalar Locale components, closing a secondary metadata-leak path.
+
+The audit is diagnostic-only and is not wired into the production request path. Focused tests are authored; no manual Almas validation is claimed.

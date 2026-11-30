@@ -2658,3 +2658,11 @@ This narrows the critical unknown: capture and decode the POST body and response
 - در مسیر متناظر، Receivers (+0x8C) و ReceiverDeps (+0x94) چنین حذف unconditional عضو اولی ندارند.
 - helper `drop_native_cc_collection_first_item()` و تست‌های آن اضافه شدند. ورودی آن باید قبلاً از blank-item cleanup عبور کرده باشد؛ دلیل حذف عضو اول حدس زده نمی‌شود.
 - تست/CI اجرا نشده و helper به runtime متصل نیست.
+
+## ممیزی metadata-only برای payload فیلدها — 2026-11-30
+
+- شاخه `feat/field-payload-audit-hardening-2026-11-30` از commit `f7710e06ba2134a1b982d1e4721ba7f9b536f29c` ایجاد شد.
+- `field_payload_audit.py` فقط index، دسته‌بندی encoding/MIME، text یا binary بودن مقدار decodeشده، طول بایت/کاراکتر، image-declared و وجود external parameter را گزارش می‌کند؛ شناسه فیلد، نام پارامتر، MIME کامل، مقدار و payload را منتشر نمی‌کند.
+- Base64 همچنان bytes باقی می‌ماند؛ audit عمداً ادعا نمی‌کند bytes متنی UTF-8 هستند یا تصویرند. تفکیک قطعی text/image هنوز به trace native و fixture مصنوعی نیاز دارد.
+- مرز حریم خصوصی `writer_direction_audit._safe_value()` نیز سخت‌تر شد: اجزای Locale فقط وقتی حفظ می‌شوند که scalar با نوع دقیق str/int/float/bool باشند؛ object ناشناخته دیگر با f-string به متن تبدیل نمی‌شود.
+- تست‌های رگرسیون برای payload metadata و Locale object اضافه شدند. این commit هنوز ارسال/تست نشده؛ تست دستی Almas انجام نشده و هیچ runtime mutation یا logging اضافه نشده است.

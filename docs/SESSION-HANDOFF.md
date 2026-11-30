@@ -1447,3 +1447,11 @@ The screenshots `when open.png` and `when close.png` committed on 2026-11-25 exp
 - After the separate blank-item cleanup, ShowRecAndCcOptionForm removes index zero from nonempty `ccReceivers` (+0x98) and `ccReceiverDeps` (+0x9C). It does not perform the same unconditional first-item removal on `Receivers` (+0x8C) or `ReceiverDeps` (+0x94).
 - Added `drop_native_cc_collection_first_item()` for already-cleaned CC collections only. The meaning of the removed entry is not established; do not label it a placeholder without fixture/UI evidence.
 - Writer direction audit refinement: page-style metadata is now included in the report (WritingMode/WritingMode2 and enabled/shared header/footer flags), not merely used internally to decide which regions to traverse. Tests were authored but not run.
+
+## 2026-11-30 — Metadata-only field payload audit
+
+- New branch: `feat/field-payload-audit-hardening-2026-11-30`, based on `f7710e06ba2134a1b982d1e4721ba7f9b536f29c`.
+- Added `field_payload_audit.py` and focused unittest coverage. It reports source ordinal, normalized encoding category, MIME family, text/binary kind, decoded byte/character lengths, image-declared flag, and whether an external parameter exists. It deliberately omits field IDs, MIME strings, parameter names, values, and bytes.
+- Base64 output remains opaque bytes. The audit does not classify Base64 bytes as UTF-8 text or image data; native conversion semantics and a synthetic paired fixture are still required.
+- Hardened Writer audit locale handling: only exact scalar types are rendered; arbitrary locale component objects are not stringified.
+- No production request-path wiring, Writer mutation, user-system changes, or manual Almas tests. Test/CI status must be checked after the code commit push.

@@ -148,9 +148,26 @@ class UnoEnumObject:
         return "com.sun.star.text.WritingMode2.RL_TB"
 
 
+class PrivateLocaleComponent:
+    def __str__(self):
+        return "private locale payload"
+
+
+class LocaleWithPrivateComponent:
+    Language = PrivateLocaleComponent()
+    Country = "IR"
+    Variant = ""
+
+
 class WriterDirectionAuditTests(unittest.TestCase):
     def test_unknown_ascii_object_repr_is_not_exposed(self):
         self.assertEqual(_safe_value(PrivateAsciiObject()), "PrivateAsciiObject")
+
+    def test_non_scalar_locale_component_is_not_stringified(self):
+        self.assertEqual(
+            _safe_value(LocaleWithPrivateComponent()),
+            "Country=IR",
+        )
 
     def test_known_uno_enum_symbol_is_preserved(self):
         self.assertEqual(
