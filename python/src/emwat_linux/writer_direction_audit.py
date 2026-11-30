@@ -71,7 +71,7 @@ class WriterTextDirectionAudit:
 
 
 def _safe_value(value: object) -> str:
-    if isinstance(value, (str, int, float, bool)):
+    if type(value) in (str, int, float, bool):
         return str(value)
     locale_parts = []
     for name in ("Language", "Country", "Variant"):
@@ -79,7 +79,7 @@ def _safe_value(value: object) -> str:
             part = getattr(value, name)
         except Exception:
             continue
-        if part:
+        if type(part) in (str, int, float, bool) and part:
             locale_parts.append(f"{name}={part}")
     if locale_parts:
         return ";".join(locale_parts)

@@ -19,7 +19,7 @@ def decoded(field_id, value, *, mimetype=None, encoding=None, parameter=None):
 class FieldPayloadAuditTests(unittest.TestCase):
     def test_base64_image_remains_opaque_binary_metadata(self):
         report = audit_field_payload_shapes((
-            decoded("private-field-name", b"\\x00\\xffPNG", mimetype="image/png",
+            decoded("private-field-name", b"\x00\xffPNG", mimetype="image/png",
                     encoding="base64", parameter="signData"),
         ))
         row = report.rows[0]
