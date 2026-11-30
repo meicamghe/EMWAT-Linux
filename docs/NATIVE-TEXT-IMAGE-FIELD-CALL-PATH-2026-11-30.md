@@ -34,10 +34,11 @@ For `LetterRegistrationDate`, `LetterRegistrationNo`, and `ProduceDate`, a speci
 
 The four recipient/CC IDs (`Receivers`, `ReceiverDeps`, `ccReceivers`, `ccReceiverDeps`) bypass the custom-property dictionary branch and use Word `Field.Result.Text`. Other IDs use `CustomDocumentProperties[index]` when their exact key exists in the runtime dictionary; otherwise they use `Field.Result.Text`. The latter path checks the Word field's locked state.
 
-## 3. AddImagesToDoc has an image MIME gate
+## 3. AddImagesToDoc uses an exact `image/*` sentinel, not a MIME wildcard
 
 - `AddImagesToDoc`: `0x004C0410`.
-- The observed dispatch compares MIME against the literal `image/*`.
+- At `0x004C0466` it calls `0x00403248` to compare the MIME string against the literal at `0x004C0510`, whose recovered UTF-16LE value is `image/*`.
+- The compare helper is the previously identified `System.SysUtils.CompareText`; the branch proceeds only when the comparison returns equality. This is a case-insensitive exact sentinel comparison, not a prefix test such as `image/png` and not a general MIME wildcard matcher.
 - The matching branch calls helper `0x004C19C0`.
 
 The TD32 symbol for `0x004C19C0` is `GetCaptionItemFont`. Keep that recovered symbol name; do not rename the routine based on its broader observed behavior.
@@ -74,7 +75,7 @@ No production request-path wiring, Writer mutation, image insertion, service upd
 
 1. Recover a privacy-reviewed synthetic request where both inline image payload and external `signData` are non-empty, with matching `wordConfig` and original DOC/CFB structure.
 2. Trace the parameter lookup and byte/string conversions from the `0x004C19C0` caller through `EmbedTextToImage`, `FillMSWFields`, and the final native image insertion helper.
-3. Establish whether the `image/*` gate is a wildcard comparison in the original runtime or a literal sentinel used by this branch; do not broaden MIME matching in Linux based only on the spelling.
+3. Compare the exact field MIME values in a privacy-reviewed fixture with the native `image/*` sentinel. Do not treat arbitrary `image/*`-prefixed MIME values as entering this native branch.
 4. Identify image association/order, caption text source, dimensions/scaling units, anchor type, and failure behavior.
 5. Separately map the corresponding Writer graphic/frame/anchor object on an anonymized real template before enabling insertion.
 
