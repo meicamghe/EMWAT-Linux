@@ -1418,3 +1418,7 @@ The screenshots `when open.png` and `when close.png` committed on 2026-11-25 exp
 - Native GetDocFieldIndex enumerates Word Fields and matches active fields. FillTextField is a MIME/type dispatcher, not a direct text setter. Keep Writer TextField portions and their paragraph context as a first-class audit target.
 - Focused fake-object tests were authored but not run. No runtime mutation, production logging, main-branch update, or user-system change occurred.
 - Next parallel tracks: finish the native selected-receiver/CC filter semantics; resolve how the registration fields are indexed into Word custom properties versus Field.Result.Text; compare body/header/footer Writer audit on an anonymized real template. Do not wire guesses into production.
+### Native CC list cleanup refinement
+
+- After the separate blank-item cleanup, ShowRecAndCcOptionForm removes index zero from nonempty `ccReceivers` (+0x98) and `ccReceiverDeps` (+0x9C). It does not perform the same unconditional first-item removal on `Receivers` (+0x8C) or `ReceiverDeps` (+0x94).
+- Added `drop_native_cc_collection_first_item()` for already-cleaned CC collections only. The meaning of the removed entry is not established; do not label it a placeholder without fixture/UI evidence.
