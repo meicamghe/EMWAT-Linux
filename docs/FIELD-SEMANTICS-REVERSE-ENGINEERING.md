@@ -84,3 +84,38 @@ Remove names, letter contents, tokens, receiver identities and signature data be
 ## Current conclusion
 
 The next implementation risk with the strongest concrete code indicator is Base64 text/binary differentiation, followed by the native destination-selection tree and twin-field error behavior. These are investigation priorities, not yet confirmed causes of the user's remaining visible field errors.
+
+## User-observed field symptoms and Linux runtime gap — 2026-11-30
+
+The user reports three visible symptoms in the current Almas/LibreOffice test:
+
+- The recipient name appears with excessive spaces or separated words. This may be a Writer bidirectional-text/layout issue (paragraph direction, RTL run properties, alignment, or mixed-script shaping), but it may also be an incorrect recipient value or recipient-selection result. Right alignment alone is not proof of correct RTL behavior.
+- The letter registration number is not displayed.
+- The letter date is not displayed.
+
+### Confirmed implementation boundary
+
+Static review of the current `feat/writer-field-alignment-audit` branch confirms:
+
+1. `parse_editword_request()` decodes `wordConfig` into structured XML metadata and decodes `wordBody` into the original DOC/CFB bytes.
+2. `LibreOfficeAdapter.open_document()` writes and opens those original document bytes in Writer.
+3. `apply_custom_property_updates()` exists as a guarded adapter operation, but it requires a caller-supplied mapping of already verified Writer custom-property names to string values.
+4. The current `EditWordDocumentService → DocumentCoordinator → LibreOfficeAdapter` request path does not build or apply such a mapping from `request.config.fields`. The parsed EMWAT field values therefore are not currently populated into Writer by this path.
+5. `refresh_writer_text_fields()` only refreshes fields after a custom-property batch has been applied; it does not itself discover or populate EMWAT fields.
+
+This is a concrete implementation gap and a strong explanation for missing registration number/date values. It does not yet identify the exact native destination for either field, so no guessed property mapping should be added.
+
+### Separate diagnostic tracks
+
+- **Recipient spacing:** inspect the actual value at the request/config boundary (without logging it), then inspect the target Writer paragraph/text portions for paragraph writing mode, RTL direction, alignment, character properties and mixed Persian/Latin/digit runs. Compare the same sanitized string inserted into a known RTL paragraph versus the imported template location. Do not normalize internal spaces or reverse the string as a workaround.
+- **Registration number:** trace its XML field and corresponding Word custom-property/field-code target through native `GetXmlFieldInfo` / `FillField` / special `FillImageField` branches. Determine whether the value is absent, gated, transformed, or written to a non-text destination.
+- **Registration date:** follow the same source/destination trace and separately resolve the +0xF0 gate for the observed component-reversal branch. Do not apply date reversal globally.
+
+### Next implementation sequence
+
+1. Reconstruct the native lookup and destination for the registration number/date fields.
+2. Establish a safe field-population layer driven by verified mappings, rather than exact-name guesses.
+3. Add RTL paragraph/run handling only after confirming the recipient string itself is correct and the imported Writer target is the intended one.
+4. Add redacted/synthetic regression fixtures for Persian text, mixed digits, registration number, and date; never include real recipient names or letter content in diagnostics.
+
+No runtime code was changed for these symptoms in this checkpoint. Tests and CI were not run.
