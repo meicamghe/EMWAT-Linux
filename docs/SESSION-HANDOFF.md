@@ -1250,3 +1250,14 @@ The screenshots `when open.png` and `when close.png` committed on 2026-11-25 exp
 - The successful response-word DOC/CFB path is composed. A non-returned result is HTTP 500, not fabricated success. Cancel/error wire compatibility and complete field/image/signature mapping remain unproven.
 - Added test_service_launcher.py; tests have not been executed. No local service run, no real Almas POST, no Actions run.
 - Target-side instructions: docs/NATIVE-BRIDGE-INSTALL-TEST.md.
+
+
+## 2026-11-30 — Reuse the desktop LibreOffice profile for Almas sessions
+
+- The user observed that LibreOffice's first-run setup UI appears on every Almas letter open, while a standalone LibreOffice launch does not show it.
+- Runtime evidence from the user's process command line identified the cause: EMWAT supplied `-env:UserInstallation=file:///tmp/emwat-lo-*/profile`, creating a fresh profile per document.
+- `LibreOfficeAdapter` now resolves the normal Linux desktop profile at `$XDG_CONFIG_HOME/libreoffice/4` (or `~/.config/libreoffice/4`) and passes that same profile to the EMWAT-launched process. An explicit `user_profile_path` injection is available for controlled deployments/tests.
+- Because LibreOffice profiles are single-writer, EMWAT document sessions are serialized with a process-wide lock. If a standalone `soffice`/`soffice.bin` process is already running, the adapter fails closed with `libreoffice_user_profile_in_use_close_existing_instance`; it does not start a competing writer or use `--nolockcheck`.
+- The profile lock is held for the complete document lifecycle and released on cleanup, including setup failures. The temporary `emwat-lo-*` directory remains only for the incoming/outgoing document and recovery files; it is no longer used as `UserInstallation`.
+- Added focused unit coverage for XDG profile resolution and detection of existing LibreOffice processes. Tests have not been executed in this change; do not describe the change as runtime-verified until the user tests Almas open/close and confirms first-run setup no longer repeats.
+- Important acceptance check: close standalone LibreOffice before opening a letter from Almas. Concurrent use of the exact same profile by a separately running desktop LibreOffice process is deliberately rejected rather than risking profile corruption; attaching to an already-running UNO instance remains future work.
