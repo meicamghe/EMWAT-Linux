@@ -142,6 +142,55 @@ class FakeContext:
 
 
 class LibreOfficeAdapterUnitTests(unittest.TestCase):
+    def test_close_timeout_preserves_document_resources_until_real_close(self):
+        with tempfile.TemporaryDirectory() as directory:
+            desktop = FakeDesktop()
+            context = FakeContext(desktop)
+            process = FakeSharedProcess()
+            from emwat_linux.recovery_store import RecoverySnapshotStore
+            store = RecoverySnapshotStore(Path(directory) / "recovery")
+            adapter = LibreOfficeAdapter(
+                process_factory=lambda *_a, **_k: process,
+                uno_module=FakeUno(),
+                recovery_store=store,
+                recovery_interval_seconds=3600,
+                user_profile_path=Path(directory) / "profile",
+                close_timeout_seconds=0.01,
+                poll_interval_seconds=0.001,
+            )
+            with (
+                patch("emwat_linux.libreoffice_adapter._running_libreoffice_pids", return_value=()),
+                patch("emwat_linux.libreoffice_adapter._unused_loopback_port", return_value=43218),
+                patch.object(adapter, "_connect", return_value=context),
+                patch("emwat_linux.libreoffice_adapter._uno_listener_proxy", side_effect=lambda delegate, **_kw: delegate),
+            ):
+                request = SimpleNamespace(document_bytes=_CFB_SIGNATURE + b"timeout-fixture")
+                handle = adapter.open_document(
+                    request, on_modified=lambda: 1, on_saved=lambda: None
+                )
+                work_dir = handle.work_dir
+                session_id = handle.recovery_session_id
+
+                with self.assertRaisesRegex(RuntimeError, "libreoffice_close_timeout"):
+                    adapter.wait_for_close(handle)
+
+                self.assertTrue(work_dir.is_dir())
+                self.assertIn(handle, handle.runtime.handles)
+                self.assertFalse(handle.cleanup_started)
+                self.assertFalse(handle.recovery_stop.is_set())
+                self.assertFalse(process.terminated)
+
+                handle.close_listener.notifyClosed(None)
+                deadline = __import__("time").monotonic() + 2
+                while work_dir.exists() and __import__("time").monotonic() < deadline:
+                    Event().wait(0.01)
+
+                self.assertFalse(work_dir.exists())
+                self.assertNotIn(handle, handle.runtime.handles)
+                self.assertFalse(store.has_snapshot(session_id))
+                self.assertFalse(process.terminated)
+                self.assertTrue(adapter.shutdown())
+
     def test_two_documents_share_one_process_and_cleanup_is_document_scoped(self):
         with tempfile.TemporaryDirectory() as directory:
             desktop = FakeDesktop()
