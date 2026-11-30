@@ -15,6 +15,10 @@ _PARAGRAPH_PROPERTIES = (
     "ParaStyleName", "ParaAdjust", "WritingMode", "WritingMode2",
     "ParaLeftMargin", "ParaRightMargin", "ParaFirstLineIndent",
 )
+_KNOWN_EMWAT_FIELD_NAMES = frozenset({
+    "Receivers", "ReceiverDeps", "ccReceivers", "ccReceiverDeps",
+    "LetterRegistrationDate", "LetterRegistrationNo", "ProduceDate",
+})
 _RUN_PROPERTIES = (
     "CharLocale", "CharLocaleComplex", "CharLocaleAsian",
     "CharFontName", "CharFontNameComplex", "CharFontNameAsian",
@@ -121,13 +125,14 @@ def _text_field_metadata(portion: object, portion_type: str | None) -> tuple[tup
         return (), None
     services = _services(field)
     field_name = None
-    if "com.sun.star.text.TextField.DocInfo.Custom" in services:
-        try:
-            available = {str(item.Name) for item in field.getPropertySetInfo().getProperties()}
-            if "Name" in available:
-                field_name = _safe_value(field.getPropertyValue("Name"))
-        except Exception:
-            pass
+    try:
+        available = {str(item.Name) for item in field.getPropertySetInfo().getProperties()}
+        if "Name" in available:
+            candidate = _safe_value(field.getPropertyValue("Name"))
+            if candidate in _KNOWN_EMWAT_FIELD_NAMES:
+                field_name = candidate
+    except Exception:
+        pass
     return services, field_name
 
 
