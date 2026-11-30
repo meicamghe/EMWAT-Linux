@@ -140,6 +140,8 @@ If the user starts LibreOffice before the supervisor without the UNO listener, t
 - Before terminating the process, the adapter checks the shared Desktop component collection. If an unrelated desktop document is still open, shutdown is refused. If UNO cannot prove the desktop is empty, the process is preserved (fail-safe).
 - Added fake-UNO unit tests for two independent Almas documents sharing one process, per-document cleanup isolation, pre-existing unmanaged-process rejection, and safe shutdown with an unrelated open desktop document.
 - Added an optional real-UNO integration test that opens two Almas documents plus an unrelated desktop document in the shared Desktop, closes the Almas documents independently, and verifies the unrelated document remains usable.
+- Corrected close-timeout ownership: a timeout now means only that the bridge caller stopped waiting. It no longer removes the Writer document's work directory or drops its runtime handle while the document is still open. The close listener schedules deferred cleanup after actual UNO disposal; cleanup is guarded against duplicate execution.
+- Added a fake-UNO regression test that verifies the work directory, recovery session, and runtime handle survive timeout and are released only after a real close callback.
 
 ### Remaining work / limitations
 
