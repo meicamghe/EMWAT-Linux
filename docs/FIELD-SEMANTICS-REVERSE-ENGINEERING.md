@@ -14,7 +14,7 @@ Resolve remaining Almas/EMWAT field mismatches by reconstructing the native Wind
 6. Native `SetFieldValue` dispatches on each field's `encryption`: `urlencoded`, `base64`, or unchanged text. Native URL decoding maps literal `+` to space and `%2B` to plus.
 7. `FillField`, `FillImageField`, `FillMSWFields`, `AddImagesToDoc`, and `FillPrintDocFields` are distinct paths. The symbol names alone do not prove which destination or transformation a given field uses.
 8. Native `Set_Concator` reads the exact XML attribute `concator`; `concater` is not proven to be an alias.
-9. A gated component-reversal transform is observed for `LetterRegistrationDate`, `LetterRegistrationNo`, and `ProduceDate` in one special `FillImageField` branch. The +0xF0 gate source is still unknown; do not enable this transform globally.
+9. A gated component-reversal transform is observed for `LetterRegistrationDate`, `LetterRegistrationNo`, and `ProduceDate` in one special `FillImageField` branch. The +0xF0 gate is now traced to runtime custom-property dictionary keys: it is true when any key differs from RtlDate under CompareText; do not enable this transform globally without the matching key set and a verified Writer target.
 
 ## High-priority unresolved behavior
 
@@ -126,8 +126,8 @@ A deeper static-analysis checkpoint from the historical `work/template-mapping-i
 
 ### Recipient / CC path
 
-- The native routine at `0x004D1B30` is identified by its own log strings as `FillPrintOptionForm`. It reads optional `tokenizedReceivers`; the observed separator is U+2020 DAGGER (`†`).
-- The XML-config keys are exactly `Receivers`, `ReceiverDeps`, `ccReceivers`, and `ccReceiverDeps`. The routine makes five calls to `SetFieldValue` and populates/filter collections at viewer offsets `+0x8C`, `+0x90`, `+0x94`, `+0x98`, and `+0x9C`.
+- FillPrintOptionForm is at 0x004D1808; it reads optional tokenizedReceivers and splits its encoded list using U+2020 DAGGER (†). ShowRecAndCcOptionForm is a separate routine at 0x004D1B30 and invokes FillPrintOptionForm.
+- The four XML-config keys are exactly Receivers, ReceiverDeps, ccReceivers, and ccReceiverDeps. The constructor at 0x004D08B4 initializes four corresponding field slots (names at viewer offsets +0xA8, +0xB8, +0xC8, +0xD8; descriptor pointers at +0xB4, +0xC4, +0xD4, +0xE4). ShowRecAndCcOptionForm contains four direct calls to SetFieldValue, not five. It also operates on five collections at +0x8C, +0x90, +0x94, +0x98, and +0x9C; those collections must not be mistaken for five XML fields.
 - This is a dedicated recipient/CC workflow, not generic text-field substitution. The exact collection-to-visible-field relationship remains unresolved; do not split a receiver string or join department names by guess.
 - The native URL-decoder used by `SetFieldValue` maps `+` to space and percent-decodes `%HH`. Thus a recipient display problem can originate before Writer's layout engine; compare the decoded value and selected recipient structure before changing alignment.
 
@@ -141,7 +141,7 @@ A deeper static-analysis checkpoint from the historical `work/template-mapping-i
 
 - Native `FillImageField` handles more than image insertion. Its logs identify two distinct text destinations: `CustomDocumentProperties[index]` and `Field.Result.Text`; the latter checks whether the Word field is locked.
 - When viewer flag `+0xF0` is enabled, the special IDs `LetterRegistrationDate`, `LetterRegistrationNo`, and `ProduceDate` enter a special path through `FindWindowExtd` (`0x0045644C`). That helper reverses slash/hyphen-delimited components while preserving separators (e.g. `A/B/C` → `C/B/A`). It is not a general date formatter and must not be applied globally.
-- The source of viewer flag `+0xF0` and the exact Word destination selected for the user's two fields are still unresolved. The Linux adapter's current generic custom-property updater cannot substitute for this native branch without a proven field-to-Writer mapping.
+- The source of viewer flag +0xF0 is now resolved (see the addendum below). The native destination branch is conditional: a non-recipient field uses CustomDocumentProperties[index] when its exact key is present in the runtime TDocumentCProperty dictionary, otherwise it uses Field.Result.Text. The user's particular DOC/CFB destination and corresponding LibreOffice object remain unverified.
 
 ### Active implementation checkpoint
 
@@ -172,3 +172,23 @@ The image-field artifact `14204378458` decodes the constants used by `FillImageF
 - In `FillImageField`, these four recipient/CC identifiers branch around the `TDocumentCProperty` dictionary-backed custom-property update path. They proceed through the alternative Word field path, whose native log is `field value stored on Field.Result.Text area.` and whose following COM operation updates the field result.
 - Consequently, the recipient spacing symptom is especially relevant to Writer text-field/anchor formatting and bidirectional paragraph/run properties. It is not enough to update a custom property or apply right alignment globally.
 - The Writer direction audit now also records text-field service names and only whitelisted known EMWAT `Name` identifiers (`Receivers`, CC variants, and registration/date fields). It still does not read `CurrentPresentation`, field result text, or paragraph strings. This lets a future target-template audit associate EMWAT field runs with their paragraph RTL metadata.
+
+## 2026-11-30 — Native FillImageField destination branch resolved
+
+Artifact 14204378458 contains the complete FillImageField trace at 0x004BC30C:
+
+1. If viewer flag +0xF0 is set, the routine checks LetterRegistrationDate, LetterRegistrationNo, and ProduceDate. For those IDs it applies FindWindowExtd to the incoming value before destination selection.
+2. Receivers, ReceiverDeps, ccReceivers, and ccReceiverDeps bypass the dictionary-backed custom-property branch and go directly to Word Field.Result.Text.
+3. For other IDs, the routine looks up the field ID in viewer dictionary +0x64. A successful lookup obtains the descriptor's custom-property index and writes CustomDocumentProperties[index]; a miss takes the Field.Result.Text path. The latter path also checks the Word field's locked state.
+4. Registration number/date therefore do not have an unconditional destination. Their destination depends on whether the corresponding key is present in the runtime TDocumentCProperty dictionary for that request/document. The Linux request path still does not populate parsed fields into Writer, and the exact target template's key/index remains unverified.
+
+A new pure helper, native_field_target_semantics.native_fill_image_field_destination(), mirrors this branch classification for explicit key sets. It is not connected to document mutation. It deliberately uses exact key membership without case normalization; confirm the Delphi dictionary comparer against a real fixture before treating case behavior as fully verified.
+
+### Recipient workflow correction from artifact 14201844295
+
+- FillPrintOptionForm is 0x004D1808, not 0x004D1B30; it parses tokenizedReceivers using the dagger separator and prepares option-form data.
+- ShowRecAndCcOptionForm is 0x004D1B30. It uses the four configured field slots listed above and has four direct SetFieldValue call sites. The earlier note saying five direct calls is corrected.
+- The five viewer collections at +0x8C through +0x9C are separate runtime collections used during receiver/CC filtering and selection. Their full business mapping to each visible list and each XML field remains unresolved.
+- This is not enough evidence to reconstruct a receiver string or decide Writer paragraph formatting. Keep receiver payload out of logs and compare decoded structure, selected values, and Writer RTL metadata independently.
+
+The classifier and its unit tests have been added on feat/writer-field-alignment-audit; tests and CI have not been run. No production Writer mutation is enabled.
