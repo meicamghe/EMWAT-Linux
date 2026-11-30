@@ -2580,3 +2580,12 @@ This narrows the critical unknown: capture and decode the POST body and response
 - Missing registration/date values are therefore consistent with the current unimplemented field-population stage; exact native destination mapping is still unresolved.
 - Recipient spacing is kept as a separate RTL/bidirectional-text investigation and is not yet attributed to alignment alone.
 - No runtime code changed; tests and CI were not run. Detailed evidence and next steps: [FIELD-SEMANTICS-REVERSE-ENGINEERING.md](FIELD-SEMANTICS-REVERSE-ENGINEERING.md).
+
+## 2026-11-30 — Parallel recipient RTL and registration-field work
+
+- Historical native traces identify a dedicated `FillPrintOptionForm` recipient/CC path using `tokenizedReceivers`, U+2020 separators, and the four keys `Receivers`, `ReceiverDeps`, `ccReceivers`, and `ccReceiverDeps`. Exact collection-to-visible-field mapping remains open.
+- The native field setter URL-decodes plus as space and percent-escapes; inspect the decoded receiver value before attributing excessive spacing to Writer layout.
+- Native RTL/Persian-number helper `FixDirectionInFarsiNumericMode` appears in the controller-notify path for values from viewer offset +0x80, which is also involved in recovery path handling. Do not claim it is the recipient-name formatter without further proof.
+- Native registration/date handling has two possible Word destinations (`CustomDocumentProperties[index]` or `Field.Result.Text`) and a gated special transform for `LetterRegistrationDate`, `LetterRegistrationNo`, and `ProduceDate` when viewer flag +0xF0 is enabled.
+- Added a read-only Writer paragraph/text-run direction audit and adapter entrypoint, plus an unexecuted fake-UNO regression test. No automatic RTL formatting or field writes were enabled.
+- Tests/CI were not run. See [FIELD-SEMANTICS-REVERSE-ENGINEERING.md](FIELD-SEMANTICS-REVERSE-ENGINEERING.md).
