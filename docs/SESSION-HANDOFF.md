@@ -1362,3 +1362,12 @@ The screenshots `when open.png` and `when close.png` committed on 2026-11-25 exp
 - Native parser-side Set_Concator resolves the exact XML attribute `concator`; it does not establish an alias for `concater`.
 - word_config_audit now flags `concater` as not recognized by the recovered native setter, while preserving the raw attribute and separately reporting `concator`.
 - Do not normalize these spellings automatically. Check the user's affected fields and raw sanitized wordConfig before changing data; tests updated but not run.
+
+## 2026-11-30 — Current field symptoms and confirmed population gap
+
+- User-observed: recipient-name words appear spaced apart; letter registration number and date are missing.
+- Confirmed by static code review: `parse_editword_request()` parses `wordConfig`, but `LibreOfficeAdapter.open_document()` only opens the original document bytes. No caller currently maps `request.config.fields` to Writer destinations or invokes `apply_custom_property_updates()`.
+- Do not present right alignment as a fix for the missing number/date. The field-population layer is not wired into the active request flow, and exact destination semantics still require native tracing.
+- Diagnose recipient spacing independently: first establish whether the recipient value is correct, then inspect Writer paragraph/text-run RTL direction, writing mode, alignment and mixed-script behavior. Do not collapse spaces or reverse strings as a workaround.
+- Next work: trace native lookup/destination for `LetterRegistrationNo` and `LetterRegistrationDate`, then implement only evidence-backed mappings; separately establish the +0xF0 gate before enabling the special component-reversal transform.
+- No runtime code changed and no tests/CI were run in this checkpoint. See [FIELD-SEMANTICS-REVERSE-ENGINEERING.md](FIELD-SEMANTICS-REVERSE-ENGINEERING.md).
