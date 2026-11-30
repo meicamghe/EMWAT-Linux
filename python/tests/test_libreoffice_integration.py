@@ -425,6 +425,7 @@ class LibreOfficeIntegrationTests(unittest.TestCase):
             roundtrip_request = EditWordDocumentRequest(
                 config=request.config,
                 document_bytes=output,
+                letter_images_text=request.letter_images_text,
                 sign_data_text=request.sign_data_text,
                 extra_parameters=request.extra_parameters,
             )
