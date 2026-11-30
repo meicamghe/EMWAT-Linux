@@ -72,3 +72,22 @@ write every matching ID into a custom property.
    returned DOC retains the expected visible values and field structures.
 
 No test or CI run is implied by this document. The new unit tests are pending.
+
+
+## Native Word property index versus XML field ID — 2026-11-30
+
+The recovered `AddCustomDocPropertiesToDic` path pairs the enumerated Word
+`CustomDocumentProperties` item at index *i* with `wordConfig.fields[i]`.
+The original Word property name is then retained as the descriptor/dictionary
+key. Therefore the Word property name and XML field `id` are distinct
+identities and must not be assumed equal.
+
+Added `native_word_field_alignment.py` to report, per native index, the Word
+property name, corresponding XML field ID/twin members, and exact-name
+presence in Writer custom properties and `DocInfo.Custom` fields. It reports
+property/XML-ID differences instead of treating them as errors. Writer matches
+remain candidates; they do not establish semantic correctness or display
+behavior. The audit is read-only and excludes field values.
+
+Focused tests were added but have not been executed. No test or CI run is
+implied by this change.
