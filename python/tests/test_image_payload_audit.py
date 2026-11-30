@@ -17,7 +17,7 @@ def field(field_id, value, mimetype="image/png", external_parameter=None):
 
 
 class ImagePayloadAuditTests(unittest.TestCase):
-    def test_accepts_supported_inline_image_signatures(self):
+    def test_reports_signature_matches_without_claiming_container_validity(self):
         cases = (
             ("png", b"\x89PNG\r\n\x1a\nrest", "image/png"),
             ("jpeg", b"\xff\xd8\xffrest", "image/jpeg"),
@@ -29,7 +29,7 @@ class ImagePayloadAuditTests(unittest.TestCase):
             with self.subTest(detected=detected):
                 result = audit_inline_image_payloads([field("asset", payload, mimetype)])[0]
                 self.assertEqual(result.detected_format, detected)
-                self.assertEqual(result.status, "valid")
+                self.assertEqual(result.status, "signature_match")
                 self.assertEqual(result.byte_length, len(payload))
 
     def test_reports_mimetype_mismatch_and_unknown_signature(self):
@@ -43,11 +43,11 @@ class ImagePayloadAuditTests(unittest.TestCase):
         self.assertEqual(mismatch.detected_format, "gif")
         self.assertEqual(unknown.status, "unknown_signature")
 
-    def test_wildcard_mimetype_accepts_known_image_signature(self):
+    def test_wildcard_mimetype_reports_signature_match_only(self):
         result = audit_inline_image_payloads([
             field("asset", b"\xff\xd8\xff...", "image/*")
         ])[0]
-        self.assertEqual(result.status, "valid")
+        self.assertEqual(result.status, "signature_match")
         self.assertEqual(result.detected_format, "jpeg")
 
     def test_external_sign_data_is_not_misclassified_as_empty(self):
@@ -63,6 +63,12 @@ class ImagePayloadAuditTests(unittest.TestCase):
             field("text", "encoded-but-not-decoded", "image/png"),
         ])
         self.assertEqual([item.status for item in results], ["empty", "not_binary"])
+
+    def test_signature_only_prefix_is_not_called_valid(self):
+        result = audit_inline_image_payloads([
+            field("short", b"\x89PNG\r\n\x1a\n", "image/png")
+        ])[0]
+        self.assertEqual(result.status, "signature_match")
 
     def test_ignores_non_image_fields(self):
         self.assertEqual(
