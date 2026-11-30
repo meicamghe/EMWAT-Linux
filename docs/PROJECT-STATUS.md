@@ -2636,3 +2636,9 @@ This narrows the critical unknown: capture and decode the POST body and response
 - helper `receiver_shape_audit.py` و تست‌های آن اضافه شد. فقط شاخص‌های شکلی مقادیر decodeشده گیرنده/CC را می‌دهد (طول، تعداد فاصله، فاصله تکراری، whitespace ابتدا/انتها، tab/newline، dagger و plus) و هیچ متن/نامی را بازنمی‌گرداند. payload باینری فقط با byte length گزارش می‌شود.
 - static trace تکمیلی: GetDocFieldIndex مجموعه Word Fields را enumerate و با active-field list تطبیق می‌دهد؛ FillTextField نقش MIME/type dispatcher دارد و setter متنی نهایی محسوب نمی‌شود.
 - تست/CI اجرا نشده؛ این ابزارها فقط تشخیصی و read-only هستند و به mutation سند یا logging production وصل نشده‌اند.
+## کشف فیلتر نهایی فهرست‌های CC — 2026-11-30
+
+- در ShowRecAndCcOptionForm پس از حذف مقادیر خالی، اگر ccReceivers (+0x98) یا ccReceiverDeps (+0x9C) غیرخالی باشد، native عضو index صفر را حذف می‌کند.
+- در مسیر متناظر، Receivers (+0x8C) و ReceiverDeps (+0x94) چنین حذف unconditional عضو اولی ندارند.
+- helper `drop_native_cc_collection_first_item()` و تست‌های آن اضافه شدند. ورودی آن باید قبلاً از blank-item cleanup عبور کرده باشد؛ دلیل حذف عضو اول حدس زده نمی‌شود.
+- تست/CI اجرا نشده و helper به runtime متصل نیست.
