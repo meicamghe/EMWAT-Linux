@@ -55,7 +55,16 @@ else
 fi
 
 python3 -m venv --system-site-packages "$VENV"
-"$VENV/bin/python" -m pip install --no-deps --no-build-isolation "$ROOT/python"
+OFFLINE_WHEEL=""
+if [[ -d "$ROOT/offline-wheels" ]]; then
+  OFFLINE_WHEEL="$(find "$ROOT/offline-wheels" -maxdepth 1 -type f -name 'emwat_linux_bridge-*.whl' -print -quit)"
+fi
+if [[ -n "$OFFLINE_WHEEL" ]]; then
+  echo "Installing the prebuilt offline Python wheel: $(basename "$OFFLINE_WHEEL")"
+  "$VENV/bin/python" -m pip install --no-deps --no-index "$OFFLINE_WHEEL"
+else
+  "$VENV/bin/python" -m pip install --no-deps --no-build-isolation "$ROOT/python"
+fi
 
 install -m 644 \
   "$ROOT/packaging/systemd/emwat-linux-bridge.service" \
