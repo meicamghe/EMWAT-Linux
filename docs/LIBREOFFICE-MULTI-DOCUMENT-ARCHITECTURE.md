@@ -1,0 +1,135 @@
+# LibreOffice multi-document runtime architecture
+
+**Status:** design decision / implementation plan  
+**Branch:** `feat/writer-field-alignment-audit`  
+**Date:** 2026-11-30
+
+## Problem statement
+
+The current `LibreOfficeAdapter` starts one `soffice` process for each EMWAT document. It also acquires a process-global profile lock for the lifetime of that document. The returned `_OfficeHandle` owns the process, and `_cleanup()` terminates it.
+
+This arrangement avoids profile collisions and allows the desktop LibreOffice profile to be reused, but it does not provide Word-like multi-document behavior:
+
+- an already-running standalone LibreOffice process is rejected;
+- concurrent EMWAT document requests are serialized;
+- cleanup of one document terminates its LibreOffice process.
+
+A profile must have one LibreOffice process owner. Creating one process per document against the same profile, or bypassing the profile lock, is not an acceptable solution.
+
+## Decision
+
+Move process ownership out of the document handle and into a user-session LibreOffice supervisor.
+
+The supervisor owns exactly one LibreOffice process, one UNO listener, one UNO component context, one Desktop instance, and the shared user profile. Each EMWAT request owns only its document-specific state.
+
+### Ownership boundaries
+
+| Resource | Owner | Lifetime |
+|---|---|---|
+| LibreOffice process | supervisor | supervisor lifetime |
+| UNO listener / context / Desktop | supervisor | supervisor lifetime |
+| User profile | supervisor/process | supervisor lifetime |
+| UNO call serialization primitive | supervisor | supervisor lifetime |
+| Writer document component | document handle | one EMWAT document |
+| Source/output/scratch files | document handle | one EMWAT document |
+| Close/modify/save listeners | document handle | one EMWAT document |
+| Recovery session and recovery thread | document handle | one EMWAT document |
+| Snapshot lock and final export | document handle | one EMWAT document |
+
+A document handle must never terminate the supervisor's process.
+
+## Required behavior
+
+1. The first EMWAT request starts the supervisor with the normal desktop profile and a loopback-only UNO socket listener.
+2. Later requests reuse the same supervisor and call `XDesktop.loadComponentFromURL(..., "_blank", ...)` to open another independent Writer document.
+3. Every document has independent close, save, modify, snapshot, recovery, and final-export state.
+4. Closing document A must not close document B or stop the shared LibreOffice process.
+5. A failed document open must release only its own temporary files/recovery session and must not stop a healthy supervisor serving other documents.
+6. The UNO endpoint must bind to `127.0.0.1`, use an ephemeral port, and never be exposed on a network interface.
+7. The shared profile must never be used by a competing LibreOffice process. No `--nolockcheck`, profile copying, or per-document profile workaround is allowed.
+8. The supervisor must expose an explicit, idempotent shutdown path for Bridge/service shutdown. Shutdown must not be triggered by document cleanup.
+9. A supervisor crash must fail all attached document sessions deterministically; the adapter must not silently launch a second process against the same profile while old handles remain active.
+10. Each close request must continue to use the existing evidence-bounded Save/Discard/Cancel and final-response contract. Multi-document work must not change those semantics.
+
+## Existing standalone LibreOffice process
+
+A LibreOffice process started normally from the desktop usually does not expose the UNO listener required by this adapter. Passing `--accept` to another `soffice` invocation does not reliably add a listener to an already-running process: the invocation may be forwarded to the existing process and exit without changing its startup configuration.
+
+Therefore, the first implementation must keep the current fail-closed behavior when an unrelated LibreOffice process already owns the user profile. Do not claim that the adapter can attach to an arbitrary pre-existing process.
+
+To achieve the full desktop parity requested by the user, evaluate a managed desktop-launch path in a separate phase:
+
+- start the user-session supervisor before opening documents;
+- make normal desktop launches and Almas launches reuse that same supervised instance;
+- preserve the normal LibreOffice UI and profile settings;
+- do not silently replace system desktop files or user launchers;
+- provide a reversible, user-visible installation/uninstallation mechanism if a launcher integration is eventually selected.
+
+If the user starts LibreOffice before the supervisor without the UNO listener, the initial implementation may still require closing that process before the first Almas document. This is a known transitional limitation, not the target behavior.
+
+## Implementation phases
+
+### Phase 1 — lifecycle separation
+
+- Introduce a supervisor/runtime object that owns process startup, UNO connection, Desktop, and shutdown.
+- Change `_OfficeHandle` to reference the shared runtime but not own or terminate its process.
+- Keep document-specific listeners, files, recovery session, and snapshots on the handle.
+- Make `_cleanup(handle)` close/release only the document resources.
+- Add adapter/service shutdown and ensure it is called during orderly Bridge shutdown.
+- Keep startup fail-closed if an unrelated LibreOffice process is already running.
+
+### Phase 2 — concurrent document sessions
+
+- Remove the lifetime profile lock that currently serializes complete document sessions.
+- Protect supervisor initialization/refcount/state transitions with a supervisor lock.
+- Serialize UNO remote calls through a dedicated UNO-call lock where required by PyUNO/thread-safety behavior.
+- Do not hold the supervisor lock while waiting for a user to close a document.
+- Ensure recovery operations for separate documents cannot overwrite each other's scratch paths or snapshots.
+- Verify that a failed open does not tear down a runtime with active handles.
+
+### Phase 3 — desktop instance reuse
+
+- Prototype a managed user-session launcher/supervisor that both desktop and Almas launches can reuse.
+- Verify behavior for LibreOffice started first, Almas started first, and repeated open/close cycles.
+- Only ship launcher integration after reversible install/uninstall and profile-ownership tests pass.
+
+## Acceptance tests
+
+### Unit / fake UNO tests
+
+- Two calls to `open_document` on one adapter start exactly one process and perform two independent document loads.
+- The two handles reference the same supervisor but have different document components, work directories, output paths, recovery IDs, and listeners.
+- Closing/exporting handle A does not terminate the process or mark handle B closed.
+- Closing/exporting handle B does not affect an unrelated Writer document opened through the same Desktop.
+- A failed second document open does not terminate the supervisor while the first handle is active.
+- A supervisor startup failure releases the startup lock and leaves no partial runtime registered.
+- Explicit adapter shutdown is idempotent and terminates the owned process once.
+- A detected unrelated LibreOffice process remains a fail-closed condition.
+- A simulated supervisor process exit is propagated to all active handles without starting a competing process.
+
+### Runtime tests on the target Linux desktop
+
+1. Start the Bridge and open letter A from Almas.
+2. While A remains open, open a normal ODT/DOCX file from the desktop; confirm it opens in the same LibreOffice instance.
+3. While A remains open, open letter B from Almas.
+4. Edit both letters and verify their contents and windows remain independent.
+5. Close A using each verified close disposition; confirm B and the unrelated document remain open.
+6. Close B; confirm the unrelated document remains open and the Bridge can accept another request.
+7. Repeat with B closed before A.
+8. Restart the Bridge and verify clean supervisor startup and shutdown.
+9. Test LibreOffice already open before Bridge startup. Until managed desktop-launch integration is implemented, the expected result is the documented fail-closed diagnostic, not a second process against the same profile.
+
+## Non-goals / safety constraints
+
+- Do not use `--nolockcheck`.
+- Do not launch multiple `soffice` processes against the same profile.
+- Do not create a separate profile for each Almas document.
+- Do not terminate the shared process from per-document cleanup.
+- Do not change the recovered Almas wire response or claim Save/Discard/Cancel parity based only on UNO behavior.
+- Do not close unrelated user documents during Bridge shutdown without an explicit, separately designed policy.
+
+## Current implementation status
+
+The current branch still has the per-document process model and a lifetime `_PROFILE_SESSION_LOCK`. The existing first-run fix correctly selects the user's normal profile and fails closed if another LibreOffice process is running, but it is not multi-document support.
+
+This document records the architecture and acceptance criteria only. No production multi-document behavior is claimed until the implementation phases and target-desktop tests above pass.
