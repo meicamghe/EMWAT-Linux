@@ -1,0 +1,88 @@
+# Native text, image, and caption call paths — 2026-11-30
+
+## Scope and evidence boundary
+
+This note records static analysis of the recovered TD32/disassembly artifacts `native-field-analysis` and `native-image-field-analysis`. It is not a runtime trace of Almas or LibreOffice. Addresses below are native code addresses from those artifacts. No document values, recipient identities, image bytes, or signatures are reproduced.
+
+## 1. SetFieldValue has three distinct input paths
+
+Native `SetFieldValue` begins at `0x004BFDB0`. The disassembly shows separate branches for:
+
+- URL decoding;
+- Base64 conversion;
+- direct assignment without either conversion.
+
+The Base64 branch follows:
+
+`0x004BFE52 → 0x00455108 → 0x004735D0 → 0x004738CC`
+
+and then assigns through the field interface.
+
+The URL-decoding branch is independently established to map literal `+` to a space and percent-decode `%HH`. Do not conflate URL decoding with Base64 conversion.
+
+**Limit:** the helper chain does not establish one universal output type for all Base64 fields. The result can depend on the caller/field family. Do not convert every Base64 result to UTF-8, and do not assume every Base64 result is an opaque image byte array.
+
+## 2. FillTextField dispatches special IDs through FillImageField
+
+- `FillTextField`: `0x004BC980` (observed range through `0x004BCA87`).
+- It calls `FillImageField` at `0x004BC9CB` and `0x004BCA10`.
+- `FillImageField`: `0x004BC30C`.
+
+The symbol name `FillImageField` must not be interpreted as image-only behavior. Its recovered body handles special text destinations as well as image-related work.
+
+For `LetterRegistrationDate`, `LetterRegistrationNo`, and `ProduceDate`, a special component-reversal transform is applied only when the previously documented viewer `+0xF0` gate is true. The transform reverses slash-/hyphen-separated components while preserving separators. The gate is derived from the post-`FillPrintOptionForm` runtime custom-property key set; it is not a generic date-format flag.
+
+The four recipient/CC IDs (`Receivers`, `ReceiverDeps`, `ccReceivers`, `ccReceiverDeps`) bypass the custom-property dictionary branch and use Word `Field.Result.Text`. Other IDs use `CustomDocumentProperties[index]` when their exact key exists in the runtime dictionary; otherwise they use `Field.Result.Text`. The latter path checks the Word field's locked state.
+
+## 3. AddImagesToDoc has an image MIME gate
+
+- `AddImagesToDoc`: `0x004C0410`.
+- The observed dispatch compares MIME against the literal `image/*`.
+- The matching branch calls helper `0x004C19C0`.
+
+The TD32 symbol for `0x004C19C0` is `GetCaptionItemFont`. Keep that recovered symbol name; do not rename the routine based on its broader observed behavior.
+
+Within `0x004C19C0`, the disassembly includes:
+- a `SetFieldValue` call at `0x004C1B8F`;
+- another `SetFieldValue` call at `0x004C1C6B`;
+- an `EmbedTextToImage` call at `0x004C2186`;
+- a `FillMSWFields` call at `0x004C2294`.
+
+This shows that the image/caption branch is a compound workflow involving field values, text embedding and a further field-fill routine. It does not yet reveal the full external parameter grammar or Writer insertion semantics.
+
+## 4. EmbedTextToImage consumes Base64-decoded data
+
+- `EmbedTextToImage`: `0x004C436C`.
+- It calls the Base64 decoder `0x00455108` at `0x004C43B9`.
+- The decoded data is then passed through image-oriented helpers at `0x004AFE88`, `0x004AFF08`, and `0x004AFF10`.
+- The observed path processes image dimensions/scales and finalizes an image-helper output.
+
+This is strong evidence for a distinct Base64-backed image/text-embedding path. It is not evidence that every Base64 field is an image, that every image field uses the same payload schema, or that `signData` follows the same path.
+
+## 5. What the current Linux audit does and does not establish
+
+The current Linux code has separate metadata-only audits for inline image payload signatures, external parameter references, and candidate Writer anchors. These audits are diagnostic only:
+
+- `image_payload_audit.py` checks declared image MIME and common binary signatures; it does not insert an image.
+- `external_parameter_audit.py` checks whether a `paramId` exists in the supplied method parameter mapping and reports shape/length metadata; it does not decode or assemble the value.
+- `image_field_anchor_audit.py` reports exact-name structural coincidences in the Writer catalog; a match is only a candidate, not proof of an insertion anchor.
+- `parse_editword_request()` retains `letterImages` and `signData` as opaque text. The captured request with empty `signData` cannot prove external signature assembly.
+
+No production request-path wiring, Writer mutation, image insertion, service update, or target-desktop test is established by these static findings.
+
+## 6. Next evidence needed
+
+1. Recover a privacy-reviewed synthetic request where both inline image payload and external `signData` are non-empty, with matching `wordConfig` and original DOC/CFB structure.
+2. Trace the parameter lookup and byte/string conversions from the `0x004C19C0` caller through `EmbedTextToImage`, `FillMSWFields`, and the final native image insertion helper.
+3. Establish whether the `image/*` gate is a wildcard comparison in the original runtime or a literal sentinel used by this branch; do not broaden MIME matching in Linux based only on the spelling.
+4. Identify image association/order, caption text source, dimensions/scaling units, anchor type, and failure behavior.
+5. Separately map the corresponding Writer graphic/frame/anchor object on an anonymized real template before enabling insertion.
+
+## Implementation guardrails
+
+- Preserve `letterImages` and `signData` as opaque until their exact native grammar is proven.
+- Never log payload values, image bytes, signatures, recipient data, or document text.
+- Do not infer image anchors from matching names alone.
+- Do not reinterpret the TD32 symbol `GetCaptionItemFont` as a proven semantic name for the whole routine.
+- Keep text-field destination classification separate from image insertion.
+- Do not claim Almas compatibility from static disassembly or metadata-only audits.
