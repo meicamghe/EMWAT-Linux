@@ -169,8 +169,10 @@ class _DocumentCloseListener:
         snapshot_properties: tuple[object, ...],
         snapshot_lock: Lock,
         recovery_stop: Event,
+        uno_lock: Lock | None = None,
     ) -> None:
         self._document = document
+        self._uno_lock = uno_lock or _NullLock()
         self._output_url = output_url
         self._on_closed = on_closed
         self._snapshot_properties = snapshot_properties
@@ -252,9 +254,11 @@ class _OfficeHandle:
         close_listener: _DocumentCloseListener | None,
         work_dir: Path,
         recovery_session_id: str,
-        profile_lock_held: bool,
+        profile_lock_held: bool = False,
+        runtime: _LibreOfficeRuntime | None = None,
     ) -> None:
         self.process = process
+        self.runtime = runtime
         self.document = document
         self.close_listener = close_listener
         self.work_dir = work_dir
