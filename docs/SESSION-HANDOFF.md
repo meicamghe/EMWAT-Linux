@@ -1464,3 +1464,11 @@ The screenshots `when open.png` and `when close.png` committed on 2026-11-25 exp
 - Latest Python bridge run `46417146016`: success, 245 passed, 3 skipped, 77 subtests passed.
 - Latest LibreOffice UNO integration run `46417146036`: success, including adapter unit and real UNO roundtrip step.
 - No manual Almas/Ubuntu test, no production request-path wiring, no Writer field mutation, no service installation/update, and no merge to main. Main remains at `4d09a1e8ac7d990fe1a83839ce445899ebb0f6cd`; feature head at verification was `544c7cd`.
+
+
+## 2026-11-30 — Native Base64 setter trace follow-up
+
+- Downloaded and re-inspected native analysis artifact `14201844295`; `SetFieldValue` at `0x004BFDB0` has distinct URL-decoded, Base64-conversion, and direct-assignment branches.
+- Base64 branch: `0x004BFE52 → 0x00455108 → 0x004735D0 → 0x004738CC`, followed by assignment through the field interface. It is not equivalent to assuming every native Base64 result is an opaque byte array.
+- The artifact does not yet prove the output encoding/type for each text/image caller. Keep Linux Base64 decoding unchanged until the helper callers and a synthetic text-plus-image fixture are traced.
+- Evidence and exact instruction offsets are recorded in `docs/FIELD-SEMANTICS-REVERSE-ENGINEERING.md`. This is static native evidence only; no runtime behavior, service, or main branch was changed.
