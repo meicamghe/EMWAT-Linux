@@ -261,7 +261,7 @@ class LibreOfficeAdapterUnitTests(unittest.TestCase):
             process_factory_calls = []
 
             def process_factory(*_args, **_kwargs):
-                process_factory_calls.append(True)
+                process_factory_calls.append(_args[0])
                 return process
 
             from emwat_linux.recovery_store import RecoverySnapshotStore
@@ -280,6 +280,7 @@ class LibreOfficeAdapterUnitTests(unittest.TestCase):
             ):
                 adapter.start_supervisor()
                 self.assertEqual(len(process_factory_calls), 1)
+                self.assertIn("--nologo", process_factory_calls[0])
                 request = SimpleNamespace(document_bytes=_CFB_SIGNATURE + b"fixture")
                 first = adapter.open_document(
                     request, on_modified=lambda: 1, on_saved=lambda: None
