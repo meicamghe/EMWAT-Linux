@@ -1,0 +1,83 @@
+import unittest
+
+from emwat_linux.native_image_field_route_audit import (
+    audit_native_add_images_routes,
+)
+from emwat_linux.word_fields import DecodedWordField, parse_word_field_identifier
+
+
+def field(field_id, value, mimetype, external_parameter=None):
+    return DecodedWordField(
+        field_id=field_id,
+        identifier=parse_word_field_identifier(field_id),
+        value=value,
+        mimetype=mimetype,
+        encoding="base64" if isinstance(value, bytes) else None,
+        external_parameter=external_parameter,
+        attributes={},
+    )
+
+
+class NativeImageFieldRouteAuditTests(unittest.TestCase):
+    def test_exact_case_insensitive_sentinel_is_the_only_gate(self):
+        rows = audit_native_add_images_routes((
+            field("a", b"\\x89PNG", "image/*"),
+            field("b", b"\\x89PNG", "IMAGE/*"),
+            field("c", b"\\x89PNG", "image/png"),
+            field("d", b"\\x89PNG", "image/jpeg"),
+            field("e", b"\\x89PNG", " image/* "),
+            field("f", b"\\x89PNG", None),
+        ))
+        self.assertEqual(
+            [row.native_add_images_gate_matches for row in rows],
+            [True, True, False, False, False, False],
+        )
+        self.assertEqual(
+            [row.route for row in rows],
+            [
+                "inline_binary_candidate",
+                "inline_binary_candidate",
+                "outside_native_add_images_gate",
+                "outside_native_add_images_gate",
+                "outside_native_add_images_gate",
+                "outside_native_add_images_gate",
+            ],
+        )
+
+    def test_external_parameter_is_not_mistaken_for_empty_inline_payload(self):
+        row = audit_native_add_images_routes((
+            field("SignsStart†SignsEnd", b"", "image/*", "signData"),
+        ))[0]
+        self.assertEqual(row.route, "external_parameter_unresolved")
+        self.assertTrue(row.external_parameter_present)
+        self.assertIsNone(row.decoded_byte_count)
+
+    def test_inline_text_and_binary_are_distinguished(self):
+        rows = audit_native_add_images_routes((
+            field("text", "opaque", "image/*"),
+            field("binary", b"\\x00\\x01", "image/*"),
+        ))
+        self.assertEqual(
+            [row.route for row in rows],
+            ["inline_text_unresolved", "inline_binary_candidate"],
+        )
+        self.assertEqual(rows[1].decoded_byte_count, 2)
+
+    def test_preserves_order_without_exposing_payload_bytes(self):
+        rows = audit_native_add_images_routes((
+            field("first", b"secret-one", "image/*"),
+            field("second", b"secret-two", "image/*"),
+        ))
+        self.assertEqual([row.field_order for row in rows], [0, 1])
+        self.assertNotIn("secret-one", repr(rows))
+        self.assertNotIn("secret-two", repr(rows))
+
+    def test_rejects_invalid_input(self):
+        with self.assertRaises(TypeError):
+            audit_native_add_images_routes("not-a-field-list")
+        with self.assertRaises(TypeError):
+            audit_native_add_images_routes((object(),))
+
+
+if __name__ == "__main__":
+    unittest.main()
