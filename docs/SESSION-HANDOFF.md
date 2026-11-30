@@ -1,3 +1,12 @@
+## 2026-11-30 — desktop UI/close regressions and field audit follow-up
+
+- User's latest target-Ubuntu report: LibreOffice's first-run customization wizard no longer appears, but the top menu/tabs (File/Edit/View etc.) are also absent; the Almas-opened document does not close; after Ubuntu restart, the LibreOffice splash logo appears without a document window.
+- These are distinct from the pending XML/Writer field mapping work. Continue both workstreams in parallel; do not deliver a new offline test bundle until the user finishes reporting all test issues.
+- Adapter follow-up committed: `--nologo` suppresses the login supervisor splash; `_ensure_document_window_visible()` requests the Writer frame and standard menubar be visible for each Almas document; `OnUnload` is now an additional UNO document-close signal.
+- Added regression tests for these paths, but **did not run tests or CI**. Actual desktop confirmation remains pending. If the close problem persists, inspect service journal timing and whether `queryClosing` is blocked during final `storeToURL`; do not drop the final unsaved-edit snapshot or silently substitute a stale recovery snapshot.
+- Native Word alignment rows now also expose XML encoding, MIME type, external parameter name, separator, raw `concater`/`concator`, and text-presence metadata without exposing field values or selecting a Writer target. Tests were added but not run.
+- Current branch remains `feat/writer-field-alignment-audit`; keep `main` unchanged. Latest commit at the start of this work was `e1670734e40924cdc79615ed29f72df35beebbdb`; follow-up commits are on this feature branch.
+
 ## 2026-11-29 — نخستین مشاهده عملی Almas → LibreOffice → Almas
 
 - تست دستی کاربر: Almas فایل `incoming.doc` را در LibreOffice Writer باز کرد؛ محتوا نمایش داده شد؛ پس از یک پیام اولیه password-protected و باقی‌ماندن در Read-only با Cancel، امکان ویرایش بدون رمز فراهم شد؛ کاربر ثبت را انجام داد و گزارش کرد نتیجه به Almas برگشت. پنجره Save نیز نمایش داده شد.
