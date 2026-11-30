@@ -18,7 +18,7 @@ import shutil
 import socket
 import subprocess
 import tempfile
-from threading import Event, Lock, Thread
+from threading import Event, Lock, RLock, Thread
 import time
 from typing import Callable
 
@@ -222,11 +222,32 @@ class _DocumentEventListener:
         return
 
 
+class _LibreOfficeRuntime:
+    """One shared LibreOffice process and UNO Desktop for this adapter."""
+
+    def __init__(self, *, process, context, desktop, port, profile_path):
+        self.process = process
+        self.context = context
+        self.desktop = desktop
+        self.port = port
+        self.profile_path = profile_path
+        self.uno_lock = RLock()
+        self.handles = set()
+
+
+class _NullLock:
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *_args):
+        return False
+
+
 class _OfficeHandle:
     def __init__(
         self,
         *,
-        process: subprocess.Popen[bytes],
+        process: subprocess.Popen[bytes] | None,
         document: object,
         close_listener: _DocumentCloseListener | None,
         work_dir: Path,
@@ -254,11 +275,12 @@ class _OfficeHandle:
 
 
 class LibreOfficeAdapter:
-    """Launch LibreOffice with the same persistent profile as the desktop user.
+    """Reuse one supervised LibreOffice instance for independent document sessions.
 
-    EMWAT sessions are serialized because LibreOffice profiles are single-writer.
-    If a standalone LibreOffice instance is already running, the adapter fails
-    closed rather than launching a competing process against the same profile.
+    The supervisor owns the shared desktop profile and UNO process. Document
+    handles own only their Writer component and document-scoped resources.
+    An unrelated LibreOffice process without our UNO listener remains a
+    fail-closed condition; no competing process is launched against its profile.
     """
 
     def __init__(
@@ -293,6 +315,8 @@ class LibreOfficeAdapter:
         self._user_profile_path = (
             Path(user_profile_path).expanduser() if user_profile_path is not None else None
         )
+        self._runtime_lock = RLock()
+        self._runtime: _LibreOfficeRuntime | None = None
 
     def _uno_runtime(self) -> object:
         if self._uno is None:
@@ -325,6 +349,45 @@ class LibreOfficeAdapter:
                 time.sleep(self._poll_interval)
         raise RuntimeError("libreoffice_uno_connection_timeout") from last_error
 
+    def _get_runtime(self) -> _LibreOfficeRuntime:
+        """Return the healthy shared process, starting it once when necessary."""
+        with self._runtime_lock:
+            runtime = self._runtime
+            if runtime is not None:
+                if runtime.process.poll() is None:
+                    return runtime
+                if runtime.handles:
+                    raise RuntimeError("libreoffice_supervisor_exited_with_active_documents")
+                self._runtime = None
+            if _running_libreoffice_pids():
+                raise RuntimeError("libreoffice_user_profile_in_use_close_existing_instance")
+            profile_path = self._user_profile_path or _default_user_profile_path()
+            port = _unused_loopback_port()
+            accept = f"--accept=socket,host=127.0.0.1,port={port};urp;StarOffice.ServiceManager"
+            process = self._process_factory(
+                [
+                    self._soffice_path, accept, "--norestore", "--nodefault",
+                    *(["--headless"] if self._headless else []),
+                    "--nofirststartwizard", f"-env:UserInstallation={_file_url(profile_path)}",
+                ],
+                stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
+                stderr=subprocess.DEVNULL, start_new_session=True,
+            )
+            try:
+                context = self._connect(port, process)
+                desktop = context.ServiceManager.createInstanceWithContext(
+                    "com.sun.star.frame.Desktop", context
+                )
+                runtime = _LibreOfficeRuntime(
+                    process=process, context=context, desktop=desktop,
+                    port=port, profile_path=profile_path,
+                )
+                self._runtime = runtime
+                return runtime
+            except Exception:
+                _stop_process(process, terminate_timeout=3, kill_timeout=2)
+                raise
+
     def open_document(
         self,
         request: EditWordDocumentRequest,
@@ -332,130 +395,86 @@ class LibreOfficeAdapter:
         on_modified: Callable[[], int],
         on_saved: Callable[[], None],
     ) -> object:
-        """Open the captured Word payload and attach isolated UNO listeners.
-
-        The parsed request config is retained on ``request`` but is not applied
-        here: EMWAT field IDs, twin-field rules, image anchors, and print-time
-        substitutions still require verified native mappings. Call the explicit
-        property-update API only with an externally verified property map.
-        """
-        if not _PROFILE_SESSION_LOCK.acquire(timeout=self._connect_timeout):
-            raise RuntimeError("libreoffice_profile_busy")
-        profile_lock_acquired = True
+        """Open a new independent Writer document in the shared UNO Desktop."""
         work_dir: Path | None = None
-        process: subprocess.Popen[bytes] | None = None
         recovery_session_id: str | None = None
         handle: _OfficeHandle | None = None
+        runtime: _LibreOfficeRuntime | None = None
         try:
             work_dir = Path(tempfile.mkdtemp(prefix="emwat-lo-"))
-            running_pids = _running_libreoffice_pids()
-            if running_pids:
-                raise RuntimeError("libreoffice_user_profile_in_use_close_existing_instance")
             recovery_session_id = self._recovery_store.create_session()
-            extension = _source_extension(request.document_bytes)
-            source_path = work_dir / ("incoming" + extension)
+            source_path = work_dir / ("incoming" + _source_extension(request.document_bytes))
             output_path = work_dir / "final.doc"
-            profile_path = self._user_profile_path or _default_user_profile_path()
             source_path.write_bytes(request.document_bytes)
-            port = _unused_loopback_port()
-            accept = (
-                f"--accept=socket,host=127.0.0.1,port={port};urp;StarOffice.ServiceManager"
-            )
-            profile_url = _file_url(profile_path)
-            process = self._process_factory(
-                [
-                    self._soffice_path,
-                    accept,
-                    "--norestore",
-                    "--nodefault",
-                    *(["--headless"] if self._headless else []),
-                    "--nofirststartwizard",
-                    f"-env:UserInstallation={profile_url}",
-                ],
-                stdin=subprocess.DEVNULL,
-                stdout=subprocess.DEVNULL,
-                stderr=subprocess.DEVNULL,
-                start_new_session=True,
-            )
-            context = self._connect(port, process)
-            manager = context.ServiceManager
-            desktop = manager.createInstanceWithContext(
-                "com.sun.star.frame.Desktop", context
-            )
+            runtime = self._get_runtime()
             uno = self._uno_runtime()
             properties = (
                 self._property(uno, "Hidden", self._headless),
                 self._property(uno, "ReadOnly", False),
-                self._property(uno, "MacroExecutionMode", 4),  # NEVER_EXECUTE
-                self._property(uno, "UpdateDocMode", 3),  # NO_UPDATE
+                self._property(uno, "MacroExecutionMode", 4),
+                self._property(uno, "UpdateDocMode", 3),
             )
-            document = desktop.loadComponentFromURL(
-                _file_url(source_path), "_blank", 0, properties
-            )
+            with runtime.uno_lock:
+                if runtime.process.poll() is not None:
+                    raise RuntimeError("libreoffice_supervisor_exited_before_document_open")
+                document = runtime.desktop.loadComponentFromURL(
+                    _file_url(source_path), "_blank", 0, properties
+                )
             if document is None:
                 raise RuntimeError("libreoffice_failed_to_open_document")
-
             snapshot_properties = (
                 self._property(uno, "FilterName", "MS Word 97"),
                 self._property(uno, "Overwrite", True),
             )
             handle = _OfficeHandle(
-                process=process,
-                document=document,
-                close_listener=None,  # attached below once callback is available
-                work_dir=work_dir,
-                recovery_session_id=recovery_session_id,
-                profile_lock_held=True,
+                process=runtime.process, document=document, close_listener=None,
+                work_dir=work_dir, recovery_session_id=recovery_session_id,
+                profile_lock_held=False, runtime=runtime,
             )
             handle.snapshot_properties = snapshot_properties
             close_listener = _DocumentCloseListener(
-                document,
-                _file_url(output_path),
-                handle.mark_closed,
-                snapshot_properties,
-                handle.snapshot_lock,
-                handle.recovery_stop,
+                document, _file_url(output_path), handle.mark_closed,
+                snapshot_properties, handle.snapshot_lock, handle.recovery_stop,
             )
             handle.close_listener = close_listener
             modify_listener = _ModifyListener(on_modified)
             save_listener = _DocumentEventListener(on_saved)
             modify_proxy = _uno_listener_proxy(
-                modify_listener,
-                uno_module=uno,
+                modify_listener, uno_module=uno,
                 interface_name="com.sun.star.util.XModifyListener",
                 methods=("modified", "disposing"),
             )
             save_proxy = _uno_listener_proxy(
-                save_listener,
-                uno_module=uno,
+                save_listener, uno_module=uno,
                 interface_name="com.sun.star.document.XDocumentEventListener",
                 methods=("documentEventOccured", "disposing"),
             )
             close_proxy = _uno_listener_proxy(
-                close_listener,
-                uno_module=uno,
+                close_listener, uno_module=uno,
                 interface_name="com.sun.star.util.XCloseListener",
                 methods=("queryClosing", "notifyClosing", "notifyClosed", "disposing"),
             )
-            document.addModifyListener(modify_proxy)
-            document.addDocumentEventListener(save_proxy)
-            document.addCloseListener(close_proxy)
-            # Keep strong references: PyUNO listeners must outlive their registrations.
+            with runtime.uno_lock:
+                document.addModifyListener(modify_proxy)
+                document.addDocumentEventListener(save_proxy)
+                document.addCloseListener(close_proxy)
             handle.modify_listener = modify_listener
             handle.modify_proxy = modify_proxy
             handle.save_listener = save_listener
             handle.save_proxy = save_proxy
             handle.close_proxy = close_proxy
-            handle.desktop = desktop
+            handle.desktop = runtime.desktop
             handle.output_path = output_path
             handle.source_path = source_path
-            handle.profile_path = profile_path
-            handle.context = context
+            handle.profile_path = runtime.profile_path
+            handle.context = runtime.context
+            with self._runtime_lock:
+                if self._runtime is not runtime or runtime.process.poll() is not None:
+                    raise RuntimeError("libreoffice_supervisor_unavailable")
+                runtime.handles.add(handle)
             handle.recovery_thread = Thread(
-                target=self._recovery_loop,
-                args=(handle,),
-                name=f"emwat-recovery-{recovery_session_id[:8]}",
-                daemon=True,
+                target=self._recovery_loop, args=(handle,),
+                name=f"emwat-recovery-{recovery_session_id[:8]}", daemon=True,
             )
             handle.recovery_thread.start()
             return handle
@@ -464,8 +483,15 @@ class LibreOfficeAdapter:
                 handle.recovery_stop.set()
                 if handle.recovery_thread is not None and handle.recovery_thread.is_alive():
                     handle.recovery_thread.join(timeout=2)
-            if process is not None:
-                _stop_process(process, terminate_timeout=3, kill_timeout=2)
+                if runtime is not None:
+                    with self._runtime_lock:
+                        runtime.handles.discard(handle)
+                try:
+                    if not handle.closed.is_set():
+                        with runtime.uno_lock if runtime is not None else _NullLock():
+                            handle.document.close(True)
+                except Exception:
+                    pass
             if work_dir is not None:
                 shutil.rmtree(work_dir, ignore_errors=True)
             if recovery_session_id is not None:
@@ -473,9 +499,6 @@ class LibreOfficeAdapter:
                     self._recovery_store.remove_session(recovery_session_id)
                 except Exception:
                     pass
-            if profile_lock_acquired:
-                _PROFILE_SESSION_LOCK.release()
-                profile_lock_acquired = False
             raise
 
     def _recovery_loop(self, handle: _OfficeHandle) -> None:
@@ -486,10 +509,12 @@ class LibreOfficeAdapter:
                 with handle.snapshot_lock:
                     if handle.recovery_stop.is_set():
                         break
-                    handle.document.storeToURL(
-                        _file_url(temporary_path),
-                        handle.snapshot_properties,
-                    )
+                    runtime_lock = handle.runtime.uno_lock if handle.runtime is not None else _NullLock()
+                    with runtime_lock:
+                        handle.document.storeToURL(
+                            _file_url(temporary_path),
+                            handle.snapshot_properties,
+                        )
                     payload = temporary_path.read_bytes()
                     self._recovery_store.save_snapshot(handle.recovery_session_id, payload)
                     handle.recovery_error = None
@@ -513,7 +538,8 @@ class LibreOfficeAdapter:
         """Inventory Writer structure without exposing document text or values."""
         if not isinstance(handle, _OfficeHandle):
             raise TypeError("invalid_libreoffice_handle")
-        with handle.snapshot_lock:
+        runtime_lock = handle.runtime.uno_lock if handle.runtime is not None else _NullLock()
+        with handle.snapshot_lock, runtime_lock:
             return inspect_writer_document(handle.document)
 
     def apply_custom_property_updates(
@@ -529,7 +555,8 @@ class LibreOfficeAdapter:
         """
         if not isinstance(handle, _OfficeHandle):
             raise TypeError("invalid_libreoffice_handle")
-        with handle.snapshot_lock:
+        runtime_lock = handle.runtime.uno_lock if handle.runtime is not None else _NullLock()
+        with handle.snapshot_lock, runtime_lock:
             set_custom_document_properties(handle.document, updates)
             if updates:
                 refresh_writer_text_fields(handle.document)
@@ -588,21 +615,32 @@ class LibreOfficeAdapter:
             self._cleanup(handle)
 
     def _cleanup(self, handle: _OfficeHandle) -> None:
+        """Release one document; never terminate the shared LibreOffice process."""
         handle.recovery_stop.set()
         if handle.recovery_thread is not None:
             handle.recovery_thread.join(timeout=2)
-        process = handle.process
-        _stop_process(process, terminate_timeout=5, kill_timeout=2)
+        runtime = handle.runtime
+        if runtime is not None:
+            with self._runtime_lock:
+                runtime.handles.discard(handle)
         shutil.rmtree(handle.work_dir, ignore_errors=True)
         try:
             if not self._recovery_store.has_snapshot(handle.recovery_session_id):
                 self._recovery_store.remove_session(handle.recovery_session_id)
         except Exception as exc:
             handle.recovery_error = exc
-        finally:
-            if handle.profile_lock_held:
-                handle.profile_lock_held = False
-                _PROFILE_SESSION_LOCK.release()
+
+    def shutdown(self) -> bool:
+        """Stop the owned supervisor only when no document handles remain."""
+        with self._runtime_lock:
+            runtime = self._runtime
+            if runtime is None:
+                return True
+            if runtime.handles:
+                return False
+            self._runtime = None
+        _stop_process(runtime.process, terminate_timeout=5, kill_timeout=2)
+        return True
 
 
 __all__ = ["LibreOfficeAdapter"]
