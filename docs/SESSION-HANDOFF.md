@@ -1472,3 +1472,13 @@ The screenshots `when open.png` and `when close.png` committed on 2026-11-25 exp
 - Base64 branch: `0x004BFE52 → 0x00455108 → 0x004735D0 → 0x004738CC`, followed by assignment through the field interface. It is not equivalent to assuming every native Base64 result is an opaque byte array.
 - The artifact does not yet prove the output encoding/type for each text/image caller. Keep Linux Base64 decoding unchanged until the helper callers and a synthetic text-plus-image fixture are traced.
 - Evidence and exact instruction offsets are recorded in `docs/FIELD-SEMANTICS-REVERSE-ENGINEERING.md`. This is static native evidence only; no runtime behavior, service, or main branch was changed.
+
+
+## 2026-11-30 — Native text/image field call-path follow-up
+
+- Added [NATIVE-TEXT-IMAGE-FIELD-CALL-PATH-2026-11-30.md](NATIVE-TEXT-IMAGE-FIELD-CALL-PATH-2026-11-30.md) with the latest static TD32 findings.
+- `FillTextField` (0x004BC980) dispatches through `FillImageField` (0x004BC30C) for two branches; the latter handles both text destinations and image-related behavior.
+- `AddImagesToDoc` (0x004C0410) checks the `image/*` MIME sentinel and calls helper 0x004C19C0 (TD32 symbol: `GetCaptionItemFont`). That helper calls `SetFieldValue` twice, `EmbedTextToImage`, and `FillMSWFields`.
+- `EmbedTextToImage` (0x004C436C) invokes the Base64 decoder and then image-oriented helpers, including dimension/scale processing. This confirms a distinct Base64-backed image/caption path, not a universal rule for all Base64 fields.
+- `letterImages` and `signData` remain opaque in the Linux request parser; the captured empty `signData` fixture cannot establish external signature assembly, image order, or Writer anchor behavior.
+- No production image insertion, request-path wiring, Writer mutation, service update, manual Almas test, or CI run was performed for this static-analysis note. Preserve the existing conservative behavior pending a synthetic paired fixture.
