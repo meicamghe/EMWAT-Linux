@@ -171,16 +171,17 @@ class LibreOfficeAdapterUnitTests(unittest.TestCase):
                 self.assertIsNot(first.document, second.document)
                 self.assertEqual(len(first.runtime.handles), 2)
 
+                self.assertFalse(adapter.shutdown())
+                self.assertFalse(process.terminated)
+
                 adapter._cleanup(first)
                 self.assertFalse(process.terminated)
                 self.assertEqual(first.runtime.handles, {second})
 
                 adapter._cleanup(second)
-                self.assertFalse(process.terminated)
-                self.assertEqual(second.runtime.handles, set())
-
-                self.assertTrue(adapter.shutdown())
                 self.assertTrue(process.terminated)
+                self.assertEqual(second.runtime.handles, set())
+                self.assertTrue(adapter.shutdown())
 
     def test_default_profile_matches_desktop_xdg_profile(self):
         with tempfile.TemporaryDirectory() as directory:
