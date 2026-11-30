@@ -487,8 +487,9 @@ class LibreOfficeAdapter:
                 )
             if document is None:
                 raise RuntimeError("libreoffice_failed_to_open_document")
-            with runtime.uno_lock:
-                _ensure_document_window_visible(document)
+            if not self._headless:
+                with runtime.uno_lock:
+                    _ensure_document_window_visible(document)
             snapshot_properties = (
                 self._property(uno, "FilterName", "MS Word 97"),
                 self._property(uno, "Overwrite", True),
