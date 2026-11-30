@@ -21,12 +21,12 @@ def field(field_id, value, mimetype, external_parameter=None):
 class NativeImageFieldRouteAuditTests(unittest.TestCase):
     def test_exact_case_insensitive_sentinel_is_the_only_gate(self):
         rows = audit_native_add_images_routes((
-            field("a", b"\\x89PNG", "image/*"),
-            field("b", b"\\x89PNG", "IMAGE/*"),
-            field("c", b"\\x89PNG", "image/png"),
-            field("d", b"\\x89PNG", "image/jpeg"),
-            field("e", b"\\x89PNG", " image/* "),
-            field("f", b"\\x89PNG", None),
+            field("a", b"png-marker", "image/*"),
+            field("b", b"png-marker", "IMAGE/*"),
+            field("c", b"png-marker", "image/png"),
+            field("d", b"png-marker", "image/jpeg"),
+            field("e", b"png-marker", " image/* "),
+            field("f", b"png-marker", None),
         ))
         self.assertEqual(
             [row.native_add_images_gate_matches for row in rows],
@@ -55,7 +55,7 @@ class NativeImageFieldRouteAuditTests(unittest.TestCase):
     def test_inline_text_and_binary_are_distinguished(self):
         rows = audit_native_add_images_routes((
             field("text", "opaque", "image/*"),
-            field("binary", b"\\x00\\x01", "image/*"),
+            field("binary", b"binary", "image/*"),
         ))
         self.assertEqual(
             [row.route for row in rows],
