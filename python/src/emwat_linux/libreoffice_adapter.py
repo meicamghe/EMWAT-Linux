@@ -657,7 +657,7 @@ class LibreOfficeAdapter:
             if deadline is not None and time.monotonic() >= deadline:
                 # Timeout means the caller stopped waiting, not that Writer
                 # closed. Keep the document, output path, recovery session and
-                # runtime ownership alive until notifyClosed/disposing arrives.
+                # runtime ownership alive until notifyClosing/disposing arrives.
                 handle.cleanup_requested.set()
                 if handle.closed.is_set():
                     self._cleanup(handle)
