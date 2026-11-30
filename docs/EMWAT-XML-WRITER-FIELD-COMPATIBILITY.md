@@ -105,3 +105,9 @@ Added native_field_value_transforms.py with an explicit opt-in gate and tests fo
 The parser-side native XML property setter explicitly looks up the attribute name `concator`. The sample-schema audit had retained both `concater` and `concator` without distinguishing their native status. The audit now flags `concater` as a spelling present in XML but not recognized by the recovered native setter, while retaining `concator` as the observed native spelling. It does not alias, rewrite, or discard either attribute. This may explain a subset of fields whose formatting/assembly depends on that attribute, but requires confirmation against the affected field and raw request fixture.
 
 Focused tests were updated but not executed.
+
+## Expanded index-alignment metadata — 2026-11-30
+
+The native Word property/XML index report now carries the corresponding XML field's metadata alongside each row: `encryption`, `mimetype`, `paramId`, `separator`, both raw `concater`/`concator` spellings, and whether inline text is present. The report still excludes field values and does not choose a Writer target. This makes the native index join useful as a field-by-field worklist while keeping the distinct Word property name, XML field ID, and Writer candidate identities visible.
+
+Focused regression assertions were added for these metadata columns; they have not been run. External parameter values, image payload bytes, and `signData` assembly remain separate audits and are not inferred by this row extension.
