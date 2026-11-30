@@ -2619,3 +2619,8 @@ This narrows the critical unknown: capture and decode the POST body and response
 - شمار direct callهای SetFieldValue در ShowRecAndCcOptionForm پنج مورد است: چهار فیلد Receivers/ReceiverDeps/ccReceivers/ccReceiverDeps و یک مورد برای optional attribute با نام tokenizedReceivers. اصلاح قبلی به چهار مورد ناقص بود و اینجا تصحیح شد.
 - helper should_enable_native_special_field_transform باید با کلیدهای dictionary پس از حذف tokenized receiverها فراخوانی شود؛ کلیدهای خام قبل از filtering ممکن است نتیجه متفاوت بدهند.
 - تست/CI همچنان اجرا نشده است.
+## تکمیل نگاشت ساختاری collectionهای گیرنده — 2026-11-30
+
+- از پنج call مستقیم SetFieldValue در ShowRecAndCcOptionForm و collection write بلافاصله بعد از هرکدام، association ساختاری پنج collection مشخص شد: +0x8C ← Receivers، +0x90 ← optional attribute tokenizedReceivers، +0x94 ← ReceiverDeps، +0x98 ← ccReceivers، +0x9C ← ccReceiverDeps.
+- این mapping فقط source group هر collection را مشخص می‌کند؛ قواعد انتخاب/فیلتر UI، ترکیب نهایی گیرنده/واحد سازمانی و رشته دقیق Field.Result.Text هنوز نیازمند trace کامل‌تر است.
+- این association در FIELD-SEMANTICS-REVERSE-ENGINEERING.md ثبت شد. تست/CI اجرا نشده و هیچ رفتار runtime تغییر نکرده است.
