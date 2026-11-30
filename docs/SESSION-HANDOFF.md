@@ -1392,3 +1392,13 @@ The screenshots `when open.png` and `when close.png` committed on 2026-11-25 exp
 - Artifact 14204378458 confirms `Receivers`, `ReceiverDeps`, `ccReceivers`, and `ccReceiverDeps` bypass the `TDocumentCProperty` custom-property update branch in `FillImageField` and use the Word `Field.Result.Text` path.
 - For the spacing issue, inspect the actual Writer text-field anchor's paragraph writing mode, `ParaAdjust`, run locales and mixed-script font properties. Do not apply right alignment globally or alter the receiver string before checking it.
 - `writer_direction_audit.py` now includes text-field service names and whitelisted known EMWAT field `Name` identifiers; it never reads field presentation/result text. The unit test was updated but not run.
+
+## 2026-11-30 — Latest native field investigation handoff
+
+- Active work remains on feat/writer-field-alignment-audit; main and the user's installed Linux service were not changed.
+- Native FillImageField destination: the four recipient/CC IDs always use Word Field.Result.Text. Other IDs use CustomDocumentProperties[index] when their key exists in the runtime TDocumentCProperty dictionary, otherwise Field.Result.Text. Registration number/date are conditional, not fixed to one destination.
+- The +0xF0 gate is derived after FillPrintOptionForm parses tokenizedReceivers and removes parsed keys from the dictionary. The gate is true if any remaining dictionary key compares unequal to RtlDate using CompareText. Any pure helper call must receive the post-filter key set.
+- Address correction: FillPrintOptionForm=0x004D1808; ShowRecAndCcOptionForm=0x004D1B30. ShowRecAndCcOptionForm has five direct SetFieldValue calls: four named recipient/CC fields plus the tokenizedReceivers optional attribute. It also uses five separate runtime collections at +0x8C..+0x9C; their full business mapping remains open.
+- Added native_field_target_semantics.py and its focused tests as a pure destination classifier. Updated the special-field gate docstring to state its post-filter input requirement. Neither helper is wired to Writer mutation.
+- Writer direction audit remains read-only and reports paragraph/run direction, locale/font metadata, text-field services, and whitelisted EMWAT field names without reading text or field result values.
+- Tests and CI were not run. Next work: establish the exact four/five recipient field/value associations from the remaining native call contexts; map the user's LetterRegistrationNo/Date fields against an anonymized DOC/CFB + matching wordConfig; then compare Writer audit output on that fixture. Do not apply RTL or field writes by guess.
