@@ -7,6 +7,7 @@ display issues can be compared without exposing letter contents.
 """
 from __future__ import annotations
 
+import re
 from dataclasses import dataclass
 from typing import Iterable
 
@@ -37,6 +38,9 @@ _HEADER_FOOTER_TEXT_PROPERTIES = (
     ("FooterText", "footer"),
     ("FooterTextLeft", "footer-left"),
     ("FooterTextRight", "footer-right"),
+)
+_UNO_ENUM_VALUE = re.compile(
+    r"com\.sun\.star(?:\.[A-Za-z_][A-Za-z0-9_]*)+\.[A-Z][A-Z0-9_]*"
 )
 
 
@@ -79,12 +83,15 @@ def _safe_value(value: object) -> str:
             locale_parts.append(f"{name}={part}")
     if locale_parts:
         return ";".join(locale_parts)
+    # PyUNO enum values stringify to their fully-qualified symbolic constant.
+    # Do not stringify arbitrary structs/objects: their ASCII repr may contain
+    # document-specific values and would violate this audit's metadata boundary.
     try:
         rendered = str(value)
     except Exception:
         return type(value).__name__
-    if rendered.startswith("com.sun.star.") or rendered.isascii():
-        return rendered[:160]
+    if _UNO_ENUM_VALUE.fullmatch(rendered):
+        return rendered
     return type(value).__name__
 
 

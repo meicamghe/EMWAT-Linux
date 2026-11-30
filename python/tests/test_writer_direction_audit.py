@@ -1,6 +1,6 @@
 import unittest
 
-from emwat_linux.writer_direction_audit import inspect_writer_text_direction
+from emwat_linux.writer_direction_audit import _safe_value, inspect_writer_text_direction
 
 
 class FakeEnumeration:
@@ -138,7 +138,26 @@ class FakeDocumentWithPageStyle(FakeDocument):
         return FakeStyleFamilies()
 
 
+class PrivateAsciiObject:
+    def __str__(self):
+        return "customer-specific ASCII payload"
+
+
+class UnoEnumObject:
+    def __str__(self):
+        return "com.sun.star.text.WritingMode2.RL_TB"
+
+
 class WriterDirectionAuditTests(unittest.TestCase):
+    def test_unknown_ascii_object_repr_is_not_exposed(self):
+        self.assertEqual(_safe_value(PrivateAsciiObject()), "PrivateAsciiObject")
+
+    def test_known_uno_enum_symbol_is_preserved(self):
+        self.assertEqual(
+            _safe_value(UnoEnumObject()),
+            "com.sun.star.text.WritingMode2.RL_TB",
+        )
+
     def test_reports_rtl_paragraph_and_mixed_locale_runs_without_text(self):
         report = inspect_writer_text_direction(FakeDocument())
         self.assertEqual(len(report.paragraphs), 1)
