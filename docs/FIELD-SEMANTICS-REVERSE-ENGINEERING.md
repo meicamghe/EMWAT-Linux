@@ -282,3 +282,15 @@ The archived native-analysis artifact `14201844295` was downloaded and the compl
 ### Consequence for next implementation
 
 The next native trace should follow the Base64 branch's callers into `FillTextField`, `FillImageField`, `FillMSWFields`, and `AddImagesToDoc`, separating ordinary text fields from image/external-parameter fields. A synthetic fixture pair containing Base64 non-ASCII text and image bytes is still required. This is a newly verified native control-flow observation, not a confirmed runtime fix.
+
+
+## 2026-11-30 — Ordered receiver collection cleanup helper
+
+Added `native_receiver_cleanup.normalize_native_receiver_collections()` as a pure executable model of the recovered native sequence:
+
+1. Build the tokenized fallback from the original Receivers pairs only when tokenizedReceivers is empty.
+2. Remove blank/whitespace-only items from Receivers, ReceiverDeps, ccReceivers and ccReceiverDeps.
+3. Remove the first remaining item from each CC collection only.
+4. Preserve all five source groups independently; do not infer UI selection or final display-string grammar.
+
+The tokenizedReceivers collection is deliberately not trimmed by the four-collection cleanup pass. The helper is not wired into the production request path. Synthetic tests cover ordering, blank cleanup, CC-only first-item removal, group separation and input immutability. No real recipient values are included.
