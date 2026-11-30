@@ -4,9 +4,11 @@ import unittest
 from unittest.mock import patch
 from threading import Event, Lock
 from pathlib import Path
+from types import SimpleNamespace
 
 from emwat_linux.libreoffice_adapter import (
     _CFB_SIGNATURE,
+    LibreOfficeAdapter,
     _DocumentCloseListener,
     _ModifyListener,
     _default_user_profile_path,
@@ -74,8 +76,112 @@ class FakeProcess:
         self.returncode = -9
         return self.returncode
 
+class FakeSharedDocument(FakeDocument):
+    def addModifyListener(self, listener):
+        self.modify_listener = listener
+
+    def addDocumentEventListener(self, listener):
+        self.event_listener = listener
+
+    def addCloseListener(self, listener):
+        self.close_listener = listener
+
+    def close(self, _deliver_ownership):
+        self.closed = True
+
+
+class FakeSharedProcess:
+    def __init__(self):
+        self.returncode = None
+        self.terminated = False
+
+    def poll(self):
+        return self.returncode
+
+    def terminate(self):
+        self.terminated = True
+        self.returncode = 0
+
+    def wait(self, timeout=None):
+        return self.returncode
+
+    def kill(self):
+        self.returncode = -9
+
+
+class FakeDesktop:
+    def __init__(self):
+        self.documents = []
+
+    def loadComponentFromURL(self, *_args):
+        document = FakeSharedDocument()
+        self.documents.append(document)
+        return document
+
+
+class FakeServiceManager:
+    def __init__(self, desktop):
+        self.desktop = desktop
+
+    def createInstanceWithContext(self, *_args):
+        return self.desktop
+
+
+class FakeContext:
+    def __init__(self, desktop):
+        self.ServiceManager = FakeServiceManager(desktop)
+
 
 class LibreOfficeAdapterUnitTests(unittest.TestCase):
+    def test_two_documents_share_one_process_and_cleanup_is_document_scoped(self):
+        with tempfile.TemporaryDirectory() as directory:
+            desktop = FakeDesktop()
+            context = FakeContext(desktop)
+            process = FakeSharedProcess()
+            process_factory_calls = []
+
+            def process_factory(*_args, **_kwargs):
+                process_factory_calls.append(True)
+                return process
+
+            from emwat_linux.recovery_store import RecoverySnapshotStore
+            adapter = LibreOfficeAdapter(
+                process_factory=process_factory,
+                uno_module=FakeUno(),
+                recovery_store=RecoverySnapshotStore(Path(directory) / "recovery"),
+                recovery_interval_seconds=3600,
+                user_profile_path=Path(directory) / "profile",
+            )
+            with (
+                patch("emwat_linux.libreoffice_adapter._running_libreoffice_pids", return_value=()),
+                patch("emwat_linux.libreoffice_adapter._unused_loopback_port", return_value=43219),
+                patch.object(adapter, "_connect", return_value=context),
+                patch("emwat_linux.libreoffice_adapter._uno_listener_proxy", side_effect=lambda delegate, **_kw: delegate),
+            ):
+                request = SimpleNamespace(document_bytes=_CFB_SIGNATURE + b"fixture")
+                first = adapter.open_document(
+                    request, on_modified=lambda: 1, on_saved=lambda: None
+                )
+                second = adapter.open_document(
+                    request, on_modified=lambda: 1, on_saved=lambda: None
+                )
+                self.assertEqual(len(process_factory_calls), 1)
+                self.assertEqual(len(desktop.documents), 2)
+                self.assertIs(first.runtime, second.runtime)
+                self.assertIsNot(first.document, second.document)
+                self.assertEqual(len(first.runtime.handles), 2)
+
+                adapter._cleanup(first)
+                self.assertFalse(process.terminated)
+                self.assertEqual(first.runtime.handles, {second})
+
+                adapter._cleanup(second)
+                self.assertFalse(process.terminated)
+                self.assertEqual(second.runtime.handles, set())
+
+                self.assertTrue(adapter.shutdown())
+                self.assertTrue(process.terminated)
+
     def test_default_profile_matches_desktop_xdg_profile(self):
         with tempfile.TemporaryDirectory() as directory:
             with patch.dict(os.environ, {"XDG_CONFIG_HOME": directory}):
