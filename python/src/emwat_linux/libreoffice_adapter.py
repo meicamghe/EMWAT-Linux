@@ -235,9 +235,9 @@ class _DocumentCloseListener:
             self.snapshot_ready.set()
 
     def notifyClosing(self, _event: object) -> None:
-        return
-
-    def notifyClosed(self, _event: object) -> None:
+        # This is the XCloseListener confirmation that the close was accepted
+        # and the document is really closing. Do not wait for disposing(),
+        # which is a later component-lifetime notification.
         self._recovery_stop.set()
         self._on_closed()
 
