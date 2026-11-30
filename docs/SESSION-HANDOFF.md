@@ -1,3 +1,12 @@
+## رفع CI قرمز و پوشش UNO برای ممیزی جهت متن — 2026-11-30
+
+- CI اولیه پس از تغییرات اخیر شکست داشت: تست‌های coordinator و UNO دو فراخوانی `EditWordDocumentRequest` بدون `letter_images_text` داشتند؛ یک fixture در `test_writer_field_target_audit.py` برخلاف انتظار هنوز `DocInfo.Custom` هم‌نام داشت؛ دو تست جدید pytest-style بودند ولی workflow فقط unittest را اجرا می‌کرد.
+- اصلاح شد: fixtureها مقدار خالی/موروثی `letter_images_text` را صریح می‌دهند؛ fixture تطبیق case-mismatch فیلدهای `DocInfo.Custom` را هم پاک می‌کند؛ Python workflow اکنون pytest را نصب و کل suite را اجرا می‌کند.
+- نتیجهٔ Python bridge: run `46396039506` موفق — **238 passed, 3 skipped, 77 subtests passed**.
+- نتیجهٔ LibreOffice UNO: run `46396039501` موفق — **24 tests passed**؛ تست واقعی UNO اکنون `inspect_text_direction()` را روی سند بازشده اجرا می‌کند و عدم افشای متن سند در report را کنترل می‌کند.
+- workflow `libreoffice-integration.yml` تغییرات ماژول ممیزی جهت و تست آن را در هر دو trigger push و pull_request پوشش می‌دهد.
+- تست‌ها به‌صورت خودکار بر اثر pushهای شاخه اجرا شدند؛ هیچ workflow دستی dispatch نشد. این نتایج CI هستند و جایگزین تست دستی کاربر روی Almas/Ubuntu نیستند.
+
 ## تکمیل پوشش واقعی Writer direction audit و workflow — 2026-11-30
 
 - تست UNO واقعی `test_libreoffice_integration.py` اکنون پس از بازکردن سند، `LibreOfficeAdapter.inspect_text_direction()` را فراخوانی می‌کند و وجود paragraph metadata و عدم افشای متن سند در report را بررسی می‌کند.
