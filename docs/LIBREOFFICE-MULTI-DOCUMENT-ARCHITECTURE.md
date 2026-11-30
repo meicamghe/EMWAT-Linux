@@ -143,7 +143,7 @@ If the user starts LibreOffice before the supervisor without the UNO listener, t
 ### Remaining work / limitations
 
 - Unit tests have been added but have not been executed in this environment. The target Linux desktop runtime tests remain pending.
-- The current implementation still intentionally fails closed if an unrelated standalone LibreOffice process was started first without our UNO listener. It does not inject a listener into an already-running process.
+- The current implementation still intentionally fails closed if an unrelated standalone LibreOffice process was started before the Bridge service without our UNO listener. It does not inject a listener into an already-running process. The normal intended order is: desktop login starts the Bridge/supervisor first, then desktop LibreOffice and Almas both reuse it. If LibreOffice was already open before service startup, close it once and restart the Bridge service.
 - Normal desktop launches will reuse the supervised instance if the supervisor is already running and owns the user's normal profile. A reversible desktop-launch integration is still required to make the supervisor start before a user's first independent LibreOffice launch.
 - If the bridge service is stopped while document requests are active, the supervisor shutdown is deferred. If the service process itself is forcibly terminated before those requests finish, the LibreOffice process may remain alive to protect open documents; close it normally before restarting the bridge.
 - The full acceptance matrix above, especially A/B/independent-document close isolation and both launch orders, must pass on the user's target desktop before claiming Windows-like parity.
