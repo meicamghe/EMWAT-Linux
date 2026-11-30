@@ -87,3 +87,34 @@ No production request-path wiring, Writer mutation, image insertion, service upd
 - Do not reinterpret the TD32 symbol `GetCaptionItemFont` as a proven semantic name for the whole routine.
 - Keep text-field destination classification separate from image insertion.
 - Do not claim Almas compatibility from static disassembly or metadata-only audits.
+
+
+## 7. Caption alignment is parsed separately from document paragraph direction
+
+Additional TD32 procedures in the same artifact clarify part of the caption metadata path:
+
+- `GetCaptionItems` at `0x004C2B20` parses a fixed-size caption-item record and evaluates multiple properties before returning a caption-item array.
+- `GetImageResolution` at `0x004C2DE0` is called by the native helper `StrToAlign` at six direct call sites.
+- The accepted strings and returned byte values are:
+  - `right` → 1
+  - `center` → 2
+  - `left` → 3
+  - `top` → 4
+  - `middle` → 5
+  - `bottom` → 6
+  - unrecognized text → 0
+- `StrToAlign` calls this converter for several caption properties and applies a default when one parsed value is zero.
+
+This is evidence that caption/image layout carries explicit horizontal and vertical alignment metadata. It is **not** evidence that these values control Writer paragraph direction, recipient/CC text direction, or RTL shaping. Do not reuse the enum as a general paragraph-alignment policy.
+
+## 8. Caption-to-field processing is an ordered, field-aware workflow
+
+Within `GetCaptionItemFont` (TD32 symbol; routine body at `0x004C19C0`), the recovered path:
+
+1. Iterates the caption-item collection.
+2. Iterates document fields and checks candidate field identifiers against configured caption-item data.
+3. For a selected field, calls `EmbedTextToImage` to prepare an embedded text/image result.
+4. Uses the resulting text and selected caption item in a subsequent helper call at `0x004C4DBC`.
+5. Calls `FillMSWFields` at `0x004C2294`, then calls `GetXmlFieldInfo` to continue field processing.
+
+The precise schema of the caption-item properties, the semantics of `0x004C4DBC`, and the final Word object insertion mechanism are not fully decoded in these artifacts. Treat this as a field-aware caption workflow, not proof of the equivalent LibreOffice insertion operation.
