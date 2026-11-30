@@ -1,5 +1,7 @@
+import os
 import tempfile
 import unittest
+from unittest.mock import patch
 from threading import Event, Lock
 from pathlib import Path
 
@@ -7,7 +9,9 @@ from emwat_linux.libreoffice_adapter import (
     _CFB_SIGNATURE,
     _DocumentCloseListener,
     _ModifyListener,
+    _default_user_profile_path,
     _file_url,
+    _running_libreoffice_pids,
     _source_extension,
     _stop_process,
 )
@@ -72,6 +76,30 @@ class FakeProcess:
 
 
 class LibreOfficeAdapterUnitTests(unittest.TestCase):
+    def test_default_profile_matches_desktop_xdg_profile(self):
+        with tempfile.TemporaryDirectory() as directory:
+            with patch.dict(os.environ, {"XDG_CONFIG_HOME": directory}):
+                self.assertEqual(
+                    _default_user_profile_path(),
+                    Path(directory) / "libreoffice" / "4",
+                )
+
+    def test_default_profile_ignores_relative_xdg_config_home(self):
+        with patch.dict(os.environ, {"XDG_CONFIG_HOME": "relative-config"}):
+            self.assertEqual(
+                _default_user_profile_path(),
+                Path.home() / ".config" / "libreoffice" / "4",
+            )
+
+    def test_detects_existing_libreoffice_processes(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            for pid, name in ((123, "soffice.bin"), (456, "python")):
+                process_dir = root / str(pid)
+                process_dir.mkdir()
+                (process_dir / "comm").write_text(name, encoding="utf-8")
+            self.assertEqual(_running_libreoffice_pids(root), (123,))
+
     def test_stop_process_reaps_after_kill(self):
         process = FakeProcess()
         _stop_process(process, terminate_timeout=1, kill_timeout=2)
