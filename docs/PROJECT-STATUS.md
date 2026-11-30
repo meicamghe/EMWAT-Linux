@@ -2521,3 +2521,11 @@ This narrows the critical unknown: capture and decode the POST body and response
 - سناریو: بازکردن دو نامه از Almas بدون بستن اولی، بستن مستقل A و سپس B، بررسی بازگشت و ماندگاری هرکدام، و تکرار با ترتیب معکوس.
 - پیاده‌سازی supervisor مشترک و handle مستقل هر سند در شاخه توسعه موجود است؛ آزمون واقعی روی سیستم مقصد هنوز اجرا نشده و نتیجه‌ای تأیید نشده است.
 - این commit فقط مستندات را به شاخه توسعه اضافه می‌کند و کد جدید را روی سیستم کاربر نصب نمی‌کند. آزمون باید با نسخه‌ای انجام شود که تغییرات فعلی شاخه را در خود داشته باشد.
+
+
+## 2026-11-30 — XML field and Writer target audit added
+
+- Added a metadata-only XML schema audit that retains the full ordered field inventory without returning field values, and distinguishes `concater` from `concator` rather than normalizing either spelling.
+- Added a read-only Writer target candidate audit across custom properties, DocInfo.Custom, bookmarks, named ranges, sections, tables, frames, graphic objects and indexes. Twin-field members are checked separately; exact matches remain candidates, not proof of semantic equivalence.
+- No automatic substitution is enabled. The native Word pipeline contains separate text, custom-property, twin, recipient/CC and image paths; exact real-template evidence is still needed before choosing a Writer target.
+- Unit tests were added but not run. No CI was triggered. See `docs/EMWAT-XML-WRITER-FIELD-COMPATIBILITY.md`.

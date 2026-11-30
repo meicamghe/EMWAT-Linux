@@ -1309,3 +1309,11 @@ The screenshots `when open.png` and `when close.png` committed on 2026-11-25 exp
 - Added `docs/ALMAS-MULTI-DOCUMENT-ACCEPTANCE-TEST.md` with a safe A/B test sequence, service/port preflight checks, independent close/reopen checks, failure evidence collection, and explicit Pass/Partial/Fail criteria.
 - The shared LibreOffice supervisor and per-document lifecycle are implemented on `feat/writer-field-alignment-audit`, but no target-desktop test has been run. Do not report multi-document behavior as runtime-verified until the user completes the A/B sequence.
 - Important: this documentation commit does not install or update code on the user's Linux machine. The test must be run against a build containing the current branch changes. Keep the existing working service and Wine rollback path intact until the test build is installed and verified.
+
+
+## 2026-11-30 — EMWAT XML field / Writer compatibility audit
+
+- Added `word_config_audit.py`: a metadata-only ordered report for every XML field, including raw ID, twin members, declared encryption/MIME type, external parameter reference, separator/concater/concator presence, empty-value flag, duplicates and aggregate counts. It never returns field contents.
+- Added `writer_field_target_audit.py`: compares raw EMWAT field IDs and twin members against Writer custom properties, DocInfo.Custom fields, bookmarks, named ranges, sections, tables, frames, graphics and indexes. Matching is exact/case-sensitive and reported as candidates only; it does not mutate documents or infer target priority.
+- Added focused unit tests and `docs/EMWAT-XML-WRITER-FIELD-COMPATIBILITY.md` documenting confirmed XML facts, separate transformation/external-image workstreams, and the fixture evidence needed before enabling automatic writes.
+- Branch head: `12c4e5abe808b6d865a422c460702b0f6d913f2e`. No tests or CI were run. Do not claim automatic field mapping or Almas template compatibility from these audits.
