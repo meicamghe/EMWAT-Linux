@@ -28,6 +28,8 @@ _RUN_PROPERTIES = (
 class WriterTextRunDirection:
     index: int
     portion_type: str | None
+    field_services: tuple[str, ...]
+    field_name: str | None
     properties: tuple[tuple[str, str], ...]
 
 
@@ -108,13 +110,38 @@ def _enumerate(container: object) -> Iterable[object]:
     return tuple(result)
 
 
+def _text_field_metadata(portion: object, portion_type: str | None) -> tuple[tuple[str, ...], str | None]:
+    if portion_type != "TextField":
+        return (), None
+    try:
+        field = portion.getPropertyValue("TextField")
+    except Exception:
+        return (), None
+    if field is None:
+        return (), None
+    services = _services(field)
+    field_name = None
+    if "com.sun.star.text.TextField.DocInfo.Custom" in services:
+        try:
+            available = {str(item.Name) for item in field.getPropertySetInfo().getProperties()}
+            if "Name" in available:
+                field_name = _safe_value(field.getPropertyValue("Name"))
+        except Exception:
+            pass
+    return services, field_name
+
+
 def _paragraph(paragraph: object, location: str) -> WriterParagraphDirection:
     runs = []
     for index, portion in enumerate(_enumerate(paragraph)):
         portion_props = dict(_properties(portion, ("TextPortionType",)))
+        portion_type = portion_props.get("TextPortionType")
+        field_services, field_name = _text_field_metadata(portion, portion_type)
         runs.append(WriterTextRunDirection(
             index=index,
-            portion_type=portion_props.get("TextPortionType"),
+            portion_type=portion_type,
+            field_services=field_services,
+            field_name=field_name,
             properties=_properties(portion, _RUN_PROPERTIES),
         ))
     return WriterParagraphDirection(
