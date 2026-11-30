@@ -236,3 +236,13 @@ The metadata-only Writer direction audit now also traverses enabled page-style h
 Added receiver_shape_audit.py as a separate privacy-safe diagnostic over already-decoded request values. For only Receivers, ReceiverDeps, ccReceivers, ccReceiverDeps, and optional tokenizedReceivers, it returns lengths/counts and shape flags (spaces, repeated spaces, edge whitespace, tabs/newlines, dagger and plus counts); it never returns or retains source strings. Binary values are reported only by byte length. This can later distinguish source-value whitespace/encoding issues from Writer shaping/layout without logging recipient identities.
 
 Both diagnostics and their focused fake-object tests are authored but not run. Neither is connected to document mutation or production logging.
+### CC collection first-item handling
+
+Additional control-flow inspection of ShowRecAndCcOptionForm at 0x004D1B30 establishes a distinct post-cleanup rule:
+
+- ReceiverDeps (+0x94) is trimmed for blank items but does not have a subsequent unconditional first-item removal in this routine.
+- ccReceivers (+0x98) is trimmed for blank items; if it remains nonempty, native removes item index 0.
+- ccReceiverDeps (+0x9C) follows the same trim-then-remove-index-zero sequence.
+- The corresponding first-item removal is not present in the Receivers (+0x8C) or ReceiverDeps (+0x94) cleanup loops.
+
+Added `drop_native_cc_collection_first_item()` to model only the proven post-trim removal. It accepts an already-cleaned collection, preserves all remaining values exactly, and does not infer whether the removed entry is a UI placeholder, aggregate, or other sentinel. The helper is not connected to runtime.
