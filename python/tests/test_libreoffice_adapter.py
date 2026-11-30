@@ -194,6 +194,40 @@ class LibreOfficeAdapterUnitTests(unittest.TestCase):
                 self.assertEqual(second.runtime.handles, set())
                 self.assertTrue(adapter.shutdown())
 
+    def test_shutdown_preserves_unrelated_open_desktop_document(self):
+        with tempfile.TemporaryDirectory() as directory:
+            desktop = FakeDesktop()
+            context = FakeContext(desktop)
+            process = FakeSharedProcess()
+            from emwat_linux.recovery_store import RecoverySnapshotStore
+            adapter = LibreOfficeAdapter(
+                process_factory=lambda *_a, **_k: process,
+                uno_module=FakeUno(),
+                recovery_store=RecoverySnapshotStore(Path(directory) / "recovery"),
+                recovery_interval_seconds=3600,
+                user_profile_path=Path(directory) / "profile",
+            )
+            with (
+                patch("emwat_linux.libreoffice_adapter._running_libreoffice_pids", return_value=()),
+                patch("emwat_linux.libreoffice_adapter._unused_loopback_port", return_value=43220),
+                patch.object(adapter, "_connect", return_value=context),
+                patch("emwat_linux.libreoffice_adapter._uno_listener_proxy", side_effect=lambda delegate, **_kw: delegate),
+            ):
+                request = SimpleNamespace(document_bytes=_CFB_SIGNATURE + b"fixture")
+                handle = adapter.open_document(
+                    request, on_modified=lambda: 1, on_saved=lambda: None
+                )
+                unrelated = FakeSharedDocument()
+                desktop.documents.append(unrelated)
+                handle.document.closed = True
+                adapter._cleanup(handle)
+
+                self.assertFalse(adapter.shutdown())
+                self.assertFalse(process.terminated)
+                unrelated.closed = True
+                self.assertTrue(adapter.shutdown())
+                self.assertTrue(process.terminated)
+
     def test_default_profile_matches_desktop_xdg_profile(self):
         with tempfile.TemporaryDirectory() as directory:
             with patch.dict(os.environ, {"XDG_CONFIG_HOME": directory}):
