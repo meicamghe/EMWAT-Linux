@@ -2482,3 +2482,12 @@ This narrows the critical unknown: capture and decode the POST body and response
 - Shared-profile safety: EMWAT sessions are serialized; a currently running LibreOffice process for the same OS user causes a fail-closed error rather than a competing process. No profile lock bypass is used.
 - Focused tests were added for XDG path selection and current-user LibreOffice process detection. They have not been run yet. The change is committed on `feat/writer-field-alignment-audit`; desktop/Almas runtime verification is pending.
 - Known limitation: when standalone LibreOffice is already open, close it before opening a letter through Almas. Reusing an already-running desktop UNO instance is not implemented.
+
+
+## 2026-11-30 — LibreOffice multi-document limitation and design
+
+- Current state: the adapter still starts one LibreOffice process per EMWAT document, holds the shared-profile lock for the whole document session, and terminates that process from per-document cleanup. It therefore cannot yet preserve multiple Almas/desktop documents in one shared instance.
+- Design decision: introduce a user-session LibreOffice supervisor owning one process, UNO listener/context/Desktop and the user's profile. Each EMWAT request will own a separate Writer component, close/save/modify listeners, recovery session and scratch/output files.
+- Per-document cleanup must release only that document. Supervisor shutdown must be explicit and tied to Bridge/service lifecycle. Concurrent UNO operations require dedicated synchronization; waiting for a user close must not hold the supervisor lock.
+- If standalone LibreOffice was started before the supervisor without a UNO listener, the adapter must continue to fail closed. Do not start a second process against the same profile or use `--nolockcheck`. Desktop-launch integration is a separate, reversible phase.
+- Architecture and acceptance tests: [LIBREOFFICE-MULTI-DOCUMENT-ARCHITECTURE.md](LIBREOFFICE-MULTI-DOCUMENT-ARCHITECTURE.md). This is a design checkpoint, not an implementation or runtime-test pass.
