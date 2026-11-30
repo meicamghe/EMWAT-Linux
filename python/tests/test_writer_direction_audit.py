@@ -26,6 +26,19 @@ class FakePropertyInfo:
         return [type("Property", (), {"Name": name})() for name in self.names]
 
 
+class FakeCustomTextField:
+    def getSupportedServiceNames(self):
+        return ("com.sun.star.text.TextField.DocInfo.Custom",)
+
+    def getPropertySetInfo(self):
+        return FakePropertyInfo(("Name", "CurrentPresentation"))
+
+    def getPropertyValue(self, name):
+        if name == "Name":
+            return "Receivers"
+        raise AssertionError("field result/presentation must never be read")
+
+
 class FakePortion:
     def __init__(self, portion_type, locale):
         self.values = {
@@ -34,6 +47,8 @@ class FakePortion:
                 "Language": locale, "Country": "IR", "Variant": ""
             })(),
         }
+        if portion_type == "TextField":
+            self.values["TextField"] = FakeCustomTextField()
 
     def getPropertySetInfo(self):
         return FakePropertyInfo(tuple(self.values))
@@ -92,6 +107,11 @@ class WriterDirectionAuditTests(unittest.TestCase):
         self.assertEqual(paragraph.runs[0].portion_type, "Text")
         self.assertIn(("CharLocale", "Language=fa;Country=IR"), paragraph.runs[0].properties)
         self.assertEqual(paragraph.runs[1].portion_type, "TextField")
+        self.assertEqual(
+            paragraph.runs[1].field_services,
+            ("com.sun.star.text.TextField.DocInfo.Custom",),
+        )
+        self.assertEqual(paragraph.runs[1].field_name, "Receivers")
         self.assertIn(("CharLocale", "Language=en;Country=IR"), paragraph.runs[1].properties)
         self.assertEqual(report.tables_inspected, 0)
         self.assertEqual(report.frames_inspected, 0)
