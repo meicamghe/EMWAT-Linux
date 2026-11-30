@@ -533,7 +533,7 @@ class LibreOfficeAdapter:
             close_proxy = _uno_listener_proxy(
                 close_listener, uno_module=uno,
                 interface_name="com.sun.star.util.XCloseListener",
-                methods=("queryClosing", "notifyClosing", "notifyClosed", "disposing"),
+                methods=("queryClosing", "notifyClosing", "disposing"),
             )
             with runtime.uno_lock:
                 document.addModifyListener(modify_proxy)
