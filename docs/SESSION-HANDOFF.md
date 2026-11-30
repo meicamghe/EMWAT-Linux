@@ -1282,3 +1282,6 @@ The screenshots `when open.png` and `when close.png` committed on 2026-11-25 exp
 - Added a fake-UNO unit test for two independent documents sharing one process, handle isolation, and deferred shutdown. Test execution is pending; no test pass is claimed.
 - Limitation remains: an ordinary LibreOffice instance opened before the supervisor has no UNO listener and remains fail-closed. A reversible launcher integration / supervisor pre-start path is still needed to support both launch orders.
 - Target desktop validation is still required, including Almas A + Almas B + unrelated desktop document, closing each in different orders, and service shutdown with open documents.
+
+
+- Safety refinement: supervisor shutdown now checks the UNO Desktop component collection, not only EMWAT handle count. If an unrelated LibreOffice document is open—or UNO cannot prove the desktop is empty—the process is preserved. Added a fake-UNO test covering two Almas documents plus an unrelated desktop document in the same runtime.
