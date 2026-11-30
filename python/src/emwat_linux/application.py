@@ -76,7 +76,7 @@ def create_libreoffice_bridge_server(
     )
     registered_handlers = dict(additional_handlers or {})
     registered_handlers["EditWordDocument"] = edit_word_handler
-    return create_bridge_server(
+    server = create_bridge_server(
         allowed_origins=allowed_origins,
         allowed_parent_origins=allowed_parent_origins,
         handlers=registered_handlers,
@@ -86,3 +86,7 @@ def create_libreoffice_bridge_server(
         max_response_bytes=max_response_bytes,
         socket_timeout_seconds=socket_timeout_seconds,
     )
+    # Bridge shutdown owns the request to stop the shared office supervisor.
+    # The adapter defers process termination while any document is still open.
+    server.office_adapter = office
+    return server
