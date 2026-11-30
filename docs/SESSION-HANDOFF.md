@@ -1386,3 +1386,9 @@ The screenshots `when open.png` and `when close.png` committed on 2026-11-25 exp
 - Artifact 14201844295 confirms `GetDocFieldName` resets viewer+0xF0, enumerates runtime dictionary viewer+0x64 (`TDictionary<UnicodeString,TDocumentCProperty>`), compares every pair key with `RtlDate` using `System.SysUtils.CompareText`, and sets +0xF0 if any key differs. This is a key-derived runtime condition, not a registry/config setting.
 - Empty or RtlDate-only dictionary → gate false; any non-RtlDate key → gate true (case-insensitive comparison).
 - Added `should_enable_native_special_field_transform()` and tests, but did not connect it to automatic Writer updates. Exact registration field destinations and the live dictionary source in the Linux request path remain open. Tests/CI not run.
+
+## 2026-11-30 — Recipient Field.Result.Text path confirmed
+
+- Artifact 14204378458 confirms `Receivers`, `ReceiverDeps`, `ccReceivers`, and `ccReceiverDeps` bypass the `TDocumentCProperty` custom-property update branch in `FillImageField` and use the Word `Field.Result.Text` path.
+- For the spacing issue, inspect the actual Writer text-field anchor's paragraph writing mode, `ParaAdjust`, run locales and mixed-script font properties. Do not apply right alignment globally or alter the receiver string before checking it.
+- `writer_direction_audit.py` now includes text-field service names and the `Name` identifier for `DocInfo.Custom` fields only; it never reads field presentation/result text. The unit test was updated but not run.
