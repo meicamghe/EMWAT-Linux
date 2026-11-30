@@ -1261,3 +1261,13 @@ The screenshots `when open.png` and `when close.png` committed on 2026-11-25 exp
 - The profile lock is held for the complete document lifecycle and released on cleanup, including setup failures. The temporary `emwat-lo-*` directory remains only for the incoming/outgoing document and recovery files; it is no longer used as `UserInstallation`.
 - Added focused unit coverage for XDG profile resolution and detection of existing LibreOffice processes. Tests have not been executed in this change; do not describe the change as runtime-verified until the user tests Almas open/close and confirms first-run setup no longer repeats.
 - Important acceptance check: close standalone LibreOffice before opening a letter from Almas. Concurrent use of the exact same profile by a separately running desktop LibreOffice process is deliberately rejected rather than risking profile corruption; attaching to an already-running UNO instance remains future work.
+
+
+## 2026-11-30 — Multi-document LibreOffice architecture decision
+
+- Follow-up to the user's requirement that an unrelated LibreOffice document and one or more Almas letters must remain open concurrently, like Word on Windows.
+- Inspection of the current adapter confirmed that `_OfficeHandle` owns a `Popen` process and per-document `_cleanup()` terminates it. The lifetime `_PROFILE_SESSION_LOCK` also serializes complete document sessions. Merely changing the profile path cannot provide multi-document behavior.
+- Added [LIBREOFFICE-MULTI-DOCUMENT-ARCHITECTURE.md](LIBREOFFICE-MULTI-DOCUMENT-ARCHITECTURE.md), defining a user-session supervisor that owns one process/UNO listener/Desktop/profile while each request owns an independent document handle, listeners, recovery session, scratch files and final export.
+- Document cleanup must never terminate the shared process. Explicit supervisor shutdown belongs to Bridge/service lifecycle. UNO calls and concurrent recovery need their own synchronization; the profile lock must not be held while waiting for the user to close a document.
+- Existing fail-closed behavior remains required when a standalone LibreOffice process already owns the profile but has no UNO listener. An already-running process cannot be assumed attachable just by issuing another `--accept` invocation. A managed/reversible desktop launcher integration is a separate phase.
+- This commit records the design and acceptance criteria only. Production code has not yet been refactored; no multi-document support or runtime verification is claimed.
