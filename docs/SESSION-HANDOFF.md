@@ -4,8 +4,8 @@
 - These are distinct from the pending XML/Writer field mapping work. Continue both workstreams in parallel; do not deliver a new offline test bundle until the user finishes reporting all test issues.
 - Adapter follow-up committed: `--nologo` suppresses the login supervisor splash; `_ensure_document_window_visible()` requests the Writer frame and standard menubar be visible for each Almas document; `OnUnload` is now an additional UNO document-close signal.
 - Added regression tests for these paths, but **did not run tests or CI**. Actual desktop confirmation remains pending. If the close problem persists, inspect service journal timing and whether `queryClosing` is blocked during final `storeToURL`; do not drop the final unsaved-edit snapshot or silently substitute a stale recovery snapshot.
-- Native Word alignment rows now also expose XML encoding, MIME type, external parameter name, separator, raw `concater`/`concator`, and text-presence metadata without exposing field values or selecting a Writer target. Tests were added but not run.
-- Current branch remains `feat/writer-field-alignment-audit`; keep `main` unchanged. Latest commit at the start of this work was `e1670734e40924cdc79615ed29f72df35beebbdb`; follow-up commits are on this feature branch.
+- Native Word alignment rows now expose XML encoding, MIME type, external parameter name, separator, raw `concater`/`concator`, and text-presence metadata. They also list exact-name Writer target candidates independently for the Word property name, XML field ID and twin members; no target is ranked or selected. Tests were added but not run.
+- Current branch remains `feat/writer-field-alignment-audit`; keep `main` unchanged. Latest follow-up commit: `c1ccafad1d1baabb32dc6cd6b1c32e654a1055bd`.
 
 ## 2026-11-29 — نخستین مشاهده عملی Almas → LibreOffice → Almas
 
