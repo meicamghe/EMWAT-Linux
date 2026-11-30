@@ -34,8 +34,6 @@ _CFB_SIGNATURE = bytes.fromhex("D0CF11E0A1B11AE1")
 _ZIP_SIGNATURES = (b"PK\x03\x04", b"PK\x05\x06", b"PK\x07\x08")
 
 
-_PROFILE_SESSION_LOCK = Lock()
-
 
 def _default_user_profile_path() -> Path:
     """Return LibreOffice's normal Linux user profile root."""
@@ -321,6 +319,7 @@ class LibreOfficeAdapter:
         )
         self._runtime_lock = RLock()
         self._runtime: _LibreOfficeRuntime | None = None
+        self._shutdown_requested = False
 
     def _uno_runtime(self) -> object:
         if self._uno is None:
@@ -625,19 +624,26 @@ class LibreOfficeAdapter:
         if handle.recovery_thread is not None:
             handle.recovery_thread.join(timeout=2)
         runtime = handle.runtime
+        process_to_stop = None
         if runtime is not None:
             with self._runtime_lock:
                 runtime.handles.discard(handle)
+                if self._shutdown_requested and not runtime.handles and self._runtime is runtime:
+                    self._runtime = None
+                    process_to_stop = runtime.process
         shutil.rmtree(handle.work_dir, ignore_errors=True)
         try:
             if not self._recovery_store.has_snapshot(handle.recovery_session_id):
                 self._recovery_store.remove_session(handle.recovery_session_id)
         except Exception as exc:
             handle.recovery_error = exc
+        if process_to_stop is not None:
+            _stop_process(process_to_stop, terminate_timeout=5, kill_timeout=2)
 
     def shutdown(self) -> bool:
-        """Stop the owned supervisor only when no document handles remain."""
+        """Request supervisor shutdown, deferring it until active documents close."""
         with self._runtime_lock:
+            self._shutdown_requested = True
             runtime = self._runtime
             if runtime is None:
                 return True
