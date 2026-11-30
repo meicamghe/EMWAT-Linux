@@ -34,6 +34,37 @@ _CFB_SIGNATURE = bytes.fromhex("D0CF11E0A1B11AE1")
 _ZIP_SIGNATURES = (b"PK\x03\x04", b"PK\x05\x06", b"PK\x07\x08")
 
 
+_PROFILE_SESSION_LOCK = Lock()
+
+
+def _default_user_profile_path() -> Path:
+    """Return LibreOffice's normal Linux user profile root."""
+    configured = os.environ.get("XDG_CONFIG_HOME")
+    config_home = Path(configured).expanduser() if configured else Path.home() / ".config"
+    if not config_home.is_absolute():
+        config_home = Path.home() / ".config"
+    return config_home / "libreoffice" / "4"
+
+
+def _running_libreoffice_pids(proc_root: Path = Path("/proc")) -> tuple[int, ...]:
+    """Find existing LibreOffice processes without requiring psutil."""
+    found: list[int] = []
+    try:
+        entries = tuple(proc_root.iterdir())
+    except OSError:
+        return ()
+    for entry in entries:
+        if not entry.name.isdigit():
+            continue
+        try:
+            process_name = (entry / "comm").read_text(encoding="utf-8").strip()
+        except OSError:
+            continue
+        if process_name in {"soffice.bin", "soffice"}:
+            found.append(int(entry.name))
+    return tuple(sorted(found))
+
+
 def _file_url(path: Path) -> str:
     """Return a file URL without relying on platform-specific string joins."""
     return path.resolve().as_uri()
