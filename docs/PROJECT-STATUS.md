@@ -2508,3 +2508,9 @@ This narrows the critical unknown: capture and decode the POST body and response
 - Bridge startup now prestarts the shared UNO-enabled LibreOffice supervisor from the existing desktop-login autostart. This supports the normal order where the service starts first and ordinary LibreOffice documents are opened afterward. An instance already running before Bridge startup remains non-attachable and is intentionally rejected; close it once and restart the service.
 
 - Added an opt-in real-UNO multi-document integration test (two Almas docs plus an unrelated desktop document, independent close order). It requires `EMWAT_RUN_LIBREOFFICE_INTEGRATION=1` and has not been executed in this environment.
+
+
+### 2026-11-30 — Recovery worker cleanup race
+
+- Cleanup now retains a document's work directory and shared-runtime handle if its periodic recovery worker remains alive after the short join window. A daemon waiter completes resource release only after the worker exits, avoiding a race between recovery snapshot I/O and scratch-directory deletion.
+- Added focused regression coverage for the deferred cleanup path. Tests and CI remain unexecuted; this is not runtime-verified.
