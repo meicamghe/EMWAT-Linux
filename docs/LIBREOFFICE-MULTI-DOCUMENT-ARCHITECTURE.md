@@ -138,11 +138,12 @@ If the user starts LibreOffice before the supervisor without the UNO listener, t
 - Shared UNO operations are serialized with a runtime-level re-entrant lock, including document loading, periodic recovery snapshots, final close snapshots, inspection, and property updates.
 - Bridge composition exposes the adapter lifecycle to the service. Service shutdown requests supervisor shutdown; if EMWAT handles remain, termination is deferred.
 - Before terminating the process, the adapter checks the shared Desktop component collection. If an unrelated desktop document is still open, shutdown is refused. If UNO cannot prove the desktop is empty, the process is preserved (fail-safe).
-- Added a fake-UNO unit test for two independent documents sharing one process, per-document cleanup isolation, and deferred process shutdown.
+- Added fake-UNO unit tests for two independent Almas documents sharing one process, per-document cleanup isolation, pre-existing unmanaged-process rejection, and safe shutdown with an unrelated open desktop document.
+- Added an optional real-UNO integration test that opens two Almas documents plus an unrelated desktop document in the shared Desktop, closes the Almas documents independently, and verifies the unrelated document remains usable.
 
 ### Remaining work / limitations
 
-- Unit tests have been added but have not been executed in this environment. The target Linux desktop runtime tests remain pending.
+- Unit and optional real-UNO integration tests have been added but have not been executed in this environment. The visible target Linux desktop runtime tests remain pending.
 - The current implementation still intentionally fails closed if an unrelated standalone LibreOffice process was started before the Bridge service without our UNO listener. It does not inject a listener into an already-running process. The normal intended order is: desktop login starts the Bridge/supervisor first, then desktop LibreOffice and Almas both reuse it. If LibreOffice was already open before service startup, close it once and restart the Bridge service.
 - Normal desktop launches will reuse the supervised instance if the supervisor is already running and owns the user's normal profile. A reversible desktop-launch integration is still required to make the supervisor start before a user's first independent LibreOffice launch.
 - If the bridge service is stopped while document requests are active, the supervisor shutdown is deferred. If the service process itself is forcibly terminated before those requests finish, the LibreOffice process may remain alive to protect open documents; close it normally before restarting the bridge.
