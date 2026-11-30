@@ -2572,3 +2572,11 @@ This narrows the critical unknown: capture and decode the POST body and response
 - Expanded the metadata-only wordConfig audit to flag fields containing `concater`; the recovered native parser setter explicitly looks up `concator`.
 - Both spellings remain preserved exactly. No normalization or automatic repair is performed.
 - This is a potential source of incorrect formatting/assembly only for affected fields; confirm with a real sanitized request before changing behavior. Tests updated but not run.
+
+## 2026-11-30 — Almas recipient / registration number / date symptoms
+
+- User reports recipient-name words appearing separated by excessive spaces, while the letter registration number and date are not displayed.
+- Static runtime review confirms that the request parser decodes `wordConfig`, but the active EditWordDocument → coordinator → LibreOffice path opens the original DOC/CFB without applying `request.config.fields` to Writer targets. The adapter's custom-property update helper has no verified field mapping caller.
+- Missing registration/date values are therefore consistent with the current unimplemented field-population stage; exact native destination mapping is still unresolved.
+- Recipient spacing is kept as a separate RTL/bidirectional-text investigation and is not yet attributed to alignment alone.
+- No runtime code changed; tests and CI were not run. Detailed evidence and next steps: [FIELD-SEMANTICS-REVERSE-ENGINEERING.md](FIELD-SEMANTICS-REVERSE-ENGINEERING.md).
