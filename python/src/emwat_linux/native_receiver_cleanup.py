@@ -1,7 +1,7 @@
 """Ordered, evidence-backed normalization of native receiver collections.
 
 This mirrors only the recovered ShowRecAndCcOptionForm sequence: synthesize
- tokenizedReceivers from adjacent Receivers pairs when absent; trim blank
+tokenizedReceivers from adjacent Receivers pairs when absent; trim blank
 entries from the four configured receiver/dependency collections; and remove
 the first remaining item from each CC collection. tokenizedReceivers is not
 trimmed by that cleanup loop. This pure helper is not wired into production.
@@ -56,7 +56,7 @@ def normalize_native_receiver_collections(
 ) -> NativeReceiverCollections:
     """Apply the recovered native collection sequence without merging groups."""
     source_receivers = _text_items(receivers, name="receivers")
-    supplied_tokenized = _materialize_text_items(
+    supplied_tokenized = _text_items(
         tokenized_receivers, name="tokenized_receivers"
     )
     tokenized = build_tokenized_receivers_fallback(
