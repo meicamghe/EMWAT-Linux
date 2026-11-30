@@ -166,3 +166,7 @@ A focused corrective change was added:
 - The document event listener now treats the UNO `OnUnload` document event as an additional close-confirmation path, alongside the close-listener disposal callback. This is intended to avoid relying on only one callback route when a user closes the visible Writer window.
 
 Regression tests were added for the menu-bar visibility request, `OnUnload` dispatch, and `--nologo` startup argument. They have **not** been executed. The user's actual desktop must still confirm that the menu appears and the window closes normally. If close still hangs, capture the service journal and determine whether the UI is blocked inside the final `storeToURL` snapshot in `queryClosing`; do not disable the final snapshot or silently return an older recovery copy.
+
+### Close callback correction after UNO API review
+
+The close listener now treats `XCloseListener.notifyClosing` as the primary confirmation that the document is really closing, and signals the waiting bridge from that callback. `disposing` and the document `OnUnload` event remain independent fallback notifications. The previous implementation left `notifyClosing` empty and waited for later disposal, which could leave the bridge waiting even after LibreOffice had accepted the close. The regression test now exercises the actual UNO interface method. This is a code-level correction; tests and the user's real desktop close flow have not yet been run.
