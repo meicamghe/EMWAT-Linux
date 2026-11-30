@@ -54,8 +54,13 @@ class WordConfigSchemaAuditTests(unittest.TestCase):
         audit = audit_word_config_schema(parsed)
         self.assertTrue(audit.rows[0].has_concater)
         self.assertFalse(audit.rows[0].has_concator)
+        self.assertTrue(audit.rows[0].native_concater_ignored)
+        self.assertFalse(audit.rows[0].native_concator_present)
         self.assertFalse(audit.rows[1].has_concater)
         self.assertTrue(audit.rows[1].has_concator)
+        self.assertFalse(audit.rows[1].native_concater_ignored)
+        self.assertTrue(audit.rows[1].native_concator_present)
+        self.assertEqual(audit.fields_with_native_ignored_concater, ("A",))
 
 
 if __name__ == "__main__":
