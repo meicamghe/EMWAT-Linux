@@ -226,3 +226,13 @@ The same ShowRecAndCcOptionForm trace provides an additional deterministic rule:
 - After this fallback, the routine removes blank/whitespace-only entries (using System.SysUtils.Trim at 0x00403268) from Receivers, ReceiverDeps, ccReceivers, and ccReceiverDeps. The tokenizedReceivers collection is not passed through that same blank-item cleanup loop.
 
 Added native_receiver_collections.build_tokenized_receivers_fallback() as a pure helper over already-decoded strings. It preserves whitespace and does not mutate input collections; blank cleanup remains a separate native step and is not guessed here. The helper is not wired into the live request path.
+
+## 2026-11-30 — Writer audit coverage and recipient source-shape diagnostics
+
+Native GetDocFieldIndex enumerates the Word Fields collection, resolves each Word field against the active-field list, and calls FillTextField / FillMSWFields as part of field classification. FillTextField itself is a MIME/type dispatcher: it reads XML-field metadata and delegates non-text or unsupported paths to FillImageField; it is not proof of a direct text setter. This is why Linux diagnostics must include actual Writer text-field portions and their containing paragraph, not bookmarks/custom properties alone.
+
+The metadata-only Writer direction audit now also traverses enabled page-style header/footer text regions. This matters because letter templates can place recipient and registration fields in header/footer areas rather than the body. Reports use anonymous page-style indexes and table-cell ordinals; they do not emit page-style names, table-cell names, paragraph text, field presentation, or field values. The audit records paragraph writing mode/alignment and run locale/font/direction metadata plus whitelisted EMWAT field identity.
+
+Added receiver_shape_audit.py as a separate privacy-safe diagnostic over already-decoded request values. For only Receivers, ReceiverDeps, ccReceivers, ccReceiverDeps, and optional tokenizedReceivers, it returns lengths/counts and shape flags (spaces, repeated spaces, edge whitespace, tabs/newlines, dagger and plus counts); it never returns or retains source strings. Binary values are reported only by byte length. This can later distinguish source-value whitespace/encoding issues from Writer shaping/layout without logging recipient identities.
+
+Both diagnostics and their focused fake-object tests are authored but not run. Neither is connected to document mutation or production logging.
