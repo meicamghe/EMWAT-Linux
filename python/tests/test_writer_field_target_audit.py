@@ -61,6 +61,7 @@ class WriterFieldTargetAuditTests(unittest.TestCase):
             custom_document_properties=("lettersubject",),
             custom_document_properties_in_info_order=("lettersubject",),
             bookmarks=(),
+            text_fields=(),
         )
         audit = audit_word_fields_against_writer(["LetterSubject"], writer)
         self.assertFalse(audit.fields[0].has_candidate)

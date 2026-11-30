@@ -21,6 +21,7 @@ def sample_request():
             requested_types=(),
         ),
         document_bytes=b"input-document",
+        letter_images_text="",
         sign_data_text="",
         extra_parameters={},
     )

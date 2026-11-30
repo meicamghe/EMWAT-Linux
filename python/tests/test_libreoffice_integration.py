@@ -151,6 +151,7 @@ class LibreOfficeIntegrationTests(unittest.TestCase):
                 optional_attributes=(), requested_types=(),
             ),
             document_bytes=archive.getvalue(),
+            letter_images_text="",
             sign_data_text="",
             extra_parameters={},
         )
@@ -334,6 +335,7 @@ class LibreOfficeIntegrationTests(unittest.TestCase):
                 requested_types=(),
             ),
             document_bytes=archive.getvalue(),
+            letter_images_text="",
             sign_data_text="",
             extra_parameters={},
         )
