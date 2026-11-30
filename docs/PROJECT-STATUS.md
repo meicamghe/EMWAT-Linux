@@ -2624,3 +2624,9 @@ This narrows the critical unknown: capture and decode the POST body and response
 - از پنج call مستقیم SetFieldValue در ShowRecAndCcOptionForm و collection write بلافاصله بعد از هرکدام، association ساختاری پنج collection مشخص شد: +0x8C ← Receivers، +0x90 ← optional attribute tokenizedReceivers، +0x94 ← ReceiverDeps، +0x98 ← ccReceivers، +0x9C ← ccReceiverDeps.
 - این mapping فقط source group هر collection را مشخص می‌کند؛ قواعد انتخاب/فیلتر UI، ترکیب نهایی گیرنده/واحد سازمانی و رشته دقیق Field.Result.Text هنوز نیازمند trace کامل‌تر است.
 - این association در FIELD-SEMANTICS-REVERSE-ENGINEERING.md ثبت شد. تست/CI اجرا نشده و هیچ رفتار runtime تغییر نکرده است.
+## تکمیل الگوریتم fallback گیرنده‌ها — 2026-11-30
+
+- اگر collection مربوط به tokenizedReceivers مقدار داشته باشد، همان مقادیر حفظ می‌شوند. اگر خالی باشد، Receivers به‌صورت جفت‌های مجاور با جداکننده U+2020 DAGGER ترکیب می‌شود؛ عضو انتهاییِ بدون جفت بدون جداکننده باقی می‌ماند.
+- پس از fallback، native با System.SysUtils.Trim (آدرس 0x00403268) مقادیر خالی/فقط whitespace را از collectionهای Receivers، ReceiverDeps، ccReceivers و ccReceiverDeps حذف می‌کند؛ این cleanup در loop مربوط به tokenizedReceivers دیده نمی‌شود.
+- helper خالص native_receiver_collections.py و تست‌های آن اضافه شدند. ورودی helper باید رشته‌های از قبل decodeشده باشد؛ هیچ trim، decode یا mutation در آن انجام نمی‌شود.
+- تست/CI اجرا نشده و helper به مسیر production وصل نشده است.
