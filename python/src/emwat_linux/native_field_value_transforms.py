@@ -69,7 +69,28 @@ def apply_native_special_field_transform(
     return reverse_slash_hyphen_components(value)
 
 
+def should_enable_native_special_field_transform(property_keys: object) -> bool:
+    """Mirror GetDocFieldName's viewer+0xF0 gate from dictionary keys.
+
+    The native code iterates the runtime TDocumentCProperty dictionary and
+    enables the flag if any key compares unequal to the literal "RtlDate"
+    through System.SysUtils.CompareText. Empty dictionaries and dictionaries
+    containing only RtlDate (case-insensitively) leave the flag disabled.
+    """
+    try:
+        keys = tuple(property_keys)  # type: ignore[arg-type]
+    except TypeError as exc:
+        raise TypeError("property_keys_must_be_iterable") from exc
+    for key in keys:
+        if not isinstance(key, str):
+            raise TypeError("property_key_must_be_text")
+        if key.casefold() != "rtldate":
+            return True
+    return False
+
+
 __all__ = [
     "reverse_slash_hyphen_components",
     "apply_native_special_field_transform",
+    "should_enable_native_special_field_transform",
 ]
