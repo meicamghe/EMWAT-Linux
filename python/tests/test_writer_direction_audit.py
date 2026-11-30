@@ -83,8 +83,11 @@ class FakeParagraph:
 
 
 class FakeText:
+    def __init__(self, paragraphs=None):
+        self.paragraphs = paragraphs if paragraphs is not None else [FakeParagraph()]
+
     def createEnumeration(self):
-        return FakeEnumeration([FakeParagraph()])
+        return FakeEnumeration(self.paragraphs)
 
 
 class FakeDocument:
@@ -93,6 +96,46 @@ class FakeDocument:
 
     def getTextFrames(self):
         raise RuntimeError("no frames")
+
+
+class FakePageStyle:
+    def __init__(self):
+        self.values = {
+            "WritingMode": "RL_TB",
+            "HeaderIsOn": True,
+            "FooterIsOn": False,
+            "HeaderIsShared": True,
+            "HeaderText": FakeText([FakeParagraph()]),
+            "FooterText": FakeText([]),
+        }
+
+    def getPropertySetInfo(self):
+        return FakePropertyInfo(tuple(self.values))
+
+    def getPropertyValue(self, name):
+        if name == "FooterText":
+            raise AssertionError("disabled footer must not be traversed")
+        return self.values[name]
+
+
+class FakePageStyles:
+    def getElementNames(self):
+        return ("Sensitive template page-style name",)
+
+    def getByName(self, _name):
+        return FakePageStyle()
+
+
+class FakeStyleFamilies:
+    def getByName(self, name):
+        if name != "PageStyles":
+            raise AssertionError("only page styles may be inspected")
+        return FakePageStyles()
+
+
+class FakeDocumentWithPageStyle(FakeDocument):
+    def getStyleFamilies(self):
+        return FakeStyleFamilies()
 
 
 class WriterDirectionAuditTests(unittest.TestCase):
@@ -115,6 +158,18 @@ class WriterDirectionAuditTests(unittest.TestCase):
         self.assertIn(("CharLocale", "Language=en;Country=IR"), paragraph.runs[1].properties)
         self.assertEqual(report.tables_inspected, 0)
         self.assertEqual(report.frames_inspected, 0)
+
+    def test_inspects_enabled_page_header_without_emitting_style_names_or_text(self):
+        report = inspect_writer_text_direction(FakeDocumentWithPageStyle())
+        self.assertEqual(report.page_styles_inspected, 1)
+        self.assertEqual(report.header_footer_regions_inspected, 1)
+        header_paragraphs = [
+            paragraph for paragraph in report.paragraphs
+            if paragraph.location.startswith("page-style[0]/header/")
+        ]
+        self.assertEqual(len(header_paragraphs), 1)
+        self.assertIn(("WritingMode", "RL_TB"), header_paragraphs[0].properties)
+        self.assertNotIn("Sensitive template page-style name", repr(report))
 
 
 if __name__ == "__main__":
