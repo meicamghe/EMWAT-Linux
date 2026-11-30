@@ -2611,3 +2611,11 @@ This narrows the critical unknown: capture and decode the POST body and response
 - helper خالص native_field_target_semantics.py و تست‌های آن اضافه شده‌اند؛ helper فقط branch native را طبقه‌بندی می‌کند و به Writer mutation وصل نیست.
 - Writer RTL audit همچنان metadata-only است. هیچ alignment، string normalization یا field mapping حدسی فعال نشده است.
 - تست/CI در این مرحله اجرا نشده؛ main و نصب سیستم کاربر دست‌نخورده‌اند.
+
+## اصلاح تکمیلی ترتیب مسیر گیرنده و gate شماره/تاریخ — 2026-11-30
+
+- از call-siteهای artifact 14201844295 مشخص شد GetDocFieldName ابتدا FillPrintOptionForm را اجرا می‌کند؛ این تابع هنگام parse کردن tokenizedReceivers از TDictionary.Remove برای کلیدهای parse‌شده استفاده می‌کند.
+- پس از آن، GetDocFieldName فلگ +0xF0 را با enumerate کردن کلیدهای باقی‌مانده dictionary و مقایسه با RtlDate محاسبه می‌کند؛ سپس ShowRecAndCcOptionForm اجرا می‌شود.
+- شمار direct callهای SetFieldValue در ShowRecAndCcOptionForm پنج مورد است: چهار فیلد Receivers/ReceiverDeps/ccReceivers/ccReceiverDeps و یک مورد برای optional attribute با نام tokenizedReceivers. اصلاح قبلی به چهار مورد ناقص بود و اینجا تصحیح شد.
+- helper should_enable_native_special_field_transform باید با کلیدهای dictionary پس از حذف tokenized receiverها فراخوانی شود؛ کلیدهای خام قبل از filtering ممکن است نتیجه متفاوت بدهند.
+- تست/CI همچنان اجرا نشده است.
