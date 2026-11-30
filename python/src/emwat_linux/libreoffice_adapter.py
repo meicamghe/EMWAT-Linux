@@ -229,12 +229,14 @@ class _OfficeHandle:
         close_listener: _DocumentCloseListener | None,
         work_dir: Path,
         recovery_session_id: str,
+        profile_lock_held: bool,
     ) -> None:
         self.process = process
         self.document = document
         self.close_listener = close_listener
         self.work_dir = work_dir
         self.recovery_session_id = recovery_session_id
+        self.profile_lock_held = profile_lock_held
         self.closed = Event()
         self.recovery_stop = Event()
         self.snapshot_lock = Lock()
@@ -250,11 +252,11 @@ class _OfficeHandle:
 
 
 class LibreOfficeAdapter:
-    """Launch an isolated visible LibreOffice process for each document.
+    """Launch LibreOffice with the same persistent profile as the desktop user.
 
-    A private profile and private loopback UNO port prevent cross-session
-    document/profile collisions. The adapter expects python-uno to be available
-    to the Python interpreter running this bridge (usually via distro packages).
+    EMWAT sessions are serialized because LibreOffice profiles are single-writer.
+    If a standalone LibreOffice instance is already running, the adapter fails
+    closed rather than launching a competing process against the same profile.
     """
 
     def __init__(
@@ -269,6 +271,7 @@ class LibreOfficeAdapter:
         close_timeout_seconds: float | None = None,
         recovery_store: RecoverySnapshotStore | None = None,
         recovery_interval_seconds: float = 10.0,
+        user_profile_path: Path | None = None,
     ) -> None:
         if connect_timeout_seconds <= 0 or poll_interval_seconds <= 0:
             raise ValueError("connection and polling timeouts must be positive")
@@ -285,6 +288,9 @@ class LibreOfficeAdapter:
         self._close_timeout = close_timeout_seconds
         self._recovery_store = recovery_store if recovery_store is not None else RecoverySnapshotStore()
         self._recovery_interval = recovery_interval_seconds
+        self._user_profile_path = (
+            Path(user_profile_path).expanduser() if user_profile_path is not None else None
+        )
 
     def _uno_runtime(self) -> object:
         if self._uno is None:
@@ -331,16 +337,22 @@ class LibreOfficeAdapter:
         substitutions still require verified native mappings. Call the explicit
         property-update API only with an externally verified property map.
         """
+        if not _PROFILE_SESSION_LOCK.acquire(timeout=self._connect_timeout):
+            raise RuntimeError("libreoffice_profile_busy")
+        profile_lock_acquired = True
         work_dir = Path(tempfile.mkdtemp(prefix="emwat-lo-"))
         process: subprocess.Popen[bytes] | None = None
         recovery_session_id: str | None = None
         handle: _OfficeHandle | None = None
         try:
+            running_pids = _running_libreoffice_pids()
+            if running_pids:
+                raise RuntimeError("libreoffice_user_profile_in_use_close_existing_instance")
             recovery_session_id = self._recovery_store.create_session()
             extension = _source_extension(request.document_bytes)
             source_path = work_dir / ("incoming" + extension)
             output_path = work_dir / "final.doc"
-            profile_path = work_dir / "profile"
+            profile_path = self._user_profile_path or _default_user_profile_path()
             source_path.write_bytes(request.document_bytes)
             port = _unused_loopback_port()
             accept = (
@@ -390,6 +402,7 @@ class LibreOfficeAdapter:
                 close_listener=None,  # attached below once callback is available
                 work_dir=work_dir,
                 recovery_session_id=recovery_session_id,
+                profile_lock_held=True,
             )
             handle.snapshot_properties = snapshot_properties
             close_listener = _DocumentCloseListener(
@@ -456,6 +469,9 @@ class LibreOfficeAdapter:
                     self._recovery_store.remove_session(recovery_session_id)
                 except Exception:
                     pass
+            if profile_lock_acquired:
+                _PROFILE_SESSION_LOCK.release()
+                profile_lock_acquired = False
             raise
 
     def _recovery_loop(self, handle: _OfficeHandle) -> None:
@@ -579,6 +595,10 @@ class LibreOfficeAdapter:
                 self._recovery_store.remove_session(handle.recovery_session_id)
         except Exception as exc:
             handle.recovery_error = exc
+        finally:
+            if handle.profile_lock_held:
+                handle.profile_lock_held = False
+                _PROFILE_SESSION_LOCK.release()
 
 
 __all__ = ["LibreOfficeAdapter"]
