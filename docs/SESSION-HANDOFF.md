@@ -1325,3 +1325,10 @@ The screenshots `when open.png` and `when close.png` committed on 2026-11-25 exp
 - This means three names/identities must remain separate: Word property key, XML field `id`, and any Writer property/field target. A raw equality check between XML `id` and Writer custom-property name can miss the native pairing or suggest a false match.
 - Added `native_word_field_alignment.py` as a read-only report joining Word property name to XML field by native index, then checking exact Writer custom-property and DocInfo.Custom candidates.
 - Tests are added but not run. No automatic field mapping is enabled. Real template + Writer catalog + one controlled field update are still required to validate individual business fields.
+
+
+## 2026-11-30 — Special field transformation isolated
+
+- Native trace shows FindWindowExtd is applied only to LetterRegistrationDate, LetterRegistrationNo, and ProduceDate when viewer flag +0xF0 is set. It reverses slash/hyphen-separated components; this can explain a subset of incorrectly displayed registration/date values if that flag is active.
+- Added native_field_value_transforms.py with an explicit boolean gate. Do not wire it into production until the source of +0xF0 is mapped from a real request/configuration and the intended behavior is confirmed on a template.
+- Tests were added but not run. No runtime verification or automatic transform is claimed.
