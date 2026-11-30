@@ -1380,3 +1380,9 @@ The screenshots `when open.png` and `when close.png` committed on 2026-11-25 exp
 - Native `FillImageField` can target either `CustomDocumentProperties[index]` or `Field.Result.Text`. For `LetterRegistrationDate`, `LetterRegistrationNo`, and `ProduceDate`, `FindWindowExtd` reverses slash/hyphen components only behind viewer flag +0xF0. The flag source and exact destination remain unresolved.
 - Added `writer_direction_audit.py` plus `LibreOfficeAdapter.inspect_text_direction()` to capture RTL-relevant paragraph and mixed-script run formatting without reading document text. A fake-UNO test was added but not run.
 - No runtime formatting or field-mapping changes are enabled. Tests/CI remain unexecuted. Continue from [FIELD-SEMANTICS-REVERSE-ENGINEERING.md](FIELD-SEMANTICS-REVERSE-ENGINEERING.md).
+
+## 2026-11-30 — +0xF0 native special-field gate resolved
+
+- Artifact 14201844295 confirms `GetDocFieldName` resets viewer+0xF0, enumerates runtime dictionary viewer+0x64 (`TDictionary<UnicodeString,TDocumentCProperty>`), compares every pair key with `RtlDate` using `System.SysUtils.CompareText`, and sets +0xF0 if any key differs. This is a key-derived runtime condition, not a registry/config setting.
+- Empty or RtlDate-only dictionary → gate false; any non-RtlDate key → gate true (case-insensitive comparison).
+- Added `should_enable_native_special_field_transform()` and tests, but did not connect it to automatic Writer updates. Exact registration field destinations and the live dictionary source in the Linux request path remain open. Tests/CI not run.
