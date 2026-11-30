@@ -7,6 +7,8 @@ caller must opt in explicitly; this module never enables it implicitly.
 """
 from __future__ import annotations
 
+from collections.abc import Iterable
+
 from typing import Final
 
 
@@ -69,7 +71,7 @@ def apply_native_special_field_transform(
     return reverse_slash_hyphen_components(value)
 
 
-def should_enable_native_special_field_transform(property_keys: object) -> bool:
+def should_enable_native_special_field_transform(property_keys: Iterable[str]) -> bool:
     """Mirror GetDocFieldName's viewer+0xF0 gate from dictionary keys.
 
     The native code iterates the runtime TDocumentCProperty dictionary and
@@ -77,8 +79,10 @@ def should_enable_native_special_field_transform(property_keys: object) -> bool:
     through System.SysUtils.CompareText. Empty dictionaries and dictionaries
     containing only RtlDate (case-insensitively) leave the flag disabled.
     """
+    if isinstance(property_keys, (str, bytes)):
+        raise TypeError("property_keys_must_be_iterable")
     try:
-        keys = tuple(property_keys)  # type: ignore[arg-type]
+        keys = tuple(property_keys)
     except TypeError as exc:
         raise TypeError("property_keys_must_be_iterable") from exc
     for key in keys:
