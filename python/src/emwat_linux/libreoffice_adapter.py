@@ -391,6 +391,10 @@ class LibreOfficeAdapter:
                 _stop_process(process, terminate_timeout=3, kill_timeout=2)
                 raise
 
+    def start_supervisor(self) -> None:
+        """Start the shared office instance before desktop applications use it."""
+        self._get_runtime()
+
     def open_document(
         self,
         request: EditWordDocumentRequest,
