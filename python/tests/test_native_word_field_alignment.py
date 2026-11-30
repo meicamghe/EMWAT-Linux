@@ -9,7 +9,7 @@ from emwat_linux.writer_inspector import WriterDocumentCatalog, WriterTextFieldI
 def writer_catalog():
     return WriterDocumentCatalog(
         bookmarks=("LetterSubject",), named_ranges=("NativeSubjectProperty",), text_sections=(), text_tables=(),
-        text_frames=(), graphic_objects=(), document_indexes=(),
+        text_frames=("SignerStart",), graphic_objects=(), document_indexes=(),
         text_fields=(WriterTextFieldInfo(
             implementation_name="DocInfoCustom",
             property_names=("Name",),
@@ -49,9 +49,12 @@ class NativeWordFieldAlignmentTests(unittest.TestCase):
         self.assertEqual(audit.rows[0].xml_external_parameter, "letterSubject")
         self.assertEqual(audit.rows[1].xml_separator, "|")
         self.assertEqual(audit.rows[1].xml_concator, ",")
+        self.assertEqual(audit.rows[1].word_twin_members, ())
+        self.assertEqual(audit.rows[1].xml_twin_members, ("SignerStart", "SignerEnd"))
         self.assertTrue(audit.rows[1].xml_text_present)
         self.assertIn(("xml_field_id", "bookmark", "LetterSubject"), tuple((item.identifier_source, item.target_kind, item.target_name) for item in audit.rows[0].writer_target_candidates))
         self.assertIn(("word_property_name", "named_range", "NativeSubjectProperty"), tuple((item.identifier_source, item.target_kind, item.target_name) for item in audit.rows[0].writer_target_candidates))
+        self.assertIn(("xml_twin_member_1", "text_frame", "SignerStart"), tuple((item.identifier_source, item.target_kind, item.target_name) for item in audit.rows[1].writer_target_candidates))
         self.assertFalse(audit.rows[1].writer_custom_property_exists)
         self.assertEqual(
             audit.property_xml_id_mismatches,
