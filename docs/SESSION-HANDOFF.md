@@ -1371,3 +1371,12 @@ The screenshots `when open.png` and `when close.png` committed on 2026-11-25 exp
 - Diagnose recipient spacing independently: first establish whether the recipient value is correct, then inspect Writer paragraph/text-run RTL direction, writing mode, alignment and mixed-script behavior. Do not collapse spaces or reverse strings as a workaround.
 - Next work: trace native lookup/destination for `LetterRegistrationNo` and `LetterRegistrationDate`, then implement only evidence-backed mappings; separately establish the +0xF0 gate before enabling the special component-reversal transform.
 - No runtime code changed and no tests/CI were run in this checkpoint. See [FIELD-SEMANTICS-REVERSE-ENGINEERING.md](FIELD-SEMANTICS-REVERSE-ENGINEERING.md).
+
+## 2026-11-30 — Parallel recipient / RTL / registration-field checkpoint
+
+- Recipient/CC is a dedicated native `FillPrintOptionForm` path. It reads `tokenizedReceivers` (U+2020 separator) and the four XML keys `Receivers`, `ReceiverDeps`, `ccReceivers`, `ccReceiverDeps`; five `SetFieldValue` calls and viewer collections +0x8C through +0x9C are involved. Exact visible target mapping remains open.
+- Native `urlencoded` behavior maps `+` to space. Therefore first compare the privacy-safe decoded receiver string/structure; do not treat every visible gap as a Writer alignment issue.
+- `FixDirectionInFarsiNumericMode` at 0x004563A8 is seen on two values from viewer+0x80 in the controller-notify path. That offset also participates in recovery-file path normalization; this is not proof that the receiver field uses the helper.
+- Native `FillImageField` can target either `CustomDocumentProperties[index]` or `Field.Result.Text`. For `LetterRegistrationDate`, `LetterRegistrationNo`, and `ProduceDate`, `FindWindowExtd` reverses slash/hyphen components only behind viewer flag +0xF0. The flag source and exact destination remain unresolved.
+- Added `writer_direction_audit.py` plus `LibreOfficeAdapter.inspect_text_direction()` to capture RTL-relevant paragraph and mixed-script run formatting without reading document text. A fake-UNO test was added but not run.
+- No runtime formatting or field-mapping changes are enabled. Tests/CI remain unexecuted. Continue from [FIELD-SEMANTICS-REVERSE-ENGINEERING.md](FIELD-SEMANTICS-REVERSE-ENGINEERING.md).
