@@ -618,6 +618,16 @@ class LibreOfficeAdapter:
         finally:
             self._cleanup(handle)
 
+    @staticmethod
+    def _has_open_documents(runtime: _LibreOfficeRuntime) -> bool:
+        """Fail safe: never terminate the office process if any document is open."""
+        try:
+            with runtime.uno_lock:
+                return bool(runtime.desktop.getComponents().hasElements())
+        except Exception:
+            # If UNO cannot prove that the desktop is empty, preserve user work.
+            return True
+
     def _cleanup(self, handle: _OfficeHandle) -> None:
         """Release one document; never terminate the shared LibreOffice process."""
         handle.recovery_stop.set()
@@ -628,7 +638,12 @@ class LibreOfficeAdapter:
         if runtime is not None:
             with self._runtime_lock:
                 runtime.handles.discard(handle)
-                if self._shutdown_requested and not runtime.handles and self._runtime is runtime:
+                if (
+                    self._shutdown_requested
+                    and not runtime.handles
+                    and self._runtime is runtime
+                    and not self._has_open_documents(runtime)
+                ):
                     self._runtime = None
                     process_to_stop = runtime.process
         shutil.rmtree(handle.work_dir, ignore_errors=True)
@@ -647,7 +662,7 @@ class LibreOfficeAdapter:
             runtime = self._runtime
             if runtime is None:
                 return True
-            if runtime.handles:
+            if runtime.handles or self._has_open_documents(runtime):
                 return False
             self._runtime = None
         _stop_process(runtime.process, terminate_timeout=5, kill_timeout=2)
