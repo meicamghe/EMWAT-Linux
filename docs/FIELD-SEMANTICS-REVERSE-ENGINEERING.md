@@ -28,7 +28,7 @@ The Linux decoder currently returns `bytes` for every `base64` field. The native
 
 The current Writer audit reports exact-name candidates across custom properties, DocInfo.Custom fields, bookmarks, ranges, sections, tables, frames, graphics and indexes. This is intentionally not a mapping.
 
-**Next proof required:** trace `GetXmlFieldInfo` (`0x004BCA88` and overload `0x004BFC18`), `GetDocFieldName` (`0x004BB81C`), `FillField` (`0x004BC2C4`), `FillImageField` (`0x004BC30C`), and `FillMSWFields` (`0x004C009C`) together. For each branch record: lookup key, active-field match, descriptor type, XML metadata consumed, destination Word interface/member, and failure behavior.
+**Next proof required:** extend the now-confirmed FillImageField branch to the remaining FillField/FillMSWFields paths and validate the runtime dictionary key/index against a real anonymized template. For each remaining branch record: lookup key, active-field match, descriptor type, XML metadata consumed, destination Word interface/member, and failure behavior.
 
 ### C. Twin fields
 
@@ -50,9 +50,9 @@ The captured request includes inline image fields and a `paramId="signData"` ext
 
 ### F. Special registration/date transforms
 
-The component-reversal transform is gated by an internal viewer flag at +0xF0. Its source is not mapped to request metadata.
+The component-reversal transform is gated by viewer +0xF0. Its source is now known: after FillPrintOptionForm removes parsed tokenizedReceivers keys, GetDocFieldName enables the flag if any remaining TDocumentCProperty key differs from RtlDate under CompareText.
 
-**Next proof required:** trace every writer/read access to +0xF0 and its initialization path. Only then can the behavior be connected to a request setting or specific document mode.
+**Next proof required:** validate the post-filter key set on an anonymized matching DOC/CFB + wordConfig fixture and determine the exact target template's key/index. Do not connect the gate to a guessed wordConfig Boolean.
 
 ## Required fixture set
 
@@ -83,7 +83,7 @@ Remove names, letter contents, tokens, receiver identities and signature data be
 
 ## Current conclusion
 
-The next implementation risk with the strongest concrete code indicator is Base64 text/binary differentiation, followed by the native destination-selection tree and twin-field error behavior. These are investigation priorities, not yet confirmed causes of the user's remaining visible field errors.
+The next implementation risks are Base64 text/binary differentiation, twin-field error behavior, and mapping the now-recovered native Word destinations onto the actual LibreOffice template objects. These remain investigation priorities, not confirmed fixes for the user's visible field errors.
 
 ## User-observed field symptoms and Linux runtime gap — 2026-11-30
 
