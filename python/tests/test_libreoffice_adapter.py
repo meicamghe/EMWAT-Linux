@@ -192,6 +192,65 @@ class LibreOfficeAdapterUnitTests(unittest.TestCase):
                 self.assertFalse(process.terminated)
                 self.assertTrue(adapter.shutdown())
 
+    def test_cleanup_retains_work_directory_until_recovery_worker_stops(self):
+        class BlockedRecoveryThread:
+            def __init__(self):
+                self.release = Event()
+                self.waiting = Event()
+
+            def is_alive(self):
+                return not self.release.is_set()
+
+            def join(self, timeout=None):
+                if timeout is None:
+                    self.waiting.set()
+                    self.release.wait()
+
+        with tempfile.TemporaryDirectory() as directory:
+            desktop = FakeDesktop()
+            context = FakeContext(desktop)
+            process = FakeSharedProcess()
+            from emwat_linux.recovery_store import RecoverySnapshotStore
+            store = RecoverySnapshotStore(Path(directory) / "recovery")
+            adapter = LibreOfficeAdapter(
+                process_factory=lambda *_a, **_k: process,
+                uno_module=FakeUno(),
+                recovery_store=store,
+                recovery_interval_seconds=3600,
+                user_profile_path=Path(directory) / "profile",
+            )
+            with (
+                patch("emwat_linux.libreoffice_adapter._running_libreoffice_pids", return_value=()),
+                patch("emwat_linux.libreoffice_adapter._unused_loopback_port", return_value=43219),
+                patch.object(adapter, "_connect", return_value=context),
+                patch("emwat_linux.libreoffice_adapter._uno_listener_proxy", side_effect=lambda delegate, **_kw: delegate),
+            ):
+                request = SimpleNamespace(document_bytes=_CFB_SIGNATURE + b"recovery-cleanup-fixture")
+                handle = adapter.open_document(
+                    request, on_modified=lambda: 1, on_saved=lambda: None
+                )
+                real_recovery_thread = handle.recovery_thread
+                handle.recovery_stop.set()
+                real_recovery_thread.join(timeout=2)
+                self.assertFalse(real_recovery_thread.is_alive())
+
+                blocked_thread = BlockedRecoveryThread()
+                handle.recovery_thread = blocked_thread
+                work_dir = handle.work_dir
+                adapter._cleanup(handle)
+
+                self.assertTrue(blocked_thread.waiting.wait(timeout=2))
+                self.assertTrue(work_dir.is_dir())
+                self.assertIn(handle, handle.runtime.handles)
+
+                blocked_thread.release.set()
+                deadline = __import__("time").monotonic() + 2
+                while work_dir.exists() and __import__("time").monotonic() < deadline:
+                    Event().wait(0.01)
+
+                self.assertFalse(work_dir.exists())
+                self.assertNotIn(handle, handle.runtime.handles)
+
     def test_two_documents_share_one_process_and_cleanup_is_document_scoped(self):
         with tempfile.TemporaryDirectory() as directory:
             desktop = FakeDesktop()
