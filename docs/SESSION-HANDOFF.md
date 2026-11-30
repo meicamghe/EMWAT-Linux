@@ -944,7 +944,7 @@ Run `43719180035` succeeded; artifact `14164088249` was inspected. Additional ev
 
 1. بررسی دقیق قرارداد رکورد `TDocumentCProperty` و رابطه indexهای آن با collection واقعی Word CustomDocumentProperties؛ helperهای `ContainsValue` و `SetItem` اکنون شناسایی شده‌اند.
 2. اعتبارسنجی رفتار معکوس‌سازی componentهای `FindWindowExtd` با مقدار واقعی مجاز/ناشناس‌سازی‌شده؛ الگوریتم slash/hyphen و reverse order اکنون از disassembly استخراج شده، اما نمونه واقعی برای تعیین قاعده locale لازم است.
-3. تکمیل معنای `FillPrintOptionForm` در `0x004D1B30` و نگاشت collectionهای `Receivers`/`ReceiverDeps`/`ccReceivers`/`ccReceiverDeps` به recipient/CC نهایی.
+3. تکمیل معنای `FillPrintOptionForm` در `0x004D1808` و `ShowRecAndCcOptionForm` در `0x004D1B30`، سپس نگاشت collectionهای گیرنده/CC به خروجی UI.
 4. پس از تکمیل این helperها، مدل Writer را به سه مقصد مستقل گسترش بده: custom properties، text-field result، و image anchors؛ mapping واقعی 180 شناسه را بدون template واقعی حدس نزن.
 5. مسیر close/XHR و پاسخ cancel هنوز end-to-end با Almas تأیید نشده است؛ از پاسخ ساختگی یا اعلام ثبت قطعی خودداری شود.
 
@@ -995,7 +995,7 @@ Run `43719180035` succeeded; artifact `14164088249` was inspected. Additional ev
 ### آخرین وضعیت موازی — 2026-11-16
 
 - Python bridge run `43816293635`: **99 تست run، 98 پاس، 1 skip اختیاری**. URL decoder مطابق native رفتار می‌کند: `+` به فاصله و `%2B` به plus تبدیل می‌شود.
-- Word custom-property helper run `43816241948`, artifact `14201844295`: `0x004D1B30` تابع `FillPrintOptionForm` است؛ `tokenizedReceivers` و delimiter U+2020 (`†`) تأیید شدند. چهار config key شامل `Receivers`, `ReceiverDeps`, `ccReceivers`, `ccReceiverDeps` هستند.
+- Word custom-property helper run `43816241948`, artifact `14201844295`: TD32 آدرس `FillPrintOptionForm=0x004D1808` و `ShowRecAndCcOptionForm=0x004D1B30` را مشخص می‌کند. tokenizedReceivers و delimiter U+2020 در ShowRecAndCcOptionForm دیده می‌شوند. چهار config key شامل Receivers, ReceiverDeps, ccReceivers, ccReceiverDeps هستند.
 - LibreOffice integration run `43815592590`: **8/8 سبز**. `LibreOfficeAdapter.apply_custom_property_updates` propertyهای موجود را batch-update می‌کند و text fields را یک بار refresh می‌کند؛ complex DOCX DOCPROPERTY field نتیجهٔ جدید را نشان می‌دهد و خروجی DOC/CFB تولید می‌شود.
 - VMT/interface artifact `14201779902` از close-response run `43815900214`، آدرس VMTهای `TEditWordDocument=0x005ED764` و `TScanDocument=0x005ED884` را گزارش می‌کند؛ هر دو parent برابر `0x0046ABA4` هستند. با این حال resolver نتوانست slotهای method را از RTTI تأیید کند.
 - VMT candidate مربوط به `TWordDocument` در `0x00412174` نیز unverified است. wrapperهای typed نشان می‌دهند `Get_Saved → interface slot +0xD4`، `Set_Saved → +0xD8`، `Get_Content → +0xDC` و `Save → +0x2B8`. چون callsite در `OnControlerNotify` برای `+0xDC` آرگومان `-1` می‌فرستد، receiver/signature دقیق هنوز حل نشده؛ آن را Save/Close فرض نکن.
@@ -1374,7 +1374,7 @@ The screenshots `when open.png` and `when close.png` committed on 2026-11-25 exp
 
 ## 2026-11-30 — Parallel recipient / RTL / registration-field checkpoint
 
-- Recipient/CC is a dedicated native `FillPrintOptionForm` path. It reads `tokenizedReceivers` (U+2020 separator) and the four XML keys `Receivers`, `ReceiverDeps`, `ccReceivers`, `ccReceiverDeps`; five `SetFieldValue` calls and viewer collections +0x8C through +0x9C are involved. Exact visible target mapping remains open.
+- Recipient/CC is a dedicated two-routine native workflow: `FillPrintOptionForm` at 0x004D1808 performs a dictionary key-removal/preparation pass; `ShowRecAndCcOptionForm` at 0x004D1B30 reads `tokenizedReceivers` (U+2020 separator) and the four XML keys. The latter has five direct SetFieldValue calls and viewer collections +0x8C through +0x9C. Exact UI selection/final string assembly remains open.
 - Native `urlencoded` behavior maps `+` to space. Therefore first compare the privacy-safe decoded receiver string/structure; do not treat every visible gap as a Writer alignment issue.
 - `FixDirectionInFarsiNumericMode` at 0x004563A8 is seen on two values from viewer+0x80 in the controller-notify path. That offset also participates in recovery-file path normalization; this is not proof that the receiver field uses the helper.
 - Native `FillImageField` can target either `CustomDocumentProperties[index]` or `Field.Result.Text`. For `LetterRegistrationDate`, `LetterRegistrationNo`, and `ProduceDate`, `FindWindowExtd` reverses slash/hyphen components only behind viewer flag +0xF0. The flag source and exact destination remain unresolved.
@@ -1397,7 +1397,7 @@ The screenshots `when open.png` and `when close.png` committed on 2026-11-25 exp
 
 - Active work remains on feat/writer-field-alignment-audit; main and the user's installed Linux service were not changed.
 - Native FillImageField destination: the four recipient/CC IDs always use Word Field.Result.Text. Other IDs use CustomDocumentProperties[index] when their key exists in the runtime TDocumentCProperty dictionary, otherwise Field.Result.Text. Registration number/date are conditional, not fixed to one destination.
-- The +0xF0 gate is derived after FillPrintOptionForm parses tokenizedReceivers and removes parsed keys from the dictionary. The gate is true if any remaining dictionary key compares unequal to RtlDate using CompareText. Any pure helper call must receive the post-filter key set.
+- The +0xF0 gate is derived after FillPrintOptionForm's dictionary key-removal pass. The exact meaning of the removed keys is not yet mapped; do not equate them with tokenizedReceivers, which is parsed later in ShowRecAndCcOptionForm. The gate is true if any remaining dictionary key compares unequal to RtlDate using CompareText. Any pure helper call must receive the post-filter key set.
 - Address correction: FillPrintOptionForm=0x004D1808; ShowRecAndCcOptionForm=0x004D1B30. ShowRecAndCcOptionForm has five direct SetFieldValue calls: four named recipient/CC fields plus the tokenizedReceivers optional attribute. It also uses five separate runtime collections at +0x8C..+0x9C; their full business mapping remains open.
 - Added native_field_target_semantics.py and its focused tests as a pure destination classifier. Updated the special-field gate docstring to state its post-filter input requirement. Neither helper is wired to Writer mutation.
 - Writer direction audit remains read-only and reports paragraph/run direction, locale/font metadata, text-field services, and whitelisted EMWAT field names without reading text or field result values.
