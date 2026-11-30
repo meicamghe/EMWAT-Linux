@@ -187,7 +187,7 @@ class _DocumentCloseListener:
         self.snapshot_ready.clear()
         try:
             # storeToURL writes a copy and does not change the document's URL.
-            with self._snapshot_lock:
+            with self._snapshot_lock, self._uno_lock:
                 self._document.storeToURL(self._output_url, self._snapshot_properties)
         except Exception as exc:  # retained internally; never returned to browser
             self.snapshot_error = exc
@@ -435,6 +435,7 @@ class LibreOfficeAdapter:
             close_listener = _DocumentCloseListener(
                 document, _file_url(output_path), handle.mark_closed,
                 snapshot_properties, handle.snapshot_lock, handle.recovery_stop,
+                runtime.uno_lock,
             )
             handle.close_listener = close_listener
             modify_listener = _ModifyListener(on_modified)
