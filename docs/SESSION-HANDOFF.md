@@ -1285,3 +1285,5 @@ The screenshots `when open.png` and `when close.png` committed on 2026-11-25 exp
 
 
 - Safety refinement: supervisor shutdown now checks the UNO Desktop component collection, not only EMWAT handle count. If an unrelated LibreOffice document is open—or UNO cannot prove the desktop is empty—the process is preserved. Added a fake-UNO test covering two Almas documents plus an unrelated desktop document in the same runtime.
+
+- The service now calls `start_supervisor()` before accepting bridge traffic, so the login-time XDG autostart creates the UNO-enabled LibreOffice instance before the user opens ordinary desktop documents. Subsequent normal LibreOffice launches should forward documents to that shared profile/instance. If LibreOffice was already running before the service starts, it still has no injected UNO listener and remains a fail-closed startup condition; close it once and restart the service.
