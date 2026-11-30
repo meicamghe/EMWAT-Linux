@@ -2595,3 +2595,9 @@ This narrows the critical unknown: capture and decode the POST body and response
 - New review of artifact 14201844295 closes the +0xF0 gate source: `GetDocFieldName` resets it, enumerates runtime dictionary viewer+0x64 (`TDictionary<UnicodeString,TDocumentCProperty>`), compares each pair key to literal `RtlDate` via `System.SysUtils.CompareText`, and enables the flag if any key is not RtlDate (case-insensitive).
 - The gate is derived from runtime custom-property keys, not a registry or wordConfig Boolean. Empty/RtlDate-only dictionary leaves it false; any other key enables it.
 - Added pure helper `should_enable_native_special_field_transform()` and regression tests. It is not yet wired into Writer mutation because exact field destinations remain unverified. Tests/CI were not run.
+
+## 2026-11-30 — Recipient fields routed to Field.Result.Text
+
+- Artifact 14204378458 confirms that `Receivers`, `ReceiverDeps`, `ccReceivers`, and `ccReceiverDeps` are explicit `FillImageField` special cases. They bypass the `TDocumentCProperty` custom-property update branch and use the Word `Field.Result.Text` path.
+- This makes Writer field-anchor and paragraph/run RTL formatting a priority for the recipient spacing issue. Right alignment alone is not a sufficient fix.
+- Extended the metadata-only Writer direction audit to report text-field service names and safe `DocInfo.Custom.Name` identifiers, without reading field result/presentation or document text. The focused test was updated but not run.
