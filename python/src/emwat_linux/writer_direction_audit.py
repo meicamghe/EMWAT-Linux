@@ -164,13 +164,13 @@ def inspect_writer_text_direction(document: object) -> WriterTextDirectionAudit:
         frame_names = tuple(str(name) for name in frames.getElementNames())
     except Exception:
         frame_names = ()
-    for frame_name in frame_names:
+    for frame_index, frame_name in enumerate(frame_names):
         try:
             frame_text = frames.getByName(frame_name).getText()
         except Exception:
             continue
         counters["frames"] += 1
-        _walk_text(frame_text, f"frame[{frame_name}]", paragraphs, counters)
+        _walk_text(frame_text, f"frame[{frame_index}]", paragraphs, counters)
     return WriterTextDirectionAudit(tuple(paragraphs), counters["tables"], counters["frames"])
 
 
