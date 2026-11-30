@@ -57,6 +57,8 @@ def _running_libreoffice_pids(proc_root: Path = Path("/proc")) -> tuple[int, ...
         if not entry.name.isdigit():
             continue
         try:
+            if hasattr(os, "getuid") and entry.stat().st_uid != os.getuid():
+                continue
             process_name = (entry / "comm").read_text(encoding="utf-8").strip()
         except OSError:
             continue
