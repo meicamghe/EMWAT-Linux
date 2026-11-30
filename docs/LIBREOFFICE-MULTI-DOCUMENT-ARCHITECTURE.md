@@ -152,3 +152,5 @@ If the user starts LibreOffice before the supervisor without the UNO listener, t
 - The full acceptance matrix above, especially A/B/independent-document close isolation and both launch orders, must pass on the user's target desktop before claiming Windows-like parity.
 
 This is an implementation checkpoint, not a test pass or a claim that the pre-existing-standalone-instance case is solved.
+
+- Additional cleanup race hardening: if a recovery snapshot worker is still inside a potentially blocking UNO call after the short join window, cleanup now defers resource deletion to a daemon waiter. The work directory and runtime handle remain owned until that worker actually exits; this prevents the recovery loop's temporary snapshot path from racing with directory removal. A focused regression test covers the deferred path; it has not been run.
