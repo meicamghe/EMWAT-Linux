@@ -9,7 +9,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
-from emwat_linux.word_fields import WordCustomPropertyFieldMaps
+from emwat_linux.word_fields import WordCustomPropertyFieldMaps, parse_word_field_identifier
 from emwat_linux.writer_inspector import WriterDocumentCatalog
 
 
@@ -27,6 +27,7 @@ class NativeWordFieldAlignmentRow:
     index: int
     word_property_name: str
     xml_field_id: str | None
+    word_twin_members: tuple[str, ...]
     xml_twin_members: tuple[str, ...]
     xml_encryption: str | None
     xml_mimetype: str | None
@@ -92,12 +93,22 @@ def audit_native_word_field_alignment(
         xml_field = descriptor.xml_field
         xml_field_id = xml_field.field_id if xml_field is not None else None
         xml_attributes = xml_field.attributes if xml_field is not None else {}
-        twin_members: tuple[str, ...] = ()
+        word_twin_members: tuple[str, ...] = ()
         if hasattr(descriptor, "first_field_name"):
-            twin_members = (
+            word_twin_members = (
                 descriptor.first_field_name,
                 descriptor.second_field_name,
             )
+        xml_identifier = (
+            parse_word_field_identifier(xml_field_id)
+            if xml_field_id is not None
+            else None
+        )
+        xml_twin_members = (
+            (xml_identifier.first, xml_identifier.second or "")
+            if xml_identifier is not None and xml_identifier.is_twin
+            else ()
+        )
         equal = (
             descriptor.property_name == xml_field_id
             if xml_field_id is not None
@@ -109,8 +120,12 @@ def audit_native_word_field_alignment(
         if xml_field_id is not None:
             identifier_sources.append(("xml_field_id", xml_field_id))
         identifier_sources.extend(
+            (f"word_twin_member_{position}", member)
+            for position, member in enumerate(word_twin_members, start=1)
+        )
+        identifier_sources.extend(
             (f"xml_twin_member_{position}", member)
-            for position, member in enumerate(twin_members, start=1)
+            for position, member in enumerate(xml_twin_members, start=1)
         )
         writer_candidates = tuple(
             NativeWordWriterTargetCandidate(
@@ -133,7 +148,8 @@ def audit_native_word_field_alignment(
             index=descriptor.index,
             word_property_name=descriptor.property_name,
             xml_field_id=xml_field_id,
-            xml_twin_members=twin_members,
+            word_twin_members=word_twin_members,
+            xml_twin_members=xml_twin_members,
             xml_encryption=xml_attributes.get("encryption"),
             xml_mimetype=xml_attributes.get("mimetype"),
             xml_external_parameter=xml_attributes.get("paramId"),
