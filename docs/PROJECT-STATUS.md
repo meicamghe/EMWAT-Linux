@@ -2696,3 +2696,10 @@ This narrows the critical unknown: capture and decode the POST body and response
 ### Clarification: native image MIME comparison — 2026-11-30
 - `AddImagesToDoc` compares the supplied MIME text to the exact UTF-16LE sentinel `image/*` via `System.SysUtils.CompareText`; the image helper branch requires case-insensitive equality. This is not a wildcard/prefix match for values such as `image/png`.
 - Linux image payload audit remains diagnostic-only and its MIME-family detection must not be mistaken for the native insertion gate. See [native call-path evidence](NATIVE-TEXT-IMAGE-FIELD-CALL-PATH-2026-11-30.md).
+
+
+### Caption alignment metadata traced — 2026-11-30
+- Native `StrToAlign` calls `GetImageResolution`, which maps six exact alignment words (`right`, `center`, `left`, `top`, `middle`, `bottom`) to values 1–6; unknown input maps to 0.
+- This is caption/image alignment metadata, not paragraph direction or Persian/Arabic RTL behavior.
+- Native caption handling iterates caption-item data and document fields, embeds text into image data, calls a further helper, and then `FillMSWFields`. Exact payload schema and final Word insertion object remain open.
+- No implementation or test claim follows from this static trace. See [the detailed native call-path note](NATIVE-TEXT-IMAGE-FIELD-CALL-PATH-2026-11-30.md).
