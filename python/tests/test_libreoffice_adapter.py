@@ -180,6 +180,7 @@ class LibreOfficeAdapterUnitTests(unittest.TestCase):
                 self.assertFalse(handle.recovery_stop.is_set())
                 self.assertFalse(process.terminated)
 
+                handle.document.closed = True
                 handle.close_listener.notifyClosed(None)
                 deadline = __import__("time").monotonic() + 2
                 while work_dir.exists() and __import__("time").monotonic() < deadline:
