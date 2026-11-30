@@ -14,6 +14,15 @@ from emwat_linux.writer_inspector import WriterDocumentCatalog
 
 
 @dataclass(frozen=True)
+class NativeWordWriterTargetCandidate:
+    """Exact-name Writer target candidate and the source identity that matched."""
+
+    identifier_source: str
+    target_kind: str
+    target_name: str
+
+
+@dataclass(frozen=True)
 class NativeWordFieldAlignmentRow:
     index: int
     word_property_name: str
@@ -26,6 +35,7 @@ class NativeWordFieldAlignmentRow:
     xml_concater: str | None
     xml_concator: str | None
     xml_text_present: bool | None
+    writer_target_candidates: tuple[NativeWordWriterTargetCandidate, ...]
     property_name_equals_xml_field_id: bool | None
     writer_custom_property_exists: bool
     writer_docinfo_custom_field_exists: bool
@@ -61,6 +71,17 @@ def audit_native_word_field_alignment(
         for field in writer_catalog.text_fields
         if field.custom_property_name is not None
     }
+    writer_target_groups = (
+        ("custom_document_property", writer_catalog.custom_document_properties_in_info_order),
+        ("docinfo_custom_text_field", tuple(writer_docinfo_fields)),
+        ("bookmark", writer_catalog.bookmarks),
+        ("named_range", writer_catalog.named_ranges),
+        ("text_section", writer_catalog.text_sections),
+        ("text_table", writer_catalog.text_tables),
+        ("text_frame", writer_catalog.text_frames),
+        ("graphic_object", writer_catalog.graphic_objects),
+        ("document_index", writer_catalog.document_indexes),
+    )
 
     rows: list[NativeWordFieldAlignmentRow] = []
     missing_properties: list[str] = []
@@ -84,6 +105,23 @@ def audit_native_word_field_alignment(
         )
         property_exists = descriptor.property_name in writer_properties
         docinfo_exists = descriptor.property_name in writer_docinfo_fields
+        identifier_sources = [("word_property_name", descriptor.property_name)]
+        if xml_field_id is not None:
+            identifier_sources.append(("xml_field_id", xml_field_id))
+        identifier_sources.extend(
+            (f"xml_twin_member_{position}", member)
+            for position, member in enumerate(twin_members, start=1)
+        )
+        writer_candidates = tuple(
+            NativeWordWriterTargetCandidate(
+                identifier_source=identifier_source,
+                target_kind=target_kind,
+                target_name=identifier,
+            )
+            for identifier_source, identifier in identifier_sources
+            for target_kind, target_names in writer_target_groups
+            if identifier in target_names
+        )
         if not property_exists:
             missing_properties.append(descriptor.property_name)
         if not docinfo_exists:
@@ -103,6 +141,7 @@ def audit_native_word_field_alignment(
             xml_concater=xml_attributes.get("concater"),
             xml_concator=xml_attributes.get("concator"),
             xml_text_present=bool(xml_field.text) if xml_field is not None else None,
+            writer_target_candidates=writer_candidates,
             property_name_equals_xml_field_id=equal,
             writer_custom_property_exists=property_exists,
             writer_docinfo_custom_field_exists=docinfo_exists,
@@ -119,5 +158,6 @@ def audit_native_word_field_alignment(
 __all__ = [
     "NativeWordFieldAlignmentRow",
     "NativeWordFieldAlignmentAudit",
+    "NativeWordWriterTargetCandidate",
     "audit_native_word_field_alignment",
 ]
