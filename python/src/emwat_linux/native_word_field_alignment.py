@@ -1,0 +1,108 @@
+"""Index-aware audit of native Word properties, XML fields and Writer candidates.
+
+Native analysis establishes that the Word custom-property enumeration index is
+paired with the wordConfig.fields index. The raw property name is a separate
+dictionary key and need not equal the XML field ID. This report preserves that
+distinction and only reports Writer name candidates; it never mutates a file.
+"""
+from __future__ import annotations
+
+from dataclasses import dataclass
+
+from emwat_linux.word_fields import WordCustomPropertyFieldMaps
+from emwat_linux.writer_inspector import WriterDocumentCatalog
+
+
+@dataclass(frozen=True)
+class NativeWordFieldAlignmentRow:
+    index: int
+    word_property_name: str
+    xml_field_id: str | None
+    xml_twin_members: tuple[str, ...]
+    property_name_equals_xml_field_id: bool | None
+    writer_custom_property_exists: bool
+    writer_docinfo_custom_field_exists: bool
+
+
+@dataclass(frozen=True)
+class NativeWordFieldAlignmentAudit:
+    rows: tuple[NativeWordFieldAlignmentRow, ...]
+    writer_properties_missing: tuple[str, ...]
+    writer_docinfo_fields_missing: tuple[str, ...]
+    property_xml_id_mismatches: tuple[tuple[str, str], ...]
+    mapping_policy: str = "native_index_pairing_writer_exact_name_candidates_only"
+
+
+def audit_native_word_field_alignment(
+    word_maps: WordCustomPropertyFieldMaps,
+    writer_catalog: WriterDocumentCatalog,
+) -> NativeWordFieldAlignmentAudit:
+    """Join Word property names to XML fields by native index, then audit Writer.
+
+    The index join is grounded in the recovered AddCustomDocPropertiesToDic
+    implementation. Writer custom properties and DocInfo.Custom fields are
+    checked by exact name independently. A match does not prove the field's
+    business meaning or display behavior.
+    """
+    descriptors = sorted(
+        (*word_maps.singles, *word_maps.twins),
+        key=lambda item: item.index,
+    )
+    writer_properties = set(writer_catalog.custom_document_properties_in_info_order)
+    writer_docinfo_fields = {
+        field.custom_property_name
+        for field in writer_catalog.text_fields
+        if field.custom_property_name is not None
+    }
+
+    rows: list[NativeWordFieldAlignmentRow] = []
+    missing_properties: list[str] = []
+    missing_docinfo: list[str] = []
+    mismatches: list[tuple[str, str]] = []
+
+    for descriptor in descriptors:
+        xml_field = descriptor.xml_field
+        xml_field_id = xml_field.field_id if xml_field is not None else None
+        twin_members: tuple[str, ...] = ()
+        if hasattr(descriptor, "first_field_name"):
+            twin_members = (
+                descriptor.first_field_name,
+                descriptor.second_field_name,
+            )
+        equal = (
+            descriptor.property_name == xml_field_id
+            if xml_field_id is not None
+            else None
+        )
+        property_exists = descriptor.property_name in writer_properties
+        docinfo_exists = descriptor.property_name in writer_docinfo_fields
+        if not property_exists:
+            missing_properties.append(descriptor.property_name)
+        if not docinfo_exists:
+            missing_docinfo.append(descriptor.property_name)
+        if equal is False:
+            mismatches.append((descriptor.property_name, xml_field_id or ""))
+
+        rows.append(NativeWordFieldAlignmentRow(
+            index=descriptor.index,
+            word_property_name=descriptor.property_name,
+            xml_field_id=xml_field_id,
+            xml_twin_members=twin_members,
+            property_name_equals_xml_field_id=equal,
+            writer_custom_property_exists=property_exists,
+            writer_docinfo_custom_field_exists=docinfo_exists,
+        ))
+
+    return NativeWordFieldAlignmentAudit(
+        rows=tuple(rows),
+        writer_properties_missing=tuple(missing_properties),
+        writer_docinfo_fields_missing=tuple(missing_docinfo),
+        property_xml_id_mismatches=tuple(mismatches),
+    )
+
+
+__all__ = [
+    "NativeWordFieldAlignmentRow",
+    "NativeWordFieldAlignmentAudit",
+    "audit_native_word_field_alignment",
+]
