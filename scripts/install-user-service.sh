@@ -8,6 +8,7 @@ UNIT_DIR="$HOME/.config/systemd/user"
 AUTOSTART_DIR="$HOME/.config/autostart"
 VENV="$DATA_DIR/venv"
 SESSION_START="$DATA_DIR/bin/emwat-linux-session-start"
+SERVICE="emwat-linux-bridge.service"
 
 if [[ "$(uname -s)" != "Linux" ]]; then
   echo "This installer supports Linux only." >&2
@@ -95,26 +96,31 @@ fi
 
 systemctl --user daemon-reload
 
+# This is intentionally a session-started service, not a default.target unit.
+# Remove any enablement left by older installers so systemd cannot launch it
+# before DISPLAY/Wayland exists at boot. XDG autostart starts it after login.
+systemctl --user disable "$SERVICE" >/dev/null 2>&1 || true
+
 # Never race the existing Windows/Wine Agent for the captured port.
 if command -v ss >/dev/null 2>&1 && ss -ltnH | awk '$4 ~ /:1984$/ { found=1 } END { exit !found }'; then
   echo "Port 1984 is already listening."
-  echo "The native package and user unit are installed, but the service was NOT started or enabled."
+  echo "The native package and user unit are installed, but the service was NOT started."
   echo "Stop the existing Wine Agent, then run:"
-  echo "  systemctl --user enable --now emwat-linux-bridge.service"
+  echo "  systemctl --user start $SERVICE"
   echo "The desktop-login autostart will try again at the next desktop login."
   exit 0
 fi
 
-systemctl --user enable emwat-linux-bridge.service
-systemctl --user reset-failed emwat-linux-bridge.service 2>/dev/null || true
-systemctl --user start emwat-linux-bridge.service
+systemctl --user reset-failed "$SERVICE" 2>/dev/null || true
+systemctl --user start "$SERVICE"
 
 echo
 echo "Native EMWAT bridge installation completed."
 echo "Desktop-login autostart: $AUTOSTART_DIR/emwat-linux-bridge.desktop"
-echo "Check: systemctl --user status emwat-linux-bridge.service"
-echo "Logs:  journalctl --user -u emwat-linux-bridge.service -f"
+echo "Check: systemctl --user status $SERVICE"
+echo "Logs:  journalctl --user -u $SERVICE -f"
 echo "Probe: $VENV/bin/emwat-linux-bridge-check"
 echo
+echo "The bridge starts after desktop login; it is not enabled at boot."
 echo "The installer does not stop or remove the Wine service."
 echo "Stop the old service yourself before starting this one if it owns port 1984."
