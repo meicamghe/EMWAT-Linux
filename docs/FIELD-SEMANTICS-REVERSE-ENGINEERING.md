@@ -187,8 +187,18 @@ A new pure helper, native_field_target_semantics.native_fill_image_field_destina
 ### Recipient workflow correction from artifact 14201844295
 
 - FillPrintOptionForm is 0x004D1808, not 0x004D1B30; it parses tokenizedReceivers using the dagger separator and prepares option-form data.
-- ShowRecAndCcOptionForm is 0x004D1B30. It uses the four configured field slots listed above and has four direct SetFieldValue call sites. The earlier note saying five direct calls is corrected.
+- ShowRecAndCcOptionForm is 0x004D1B30. It has five direct SetFieldValue call sites: four correspond to the configured fields Receivers, ReceiverDeps, ccReceivers, and ccReceiverDeps; the additional call handles the optional tokenizedReceivers attribute found while scanning the optional-attribute collection. The five collections at +0x8C through +0x9C are a separate set of runtime collections.
 - The five viewer collections at +0x8C through +0x9C are separate runtime collections used during receiver/CC filtering and selection. Their full business mapping to each visible list and each XML field remains unresolved.
 - This is not enough evidence to reconstruct a receiver string or decide Writer paragraph formatting. Keep receiver payload out of logs and compare decoded structure, selected values, and Writer RTL metadata independently.
 
 The classifier and its unit tests have been added on feat/writer-field-alignment-audit; tests and CI have not been run. No production Writer mutation is enabled.
+
+### Follow-up: ordering of receiver filtering and the +0xF0 gate
+
+The direct-call sites in artifact 14201844295 establish this order inside GetDocFieldName:
+
+1. FillPrintOptionForm (0x004D1808) runs first at call site 0x004BB897. Its tokenizedReceivers parser calls TDictionary.Remove (0x004D3B78) for parsed keys.
+2. GetDocFieldName then derives viewer +0xF0 by enumerating the current dictionary and comparing remaining keys with RtlDate.
+3. ShowRecAndCcOptionForm (0x004D1B30) runs afterward at call site 0x004BBA51. It contains five direct SetFieldValue calls: four configured recipient/CC field descriptors plus the tokenizedReceivers optional attribute.
+
+Therefore should_enable_native_special_field_transform() must be given the dictionary key set as it exists after FillPrintOptionForm has removed tokenized receiver keys. Passing the original pre-filter key set may produce a different +0xF0 result. This ordering is now part of the evidence boundary; the helper itself remains a pure function and does not perform receiver filtering.
