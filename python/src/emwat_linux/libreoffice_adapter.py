@@ -653,14 +653,37 @@ class LibreOfficeAdapter:
             return True
 
     def _cleanup(self, handle: _OfficeHandle) -> None:
-        """Release one document; never terminate the shared LibreOffice process."""
+        """Release one document only after its recovery worker has stopped."""
         with handle.cleanup_lock:
             if handle.cleanup_started:
                 return
             handle.cleanup_started = True
         handle.recovery_stop.set()
-        if handle.recovery_thread is not None:
-            handle.recovery_thread.join(timeout=2)
+        recovery_thread = handle.recovery_thread
+        if recovery_thread is not None and recovery_thread.is_alive():
+            # UNO snapshot calls can block. Do not hold up a close callback or
+            # delete its scratch directory while the worker may still read/write it.
+            recovery_thread.join(timeout=2)
+            if recovery_thread.is_alive():
+                Thread(
+                    target=self._finish_cleanup_after_recovery,
+                    args=(handle, recovery_thread),
+                    name=f"emwat-cleanup-wait-{handle.recovery_session_id[:8]}",
+                    daemon=True,
+                ).start()
+                return
+        self._finish_cleanup(handle)
+
+    def _finish_cleanup_after_recovery(
+        self,
+        handle: _OfficeHandle,
+        recovery_thread: Thread,
+    ) -> None:
+        """Wait without blocking UNO callbacks, then release document resources."""
+        recovery_thread.join()
+        self._finish_cleanup(handle)
+
+    def _finish_cleanup(self, handle: _OfficeHandle) -> None:
         runtime = handle.runtime
         process_to_stop = None
         if runtime is not None:
