@@ -1,9 +1,9 @@
 """Metadata-only audit of Writer paragraph and text-run direction formatting.
 
 This diagnostic never reads paragraph text, field presentation, or document values.
-It records only a small allowlist of paragraph/run formatting properties so RTL
-and mixed-script display issues can be compared against a known-good Writer
-document without leaking letter contents.
+It records a small allowlist of paragraph/run formatting properties in body,
+tables, text frames, and page-style headers/footers so RTL and mixed-script
+display issues can be compared without exposing letter contents.
 """
 from __future__ import annotations
 
@@ -15,6 +15,10 @@ _PARAGRAPH_PROPERTIES = (
     "ParaStyleName", "ParaAdjust", "WritingMode", "WritingMode2",
     "ParaLeftMargin", "ParaRightMargin", "ParaFirstLineIndent",
 )
+_PAGE_STYLE_PROPERTIES = (
+    "WritingMode", "WritingMode2", "HeaderIsOn", "FooterIsOn",
+    "HeaderIsShared", "FooterIsShared",
+)
 _KNOWN_EMWAT_FIELD_NAMES = frozenset({
     "Receivers", "ReceiverDeps", "ccReceivers", "ccReceiverDeps",
     "LetterRegistrationDate", "LetterRegistrationNo", "ProduceDate",
@@ -25,6 +29,14 @@ _RUN_PROPERTIES = (
     "CharWeight", "CharWeightComplex", "CharWeightAsian",
     "CharPosture", "CharPostureComplex", "CharPostureAsian",
     "CharWritingMode",
+)
+_HEADER_FOOTER_TEXT_PROPERTIES = (
+    ("HeaderText", "header"),
+    ("HeaderTextLeft", "header-left"),
+    ("HeaderTextRight", "header-right"),
+    ("FooterText", "footer"),
+    ("FooterTextLeft", "footer-left"),
+    ("FooterTextRight", "footer-right"),
 )
 
 
@@ -49,6 +61,8 @@ class WriterTextDirectionAudit:
     paragraphs: tuple[WriterParagraphDirection, ...]
     tables_inspected: int
     frames_inspected: int
+    page_styles_inspected: int = 0
+    header_footer_regions_inspected: int = 0
 
 
 def _safe_value(value: object) -> str:
@@ -170,27 +184,65 @@ def _walk_text(text: object, location: str, paragraphs: list, counters: dict, de
                 cell_names = tuple(str(name) for name in element.getCellNames())
             except Exception:
                 cell_names = ()
-            for cell_name in cell_names:
+            for cell_index, cell_name in enumerate(cell_names):
                 try:
                     cell_text = element.getCellByName(cell_name).getText()
                 except Exception:
                     continue
-                _walk_text(cell_text, f"{element_location}/cell[{cell_name}]",
+                # Use an ordinal, not the template's cell identifier, in reports.
+                _walk_text(cell_text, f"{element_location}/cell[{cell_index}]",
                            paragraphs, counters, depth + 1)
 
 
+def _page_style_texts(document: object):
+    """Yield anonymous page-style indexes and enabled header/footer text regions."""
+    try:
+        style_families = document.getStyleFamilies()
+        page_styles = style_families.getByName("PageStyles")
+        names = tuple(page_styles.getElementNames())
+    except Exception:
+        return (), 0
+
+    regions = []
+    for style_index, style_name in enumerate(names):
+        try:
+            style = page_styles.getByName(style_name)
+        except Exception:
+            continue
+        page_props = dict(_properties(style, _PAGE_STYLE_PROPERTIES))
+        for property_name, region_name in _HEADER_FOOTER_TEXT_PROPERTIES:
+            enabled_name = "HeaderIsOn" if region_name.startswith("header") else "FooterIsOn"
+            enabled = dict(page_props).get(enabled_name)
+            if enabled == "False":
+                continue
+            try:
+                available = {
+                    str(item.Name)
+                    for item in style.getPropertySetInfo().getProperties()
+                }
+                if property_name not in available:
+                    continue
+                text_container = style.getPropertyValue(property_name)
+            except Exception:
+                continue
+            if text_container is not None:
+                regions.append((style_index, region_name, text_container))
+    return tuple(regions), len(names)
+
+
 def inspect_writer_text_direction(document: object) -> WriterTextDirectionAudit:
-    """Inventory RTL-relevant formatting for body, table-cell, and frame paragraphs.
+    """Inventory RTL formatting in body, tables, frames and page headers/footers.
 
     The report contains no paragraph strings or field values and never mutates
-    the document. It is intended for side-by-side diagnosis only.
+    the document. Template names and table-cell identifiers are not emitted.
     """
     paragraphs = []
-    counters = {"tables": 0, "frames": 0}
+    counters = {"tables": 0, "frames": 0, "header_footer": 0}
     try:
         _walk_text(document.getText(), "body", paragraphs, counters)
     except Exception:
         pass
+
     try:
         frames = document.getTextFrames()
         frame_names = tuple(str(name) for name in frames.getElementNames())
@@ -203,7 +255,24 @@ def inspect_writer_text_direction(document: object) -> WriterTextDirectionAudit:
             continue
         counters["frames"] += 1
         _walk_text(frame_text, f"frame[{frame_index}]", paragraphs, counters)
-    return WriterTextDirectionAudit(tuple(paragraphs), counters["tables"], counters["frames"])
+
+    regions, page_style_count = _page_style_texts(document)
+    for style_index, region_name, region_text in regions:
+        counters["header_footer"] += 1
+        _walk_text(
+            region_text,
+            f"page-style[{style_index}]/{region_name}",
+            paragraphs,
+            counters,
+        )
+
+    return WriterTextDirectionAudit(
+        paragraphs=tuple(paragraphs),
+        tables_inspected=counters["tables"],
+        frames_inspected=counters["frames"],
+        page_styles_inspected=page_style_count,
+        header_footer_regions_inspected=counters["header_footer"],
+    )
 
 
 __all__ = [
