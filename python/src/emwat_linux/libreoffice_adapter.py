@@ -269,6 +269,9 @@ class _OfficeHandle:
         self.recovery_error: Exception | None = None
         self.snapshot_properties: tuple[object, ...] = ()
         self._closed_once = False
+        self.cleanup_requested = Event()
+        self.cleanup_started = False
+        self.cleanup_lock = Lock()
 
     def mark_closed(self) -> None:
         if not self._closed_once:
@@ -439,8 +442,20 @@ class LibreOfficeAdapter:
                 profile_lock_held=False, runtime=runtime,
             )
             handle.snapshot_properties = snapshot_properties
+            def on_document_closed() -> None:
+                handle.mark_closed()
+                if handle.cleanup_requested.is_set():
+                    # Do not perform filesystem cleanup or nested UNO calls from
+                    # inside a PyUNO close callback. Defer it to a worker thread.
+                    Thread(
+                        target=self._cleanup,
+                        args=(handle,),
+                        name=f"emwat-cleanup-{recovery_session_id[:8]}",
+                        daemon=True,
+                    ).start()
+
             close_listener = _DocumentCloseListener(
-                document, _file_url(output_path), handle.mark_closed,
+                document, _file_url(output_path), on_document_closed,
                 snapshot_properties, handle.snapshot_lock, handle.recovery_stop,
                 runtime.uno_lock,
             )
@@ -582,7 +597,12 @@ class LibreOfficeAdapter:
                 self._cleanup(handle)
                 raise RuntimeError("libreoffice_exited_without_document_close")
             if deadline is not None and time.monotonic() >= deadline:
-                self._cleanup(handle)
+                # Timeout means the caller stopped waiting, not that Writer
+                # closed. Keep the document, output path, recovery session and
+                # runtime ownership alive until notifyClosed/disposing arrives.
+                handle.cleanup_requested.set()
+                if handle.closed.is_set():
+                    self._cleanup(handle)
                 raise RuntimeError("libreoffice_close_timeout")
         handle.recovery_stop.set()
         if handle.recovery_thread is not None:
@@ -634,6 +654,10 @@ class LibreOfficeAdapter:
 
     def _cleanup(self, handle: _OfficeHandle) -> None:
         """Release one document; never terminate the shared LibreOffice process."""
+        with handle.cleanup_lock:
+            if handle.cleanup_started:
+                return
+            handle.cleanup_started = True
         handle.recovery_stop.set()
         if handle.recovery_thread is not None:
             handle.recovery_thread.join(timeout=2)
