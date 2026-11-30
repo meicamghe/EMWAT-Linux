@@ -1482,3 +1482,9 @@ The screenshots `when open.png` and `when close.png` committed on 2026-11-25 exp
 - `EmbedTextToImage` (0x004C436C) invokes the Base64 decoder and then image-oriented helpers, including dimension/scale processing. This confirms a distinct Base64-backed image/caption path, not a universal rule for all Base64 fields.
 - `letterImages` and `signData` remain opaque in the Linux request parser; the captured empty `signData` fixture cannot establish external signature assembly, image order, or Writer anchor behavior.
 - No production image insertion, request-path wiring, Writer mutation, service update, manual Almas test, or CI run was performed for this static-analysis note. Preserve the existing conservative behavior pending a synthetic paired fixture.
+
+
+### Native image MIME gate clarified — 2026-11-30
+- Further inspection of `AddImagesToDoc` at 0x004C0410 shows the value at 0x004C0510 is UTF-16LE `image/*`; the call at 0x004C0466 uses the previously identified `System.SysUtils.CompareText` helper and branches only on equality.
+- Therefore this is a case-insensitive exact sentinel comparison, not a wildcard/prefix matcher for arbitrary values such as `image/png`. Do not broaden the native branch in Linux based only on MIME family.
+- The detailed note was corrected accordingly. This remains static evidence; no code path was changed and no tests/CI were run.
