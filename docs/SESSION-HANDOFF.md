@@ -1297,3 +1297,9 @@ The screenshots `when open.png` and `when close.png` committed on 2026-11-25 exp
 - The document close/disposal callback now marks the handle closed and, only when timeout cleanup was requested, schedules document cleanup on a separate daemon thread rather than doing filesystem/UNO work inside the PyUNO callback.
 - `_cleanup()` is guarded against duplicate concurrent invocations. Added `test_close_timeout_preserves_document_resources_until_real_close` to cover retention before disposal and cleanup after `notifyClosed`.
 - Updated `docs/LIBREOFFICE-MULTI-DOCUMENT-ARCHITECTURE.md`. Changes are committed on `feat/writer-field-alignment-audit`; `main` is unchanged. Tests and CI remain unexecuted; do not treat this as runtime verification.
+
+
+### Recovery-worker cleanup race hardening — 2026-11-30
+- Cleanup no longer deletes a document work directory after a timed join if its periodic recovery worker is still alive. It schedules a daemon waiter to join the worker fully, then releases the runtime handle, scratch directory, and recovery session.
+- Added test_cleanup_retains_work_directory_until_recovery_worker_stops, using a controlled blocked-worker double to verify resources remain until worker completion.
+- This is code-reviewed only; tests and CI have not been executed. If a UNO recovery call never returns, cleanup intentionally retains resources rather than deleting files potentially in use.
