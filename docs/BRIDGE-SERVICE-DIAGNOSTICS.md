@@ -36,3 +36,17 @@ The command only permits loopback host names and makes GET requests. It does not
 ## Remaining service integration work
 
 A production launcher still needs a verified configuration source for the Almas origins and a verified `EditWordDocument` cancellation/error response policy. The application composition root intentionally requires these inputs; this diagnostic command does not invent them or fabricate success responses.
+
+## Desktop-session startup contract
+
+The bridge is intentionally started by the per-user XDG autostart entry after a graphical login. It must **not** be enabled under `default.target`: that target can start before DISPLAY/Wayland and the desktop DBus environment are imported, causing `ExecStartPre --check-runtime` to fail during boot. The installer removes stale systemd enablement from earlier package versions and starts the unit only after importing the active session environment.
+
+After login, verify the contract with:
+
+```sh
+systemctl --user is-enabled emwat-linux-bridge.service
+systemctl --user is-active emwat-linux-bridge.service
+systemctl --user show-environment | grep -E '^(DISPLAY|WAYLAND_DISPLAY|DBUS_SESSION_BUS_ADDRESS)='
+```
+
+The expected enablement state is `disabled` (XDG autostart owns session activation); the expected active state is `active` when the configured origins and LibreOffice runtime are valid. A manual `systemctl --user start` from a terminal inside the desktop session is a valid diagnostic. Do not enable the unit to fix a missed desktop autostart.
