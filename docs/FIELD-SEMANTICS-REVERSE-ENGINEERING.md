@@ -266,3 +266,19 @@ The audit is diagnostic-only and is not wired into the production request path. 
 - Python bridge run `46417146016` passed: 245 passed, 3 skipped, 77 subtests passed.
 - LibreOffice UNO integration run `46417146036` passed, including adapter unit and real UNO roundtrip.
 - CI success does not replace testing against the user's actual Almas template and Linux desktop. The new payload audit remains diagnostic-only and is not connected to production field writes.
+
+
+## 2026-11-30 — Native SetFieldValue encoding branches re-traced
+
+The archived native-analysis artifact `14201844295` was downloaded and the complete TD32 procedure for `SetFieldValue` at `0x004BFDB0` was inspected directly.
+
+- The procedure compares the field's `encryption` attribute against two distinct constants and has three separate paths: URL-decoded input, Base64-specific conversion, and direct text assignment.
+- The URL-decoding branch begins at `0x004BFDEB` and uses the native URL/string helper sequence (`0x00455314`, `0x00401348`, `0x00403268`, `0x004012F8`, `0x00401488`, `0x00401350`). This is consistent with the previously recovered `+` → space and percent-decoding behavior.
+- The Base64 branch begins at `0x004BFE52`: it calls `0x00455108`, then `0x004735D0`, then assigns the returned value through the field interface. `0x004735D0` is a wrapper around `0x004738CC`. This is a separate native conversion pipeline, not the direct equivalent of treating the result of Python `base64.b64decode()` as opaque bytes.
+- The fallback branch passes the original field value to the native setter without either conversion.
+- The current artifact does **not** by itself prove the semantic type/character encoding of the Base64 result for every field family, nor whether image callers later reinterpret that result as binary/container data. The helper's internal stream/string operations need more caller-context and fixture evidence before changing Linux decoding.
+- Therefore the current Linux behavior (Base64 → bytes) remains intentionally unchanged for now. Do not convert Base64 values globally to UTF-8 strings, and do not infer image payload handling from this generic setter alone.
+
+### Consequence for next implementation
+
+The next native trace should follow the Base64 branch's callers into `FillTextField`, `FillImageField`, `FillMSWFields`, and `AddImagesToDoc`, separating ordinary text fields from image/external-parameter fields. A synthetic fixture pair containing Base64 non-ASCII text and image bytes is still required. This is a newly verified native control-flow observation, not a confirmed runtime fix.
