@@ -161,6 +161,7 @@ def build_server(config: BridgeServiceConfig):
 
 def serve(config: BridgeServiceConfig) -> None:
     server = build_server(config)
+    office_adapter = getattr(server, "office_adapter", None)
     stop_requested = Event()
     worker = Thread(
         target=server.serve_forever,
@@ -176,6 +177,9 @@ def serve(config: BridgeServiceConfig) -> None:
         previous_handlers[signum] = signal.signal(signum, request_stop)
 
     try:
+        if office_adapter is not None:
+            office_adapter.start_supervisor()
+            print("LibreOffice shared supervisor ready", flush=True)
         worker.start()
         print(
             f"EMWAT native bridge listening on http://127.0.0.1:{server.address[1]}",
@@ -190,7 +194,6 @@ def serve(config: BridgeServiceConfig) -> None:
         server.shutdown()
         worker.join(timeout=5)
         server.server_close()
-        office_adapter = getattr(server, "office_adapter", None)
         if office_adapter is not None:
             stopped = office_adapter.shutdown()
             if not stopped:
