@@ -2473,3 +2473,12 @@ This narrows the critical unknown: capture and decode the POST body and response
 - برای حالت payload بازنگشته، پاسخ HTTP 500 غیرموفق برگردانده می‌شود؛ success جعلی ساخته نمی‌شود. Cancel/Discard wire semantics هنوز از اجرای واقعی Windows به‌طور کامل استخراج نشده‌اند.
 - تست‌های launcher اضافه شده‌اند اما در این مرحله اجرا نشده‌اند. نصب واقعی، نمایش Writer در نشست گرافیکی و ثبت نهایی در Almas هنوز نیازمند آزمایش روی سیستم هدف هستند.
 - راهنمای نصب و تست: docs/NATIVE-BRIDGE-INSTALL-TEST.md.
+
+
+## 2026-11-30 — LibreOffice first-run dialog on Almas launch
+
+- Root cause confirmed from the user's live process arguments: the adapter passed a new `-env:UserInstallation=file:///tmp/emwat-lo-*/profile` for every document, so LibreOffice treated every Almas launch as a fresh profile.
+- The adapter now uses the normal desktop profile root (`$XDG_CONFIG_HOME/libreoffice/4`, falling back to `~/.config/libreoffice/4`) rather than a temporary profile. Document/recovery scratch files remain under the private `emwat-lo-*` directory.
+- Shared-profile safety: EMWAT sessions are serialized; a currently running LibreOffice process for the same OS user causes a fail-closed error rather than a competing process. No profile lock bypass is used.
+- Focused tests were added for XDG path selection and current-user LibreOffice process detection. They have not been run yet. The change is committed on `feat/writer-field-alignment-audit`; desktop/Almas runtime verification is pending.
+- Known limitation: when standalone LibreOffice is already open, close it before opening a letter through Almas. Reusing an already-running desktop UNO instance is not implemented.
