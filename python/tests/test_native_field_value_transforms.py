@@ -3,6 +3,7 @@ import unittest
 from emwat_linux.native_field_value_transforms import (
     apply_native_special_field_transform,
     reverse_slash_hyphen_components,
+    should_enable_native_special_field_transform,
 )
 
 
@@ -49,6 +50,18 @@ class NativeFieldValueTransformTests(unittest.TestCase):
             ),
             "A/B/C",
         )
+
+
+    def test_native_special_field_gate_is_derived_from_property_keys(self):
+        self.assertFalse(should_enable_native_special_field_transform(()))
+        self.assertFalse(should_enable_native_special_field_transform(("RtlDate",)))
+        self.assertFalse(should_enable_native_special_field_transform(("rtldate",)))
+        self.assertTrue(should_enable_native_special_field_transform(("LetterRegistrationNo",)))
+        self.assertTrue(should_enable_native_special_field_transform(("RtlDate", "OtherField")))
+
+    def test_native_special_field_gate_rejects_non_text_keys(self):
+        with self.assertRaisesRegex(TypeError, "property_key_must_be_text"):
+            should_enable_native_special_field_transform(("RtlDate", 7))
 
 
 if __name__ == "__main__":
