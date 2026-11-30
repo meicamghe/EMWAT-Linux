@@ -2538,3 +2538,11 @@ This narrows the critical unknown: capture and decode the POST body and response
 - A mismatch between a Word property name and XML field ID is reported, not treated as a failure: the native implementation uses the original property name as a dictionary key while pairing the XML node by index.
 - This helps isolate whether an incorrectly populated Writer field is caused by missing Writer property/field candidates versus an incorrect assumption that XML IDs are Word property names. It does not choose mappings or alter Writer.
 - Focused tests added; not executed. No CI triggered.
+
+
+## 2026-11-30 — Native special-field transform isolated
+
+- Added a narrowly scoped, opt-in implementation of the recovered FindWindowExtd behavior for LetterRegistrationDate, LetterRegistrationNo, and ProduceDate.
+- The helper reverses slash/hyphen-delimited components, matching the documented native examples; unrelated fields and disabled mode remain unchanged.
+- The native gate is viewer offset +0xF0, but its source/configuration mapping is not yet established. Therefore this helper is intentionally not connected to automatic document mutation and is not enabled by default.
+- Focused tests added but not run. No CI triggered.
