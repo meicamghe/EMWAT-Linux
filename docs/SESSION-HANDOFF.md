@@ -1303,3 +1303,9 @@ The screenshots `when open.png` and `when close.png` committed on 2026-11-25 exp
 - Cleanup no longer deletes a document work directory after a timed join if its periodic recovery worker is still alive. It schedules a daemon waiter to join the worker fully, then releases the runtime handle, scratch directory, and recovery session.
 - Added test_cleanup_retains_work_directory_until_recovery_worker_stops, using a controlled blocked-worker double to verify resources remain until worker completion.
 - This is code-reviewed only; tests and CI have not been executed. If a UNO recovery call never returns, cleanup intentionally retains resources rather than deleting files potentially in use.
+
+
+### Multi-document target-desktop test handoff — 2026-11-30
+- Added `docs/ALMAS-MULTI-DOCUMENT-ACCEPTANCE-TEST.md` with a safe A/B test sequence, service/port preflight checks, independent close/reopen checks, failure evidence collection, and explicit Pass/Partial/Fail criteria.
+- The shared LibreOffice supervisor and per-document lifecycle are implemented on `feat/writer-field-alignment-audit`, but no target-desktop test has been run. Do not report multi-document behavior as runtime-verified until the user completes the A/B sequence.
+- Important: this documentation commit does not install or update code on the user's Linux machine. The test must be run against a build containing the current branch changes. Keep the existing working service and Wine rollback path intact until the test build is installed and verified.
