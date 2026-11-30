@@ -390,6 +390,9 @@ class LibreOfficeIntegrationTests(unittest.TestCase):
                     if field.custom_property_name is not None
                 ),
             )
+            direction_audit = adapter.inspect_text_direction(handle)
+            self.assertTrue(direction_audit.paragraphs)
+            self.assertNotIn("EMWAT integration fixture", repr(direction_audit))
             with handle.snapshot_lock:
                 text = handle.document.getText()
                 text.insertString(text.getEnd(), " periodic recovery dirty-state marker", False)
