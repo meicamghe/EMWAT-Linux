@@ -2683,3 +2683,11 @@ This narrows the critical unknown: capture and decode the POST body and response
 - Base64 conversion follows `0x00455108 → 0x004735D0 → 0x004738CC` before assigning the converted value through the field interface.
 - The result's exact character encoding and its behavior across text/image callers remain unproven. Linux Base64 decoding was not changed; global UTF-8 conversion would be unsafe without those proofs.
 - This is static reverse-engineering evidence only. No Writer mutation, production request-path wiring, service change, manual Almas test, or merge to `main` was performed.
+
+
+## Native image/caption call-path investigation — 2026-11-30
+
+- Static TD32 analysis now confirms a distinct image/caption path: `AddImagesToDoc` checks the `image/*` sentinel, calls the helper symbolized as `GetCaptionItemFont`, and that routine invokes `SetFieldValue` twice, `EmbedTextToImage`, and `FillMSWFields`.
+- `EmbedTextToImage` Base64-decodes data and passes it through image-oriented helpers that process dimensions/scales. This does not establish that all Base64 fields are images or that external `signData` follows the same schema.
+- Detailed offsets, evidence boundaries, Linux audit limitations, and next fixture requirements: [NATIVE-TEXT-IMAGE-FIELD-CALL-PATH-2026-11-30.md](NATIVE-TEXT-IMAGE-FIELD-CALL-PATH-2026-11-30.md).
+- No production image insertion or field mutation, service update, manual Almas test, or CI execution is claimed. Existing Python/UNO CI results remain the previously recorded runs, not validation of this static-analysis addition.
