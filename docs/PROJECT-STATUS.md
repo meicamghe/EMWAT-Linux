@@ -2675,3 +2675,11 @@ This narrows the critical unknown: capture and decode the POST body and response
 - Python bridge CI: run `46417146016` موفق؛ **245 passed, 3 skipped, 77 subtests passed**.
 - LibreOffice UNO integration CI: run `46417146036` موفق؛ مرحله adapter unit و real UNO roundtrip با موفقیت تمام شد.
 - این نتایج CI هستند، نه تست روی سیستم الماس/Ubuntu یا قالب واقعی کاربر. هیچ تغییر runtime/سرویس نصب‌شده و هیچ merge به main انجام نشده است.
+
+
+## 2026-11-30 — Native Base64 setter control flow
+
+- Re-inspected native artifact `14201844295` and confirmed three separate `SetFieldValue` encoding paths: URL decoding, Base64-specific conversion, and direct text assignment.
+- Base64 conversion follows `0x00455108 → 0x004735D0 → 0x004738CC` before assigning the converted value through the field interface.
+- The result's exact character encoding and its behavior across text/image callers remain unproven. Linux Base64 decoding was not changed; global UTF-8 conversion would be unsafe without those proofs.
+- This is static reverse-engineering evidence only. No Writer mutation, production request-path wiring, service change, manual Almas test, or merge to `main` was performed.
