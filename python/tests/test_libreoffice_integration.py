@@ -118,6 +118,89 @@ class RecoveryWorkerTests(unittest.TestCase):
     "LibreOffice integration dependencies are not installed",
 )
 class LibreOfficeIntegrationTests(unittest.TestCase):
+    def test_shared_runtime_keeps_other_almas_and_desktop_documents_open(self):
+        archive = io.BytesIO()
+        with zipfile.ZipFile(archive, "w", zipfile.ZIP_DEFLATED) as docx:
+            docx.writestr(
+                "[Content_Types].xml",
+                '<?xml version="1.0" encoding="UTF-8"?>'
+                '<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">'
+                '<Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>'
+                '<Default Extension="xml" ContentType="application/xml"/>'
+                '<Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/>'
+                '</Types>',
+            )
+            docx.writestr(
+                "_rels/.rels",
+                '<?xml version="1.0" encoding="UTF-8"?>'
+                '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">'
+                '<Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/>'
+                '</Relationships>',
+            )
+            docx.writestr(
+                "word/document.xml",
+                '<?xml version="1.0" encoding="UTF-8"?>'
+                '<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main">'
+                '<w:body><w:p><w:r><w:t>Shared runtime fixture</w:t></w:r></w:p>'
+                '<w:sectPr/></w:body></w:document>',
+            )
+
+        request = EditWordDocumentRequest(
+            config=WordDocumentConfig(
+                root_attributes={}, permissions={}, settings=(), fields=(),
+                optional_attributes=(), requested_types=(),
+            ),
+            document_bytes=archive.getvalue(),
+            sign_data_text="",
+            extra_parameters={},
+        )
+        recovery_temp = tempfile.TemporaryDirectory()
+        self.addCleanup(recovery_temp.cleanup)
+        recovery_store = RecoverySnapshotStore(Path(recovery_temp.name) / "recovery")
+        adapter = LibreOfficeAdapter(
+            headless=True,
+            connect_timeout_seconds=30,
+            close_timeout_seconds=10,
+            recovery_store=recovery_store,
+            recovery_interval_seconds=0.2,
+        )
+        self.addCleanup(adapter.shutdown)
+
+        first = adapter.open_document(
+            request, on_modified=lambda: 1, on_saved=lambda: None
+        )
+        second = adapter.open_document(
+            request, on_modified=lambda: 1, on_saved=lambda: None
+        )
+        self.assertIs(first.runtime, second.runtime)
+        self.assertIs(first.process, second.process)
+
+        uno = adapter._uno_runtime()
+        unrelated = first.runtime.desktop.loadComponentFromURL(
+            first.source_path.as_uri(),
+            "_blank",
+            0,
+            (adapter._property(uno, "Hidden", True),),
+        )
+        self.assertTrue(first.runtime.desktop.getComponents().hasElements())
+
+        first.document.close(True)
+        self.assertEqual(adapter.wait_for_close(first).disposition, CloseDisposition.CLOSED)
+        self.assertTrue(adapter.export_final_document(first).startswith(_CFB_SIGNATURE))
+        self.assertIn("Shared runtime fixture", second.document.getText().getString())
+        self.assertIn("Shared runtime fixture", unrelated.getText().getString())
+        self.assertIsNone(second.process.poll())
+
+        second.document.close(True)
+        self.assertEqual(adapter.wait_for_close(second).disposition, CloseDisposition.CLOSED)
+        self.assertTrue(adapter.export_final_document(second).startswith(_CFB_SIGNATURE))
+        self.assertIn("Shared runtime fixture", unrelated.getText().getString())
+        self.assertIsNone(first.process.poll())
+
+        unrelated.close(True)
+        self.assertFalse(first.runtime.desktop.getComponents().hasElements())
+        self.assertTrue(adapter.shutdown())
+
     def test_real_uno_document_flows_through_editword_response_handler(self):
         class AutoClosingAdapter(LibreOfficeAdapter):
             def wait_for_close(self, handle):
