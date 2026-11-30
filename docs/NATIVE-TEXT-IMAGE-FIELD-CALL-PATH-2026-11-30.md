@@ -118,3 +118,14 @@ Within `GetCaptionItemFont` (TD32 symbol; routine body at `0x004C19C0`), the rec
 5. Calls `FillMSWFields` at `0x004C2294`, then calls `GetXmlFieldInfo` to continue field processing.
 
 The precise schema of the caption-item properties, the semantics of `0x004C4DBC`, and the final Word object insertion mechanism are not fully decoded in these artifacts. Treat this as a field-aware caption workflow, not proof of the equivalent LibreOffice insertion operation.
+
+
+## 9. Executable caption-alignment mapping audit
+
+The pure helper `emwat_linux.native_caption_alignment` now records the recovered
+`StrToAlign` mapping as an `IntEnum`: right=1, center=2, left=3, top=4,
+middle=5, bottom=6, unknown=0. Matching is intentionally exact because the
+available evidence does not establish trimming or case normalization. This
+helper is diagnostic only and is not connected to Writer paragraph formatting
+or document mutation. Its unit tests cover every recovered token and the
+unknown fallback.
