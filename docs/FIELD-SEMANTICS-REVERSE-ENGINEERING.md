@@ -1,0 +1,86 @@
+# Field semantics reverse-engineering worklist — 2026-11-30
+
+## Goal
+
+Resolve remaining Almas/EMWAT field mismatches by reconstructing the native Windows decision tree, not by applying broad name-based substitutions. Keep the Linux runtime conservative until each field family has a proven source, transformation, destination, and round-trip behavior.
+
+## Evidence already established
+
+1. `TWordViwer.LoadDocument` calls `AddCustomDocPropertiesToDic` at `0x004D1454`.
+2. `AddCustomDocPropertiesToDic` enumerates Word `CustomDocumentProperties` in order. Entry index *i* is paired with `wordConfig.fields[i]`; the original unsplit Word property name remains the dictionary key. The XML `id` is a separate identity.
+3. A first U+2020 DAGGER in a property name creates a twin descriptor. The descriptor retains the XML field interface at the same index. The two twin members are not two separate XML field rows.
+4. `GetDocFieldName` is not a generic property lookup only: it calls `ShowRecAndCcOptionForm`, and the latter accesses several viewer collections. Recipient/CC processing therefore needs its own semantic adapter.
+5. `FindFieldInActivefields` recognizes Word `DOCPROPERTY` field codes with native token extraction rules. It is not equivalent to matching every visible Writer text field by name.
+6. Native `SetFieldValue` dispatches on each field's `encryption`: `urlencoded`, `base64`, or unchanged text. Native URL decoding maps literal `+` to space and `%2B` to plus.
+7. `FillField`, `FillImageField`, `FillMSWFields`, `AddImagesToDoc`, and `FillPrintDocFields` are distinct paths. The symbol names alone do not prove which destination or transformation a given field uses.
+8. Native `Set_Concator` reads the exact XML attribute `concator`; `concater` is not proven to be an alias.
+9. A gated component-reversal transform is observed for `LetterRegistrationDate`, `LetterRegistrationNo`, and `ProduceDate` in one special `FillImageField` branch. The +0xF0 gate source is still unknown; do not enable this transform globally.
+
+## High-priority unresolved behavior
+
+### A. Base64 text versus binary image values
+
+The Linux decoder currently returns `bytes` for every `base64` field. The native helper chain used by `SetFieldValue` includes a separate byte/string conversion path (the helper at `0x004738CC` was identified as requiring further tracing). The image path must retain raw bytes, while a base64-encoded textual field may require a native-compatible Unicode conversion.
+
+**Next proof required:** trace the complete `0x00455108 → 0x004735D0 → 0x004738CC` call/data path and its callers; identify whether the conversion is conditional on `mimetype`, caller, or a separate field class. Compare non-ASCII text and binary image fixtures. Do not convert all Base64 values to UTF-8 until this is proven.
+
+### B. Actual destination selection
+
+The current Writer audit reports exact-name candidates across custom properties, DocInfo.Custom fields, bookmarks, ranges, sections, tables, frames, graphics and indexes. This is intentionally not a mapping.
+
+**Next proof required:** trace `GetXmlFieldInfo` (`0x004BCA88` and overload `0x004BFC18`), `GetDocFieldName` (`0x004BB81C`), `FillField` (`0x004BC2C4`), `FillImageField` (`0x004BC30C`), and `FillMSWFields` (`0x004C009C`) together. For each branch record: lookup key, active-field match, descriptor type, XML metadata consumed, destination Word interface/member, and failure behavior.
+
+### C. Twin fields
+
+A twin descriptor is indexed by its original Word custom-property key and carries two member names. Native lookup can resolve the opposite member with case-insensitive comparison, while field-code discovery has its own scan and first-match behavior.
+
+**Next proof required:** reconstruct the full `GetXmlFieldInfo` twin branch and `FillTwinFields` callers. Determine whether both Word fields must exist, which one is searched first, how missing partners raise `Err_20006`, and whether the two sides receive the same or different transformations. Never write one twin member to both Writer targets by assumption.
+
+### D. Recipient / CC fields
+
+`ShowRecAndCcOptionForm` is called from `GetDocFieldName` and reads several viewer collections. This is a dedicated workflow, not ordinary text replacement.
+
+**Next proof required:** identify the collection construction/population sites and the mapping of receiver, department, ceremonial-unit and CC identifiers. Trace how the user's selection affects Word fields and returned document content. Keep `tokenizedReceivers` content private in all diagnostics.
+
+### E. Image/signature fields
+
+The captured request includes inline image fields and a `paramId="signData"` external reference, but the capture's `signData` is empty. The native handler also receives `letterImages`. Therefore the existing capture cannot prove external image assembly, payload order, or anchor placement.
+
+**Next proof required:** trace `FillImageField`, `GetImagesFromXML`, `AddImagesToDoc`, and `AddImageToDoc` with non-empty, anonymized `letterImages`/ `signData`; establish exact Base64 handling, separator grammar, `concator` behavior, field association, image dimensions, anchor type and insertion order.
+
+### F. Special registration/date transforms
+
+The component-reversal transform is gated by an internal viewer flag at +0xF0. Its source is not mapped to request metadata.
+
+**Next proof required:** trace every writer/read access to +0xF0 and its initialization path. Only then can the behavior be connected to a request setting or specific document mode.
+
+## Required fixture set
+
+The repository currently has parser/unit tests and a captured schema report, but no checked-in anonymized matching pair of a real Almas DOC/CFB template and its exact `wordConfig` containing representative values. The existing documented capture has empty `signData`, so it is insufficient for image/signature validation.
+
+For conclusive per-field mapping, use a privacy-reviewed fixture pair with:
+- one plain text field;
+- one Base64 text field if present;
+- one twin pair;
+- one registration/date field;
+- one recipient and one CC selection;
+- one inline image;
+- one external `signData` image;
+- matching original DOC/CFB and exact `wordConfig`.
+
+Remove names, letter contents, tokens, receiver identities and signature data before sharing. A metadata-only fixture can validate structure, but value/encoding semantics require synthetic non-sensitive values.
+
+## Implementation guardrails
+
+- Do not infer semantics from exact-name intersections alone.
+- Do not use Word custom-property enumeration order as Writer enumeration order.
+- Do not globally reverse date components or normalize `concater` to `concator`.
+- Do not decode Base64 images as text or coerce binary payloads to Unicode.
+- Do not invent `signData` splitting or concatenate fields until the native byte-level behavior is proven.
+- Preserve unknown XML attributes and original identifiers.
+- Keep diagnostic reports free of document text, field values, receiver data, tokens and image bytes.
+- Tests/CI are not run as part of this checkpoint.
+
+## Current conclusion
+
+The next implementation risk with the strongest concrete code indicator is Base64 text/binary differentiation, followed by the native destination-selection tree and twin-field error behavior. These are investigation priorities, not yet confirmed causes of the user's remaining visible field errors.
