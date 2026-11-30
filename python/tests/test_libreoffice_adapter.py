@@ -469,7 +469,7 @@ class LibreOfficeAdapterUnitTests(unittest.TestCase):
         calls = []
         layout = SimpleNamespace(
             setVisible=lambda value: calls.append(("layout_visible", value)),
-            showElement=lambda value: calls.append(("show_element", value)),
+            showElement=lambda value: calls.append(("show_element", value)) or True,
             doLayout=lambda: calls.append(("layout",)),
         )
         container = SimpleNamespace(
