@@ -2546,3 +2546,10 @@ This narrows the critical unknown: capture and decode the POST body and response
 - The helper reverses slash/hyphen-delimited components, matching the documented native examples; unrelated fields and disabled mode remain unchanged.
 - The native gate is viewer offset +0xF0, but its source/configuration mapping is not yet established. Therefore this helper is intentionally not connected to automatic document mutation and is not enabled by default.
 - Focused tests added but not run. No CI triggered.
+
+
+## 2026-11-30 — XML concator spelling compatibility check
+
+- Expanded the metadata-only wordConfig audit to flag fields containing `concater`; the recovered native parser setter explicitly looks up `concator`.
+- Both spellings remain preserved exactly. No normalization or automatic repair is performed.
+- This is a potential source of incorrect formatting/assembly only for affected fields; confirm with a real sanitized request before changing behavior. Tests updated but not run.
