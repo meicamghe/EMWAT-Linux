@@ -13,6 +13,9 @@ ExecStart=%h/.local/share/emwat-linux/venv/bin/emwat-linux-bridge-serve
 Restart=on-failure
 RestartSec=15
 TimeoutStopSec=10
+# LibreOffice may outlive the bridge when user documents are still open.
+# The adapter shuts it down gracefully when idle; never let systemd kill open work.
+KillMode=process
 KillSignal=SIGTERM
 NoNewPrivileges=true
 PrivateTmp=true
