@@ -179,6 +179,8 @@ class LibreOfficeAdapterUnitTests(unittest.TestCase):
                 self.assertIs(first.runtime, second.runtime)
                 self.assertIsNot(first.document, second.document)
                 self.assertEqual(len(first.runtime.handles), 2)
+                unrelated = FakeSharedDocument()
+                desktop.documents.append(unrelated)
 
                 self.assertFalse(adapter.shutdown())
                 self.assertFalse(process.terminated)
@@ -190,9 +192,13 @@ class LibreOfficeAdapterUnitTests(unittest.TestCase):
 
                 second.document.closed = True
                 adapter._cleanup(second)
-                self.assertTrue(process.terminated)
+                self.assertFalse(process.terminated)
                 self.assertEqual(second.runtime.handles, set())
+                self.assertFalse(adapter.shutdown())
+
+                unrelated.closed = True
                 self.assertTrue(adapter.shutdown())
+                self.assertTrue(process.terminated)
 
     def test_shutdown_preserves_unrelated_open_desktop_document(self):
         with tempfile.TemporaryDirectory() as directory:
