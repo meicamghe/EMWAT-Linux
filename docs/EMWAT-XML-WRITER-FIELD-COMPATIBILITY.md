@@ -98,3 +98,10 @@ implied by this change.
 The recovered FillImageField path applies FindWindowExtd to exactly LetterRegistrationDate, LetterRegistrationNo, and ProduceDate when the internal viewer flag at offset +0xF0 is enabled. The helper reverses slash/hyphen-delimited components; e.g. 1405/09/30 becomes 30/09/1405. This is a field-specific compatibility behavior, not a general date formatter.
 
 Added native_field_value_transforms.py with an explicit opt-in gate and tests for slash, hyphen, mixed separators, and untouched fields. The source of the native +0xF0 flag has not yet been mapped to a verified request setting, so the transform is deliberately not wired into the document path or enabled by default. Tests have not been run.
+
+
+## Native XML attribute spelling check — 2026-11-30
+
+The parser-side native XML property setter explicitly looks up the attribute name `concator`. The sample-schema audit had retained both `concater` and `concator` without distinguishing their native status. The audit now flags `concater` as a spelling present in XML but not recognized by the recovered native setter, while retaining `concator` as the observed native spelling. It does not alias, rewrite, or discard either attribute. This may explain a subset of fields whose formatting/assembly depends on that attribute, but requires confirmation against the affected field and raw request fixture.
+
+Focused tests were updated but not executed.
