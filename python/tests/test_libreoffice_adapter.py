@@ -236,6 +236,25 @@ class LibreOfficeAdapterUnitTests(unittest.TestCase):
                 self.assertTrue(adapter.shutdown())
                 self.assertTrue(process.terminated)
 
+    def test_supervisor_refuses_preexisting_unmanaged_libreoffice(self):
+        with tempfile.TemporaryDirectory() as directory:
+            process_factory_calls = []
+            adapter = LibreOfficeAdapter(
+                process_factory=lambda *_a, **_k: process_factory_calls.append(True),
+                uno_module=FakeUno(),
+                user_profile_path=Path(directory) / "profile",
+            )
+            with patch(
+                "emwat_linux.libreoffice_adapter._running_libreoffice_pids",
+                return_value=(12345,),
+            ):
+                with self.assertRaisesRegex(
+                    RuntimeError, "libreoffice_user_profile_in_use_close_existing_instance"
+                ):
+                    adapter.start_supervisor()
+            self.assertEqual(process_factory_calls, [])
+            self.assertTrue(adapter.shutdown())
+
     def test_default_profile_matches_desktop_xdg_profile(self):
         with tempfile.TemporaryDirectory() as directory:
             with patch.dict(os.environ, {"XDG_CONFIG_HOME": directory}):
