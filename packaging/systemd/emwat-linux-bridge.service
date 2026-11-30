@@ -23,6 +23,3 @@ ProtectSystem=full
 ProtectKernelTunables=true
 ProtectControlGroups=true
 RestrictAddressFamilies=AF_UNIX AF_INET
-
-[Install]
-WantedBy=default.target
