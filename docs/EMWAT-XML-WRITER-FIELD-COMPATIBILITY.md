@@ -1,0 +1,74 @@
+# EMWAT XML field-to-Writer alignment workstream
+
+Status: diagnostic implementation added on `feat/writer-field-alignment-audit`.
+No automatic field writes are enabled by this audit.
+
+## Confirmed input contract
+
+- The outer `EditWordDocument` method carries `wordConfig`, `wordBody`,
+  `letterImages`, and `signData`.
+- `wordConfig` is Base64 text containing a separate UTF-8
+  `<word-document>` XML document.
+- A captured request contains 180 ordered `field` nodes: 40 base fields and
+  seven repeated signer families across 20 indices.
+- Each field may carry its own `encryption`, `mimetype`, `paramId`,
+  `separator`, `concater`, and/or `concator` metadata. These attributes
+  must not be treated as global settings.
+- The U+2020 dagger is the observed twin-field identifier delimiter. It is
+  distinct from the external `signData` transformation attributes.
+- Native traces confirm that Word CustomDocumentProperties are enumerated in
+  order and associated with the corresponding `wordConfig.fields` entry by
+  index. The original unsplit property name is the descriptor dictionary key.
+
+## Parallel workstream: Writer target inventory
+
+`writer_field_target_audit.py` compares each raw EMWAT field ID (and both
+members of a twin ID) against Writer custom properties, DocInfo.Custom fields,
+bookmarks, named ranges, sections, tables, frames, graphic objects, and
+indexes. It preserves source order and duplicates, reports unmatched IDs,
+and uses exact case-sensitive matching only.
+
+Every match is explicitly a candidate. This is not a mapping or a mutation
+engine: it does not decide which target type is correct, does not compare
+enumeration positions, and never reads document text or property values.
+
+## Parallel workstream: XML and value transformation
+
+The existing parser preserves field order, raw field text, and raw XML
+attributes. The separate decoder dispatches on each field's own
+`encryption`: `urlencoded` uses plus-aware UTF-8 URL decoding, `base64`
+returns bytes, and absent encoding preserves text. Optional-attribute content
+uses its nested `content encryption` metadata.
+
+The decoder must remain separate from the Writer adapter. In particular,
+binary image bytes must not be coerced to text, and `paramId` fields must
+not be mistaken for empty inline payloads.
+
+## Parallel workstream: external assets
+
+The external-parameter audit resolves exact `paramId` names against the
+outer method parameter dictionary without exposing values. Inline image
+signature/MIME validation is separate from external image references.
+The exact `signData` splitting, separator/concater/concator grammar, image
+ordering, and Writer anchor insertion remain unverified and are not guessed.
+
+## Why automatic substitution is still gated
+
+A name intersection does not prove semantic equivalence. Native Word paths
+include distinct text-result, custom-property, twin-field, recipient/CC,
+image, and print-field behaviors. A Writer template may represent those
+through different structures. Therefore the audit deliberately does not
+write every matching ID into a custom property.
+
+## Required evidence to finish the compatibility implementation
+
+1. An anonymized real `wordConfig` and its matching `wordBody` template.
+2. A metadata-only Writer catalog from that exact template.
+3. A controlled comparison of displayed field results before and after
+   applying one known field update in the original Windows Word flow.
+4. Separate representative examples for a plain text field, a twin field,
+   recipient/CC options, an inline image, and an external `signData` image.
+5. A round-trip check after Writer save/close to confirm the Almas-facing
+   returned DOC retains the expected visible values and field structures.
+
+No test or CI run is implied by this document. The new unit tests are pending.
