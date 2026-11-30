@@ -63,6 +63,7 @@ class WriterTextDirectionAudit:
     frames_inspected: int
     page_styles_inspected: int = 0
     header_footer_regions_inspected: int = 0
+    page_style_properties: tuple[tuple[int, tuple[tuple[str, str], ...]], ...] = ()
 
 
 def _safe_value(value: object) -> str:
@@ -201,15 +202,18 @@ def _page_style_texts(document: object):
         page_styles = style_families.getByName("PageStyles")
         names = tuple(page_styles.getElementNames())
     except Exception:
-        return (), 0
+        return (), 0, ()
 
     regions = []
+    page_style_properties = []
     for style_index, style_name in enumerate(names):
         try:
             style = page_styles.getByName(style_name)
         except Exception:
             continue
-        page_props = dict(_properties(style, _PAGE_STYLE_PROPERTIES))
+        page_props_tuple = _properties(style, _PAGE_STYLE_PROPERTIES)
+        page_props = dict(page_props_tuple)
+        page_style_properties.append((style_index, page_props_tuple))
         for property_name, region_name in _HEADER_FOOTER_TEXT_PROPERTIES:
             enabled_name = "HeaderIsOn" if region_name.startswith("header") else "FooterIsOn"
             enabled = dict(page_props).get(enabled_name)
@@ -227,7 +231,7 @@ def _page_style_texts(document: object):
                 continue
             if text_container is not None:
                 regions.append((style_index, region_name, text_container))
-    return tuple(regions), len(names)
+    return tuple(regions), len(names), tuple(page_style_properties)
 
 
 def inspect_writer_text_direction(document: object) -> WriterTextDirectionAudit:
@@ -256,7 +260,7 @@ def inspect_writer_text_direction(document: object) -> WriterTextDirectionAudit:
         counters["frames"] += 1
         _walk_text(frame_text, f"frame[{frame_index}]", paragraphs, counters)
 
-    regions, page_style_count = _page_style_texts(document)
+    regions, page_style_count, page_style_properties = _page_style_texts(document)
     for style_index, region_name, region_text in regions:
         counters["header_footer"] += 1
         _walk_text(
@@ -272,6 +276,7 @@ def inspect_writer_text_direction(document: object) -> WriterTextDirectionAudit:
         frames_inspected=counters["frames"],
         page_styles_inspected=page_style_count,
         header_footer_regions_inspected=counters["header_footer"],
+        page_style_properties=page_style_properties,
     )
 
 
