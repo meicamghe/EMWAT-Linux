@@ -2601,3 +2601,13 @@ This narrows the critical unknown: capture and decode the POST body and response
 - Artifact 14204378458 confirms that `Receivers`, `ReceiverDeps`, `ccReceivers`, and `ccReceiverDeps` are explicit `FillImageField` special cases. They bypass the `TDocumentCProperty` custom-property update branch and use the Word `Field.Result.Text` path.
 - This makes Writer field-anchor and paragraph/run RTL formatting a priority for the recipient spacing issue. Right alignment alone is not a sufficient fix.
 - Extended the metadata-only Writer direction audit to report text-field service names and whitelisted known EMWAT field `Name` identifiers, without reading field result/presentation or document text. The focused test was updated but not run.
+
+## ادامه موازی مهندسی معکوس گیرنده و مقصد فیلدها — 2026-11-30
+
+- Artifactهای native 14204378458 و 14201844295 دوباره از GitHub Actions دریافت و disassembly آن‌ها بررسی شد.
+- مقصد FillImageField روشن شد: چهار شناسه گیرنده/CC همیشه از Field.Result.Text می‌روند؛ سایر شناسه‌ها با وجود کلید در dictionary runtime به CustomDocumentProperties[index] می‌روند و در صورت نبود کلید به Field.Result.Text fallback می‌کنند. فیلدهای شماره/تاریخ بنابراین مقصد ثابت ندارند؛ حضور کلید در dictionary درخواست/سند تعیین‌کننده است.
+- gate مربوط به transform سه فیلد LetterRegistrationDate، LetterRegistrationNo و ProduceDate از کلیدهای dictionary مشتق می‌شود: وجود هر کلید غیر از RtlDate آن را فعال می‌کند.
+- تفکیک آدرس توابع اصلاح شد: FillPrintOptionForm=0x004D1808 و ShowRecAndCcOptionForm=0x004D1B30. چهار field slot برای Receivers، ReceiverDeps، ccReceivers و ccReceiverDeps در constructor ساخته می‌شود؛ چهار direct call به SetFieldValue وجود دارد، نه پنج. پنج collection runtime در +0x8C..+0x9C ساختارهای جداگانه‌اند و mapping نهایی آن‌ها به UI هنوز باز است.
+- helper خالص native_field_target_semantics.py و تست‌های آن اضافه شده‌اند؛ helper فقط branch native را طبقه‌بندی می‌کند و به Writer mutation وصل نیست.
+- Writer RTL audit همچنان metadata-only است. هیچ alignment، string normalization یا field mapping حدسی فعال نشده است.
+- تست/CI در این مرحله اجرا نشده؛ main و نصب سیستم کاربر دست‌نخورده‌اند.
