@@ -1402,3 +1402,7 @@ The screenshots `when open.png` and `when close.png` committed on 2026-11-25 exp
 - Added native_field_target_semantics.py and its focused tests as a pure destination classifier. Updated the special-field gate docstring to state its post-filter input requirement. Neither helper is wired to Writer mutation.
 - Writer direction audit remains read-only and reports paragraph/run direction, locale/font metadata, text-field services, and whitelisted EMWAT field names without reading text or field result values.
 - Tests and CI were not run. Next work: establish the exact four/five recipient field/value associations from the remaining native call contexts; map the user's LetterRegistrationNo/Date fields against an anonymized DOC/CFB + matching wordConfig; then compare Writer audit output on that fixture. Do not apply RTL or field writes by guess.
+### Receiver collection association refinement
+
+- In ShowRecAndCcOptionForm, the five collection slots map structurally to the five source groups: +0x8C Receivers, +0x90 tokenizedReceivers optional attribute, +0x94 ReceiverDeps, +0x98 ccReceivers, +0x9C ccReceiverDeps.
+- This is a source-group association from direct call/collection-write order, not a complete model of checkbox selection, filtering, or final text assembly. Keep all five groups distinct until those semantics are traced.
