@@ -12,6 +12,7 @@ are intentionally not guessed here. Those mappings require verified fixtures.
 from __future__ import annotations
 
 import importlib
+import os
 from pathlib import Path
 import shutil
 import socket
