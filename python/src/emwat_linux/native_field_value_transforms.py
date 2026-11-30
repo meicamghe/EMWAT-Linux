@@ -77,12 +77,14 @@ def apply_native_special_field_transform(
 def should_enable_native_special_field_transform(property_keys: Iterable[str]) -> bool:
     """Mirror GetDocFieldName's viewer+0xF0 gate from dictionary keys.
 
-    The native code iterates the runtime TDocumentCProperty dictionary after
-    FillPrintOptionForm has parsed tokenizedReceivers and removed its parsed
-    keys. It enables the flag if any remaining key compares unequal to the
-    literal "RtlDate" through System.SysUtils.CompareText. Empty dictionaries
-    and dictionaries containing only RtlDate (case-insensitively) leave the
-    flag disabled. Callers must therefore supply the post-filter key set.
+    GetDocFieldName runs FillPrintOptionForm's dictionary key-removal pass
+    before enumerating the runtime TDocumentCProperty dictionary. The exact
+    business association of every removed key is not established, so callers
+    must provide the post-filter key set and must not assume the removal pass
+    is equivalent to tokenizedReceivers parsing. The flag is enabled if any
+    remaining key compares unequal to "RtlDate" through
+    System.SysUtils.CompareText. Empty dictionaries and RtlDate-only
+    dictionaries (case-insensitively) leave the flag disabled.
     """
     if isinstance(property_keys, (str, bytes)):
         raise TypeError("property_keys_must_be_iterable")
