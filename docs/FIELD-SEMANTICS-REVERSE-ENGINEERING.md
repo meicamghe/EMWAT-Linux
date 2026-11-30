@@ -127,8 +127,8 @@ A deeper static-analysis checkpoint from the historical `work/template-mapping-i
 ### Recipient / CC path
 
 - FillPrintOptionForm is at 0x004D1808; it reads optional tokenizedReceivers and splits its encoded list using U+2020 DAGGER (†). ShowRecAndCcOptionForm is a separate routine at 0x004D1B30 and invokes FillPrintOptionForm.
-- The four XML-config keys are exactly Receivers, ReceiverDeps, ccReceivers, and ccReceiverDeps. The constructor at 0x004D08B4 initializes four corresponding field slots (names at viewer offsets +0xA8, +0xB8, +0xC8, +0xD8; descriptor pointers at +0xB4, +0xC4, +0xD4, +0xE4). ShowRecAndCcOptionForm contains four direct calls to SetFieldValue, not five. It also operates on five collections at +0x8C, +0x90, +0x94, +0x98, and +0x9C; those collections must not be mistaken for five XML fields.
-- This is a dedicated recipient/CC workflow, not generic text-field substitution. The exact collection-to-visible-field relationship remains unresolved; do not split a receiver string or join department names by guess.
+- The four XML-config keys are exactly Receivers, ReceiverDeps, ccReceivers, and ccReceiverDeps. The constructor at 0x004D08B4 initializes four corresponding field slots (names at viewer offsets +0xA8, +0xB8, +0xC8, +0xD8; descriptor pointers at +0xB4, +0xC4, +0xD4, +0xE4). ShowRecAndCcOptionForm contains five direct calls to SetFieldValue: four for the configured fields and one for the tokenizedReceivers optional attribute. Its five collections map to +0x8C Receivers, +0x90 tokenizedReceivers, +0x94 ReceiverDeps, +0x98 ccReceivers, and +0x9C ccReceiverDeps.
+- This is a dedicated recipient/CC workflow, not generic text-field substitution. The collection-to-source-group association is mapped, but UI selection/filtering and final text assembly remain unresolved; do not invent further splitting or joining rules.
 - The native URL-decoder used by `SetFieldValue` maps `+` to space and percent-decodes `%HH`. Thus a recipient display problem can originate before Writer's layout engine; compare the decoded value and selected recipient structure before changing alignment.
 
 ### Native RTL / Persian-number handling
