@@ -1,24 +1,30 @@
 # Offline deployment of the native EMWAT bridge
 
-This procedure prepares a source archive and operating-system packages on a
-connected machine, then transfers them to the isolated Almas Linux machine.
-The archive intentionally excludes EMWAT_Extracted.zip, Git metadata, virtual
-environments, Python caches, and analysis-only binaries.
+This procedure prepares a source archive, a prebuilt Python wheel, and
+operating-system packages on a connected machine, then transfers them to the
+isolated Almas Linux machine. The archive intentionally excludes
+EMWAT_Extracted.zip, Git metadata, virtual environments, Python caches, and
+analysis-only binaries.
 
-## 1. Create the source archive
+## 1. Create the source archive on a connected machine
 
-From a clean checkout of this branch:
+Use a checkout of this branch and run:
 
 ```sh
 bash scripts/make-offline-source-bundle.sh
 ```
 
-The script verifies the required installer/runtime files, creates
-`dist/emwat-linux-offline-source.tar.gz`, checks that the user-supplied
-`EMWAT_Extracted.zip` is absent, and prints the SHA-256 digest.
+The script uses pip's build isolation on the connected machine to produce a
+wheel, stages only the required runtime source/configuration files, and writes:
 
-Transfer the archive and its digest to the offline computer using approved
-removable media. The digest can be checked with `sha256sum -c`.
+- `dist/emwat-linux-offline-source.tar.gz`
+- `dist/emwat-linux-offline-source.tar.gz.sha256`
+
+The archive contains `offline-wheels/emwat_linux_bridge-*.whl`. The offline
+installer detects that wheel and installs it with `--no-deps --no-index`,
+so the target does not need to download or build Python packages. The wheel
+is architecture-independent Python code; the system UNO bindings still come
+from the target distribution.
 
 ## 2. Prepare OS packages on a matching connected machine
 
@@ -34,7 +40,7 @@ mkdir -p ~/emwat-debs
 sudo apt-get update
 sudo apt-get --download-only \
   -o Dir::Cache::archives="$HOME/emwat-debs/" \
-  install libreoffice-writer python3-uno python3-venv python3-pip python3-setuptools
+  install libreoffice-writer python3-uno python3-venv
 sha256sum ~/emwat-debs/*.deb > ~/emwat-debs/SHA256SUMS
 ```
 
@@ -44,29 +50,23 @@ packages from different distro releases or architectures.
 
 ## 3. Install on the offline target
 
-Transfer the DEB directory and source archive. Verify hashes first:
+Transfer the DEB directory, source archive, and SHA-256 sidecar. Verify hashes:
 
 ```sh
 cd /path/to/emwat-debs
 sha256sum -c SHA256SUMS
 sudo apt install ./*.deb
-```
-
-Extract the source archive, verify its digest, and run the installer from the
-extracted directory:
-
-```sh
+cd /path/to/archive
 sha256sum -c emwat-linux-offline-source.tar.gz.sha256
 tar -xzf emwat-linux-offline-source.tar.gz
 cd emwat-linux-offline-source
 bash scripts/install-user-service.sh
 ```
 
-The installer installs the local Python source with pip's dependency download
-and build-isolation disabled. The bridge has no third-party Python runtime
-dependencies declared in its current project metadata; PyUNO is provided by
-the distribution package and must belong to the same system Python used by
-`python3`.
+The installer creates a system-site-packages virtual environment so the
+distribution's PyUNO modules remain visible. It installs the bundled wheel
+without contacting an index or resolving dependencies. PyUNO must belong to
+the same system Python used by `python3`.
 
 ## 4. Verify
 
