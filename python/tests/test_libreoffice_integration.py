@@ -263,6 +263,7 @@ class LibreOfficeIntegrationTests(unittest.TestCase):
             recovery_store=recovery_store,
             recovery_interval_seconds=0.2,
         )
+        self.addCleanup(adapter.shutdown)
         saved_events = []
         handle = adapter.open_document(
             request,
