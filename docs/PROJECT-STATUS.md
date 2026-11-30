@@ -2589,3 +2589,9 @@ This narrows the critical unknown: capture and decode the POST body and response
 - Native registration/date handling has two possible Word destinations (`CustomDocumentProperties[index]` or `Field.Result.Text`) and a gated special transform for `LetterRegistrationDate`, `LetterRegistrationNo`, and `ProduceDate` when viewer flag +0xF0 is enabled.
 - Added a read-only Writer paragraph/text-run direction audit and adapter entrypoint, plus an unexecuted fake-UNO regression test. No automatic RTL formatting or field writes were enabled.
 - Tests/CI were not run. See [FIELD-SEMANTICS-REVERSE-ENGINEERING.md](FIELD-SEMANTICS-REVERSE-ENGINEERING.md).
+
+## 2026-11-30 — Native special-field gate +0xF0 resolved
+
+- New review of artifact 14201844295 closes the +0xF0 gate source: `GetDocFieldName` resets it, enumerates runtime dictionary viewer+0x64 (`TDictionary<UnicodeString,TDocumentCProperty>`), compares each pair key to literal `RtlDate` via `System.SysUtils.CompareText`, and enables the flag if any key is not RtlDate (case-insensitive).
+- The gate is derived from runtime custom-property keys, not a registry or wordConfig Boolean. Empty/RtlDate-only dictionary leaves it false; any other key enables it.
+- Added pure helper `should_enable_native_special_field_transform()` and regression tests. It is not yet wired into Writer mutation because exact field destinations remain unverified. Tests/CI were not run.
