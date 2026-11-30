@@ -226,7 +226,7 @@ class _DocumentCloseListener:
     def queryClosing(self, _event: object, _gets_ownership: bool) -> None:
         # A close attempt can be vetoed/cancelled by the office UI and retried.
         # Reset only this attempt's result; periodic recovery remains active until
-        # notifyClosed confirms that the document really closed.
+        # notifyClosing confirms that the document is really closing.
         self.snapshot_error = None
         self.snapshot_ready.clear()
         try:
@@ -270,7 +270,7 @@ class _DocumentEventListener:
             self._callback()
         elif event_name in self._UNLOAD_EVENTS and self._on_unloaded is not None:
             # XDocumentEventListener.OnUnload is an independent confirmation
-            # path if a UI close does not deliver XCloseListener.disposing.
+            # path if a UI close does not deliver the close-listener callback.
             self._on_unloaded()
 
     def disposing(self, _event: object) -> None:
