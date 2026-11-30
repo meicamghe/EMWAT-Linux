@@ -70,6 +70,46 @@ def _file_url(path: Path) -> str:
     return path.resolve().as_uri()
 
 
+def _ensure_document_window_visible(document: object) -> bool:
+    """Restore the Writer frame and its standard menu bar after UNO loading.
+
+    LibreOffice can inherit a hidden layout-manager state from its user profile.
+    Explicitly expose the normal menubar and frame for Almas-opened documents;
+    this does not rewrite the user's persistent profile preferences.
+    """
+    try:
+        frame = document.getCurrentController().getFrame()
+    except Exception:
+        return False
+
+    changed = False
+    try:
+        layout_manager = frame.LayoutManager
+    except Exception:
+        try:
+            layout_manager = frame.getPropertyValue("LayoutManager")
+        except Exception:
+            layout_manager = None
+
+    if layout_manager is not None:
+        try:
+            layout_manager.setVisible(True)
+            layout_manager.showElement("private:resource/menubar/menubar")
+            layout_manager.doLayout()
+            changed = True
+        except Exception:
+            # Keep the document usable even on LO versions with a different
+            # layout-manager implementation; the container window is tried next.
+            pass
+
+    try:
+        frame.ContainerWindow.setVisible(True)
+        changed = True
+    except Exception:
+        pass
+    return changed
+
+
 def _unused_loopback_port() -> int:
     with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as sock:
         sock.bind(("127.0.0.1", 0))
@@ -207,16 +247,27 @@ class _DocumentCloseListener:
 
 
 class _DocumentEventListener:
-    """Forward confirmed UNO save-complete document events."""
+    """Forward save-complete and unload events from the Writer document."""
 
     _SAVE_EVENTS = frozenset({"OnSaveDone", "OnSaveAsDone"})
+    _UNLOAD_EVENTS = frozenset({"OnUnload"})
 
-    def __init__(self, callback: Callable[[], None]) -> None:
+    def __init__(
+        self,
+        callback: Callable[[], None],
+        on_unloaded: Callable[[], None] | None = None,
+    ) -> None:
         self._callback = callback
+        self._on_unloaded = on_unloaded
 
     def documentEventOccured(self, event: object) -> None:
-        if getattr(event, "EventName", "") in self._SAVE_EVENTS:
+        event_name = getattr(event, "EventName", "")
+        if event_name in self._SAVE_EVENTS:
             self._callback()
+        elif event_name in self._UNLOAD_EVENTS and self._on_unloaded is not None:
+            # XDocumentEventListener.OnUnload is an independent confirmation
+            # path if a UI close does not deliver XCloseListener.disposing.
+            self._on_unloaded()
 
     def disposing(self, _event: object) -> None:
         return
@@ -372,7 +423,7 @@ class LibreOfficeAdapter:
             accept = f"--accept=socket,host=127.0.0.1,port={port};urp;StarOffice.ServiceManager"
             process = self._process_factory(
                 [
-                    self._soffice_path, accept, "--norestore", "--nodefault",
+                    self._soffice_path, accept, "--nologo", "--norestore", "--nodefault",
                     *(["--headless"] if self._headless else []),
                     "--nofirststartwizard", f"-env:UserInstallation={_file_url(profile_path)}",
                 ],
@@ -432,6 +483,8 @@ class LibreOfficeAdapter:
                 )
             if document is None:
                 raise RuntimeError("libreoffice_failed_to_open_document")
+            with runtime.uno_lock:
+                _ensure_document_window_visible(document)
             snapshot_properties = (
                 self._property(uno, "FilterName", "MS Word 97"),
                 self._property(uno, "Overwrite", True),
@@ -461,7 +514,7 @@ class LibreOfficeAdapter:
             )
             handle.close_listener = close_listener
             modify_listener = _ModifyListener(on_modified)
-            save_listener = _DocumentEventListener(on_saved)
+            save_listener = _DocumentEventListener(on_saved, on_document_closed)
             modify_proxy = _uno_listener_proxy(
                 modify_listener, uno_module=uno,
                 interface_name="com.sun.star.util.XModifyListener",
