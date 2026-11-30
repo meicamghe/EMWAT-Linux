@@ -138,6 +138,7 @@ class ApplicationCompositionTests(unittest.TestCase):
             ),
             port=port,
         )
+        self.assertIs(server.office_adapter, office)
         thread = threading.Thread(target=server.serve_forever, daemon=True)
         thread.start()
         try:
