@@ -2529,3 +2529,12 @@ This narrows the critical unknown: capture and decode the POST body and response
 - Added a read-only Writer target candidate audit across custom properties, DocInfo.Custom, bookmarks, named ranges, sections, tables, frames, graphic objects and indexes. Twin-field members are checked separately; exact matches remain candidates, not proof of semantic equivalence.
 - No automatic substitution is enabled. The native Word pipeline contains separate text, custom-property, twin, recipient/CC and image paths; exact real-template evidence is still needed before choosing a Writer target.
 - Unit tests were added but not run. No CI was triggered. See `docs/EMWAT-XML-WRITER-FIELD-COMPATIBILITY.md`.
+
+
+## 2026-11-30 — Native Word property/XML index alignment audit
+
+- Added a read-only audit that preserves the recovered native index relationship between Word CustomDocumentProperties and wordConfig.fields.
+- The report keeps Word property names separate from XML field IDs, records twin members, and checks Writer custom properties and DocInfo.Custom fields by exact name.
+- A mismatch between a Word property name and XML field ID is reported, not treated as a failure: the native implementation uses the original property name as a dictionary key while pairing the XML node by index.
+- This helps isolate whether an incorrectly populated Writer field is caused by missing Writer property/field candidates versus an incorrect assumption that XML IDs are Word property names. It does not choose mappings or alter Writer.
+- Focused tests added; not executed. No CI triggered.
