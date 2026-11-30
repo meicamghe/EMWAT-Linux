@@ -1411,3 +1411,10 @@ The screenshots `when open.png` and `when close.png` committed on 2026-11-25 exp
 - If tokenizedReceivers is nonempty, native retains it. If empty, it builds values from adjacent Receivers pairs joined with U+2020 DAGGER; an odd trailing item is retained alone.
 - It subsequently removes blank/whitespace-only entries from Receivers, ReceiverDeps, ccReceivers and ccReceiverDeps using System.SysUtils.Trim. The tokenizedReceivers list is not cleaned by that same loop.
 - Added a pure helper and tests, not wired into runtime. Do not infer decoding, UI selection, or final text formatting from this fallback alone.
+### Latest parallel diagnostics — 2026-11-30
+
+- `writer_direction_audit.py` now inspects enabled page-style headers/footers in addition to body, tables and frames. It emits anonymous style indexes and table-cell ordinals only; no page-style names, cell names, paragraph text, or field results.
+- `receiver_shape_audit.py` provides privacy-safe shape-only metrics for decoded `Receivers`, `ReceiverDeps`, `ccReceivers`, `ccReceiverDeps`, and optional `tokenizedReceivers`. It reports counts/flags only, never values; binary values are byte-count only.
+- Native GetDocFieldIndex enumerates Word Fields and matches active fields. FillTextField is a MIME/type dispatcher, not a direct text setter. Keep Writer TextField portions and their paragraph context as a first-class audit target.
+- Focused fake-object tests were authored but not run. No runtime mutation, production logging, main-branch update, or user-system change occurred.
+- Next parallel tracks: finish the native selected-receiver/CC filter semantics; resolve how the registration fields are indexed into Word custom properties versus Field.Result.Text; compare body/header/footer Writer audit on an anonymized real template. Do not wire guesses into production.
