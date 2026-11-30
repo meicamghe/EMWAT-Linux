@@ -14,8 +14,19 @@ from collections.abc import Iterable
 from emwat_linux.native_receiver_collections import (
     build_tokenized_receivers_fallback,
     drop_native_cc_collection_first_item,
-    _materialize_text_items,
 )
+
+
+def _text_items(values: Iterable[str], *, name: str) -> tuple[str, ...]:
+    if isinstance(values, (str, bytes)):
+        raise TypeError(f"{name}_must_be_iterable_of_text")
+    try:
+        items = tuple(values)
+    except TypeError as exc:
+        raise TypeError(f"{name}_must_be_iterable_of_text") from exc
+    if any(not isinstance(item, str) for item in items):
+        raise TypeError(f"{name}_items_must_be_text")
+    return items
 
 
 _ASCII_CONTROL_AND_SPACE = "".join(chr(value) for value in range(0x21))
@@ -31,7 +42,7 @@ class NativeReceiverCollections:
 
 
 def _trim_native_blank_items(values: Iterable[str], *, name: str) -> tuple[str, ...]:
-    items = _materialize_text_items(values, name=name)
+    items = _text_items(values, name=name)
     return tuple(item for item in items if item.strip(_ASCII_CONTROL_AND_SPACE))
 
 
@@ -44,7 +55,7 @@ def normalize_native_receiver_collections(
     cc_receiver_deps: Iterable[str],
 ) -> NativeReceiverCollections:
     """Apply the recovered native collection sequence without merging groups."""
-    source_receivers = _materialize_text_items(receivers, name="receivers")
+    source_receivers = _text_items(receivers, name="receivers")
     supplied_tokenized = _materialize_text_items(
         tokenized_receivers, name="tokenized_receivers"
     )
