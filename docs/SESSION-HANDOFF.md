@@ -1332,3 +1332,10 @@ The screenshots `when open.png` and `when close.png` committed on 2026-11-25 exp
 - Native trace shows FindWindowExtd is applied only to LetterRegistrationDate, LetterRegistrationNo, and ProduceDate when viewer flag +0xF0 is set. It reverses slash/hyphen-separated components; this can explain a subset of incorrectly displayed registration/date values if that flag is active.
 - Added native_field_value_transforms.py with an explicit boolean gate. Do not wire it into production until the source of +0xF0 is mapped from a real request/configuration and the intended behavior is confirmed on a template.
 - Tests were added but not run. No runtime verification or automatic transform is claimed.
+
+
+## 2026-11-30 — concater/concator discrepancy
+
+- Native parser-side Set_Concator resolves the exact XML attribute `concator`; it does not establish an alias for `concater`.
+- word_config_audit now flags `concater` as not recognized by the recovered native setter, while preserving the raw attribute and separately reporting `concator`.
+- Do not normalize these spellings automatically. Check the user's affected fields and raw sanitized wordConfig before changing data; tests updated but not run.
