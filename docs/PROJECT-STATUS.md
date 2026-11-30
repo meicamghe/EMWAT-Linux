@@ -2514,3 +2514,10 @@ This narrows the critical unknown: capture and decode the POST body and response
 
 - Cleanup now retains a document's work directory and shared-runtime handle if its periodic recovery worker remains alive after the short join window. A daemon waiter completes resource release only after the worker exits, avoiding a race between recovery snapshot I/O and scratch-directory deletion.
 - Added focused regression coverage for the deferred cleanup path. Tests and CI remain unexecuted; this is not runtime-verified.
+
+
+## تست پذیرش چند نامه در LibreOffice — 2026-11-30
+- راهنمای آزمون عملی A/B در `docs/ALMAS-MULTI-DOCUMENT-ACCEPTANCE-TEST.md` اضافه شد.
+- سناریو: بازکردن دو نامه از Almas بدون بستن اولی، بستن مستقل A و سپس B، بررسی بازگشت و ماندگاری هرکدام، و تکرار با ترتیب معکوس.
+- پیاده‌سازی supervisor مشترک و handle مستقل هر سند در شاخه توسعه موجود است؛ آزمون واقعی روی سیستم مقصد هنوز اجرا نشده و نتیجه‌ای تأیید نشده است.
+- این commit فقط مستندات را به شاخه توسعه اضافه می‌کند و کد جدید را روی سیستم کاربر نصب نمی‌کند. آزمون باید با نسخه‌ای انجام شود که تغییرات فعلی شاخه را در خود داشته باشد.
