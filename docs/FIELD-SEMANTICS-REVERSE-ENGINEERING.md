@@ -188,7 +188,7 @@ A new pure helper, native_field_target_semantics.native_fill_image_field_destina
 
 - FillPrintOptionForm is 0x004D1808, not 0x004D1B30; it parses tokenizedReceivers using the dagger separator and prepares option-form data.
 - ShowRecAndCcOptionForm is 0x004D1B30. It has five direct SetFieldValue call sites: four correspond to the configured fields Receivers, ReceiverDeps, ccReceivers, and ccReceiverDeps; the additional call handles the optional tokenizedReceivers attribute found while scanning the optional-attribute collection. The five collections at +0x8C through +0x9C are a separate set of runtime collections.
-- The five viewer collections at +0x8C through +0x9C are separate runtime collections used during receiver/CC filtering and selection. Their full business mapping to each visible list and each XML field remains unresolved.
+- The five viewer collections are now associated with their data groups from the adjacent SetFieldValue and collection-update call sites: +0x8C Receivers, +0x90 tokenizedReceivers, +0x94 ReceiverDeps, +0x98 ccReceivers, and +0x9C ccReceiverDeps. The finer selection/filtering semantics and exact final rendered string construction remain unresolved.
 - This is not enough evidence to reconstruct a receiver string or decide Writer paragraph formatting. Keep receiver payload out of logs and compare decoded structure, selected values, and Writer RTL metadata independently.
 
 The classifier and its unit tests have been added on feat/writer-field-alignment-audit; tests and CI have not been run. No production Writer mutation is enabled.
@@ -202,3 +202,17 @@ The direct-call sites in artifact 14201844295 establish this order inside GetDoc
 3. ShowRecAndCcOptionForm (0x004D1B30) runs afterward at call site 0x004BBA51. It contains five direct SetFieldValue calls: four configured recipient/CC field descriptors plus the tokenizedReceivers optional attribute.
 
 Therefore should_enable_native_special_field_transform() must be given the dictionary key set as it exists after FillPrintOptionForm has removed tokenized receiver keys. Passing the original pre-filter key set may produce a different +0xF0 result. This ordering is now part of the evidence boundary; the helper itself remains a pure function and does not perform receiver filtering.
+
+### Collection-to-field association refinement
+
+Reading the five direct SetFieldValue call sites in order together with the immediately following collection writes in ShowRecAndCcOptionForm yields this structural association:
+
+| Viewer collection | Associated input | Evidence path |
+|---|---|---|
+| +0x8C | Receivers | first field slot at +0xB4, then collection +0x8C |
+| +0x90 | tokenizedReceivers optional attribute | optional-attribute name match, SetFieldValue, then collection +0x90 |
+| +0x94 | ReceiverDeps | second configured field slot at +0xC4, then collection +0x94 |
+| +0x98 | ccReceivers | third configured field slot at +0xD4, then collection +0x98 |
+| +0x9C | ccReceiverDeps | fourth configured field slot at +0xE4, then collection +0x9C |
+
+This maps the collection slots to their source groups; it does not yet establish the full UI selection rules, department/receiver concatenation grammar, or exact final Word field text. The implementation must preserve these five source groups independently until those semantics are traced.
