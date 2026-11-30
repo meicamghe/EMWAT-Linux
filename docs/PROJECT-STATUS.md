@@ -2600,4 +2600,4 @@ This narrows the critical unknown: capture and decode the POST body and response
 
 - Artifact 14204378458 confirms that `Receivers`, `ReceiverDeps`, `ccReceivers`, and `ccReceiverDeps` are explicit `FillImageField` special cases. They bypass the `TDocumentCProperty` custom-property update branch and use the Word `Field.Result.Text` path.
 - This makes Writer field-anchor and paragraph/run RTL formatting a priority for the recipient spacing issue. Right alignment alone is not a sufficient fix.
-- Extended the metadata-only Writer direction audit to report text-field service names and safe `DocInfo.Custom.Name` identifiers, without reading field result/presentation or document text. The focused test was updated but not run.
+- Extended the metadata-only Writer direction audit to report text-field service names and whitelisted known EMWAT field `Name` identifiers, without reading field result/presentation or document text. The focused test was updated but not run.
