@@ -118,3 +118,14 @@ Within `GetCaptionItemFont` (TD32 symbol; routine body at `0x004C19C0`), the rec
 5. Calls `FillMSWFields` at `0x004C2294`, then calls `GetXmlFieldInfo` to continue field processing.
 
 The precise schema of the caption-item properties, the semantics of `0x004C4DBC`, and the final Word object insertion mechanism are not fully decoded in these artifacts. Treat this as a field-aware caption workflow, not proof of the equivalent LibreOffice insertion operation.
+
+
+## 10. Executable exact-MIME gate audit
+
+The pure helper `emwat_linux.native_image_mime_gate` models the recovered
+`AddImagesToDoc` comparison against the exact `image/*` sentinel. It uses
+case-insensitive exact equality, matching the recovered `CompareText` call.
+Concrete values such as `image/png` and `image/jpeg` do not satisfy this
+gate. This helper is diagnostic only; it does not decode payloads or insert
+images. Unit tests cover case variants, concrete MIME types, and non-string
+inputs.
