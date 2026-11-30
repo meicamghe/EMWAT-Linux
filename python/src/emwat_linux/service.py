@@ -190,6 +190,14 @@ def serve(config: BridgeServiceConfig) -> None:
         server.shutdown()
         worker.join(timeout=5)
         server.server_close()
+        office_adapter = getattr(server, "office_adapter", None)
+        if office_adapter is not None:
+            stopped = office_adapter.shutdown()
+            if not stopped:
+                print(
+                    "LibreOffice supervisor shutdown deferred until open documents close",
+                    flush=True,
+                )
         for signum, previous in previous_handlers.items():
             signal.signal(signum, previous)
         print("EMWAT native bridge stopped", flush=True)
