@@ -183,7 +183,7 @@ class LibreOfficeAdapterUnitTests(unittest.TestCase):
                 self.assertFalse(process.terminated)
 
                 handle.document.closed = True
-                handle.close_listener.notifyClosed(None)
+                handle.close_listener.notifyClosing(None)
                 deadline = __import__("time").monotonic() + 2
                 while work_dir.exists() and __import__("time").monotonic() < deadline:
                     Event().wait(0.01)
@@ -441,7 +441,7 @@ class LibreOfficeAdapterUnitTests(unittest.TestCase):
             document.calls,
             [("file:///tmp/final.doc", [("FilterName", "MS Word 97"), ("Overwrite", True)])],
         )
-        listener.notifyClosed(object())
+        listener.notifyClosing(object())
         self.assertEqual(closed, [True])
 
     def test_close_listener_retains_snapshot_error_for_caller(self):
