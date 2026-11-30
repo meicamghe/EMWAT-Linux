@@ -1760,7 +1760,7 @@ The BPL export/API analysis resolves the earlier naming ambiguity. The public TE
 ## تکمیل trace مسیر Rec/CC — 2026-11-16
 
 - Word custom-property helper run `43816241948` موفق شد؛ artifact `14201844295` رشته‌های کلیدی `FillPrintOptionForm` را decode کرد.
-- `0x004D1B30` با logهای `FillPrintOptionForm method called/succeed` شناخته شد؛ نام موقت `ShowRecAndCcOptionForm` کنار گذاشته شد.
+- TD32 آدرس‌ها را تفکیک می‌کند: `FillPrintOptionForm=0x004D1808` و `ShowRecAndCcOptionForm=0x004D1B30`. logهای `FillPrintOptionForm method called/succeed` داخل بدنه ShowRecAndCcOptionForm دیده می‌شوند و به‌تنهایی نام TD32 آن را عوض نمی‌کنند.
 - کلید `tokenizedReceivers` و delimiter برابر U+2020 (`†`) تأیید شدند.
 - چهار شناسهٔ config literal نیز تأیید شدند: `Receivers`، `ReceiverDeps`، `ccReceivers` و `ccReceiverDeps`.
 - این تابع پنج بار `SetFieldValue` را صدا می‌زند و collectionهای موازی viewer را پردازش می‌کند. اتصال دقیق هر collection به فیلد نهایی و معنای payloadها هنوز نیازمند config واقعی/نمونهٔ بی‌خطر است.
@@ -2607,14 +2607,14 @@ This narrows the critical unknown: capture and decode the POST body and response
 - Artifactهای native 14204378458 و 14201844295 دوباره از GitHub Actions دریافت و disassembly آن‌ها بررسی شد.
 - مقصد FillImageField روشن شد: چهار شناسه گیرنده/CC همیشه از Field.Result.Text می‌روند؛ سایر شناسه‌ها با وجود کلید در dictionary runtime به CustomDocumentProperties[index] می‌روند و در صورت نبود کلید به Field.Result.Text fallback می‌کنند. فیلدهای شماره/تاریخ بنابراین مقصد ثابت ندارند؛ حضور کلید در dictionary درخواست/سند تعیین‌کننده است.
 - gate مربوط به transform سه فیلد LetterRegistrationDate، LetterRegistrationNo و ProduceDate از کلیدهای dictionary مشتق می‌شود: وجود هر کلید غیر از RtlDate آن را فعال می‌کند.
-- تفکیک آدرس توابع اصلاح شد: FillPrintOptionForm=0x004D1808 و ShowRecAndCcOptionForm=0x004D1B30. چهار field slot برای Receivers، ReceiverDeps، ccReceivers و ccReceiverDeps در constructor ساخته می‌شود؛ چهار direct call به SetFieldValue وجود دارد، نه پنج. پنج collection runtime در +0x8C..+0x9C ساختارهای جداگانه‌اند و mapping نهایی آن‌ها به UI هنوز باز است.
+- تفکیک آدرس توابع اصلاح شد: FillPrintOptionForm=0x004D1808 و ShowRecAndCcOptionForm=0x004D1B30. چهار field slot برای Receivers، ReceiverDeps، ccReceivers و ccReceiverDeps در constructor ساخته می‌شود؛ ShowRecAndCcOptionForm پنج direct call به SetFieldValue دارد: چهار فیلد فوق و optional attribute مربوط به tokenizedReceivers. پنج collection runtime در +0x8C..+0x9C ساختارهای جداگانه‌اند.
 - helper خالص native_field_target_semantics.py و تست‌های آن اضافه شده‌اند؛ helper فقط branch native را طبقه‌بندی می‌کند و به Writer mutation وصل نیست.
 - Writer RTL audit همچنان metadata-only است. هیچ alignment، string normalization یا field mapping حدسی فعال نشده است.
 - تست/CI در این مرحله اجرا نشده؛ main و نصب سیستم کاربر دست‌نخورده‌اند.
 
 ## اصلاح تکمیلی ترتیب مسیر گیرنده و gate شماره/تاریخ — 2026-11-30
 
-- از call-siteهای artifact 14201844295 مشخص شد GetDocFieldName ابتدا FillPrintOptionForm را اجرا می‌کند؛ این تابع هنگام parse کردن tokenizedReceivers از TDictionary.Remove برای کلیدهای parse‌شده استفاده می‌کند.
+- از call-siteهای artifact 14201844295 مشخص شد GetDocFieldName ابتدا FillPrintOptionForm را اجرا می‌کند؛ این تابع یک pass حذف کلید از TDictionary.Remove دارد، اما mapping دقیق کلیدهای حذف‌شده به tokenizedReceivers هنوز ثابت نشده است. سپس GetDocFieldName فلگ +0xF0 را از کلیدهای باقی‌مانده محاسبه می‌کند و بعد ShowRecAndCcOptionForm اجرا می‌شود؛ parse کردن tokenizedReceivers در همین تابع دوم دیده شده است.
 - پس از آن، GetDocFieldName فلگ +0xF0 را با enumerate کردن کلیدهای باقی‌مانده dictionary و مقایسه با RtlDate محاسبه می‌کند؛ سپس ShowRecAndCcOptionForm اجرا می‌شود.
 - شمار direct callهای SetFieldValue در ShowRecAndCcOptionForm پنج مورد است: چهار فیلد Receivers/ReceiverDeps/ccReceivers/ccReceiverDeps و یک مورد برای optional attribute با نام tokenizedReceivers. اصلاح قبلی به چهار مورد ناقص بود و اینجا تصحیح شد.
 - helper should_enable_native_special_field_transform باید با کلیدهای dictionary پس از حذف tokenized receiverها فراخوانی شود؛ کلیدهای خام قبل از filtering ممکن است نتیجه متفاوت بدهند.
