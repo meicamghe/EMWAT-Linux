@@ -136,7 +136,8 @@ If the user starts LibreOffice before the supervisor without the UNO listener, t
 - Each request still gets its own Writer component, work directory, output path, recovery session, close listener, modify listener, and save listener.
 - Each handle references the shared runtime. Per-document cleanup removes only that handle and its files; it no longer terminates the LibreOffice process.
 - Shared UNO operations are serialized with a runtime-level re-entrant lock, including document loading, periodic recovery snapshots, final close snapshots, inspection, and property updates.
-- Bridge composition exposes the adapter lifecycle to the service. Service shutdown requests supervisor shutdown; if documents are still open, termination is deferred until the final handle is cleaned up.
+- Bridge composition exposes the adapter lifecycle to the service. Service shutdown requests supervisor shutdown; if EMWAT handles remain, termination is deferred.
+- Before terminating the process, the adapter checks the shared Desktop component collection. If an unrelated desktop document is still open, shutdown is refused. If UNO cannot prove the desktop is empty, the process is preserved (fail-safe).
 - Added a fake-UNO unit test for two independent documents sharing one process, per-document cleanup isolation, and deferred process shutdown.
 
 ### Remaining work / limitations
