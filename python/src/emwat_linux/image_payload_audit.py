@@ -1,6 +1,7 @@
-"""Metadata-only validation of decoded inline EMWAT image fields.
+"""Metadata-only signature recognition for decoded inline EMWAT image fields.
 
-This module checks container signatures and declared MIME types. It does not
+A matching magic prefix is reported as a signature match, not as proof that
+the complete image container is valid or decodable. This module does not
 write files, insert images into Writer, or expose image bytes in its results.
 External-parameter fields (for example signData) remain unresolved here.
 """
@@ -47,7 +48,12 @@ def _detect_format(payload: bytes) -> str | None:
 def audit_inline_image_payloads(
     fields: tuple[DecodedWordField, ...] | list[DecodedWordField],
 ) -> tuple[ImagePayloadAudit, ...]:
-    """Audit only fields explicitly marked with an image MIME type."""
+    """Recognize common magic prefixes and compare declared MIME metadata.
+
+    The status signature_match means only that a known prefix was found
+    and the declared MIME is compatible. It does not validate container
+    length, internal chunks, checksums, dimensions, or successful decoding.
+    """
     results: list[ImagePayloadAudit] = []
     for field in fields:
         mimetype = field.mimetype
@@ -85,11 +91,11 @@ def audit_inline_image_payloads(
         if detected is None:
             status = "unknown_signature"
         elif mimetype.casefold() == "image/*":
-            status = "valid"
+            status = "signature_match"
         elif mimetype.casefold() not in _FORMAT_MIME_TYPES.get(detected, frozenset()):
             status = "mimetype_mismatch"
         else:
-            status = "valid"
+            status = "signature_match"
 
         results.append(ImagePayloadAudit(
             field_id=field.field_id, declared_mimetype=mimetype,
