@@ -282,3 +282,10 @@ The archived native-analysis artifact `14201844295` was downloaded and the compl
 ### Consequence for next implementation
 
 The next native trace should follow the Base64 branch's callers into `FillTextField`, `FillImageField`, `FillMSWFields`, and `AddImagesToDoc`, separating ordinary text fields from image/external-parameter fields. A synthetic fixture pair containing Base64 non-ASCII text and image bytes is still required. This is a newly verified native control-flow observation, not a confirmed runtime fix.
+
+
+## 2026-11-30 — EMWAT field-focused Writer direction projection
+
+Added `writer_emwat_field_direction.summarize_emwat_field_directions()`, a pure projection over the existing metadata-only Writer direction audit. It selects recognized EMWAT text-field runs and associates each with its containing paragraph's writing mode/alignment plus the run's locale/font/direction properties and supported field services.
+
+This makes it easier to inspect whether Receivers/CC or registration fields sit inside an RTL paragraph and whether their own text portions carry appropriate complex-script metadata. It never reads field presentation or paragraph strings, and it does not change Writer formatting. Synthetic tests cover recipient and registration field rows, parent-paragraph association, and ignoring unidentified runs. It is diagnostic-only; no automatic RTL formatting is enabled.
