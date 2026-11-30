@@ -2501,3 +2501,6 @@ This narrows the critical unknown: capture and decode the POST body and response
 - Added a fake-UNO lifecycle test covering two document handles, one process, isolated cleanup and deferred shutdown. Tests have not yet been run.
 - Still unsupported: attaching to a standalone LibreOffice instance that was launched before the supervisor without an UNO listener. Desktop launcher integration and real Linux desktop acceptance tests remain open.
 - Detailed status and acceptance matrix: [LIBREOFFICE-MULTI-DOCUMENT-ARCHITECTURE.md](LIBREOFFICE-MULTI-DOCUMENT-ARCHITECTURE.md).
+
+
+- Shutdown safety refinement: the supervisor checks the complete UNO Desktop for open components before process termination. Unrelated user documents are preserved; an inconclusive UNO state fails safe and keeps LibreOffice running. Fake-UNO coverage now includes two Almas documents and an unrelated desktop document together.
