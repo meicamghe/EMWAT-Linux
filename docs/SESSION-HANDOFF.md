@@ -1271,3 +1271,14 @@ The screenshots `when open.png` and `when close.png` committed on 2026-11-25 exp
 - Document cleanup must never terminate the shared process. Explicit supervisor shutdown belongs to Bridge/service lifecycle. UNO calls and concurrent recovery need their own synchronization; the profile lock must not be held while waiting for the user to close a document.
 - Existing fail-closed behavior remains required when a standalone LibreOffice process already owns the profile but has no UNO listener. An already-running process cannot be assumed attachable just by issuing another `--accept` invocation. A managed/reversible desktop launcher integration is a separate phase.
 - This commit records the design and acceptance criteria only. Production code has not yet been refactored; no multi-document support or runtime verification is claimed.
+
+
+## 2026-11-30 — Shared LibreOffice supervisor implementation checkpoint
+
+- Implemented adapter-level shared runtime in `libreoffice_adapter.py`: one lazily started soffice process, one UNO context/Desktop and the user's normal profile are reused for successive EMWAT document requests.
+- Each request still receives a separate Writer component, work directory, final output, recovery session and document listeners. The runtime tracks active handles; cleanup releases one document only and never terminates the shared process.
+- Added a runtime-level re-entrant lock around UNO document loading, recovery/final snapshots, inspection and property updates.
+- Added explicit adapter shutdown with deferred termination while handles remain. The bridge composition exposes the adapter to service shutdown; service shutdown requests termination and the final document cleanup completes it.
+- Added a fake-UNO unit test for two independent documents sharing one process, handle isolation, and deferred shutdown. Test execution is pending; no test pass is claimed.
+- Limitation remains: an ordinary LibreOffice instance opened before the supervisor has no UNO listener and remains fail-closed. A reversible launcher integration / supervisor pre-start path is still needed to support both launch orders.
+- Target desktop validation is still required, including Almas A + Almas B + unrelated desktop document, closing each in different orders, and service shutdown with open documents.
