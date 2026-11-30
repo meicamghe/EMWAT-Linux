@@ -128,8 +128,23 @@ If the user starts LibreOffice before the supervisor without the UNO listener, t
 - Do not change the recovered Almas wire response or claim Save/Discard/Cancel parity based only on UNO behavior.
 - Do not close unrelated user documents during Bridge shutdown without an explicit, separately designed policy.
 
-## Current implementation status
+## Implementation progress — 2026-11-30
 
-The current branch still has the per-document process model and a lifetime `_PROFILE_SESSION_LOCK`. The existing first-run fix correctly selects the user's normal profile and fails closed if another LibreOffice process is running, but it is not multi-document support.
+### Phase 1 and the first part of Phase 2 implemented in code
 
-This document records the architecture and acceptance criteria only. No production multi-document behavior is claimed until the implementation phases and target-desktop tests above pass.
+- Added an adapter-owned runtime supervisor. It starts one LibreOffice process and one UNO Desktop lazily, then reuses that Desktop for subsequent Almas document requests.
+- Each request still gets its own Writer component, work directory, output path, recovery session, close listener, modify listener, and save listener.
+- Each handle references the shared runtime. Per-document cleanup removes only that handle and its files; it no longer terminates the LibreOffice process.
+- Shared UNO operations are serialized with a runtime-level re-entrant lock, including document loading, periodic recovery snapshots, final close snapshots, inspection, and property updates.
+- Bridge composition exposes the adapter lifecycle to the service. Service shutdown requests supervisor shutdown; if documents are still open, termination is deferred until the final handle is cleaned up.
+- Added a fake-UNO unit test for two independent documents sharing one process, per-document cleanup isolation, and deferred process shutdown.
+
+### Remaining work / limitations
+
+- Unit tests have been added but have not been executed in this environment. The target Linux desktop runtime tests remain pending.
+- The current implementation still intentionally fails closed if an unrelated standalone LibreOffice process was started first without our UNO listener. It does not inject a listener into an already-running process.
+- Normal desktop launches will reuse the supervised instance if the supervisor is already running and owns the user's normal profile. A reversible desktop-launch integration is still required to make the supervisor start before a user's first independent LibreOffice launch.
+- If the bridge service is stopped while document requests are active, the supervisor shutdown is deferred. If the service process itself is forcibly terminated before those requests finish, the LibreOffice process may remain alive to protect open documents; close it normally before restarting the bridge.
+- The full acceptance matrix above, especially A/B/independent-document close isolation and both launch orders, must pass on the user's target desktop before claiming Windows-like parity.
+
+This is an implementation checkpoint, not a test pass or a claim that the pre-existing-standalone-instance case is solved.
