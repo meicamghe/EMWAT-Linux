@@ -1,9 +1,11 @@
 """Small, evidence-backed Word field value transforms.
 
 The native Word viewer applies FindWindowExtd to three named fields only when
-an internal viewer flag is enabled. The helper reverses slash/hyphen-delimited
-components. The flag's request/configuration source is not yet mapped, so the
-caller must opt in explicitly; this module never enables it implicitly.
+an internal viewer flag is enabled. GetDocFieldName derives that flag by
+scanning the runtime TDocumentCProperty dictionary: it is enabled when any key
+differs from RtlDate. The pure helper mirrors that gate, but production wiring
+remains disabled until the Linux request path has the corresponding verified
+runtime property keys.
 """
 from __future__ import annotations
 
@@ -58,9 +60,10 @@ def apply_native_special_field_transform(
 ) -> str:
     """Apply the recovered transform only to its three native special fields.
 
-    The explicit flag mirrors the native viewer+0xF0 gate. Its source has not
-    yet been connected to a verified wordConfig setting, so callers must pass
-    the state only when they have independent evidence for it.
+    The explicit flag mirrors the native viewer+0xF0 gate. Derive it from
+    verified runtime custom-property keys with
+    should_enable_native_special_field_transform(); do not infer it from a
+    guessed wordConfig Boolean.
     """
     if not isinstance(field_id, str) or not field_id:
         raise ValueError("field_id_required")
