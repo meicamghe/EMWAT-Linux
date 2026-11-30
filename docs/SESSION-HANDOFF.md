@@ -1,3 +1,11 @@
+## 2026-11-30 — نتیجهٔ تست دسکتاپ نسخهٔ بسته‌بندی‌شده
+
+- کاربر نسخهٔ `test/desktop-field-fixes-2026-11-30` را نصب/اجرا و گزارش کرد همهٔ ایرادهای این دور حل شده‌اند.
+- موارد تأییدشده در دامنهٔ این گزارش: نمایش منوی بالای Writer، بسته‌شدن سند و رفع نمایش splash بدون پنجرهٔ سند هنگام ورود.
+- بنابراین این سه ایراد را برای ادامهٔ کار «تأییدشده توسط کاربر روی دسکتاپ مقصد» در نظر بگیر؛ برای همین موارد بستهٔ فوری دیگری نساز مگر گزارش تازه‌ای برسد.
+- تست‌ها و CI توسط عامل اجرا نشده‌اند. تأیید کاربر را از CI جدا نگه دار.
+- این نتیجه به‌تنهایی اثبات تکمیل نگاشت معنایی تمام فیلدها یا Pass شدن کل ماتریس چندسندی A/B و سند مستقل نیست. آن‌ها را فقط با شواهد تست مستقل ببند.
+
 ## 2026-11-30 — desktop UI/close regressions and field audit follow-up
 
 - User's latest target-Ubuntu report: LibreOffice's first-run customization wizard no longer appears, but the top menu/tabs (File/Edit/View etc.) are also absent; the Almas-opened document does not close; after Ubuntu restart, the LibreOffice splash logo appears without a document window.
