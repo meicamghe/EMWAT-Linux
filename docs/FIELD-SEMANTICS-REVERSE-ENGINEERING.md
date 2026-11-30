@@ -119,3 +119,32 @@ This is a concrete implementation gap and a strong explanation for missing regis
 4. Add redacted/synthetic regression fixtures for Persian text, mixed digits, registration number, and date; never include real recipient names or letter content in diagnostics.
 
 No runtime code was changed for these symptoms in this checkpoint. Tests and CI were not run.
+
+## Parallel field investigation — recipient RTL and registration fields — 2026-11-30
+
+A deeper static-analysis checkpoint from the historical `work/template-mapping-inventory` branch was compared against the active feature branch. The findings below are carried forward as evidence, not as a claim that the old branch's runtime code is part of the current feature build.
+
+### Recipient / CC path
+
+- The native routine at `0x004D1B30` is identified by its own log strings as `FillPrintOptionForm`. It reads optional `tokenizedReceivers`; the observed separator is U+2020 DAGGER (`†`).
+- The XML-config keys are exactly `Receivers`, `ReceiverDeps`, `ccReceivers`, and `ccReceiverDeps`. The routine makes five calls to `SetFieldValue` and populates/filter collections at viewer offsets `+0x8C`, `+0x90`, `+0x94`, `+0x98`, and `+0x9C`.
+- This is a dedicated recipient/CC workflow, not generic text-field substitution. The exact collection-to-visible-field relationship remains unresolved; do not split a receiver string or join department names by guess.
+- The native URL-decoder used by `SetFieldValue` maps `+` to space and percent-decodes `%HH`. Thus a recipient display problem can originate before Writer's layout engine; compare the decoded value and selected recipient structure before changing alignment.
+
+### Native RTL / Persian-number handling
+
+- The historical trace records that after the controller notification path, two values from viewer offset `+0x80` pass through `FixDirectionInFarsiNumericMode` (`0x004563A8`) and helper `0x00456DFC`.
+- The same offset is used in the path-normalization/recovery-file path (`.easd/.easz`), so this finding must **not** be misrepresented as proof that recipient names are passed through this helper. The helper's exact input contract and relationship to visible letter text still require call-context proof.
+- Added a metadata-only Writer audit for paragraph `ParaAdjust`, `WritingMode/WritingMode2`, and text-run locale/font/weight properties in body, table-cell and frame paragraphs. It never reads paragraph strings or field presentation. This can distinguish right alignment from actual RTL writing mode and mixed Persian/Latin run formatting on a target template.
+
+### Registration number/date destination and transform
+
+- Native `FillImageField` handles more than image insertion. Its logs identify two distinct text destinations: `CustomDocumentProperties[index]` and `Field.Result.Text`; the latter checks whether the Word field is locked.
+- When viewer flag `+0xF0` is enabled, the special IDs `LetterRegistrationDate`, `LetterRegistrationNo`, and `ProduceDate` enter a special path through `FindWindowExtd` (`0x0045644C`). That helper reverses slash/hyphen-delimited components while preserving separators (e.g. `A/B/C` → `C/B/A`). It is not a general date formatter and must not be applied globally.
+- The source of viewer flag `+0xF0` and the exact Word destination selected for the user's two fields are still unresolved. The Linux adapter's current generic custom-property updater cannot substitute for this native branch without a proven field-to-Writer mapping.
+
+### Active implementation checkpoint
+
+- Added `writer_direction_audit.py` and `LibreOfficeAdapter.inspect_text_direction()` as a read-only diagnostic path. It reports formatting metadata only; it does not mutate the document or log text/value content.
+- Added a focused fake-UNO unit test for an RTL paragraph containing Persian and Latin runs. The test has been authored but not executed.
+- No automatic field mapping, text normalization, or RTL formatting changes have been enabled.
