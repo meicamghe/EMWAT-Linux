@@ -163,7 +163,7 @@ A focused corrective change was added:
 
 - The supervised `soffice` command now includes `--nologo`. The supervisor still starts at login and exposes its UNO listener, but should no longer display the startup splash.
 - After loading an Almas document, the adapter explicitly makes the frame/container window visible and asks the frame layout manager to show `private:resource/menubar/menubar`, creating the resource if it is not already available. LibreOffice retains its normal UI-state persistence behavior.
-- The document event listener now treats the UNO `OnUnload` document event as an additional close-confirmation path, alongside the close-listener disposal callback. This is intended to avoid relying on only one callback route when a user closes the visible Writer window.
+- The document close listener now treats `XCloseListener.notifyClosing` as the primary close confirmation; component `disposing` and the document `OnUnload` event remain independent fallback notifications.
 
 Regression tests were added for the menu-bar visibility request, `OnUnload` dispatch, and `--nologo` startup argument. They have **not** been executed. The user's actual desktop must still confirm that the menu appears and the window closes normally. If close still hangs, capture the service journal and determine whether the UI is blocked inside the final `storeToURL` snapshot in `queryClosing`; do not disable the final snapshot or silently return an older recovery copy.
 
