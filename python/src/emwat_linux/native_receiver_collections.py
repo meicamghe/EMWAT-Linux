@@ -49,4 +49,18 @@ def build_tokenized_receivers_fallback(
     return tuple(result)
 
 
-__all__ = ["build_tokenized_receivers_fallback"]
+def drop_native_cc_collection_first_item(trimmed_items: Iterable[str]) -> tuple[str, ...]:
+    """Mirror the native post-trim first-item removal for both CC collections.
+
+    The caller must pass the collection after the separate native blank-item
+    cleanup step. The native code removes index zero whenever the collection
+    is nonempty. This helper does not infer why that first item is removed.
+    """
+    items = _materialize_text_items(trimmed_items, name="trimmed_cc_items")
+    return items[1:] if items else ()
+
+
+__all__ = [
+    "build_tokenized_receivers_fallback",
+    "drop_native_cc_collection_first_item",
+]
