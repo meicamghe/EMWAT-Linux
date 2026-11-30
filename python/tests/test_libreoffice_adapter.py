@@ -12,6 +12,8 @@ from emwat_linux.libreoffice_adapter import (
     _DocumentCloseListener,
     _ModifyListener,
     _default_user_profile_path,
+    _ensure_document_window_visible,
+    _DocumentEventListener,
     _file_url,
     _running_libreoffice_pids,
     _source_extension,
@@ -460,6 +462,38 @@ class LibreOfficeAdapterUnitTests(unittest.TestCase):
         listener.modified(object())
         listener.disposing(object())
         self.assertEqual(changes, ["changed"])
+
+
+    def test_document_window_visibility_restores_menubar_and_frame(self):
+        calls = []
+        layout = SimpleNamespace(
+            setVisible=lambda value: calls.append(("layout_visible", value)),
+            showElement=lambda value: calls.append(("show_element", value)),
+            doLayout=lambda: calls.append(("layout",)),
+        )
+        container = SimpleNamespace(
+            setVisible=lambda value: calls.append(("window_visible", value))
+        )
+        frame = SimpleNamespace(LayoutManager=layout, ContainerWindow=container)
+        controller = SimpleNamespace(getFrame=lambda: frame)
+        document = SimpleNamespace(getCurrentController=lambda: controller)
+
+        self.assertTrue(_ensure_document_window_visible(document))
+        self.assertIn(("show_element", "private:resource/menubar/menubar"), calls)
+        self.assertIn(("window_visible", True), calls)
+
+    def test_document_unload_event_confirms_close_independently(self):
+        saved = []
+        unloaded = []
+        listener = _DocumentEventListener(
+            lambda: saved.append(True),
+            lambda: unloaded.append(True),
+        )
+        listener.documentEventOccured(SimpleNamespace(EventName="OnSaveDone"))
+        self.assertEqual(saved, [True])
+        self.assertEqual(unloaded, [])
+        listener.documentEventOccured(SimpleNamespace(EventName="OnUnload"))
+        self.assertEqual(unloaded, [True])
 
 
 if __name__ == "__main__":
