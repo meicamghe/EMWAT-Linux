@@ -1317,3 +1317,11 @@ The screenshots `when open.png` and `when close.png` committed on 2026-11-25 exp
 - Added `writer_field_target_audit.py`: compares raw EMWAT field IDs and twin members against Writer custom properties, DocInfo.Custom fields, bookmarks, named ranges, sections, tables, frames, graphics and indexes. Matching is exact/case-sensitive and reported as candidates only; it does not mutate documents or infer target priority.
 - Added focused unit tests and `docs/EMWAT-XML-WRITER-FIELD-COMPATIBILITY.md` documenting confirmed XML facts, separate transformation/external-image workstreams, and the fixture evidence needed before enabling automatic writes.
 - Branch head: `12c4e5abe808b6d865a422c460702b0f6d913f2e`. No tests or CI were run. Do not claim automatic field mapping or Almas template compatibility from these audits.
+
+
+## 2026-11-30 — Native Word/XML field identity clarification
+
+- Reconfirmed from the recovered native `AddCustomDocPropertiesToDic` trace: Word CustomDocumentProperties are enumerated in order; each item at index *i* is paired with `wordConfig.fields[i]`; the original Word property name remains the descriptor/dictionary key.
+- This means three names/identities must remain separate: Word property key, XML field `id`, and any Writer property/field target. A raw equality check between XML `id` and Writer custom-property name can miss the native pairing or suggest a false match.
+- Added `native_word_field_alignment.py` as a read-only report joining Word property name to XML field by native index, then checking exact Writer custom-property and DocInfo.Custom candidates.
+- Tests are added but not run. No automatic field mapping is enabled. Real template + Writer catalog + one controlled field update are still required to validate individual business fields.
