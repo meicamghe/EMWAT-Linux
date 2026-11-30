@@ -340,11 +340,12 @@ class LibreOfficeAdapter:
         if not _PROFILE_SESSION_LOCK.acquire(timeout=self._connect_timeout):
             raise RuntimeError("libreoffice_profile_busy")
         profile_lock_acquired = True
-        work_dir = Path(tempfile.mkdtemp(prefix="emwat-lo-"))
+        work_dir: Path | None = None
         process: subprocess.Popen[bytes] | None = None
         recovery_session_id: str | None = None
         handle: _OfficeHandle | None = None
         try:
+            work_dir = Path(tempfile.mkdtemp(prefix="emwat-lo-"))
             running_pids = _running_libreoffice_pids()
             if running_pids:
                 raise RuntimeError("libreoffice_user_profile_in_use_close_existing_instance")
@@ -463,7 +464,8 @@ class LibreOfficeAdapter:
                     handle.recovery_thread.join(timeout=2)
             if process is not None:
                 _stop_process(process, terminate_timeout=3, kill_timeout=2)
-            shutil.rmtree(work_dir, ignore_errors=True)
+            if work_dir is not None:
+                shutil.rmtree(work_dir, ignore_errors=True)
             if recovery_session_id is not None:
                 try:
                     self._recovery_store.remove_session(recovery_session_id)
