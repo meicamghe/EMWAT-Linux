@@ -74,8 +74,8 @@ def _ensure_document_window_visible(document: object) -> bool:
     """Restore the Writer frame and its standard menu bar after UNO loading.
 
     LibreOffice can inherit a hidden layout-manager state from its user profile.
-    Explicitly expose the normal menubar and frame for Almas-opened documents;
-    this does not rewrite the user's persistent profile preferences.
+    Explicitly expose the normal menubar and frame for Almas-opened documents.
+    LibreOffice retains ownership of its normal UI-state persistence behavior.
     """
     try:
         frame = document.getCurrentController().getFrame()
@@ -94,7 +94,11 @@ def _ensure_document_window_visible(document: object) -> bool:
     if layout_manager is not None:
         try:
             layout_manager.setVisible(True)
-            layout_manager.showElement("private:resource/menubar/menubar")
+            menubar_url = "private:resource/menubar/menubar"
+            if not layout_manager.showElement(menubar_url):
+                # Some profile states have the menu resource hidden/uncreated.
+                layout_manager.createElement(menubar_url)
+                layout_manager.showElement(menubar_url)
             layout_manager.doLayout()
             changed = True
         except Exception:
