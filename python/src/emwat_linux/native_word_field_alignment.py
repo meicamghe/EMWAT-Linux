@@ -19,6 +19,13 @@ class NativeWordFieldAlignmentRow:
     word_property_name: str
     xml_field_id: str | None
     xml_twin_members: tuple[str, ...]
+    xml_encryption: str | None
+    xml_mimetype: str | None
+    xml_external_parameter: str | None
+    xml_separator: str | None
+    xml_concater: str | None
+    xml_concator: str | None
+    xml_text_present: bool | None
     property_name_equals_xml_field_id: bool | None
     writer_custom_property_exists: bool
     writer_docinfo_custom_field_exists: bool
@@ -63,6 +70,7 @@ def audit_native_word_field_alignment(
     for descriptor in descriptors:
         xml_field = descriptor.xml_field
         xml_field_id = xml_field.field_id if xml_field is not None else None
+        xml_attributes = xml_field.attributes if xml_field is not None else {}
         twin_members: tuple[str, ...] = ()
         if hasattr(descriptor, "first_field_name"):
             twin_members = (
@@ -88,6 +96,13 @@ def audit_native_word_field_alignment(
             word_property_name=descriptor.property_name,
             xml_field_id=xml_field_id,
             xml_twin_members=twin_members,
+            xml_encryption=xml_attributes.get("encryption"),
+            xml_mimetype=xml_attributes.get("mimetype"),
+            xml_external_parameter=xml_attributes.get("paramId"),
+            xml_separator=xml_attributes.get("separator"),
+            xml_concater=xml_attributes.get("concater"),
+            xml_concator=xml_attributes.get("concator"),
+            xml_text_present=bool(xml_field.text) if xml_field is not None else None,
             property_name_equals_xml_field_id=equal,
             writer_custom_property_exists=property_exists,
             writer_docinfo_custom_field_exists=docinfo_exists,
