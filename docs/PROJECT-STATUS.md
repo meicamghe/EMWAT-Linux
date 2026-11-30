@@ -2491,3 +2491,13 @@ This narrows the critical unknown: capture and decode the POST body and response
 - Per-document cleanup must release only that document. Supervisor shutdown must be explicit and tied to Bridge/service lifecycle. Concurrent UNO operations require dedicated synchronization; waiting for a user close must not hold the supervisor lock.
 - If standalone LibreOffice was started before the supervisor without a UNO listener, the adapter must continue to fail closed. Do not start a second process against the same profile or use `--nolockcheck`. Desktop-launch integration is a separate, reversible phase.
 - Architecture and acceptance tests: [LIBREOFFICE-MULTI-DOCUMENT-ARCHITECTURE.md](LIBREOFFICE-MULTI-DOCUMENT-ARCHITECTURE.md). This is a design checkpoint, not an implementation or runtime-test pass.
+
+
+## 2026-11-30 — Shared LibreOffice runtime code checkpoint
+
+- Replaced the per-document process lifecycle with an adapter-owned shared LibreOffice supervisor: one process/UNO Desktop/profile, multiple independent Writer components.
+- Per-document handles retain independent scratch files, output files, recovery sessions, listeners and close state. Cleaning one handle does not terminate the shared process or remove other handles.
+- Shared UNO operations are serialized; adapter shutdown is deferred while documents remain active and is wired to Bridge service shutdown.
+- Added a fake-UNO lifecycle test covering two document handles, one process, isolated cleanup and deferred shutdown. Tests have not yet been run.
+- Still unsupported: attaching to a standalone LibreOffice instance that was launched before the supervisor without an UNO listener. Desktop launcher integration and real Linux desktop acceptance tests remain open.
+- Detailed status and acceptance matrix: [LIBREOFFICE-MULTI-DOCUMENT-ARCHITECTURE.md](LIBREOFFICE-MULTI-DOCUMENT-ARCHITECTURE.md).
