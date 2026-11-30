@@ -1391,4 +1391,4 @@ The screenshots `when open.png` and `when close.png` committed on 2026-11-25 exp
 
 - Artifact 14204378458 confirms `Receivers`, `ReceiverDeps`, `ccReceivers`, and `ccReceiverDeps` bypass the `TDocumentCProperty` custom-property update branch in `FillImageField` and use the Word `Field.Result.Text` path.
 - For the spacing issue, inspect the actual Writer text-field anchor's paragraph writing mode, `ParaAdjust`, run locales and mixed-script font properties. Do not apply right alignment globally or alter the receiver string before checking it.
-- `writer_direction_audit.py` now includes text-field service names and the `Name` identifier for `DocInfo.Custom` fields only; it never reads field presentation/result text. The unit test was updated but not run.
+- `writer_direction_audit.py` now includes text-field service names and whitelisted known EMWAT field `Name` identifiers; it never reads field presentation/result text. The unit test was updated but not run.
