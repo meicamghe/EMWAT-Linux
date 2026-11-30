@@ -258,6 +258,7 @@ class LibreOfficeIntegrationTests(unittest.TestCase):
             connect_timeout_seconds=30,
             close_timeout_seconds=10,
         )
+        self.addCleanup(adapter.shutdown)
         service = EditWordDocumentService(adapter)
         handler = create_editword_handler(
             service,
