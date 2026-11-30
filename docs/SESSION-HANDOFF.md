@@ -1,3 +1,10 @@
+## تکمیل پوشش واقعی Writer direction audit و workflow — 2026-11-30
+
+- تست UNO واقعی `test_libreoffice_integration.py` اکنون پس از بازکردن سند، `LibreOfficeAdapter.inspect_text_direction()` را فراخوانی می‌کند و وجود paragraph metadata و عدم افشای متن سند در report را بررسی می‌کند.
+- workflow `libreoffice-integration.yml` اکنون تغییرات `writer_direction_audit.py` و تست مستقل آن را در هر دو trigger از نوع push و pull_request پوشش می‌دهد؛ قبلاً فقط تغییرات adapter باعث اجرای این مسیر می‌شد.
+- `python-bridge.yml` همچنان کل `python/**` را با unittest discover پوشش می‌دهد؛ اجرای workflowها عمداً انجام نشده تا مصرف GitHub Actions بدون درخواست کاربر ایجاد نشود.
+- این تغییر فقط پوشش تست است؛ هیچ رفتار Writer یا سند کاربر را تغییر نمی‌دهد. تست واقعی UNO و کل suite هنوز اجرا نشده‌اند.
+
 ## مهندسی معکوس معنای فیلدها — 2026-11-30
 
 - سند `docs/FIELD-SEMANTICS-REVERSE-ENGINEERING.md` اضافه شد و مسیرهای native را به تفکیک text/base64، انتخاب مقصد، twin fields، گیرنده/CC، تصاویر/امضا و transformهای ویژه ثبت می‌کند.
