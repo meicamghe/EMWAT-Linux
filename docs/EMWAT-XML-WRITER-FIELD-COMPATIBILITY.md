@@ -91,3 +91,10 @@ behavior. The audit is read-only and excludes field values.
 
 Focused tests were added but have not been executed. No test or CI run is
 implied by this change.
+
+
+## Native special-field component transform — 2026-11-30
+
+The recovered FillImageField path applies FindWindowExtd to exactly LetterRegistrationDate, LetterRegistrationNo, and ProduceDate when the internal viewer flag at offset +0xF0 is enabled. The helper reverses slash/hyphen-delimited components; e.g. 1405/09/30 becomes 30/09/1405. This is a field-specific compatibility behavior, not a general date formatter.
+
+Added native_field_value_transforms.py with an explicit opt-in gate and tests for slash, hyphen, mixed separators, and untouched fields. The source of the native +0xF0 flag has not yet been mapped to a verified request setting, so the transform is deliberately not wired into the document path or enabled by default. Tests have not been run.
