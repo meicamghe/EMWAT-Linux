@@ -163,6 +163,11 @@ class WriterDirectionAuditTests(unittest.TestCase):
         report = inspect_writer_text_direction(FakeDocumentWithPageStyle())
         self.assertEqual(report.page_styles_inspected, 1)
         self.assertEqual(report.header_footer_regions_inspected, 1)
+        self.assertEqual(len(report.page_style_properties), 1)
+        style_index, style_properties = report.page_style_properties[0]
+        self.assertEqual(style_index, 0)
+        self.assertIn(("WritingMode", "RL_TB"), style_properties)
+        self.assertIn(("HeaderIsOn", "True"), style_properties)
         header_paragraphs = [
             paragraph for paragraph in report.paragraphs
             if paragraph.location.startswith("page-style[0]/header/")
