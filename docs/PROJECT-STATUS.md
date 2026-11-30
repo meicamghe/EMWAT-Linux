@@ -2630,3 +2630,9 @@ This narrows the critical unknown: capture and decode the POST body and response
 - پس از fallback، native با System.SysUtils.Trim (آدرس 0x00403268) مقادیر خالی/فقط whitespace را از collectionهای Receivers، ReceiverDeps، ccReceivers و ccReceiverDeps حذف می‌کند؛ این cleanup در loop مربوط به tokenizedReceivers دیده نمی‌شود.
 - helper خالص native_receiver_collections.py و تست‌های آن اضافه شدند. ورودی helper باید رشته‌های از قبل decodeشده باشد؛ هیچ trim، decode یا mutation در آن انجام نمی‌شود.
 - تست/CI اجرا نشده و helper به مسیر production وصل نشده است.
+## توسعه موازی ممیزی RTL و شکل ورودی گیرنده — 2026-11-30
+
+- Writer direction audit اکنون علاوه بر body، table، text frame، header و footer فعال PageStyle را نیز پیمایش می‌کند. نام PageStyle و شناسه سلول جدول در گزارش منتشر نمی‌شود؛ فقط index/ordinal ثبت می‌شود.
+- helper `receiver_shape_audit.py` و تست‌های آن اضافه شد. فقط شاخص‌های شکلی مقادیر decodeشده گیرنده/CC را می‌دهد (طول، تعداد فاصله، فاصله تکراری، whitespace ابتدا/انتها، tab/newline، dagger و plus) و هیچ متن/نامی را بازنمی‌گرداند. payload باینری فقط با byte length گزارش می‌شود.
+- static trace تکمیلی: GetDocFieldIndex مجموعه Word Fields را enumerate و با active-field list تطبیق می‌دهد؛ FillTextField نقش MIME/type dispatcher دارد و setter متنی نهایی محسوب نمی‌شود.
+- تست/CI اجرا نشده؛ این ابزارها فقط تشخیصی و read-only هستند و به mutation سند یا logging production وصل نشده‌اند.
