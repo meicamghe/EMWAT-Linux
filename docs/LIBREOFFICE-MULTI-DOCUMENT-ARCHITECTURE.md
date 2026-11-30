@@ -154,3 +154,15 @@ If the user starts LibreOffice before the supervisor without the UNO listener, t
 This is an implementation checkpoint, not a test pass or a claim that the pre-existing-standalone-instance case is solved.
 
 - Additional cleanup race hardening: if a recovery snapshot worker is still inside a potentially blocking UNO call after the short join window, cleanup now defers resource deletion to a daemon waiter. The work directory and runtime handle remain owned until that worker actually exits; this prevents the recovery loop's temporary snapshot path from racing with directory removal. A focused regression test covers the deferred path; it has not been run.
+
+## Follow-up for the 2026-11-30 desktop test report
+
+The user reported three visible symptoms on the target Ubuntu desktop: the Writer menu/tabs at the top of the window are absent, the document does not close, and the LibreOffice splash logo appears after login without a document window.
+
+A focused corrective change was added:
+
+- The supervised `soffice` command now includes `--nologo`. The supervisor still starts at login and exposes its UNO listener, but should no longer display the startup splash.
+- After loading an Almas document, the adapter explicitly makes the frame/container window visible and asks the frame layout manager to show `private:resource/menubar/menubar`. This is a per-window correction; it does not rewrite the user's saved profile settings.
+- The document event listener now treats the UNO `OnUnload` document event as an additional close-confirmation path, alongside the close-listener disposal callback. This is intended to avoid relying on only one callback route when a user closes the visible Writer window.
+
+Regression tests were added for the menu-bar visibility request, `OnUnload` dispatch, and `--nologo` startup argument. They have **not** been executed. The user's actual desktop must still confirm that the menu appears and the window closes normally. If close still hangs, capture the service journal and determine whether the UI is blocked inside the final `storeToURL` snapshot in `queryClosing`; do not disable the final snapshot or silently return an older recovery copy.
