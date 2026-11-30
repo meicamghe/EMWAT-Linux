@@ -2506,3 +2506,5 @@ This narrows the critical unknown: capture and decode the POST body and response
 - Shutdown safety refinement: the supervisor checks the complete UNO Desktop for open components before process termination. Unrelated user documents are preserved; an inconclusive UNO state fails safe and keeps LibreOffice running. Fake-UNO coverage now includes two Almas documents and an unrelated desktop document together.
 
 - Bridge startup now prestarts the shared UNO-enabled LibreOffice supervisor from the existing desktop-login autostart. This supports the normal order where the service starts first and ordinary LibreOffice documents are opened afterward. An instance already running before Bridge startup remains non-attachable and is intentionally rejected; close it once and restart the service.
+
+- Added an opt-in real-UNO multi-document integration test (two Almas docs plus an unrelated desktop document, independent close order). It requires `EMWAT_RUN_LIBREOFFICE_INTEGRATION=1` and has not been executed in this environment.
