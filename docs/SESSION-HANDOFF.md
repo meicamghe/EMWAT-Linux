@@ -1422,3 +1422,4 @@ The screenshots `when open.png` and `when close.png` committed on 2026-11-25 exp
 
 - After the separate blank-item cleanup, ShowRecAndCcOptionForm removes index zero from nonempty `ccReceivers` (+0x98) and `ccReceiverDeps` (+0x9C). It does not perform the same unconditional first-item removal on `Receivers` (+0x8C) or `ReceiverDeps` (+0x94).
 - Added `drop_native_cc_collection_first_item()` for already-cleaned CC collections only. The meaning of the removed entry is not established; do not label it a placeholder without fixture/UI evidence.
+- Writer direction audit refinement: page-style metadata is now included in the report (WritingMode/WritingMode2 and enabled/shared header/footer flags), not merely used internally to decide which regions to traverse. Tests were authored but not run.
