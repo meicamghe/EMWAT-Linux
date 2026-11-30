@@ -216,3 +216,13 @@ Reading the five direct SetFieldValue call sites in order together with the imme
 | +0x9C | ccReceiverDeps | fourth configured field slot at +0xE4, then collection +0x9C |
 
 This maps the collection slots to their source groups; it does not yet establish the full UI selection rules, department/receiver concatenation grammar, or exact final Word field text. The implementation must preserve these five source groups independently until those semantics are traced.
+
+### Tokenized receiver fallback and blank-item cleanup
+
+The same ShowRecAndCcOptionForm trace provides an additional deterministic rule:
+
+- If the tokenizedReceivers collection is nonempty, it is kept as supplied.
+- If it is empty, the routine walks Receivers in steps of two, concatenates each adjacent pair as item[i] + U+2020 DAGGER + item[i+1], and preserves an odd trailing item by itself.
+- After this fallback, the routine removes blank/whitespace-only entries (using System.SysUtils.Trim at 0x00403268) from Receivers, ReceiverDeps, ccReceivers, and ccReceiverDeps. The tokenizedReceivers collection is not passed through that same blank-item cleanup loop.
+
+Added native_receiver_collections.build_tokenized_receivers_fallback() as a pure helper over already-decoded strings. It preserves whitespace and does not mutate input collections; blank cleanup remains a separate native step and is not guessed here. The helper is not wired into the live request path.
