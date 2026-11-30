@@ -1289,3 +1289,11 @@ The screenshots `when open.png` and `when close.png` committed on 2026-11-25 exp
 - The service now calls `start_supervisor()` before accepting bridge traffic, so the login-time XDG autostart creates the UNO-enabled LibreOffice instance before the user opens ordinary desktop documents. Subsequent normal LibreOffice launches should forward documents to that shared profile/instance. If LibreOffice was already running before the service starts, it still has no injected UNO listener and remains a fail-closed startup condition; close it once and restart the service.
 
 - Added an opt-in real-UNO integration test for two Almas document handles plus a third unrelated desktop document, verifying independent closes and continued usability of the unrelated document. It is gated by `EMWAT_RUN_LIBREOFFICE_INTEGRATION=1`; it has not been executed here.
+
+
+## 2026-11-30 — Preserve Writer resources after close timeout
+
+- Corrected `LibreOfficeAdapter.wait_for_close()` so `libreoffice_close_timeout` no longer calls `_cleanup()` while the Writer component may still be open. The handle remains registered in the shared runtime; its work directory, final-output destination, and recovery session remain available.
+- The document close/disposal callback now marks the handle closed and, only when timeout cleanup was requested, schedules document cleanup on a separate daemon thread rather than doing filesystem/UNO work inside the PyUNO callback.
+- `_cleanup()` is guarded against duplicate concurrent invocations. Added `test_close_timeout_preserves_document_resources_until_real_close` to cover retention before disposal and cleanup after `notifyClosed`.
+- Updated `docs/LIBREOFFICE-MULTI-DOCUMENT-ARCHITECTURE.md`. Changes are committed on `feat/writer-field-alignment-audit`; `main` is unchanged. Tests and CI remain unexecuted; do not treat this as runtime verification.
