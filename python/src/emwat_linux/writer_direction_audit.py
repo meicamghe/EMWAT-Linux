@@ -217,7 +217,7 @@ def _page_style_texts(document: object):
         for property_name, region_name in _HEADER_FOOTER_TEXT_PROPERTIES:
             enabled_name = "HeaderIsOn" if region_name.startswith("header") else "FooterIsOn"
             enabled = dict(page_props).get(enabled_name)
-            if enabled == "False":
+            if enabled != "True":
                 continue
             try:
                 available = {
