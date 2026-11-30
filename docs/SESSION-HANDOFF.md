@@ -1406,3 +1406,8 @@ The screenshots `when open.png` and `when close.png` committed on 2026-11-25 exp
 
 - In ShowRecAndCcOptionForm, the five collection slots map structurally to the five source groups: +0x8C Receivers, +0x90 tokenizedReceivers optional attribute, +0x94 ReceiverDeps, +0x98 ccReceivers, +0x9C ccReceiverDeps.
 - This is a source-group association from direct call/collection-write order, not a complete model of checkbox selection, filtering, or final text assembly. Keep all five groups distinct until those semantics are traced.
+### Native receiver tokenization fallback
+
+- If tokenizedReceivers is nonempty, native retains it. If empty, it builds values from adjacent Receivers pairs joined with U+2020 DAGGER; an odd trailing item is retained alone.
+- It subsequently removes blank/whitespace-only entries from Receivers, ReceiverDeps, ccReceivers and ccReceiverDeps using System.SysUtils.Trim. The tokenizedReceivers list is not cleaned by that same loop.
+- Added a pure helper and tests, not wired into runtime. Do not infer decoding, UI selection, or final text formatting from this fallback alone.
