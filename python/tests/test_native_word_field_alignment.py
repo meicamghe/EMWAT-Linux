@@ -24,8 +24,8 @@ def writer_catalog():
 class NativeWordFieldAlignmentTests(unittest.TestCase):
     def test_joins_property_and_xml_field_by_native_index_not_identifier(self):
         fields = (
-            WordField(attributes={"id": "LetterSubject"}, text=""),
-            WordField(attributes={"id": "SignerStart†SignerEnd"}, text=""),
+            WordField(attributes={"id": "LetterSubject", "encryption": "urlencoded", "mimetype": "text/plain", "paramId": "letterSubject"}, text=""),
+            WordField(attributes={"id": "SignerStart†SignerEnd", "separator": "|", "concator": ","}, text="value"),
         )
         maps = build_word_custom_property_field_maps(
             ("NativeSubjectProperty", "NativeSignerProperty"),
@@ -44,6 +44,12 @@ class NativeWordFieldAlignmentTests(unittest.TestCase):
         )
         self.assertTrue(audit.rows[0].writer_custom_property_exists)
         self.assertTrue(audit.rows[0].writer_docinfo_custom_field_exists)
+        self.assertEqual(audit.rows[0].xml_encryption, "urlencoded")
+        self.assertEqual(audit.rows[0].xml_mimetype, "text/plain")
+        self.assertEqual(audit.rows[0].xml_external_parameter, "letterSubject")
+        self.assertEqual(audit.rows[1].xml_separator, "|")
+        self.assertEqual(audit.rows[1].xml_concator, ",")
+        self.assertTrue(audit.rows[1].xml_text_present)
         self.assertFalse(audit.rows[1].writer_custom_property_exists)
         self.assertEqual(
             audit.property_xml_id_mismatches,
