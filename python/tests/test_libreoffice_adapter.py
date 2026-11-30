@@ -167,6 +167,8 @@ class LibreOfficeAdapterUnitTests(unittest.TestCase):
                 patch.object(adapter, "_connect", return_value=context),
                 patch("emwat_linux.libreoffice_adapter._uno_listener_proxy", side_effect=lambda delegate, **_kw: delegate),
             ):
+                adapter.start_supervisor()
+                self.assertEqual(len(process_factory_calls), 1)
                 request = SimpleNamespace(document_bytes=_CFB_SIGNATURE + b"fixture")
                 first = adapter.open_document(
                     request, on_modified=lambda: 1, on_saved=lambda: None
