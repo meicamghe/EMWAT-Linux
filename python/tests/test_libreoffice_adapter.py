@@ -77,6 +77,10 @@ class FakeProcess:
         return self.returncode
 
 class FakeSharedDocument(FakeDocument):
+    def __init__(self):
+        super().__init__()
+        self.closed = False
+
     def addModifyListener(self, listener):
         self.modify_listener = listener
 
@@ -117,6 +121,11 @@ class FakeDesktop:
         document = FakeSharedDocument()
         self.documents.append(document)
         return document
+
+    def getComponents(self):
+        return SimpleNamespace(
+            hasElements=lambda: any(not document.closed for document in self.documents)
+        )
 
 
 class FakeServiceManager:
@@ -174,10 +183,12 @@ class LibreOfficeAdapterUnitTests(unittest.TestCase):
                 self.assertFalse(adapter.shutdown())
                 self.assertFalse(process.terminated)
 
+                first.document.closed = True
                 adapter._cleanup(first)
                 self.assertFalse(process.terminated)
                 self.assertEqual(first.runtime.handles, {second})
 
+                second.document.closed = True
                 adapter._cleanup(second)
                 self.assertTrue(process.terminated)
                 self.assertEqual(second.runtime.handles, set())
