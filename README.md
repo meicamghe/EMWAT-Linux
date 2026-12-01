@@ -37,6 +37,7 @@ EMWAT واسط محلی بین اتوماسیون تحت وب الماس گام 
 - [تحلیل دقیق APIهای ImageGear](docs/GEAR-API-CALLS.md)
 - [مهندسی معکوس افزونه ImageGear LZW و IGLZW32S.DLL](docs/IGLZW32S-REVERSE-ENGINEERING.md)
 - [تحلیل قرارداد انتخاب اسکنر و رابط‌های callback](docs/SCANNER-INTERFACE-ANALYSIS.md)
+- [قرارداد اعتبارسنجی و ایمنی اسکنر بومی](docs/SCANNER-VALIDATION-CONTRACT-2026-12-01.md)
 - ابزار [استخراج GUID/ProgID و Resourceها](tools/EMWAT-COM-Resource-Analyzer.py)
 
 ## گزارش‌ها و فایل‌های مرجع موجود
