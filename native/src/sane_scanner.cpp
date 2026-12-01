@@ -254,6 +254,14 @@ ImagePage SaneScannerBackend::scan_one(const std::string& device_id, const ScanO
         throw ScannerError(std::string("Cannot read scan parameters: ") + sane_strstatus(status));
     }
 
+    // scan_one() promises one complete image. SANE may expose a
+    // multi-frame sequence (for example separate color planes); returning
+    // only its first frame would silently corrupt the acquired page.
+    if (!params.last_frame) {
+        sane_cancel(device.get());
+        throw ScannerError("Scanner produced a multi-frame sequence; scan_one supports one complete frame only");
+    }
+
     PixelFormat format;
     std::size_t channels = 0;
     if (params.format == SANE_FRAME_GRAY && params.depth == 8) {
