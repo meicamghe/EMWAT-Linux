@@ -52,6 +52,9 @@ public:
 // Throws ScannerError when a device reports that additional frames follow.
 void require_single_scan_frame(bool last_frame);
 
+// Reject empty or embedded-NUL device IDs before passing them through SANE's C-string API.
+void require_valid_scanner_device_id(const std::string& device_id);
+
 // Validate a string option before copying it into a SANE option buffer.
 // Reject empty values, embedded NULs, and values that cannot fit with a terminator.
 void require_valid_scanner_option_value(const std::string& value, std::size_t buffer_size);
