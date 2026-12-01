@@ -179,3 +179,24 @@ def test_preflight_reports_capability_query_failure_as_not_ready():
     assert not result.ready
     assert result.printer_name == "office"
     assert result.errors == ("CUPS printer capability query failed: CUPS printer capability query failed",)
+
+
+def test_capability_failure_preserves_known_printer_rejection():
+    from emwat_linux.cups_backend import CupsBackendError
+
+    class RejectedAndUnavailable(FakeConnection):
+        def __init__(self):
+            super().__init__(accepting=False)
+
+        def getPrinterAttributes(self, name, requested_attributes=None):
+            raise RuntimeError("transport unavailable")
+
+    result = validate_print_request(
+        PrintRequest(printer_id="office"),
+        CupsPrinterBackend(RejectedAndUnavailable()),
+    )
+    assert not result.ready
+    assert result.errors == (
+        "selected printer is not accepting jobs",
+        "CUPS printer capability query failed: CUPS printer capability query failed",
+    )
