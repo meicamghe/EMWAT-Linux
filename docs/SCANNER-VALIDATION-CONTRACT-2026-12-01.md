@@ -58,3 +58,8 @@ The recovered design keeps discovery, acquisition, page delivery, image/page sto
 ## Fixed-point resolution hardening — 2026-12-01
 
 The SANE_TYPE_FIXED resolution path no longer applies SANE_FIX directly to an arbitrary finite DPI value. It now converts through a checked signed 16.16 helper, rejects non-finite/non-positive/out-of-range values before rounding, and verifies the rounded integer remains representable. Hardware-independent native tests cover 300 DPI, the maximum signed 16.16 value, zero, infinity, NaN and 32768 DPI. The CMake file already registers `tests/test_scanner.cpp` as the `scanner_backend_contract` CTest target. These code/test changes have not been compiled or executed in this session; no physical scanner behavior is claimed.
+
+
+## SANE option ordering — 2026-12-01
+
+The scan configuration sequence now applies mode and source before the requested resolution. SANE backends may reload option descriptors or reset dependent values after mode/source changes; setting DPI first could therefore be silently overridden by a later option change. The backend now sets mode, then source, then resolution, and reads back the effective DPI after configuration. This ordering is a defensive implementation decision; a vendor-device matrix is still required to prove behavior across physical scanners. No hardware validation is claimed.
