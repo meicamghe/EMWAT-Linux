@@ -14,6 +14,13 @@ def _is_ascii_digits(value: str) -> bool:
     return bool(value) and value.isascii() and value.isdecimal()
 
 
+def _parse_ascii_integer(value: str, term: str) -> int:
+    try:
+        return int(value)
+    except ValueError as exc:
+        raise PageRangeError(f"page number is too large to parse: {term!r}") from exc
+
+
 def parse_page_range(expression: str, page_count: int) -> tuple[int, ...]:
     """Expand a 1-based explicit page expression into an ordered tuple.
 
@@ -44,14 +51,15 @@ def parse_page_range(expression: str, page_count: int) -> tuple[int, ...]:
             raw_start, raw_end = (part.strip() for part in term.split("-", 1))
             if not _is_ascii_digits(raw_start) or not _is_ascii_digits(raw_end):
                 raise PageRangeError(f"range endpoints must be ASCII positive integers: {term!r}")
-            start, end = int(raw_start), int(raw_end)
+            start = _parse_ascii_integer(raw_start, term)
+            end = _parse_ascii_integer(raw_end, term)
             if start > end:
                 raise PageRangeError(f"descending page range is not allowed: {term!r}")
             values = range(start, end + 1)
         else:
             if not _is_ascii_digits(term):
                 raise PageRangeError(f"page number must be an ASCII positive integer: {term!r}")
-            values = (int(term),)
+            values = (_parse_ascii_integer(term, term),)
         for page in values:
             if page < 1:
                 raise PageRangeError("page numbers are 1-based")
