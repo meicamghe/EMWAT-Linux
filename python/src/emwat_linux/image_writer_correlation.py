@@ -63,7 +63,9 @@ def correlate_image_routes_with_writer_candidates(
     elif not isinstance(resolved_active_field_names, Mapping):
         raise TypeError("resolved_active_field_names_must_be_a_mapping")
     else:
-        resolved_names = resolved_active_field_names
+        # Snapshot caller-owned mappings so validation and classification use
+        # the same stable set even if the original mapping is later mutated.
+        resolved_names = dict(resolved_active_field_names)
         for order, name in resolved_names.items():
             if isinstance(order, bool) or not isinstance(order, int) or not 0 <= order < len(items):
                 raise ValueError("resolved_active_field_name_order_out_of_range")
