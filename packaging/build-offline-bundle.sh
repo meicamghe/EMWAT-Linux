@@ -46,15 +46,24 @@ docker run --rm --platform linux/amd64 \
         test "$(dpkg --print-architecture)" = amd64
 
         export DEBIAN_FRONTEND=noninteractive
-        apt-get update
+        apt-get -o Acquire::Retries=5 \
+          -o Acquire::http::Timeout=60 \
+          -o Acquire::https::Timeout=60 update
         # The target already has LibreOffice Writer. Install it only in this
         # disposable resolver so python3-uno dependencies are satisfied and
         # apt downloads UNO plus EMWAT dependencies, not LibreOffice itself.
-        apt-get install -y --no-install-recommends libreoffice-writer
+        apt-get -o Acquire::Retries=5 \
+          -o Acquire::http::Timeout=60 \
+          -o Acquire::https::Timeout=60 \
+          install -y --no-install-recommends libreoffice-writer
         apt-get \
+          -o Acquire::Retries=5 \
+          -o Acquire::http::Timeout=60 \
+          -o Acquire::https::Timeout=60 \
           -o Dir::Cache::archives=/out/'"$bundle_name"'/debs \
           --download-only --no-install-recommends install -y \
-          "/out/$APP_DEB" python3-cryptography python3-keyring libperl5.40
+          "/out/$APP_DEB" python3-cryptography python3-keyring libperl5.40 \
+          fonts-ir fonts-vazirmatn fonts-irannastaliq
 
         cp "/out/$APP_DEB" "/out/'"$bundle_name"'/debs/"
     '
