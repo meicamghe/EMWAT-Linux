@@ -80,8 +80,7 @@ apt_local() {
 
 apt_local update
 apt_local --no-download --no-install-recommends install -y \
-    emwat-linux python3-cryptography python3-keyring \
-    fonts-ir fonts-vazirmatn fonts-irannastaliq
+    emwat-linux fonts-ir fonts-vazirmatn fonts-irannastaliq
 
 for font_package in fonts-ir fonts-vazirmatn fonts-irannastaliq; do
     dpkg-query -W -f='${Status}\n' "$font_package" 2>/dev/null | grep -Fx 'install ok installed' >/dev/null || {
