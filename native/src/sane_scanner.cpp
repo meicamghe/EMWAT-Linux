@@ -64,8 +64,9 @@ void set_string_option(SANE_Handle handle, const char* name, const std::string& 
     if (!descriptor) throw ScannerError(std::string("Scanner does not support option: ") + name);
     if (!(descriptor->cap & SANE_CAP_SOFT_SELECT) || !(descriptor->cap & SANE_CAP_SOFT_DETECT) ||
         (descriptor->cap & SANE_CAP_INACTIVE) || descriptor->type != SANE_TYPE_STRING ||
-        descriptor->size <= 0 || value.size() >= static_cast<std::size_t>(descriptor->size))
+        descriptor->size <= 0)
         throw ScannerError(std::string("Scanner option is unavailable or incompatible: ") + name);
+    require_valid_scanner_option_value(value, static_cast<std::size_t>(descriptor->size));
     std::vector<SANE_Char> buffer(static_cast<std::size_t>(descriptor->size), 0);
     std::memcpy(buffer.data(), value.c_str(), value.size() + 1);
     SANE_Int info = 0;
@@ -210,6 +211,12 @@ std::int32_t sane_fixed_resolution_word(double dpi) {
     if (scaled <= 0 || scaled > std::numeric_limits<std::int32_t>::max())
         throw ScannerError("Fixed-point scan resolution cannot be represented");
     return static_cast<std::int32_t>(scaled);
+}
+
+void require_valid_scanner_option_value(const std::string& value, std::size_t buffer_size) {
+    if (value.empty() || value.find('\0') != std::string::npos ||
+        buffer_size == 0 || value.size() >= buffer_size)
+        throw ScannerError("Scanner string option is empty, contains an embedded NUL, or exceeds its buffer");
 }
 
 void require_single_scan_frame(bool last_frame) {
