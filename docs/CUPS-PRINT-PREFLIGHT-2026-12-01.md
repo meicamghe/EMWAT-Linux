@@ -35,3 +35,8 @@ A CUPS discovery or printer-capability query failure now produces a not-ready pr
 ## Preserve independent preflight findings
 
 When CUPS capability lookup fails, preflight now retains any already-established printer-state errors (for example, a queue explicitly refusing jobs) and appends the capability-query failure. This avoids replacing a known rejection with a less informative transport error. A regression test covers the combined failure case; tests have not been executed in this authoring environment.
+
+
+## Queue stopped-state visibility
+
+Preflight now reports CUPS printer state 5 (stopped) as a warning independently of the accepting-jobs attribute. A stopped queue may still advertise that it accepts jobs, so the two facts are not collapsed into one Boolean or incorrectly converted into a hard rejection. An unknown/invalid state is also surfaced as a warning. Regression tests cover stopped and unknown states; tests have not been executed in this authoring environment.
