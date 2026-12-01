@@ -146,8 +146,8 @@ class ImageWriterCorrelationTests(unittest.TestCase):
                 field("SecondSign", "image/*"),
             ],
             WriterDocumentCatalog(
-                bookmarks=("FirstSign", "SecondSign"),
-                named_ranges=(),
+                bookmarks=("FirstSign",),
+                named_ranges=("SecondSign",),
                 text_sections=(),
                 text_tables=(),
                 text_frames=(),
@@ -162,12 +162,12 @@ class ImageWriterCorrelationTests(unittest.TestCase):
                          ["FirstSign", "OrdinaryText", "SecondSign"])
         self.assertEqual(
             [candidate.anchor_name for candidate in rows[0].writer_anchor_candidates],
-            ["FirstSign", "SecondSign"],
+            ["FirstSign"],
         )
         self.assertEqual(rows[1].writer_anchor_candidates, ())
         self.assertEqual(
             [candidate.anchor_name for candidate in rows[2].writer_anchor_candidates],
-            ["FirstSign", "SecondSign"],
+            ["SecondSign"],
         )
         self.assertTrue(all(row.insertion_status == "not_proven" for row in rows))
 
