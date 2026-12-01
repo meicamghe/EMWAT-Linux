@@ -6,11 +6,11 @@ Status: validation plan grounded in the existing metadata-only direction audit; 
 
 inspect_writer_text_direction() records an allowlist of Writer metadata:
 
-- Paragraph style, alignment, writing mode, margins and first-line indent.
+- Paragraph style category (familiar built-in labels are retained; custom style names are redacted), alignment, writing mode, margins and first-line indent.
 - Run locale, script-specific font names, weight, posture and character writing mode.
 - Recognized EMWAT custom-field identity for the supported field names.
 - Body paragraphs, table cells, text frames, and enabled page-style header/footer regions.
-- Anonymous structural locations and page-style ordinals, not customer text or sensitive style names.
+- Anonymous structural locations and page-style ordinals; custom paragraph style names are collapsed to `custom`, not emitted verbatim.
 
 summarize_emwat_field_directions() projects recognized EMWAT field runs together with their containing paragraph properties, run properties, field services, and location.
 
