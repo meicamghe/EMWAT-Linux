@@ -20,6 +20,10 @@ _PAGE_STYLE_PROPERTIES = (
     "WritingMode", "WritingMode2", "HeaderIsOn", "FooterIsOn",
     "HeaderIsShared", "FooterIsShared",
 )
+_STANDARD_PARAGRAPH_STYLES = frozenset({
+    "Standard", "Text Body", "Body Text", "Heading", "Title", "Subtitle",
+    "Caption", "Preformatted Text", "Quotations", "List", "Table Contents",
+})
 _KNOWN_EMWAT_FIELD_NAMES = frozenset({
     "Receivers", "ReceiverDeps", "ccReceivers", "ccReceiverDeps",
     "LetterRegistrationDate", "LetterRegistrationNo", "ProduceDate",
@@ -109,7 +113,13 @@ def _properties(obj: object, allowlist: tuple[str, ...]) -> tuple[tuple[str, str
         except Exception:
             continue
         if value is not None:
-            values.append((name, _safe_value(value)))
+            rendered = _safe_value(value)
+            # Custom template style names can contain customer or workflow
+            # identifiers. Preserve only familiar built-in labels; collapse
+            # all other names to a category while retaining the style signal.
+            if name == "ParaStyleName" and rendered not in _STANDARD_PARAGRAPH_STYLES:
+                rendered = "custom"
+            values.append((name, rendered))
     return tuple(values)
 
 
