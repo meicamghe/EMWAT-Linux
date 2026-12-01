@@ -6,6 +6,7 @@
 #include <cstring>
 #include <stdexcept>
 #include <string>
+#include <vector>
 
 #ifdef NDEBUG
 #undef NDEBUG
@@ -192,6 +193,23 @@ int main() {
     assert(inventory.options.size() == 4096);
     assert(value_read_count == 0);
     assert(descriptor_lookup_count == 4097);
+    descriptor_count = 1;
+
+    // The per-descriptor bound must not multiply into an unbounded aggregate.
+    std::vector<SANE_Word> large_words(4097, 300);
+    large_words[0] = 4096;
+    configure(SANE_TYPE_INT, SANE_CONSTRAINT_WORD_LIST, sizeof(SANE_Word));
+    option.constraint.word_list = large_words.data();
+    descriptor_count = 17;
+    inventory = backend.inspect_options("mock:scanner");
+    assert(inventory.complete);
+    assert(inventory.options.size() == 17);
+    std::size_t retained_numeric_values = 0;
+    for (const auto& item : inventory.options)
+        retained_numeric_values += item.numeric_values.size();
+    assert(retained_numeric_values == 65536);
+    assert(inventory.options.back().read_status == emwat::ScannerOptionReadStatus::truncated);
+    assert(inventory.options.back().numeric_values.empty());
     descriptor_count = 1;
 
     return 0;
