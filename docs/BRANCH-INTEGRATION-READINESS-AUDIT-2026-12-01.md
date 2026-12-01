@@ -385,3 +385,5 @@ Both are independent child branches. Neither has been merged into `main`; no PR 
 | `work/recovery-store-concurrent-writer-serialization-2026-12-01` | Child of `main` | Serializes recovery session mutations/verified reads with a no-follow cross-process lock; adds concurrent writer and lock-symlink regression tests | Tests authored only; no local run, CI, crash-injection, or multi-process runtime validation |
 
 - Page-range resource-bound follow-up also caps explicit expression length at 65,536 characters before splitting; test and documentation added on `work/native-print-page-count-resource-bound-2026-12-01`. Tests not executed.
+
+- Recovery store concurrency branch additionally rejects hard-linked lock files before permission changes and opens the lock close-on-exec; a regression test verifies the linked target mode is preserved. Tests remain unexecuted.
