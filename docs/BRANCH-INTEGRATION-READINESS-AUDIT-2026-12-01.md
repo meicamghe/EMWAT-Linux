@@ -244,3 +244,13 @@ The scanner child bounds existing SANE option traversal to 4,096 descriptors, bo
 The print child makes preflight fail closed with an explicit not-ready result when CUPS printer discovery or capability queries raise `CupsBackendError`. This is intentionally distinct from a successful query with missing optional IPP attributes, which remain warnings. Two regression tests were added for discovery and capability transport failures. Source, tests, and docs were re-read from GitHub and the branch comparison confirms exactly three changed paths. Tests were not executed and no CI was dispatched.
 
 Both branches remain independent and unmerged. `main` remains `4d09a1e8ac7d990fe1a83839ce445899ebb0f6cd`; PR #2 and PR #6 remain Open, Draft, and unmerged.
+
+
+## SANE device-list truncation follow-up — 2026-12-01
+
+- Branch: `work/sane-device-list-truncation-guard-2026-12-01`
+- Head after the two-file update: `3c45bba26ff6f7872b7af697e34e36fec037c26c`
+- Intended parent: `work/sane-descriptor-bounds-2026-12-01` at `77704b94dfe7877aef66195343d29b382e92e567`
+- Compare: 2 commits ahead, 0 behind; exactly two paths changed: `native/src/sane_scanner.cpp` and `docs/SCANNER-ADF-DUPLEX-DISCOVERY-CONTRACT-2026-12-01.md`.
+- Device enumeration now checks the first pointer after the 4,096-device cap and throws instead of returning a silently truncated list. This prevents a partial list from being mistaken for a complete inventory.
+- This is not a generic SANE descriptor inventory and does not resolve ADF/duplex semantics. No native build, test, sanitizer, or CI run was performed.
