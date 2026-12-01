@@ -50,7 +50,7 @@ int main() {
     catch (const ScannerError&) { invalid_device_id_rejected = true; }
     assert(invalid_device_id_rejected);
     invalid_device_id_rejected = false;
-    try { require_valid_scanner_device_id(std::string("scanner\\0other", 13)); }
+    try { require_valid_scanner_device_id(std::string("scanner\0other", 13)); }
     catch (const ScannerError&) { invalid_device_id_rejected = true; }
     assert(invalid_device_id_rejected);
 
