@@ -1,0 +1,21 @@
+# Immutable print request model — 2026-12-01
+
+## Implemented
+
+Added a toolkit-independent immutable Python model in `emwat_linux.print_request`:
+
+- `PageMode`: all, current, explicit.
+- `PageSelection`: keeps the selected mode and (only for explicit mode) the original expression.
+- `PrintRequest`: keeps printer identity, main and CC recipient identifiers, CC policy flags, four independent copy counts, and remember-settings intent.
+
+Each copy count is validated as an integer in the DFM-observed 1..200 range. The model preserves the two recipient groups separately and does not derive print ordering, filtering, or document variants.
+
+## Evidence boundary
+
+The fields correspond to controls recovered from `TfrmWordPrintOption` in `docs/WORD-PRINT-OPTION-DFM.md`. DFM does not establish handler algorithms, recipient ordering, persistence schema, or exact interactions between CC flags and copy categories. Accordingly, this model is data-only: it does not plan print jobs, persist settings, select printers, render documents, or dispatch CUPS/IPP jobs.
+
+Explicit page expressions are retained verbatim here. Use `emwat_linux.print_page_range.parse_page_range` only after a document page count is known; its conservative grammar is an implementation policy, not recovered Windows behavior.
+
+## Validation
+
+Tests cover defaults, immutability, page-mode invariants, independent recipient groups, boolean flags, and all four copy-count bounds. Tests were added but not executed in this environment.
