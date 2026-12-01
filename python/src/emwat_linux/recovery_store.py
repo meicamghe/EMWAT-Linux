@@ -5,7 +5,9 @@ compatibility with the Windows password-protected .easz archive.
 """
 from __future__ import annotations
 
+from contextlib import contextmanager
 from dataclasses import dataclass
+import fcntl
 import hashlib
 import json
 import os
@@ -15,6 +17,7 @@ import shutil
 import tempfile
 import time
 import uuid
+from collections.abc import Iterator
 
 
 _SESSION_ID = re.compile(r"^[0-9a-f]{32}$")
@@ -55,15 +58,20 @@ class RecoverySnapshotStore:
         self.root = Path(root).expanduser()
 
     def create_session(self) -> str:
-        self._ensure_root()
-        session_id = uuid.uuid4().hex
-        folder = self._session_dir(session_id)
-        folder.mkdir(mode=0o700)
-        folder.chmod(0o700)
-        self._fsync_directory(self.root)
-        return session_id
+        with self._exclusive_store_lock():
+            session_id = uuid.uuid4().hex
+            folder = self._session_dir(session_id)
+            folder.mkdir(mode=0o700)
+            folder.chmod(0o700)
+            self._fsync_directory(self.root)
+            return session_id
 
     def save_snapshot(self, session_id: str, payload: bytes) -> RecoverySnapshotInfo:
+        """Serialize writers so the manifest cannot race snapshot cleanup."""
+        with self._exclusive_store_lock():
+            return self._save_snapshot_locked(session_id, payload)
+
+    def _save_snapshot_locked(self, session_id: str, payload: bytes) -> RecoverySnapshotInfo:
         if not isinstance(payload, bytes) or not payload:
             raise RecoveryStoreError("recovery_snapshot_empty_or_invalid")
         if len(payload) > self.max_snapshot_bytes:
@@ -236,15 +244,44 @@ class RecoverySnapshotStore:
                 pass
 
     def remove_session(self, session_id: str) -> None:
-        folder = self._session_dir(session_id)
-        if folder.is_symlink():
-            raise RecoveryStoreError("recovery_session_symlink_rejected")
-        if folder.exists():
-            if not folder.is_dir():
-                raise RecoveryStoreError("recovery_session_not_directory")
-            shutil.rmtree(folder)
-            if self.root.exists():
+        if not self.root.exists() and not self.root.is_symlink():
+            self._session_dir(session_id)
+            return
+        with self._exclusive_store_lock():
+            folder = self._session_dir(session_id)
+            if folder.is_symlink():
+                raise RecoveryStoreError("recovery_session_symlink_rejected")
+            if folder.exists():
+                if not folder.is_dir():
+                    raise RecoveryStoreError("recovery_session_not_directory")
+                shutil.rmtree(folder)
                 self._fsync_directory(self.root)
+
+    @contextmanager
+    def _exclusive_store_lock(self) -> Iterator[None]:
+        """Acquire a cross-process lock without following root/lock symlinks."""
+        self._ensure_root()
+        directory_flags = os.O_RDONLY | getattr(os, "O_DIRECTORY", 0) | getattr(os, "O_NOFOLLOW", 0)
+        root_fd = os.open(self.root, directory_flags)
+        lock_fd = None
+        try:
+            if not os.path.isdir(self.root) or not os.stat(self.root, follow_symlinks=False).st_ino == os.fstat(root_fd).st_ino:
+                raise RecoveryStoreError("recovery_root_changed_during_lock")
+            lock_flags = os.O_CREAT | os.O_RDWR | getattr(os, "O_NOFOLLOW", 0)
+            lock_fd = os.open(".store.lock", lock_flags, 0o600, dir_fd=root_fd)
+            lock_stat = os.fstat(lock_fd)
+            if not os.path.isfile(self.root / ".store.lock") or lock_stat.st_uid != os.geteuid():
+                raise RecoveryStoreError("recovery_store_lock_invalid")
+            os.fchmod(lock_fd, 0o600)
+            fcntl.flock(lock_fd, fcntl.LOCK_EX)
+            yield
+        finally:
+            if lock_fd is not None:
+                try:
+                    fcntl.flock(lock_fd, fcntl.LOCK_UN)
+                finally:
+                    os.close(lock_fd)
+            os.close(root_fd)
 
     def _ensure_root(self) -> None:
         # XDG state is private application data. Refuse a symlink or a
