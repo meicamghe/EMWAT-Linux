@@ -119,3 +119,18 @@ A new independent child branch was created from the existing scanner contract br
 The branch extracts SANE frame geometry arithmetic into a pure helper and adds hardware-independent native test cases for dimensions, channel count, stride, overflow, and the 1 GiB allocation ceiling. The scan read loop now consumes the validated geometry result. The branch has been re-read from GitHub and compared with its intended base. Native Image Core run 46596197363 passed both normal and ASan/UBSan jobs; all four CTest targets passed in each configuration. This validates compilation and hardware-independent tests only, not physical scanner behavior.
 
 This child branch deliberately overlaps the scanner parent in the same three native paths (scanner.hpp, sane_scanner.cpp, test_scanner.cpp) because it extends that workstream. Integrate it as a continuation of the scanner branch, not as a separate cherry-pick on top of the parent. Its new documentation path is additive. main remains unchanged at 4d09a1e8ac7d990fe1a83839ce445899ebb0f6cd; PR #2 and PR #6 remain Open, Draft, and unmerged.
+
+
+---
+
+## Current refresh — CUPS printer discovery workstream (2026-12-01)
+
+| Workstream | Branch | Head | Intended base | Ahead / behind | Changed paths |
+|---|---|---|---|---:|---:|
+| CUPS discovery | work/cups-printer-discovery-2026-12-01 | 43ad2f62abe85568e8b83ab2f341c22673614615 | work/native-print-request-model-2026-12-01 at de02237a09c2783bb085e6a3f73435a2fe6599a7 | 3 / 0 | 5 |
+
+The branch adds a read-only pycups adapter for local printer enumeration and reported capabilities (color modes, sides, media, resolutions and copies range), plus injected fake-connection tests. It deliberately does not submit/cancel jobs or invent print-unit ordering. Python bridge CI run 46596918697 passed: 228 tests, 2 skipped, 50 subtests. The workflow exercised fake CUPS data only; no local CUPS daemon or physical printer was tested. The branch includes README and CUPS-specific documentation updates. README is also modified by other workstreams, so consolidate its sections during eventual integration.
+
+The scanner geometry child branch now compares 36 commits ahead and 0 behind its main-based scanner parent, with seven changed paths; its parent workstream's earlier Native Image Core run 46596197363 passed both normal and ASan/UBSan jobs (4/4 CTest targets each). This child branch should be integrated as a continuation of scanner validation, not independently on main.
+
+No branch has been merged in this refresh. main remains 4d09a1e8ac7d990fe1a83839ce445899ebb0f6cd. PR #2 and PR #6 remain Open, Draft, and unmerged.
