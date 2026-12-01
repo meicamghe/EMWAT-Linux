@@ -12,7 +12,7 @@ The current native interface separates device discovery, capability inspection, 
 - ScannerBackend: list_devices(), get_capabilities(), and scan_one().
 - SaneScannerBackend: SANE-backed implementation with a per-operation SANE session and serialized access.
 
-The implementation validates option availability before setting values, rejects invalid DPI, bounds capability enumeration, accepts the supported 8-bit Gray/RGB frame forms, checks dimensions/stride/byte-count limits (1 GiB maximum), and cancels/cleans up on acquisition failure.
+The implementation validates option availability before setting values, rejects invalid DPI, bounds capability enumeration, accepts the supported 8-bit Gray/RGB frame forms, checks dimensions/stride/byte-count limits (1 GiB maximum), and cancels/cleans up on acquisition failure. It now also rejects a SANE frame whose `last_frame` flag is false: returning only the first plane/frame would silently truncate a multi-frame scan while claiming a complete page.
 
 The generic native unit test uses a fake backend. It verifies the interface shape, device enumeration, capabilities, one-frame result, and propagated failures. It does not exercise SANE hardware or a real vendor backend.
 
@@ -50,6 +50,6 @@ The recovered design keeps discovery, acquisition, page delivery, image/page sto
 ## Current non-claims
 
 - No physical scanner model has been validated in this work.
-- ADF and duplex are not implemented as a proven parity feature.
+- ADF and duplex are not implemented as a proven parity feature. A multi-frame SANE sequence is now rejected by `scan_one()` rather than silently returning its first frame.
 - The current fake-backend test is not a SANE integration test.
 - The one-frame API is not a replacement for the complete ImageGear preview/editor workflow.
