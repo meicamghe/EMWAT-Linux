@@ -50,7 +50,7 @@ jobs:
           PACKAGE_OUTPUT: ${{ runner.temp }}/emwat-application-packages
           XDG_DATA_HOME: ${{ runner.temp }}/emwat-xdg-data
         run: |
-          sudo dpkg -i "$PACKAGE_OUTPUT/v1/emwat-linux_0.1.0_all.deb"
+          sudo apt-get install -y "$PACKAGE_OUTPUT/v1/emwat-linux_0.1.0_all.deb"
           test "$(dpkg-query -W -f='${Version}' emwat-linux)" = "0.1.0"
           python3 -c "import emwat_linux; import emwat_linux.gtk_desktop"
           emwat-linux --help
@@ -68,7 +68,7 @@ jobs:
         env:
           PACKAGE_OUTPUT: ${{ runner.temp }}/emwat-application-packages
         run: |
-          sudo dpkg -i "$PACKAGE_OUTPUT/v2/emwat-linux_0.1.1_all.deb"
+          sudo apt-get install -y "$PACKAGE_OUTPUT/v2/emwat-linux_0.1.1_all.deb"
           test "$(dpkg-query -W -f='${Version}' emwat-linux)" = "0.1.1"
           test -x /usr/bin/emwat-linux
           test -x /usr/bin/emwat-linux-doctor

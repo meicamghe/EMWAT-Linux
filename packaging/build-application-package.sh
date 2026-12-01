@@ -19,23 +19,13 @@ command -v dpkg-deb >/dev/null 2>&1 || {
 stage=$(mktemp -d)
 trap 'rm -rf "$stage"' EXIT HUP INT TERM
 root="$stage/root"
-mkdir -p \
-    "$root/usr/lib/python3/dist-packages" \
-    "$root/usr/lib/emwat-linux/packaging" \
-    "$root/usr/bin" \
-    "$root/usr/share/doc/emwat-linux" \
-    "$root/DEBIAN"
-
+mkdir -p "$root/usr/lib/python3/dist-packages" "$root/usr/lib/emwat-linux/packaging" "$root/usr/bin" "$root/usr/share/doc/emwat-linux" "$root/DEBIAN"
 cp -a "$repo_root/python/src/emwat_linux" "$root/usr/lib/python3/dist-packages/"
-cp "$repo_root/packaging/install-desktop-entry.sh" \
-   "$repo_root/packaging/uninstall-desktop-entry.sh" \
-   "$repo_root/packaging/org.emwat.Linux.desktop" \
-   "$root/usr/lib/emwat-linux/packaging/"
+cp "$repo_root/packaging/install-desktop-entry.sh" "$repo_root/packaging/uninstall-desktop-entry.sh" "$repo_root/packaging/org.emwat.Linux.desktop" "$root/usr/lib/emwat-linux/packaging/"
 cp "$repo_root/packaging/README.md" "$root/usr/share/doc/emwat-linux/README.md"
 
 write_python_command() {
-    command_name=$1
-    module_name=$2
+    command_name=$1; module_name=$2
     cat > "$root/usr/bin/$command_name" <<EOF
 #!/bin/sh
 exec /usr/bin/python3 -m $module_name "\$@"
@@ -44,8 +34,7 @@ EOF
 }
 
 write_shell_command() {
-    command_name=$1
-    script_name=$2
+    command_name=$1; script_name=$2
     cat > "$root/usr/bin/$command_name" <<EOF
 #!/bin/sh
 exec /bin/sh /usr/lib/emwat-linux/packaging/$script_name "\$@"
@@ -66,12 +55,12 @@ Section: office
 Priority: optional
 Architecture: all
 Maintainer: EMWAT Linux contributors
-Depends: python3 (>= 3.10), python3-gi, gir1.2-gtk-4.0, libreoffice-writer, python3-uno
+Depends: python3 (>= 3.10), python3-uno, python3-gi, gir1.2-gtk-4.0, cups, cups-client, libsane1, sane-utils
 Recommends: python3-cryptography, python3-keyring
 Description: EMWAT Linux desktop control shell and Writer bridge
  Native Linux control shell, recovery interface, diagnostics, and LibreOffice
- Writer integration components. Production Almas bridge startup remains
- disabled until deployment-specific protocol configuration is supplied.
+ Writer integration components. LibreOffice Writer is provided by the target
+ Ubuntu installation and is intentionally not bundled by the offline installer.
 EOF
 
 mkdir -p "$output_dir"

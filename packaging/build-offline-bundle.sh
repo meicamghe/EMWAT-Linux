@@ -1,6 +1,8 @@
 #!/bin/sh
 set -eu
 
+# Keep this builder executable: CI invokes it directly from the checkout.
+
 repo_root=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)
 version=${1:-0.1.0}
 output_dir=${2:-"$repo_root/dist"}
@@ -13,7 +15,7 @@ case "$version" in
         ;;
 esac
 
-for command_name in docker dpkg-deb sha256sum tar; do
+for command_name in docker dpkg-deb dpkg-scanpackages sha256sum tar; do
     command -v "$command_name" >/dev/null 2>&1 || {
         echo "Required build command not found: $command_name" >&2
         exit 1
@@ -27,6 +29,9 @@ app_deb="emwat-linux_${version}_all.deb"
 sh "$repo_root/packaging/build-application-package.sh" "$version" "$stage"
 test -s "$stage/$app_deb"
 mkdir -p "$stage/$bundle_name/debs" "$output_dir"
+# Stage the application package as the host user before Docker writes the
+# dependency archive directory through the bind mount.
+cp "$stage/$app_deb" "$stage/$bundle_name/debs/"
 
 # Resolve and download the complete runtime dependency closure in a clean
 # Ubuntu 26.04 amd64 container. The host's preinstalled packages must not
@@ -42,19 +47,20 @@ docker run --rm --platform linux/amd64 \
 
         export DEBIAN_FRONTEND=noninteractive
         apt-get update
-        apt-get install -y --no-install-recommends dpkg-dev ca-certificates
-
         apt-get \
           -o Dir::Cache::archives=/out/'"$bundle_name"'/debs \
           --download-only --no-install-recommends install -y \
-          "/out/$APP_DEB" python3-cryptography python3-keyring
+          "/out/$APP_DEB" python3-cryptography python3-keyring libperl5.40
 
         cp "/out/$APP_DEB" "/out/'"$bundle_name"'/debs/"
-        cd "/out/'"$bundle_name"'/debs"
-        rm -rf partial lock
-        dpkg-scanpackages . /dev/null > Packages
-        gzip -9c Packages > Packages.gz
     '
+
+(
+    cd "$stage/$bundle_name/debs"
+    rm -rf partial lock
+    dpkg-scanpackages . /dev/null > Packages
+    gzip -9c Packages > Packages.gz
+)
 
 bundle="$stage/$bundle_name"
 cp "$repo_root/packaging/install-offline-bundle.sh" "$bundle/"
