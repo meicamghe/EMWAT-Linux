@@ -383,60 +383,65 @@ ScannerOptionInventory SaneScannerBackend::inspect_options(const std::string& de
         item.name = *option_name;
 
         // Preserve bounded constraints without interpreting vendor-specific names.
-        if (descriptor->constraint_type == SANE_CONSTRAINT_RANGE && descriptor->constraint.range) {
-            const auto* range = descriptor->constraint.range;
-            const double minimum = sane_numeric_value(range->min, descriptor->type);
-            const double maximum = sane_numeric_value(range->max, descriptor->type);
-            const double quant = sane_numeric_value(range->quant, descriptor->type);
-            if (std::isfinite(minimum) && std::isfinite(maximum) && std::isfinite(quant) &&
-                maximum >= minimum && quant >= 0.0) {
-                item.range_min = minimum;
-                item.range_max = maximum;
-                item.range_quantization = quant;
-            } else {
+        if (descriptor->constraint_type == SANE_CONSTRAINT_RANGE) {
+            if (!descriptor->constraint.range ||
+                (descriptor->type != SANE_TYPE_INT && descriptor->type != SANE_TYPE_FIXED)) {
                 item.read_status = ScannerOptionReadStatus::malformed;
-            }
+            } else {
+                const auto* range = descriptor->constraint.range;
+                const double minimum = sane_numeric_value(range->min, descriptor->type);
+                const double maximum = sane_numeric_value(range->max, descriptor->type);
+                const double quant = sane_numeric_value(range->quant, descriptor->type);
+                if (std::isfinite(minimum) && std::isfinite(maximum) &&
+                    std::isfinite(quant) && maximum >= minimum && quant >= 0.0) {
+                    item.range_min = minimum;
+                    item.range_max = maximum;
+                    item.range_quantization = quant;
+                } else {
+                    item.read_status = ScannerOptionReadStatus::malformed;
+                }
             }
         } else if (descriptor->constraint_type == SANE_CONSTRAINT_WORD_LIST) {
             if (!descriptor->constraint.word_list ||
                 (descriptor->type != SANE_TYPE_INT && descriptor->type != SANE_TYPE_FIXED)) {
                 item.read_status = ScannerOptionReadStatus::malformed;
             } else {
-            const SANE_Word count = descriptor->constraint.word_list[0];
-            if (count < 0) {
-                item.read_status = ScannerOptionReadStatus::malformed;
-            } else {
-                const auto bounded = std::min(count, max_capability_entries);
-                for (SANE_Word i = 1; i <= bounded; ++i) {
-                    const double value = sane_numeric_value(
-                        descriptor->constraint.word_list[i], descriptor->type);
-                    if (std::isfinite(value)) item.numeric_values.push_back(value);
-                    else item.read_status = ScannerOptionReadStatus::malformed;
+                const SANE_Word count = descriptor->constraint.word_list[0];
+                if (count < 0) {
+                    item.read_status = ScannerOptionReadStatus::malformed;
+                } else {
+                    const auto bounded = std::min(count, max_capability_entries);
+                    for (SANE_Word i = 1; i <= bounded; ++i) {
+                        const double value = sane_numeric_value(
+                            descriptor->constraint.word_list[i], descriptor->type);
+                        if (std::isfinite(value)) item.numeric_values.push_back(value);
+                        else item.read_status = ScannerOptionReadStatus::malformed;
+                    }
+                    if (count > max_capability_entries)
+                        item.read_status = ScannerOptionReadStatus::truncated;
                 }
-                if (count > max_capability_entries)
-                    item.read_status = ScannerOptionReadStatus::truncated;
-            }
             }
         } else if (descriptor->constraint_type == SANE_CONSTRAINT_STRING_LIST) {
             if (!descriptor->constraint.string_list || descriptor->type != SANE_TYPE_STRING) {
                 item.read_status = ScannerOptionReadStatus::malformed;
             } else {
-            bool terminated = false;
-            for (std::size_t i = 0; i < max_capability_entries && item.string_values.size() < 256; ++i) {
-                const auto* value = descriptor->constraint.string_list[i];
-                if (!value) {
-                    terminated = true;
-                    break;
+                bool terminated = false;
+                for (std::size_t i = 0;
+                     i < max_capability_entries && item.string_values.size() < 256; ++i) {
+                    const auto* value = descriptor->constraint.string_list[i];
+                    if (!value) {
+                        terminated = true;
+                        break;
+                    }
+                    const auto text = bounded_sane_string(value, max_capability_string_length);
+                    if (!text) {
+                        item.read_status = ScannerOptionReadStatus::malformed;
+                        continue;
+                    }
+                    item.string_values.push_back(*text);
                 }
-                const auto text = bounded_sane_string(value, max_capability_string_length);
-                if (!text) {
-                    item.read_status = ScannerOptionReadStatus::malformed;
-                    continue;
-                }
-                item.string_values.push_back(*text);
-            }
-            if (!terminated && item.read_status != ScannerOptionReadStatus::malformed)
-                item.read_status = ScannerOptionReadStatus::truncated;
+                if (!terminated && item.read_status != ScannerOptionReadStatus::malformed)
+                    item.read_status = ScannerOptionReadStatus::truncated;
             }
         }
 
