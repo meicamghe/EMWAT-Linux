@@ -37,6 +37,7 @@ jobs:
         run: |
           sh -n packaging/build-offline-bundle.sh
           sh -n packaging/install-offline-bundle.sh
+          grep -F 'default.target.wants/emwat.service' packaging/install-offline-bundle.sh
           sh -n packaging/build-application-package.sh
           systemd-analyze verify packaging/systemd/emwat.service
           grep -Fx 'WantedBy=default.target' packaging/systemd/emwat.service
