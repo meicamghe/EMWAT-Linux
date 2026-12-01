@@ -5,7 +5,7 @@ select an anchor or claim that a field can be inserted into Writer.
 """
 from __future__ import annotations
 
-from collections.abc import Iterable
+from collections.abc import Iterable, Mapping
 from dataclasses import dataclass
 
 from emwat_linux.image_field_anchor_audit import (
@@ -15,7 +15,7 @@ from emwat_linux.image_field_anchor_audit import (
 from emwat_linux.native_image_field_route_audit import (
     audit_native_add_images_routes,
 )
-from emwat_linux.word_fields import DecodedWordField
+from emwat_linux.word_fields import DecodedWordField, is_native_business_signature_end
 from emwat_linux.writer_inspector import WriterDocumentCatalog
 
 
@@ -29,6 +29,7 @@ class ImageWriterCorrelation:
     external_parameter_present: bool
     writer_anchor_candidates: tuple[WriterAnchorCandidate, ...]
     insertion_status: str = "not_proven"
+    signature_end_status: str = "unresolved"
 
     @property
     def has_writer_anchor_candidate(self) -> bool:
@@ -38,6 +39,8 @@ class ImageWriterCorrelation:
 def correlate_image_routes_with_writer_candidates(
     fields: Iterable[DecodedWordField],
     writer_catalog: WriterDocumentCatalog,
+    *,
+    resolved_active_field_names: Mapping[int, str] | None = None,
 ) -> tuple[ImageWriterCorrelation, ...]:
     """Join route and structural-candidate audits without interpreting matches.
 
@@ -54,6 +57,18 @@ def correlate_image_routes_with_writer_candidates(
         items = tuple(fields)
     except TypeError as exc:
         raise TypeError("fields_must_be_iterable") from exc
+
+    if resolved_active_field_names is None:
+        resolved_names: Mapping[int, str] = {}
+    elif not isinstance(resolved_active_field_names, Mapping):
+        raise TypeError("resolved_active_field_names_must_be_a_mapping")
+    else:
+        resolved_names = resolved_active_field_names
+        for order, name in resolved_names.items():
+            if isinstance(order, bool) or not isinstance(order, int) or not 0 <= order < len(items):
+                raise ValueError("resolved_active_field_name_order_out_of_range")
+            if not isinstance(name, str) or not name.strip():
+                raise ValueError("resolved_active_field_name_must_be_non_empty_text")
 
     routes = audit_native_add_images_routes(items)
     anchor_audits = audit_image_field_anchor_candidates(items, writer_catalog)
@@ -75,6 +90,15 @@ def correlate_image_routes_with_writer_candidates(
             decoded_byte_count=route.decoded_byte_count,
             external_parameter_present=route.external_parameter_present,
             writer_anchor_candidates=anchors_by_order.get(route.field_order, ()),
+            signature_end_status=(
+                "unresolved"
+                if route.field_order not in resolved_names
+                else (
+                    "excluded"
+                    if is_native_business_signature_end(resolved_names[route.field_order])
+                    else "not_excluded"
+                )
+            ),
         )
         for route in routes
     )
