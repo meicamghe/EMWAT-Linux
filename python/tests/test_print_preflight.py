@@ -160,10 +160,10 @@ def test_unknown_acceptance_state_is_warning():
     assert result.warnings == ("CUPS did not report whether the printer accepts jobs",)
 
 
-@pytest.mark.parametrize("request", [None, "invalid"])
-def test_preflight_rejects_wrong_request_type(request):
+@pytest.mark.parametrize("candidate", [None, "invalid"])
+def test_preflight_rejects_wrong_request_type(candidate):
     with pytest.raises(TypeError):
-        validate_print_request(request, CupsPrinterBackend(FakeConnection()))
+        validate_print_request(candidate, CupsPrinterBackend(FakeConnection()))
 
 
 def test_preflight_requires_explicit_printer_selection():
