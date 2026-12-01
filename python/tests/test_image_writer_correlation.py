@@ -75,6 +75,23 @@ class ImageWriterCorrelationTests(unittest.TestCase):
         self.assertEqual([row.field_order for row in rows], [0, 1])
         self.assertEqual([row.field_id for row in rows], ["SignStart", "SignStart"])
 
+    def test_native_mime_gate_is_case_insensitive_but_not_trimmed_or_wildcarded(self):
+        rows = correlate_image_routes_with_writer_candidates(
+            [
+                field("SignUpper", "IMAGE/*"),
+                field("SignPadded", " image/* "),
+                field("SignSubtype", "image/png"),
+            ],
+            catalog(),
+        )
+        self.assertTrue(rows[0].native_add_images_gate_matches)
+        self.assertEqual(rows[0].native_route, "inline_binary_candidate")
+        self.assertFalse(rows[1].native_add_images_gate_matches)
+        self.assertFalse(rows[2].native_add_images_gate_matches)
+        self.assertEqual(rows[1].native_route, "outside_native_add_images_gate")
+        self.assertEqual(rows[2].native_route, "outside_native_add_images_gate")
+        self.assertTrue(all(row.insertion_status == "not_proven" for row in rows))
+
     def test_external_parameter_remains_unresolved(self):
         source = field("SignStart", "image/*")
         source = DecodedWordField(
