@@ -1169,3 +1169,13 @@ The screenshots `when open.png` and `when close.png` committed on 2026-11-25 exp
 - README now links the new analysis document.
 - Documentation-only change; no application code, tests, installer, or CI workflow changed or run in this documentation update.
 - Product direction remains native Linux with LibreOffice UNO; Wine is not a product dependency or acceptance target.
+
+
+## 2026-12-01 — print page expansion resource ceiling
+
+- New child branch: `work/native-print-page-count-resource-bound-2026-12-01`, based on `work/native-print-page-range-parser-2026-12-01`.
+- Added `MAX_DOCUMENT_PAGES = 1_000_000` and reject oversized page counts in both `parse_page_range` and `resolve_print_pages`, before materializing tuples.
+- Added regression coverage for explicit and all-pages modes above the ceiling.
+- Updated `docs/PRINT-PAGE-RANGE-PARSER-2026-12-01.md`.
+- This is a defensive Linux resource policy, not recovered Word behavior. Larger documents would require lazy/streaming page selection.
+- Tests authored but not executed; no CI, print job, LibreOffice render, or physical printer validation performed.
