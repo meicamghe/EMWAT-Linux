@@ -319,5 +319,62 @@ class WriterDirectionAuditTests(unittest.TestCase):
         )
         self.assertNotIn("Nested-private-cell", repr(report))
 
+    def test_traverses_enabled_left_right_header_and_footer_regions(self):
+        class VariantPageStyle:
+            def __init__(self):
+                self.values = {
+                    "WritingMode": "RL_TB",
+                    "HeaderIsOn": True,
+                    "FooterIsOn": True,
+                    "HeaderIsShared": False,
+                    "FooterIsShared": False,
+                    "HeaderText": FakeText([FakeParagraph()]),
+                    "HeaderTextLeft": FakeText([FakeParagraph()]),
+                    "HeaderTextRight": FakeText([FakeParagraph()]),
+                    "FooterText": FakeText([FakeParagraph()]),
+                    "FooterTextLeft": FakeText([FakeParagraph()]),
+                    "FooterTextRight": FakeText([FakeParagraph()]),
+                }
+
+            def getPropertySetInfo(self):
+                return FakePropertyInfo(tuple(self.values))
+
+            def getPropertyValue(self, name):
+                return self.values[name]
+
+        class VariantPageStyles:
+            def getElementNames(self):
+                return ("private-style-one",)
+
+            def getByName(self, _name):
+                return VariantPageStyle()
+
+        class VariantStyleFamilies:
+            def getByName(self, name):
+                if name != "PageStyles":
+                    raise AssertionError("only page styles may be inspected")
+                return VariantPageStyles()
+
+        class VariantDocument(FakeDocument):
+            def getStyleFamilies(self):
+                return VariantStyleFamilies()
+
+        report = inspect_writer_text_direction(VariantDocument())
+        self.assertEqual(report.page_styles_inspected, 1)
+        self.assertEqual(report.header_footer_regions_inspected, 6)
+        locations = {paragraph.location for paragraph in report.paragraphs}
+        self.assertEqual(
+            locations,
+            {
+                "page-style[0]/header/item[0]",
+                "page-style[0]/header-left/item[0]",
+                "page-style[0]/header-right/item[0]",
+                "page-style[0]/footer/item[0]",
+                "page-style[0]/footer-left/item[0]",
+                "page-style[0]/footer-right/item[0]",
+            },
+        )
+        self.assertNotIn("private-style-one", repr(report))
+
 if __name__ == "__main__":
     unittest.main()
