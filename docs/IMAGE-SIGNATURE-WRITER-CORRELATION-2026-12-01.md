@@ -10,7 +10,7 @@ The current branch contains three independent, read-only views:
 2. audit_image_field_anchor_candidates() compares image field identifiers (full identifier and dagger-separated twin members) with Writer bookmarks, named ranges, sections, tables, frames, graphics, indexes, custom-property names, and DocInfo.Custom field references. Matching is exact and case-sensitive.
 3. audit_native_signature_end_fields() classifies already-resolved active-field names against the native case-sensitive signature-end exclusion rule. XML field IDs are not assumed to be the active names.
 
-These views answer different questions. Their output must not be collapsed into a single matched/insertable Boolean.
+These views answer different questions. Their output must not be collapsed into a single matched/insertable Boolean. The new image_writer_correlation.py composes the route and anchor reports into one source-ordered row per input field; it preserves duplicate IDs, keeps non-image rows, exposes only metadata, and hard-codes insertion_status as not_proven. It does not yet join signature-end classifications because active-field-name resolution is a separate unresolved input.
 
 ## Important boundaries
 
@@ -30,6 +30,10 @@ These views answer different questions. Their output must not be collapsed into 
 5. Keep active-field-name resolution as a separate input and apply signature-end classification only after that resolution.
 6. Require a manually verified template fixture before selecting any Writer insertion target.
 7. Only then implement insertion behind a separate adapter operation with rollback on failure.
+
+## Correlation module and test coverage
+
+The new correlate_image_routes_with_writer_candidates() operation joins the existing route and Writer-candidate audits without selecting an anchor. Its unit tests cover source ordering, duplicate IDs, non-image rows, external-parameter unresolved status, payload non-disclosure, and invalid catalog input. These tests have been added but have not been executed in this session.
 
 ## Required test cases before insertion work
 
