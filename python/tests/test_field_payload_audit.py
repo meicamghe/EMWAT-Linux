@@ -60,6 +60,16 @@ class FieldPayloadAuditTests(unittest.TestCase):
         self.assertTrue(row.external_parameter_present)
         self.assertNotIn("private", repr(report))
 
+    def test_empty_external_parameter_is_present_but_none_is_absent(self):
+        report = audit_field_payload_shapes((
+            decoded("EmptyParameter", "x", parameter=""),
+            decoded("AbsentParameter", "y", parameter=None),
+        ))
+        self.assertEqual(
+            [row.external_parameter_present for row in report.rows],
+            [True, False],
+        )
+
     def test_empty_field_collection_is_valid_and_bad_items_rejected(self):
         self.assertEqual(audit_field_payload_shapes(()).rows, ())
         with self.assertRaises(TypeError):
