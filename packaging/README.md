@@ -27,7 +27,7 @@ systemctl --user status emwat.service --no-pager -l
 emwat-linux-doctor --json
 ```
 
-The service is attached to `graphical-session.target` and runs as the normal
+The service is enabled under `default.target` in the normal user's systemd manager, so it starts at desktop login and is not tied to the lifetime of `graphical-session.target`. It runs as the normal
 desktop user. The desktop launcher remains a per-user .desktop entry and
 starts the GTK control application directly. The package does not install LibreOffice Writer. It includes CUPS printer
 management, the system printer configuration utility, SANE command-line
