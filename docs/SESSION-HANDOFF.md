@@ -1184,5 +1184,5 @@ The screenshots `when open.png` and `when close.png` committed on 2026-11-25 exp
 ## 2026-12-01 — aggregate SANE string-byte regression
 
 - Child branch: `work/sane-option-string-budget-regression-2026-12-01`, based on `work/sane-option-inventory-aggregate-bounds-2026-12-01`.
-- Added a regression test for the 4 MiB aggregate string-list byte ceiling across 65 descriptors; expected retained payload is exactly 4 MiB and the last descriptor is marked truncated.
+- Added a regression test for the 4 MiB aggregate string-list byte ceiling across 65 descriptors; expected retained payload is 4,194,240 bytes (16,448 × 255), below the 4 MiB ceiling; the next value is rejected with 64 bytes remaining and the last descriptor is marked truncated.
 - Test authored only; no native build, CTest, CI or physical scanner run.
