@@ -8,6 +8,8 @@ from __future__ import annotations
 from dataclasses import dataclass
 from enum import Enum
 
+from emwat_linux.print_page_range import resolve_print_pages
+
 
 class PageMode(str, Enum):
     ALL = "all"
@@ -28,6 +30,24 @@ class PageSelection:
                 raise ValueError("explicit page mode requires a non-empty expression")
         elif self.expression is not None:
             raise ValueError("page expression is only valid in explicit page mode")
+
+
+
+def resolve_page_selection(
+    selection: PageSelection,
+    page_count: int,
+    *,
+    current_page: int | None = None,
+) -> tuple[int, ...]:
+    """Resolve a validated request selection once document pagination is known."""
+    if not isinstance(selection, PageSelection):
+        raise ValueError("selection must be a PageSelection")
+    return resolve_print_pages(
+        selection.mode.value,
+        page_count,
+        current_page=current_page,
+        expression=selection.expression,
+    )
 
 
 @dataclass(frozen=True, slots=True)
