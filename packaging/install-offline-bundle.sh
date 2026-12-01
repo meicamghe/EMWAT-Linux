@@ -98,8 +98,11 @@ if [ -n "${SUDO_USER:-}" ] && [ "$SUDO_USER" != root ] && command -v runuser >/d
         HOME="$user_home" EMWAT_UNIT_SOURCE="$unit_source" \
         sh -eu -c '
             unit_dir="$HOME/.config/systemd/user"
-            mkdir -p "$unit_dir"
+            mkdir -p "$unit_dir/default.target.wants"
             install -m 0644 "$EMWAT_UNIT_SOURCE" "$unit_dir/emwat.service"
+            # Persist enablement even when installation happens outside an
+            # active desktop session and systemctl --user has no D-Bus bus.
+            ln -sfn ../emwat.service "$unit_dir/default.target.wants/emwat.service"
         '
 
     # Install the GTK management window in the invoking user's Applications
