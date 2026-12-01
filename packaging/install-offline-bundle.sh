@@ -102,6 +102,14 @@ if [ -n "${SUDO_USER:-}" ] && [ "$SUDO_USER" != root ] && command -v runuser >/d
             install -m 0644 "$EMWAT_UNIT_SOURCE" "$unit_dir/emwat.service"
         '
 
+    # Install the GTK management window in the invoking user's Applications
+    # menu. This is independent of the background systemd user service.
+    runuser -u "$SUDO_USER" -- env \
+        HOME="$user_home" \
+        XDG_DATA_HOME="$user_home/.local/share" \
+        emwat-linux-install-desktop-entry
+    test -s "$user_home/.local/share/applications/org.emwat.Linux.desktop"
+
     user_bus="/run/user/$user_uid/bus"
     if [ -S "$user_bus" ]; then
         runuser -u "$SUDO_USER" -- env \
