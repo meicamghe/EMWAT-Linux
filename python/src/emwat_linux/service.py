@@ -26,10 +26,12 @@ def run_service(supervisor: Any | None = None) -> int:
         started = True
         stopped.wait()
     finally:
-        if started:
-            supervisor.stop()
-        signal.signal(signal.SIGTERM, previous_term)
-        signal.signal(signal.SIGINT, previous_int)
+        try:
+            if started:
+                supervisor.stop()
+        finally:
+            signal.signal(signal.SIGTERM, previous_term)
+            signal.signal(signal.SIGINT, previous_int)
     return 0
 
 
