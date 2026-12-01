@@ -315,10 +315,12 @@ def decode_optional_attributes(
 def external_parameter_bindings(
     fields: tuple[DecodedWordField, ...],
 ) -> tuple[DecodedWordField, ...]:
-    """Return fields whose values are supplied by a separate method parameter.
+    """Return fields declaring a separate method parameter.
 
-    The caller must resolve these against the original method parameter map.
-    This function deliberately does not split or concatenate signData because
-    the exact separator/concater semantics have not been fully validated.
+    Attribute presence, not truthiness, defines the declaration: an explicit
+    empty paramId is still present and must remain unresolved. The caller must
+    resolve these against the original method parameter map. This function
+    deliberately does not split or concatenate signData because the exact
+    separator/concater semantics have not been fully validated.
     """
-    return tuple(field for field in fields if field.external_parameter)
+    return tuple(field for field in fields if field.external_parameter is not None)
