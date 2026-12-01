@@ -6,8 +6,9 @@ from emwat_linux.print_request import PrintRequest
 
 
 class FakeConnection:
-    def __init__(self, *, accepting=True, copies=(1, 200), include_copies=True):
+    def __init__(self, *, accepting=True, state=3, copies=(1, 200), include_copies=True):
         self.accepting = accepting
+        self.state = state
         self.copies = copies
         self.include_copies = include_copies
         self.capability_queries = 0
@@ -15,7 +16,7 @@ class FakeConnection:
     def getPrinters(self):
         return {
             "office": {
-                "printer-state": 3,
+                "printer-state": self.state,
                 "printer-is-accepting-jobs": self.accepting,
             }
         }
@@ -46,6 +47,25 @@ def test_preflight_accepts_known_printer_and_independent_copy_counts():
     assert result.ready
     assert result.errors == ()
     assert result.warnings == ()
+
+
+def test_stopped_queue_is_reported_as_warning_without_conflating_acceptance():
+    result = validate_print_request(
+        PrintRequest(printer_id="office"),
+        CupsPrinterBackend(FakeConnection(accepting=True, state=5)),
+    )
+    assert result.ready
+    assert result.errors == ()
+    assert result.warnings == ("CUPS reports that the printer queue is stopped",)
+
+
+def test_unknown_printer_state_is_reported_without_inventing_a_state():
+    result = validate_print_request(
+        PrintRequest(printer_id="office"),
+        CupsPrinterBackend(FakeConnection(accepting=True, state=None)),
+    )
+    assert result.ready
+    assert result.warnings == ("CUPS did not report a valid printer state",)
 
 
 def test_preflight_rejects_printer_that_is_not_accepting_jobs():
