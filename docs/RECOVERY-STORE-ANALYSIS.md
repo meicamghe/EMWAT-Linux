@@ -455,3 +455,10 @@ The close/response-chain artifact `14200889822` and its follow-up static BPL art
 3. Compare the generated `.easd/.easz` pair with the recovery Delete reader path without assuming their formats or password values are interchangeable.
 
 Evidence: runs `43815900214` and `43815900243`, artifacts `14200889822` and `14201769656`.
+
+
+## Concurrent snapshot mutation safety — 2026-12-01
+
+The native recovery store now serializes session creation, snapshot replacement, verified snapshot reads, and session removal with a cross-process advisory lock stored in the private recovery root. The lock is opened relative to a no-follow directory descriptor; symlinked lock files and non-regular/foreign-owned lock files are rejected. This prevents two writers from interleaving manifest replacement and old-snapshot cleanup so that the final manifest could reference a deleted payload.
+
+A regression test runs concurrent writers through two independent store instances and verifies that the final manifest resolves to one complete payload with exactly one retained document file. A separate test verifies that a symlinked lock cannot redirect the lock operation. Tests are authored but have not been executed in this authoring environment. This is Linux-native store synchronization, not Windows .easz compatibility or encryption.
