@@ -1497,3 +1497,11 @@ The screenshots `when open.png` and `when close.png` committed on 2026-11-25 exp
 - `GetCaptionItemFont` iterates caption items and document fields, selects matching field data, calls `EmbedTextToImage`, then a further helper at 0x004C4DBC and `FillMSWFields`; it subsequently re-enters `GetXmlFieldInfo`. Exact caption schema and final Word insertion object remain unresolved.
 - Details and evidence boundaries: [NATIVE-TEXT-IMAGE-FIELD-CALL-PATH-2026-11-30.md](NATIVE-TEXT-IMAGE-FIELD-CALL-PATH-2026-11-30.md).
 - Static analysis only. No Linux code, Writer document, service, or installed system was changed; no tests/CI or manual Almas run were performed.
+
+
+## 2026-12-01 — empty external field parameter presence
+
+- Child branch: `work/field-payload-empty-parameter-presence-2026-12-01`, based on `work/field-signature-writer-correlation-2026-12-01`.
+- Corrected `external_parameter_present` to use `field.external_parameter is not None`, preserving empty-but-present values.
+- Added regression coverage contrasting `""` with `None`.
+- Tests authored but not executed; no CI or real document payload inspection performed.
