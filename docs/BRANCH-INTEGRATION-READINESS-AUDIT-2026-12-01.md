@@ -354,3 +354,13 @@ The mock descriptor matrix now supplies an actual SANE 16.16 fixed-point range a
 - `tools/trace_pe_target.py::va_to_raw` now maps only bytes inside `SizeOfRawData`; virtual zero-fill tails no longer alias unrelated file bytes from a following section or overlay.
 - Added regression tests for file-backed addresses, virtual tails, addresses below ImageBase, and raw offsets beyond the input blob.
 - Tests are authored but not executed; no CI workflow was dispatched. This improves address-trace correctness but does not establish event wiring or print semantics.
+
+
+## 2026-12-01 — follow-up branch inventory
+
+| Workstream branch | Delta from its stated base | Change | Validation boundary |
+|---|---:|---|---|
+| `work/registration-field-destination-audit-2026-12-01` | 6 ahead / 0 behind `work/field-signature-writer-correlation-2026-12-01` | Adds native `FillImageField` destination classification, registration special-transform candidate/gate reporting, synthetic regression coverage, and handoff notes | Tests authored only; no real DOC/wordConfig/PDF fixture, Writer parity, or Almas E2E |
+| `work/sane-option-inventory-aggregate-bounds-2026-12-01` | 4 ahead / 0 behind `work/sane-generic-option-inventory-2026-12-01` | Adds inventory-wide 65,536 constraint-entry and 4 MiB retained-string budgets; reports exhausted rows as truncated; adds a 17-descriptor numeric-list regression case | Native compilation, CTest, ASan/UBSan, and physical-device tests not run |
+
+Both are independent child branches. Neither has been merged into `main`; no PR was created and no CI workflow was intentionally dispatched. GitHub workflow-run lookup for the newest SANE child commit did not return a readable run result in this check, so do not infer a CI status from that lookup.
