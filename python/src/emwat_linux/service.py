@@ -1,0 +1,41 @@
+"""Headless systemd entry point for the EMWAT Almas bridge."""
+from __future__ import annotations
+
+import signal
+import threading
+from typing import Any
+
+
+def run_service(supervisor: Any | None = None) -> int:
+    """Run the bridge until systemd requests shutdown, without starting GTK."""
+    if supervisor is None:
+        from emwat_linux.deployment import create_default_bridge_supervisor
+
+        supervisor = create_default_bridge_supervisor()
+
+    stopped = threading.Event()
+
+    def request_stop(_signum: int, _frame: object) -> None:
+        stopped.set()
+
+    previous_term = signal.signal(signal.SIGTERM, request_stop)
+    previous_int = signal.signal(signal.SIGINT, request_stop)
+    started = False
+    try:
+        supervisor.start()
+        started = True
+        stopped.wait()
+    finally:
+        if started:
+            supervisor.stop()
+        signal.signal(signal.SIGTERM, previous_term)
+        signal.signal(signal.SIGINT, previous_int)
+    return 0
+
+
+def main() -> int:
+    return run_service()
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
