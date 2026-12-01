@@ -1,19 +1,26 @@
-# Per-user desktop launcher
+# EMWAT Linux desktop launcher and user service
 
-These scripts install or remove only the EMWAT .desktop launcher in the current user's applications directory. They do not install the Python package, LibreOffice, GTK, SANE, start the bridge, or configure Almas endpoints.
+The Debian package installs the GTK application, diagnostics, a systemd user-unit template, and per-user install/remove helpers. The service runs in the logged-in graphical session (not as root) and launches the EMWAT control window, which starts the loopback bridge using the configured deployment composition.
 
-After installing the Python package and ensuring emwat-linux is on PATH:
-
-```sh
-sh packaging/install-desktop-entry.sh
-```
-
-Remove the launcher with:
+The offline bundle installer attempts to enable and start the service for the user who invoked sudo, provided that user's systemd session bus is active. If installation was run without an active desktop session, log into Ubuntu and run:
 
 ```sh
-sh packaging/uninstall-desktop-entry.sh
+emwat-linux-install-user-service
 ```
 
-Both operations are per-user and do not require root. The installer quotes the executable path according to Desktop Entry Exec rules, including spaces, quotes, backslashes and literal percent characters.
+Check it with:
 
-The current desktop application is a diagnostics/recovery shell. Its production main() intentionally does not start a bridge without verified deployment configuration. These scripts are not a complete EMWAT desktop package or service installer.
+```sh
+systemctl --user status emwat.service --no-pager -l
+emwat-linux-doctor --json
+```
+
+The service is enabled for `graphical-session.target`, so it starts on future graphical logins. It runs as the normal desktop user; it does not require root or lingering.
+
+Remove/disable it with:
+
+```sh
+emwat-linux-uninstall-user-service
+```
+
+The desktop launcher remains a per-user .desktop entry. Both launcher and service are user-scoped; neither installs LibreOffice Writer or configures hardware-specific printer/scanner drivers.
