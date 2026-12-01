@@ -64,7 +64,8 @@ def test_oversized_numeric_tokens_raise_page_range_error():
     ("explicit", {"expression": "2,4-5"}, (2, 4, 5)),
 ])
 def test_resolves_print_page_modes(mode, kwargs, expected):
-    assert resolve_print_pages(mode, 4, **kwargs) == expected
+    page_count = 5 if mode == "explicit" else 4
+    assert resolve_print_pages(mode, page_count, **kwargs) == expected
 
 
 @pytest.mark.parametrize(("mode", "kwargs"), [
