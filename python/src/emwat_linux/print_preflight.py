@@ -63,8 +63,9 @@ def validate_print_request(
     try:
         capabilities = backend.get_capabilities(printer.name)
     except CupsBackendError as exc:
+        errors.append(f"CUPS printer capability query failed: {exc}")
         return PrintPreflightResult(
-            printer.name, False, (f"CUPS printer capability query failed: {exc}",), tuple(warnings)
+            printer.name, False, tuple(errors), tuple(warnings)
         )
     supported = capabilities.copies_supported
     if supported is None:
