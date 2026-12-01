@@ -39,4 +39,4 @@ When CUPS capability lookup fails, preflight now retains any already-established
 
 ## Queue stopped-state visibility
 
-Preflight now reports CUPS printer state 5 (stopped) as a warning independently of the accepting-jobs attribute. A stopped queue may still advertise that it accepts jobs, so the two facts are not collapsed into one Boolean or incorrectly converted into a hard rejection. An unknown/invalid state is also surfaced as a warning. Regression tests cover stopped and unknown states; tests have not been executed in this authoring environment.
+Preflight now treats CUPS printer state 5 (stopped) as a blocking error independently of the accepting-jobs attribute. A stopped queue may still advertise that it accepts jobs, but it is not ready for a new print operation. An unknown/invalid state remains a warning. Regression tests cover stopped and unknown states; tests have not been executed in this authoring environment.
