@@ -39,6 +39,9 @@ jobs:
           sh -n packaging/install-offline-bundle.sh
           sh -n packaging/build-application-package.sh
           systemd-analyze verify packaging/systemd/emwat.service
+          grep -Fx 'WantedBy=default.target' packaging/systemd/emwat.service
+          grep -Fx 'KillMode=process' packaging/systemd/emwat.service
+          ! grep -F 'PartOf=graphical-session.target' packaging/systemd/emwat.service
           python3 -m compileall -q python/src/emwat_linux python/tests
 
       - name: Build dependency-complete offline bundle
@@ -78,6 +81,8 @@ jobs:
               test -x /usr/bin/emwat-linux-doctor
               test -s /usr/lib/emwat-linux/systemd/emwat.service
               grep -F "python3 -m emwat_linux.service" /usr/lib/emwat-linux/systemd/emwat.service
+              grep -Fx "WantedBy=default.target" /usr/lib/emwat-linux/systemd/emwat.service
+              grep -Fx "KillMode=process" /usr/lib/emwat-linux/systemd/emwat.service
               # Exercise the exact headless module used by systemd: it must
               # bind the local bridge without launching the GTK desktop.
               python3 -m emwat_linux.service >/tmp/emwat-service.log 2>&1 &
