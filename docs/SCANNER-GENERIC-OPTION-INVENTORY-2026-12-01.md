@@ -1,0 +1,35 @@
+# Generic SANE option inventory — 2026-12-01
+
+## Scope
+
+`SaneScannerBackend::inspect_options(device_id)` exposes a bounded, read-only inventory of backend option descriptors. It is intentionally separate from `ScannerCapabilities`: the latter contains only the small set of generic mode/source/resolution fields currently understood by the application.
+
+Each inventory row retains:
+- one-based option index and exact backend option name;
+- raw SANE type, unit, and constraint-kind integer values;
+- active, soft-detect, and soft-select flags;
+- a read status (`not_readable`, `readable`, `read_error`, `malformed`, or `truncated`);
+- validated numeric range/quantization, bounded numeric word-list values, or bounded string-list values where available.
+
+No current option value is copied into the returned object. For eligible scalar/string descriptors, `SANE_ACTION_GET_VALUE` is used only to establish whether the option can currently be read. Discovery never calls `SANE_ACTION_SET_VALUE`.
+
+## Bounds and unknown handling
+
+- At most 4,096 descriptors are inspected. The 4,097th descriptor is checked only as a sentinel; if present, `complete=false` communicates that the inventory is a prefix, not a complete list.
+- At most 4,096 entries are traversed in a constraint list.
+- At most 256 string values are retained; each option name or string value must terminate within 256 bytes.
+- Descriptor value buffers are bounded; numeric values require a SANE word-sized descriptor and string values are limited to 256 bytes.
+- Recognized constraint kinds with missing pointers or incompatible descriptor types are marked `malformed`.
+- A non-readable, failed read, malformed descriptor, or truncated list is not interpreted as an unsupported feature.
+
+The inventory preserves raw backend metadata rather than translating option names into ADF/duplex claims. `complete=false` or any row with `truncated`/ `malformed` status must remain unknown for semantic feature detection.
+
+## Safety boundary
+
+SANE returns descriptor and constraint pointers owned by its backend. Application-side bounds limit traversal and allocation but cannot independently prove that backend-owned pointers reference valid memory; the implementation relies on the SANE API contract and still requires sanitizer testing against representative backends.
+
+The inventory is diagnostic metadata, not a scan workflow. It does not change scanner settings, select a feeder, start a scan, infer page count, prove ADF readiness, or prove duplex support. ADF/duplex normalization requires a reviewed backend-specific mapping plus fixtures or hardware evidence.
+
+## Validation status
+
+The implementation and public data contract are committed on the feature branch. Native compilation, unit tests, ASan/UBSan, and physical-device validation have not been run in this authoring environment. No CI workflow was dispatched.
