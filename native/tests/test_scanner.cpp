@@ -61,6 +61,16 @@ int main() {
     catch (const ScannerError&) { invalid_fixed_rejected = true; }
     assert(invalid_fixed_rejected);
     invalid_fixed_rejected = false;
+    try {
+        (void)sane_fixed_resolution_word(
+            std::nextafter(max_fixed_dpi, std::numeric_limits<double>::infinity()));
+    } catch (const ScannerError&) { invalid_fixed_rejected = true; }
+    assert(invalid_fixed_rejected);
+    invalid_fixed_rejected = false;
+    try { (void)sane_fixed_resolution_word(1.0e-8); }
+    catch (const ScannerError&) { invalid_fixed_rejected = true; }
+    assert(invalid_fixed_rejected);
+    invalid_fixed_rejected = false;
     try { (void)sane_fixed_resolution_word(32768.0); }
     catch (const ScannerError&) { invalid_fixed_rejected = true; }
     assert(invalid_fixed_rejected);
