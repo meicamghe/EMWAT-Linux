@@ -40,3 +40,10 @@ def test_accepts_unicode_surrounding_whitespace_but_ascii_digits_only():
     assert parse_page_range("\u20032-3\u2003", 3) == (2, 3)
     with pytest.raises(PageRangeError):
         parse_page_range("۲-۳", 3)
+
+
+def test_oversized_numeric_tokens_raise_page_range_error():
+    with pytest.raises(PageRangeError):
+        parse_page_range("9" * 5000, 10)
+    with pytest.raises(PageRangeError):
+        parse_page_range("1-" + "9" * 5000, 10)
