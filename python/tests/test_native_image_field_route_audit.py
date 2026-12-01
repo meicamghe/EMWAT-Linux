@@ -52,6 +52,22 @@ class NativeImageFieldRouteAuditTests(unittest.TestCase):
         self.assertTrue(row.external_parameter_present)
         self.assertIsNone(row.decoded_byte_count)
 
+    def test_present_but_empty_external_parameter_is_not_inline_data(self):
+        row = audit_native_add_images_routes((
+            field("SignsStart†SignsEnd", b"inline-looking", "image/*", ""),
+        ))[0]
+        self.assertEqual(row.route, "external_parameter_unresolved")
+        self.assertTrue(row.external_parameter_present)
+        self.assertIsNone(row.decoded_byte_count)
+
+    def test_absent_external_parameter_allows_inline_candidate(self):
+        row = audit_native_add_images_routes((
+            field("SignsStart†SignsEnd", b"inline", "image/*", None),
+        ))[0]
+        self.assertEqual(row.route, "inline_binary_candidate")
+        self.assertFalse(row.external_parameter_present)
+        self.assertEqual(row.decoded_byte_count, 6)
+
     def test_inline_text_and_binary_are_distinguished(self):
         rows = audit_native_add_images_routes((
             field("text", "opaque", "image/*"),
