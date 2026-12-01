@@ -15,6 +15,9 @@
 namespace {
 
 SANE_Option_Descriptor option{};
+SANE_Char option_name[] = "resolution";
+SANE_Char option_title[] = "Resolution";
+SANE_Char option_description[] = "Mock scanner option";
 SANE_Range numeric_range{75, 600, 25};
 const SANE_Word numeric_words[]{4, 75, 150, 300, 600};
 const SANE_String_Const string_values[]{"Flatbed", "ADF", nullptr};
@@ -22,9 +25,9 @@ bool fail_value_read{};
 
 void configure(SANE_Value_Type type, SANE_Constraint_Type constraint, SANE_Int size) {
     option = {};
-    option.name = "resolution";
-    option.title = "Resolution";
-    option.desc = "Mock scanner option";
+    option.name = option_name;
+    option.title = option_title;
+    option.desc = option_description;
     option.type = type;
     option.unit = type == SANE_TYPE_STRING ? SANE_UNIT_NONE : SANE_UNIT_DPI;
     option.size = size;
