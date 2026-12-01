@@ -49,14 +49,14 @@ def test_preflight_accepts_known_printer_and_independent_copy_counts():
     assert result.warnings == ()
 
 
-def test_stopped_queue_is_reported_as_warning_without_conflating_acceptance():
+def test_stopped_queue_is_not_ready_even_if_accepting_jobs_is_true():
     result = validate_print_request(
         PrintRequest(printer_id="office"),
         CupsPrinterBackend(FakeConnection(accepting=True, state=5)),
     )
-    assert result.ready
-    assert result.errors == ()
-    assert result.warnings == ("CUPS reports that the printer queue is stopped",)
+    assert not result.ready
+    assert result.errors == ("CUPS reports that the printer queue is stopped",)
+    assert result.warnings == ()
 
 
 def test_unknown_printer_state_is_reported_without_inventing_a_state():
