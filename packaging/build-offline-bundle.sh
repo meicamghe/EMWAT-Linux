@@ -47,7 +47,7 @@ docker run --rm --platform linux/amd64 \
         apt-get \
           -o Dir::Cache::archives=/out/'"$bundle_name"'/debs \
           --download-only --no-install-recommends install -y \
-          "/out/$APP_DEB" python3-cryptography python3-keyring
+          "/out/$APP_DEB" python3-cryptography python3-keyring libperl5.40
 
         cp "/out/$APP_DEB" "/out/'"$bundle_name"'/debs/"
         cd "/out/'"$bundle_name"'/debs"
