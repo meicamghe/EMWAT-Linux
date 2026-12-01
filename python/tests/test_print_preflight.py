@@ -71,6 +71,38 @@ def test_preflight_reports_each_copy_category_outside_advertised_range():
     assert "archive copy count 5" in result.errors[1]
 
 
+def test_preflight_ignores_copy_counts_for_disabled_categories():
+    result = validate_print_request(
+        PrintRequest(
+            printer_id="office",
+            copies_main=1,
+            copies_cc=200,
+            copies_archive=199,
+            copies_selected=150,
+            copy_cc_enabled=False,
+            copy_archive_enabled=False,
+            copy_selected_enabled=False,
+        ),
+        CupsPrinterBackend(FakeConnection(copies=(1, 1))),
+    )
+    assert result.ready
+    assert result.errors == ()
+
+
+def test_preflight_checks_enabled_non_main_copy_categories():
+    result = validate_print_request(
+        PrintRequest(
+            printer_id="office",
+            copies_main=1,
+            copies_cc=2,
+            copy_cc_enabled=True,
+        ),
+        CupsPrinterBackend(FakeConnection(copies=(1, 1))),
+    )
+    assert not result.ready
+    assert result.errors == ("CC copy count 2 is outside printer range 1..1",)
+
+
 def test_missing_copies_capability_is_warning_not_a_guessed_default():
     result = validate_print_request(
         PrintRequest(printer_id="office"),
