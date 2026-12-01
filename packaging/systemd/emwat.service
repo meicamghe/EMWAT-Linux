@@ -1,0 +1,15 @@
+[Unit]
+Description=EMWAT Linux Almas and LibreOffice bridge
+After=graphical-session.target
+PartOf=graphical-session.target
+
+[Service]
+Type=simple
+ExecStart=/usr/bin/emwat-linux
+Restart=on-failure
+RestartSec=3
+TimeoutStopSec=30
+KillSignal=SIGTERM
+
+[Install]
+WantedBy=graphical-session.target
