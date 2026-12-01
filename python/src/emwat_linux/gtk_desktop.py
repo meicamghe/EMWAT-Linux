@@ -351,12 +351,13 @@ def main(argv: Sequence[str] | None = None) -> int:
         description="Open EMWAT Linux diagnostics and recovery controls.",
     )
     parser.parse_args(argv)
-    from emwat_linux.deployment import create_default_bridge_supervisor
-
+    # The headless bridge is owned by emwat.service. The GTK process must
+    # never create a second listener on 127.0.0.1:1984 or stop the systemd
+    # service when its window closes.
     application = create_desktop_application(
         recovery_controller=create_default_recovery_controller(),
-        bridge_supervisor=create_default_bridge_supervisor(),
-        auto_start_bridge=True,
+        bridge_supervisor=None,
+        auto_start_bridge=False,
     )
     return int(application.run([]))
 
