@@ -152,7 +152,7 @@ class ImageWriterCorrelationTests(unittest.TestCase):
             ],
             catalog(),
             resolved_active_field_names={
-                0: "signBusinessEnd",
+                0: "signBusinessend",
                 1: "businessSignatureBody",
             },
         )

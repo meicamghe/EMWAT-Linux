@@ -125,7 +125,10 @@ class WordFieldDecodingTests(unittest.TestCase):
         self.assertIsNone(resolve_twin_field_partner(descriptor, "LetterSubject"))
 
     def test_signature_end_pattern_matches_dotnet_trailing_newline_anchor(self):
-        # .NET Regex '
+        self.assertTrue(is_native_business_signature_end("signsenderend\n"))
+        self.assertFalse(is_native_business_signature_end("signsender\nend"))
+
+    def test_matches_native_business_signature_end_pattern(self):
         for field_name in ("signsenderend", "signsenderend0", "signsenderend12", "signend29"):
             with self.subTest(field_name=field_name):
                 self.assertTrue(is_native_business_signature_end(field_name))
