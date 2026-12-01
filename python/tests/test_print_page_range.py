@@ -82,3 +82,11 @@ def test_rejects_invalid_print_page_mode_arguments(mode, kwargs):
 def test_all_pages_rejects_invalid_document_page_count():
     with pytest.raises(PageRangeError):
         resolve_print_pages("all", True)
+
+
+
+def test_rejects_document_page_count_above_resource_safety_limit():
+    with pytest.raises(PageRangeError, match="safety limit"):
+        parse_page_range("1", 1_000_001)
+    with pytest.raises(PageRangeError, match="safety limit"):
+        resolve_print_pages("all", 1_000_001)
