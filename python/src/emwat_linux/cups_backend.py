@@ -46,7 +46,7 @@ _CAPABILITY_ATTRIBUTES = (
 
 
 def _optional_text(value: Any) -> str | None:
-    if not isinstance(value, str) or not value.strip() or "\\0" in value:
+    if not isinstance(value, str) or not value.strip() or "\0" in value:
         return None
     return value
 

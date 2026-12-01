@@ -26,7 +26,7 @@ class FakeCupsConnection:
                 "printer-is-accepting-jobs": False,
                 "printer-is-shared": True,
             },
-            "bad\\0name": {"printer-state": 3},
+            "bad\0name": {"printer-state": 3},
             "invalid-attributes": None,
         }
 
@@ -68,7 +68,7 @@ def test_reads_capabilities_without_guessing_missing_values():
     assert "sides-supported" in connection.capability_request[1]
 
 
-@pytest.mark.parametrize("value", ["", " ", "bad\\0printer", None, 4])
+@pytest.mark.parametrize("value", ["", " ", "bad\0printer", None, 4])
 def test_rejects_invalid_printer_name_before_query(value):
     connection = FakeCupsConnection()
     with pytest.raises(ValueError):
@@ -81,7 +81,7 @@ def test_invalid_or_unknown_capability_values_remain_unavailable():
         def getPrinterAttributes(self, name, requested_attributes=None):
             return {
                 "print-color-mode-supported": 42,
-                "sides-supported": ["duplex\\0hidden", "", "simplex"],
+                "sides-supported": ["duplex\0hidden", "", "simplex"],
                 "copies-supported": (0, 100),
             }
 
