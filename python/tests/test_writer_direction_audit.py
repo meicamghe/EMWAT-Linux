@@ -82,6 +82,17 @@ class FakeParagraph:
         return FakeEnumeration([FakePortion("Text", "fa"), FakePortion("TextField", "en")])
 
 
+class FakeParagraphWithCustomStyle(FakeParagraph):
+    def __init__(self):
+        super().__init__()
+        self.values["ParaStyleName"] = "Customer-ACME-Confidential-Template"
+
+
+class FakeDocumentWithCustomStyle(FakeDocument):
+    def getText(self):
+        return FakeText([FakeParagraphWithCustomStyle()])
+
+
 class FakeText:
     def __init__(self, paragraphs=None):
         self.paragraphs = paragraphs if paragraphs is not None else [FakeParagraph()]
@@ -174,6 +185,12 @@ class WriterDirectionAuditTests(unittest.TestCase):
             _safe_value(UnoEnumObject()),
             "com.sun.star.text.WritingMode2.RL_TB",
         )
+
+    def test_custom_paragraph_style_name_is_redacted(self):
+        report = inspect_writer_text_direction(FakeDocumentWithCustomStyle())
+        properties = dict(report.paragraphs[0].properties)
+        self.assertEqual(properties["ParaStyleName"], "custom")
+        self.assertNotIn("Customer-ACME-Confidential-Template", repr(report))
 
     def test_reports_rtl_paragraph_and_mixed_locale_runs_without_text(self):
         report = inspect_writer_text_direction(FakeDocument())
