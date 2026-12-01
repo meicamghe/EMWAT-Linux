@@ -77,9 +77,9 @@ def test_rejects_malformed_identifiers_and_non_boolean_flags():
     with pytest.raises(ValueError):
         PrintRequest(cc_recipient_ids=("",))
     with pytest.raises(ValueError):
-        PrintRequest(main_recipient_ids=("recipient\\0tail",))
+        PrintRequest(main_recipient_ids=("recipient\0tail",))
     with pytest.raises(ValueError):
-        PrintRequest(cc_recipient_ids=("cc\\0tail",))
+        PrintRequest(cc_recipient_ids=("cc\0tail",))
     with pytest.raises(ValueError):
         PrintRequest(print_cc_on_main=1)
     with pytest.raises(ValueError):

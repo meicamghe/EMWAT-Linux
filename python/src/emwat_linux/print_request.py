@@ -76,7 +76,7 @@ class PrintRequest:
         for name in ("main_recipient_ids", "cc_recipient_ids"):
             values = getattr(self, name)
             if not isinstance(values, tuple) or any(
-                not isinstance(item, str) or not item.strip() or "\\0" in item for item in values
+                not isinstance(item, str) or not item.strip() or "\0" in item for item in values
             ):
                 raise ValueError(f"{name} must be a tuple of non-empty string identifiers")
         for name in ("copies_main", "copies_cc", "copies_archive", "copies_selected"):
