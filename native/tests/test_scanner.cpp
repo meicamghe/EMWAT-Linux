@@ -43,6 +43,17 @@ public:
 
 int main() {
 
+    // Device IDs pass through a C-string API and must not be silently truncated.
+    require_valid_scanner_device_id("test:scanner0");
+    bool invalid_device_id_rejected = false;
+    try { require_valid_scanner_device_id(""); }
+    catch (const ScannerError&) { invalid_device_id_rejected = true; }
+    assert(invalid_device_id_rejected);
+    invalid_device_id_rejected = false;
+    try { require_valid_scanner_device_id(std::string("scanner\\0other", 13)); }
+    catch (const ScannerError&) { invalid_device_id_rejected = true; }
+    assert(invalid_device_id_rejected);
+
     // SANE string options must fit including the terminating NUL and may not
     // contain an embedded NUL that would silently truncate the selected value.
     require_valid_scanner_option_value("Color", 6);
