@@ -78,6 +78,22 @@ class ImageWriterCorrelationTests(unittest.TestCase):
         self.assertTrue(row.external_parameter_present)
         self.assertIsNone(row.decoded_byte_count)
 
+    def test_empty_external_parameter_is_still_present(self):
+        source = field("SignStart", "image/*")
+        source = DecodedWordField(
+            field_id=source.field_id,
+            identifier=source.identifier,
+            value=b"opaque",
+            mimetype=source.mimetype,
+            encoding=source.encoding,
+            external_parameter="",
+            attributes={"paramId": ""},
+        )
+        row = correlate_image_routes_with_writer_candidates([source], catalog())[0]
+        self.assertEqual(row.native_route, "external_parameter_unresolved")
+        self.assertTrue(row.external_parameter_present)
+        self.assertIsNone(row.decoded_byte_count)
+
     def test_result_does_not_expose_payload(self):
         secret = b"DO_NOT_EXPOSE_SIGNATURE_BYTES"
         row = correlate_image_routes_with_writer_candidates(
