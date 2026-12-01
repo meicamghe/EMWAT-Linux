@@ -35,6 +35,7 @@ EMWAT واسط محلی بین اتوماسیون تحت وب الماس گام 
 - [تحلیل ویرایشگر ساده تصویر و مقایسه سه فرم](docs/SIMPLE-IMAGE-EDITOR-DFM.md)
 - [نقشه وابستگی‌های ImageGear و ImageEn](docs/Imaging-Dependency-Map.md)
 - [گراف فراخوانی‌های تصویر و اسکن](docs/IMAGE-CALL-GRAPH.md)
+- [همبستگی مسیر تصویر و فیلدهای Writer/امضا](docs/IMAGE-SIGNATURE-WRITER-CORRELATION-2026-12-01.md)
 - [تحلیل دقیق APIهای ImageGear](docs/GEAR-API-CALLS.md)
 - [مهندسی معکوس افزونه ImageGear LZW و IGLZW32S.DLL](docs/IGLZW32S-REVERSE-ENGINEERING.md)
 - [تحلیل قرارداد انتخاب اسکنر و رابط‌های callback](docs/SCANNER-INTERFACE-ANALYSIS.md)
