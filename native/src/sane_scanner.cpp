@@ -254,9 +254,12 @@ ImagePage SaneScannerBackend::scan_one(const std::string& device_id, const ScanO
     SaneSession session;
     SaneHandle device(device_id);
 
-    if (options.resolution_dpi) set_resolution_option(device.get(), *options.resolution_dpi);
+    // Mode and source changes may reload SANE option descriptors or reset
+    // resolution to a device default. Apply them first, then set the requested
+    // resolution against the final option state.
     if (options.mode) set_string_option(device.get(), "mode", *options.mode);
     if (options.source) set_string_option(device.get(), "source", *options.source);
+    if (options.resolution_dpi) set_resolution_option(device.get(), *options.resolution_dpi);
 
     // Read the device-selected DPI after applying options; never infer it from a request.
     const auto [dpi_x, dpi_y] = read_scan_dpi(device.get());
