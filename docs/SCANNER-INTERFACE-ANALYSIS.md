@@ -786,3 +786,10 @@ Workflow run `43157168446` با موفقیت اجرا شد؛ artifact `139165262
 1. CI ساخت Native و sanitizer را روی هر تغییر اجرا کنید.
 2. برای تست واقعی، مدل/شناسه SANE، backend و خروجی capability را بدون اطلاعات کاربر ثبت کنید.
 3. قبل از فعال‌سازی ADF/duplex، trace و قرارداد frameهای چندگانه را از نمونه ویندوز تکمیل کنید.
+
+
+## Run 63 — Linux implementation status correction (2026-12-01)
+
+The earlier statement above that no native scanner backend had been implemented is historical and is superseded by the current repository state. The Linux code now contains a SANE-backed `SaneScannerBackend` with device discovery, capability inspection, and a deliberately narrow `scan_one()` implementation for one complete 8-bit Gray or RGB frame. It reads effective DPI from the device after applying configuration, enforces a 1 GiB frame bound, rejects unsupported pixel formats and multi-frame sequences, and closes the SANE device through RAII.
+
+This implementation is still narrower than the recovered Windows workflow. It does not claim ImageGear parity, multi-page ADF, duplex, interactive cancellation, scan preview/editor integration, or physical-device compatibility. The hardware-independent native contract tests cover the fake backend and selected pure validation helpers; they do not prove operation against a real SANE device. See `docs/SCANNER-VALIDATION-CONTRACT-2026-12-01.md` for the current matrix.
