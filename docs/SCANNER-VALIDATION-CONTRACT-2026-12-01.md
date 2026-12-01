@@ -63,3 +63,8 @@ The SANE_TYPE_FIXED resolution path no longer applies SANE_FIX directly to an ar
 ## SANE option ordering — 2026-12-01
 
 The scan configuration sequence now applies mode and source before the requested resolution. SANE backends may reload option descriptors or reset dependent values after mode/source changes; setting DPI first could therefore be silently overridden by a later option change. The backend now sets mode, then source, then resolution, and reads back the effective DPI after configuration. This ordering is a defensive implementation decision; a vendor-device matrix is still required to prove behavior across physical scanners. No hardware validation is claimed.
+
+
+## String-option truncation guard — 2026-12-01
+
+Before copying SANE `mode` or `source` strings into the backend-provided option buffer, the adapter now rejects empty values, embedded NUL bytes, and values that cannot fit with a terminating NUL. This prevents a caller-supplied value such as an embedded-NUL string from being silently interpreted by the C API as a different, truncated option. A hardware-independent helper contract and native test cases cover exact-fit, too-small, empty, zero-sized, and embedded-NUL inputs. These tests have been added but not compiled or executed in this session.
