@@ -68,3 +68,8 @@ The scan configuration sequence now applies mode and source before the requested
 ## String-option truncation guard — 2026-12-01
 
 Before copying SANE `mode` or `source` strings into the backend-provided option buffer, the adapter now rejects empty values, embedded NUL bytes, and values that cannot fit with a terminating NUL. This prevents a caller-supplied value such as an embedded-NUL string from being silently interpreted by the C API as a different, truncated option. A hardware-independent helper contract and native test cases cover exact-fit, too-small, empty, zero-sized, and embedded-NUL inputs. These tests have been added but not compiled or executed in this session.
+
+
+## Scanner device-ID C-string validation — 2026-12-01
+
+SANE's `sane_open` accepts a NUL-terminated device name. A caller-provided C++ string containing an embedded NUL would otherwise be truncated by `c_str()`, potentially opening a different device than the full identifier represented. Added a shared hardware-independent validator that rejects empty and embedded-NUL device IDs before session initialization/open, with a second defensive check at the SANE handle boundary. Native unit cases cover a normal ID, an empty ID, and an embedded-NUL ID. Tests have been added but not compiled or executed.
