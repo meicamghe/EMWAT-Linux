@@ -6,7 +6,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
-from emwat_linux.cups_backend import CupsPrinterBackend
+from emwat_linux.cups_backend import CupsBackendError, CupsPrinterBackend
 from emwat_linux.print_request import PrintRequest
 
 
@@ -41,7 +41,12 @@ def validate_print_request(
     if request.printer_id is None:
         raise ValueError("print request must select a printer before preflight")
 
-    printers = backend.list_printers()
+    try:
+        printers = backend.list_printers()
+    except CupsBackendError as exc:
+        return PrintPreflightResult(
+            request.printer_id, False, (f"CUPS printer discovery failed: {exc}",), ()
+        )
     printer = next((item for item in printers if item.name == request.printer_id), None)
     if printer is None:
         return PrintPreflightResult(
@@ -55,7 +60,12 @@ def validate_print_request(
     elif printer.accepting_jobs is None:
         warnings.append("CUPS did not report whether the printer accepts jobs")
 
-    capabilities = backend.get_capabilities(printer.name)
+    try:
+        capabilities = backend.get_capabilities(printer.name)
+    except CupsBackendError as exc:
+        return PrintPreflightResult(
+            printer.name, False, (f"CUPS printer capability query failed: {exc}",), tuple(warnings)
+        )
     supported = capabilities.copies_supported
     if supported is None:
         warnings.append("CUPS did not report a valid copies-supported range")

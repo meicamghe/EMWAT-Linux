@@ -149,3 +149,33 @@ def test_preflight_rejects_wrong_request_type(request):
 def test_preflight_requires_explicit_printer_selection():
     with pytest.raises(ValueError, match="select a printer"):
         validate_print_request(PrintRequest(), CupsPrinterBackend(FakeConnection()))
+
+
+
+def test_preflight_reports_cups_discovery_failure_as_not_ready():
+    from emwat_linux.cups_backend import CupsBackendError
+
+    class BrokenDiscovery:
+        def list_printers(self):
+            raise CupsBackendError("Cannot connect to the local CUPS service")
+
+    result = validate_print_request(PrintRequest(printer_id="office"), BrokenDiscovery())
+    assert not result.ready
+    assert result.printer_name == "office"
+    assert result.errors == ("CUPS printer discovery failed: Cannot connect to the local CUPS service",)
+
+
+def test_preflight_reports_capability_query_failure_as_not_ready():
+    from emwat_linux.cups_backend import CupsBackendError
+
+    class BrokenCapabilities(FakeConnection):
+        def getPrinterAttributes(self, name, requested_attributes=None):
+            raise RuntimeError("transport unavailable")
+
+    result = validate_print_request(
+        PrintRequest(printer_id="office"),
+        CupsPrinterBackend(BrokenCapabilities()),
+    )
+    assert not result.ready
+    assert result.printer_name == "office"
+    assert result.errors == ("CUPS printer capability query failed: CUPS printer capability query failed",)
