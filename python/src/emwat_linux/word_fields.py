@@ -168,7 +168,7 @@ def is_native_business_signature_end(field_name: str) -> bool:
     names are logged as skipped by business logic. Pass the resolved active
     field name; do not assume every XML field ID is identical.
     """
-    return _NATIVE_BUSINESS_SIGNATURE_END.fullmatch(field_name) is not None
+    return _NATIVE_BUSINESS_SIGNATURE_END.match(field_name) is not None
 
 
 def extract_docproperty_identifier(field_code: str) -> str:
