@@ -37,4 +37,4 @@ The implementation and public data contract are committed on the feature branch.
 
 ## Aggregate string-byte regression
 
-A mock inventory regression now exercises 65 string-list descriptors with 256 values of 255 bytes each. It asserts the aggregate retained payload stops exactly at 4 MiB, the final descriptor is marked truncated, and earlier descriptors remain intact. The test is authored but has not been compiled or run; this is not physical-scanner validation.
+A mock inventory regression now exercises 65 string-list descriptors with 256 values of 255 bytes each. It asserts the aggregate retained payload remains within 4 MiB (16,448 values × 255 bytes = 4,194,240 bytes; the next 255-byte value is rejected because only 64 bytes remain), the final descriptor is marked truncated, and earlier descriptors remain intact. The test is authored but has not been compiled or run; this is not physical-scanner validation.
