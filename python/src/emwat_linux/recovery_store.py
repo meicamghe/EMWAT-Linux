@@ -5,6 +5,7 @@ compatibility with the Windows password-protected .easz archive.
 """
 from __future__ import annotations
 
+from collections.abc import Iterator
 from contextlib import contextmanager
 from dataclasses import dataclass
 import fcntl
@@ -18,7 +19,6 @@ import stat
 import tempfile
 import time
 import uuid
-from collections.abc import Iterator
 
 
 _SESSION_ID = re.compile(r"^[0-9a-f]{32}$")
