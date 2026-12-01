@@ -68,4 +68,24 @@ apt_local update
 apt_local --no-download --no-install-recommends install -y emwat-linux python3-cryptography python3-keyring
 
 echo "EMWAT Linux offline installation completed."
-echo "Run 'emwat-linux-doctor' to inspect the local runtime."
+
+# Install and start the systemd user unit in the invoking desktop user's
+# session. Never enable a root-owned graphical service or use lingering.
+if [ -n "${SUDO_USER:-}" ] && [ "$SUDO_USER" != root ] && command -v runuser >/dev/null 2>&1; then
+    user_uid=$(id -u "$SUDO_USER")
+    user_home=$(getent passwd "$SUDO_USER" | cut -d: -f6)
+    user_bus="/run/user/$user_uid/bus"
+    if [ -n "$user_home" ] && [ -S "$user_bus" ]; then
+        runuser -u "$SUDO_USER" -- env \
+            HOME="$user_home" \
+            XDG_RUNTIME_DIR="/run/user/$user_uid" \
+            DBUS_SESSION_BUS_ADDRESS="unix:path=$user_bus" \
+            /usr/bin/emwat-linux-install-user-service
+    else
+        echo "No active desktop user bus found. After logging into Ubuntu, run: emwat-linux-install-user-service"
+    fi
+else
+    echo "After logging into the Ubuntu desktop, run: emwat-linux-install-user-service"
+fi
+
+echo "Run 'emwat-linux-doctor' to inspect runtime and service status."
