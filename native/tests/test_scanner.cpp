@@ -39,6 +39,13 @@ public:
 };
 
 int main() {
+    // The SANE adapter's multi-frame rejection is a pure, hardware-independent contract.
+    require_single_scan_frame(true);
+    bool multi_frame_rejected = false;
+    try { require_single_scan_frame(false); }
+    catch (const ScannerError&) { multi_frame_rejected = true; }
+    assert(multi_frame_rejected);
+
     FakeScannerBackend backend;
     backend.devices.push_back({"test:scanner0", "Example", "Virtual Scanner", "flatbed"});
     const auto devices = backend.list_devices();
