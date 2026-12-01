@@ -53,6 +53,19 @@ class ImageWriterCorrelationTests(unittest.TestCase):
         )
         self.assertEqual(rows[1].insertion_status, "not_proven")
 
+    def test_generic_image_mime_candidate_does_not_claim_native_add_images_gate(self):
+        row = correlate_image_routes_with_writer_candidates(
+            [field("SignStart", "image/png")],
+            catalog(),
+        )[0]
+        self.assertEqual(row.native_route, "outside_native_add_images_gate")
+        self.assertFalse(row.native_add_images_gate_matches)
+        self.assertEqual(
+            [(item.anchor_kind, item.anchor_name) for item in row.writer_anchor_candidates],
+            [("bookmark", "SignStart")],
+        )
+        self.assertEqual(row.insertion_status, "not_proven")
+
     def test_duplicate_field_ids_are_not_collapsed(self):
         rows = correlate_image_routes_with_writer_candidates(
             [field("SignStart", "image/*"), field("SignStart", "image/*")],
