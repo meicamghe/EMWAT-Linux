@@ -4,8 +4,8 @@ set -eu
 repo_root=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)
 desktop_file="$repo_root/packaging/org.emwat.Linux.desktop"
 applications_dir="${XDG_DATA_HOME:-"$HOME/.local/share"}/applications"
-launcher=$(command -v emwat-linux) || {
-    echo "emwat-linux is not installed or is not on PATH." >&2
+launcher=$(command -v emwat-linux-install-user-service) || {
+    echo "emwat-linux-install-user-service is not installed or is not on PATH." >&2
     exit 1
 }
 
