@@ -324,3 +324,11 @@ Both branches remain independent and unmerged. `main` remains `4d09a1e8ac7d990fe
 - It also verifies the 4096-descriptor safety cap with a non-null 4097th sentinel and no GET_VALUE calls for inactive rows.
 - Current SANE inventory branch head: `74be858102675e09f352681abe6b4fe2f9c1050c`; compare against its intended parent `work/sane-device-list-truncation-guard-2026-12-01`: 16 ahead, 0 behind, six changed paths. Compare against `main`: 58 ahead, 0 behind, eleven changed paths.
 - GitHub returned no workflow runs and no combined status checks for this commit. Native build, CTest, sanitizers, and hardware scans therefore remain unverified.
+
+
+## Expanded SANE option mock matrix — 2026-12-01
+
+- Extended `native/tests/test_sane_option_inventory.cpp` to cover fixed-point, boolean, string, button, group, inactive, and non-soft-detect descriptors in addition to the earlier range/list/error cases.
+- Added explicit instrumentation asserting the inventory does not call `SANE_ACTION_SET_VALUE`.
+- Retained the 4096-descriptor safety-bound test and the 4097th-descriptor sentinel behavior.
+- Updated the generic inventory contract document. Compilation and execution remain pending; no claim of passing tests is made.
