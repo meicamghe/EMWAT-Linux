@@ -53,3 +53,8 @@ The recovered design keeps discovery, acquisition, page delivery, image/page sto
 - ADF and duplex are not implemented as a proven parity feature. A multi-frame SANE sequence is now rejected by `scan_one()` rather than silently returning its first frame.
 - The current fake-backend test is not a SANE integration test.
 - The one-frame API is not a replacement for the complete ImageGear preview/editor workflow.
+
+
+## Fixed-point resolution hardening — 2026-12-01
+
+The SANE_TYPE_FIXED resolution path no longer applies SANE_FIX directly to an arbitrary finite DPI value. It now converts through a checked signed 16.16 helper, rejects non-finite/non-positive/out-of-range values before rounding, and verifies the rounded integer remains representable. Hardware-independent native tests cover 300 DPI, the maximum signed 16.16 value, zero, infinity, NaN and 32768 DPI. The CMake file already registers `tests/test_scanner.cpp` as the `scanner_backend_contract` CTest target. These code/test changes have not been compiled or executed in this session; no physical scanner behavior is claimed.
