@@ -16,7 +16,7 @@ These views answer different questions. Their output must not be collapsed into 
 
 - A MIME-gate match does not prove that the field is an image payload accepted by the whole application.
 - An inline binary candidate does not prove a valid image codec, correct image dimensions, signature identity, or insertion position.
-- An external parameter such as signData remains unresolved until request assembly and byte ownership are proven. Do not treat the parameter name as the payload.
+- An external parameter such as signData remains unresolved until request assembly and byte ownership are proven. Presence is distinct from content: an explicitly present empty `paramId` remains an external-parameter route and must not be treated as inline payload. Do not treat the parameter name as the payload.
 - A Writer structural-name intersection is only a candidate. It does not prove that the Word field is anchored there or that Writer's structure has equivalent placement semantics.
 - The signature-end exclusion rule applies to resolved active-field names. Do not apply it directly to raw XML IDs without the resolution step.
 - No audit may expose payload bytes, decoded field values, customer document text, or external parameter contents.
@@ -33,12 +33,12 @@ These views answer different questions. Their output must not be collapsed into 
 
 ## Correlation module and test coverage
 
-The new correlate_image_routes_with_writer_candidates() operation joins the existing route and Writer-candidate audits without selecting an anchor. Its unit tests cover source ordering, duplicate IDs, non-image rows, external-parameter unresolved status, payload non-disclosure, and invalid catalog input. These tests have been added but have not been executed in this session.
+The new correlate_image_routes_with_writer_candidates() operation joins the existing route and Writer-candidate audits without selecting an anchor. Its unit tests cover source ordering, duplicate IDs, non-image rows, external-parameter unresolved status, payload non-disclosure, and invalid catalog input. These tests have been added but have not been executed in this session. The route audit now preserves the absent-versus-present-empty `paramId` distinction.
 
 ## Required test cases before insertion work
 
 - Exact image/* and case variants pass the recovered gate; image/png, image/jpeg, whitespace-padded values, and missing MIME do not.
-- External-parameter fields remain unresolved even when a parameter name is present.
+- External-parameter fields remain unresolved when `paramId` is present, including when its value is the empty string; only an absent attribute permits inline routing.
 - Inline binary candidates expose only byte count, never payload bytes.
 - Twin identifier members remain separately attributable; matching stays case-sensitive.
 - Multiple candidate anchors remain multiple candidates; no priority is invented.
