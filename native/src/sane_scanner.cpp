@@ -17,6 +17,8 @@ constexpr SANE_Word max_capability_entries = 4096;
 constexpr SANE_Int max_sane_options = 4096;
 constexpr std::size_t max_capability_string_length = 256;
 constexpr std::size_t max_device_string_length = 256;
+constexpr std::size_t max_inventory_constraint_entries = 65536;
+constexpr std::size_t max_inventory_string_bytes = 4 * 1024 * 1024;
 
 bool sane_text_equals(const SANE_Char* value, const char* expected) {
     if (!value || !expected) return false;
@@ -358,6 +360,8 @@ ScannerOptionInventory SaneScannerBackend::inspect_options(const std::string& de
 
     ScannerOptionInventory inventory;
     inventory.options.reserve(64);
+    std::size_t inventory_constraint_entries = 0;
+    std::size_t inventory_string_bytes = 0;
     for (SANE_Int index = 1; index <= max_sane_options; ++index) {
         const auto* descriptor = sane_get_option_descriptor(device.get(), index);
         if (!descriptor) {
@@ -410,14 +414,19 @@ ScannerOptionInventory SaneScannerBackend::inspect_options(const std::string& de
                 if (count < 0) {
                     item.read_status = ScannerOptionReadStatus::malformed;
                 } else {
-                    const auto bounded = std::min(count, max_capability_entries);
-                    for (SANE_Word i = 1; i <= bounded; ++i) {
+                    const auto remaining = max_inventory_constraint_entries -
+                        inventory_constraint_entries;
+                    const auto bounded = std::min(
+                        static_cast<std::size_t>(count),
+                        std::min(static_cast<std::size_t>(max_capability_entries), remaining));
+                    for (std::size_t i = 1; i <= bounded; ++i) {
                         const double value = sane_numeric_value(
                             descriptor->constraint.word_list[i], descriptor->type);
                         if (std::isfinite(value)) item.numeric_values.push_back(value);
                         else item.read_status = ScannerOptionReadStatus::malformed;
+                        ++inventory_constraint_entries;
                     }
-                    if (count > max_capability_entries)
+                    if (static_cast<std::size_t>(count) > bounded)
                         item.read_status = ScannerOptionReadStatus::truncated;
                 }
             }
@@ -427,17 +436,25 @@ ScannerOptionInventory SaneScannerBackend::inspect_options(const std::string& de
             } else {
                 bool terminated = false;
                 for (std::size_t i = 0;
-                     i < max_capability_entries && item.string_values.size() < 256; ++i) {
+                     i < max_capability_entries && item.string_values.size() < 256 &&
+                     inventory_constraint_entries < max_inventory_constraint_entries &&
+                     inventory_string_bytes < max_inventory_string_bytes; ++i) {
                     const auto* value = descriptor->constraint.string_list[i];
                     if (!value) {
                         terminated = true;
                         break;
                     }
+                    ++inventory_constraint_entries;
                     const auto text = bounded_sane_string(value, max_capability_string_length);
                     if (!text) {
                         item.read_status = ScannerOptionReadStatus::malformed;
                         continue;
                     }
+                    if (text->size() > max_inventory_string_bytes - inventory_string_bytes) {
+                        item.read_status = ScannerOptionReadStatus::truncated;
+                        break;
+                    }
+                    inventory_string_bytes += text->size();
                     item.string_values.push_back(*text);
                 }
                 if (!terminated && item.read_status != ScannerOptionReadStatus::malformed)
