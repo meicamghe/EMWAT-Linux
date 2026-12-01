@@ -33,4 +33,4 @@ This is a new Linux-side contract, not recovered Windows handler behavior. It pe
 
 - Both explicit-range parsing and all-pages resolution reject a document page count above 1,000,000 before expanding a page tuple.
 - This is a defensive Linux-side resource ceiling, not a recovered Word limit. A future requirement for documents above this size should replace tuple materialization with a lazy/streaming page-selection representation rather than raising the cap blindly.
-- Regression tests cover both parser and all-pages resolution paths. They are authored but not executed here.
+- Regression tests cover the explicit parser and all, current, and explicit resolver modes. They are authored but not executed here.
