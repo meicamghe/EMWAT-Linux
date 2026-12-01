@@ -19,3 +19,9 @@ This module does not submit/cancel jobs, render documents, split recipient copie
 ## Validation status
 
 Regression tests cover ready queues, stopped acceptance, unknown attributes, missing printers, four independent copy limits, and invalid requests. Tests are committed but have not been executed in the authoring environment.
+
+
+
+## Enabled copy categories
+
+Preflight validates the advertised CUPS copy range only for copy categories whose corresponding request checkbox is enabled. Disabled categories are not expanded into jobs and their dormant count values do not block readiness. The request model defaults the main-recipient copy checkbox to enabled and the other three categories to disabled, matching the recovered DFM checkbox state. This is UI-state preservation, not recovered job-planning semantics.
