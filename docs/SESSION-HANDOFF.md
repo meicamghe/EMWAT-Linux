@@ -1179,3 +1179,10 @@ The screenshots `when open.png` and `when close.png` committed on 2026-11-25 exp
 - Added a hardware-independent mock regression case with 17 numeric word-list descriptors: 16 consume the 65,536-entry budget and the 17th is explicitly truncated.
 - Updated `docs/SCANNER-GENERIC-OPTION-INVENTORY-2026-12-01.md`.
 - Tests are authored but not compiled or executed here. No CI workflow was triggered, and no physical scanner behavior is claimed.
+
+
+## 2026-12-01 — aggregate SANE string-byte regression
+
+- Child branch: `work/sane-option-string-budget-regression-2026-12-01`, based on `work/sane-option-inventory-aggregate-bounds-2026-12-01`.
+- Added a regression test for the 4 MiB aggregate string-list byte ceiling across 65 descriptors; expected retained payload is exactly 4 MiB and the last descriptor is marked truncated.
+- Test authored only; no native build, CTest, CI or physical scanner run.
