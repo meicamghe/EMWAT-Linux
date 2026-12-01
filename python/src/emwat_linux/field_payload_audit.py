@@ -90,7 +90,7 @@ def audit_field_payload_shapes(
             decoded_byte_count=byte_count,
             decoded_character_count=character_count,
             image_declared=family == "image",
-            external_parameter_present=bool(field.external_parameter),
+            external_parameter_present=field.external_parameter is not None,
         ))
     return FieldPayloadAudit(tuple(rows))
 
