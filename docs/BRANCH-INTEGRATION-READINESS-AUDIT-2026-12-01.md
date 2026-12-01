@@ -292,3 +292,12 @@ Both branches remain independent and unmerged. `main` remains `4d09a1e8ac7d990fe
 - Corrected generic range-constraint handling: missing range pointers and non-integer/non-fixed descriptor types are now classified as malformed rather than silently proceeding to value-read status.
 - Updated `docs/SCANNER-GENERIC-OPTION-INVENTORY-2026-12-01.md` with the review boundary and CI caveat.
 - The latest source/document commits are on `work/sane-generic-option-inventory-2026-12-01`; no local compile, CTest, sanitizer, or hardware scan was performed. The native-core workflow is configured for push changes under `native/**`; actual run status remains unverified.
+
+
+## Print-handler trace tooling review — 2026-12-01
+
+- Inspected all five helper scripts referenced by `.github/workflows/analyze-word-print-handler-controller.yml` under `tools/`.
+- Confirmed the TD32 procedure scanner uses module segment metadata plus PE section/raw-range bounds; the direct caller scanner only detects immediate direct `CALL` instructions; the pointer scanner finds raw little-endian address byte patterns; the PE target tracer follows only simple JMP thunks; and the symbol indexer reports matching TD32 procedure names/addresses.
+- Updated `docs/PRINT-HANDLER-STATIC-TRACE-MAP-2026-12-01.md` to make these evidence limits explicit.
+- No workflow was dispatched, no new BPL disassembly artifacts were generated, and no handler semantics were promoted from unresolved.
+- `work/print-dfm-request-traceability-2026-12-01` is two commits ahead of its printer-compatibility parent and has no divergence from that parent.
