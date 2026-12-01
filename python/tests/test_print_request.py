@@ -80,6 +80,8 @@ def test_rejects_malformed_identifiers_and_non_boolean_flags():
         PrintRequest(print_cc_on_main=1)
     with pytest.raises(ValueError):
         PrintRequest(printer_id="  ")
+    with pytest.raises(ValueError):
+        PrintRequest(printer_id="printer\0other")
 
 
 @pytest.mark.parametrize("value", [(" ",), ("\t",), ("\n",)])

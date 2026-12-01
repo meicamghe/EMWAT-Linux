@@ -67,7 +67,11 @@ class PrintRequest:
     remember_settings: bool = False
 
     def __post_init__(self) -> None:
-        if self.printer_id is not None and (not isinstance(self.printer_id, str) or not self.printer_id.strip()):
+        if self.printer_id is not None and (
+            not isinstance(self.printer_id, str)
+            or not self.printer_id.strip()
+            or "\0" in self.printer_id
+        ):
             raise ValueError("printer_id must be a non-empty string when supplied")
         for name in ("main_recipient_ids", "cc_recipient_ids"):
             values = getattr(self, name)

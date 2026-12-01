@@ -31,3 +31,8 @@ Added `resolve_page_selection` to connect the immutable request model to the str
 ## CI validation update — 2026-12-01
 
 The Python Bridge workflow passed on commit `e04a0a0d68a797594dc78f1c4f1bde45187be37e`: 217 tests passed, 2 skipped, and 50 subtests passed. The run included the request-to-page-range resolver and the corrected whitespace/page-count fixtures. [Workflow run](https://github.com/meicamghe/EMWAT-Linux/actions/runs/46594170773). This validates the Python contract only; it does not prove Windows print-handler parity or CUPS/IPP dispatch.
+
+
+## Printer identifier C-string safety
+
+The request model now rejects embedded NUL characters in a supplied printer identifier, in addition to blank/non-text values. Printer identifiers are passed to native print-system interfaces that use C-string boundaries; rejecting embedded NUL prevents silent truncation to a different destination name. This is input validation only and does not claim that a CUPS/IPP dispatch backend is implemented. A regression test covers embedded-NUL rejection.
