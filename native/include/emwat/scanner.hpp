@@ -46,6 +46,10 @@ public:
                                              const ScanOptions& options = {}) = 0;
 };
 
+// Shared single-frame contract used by the SANE adapter and hardware-independent tests.
+// Throws ScannerError when a device reports that additional frames follow.
+void require_single_scan_frame(bool last_frame);
+
 // SANE-backed discovery. Each call owns a complete SANE init/exit lifetime.
 class SaneScannerBackend final : public ScannerBackend {
 public:
