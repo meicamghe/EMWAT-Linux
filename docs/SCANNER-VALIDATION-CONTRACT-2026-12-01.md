@@ -12,7 +12,7 @@ The current native interface separates device discovery, capability inspection, 
 - ScannerBackend: list_devices(), get_capabilities(), and scan_one().
 - SaneScannerBackend: SANE-backed implementation with a per-operation SANE session and serialized access.
 
-The implementation validates option availability before setting values, rejects invalid DPI, bounds capability enumeration, accepts the supported 8-bit Gray/RGB frame forms, checks dimensions/stride/byte-count limits (1 GiB maximum), and cancels/cleans up on acquisition failure. It now also rejects a SANE frame whose `last_frame` flag is false: returning only the first plane/frame would silently truncate a multi-frame scan while claiming a complete page.
+The implementation validates option availability before setting values, rejects invalid DPI, bounds capability enumeration, accepts the supported 8-bit Gray/RGB frame forms, checks dimensions/stride/byte-count limits (1 GiB maximum), and cancels/cleans up on acquisition failure. It also rejects a SANE frame whose `last_frame` flag is false: returning only the first plane/frame would silently truncate a multi-frame scan while claiming a complete page. The rejection is factored into `require_single_scan_frame(bool)` and directly covered by the hardware-independent native contract test.
 
 The generic native unit test uses a fake backend. It verifies the interface shape, device enumeration, capabilities, one-frame result, and propagated failures. It does not exercise SANE hardware or a real vendor backend.
 
