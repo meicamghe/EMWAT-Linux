@@ -1174,7 +1174,7 @@ The screenshots `when open.png` and `when close.png` committed on 2026-11-25 exp
 ## 2026-12-01 — print page expansion resource ceiling
 
 - New child branch: `work/native-print-page-count-resource-bound-2026-12-01`, based on `work/native-print-page-range-parser-2026-12-01`.
-- Added `MAX_DOCUMENT_PAGES = 1_000_000` and reject oversized page counts in both `parse_page_range` and `resolve_print_pages`, before materializing tuples.
+- Added `MAX_DOCUMENT_PAGES = 1_000_000` and reject oversized page counts in both `parse_page_range` and `resolve_print_pages` for all/current/explicit modes, before materializing tuples. This guard was re-applied and verified after a previous update had not landed in the Python source.
 - Added regression coverage for explicit and all-pages modes above the ceiling.
 - Updated `docs/PRINT-PAGE-RANGE-PARSER-2026-12-01.md`.
 - This is a defensive Linux resource policy, not recovered Word behavior. Larger documents would require lazy/streaming page selection.
