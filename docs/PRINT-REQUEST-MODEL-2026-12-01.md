@@ -46,3 +46,11 @@ The embedded-NUL printer identifier guard and regression test passed the Python 
 ## Identifier boundary hardening
 
 Main-recipient and CC identifiers now reject embedded NUL characters as well as blank and non-string values. Identifiers remain opaque and are not trimmed or otherwise normalized; the added guard prevents C-string truncation or ambiguous downstream handling. Regression tests cover both recipient collections. The request model still does not infer recipient ordering or print-unit semantics.
+
+
+
+## Copy-category enable flags — 2026-12-01
+
+The request model now preserves the four separate copy-category checkbox states from the print form, in addition to each category's numeric count. The main-recipient checkbox is checked in the recovered DFM; the remaining checkboxes have no checked property and therefore retain the Delphi default unchecked state. The model exposes `copy_main_enabled`, `copy_cc_enabled`, `copy_archive_enabled`, and `copy_selected_enabled`, with strict Boolean validation.
+
+CUPS preflight now checks a category's advertised copy range only when that category is enabled. Disabled categories retain their configured count without causing a false capability failure. This does not infer what the Windows handlers do with enabled categories or determine print-job order. Regression tests were added but not executed in this authoring environment.
