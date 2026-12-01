@@ -39,6 +39,38 @@ struct ScanOptions {
     std::optional<std::string> source;
 };
 
+enum class ScannerOptionReadStatus {
+    not_readable,
+    readable,
+    read_error,
+    malformed,
+    truncated,
+};
+
+// Raw SANE metadata is retained; no vendor option name is promoted to a
+// normalized ADF/duplex feature by this inventory.
+struct ScannerOptionDescriptor {
+    std::int32_t index{};
+    std::string name;
+    std::int32_t raw_type{};
+    std::int32_t raw_unit{};
+    std::int32_t raw_constraint_type{};
+    bool active{};
+    bool soft_detect{};
+    bool soft_select{};
+    ScannerOptionReadStatus read_status{ScannerOptionReadStatus::not_readable};
+    std::optional<double> range_min;
+    std::optional<double> range_max;
+    std::optional<double> range_quantization;
+    std::vector<double> numeric_values;
+    std::vector<std::string> string_values;
+};
+
+struct ScannerOptionInventory {
+    std::vector<ScannerOptionDescriptor> options;
+    bool complete{};
+};
+
 class ScannerBackend {
 public:
     virtual ~ScannerBackend() = default;
@@ -90,6 +122,9 @@ class SaneScannerBackend final : public ScannerBackend {
 public:
     [[nodiscard]] std::vector<ScannerDevice> list_devices() override;
     [[nodiscard]] ScannerCapabilities get_capabilities(const std::string& device_id) override;
+    // Read-only, bounded raw descriptor inventory. complete=false means the
+    // option-count limit was reached; callers must preserve unknown semantics.
+    [[nodiscard]] ScannerOptionInventory inspect_options(const std::string& device_id);
     [[nodiscard]] ImagePage scan_one(const std::string& device_id,
                                      const ScanOptions& options = {}) override;
 };
