@@ -29,6 +29,8 @@ EMWAT واسط محلی بین اتوماسیون تحت وب الماس گام 
 - [تحلیل Office Automation و COM](docs/OFFICE-COM-ANALYSIS.md)
 - [تحلیل COM و PE Resourceهای استخراج‌شده](docs/RESOURCE-ANALYSIS.md)
 - [تحلیل ساختار فرم تنظیمات چاپ Word](docs/WORD-PRINT-OPTION-DFM.md)
+- [قرارداد اعتبارسنجی و طراحی چاپ بومی Linux](docs/PRINTING-VALIDATION-CONTRACT-2026-12-01.md)
+- [نقشه ردیابی ایستای handler و controller چاپ](docs/PRINT-HANDLER-STATIC-TRACE-MAP-2026-12-01.md)
 - [قرارداد اعتبارسنجی چاپ بومی Linux](docs/PRINTING-VALIDATION-CONTRACT-2026-12-01.md)
 - [تحلیل فرم پیش‌نمایش اسکن و ابزارهای تصویر](docs/SCAN-PREVIEW-DFM.md)
 - [تحلیل فرم اصلی مدیریت و ویرایش تصاویر](docs/IMAGE-TOOLS-DFM.md)
