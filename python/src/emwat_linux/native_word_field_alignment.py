@@ -81,8 +81,12 @@ def audit_native_word_field_alignment(
         (*word_maps.singles, *word_maps.twins),
         key=lambda item: item.index,
     )
-    writer_property_names = writer_catalog.custom_document_properties_in_info_order
-    writer_properties = set(writer_property_names)
+    # Native FillImageField consults the Word-side runtime dictionary keys,
+    # not LibreOffice's imported custom-property inventory. Preserve that
+    # distinction: descriptor names are the recovered Word keys; Writer names
+    # remain candidates checked separately below.
+    native_word_property_keys = tuple(item.property_name for item in descriptors)
+    writer_properties = set(writer_catalog.custom_document_properties_in_info_order)
     writer_docinfo_fields = {
         field.custom_property_name
         for field in writer_catalog.text_fields
@@ -178,7 +182,7 @@ def audit_native_word_field_alignment(
             writer_custom_property_exists=property_exists,
             writer_docinfo_custom_field_exists=docinfo_exists,
             native_fill_image_destination=(
-                native_fill_image_field_destination(xml_field_id, writer_property_names)
+                native_fill_image_field_destination(xml_field_id, native_word_property_keys)
                 if xml_field_id is not None
                 else None
             ),
