@@ -1,0 +1,132 @@
+#include "emwat/scanner.hpp"
+
+#include <sane/sane.h>
+
+#include <cstdint>
+#include <cstring>
+#include <stdexcept>
+#include <string>
+
+#ifdef NDEBUG
+#undef NDEBUG
+#endif
+#include <cassert>
+
+namespace {
+
+SANE_Option_Descriptor option{};
+SANE_Range numeric_range{75, 600, 25};
+const SANE_Word numeric_words[]{4, 75, 150, 300, 600};
+const SANE_String_Const string_values[]{"Flatbed", "ADF", nullptr};
+bool fail_value_read{};
+
+void configure(SANE_Value_Type type, SANE_Constraint_Type constraint, SANE_Int size) {
+    option = {};
+    option.name = "resolution";
+    option.title = "Resolution";
+    option.desc = "Mock scanner option";
+    option.type = type;
+    option.unit = type == SANE_TYPE_STRING ? SANE_UNIT_NONE : SANE_UNIT_DPI;
+    option.size = size;
+    option.cap = SANE_CAP_SOFT_DETECT | SANE_CAP_SOFT_SELECT;
+    option.constraint_type = constraint;
+}
+
+} // namespace
+
+extern "C" {
+
+SANE_Status sane_init(SANE_Int* version_code, SANE_Auth_Callback authorize) {
+    (void)authorize;
+    if (version_code) *version_code = SANE_VERSION_CODE(1, 0, 0);
+    return SANE_STATUS_GOOD;
+}
+
+void sane_exit(void) {}
+
+SANE_Status sane_open(SANE_String_Const name, SANE_Handle* handle) {
+    (void)name;
+    if (!handle) return SANE_STATUS_INVAL;
+    *handle = reinterpret_cast<SANE_Handle>(static_cast<std::uintptr_t>(1));
+    return SANE_STATUS_GOOD;
+}
+
+void sane_close(SANE_Handle handle) { (void)handle; }
+
+const SANE_Option_Descriptor* sane_get_option_descriptor(SANE_Handle handle, SANE_Int index) {
+    (void)handle;
+    return index == 1 ? &option : nullptr;
+}
+
+SANE_Status sane_control_option(
+    SANE_Handle handle, SANE_Int index, SANE_Action action, void* value, SANE_Int* info) {
+    (void)handle;
+    (void)index;
+    if (info) *info = 0;
+    if (action != SANE_ACTION_GET_VALUE || !value) return SANE_STATUS_INVAL;
+    if (fail_value_read) return SANE_STATUS_IO_ERROR;
+    if (option.type == SANE_TYPE_STRING) {
+        std::strcpy(static_cast<char*>(value), "Auto");
+    } else {
+        *static_cast<SANE_Word*>(value) = 300;
+    }
+    return SANE_STATUS_GOOD;
+}
+
+} // extern "C"
+
+int main() {
+    emwat::SaneScannerBackend backend;
+
+    configure(SANE_TYPE_INT, SANE_CONSTRAINT_RANGE, sizeof(SANE_Word));
+    option.constraint.range = &numeric_range;
+    auto inventory = backend.inspect_options("mock:scanner");
+    assert(inventory.complete);
+    assert(inventory.options.size() == 1);
+    assert(inventory.options[0].read_status == emwat::ScannerOptionReadStatus::readable);
+    assert(inventory.options[0].range_min == 75.0);
+    assert(inventory.options[0].range_max == 600.0);
+    assert(inventory.options[0].range_quantization == 25.0);
+
+    configure(SANE_TYPE_INT, SANE_CONSTRAINT_RANGE, sizeof(SANE_Word));
+    inventory = backend.inspect_options("mock:scanner");
+    assert(inventory.options[0].read_status == emwat::ScannerOptionReadStatus::malformed);
+
+    configure(SANE_TYPE_STRING, SANE_CONSTRAINT_RANGE, 16);
+    option.constraint.range = &numeric_range;
+    inventory = backend.inspect_options("mock:scanner");
+    assert(inventory.options[0].read_status == emwat::ScannerOptionReadStatus::malformed);
+
+    configure(SANE_TYPE_INT, SANE_CONSTRAINT_WORD_LIST, sizeof(SANE_Word));
+    option.constraint.word_list = numeric_words;
+    inventory = backend.inspect_options("mock:scanner");
+    assert(inventory.options[0].read_status == emwat::ScannerOptionReadStatus::readable);
+    assert(inventory.options[0].numeric_values.size() == 4);
+    assert(inventory.options[0].numeric_values.front() == 75.0);
+    assert(inventory.options[0].numeric_values.back() == 600.0);
+
+    configure(SANE_TYPE_INT, SANE_CONSTRAINT_WORD_LIST, sizeof(SANE_Word));
+    inventory = backend.inspect_options("mock:scanner");
+    assert(inventory.options[0].read_status == emwat::ScannerOptionReadStatus::malformed);
+
+    configure(SANE_TYPE_STRING, SANE_CONSTRAINT_STRING_LIST, 16);
+    option.constraint.string_list = string_values;
+    inventory = backend.inspect_options("mock:scanner");
+    assert(inventory.options[0].read_status == emwat::ScannerOptionReadStatus::readable);
+    assert(inventory.options[0].string_values.size() == 2);
+    assert(inventory.options[0].string_values[0] == "Flatbed");
+    assert(inventory.options[0].string_values[1] == "ADF");
+
+    configure(SANE_TYPE_STRING, SANE_CONSTRAINT_STRING_LIST, 16);
+    inventory = backend.inspect_options("mock:scanner");
+    assert(inventory.options[0].read_status == emwat::ScannerOptionReadStatus::malformed);
+
+    configure(SANE_TYPE_INT, SANE_CONSTRAINT_RANGE, sizeof(SANE_Word));
+    option.constraint.range = &numeric_range;
+    fail_value_read = true;
+    inventory = backend.inspect_options("mock:scanner");
+    assert(inventory.options[0].read_status == emwat::ScannerOptionReadStatus::read_error);
+    fail_value_read = false;
+
+    return 0;
+}
