@@ -1,0 +1,96 @@
+import unittest
+
+from emwat_linux.image_writer_correlation import (
+    correlate_image_routes_with_writer_candidates,
+)
+from emwat_linux.word_fields import DecodedWordField, parse_word_field_identifier
+from emwat_linux.writer_inspector import WriterDocumentCatalog
+
+
+def field(field_id, mimetype, value=b"opaque"):
+    return DecodedWordField(
+        field_id=field_id,
+        identifier=parse_word_field_identifier(field_id),
+        value=value,
+        mimetype=mimetype,
+        encoding="base64",
+        external_parameter=None,
+        attributes={},
+    )
+
+
+def catalog():
+    return WriterDocumentCatalog(
+        bookmarks=("SignStart",),
+        named_ranges=("SignEnd",),
+        text_sections=(),
+        text_tables=(),
+        text_frames=(),
+        graphic_objects=(),
+        document_indexes=(),
+        text_fields=(),
+        custom_document_properties=(),
+        custom_document_properties_in_info_order=(),
+    )
+
+
+class ImageWriterCorrelationTests(unittest.TestCase):
+    def test_joins_route_and_anchor_candidates_in_source_order(self):
+        rows = correlate_image_routes_with_writer_candidates(
+            [
+                field("PlainText", "text/plain", "safe"),
+                field("SignStart†SignEnd", "image/*"),
+            ],
+            catalog(),
+        )
+        self.assertEqual([row.field_order for row in rows], [0, 1])
+        self.assertEqual(rows[0].native_route, "outside_native_add_images_gate")
+        self.assertEqual(rows[0].writer_anchor_candidates, ())
+        self.assertEqual(rows[1].native_route, "inline_binary_candidate")
+        self.assertEqual(
+            [(item.anchor_kind, item.anchor_name) for item in rows[1].writer_anchor_candidates],
+            [("bookmark", "SignStart"), ("named_range", "SignEnd")],
+        )
+        self.assertEqual(rows[1].insertion_status, "not_proven")
+
+    def test_duplicate_field_ids_are_not_collapsed(self):
+        rows = correlate_image_routes_with_writer_candidates(
+            [field("SignStart", "image/*"), field("SignStart", "image/*")],
+            catalog(),
+        )
+        self.assertEqual(len(rows), 2)
+        self.assertEqual([row.field_order for row in rows], [0, 1])
+        self.assertEqual([row.field_id for row in rows], ["SignStart", "SignStart"])
+
+    def test_external_parameter_remains_unresolved(self):
+        source = field("SignStart", "image/*")
+        source = DecodedWordField(
+            field_id=source.field_id,
+            identifier=source.identifier,
+            value=source.value,
+            mimetype=source.mimetype,
+            encoding=source.encoding,
+            external_parameter="signData",
+            attributes={},
+        )
+        row = correlate_image_routes_with_writer_candidates([source], catalog())[0]
+        self.assertEqual(row.native_route, "external_parameter_unresolved")
+        self.assertTrue(row.external_parameter_present)
+        self.assertIsNone(row.decoded_byte_count)
+
+    def test_result_does_not_expose_payload(self):
+        secret = b"DO_NOT_EXPOSE_SIGNATURE_BYTES"
+        row = correlate_image_routes_with_writer_candidates(
+            [field("SignStart", "image/*", secret)], catalog()
+        )[0]
+        self.assertFalse(hasattr(row, "value"))
+        self.assertFalse(hasattr(row, "payload"))
+        self.assertNotIn(secret.decode(), repr(row))
+
+    def test_rejects_wrong_catalog_type(self):
+        with self.assertRaises(TypeError):
+            correlate_image_routes_with_writer_candidates([], object())
+
+
+if __name__ == "__main__":
+    unittest.main()
