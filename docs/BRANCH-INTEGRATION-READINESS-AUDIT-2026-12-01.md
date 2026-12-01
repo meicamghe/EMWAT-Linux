@@ -308,3 +308,11 @@ Both branches remain independent and unmerged. `main` remains `4d09a1e8ac7d990fe
 - Added `native/tests/test_sane_option_inventory.cpp`, a hardware-independent SANE API mock covering valid range, word-list, and string-list descriptors; missing pointers; incompatible range types; and GET_VALUE failures.
 - Registered the new `sane_option_inventory` CTest target in `native/CMakeLists.txt`.
 - The tests are authored but not compiled or executed here. Their use of executable-level SANE symbol overrides still requires confirmation by the native CI build; do not treat the mock as validated until that build passes.
+
+
+## SANE mock fixture hardening — 2026-12-01
+
+- Re-reviewed the newly added mock SANE descriptor test against the C API declarations.
+- Replaced string-literal assignments to mutable `SANE_String` descriptor members with mutable `SANE_Char` fixture arrays to avoid a C++ const-conversion compile error.
+- Added a 4096-entry bounded-inventory case with a non-null 4097th descriptor sentinel; it asserts `complete=false`, exactly 4096 retained rows, and zero GET_VALUE calls for inactive options.
+- These are source-level test additions only. The native-core workflow was not manually dispatched; no compile, CTest, sanitizer, or hardware result is claimed.
