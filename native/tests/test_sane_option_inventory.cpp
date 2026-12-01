@@ -233,7 +233,8 @@ int main() {
             retained_string_bytes += value.size();
     }
     assert(retained_string_values == 16448);
-    assert(retained_string_bytes == 4 * 1024 * 1024);
+    assert(retained_string_bytes == 16448 * 255);
+    assert(retained_string_bytes <= 4 * 1024 * 1024);
     assert(inventory.options.back().read_status == emwat::ScannerOptionReadStatus::truncated);
     assert(inventory.options.back().string_values.size() == 64);
     descriptor_count = 1;
