@@ -254,3 +254,13 @@ Both branches remain independent and unmerged. `main` remains `4d09a1e8ac7d990fe
 - Compare: 2 commits ahead, 0 behind; exactly two paths changed: `native/src/sane_scanner.cpp` and `docs/SCANNER-ADF-DUPLEX-DISCOVERY-CONTRACT-2026-12-01.md`.
 - Device enumeration now checks the first pointer after the 4,096-device cap and throws instead of returning a silently truncated list. This prevents a partial list from being mistaken for a complete inventory.
 - This is not a generic SANE descriptor inventory and does not resolve ADF/duplex semantics. No native build, test, sanitizer, or CI run was performed.
+
+
+## CUPS preflight diagnostic preservation follow-up — 2026-12-01
+
+- Branch: `work/cups-preflight-preserve-printer-errors-2026-12-01`
+- Head: `a2807dac70f1e6902895660cd2dc763d2412f687`
+- Intended parent: `work/cups-preflight-connection-failures-2026-12-01` at `703db010c5d18fc274274434c2a6935f64a5cdbd`
+- Compare: 4 commits ahead, 0 behind; three changed paths: `print_preflight.py`, its regression tests, and the CUPS preflight contract document.
+- If a queue is already known not to accept jobs and the subsequent capability query fails, the result now retains both errors instead of discarding the queue rejection. A regression test covers this combined case.
+- Tests were not executed locally and no CI was dispatched. This remains a read-only preflight contract, not print-job planning or dispatch.
