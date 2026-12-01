@@ -341,6 +341,127 @@ ScannerCapabilities SaneScannerBackend::get_capabilities(const std::string& devi
     return result;
 }
 
+ScannerOptionInventory SaneScannerBackend::inspect_options(const std::string& device_id) {
+    require_valid_scanner_device_id(device_id);
+    std::lock_guard<std::mutex> lock(sane_mutex());
+    SaneSession session;
+    SaneHandle device(device_id);
+
+    ScannerOptionInventory inventory;
+    inventory.options.reserve(64);
+    for (SANE_Int index = 1; index <= max_sane_options; ++index) {
+        const auto* descriptor = sane_get_option_descriptor(device.get(), index);
+        if (!descriptor) {
+            inventory.complete = true;
+            return inventory;
+        }
+
+        ScannerOptionDescriptor item;
+        item.index = index;
+        item.raw_type = static_cast<std::int32_t>(descriptor->type);
+        item.raw_unit = static_cast<std::int32_t>(descriptor->unit);
+        item.raw_constraint_type = static_cast<std::int32_t>(descriptor->constraint_type);
+        item.active = (descriptor->cap & SANE_CAP_INACTIVE) == 0;
+        item.soft_detect = (descriptor->cap & SANE_CAP_SOFT_DETECT) != 0;
+        item.soft_select = (descriptor->cap & SANE_CAP_SOFT_SELECT) != 0;
+        item.name = safe_string(descriptor->name);
+        if (item.name.empty() || descriptor->size < 0 ||
+            descriptor->size > static_cast<SANE_Int>(max_capability_string_length * 16)) {
+            item.read_status = ScannerOptionReadStatus::malformed;
+            inventory.options.push_back(std::move(item));
+            continue;
+        }
+
+        // Preserve bounded constraints without interpreting vendor-specific names.
+        if (descriptor->constraint_type == SANE_CONSTRAINT_RANGE && descriptor->constraint.range) {
+            const auto* range = descriptor->constraint.range;
+            const double minimum = sane_numeric_value(range->min, descriptor->type);
+            const double maximum = sane_numeric_value(range->max, descriptor->type);
+            const double quant = sane_numeric_value(range->quant, descriptor->type);
+            if (std::isfinite(minimum) && std::isfinite(maximum) && std::isfinite(quant) &&
+                maximum >= minimum && quant >= 0.0) {
+                item.range_min = minimum;
+                item.range_max = maximum;
+                item.range_quantization = quant;
+            } else {
+                item.read_status = ScannerOptionReadStatus::malformed;
+            }
+        } else if (descriptor->constraint_type == SANE_CONSTRAINT_WORD_LIST &&
+                   descriptor->constraint.word_list) {
+            const SANE_Word count = descriptor->constraint.word_list[0];
+            if (count < 0) {
+                item.read_status = ScannerOptionReadStatus::malformed;
+            } else {
+                const auto bounded = std::min(count, max_capability_entries);
+                for (SANE_Word i = 1; i <= bounded; ++i) {
+                    const double value = sane_numeric_value(
+                        descriptor->constraint.word_list[i], descriptor->type);
+                    if (std::isfinite(value)) item.numeric_values.push_back(value);
+                    else item.read_status = ScannerOptionReadStatus::malformed;
+                }
+                if (count > max_capability_entries)
+                    item.read_status = ScannerOptionReadStatus::truncated;
+            }
+        } else if (descriptor->constraint_type == SANE_CONSTRAINT_STRING_LIST &&
+                   descriptor->constraint.string_list) {
+            bool terminated = false;
+            for (std::size_t i = 0; i < max_capability_entries && item.string_values.size() < 256; ++i) {
+                const auto* value = descriptor->constraint.string_list[i];
+                if (!value) {
+                    terminated = true;
+                    break;
+                }
+                const auto text = safe_string(value);
+                if (text.empty()) {
+                    item.read_status = ScannerOptionReadStatus::malformed;
+                    continue;
+                }
+                item.string_values.push_back(text);
+            }
+            if (!terminated && item.read_status != ScannerOptionReadStatus::malformed)
+                item.read_status = ScannerOptionReadStatus::truncated;
+        }
+
+        if (item.read_status != ScannerOptionReadStatus::malformed &&
+            item.read_status != ScannerOptionReadStatus::truncated) {
+            if (!item.active || !item.soft_detect) {
+                item.read_status = ScannerOptionReadStatus::not_readable;
+            } else if (descriptor->type == SANE_TYPE_BUTTON || descriptor->type == SANE_TYPE_GROUP) {
+                item.read_status = ScannerOptionReadStatus::not_readable;
+            } else {
+                std::size_t value_size = 0;
+                if (descriptor->type == SANE_TYPE_BOOL || descriptor->type == SANE_TYPE_INT ||
+                    descriptor->type == SANE_TYPE_FIXED) {
+                    value_size = sizeof(SANE_Word);
+                    if (descriptor->size != static_cast<SANE_Int>(value_size))
+                        item.read_status = ScannerOptionReadStatus::malformed;
+                } else if (descriptor->type == SANE_TYPE_STRING) {
+                    value_size = static_cast<std::size_t>(descriptor->size);
+                    if (value_size == 0 || value_size > max_capability_string_length)
+                        item.read_status = ScannerOptionReadStatus::malformed;
+                } else {
+                    item.read_status = ScannerOptionReadStatus::not_readable;
+                }
+
+                if (value_size > 0 && item.read_status != ScannerOptionReadStatus::malformed) {
+                    std::vector<SANE_Byte> value(value_size, 0);
+                    SANE_Int info = 0;
+                    const auto status = sane_control_option(
+                        device.get(), index, SANE_ACTION_GET_VALUE, value.data(), &info);
+                    item.read_status = status == SANE_STATUS_GOOD
+                        ? ScannerOptionReadStatus::readable
+                        : ScannerOptionReadStatus::read_error;
+                }
+            }
+        }
+        inventory.options.push_back(std::move(item));
+    }
+
+    // One sentinel lookup distinguishes a complete inventory from a bounded prefix.
+    inventory.complete = sane_get_option_descriptor(device.get(), max_sane_options + 1) == nullptr;
+    return inventory;
+}
+
 ImagePage SaneScannerBackend::scan_one(const std::string& device_id, const ScanOptions& options) {
     require_valid_scanner_device_id(device_id);
     std::lock_guard<std::mutex> lock(sane_mutex());
