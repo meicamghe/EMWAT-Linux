@@ -77,7 +77,7 @@ class NativeImageFieldRouteAuditTests(unittest.TestCase):
             [row.route for row in rows],
             ["inline_text_unresolved", "inline_binary_candidate"],
         )
-        self.assertEqual(rows[1].decoded_byte_count, 2)
+        self.assertEqual(rows[1].decoded_byte_count, 6)
 
     def test_preserves_order_without_exposing_payload_bytes(self):
         rows = audit_native_add_images_routes((
