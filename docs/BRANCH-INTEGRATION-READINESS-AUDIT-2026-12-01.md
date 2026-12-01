@@ -301,3 +301,10 @@ Both branches remain independent and unmerged. `main` remains `4d09a1e8ac7d990fe
 - Updated `docs/PRINT-HANDLER-STATIC-TRACE-MAP-2026-12-01.md` to make these evidence limits explicit.
 - No workflow was dispatched, no new BPL disassembly artifacts were generated, and no handler semantics were promoted from unresolved.
 - `work/print-dfm-request-traceability-2026-12-01` is two commits ahead of its printer-compatibility parent and has no divergence from that parent.
+
+
+## SANE option-inventory test harness added — 2026-12-01
+
+- Added `native/tests/test_sane_option_inventory.cpp`, a hardware-independent SANE API mock covering valid range, word-list, and string-list descriptors; missing pointers; incompatible range types; and GET_VALUE failures.
+- Registered the new `sane_option_inventory` CTest target in `native/CMakeLists.txt`.
+- The tests are authored but not compiled or executed here. Their use of executable-level SANE symbol overrides still requires confirmation by the native CI build; do not treat the mock as validated until that build passes.
