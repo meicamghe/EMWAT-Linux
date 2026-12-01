@@ -283,3 +283,12 @@ Both branches remain independent and unmerged. `main` remains `4d09a1e8ac7d990fe
 - Extends `docs/PRINT-HANDLER-STATIC-TRACE-MAP-2026-12-01.md` with an explicit row-by-row mapping from DFM controls to immutable `PrintRequest` fields.
 - Separates proven stored UI state from unresolved handler semantics, job ordering, recipient expansion, CC policy, persistence, and archive/selected-copy meaning.
 - No BPL handler was newly disassembled and no Windows print observation was performed. No Linux print planner semantics are inferred.
+
+
+## SANE option-inventory source review — 2026-12-01
+
+- Re-reviewed the generic descriptor inventory implementation after the first branch publication.
+- Corrected the resolution capability collector so it no longer references an out-of-scope inventory row and only updates `ScannerCapabilities`.
+- Corrected generic range-constraint handling: missing range pointers and non-integer/non-fixed descriptor types are now classified as malformed rather than silently proceeding to value-read status.
+- Updated `docs/SCANNER-GENERIC-OPTION-INVENTORY-2026-12-01.md` with the review boundary and CI caveat.
+- The latest source/document commits are on `work/sane-generic-option-inventory-2026-12-01`; no local compile, CTest, sanitizer, or hardware scan was performed. The native-core workflow is configured for push changes under `native/**`; actual run status remains unverified.
