@@ -85,6 +85,19 @@ def test_all_pages_rejects_invalid_document_page_count():
 
 
 
+@pytest.mark.parametrize(
+    ("mode", "kwargs"),
+    [
+        ("all", {}),
+        ("current", {"current_page": 1}),
+        ("explicit", {"expression": "1"}),
+    ],
+)
+def test_resolver_rejects_oversized_document_before_mode_expansion(mode, kwargs):
+    with pytest.raises(PageRangeError, match="safety limit"):
+        resolve_print_pages(mode, 1_000_001, **kwargs)
+
+
 def test_rejects_document_page_count_above_resource_safety_limit():
     with pytest.raises(PageRangeError, match="safety limit"):
         parse_page_range("1", 1_000_001)
