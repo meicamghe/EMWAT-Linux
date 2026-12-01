@@ -1,0 +1,64 @@
+"""Toolkit- and backend-independent print request data model.
+
+The model records recovered UI dimensions without assuming print ordering or
+Windows event-handler semantics that have not yet been reverse-engineered.
+"""
+from __future__ import annotations
+
+from dataclasses import dataclass
+from enum import Enum
+
+
+class PageMode(str, Enum):
+    ALL = "all"
+    CURRENT = "current"
+    EXPLICIT = "explicit"
+
+
+@dataclass(frozen=True, slots=True)
+class PageSelection:
+    mode: PageMode = PageMode.ALL
+    expression: str | None = None
+
+    def __post_init__(self) -> None:
+        if not isinstance(self.mode, PageMode):
+            raise ValueError("page mode must be a PageMode value")
+        if self.mode is PageMode.EXPLICIT:
+            if not isinstance(self.expression, str) or not self.expression.strip():
+                raise ValueError("explicit page mode requires a non-empty expression")
+        elif self.expression is not None:
+            raise ValueError("page expression is only valid in explicit page mode")
+
+
+@dataclass(frozen=True, slots=True)
+class PrintRequest:
+    """Immutable print intent; it does not prescribe unit ordering or dispatch."""
+
+    printer_id: str | None = None
+    main_recipient_ids: tuple[str, ...] = ()
+    cc_recipient_ids: tuple[str, ...] = ()
+    print_cc_on_main: bool = False
+    selected_cc_only: bool = False
+    page_selection: PageSelection = PageSelection()
+    copies_main: int = 1
+    copies_cc: int = 1
+    copies_archive: int = 1
+    copies_selected: int = 1
+    remember_settings: bool = False
+
+    def __post_init__(self) -> None:
+        if self.printer_id is not None and (not isinstance(self.printer_id, str) or not self.printer_id.strip()):
+            raise ValueError("printer_id must be a non-empty string when supplied")
+        for name in ("main_recipient_ids", "cc_recipient_ids"):
+            values = getattr(self, name)
+            if not isinstance(values, tuple) or any(not isinstance(item, str) or not item for item in values):
+                raise ValueError(f"{name} must be a tuple of non-empty string identifiers")
+        for name in ("copies_main", "copies_cc", "copies_archive", "copies_selected"):
+            value = getattr(self, name)
+            if isinstance(value, bool) or not isinstance(value, int) or not 1 <= value <= 200:
+                raise ValueError(f"{name} must be an integer between 1 and 200")
+        for name in ("print_cc_on_main", "selected_cc_only", "remember_settings"):
+            if not isinstance(getattr(self, name), bool):
+                raise ValueError(f"{name} must be a boolean")
+        if not isinstance(self.page_selection, PageSelection):
+            raise ValueError("page_selection must be a PageSelection")
