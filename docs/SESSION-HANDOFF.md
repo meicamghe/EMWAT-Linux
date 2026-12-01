@@ -1178,3 +1178,5 @@ The screenshots `when open.png` and `when close.png` committed on 2026-11-25 exp
 - Lock opening uses a no-follow root directory descriptor and rejects symlink/non-regular/foreign-owned lock files.
 - Added concurrent-writer regression coverage using two store instances and a lock-symlink rejection test.
 - Tests authored but not executed; no CI, crash-injection run, or concurrent multi-process runtime test performed. This does not implement Windows `.easz` compatibility/encryption.
+
+- Lock hardening follow-up: lock descriptors are close-on-exec; hard-linked lock files are rejected before `fchmod`, with regression coverage confirming the linked target's permissions remain unchanged.
