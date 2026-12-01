@@ -40,6 +40,7 @@ private:
 class SaneHandle {
 public:
     explicit SaneHandle(const std::string& id) {
+        require_valid_scanner_device_id(id);
         const auto status = sane_open(reinterpret_cast<const SANE_Char*>(id.c_str()), &handle_);
         if (status != SANE_STATUS_GOOD)
             throw ScannerError(std::string("Cannot open scanner: ") + sane_strstatus(status));
@@ -213,6 +214,11 @@ std::int32_t sane_fixed_resolution_word(double dpi) {
     return static_cast<std::int32_t>(scaled);
 }
 
+void require_valid_scanner_device_id(const std::string& device_id) {
+    if (device_id.empty() || device_id.find('\\0') != std::string::npos)
+        throw ScannerError("Scanner device id is empty or contains an embedded NUL");
+}
+
 void require_valid_scanner_option_value(const std::string& value, std::size_t buffer_size) {
     if (value.empty() || value.find('\0') != std::string::npos ||
         buffer_size == 0 || value.size() >= buffer_size)
@@ -244,7 +250,7 @@ std::vector<ScannerDevice> SaneScannerBackend::list_devices() {
 }
 
 ScannerCapabilities SaneScannerBackend::get_capabilities(const std::string& device_id) {
-    if (device_id.empty()) throw ScannerError("scanner device id cannot be empty");
+    require_valid_scanner_device_id(device_id);
     std::lock_guard<std::mutex> lock(sane_mutex());
     SaneSession session;
     SaneHandle device(device_id);
