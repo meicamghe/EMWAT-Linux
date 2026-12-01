@@ -282,5 +282,42 @@ class WriterDirectionAuditTests(unittest.TestCase):
         self.assertNotIn("Sensitive template page-style name", repr(report))
 
 
+    def test_traverses_nested_table_inside_frame_with_anonymous_locations(self):
+        class NestedTableCell:
+            def getText(self):
+                return FakeText([FakeParagraph()])
+
+        class NestedTable(FakeTable):
+            def getCellNames(self):
+                return ("Nested-private-cell",)
+
+            def getCellByName(self, _name):
+                return NestedTableCell()
+
+        class FrameWithNestedTable(FakeFrame):
+            def getText(self):
+                return FakeText([NestedTable()])
+
+        class FramesWithNestedTable(FakeFrames):
+            def getByName(self, _name):
+                return FrameWithNestedTable()
+
+        class DocumentWithNestedTable(FakeDocument):
+            def getText(self):
+                return FakeText([])
+
+            def getTextFrames(self):
+                return FramesWithNestedTable()
+
+        report = inspect_writer_text_direction(DocumentWithNestedTable())
+        self.assertEqual(report.frames_inspected, 1)
+        self.assertEqual(report.tables_inspected, 1)
+        self.assertEqual(len(report.paragraphs), 1)
+        self.assertEqual(
+            report.paragraphs[0].location,
+            "frame[0]/item[0]/cell[0]/item[0]",
+        )
+        self.assertNotIn("Nested-private-cell", repr(report))
+
 if __name__ == "__main__":
     unittest.main()
