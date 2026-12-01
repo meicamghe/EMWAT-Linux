@@ -4,6 +4,7 @@ from pathlib import Path
 import stat
 import tempfile
 import unittest
+from concurrent.futures import ThreadPoolExecutor
 
 from emwat_linux.recovery_store import RecoverySnapshotStore, RecoveryStoreError
 
@@ -30,6 +31,43 @@ class RecoverySnapshotStoreTests(unittest.TestCase):
 
             store.remove_session(session_id)
             self.assertEqual(store.list_snapshots(), ())
+
+    def test_concurrent_writers_leave_one_consistent_manifest_and_snapshot(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary) / "recovery"
+            first_store = RecoverySnapshotStore(root)
+            second_store = RecoverySnapshotStore(root)
+            session_id = first_store.create_session()
+            payloads = tuple(
+                bytes.fromhex("D0CF11E0A1B11AE1") + f"writer-{index}".encode()
+                for index in range(24)
+            )
+
+            def save(index):
+                store = first_store if index % 2 else second_store
+                return store.save_snapshot(session_id, payloads[index])
+
+            with ThreadPoolExecutor(max_workers=8) as executor:
+                tuple(executor.map(save, range(len(payloads))))
+
+            final_payload = first_store.load_snapshot(session_id)
+            self.assertIn(final_payload, payloads)
+            documents = tuple((root / session_id).glob("document-*"))
+            self.assertEqual(len(documents), 1)
+            self.assertEqual(documents[0].read_bytes(), final_payload)
+
+    def test_store_lock_symlink_is_rejected(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary) / "recovery"
+            root.mkdir(mode=0o700)
+            outside = Path(temporary) / "outside-lock"
+            outside.write_text("not a lock", encoding="utf-8")
+            (root / ".store.lock").symlink_to(outside)
+
+            store = RecoverySnapshotStore(root)
+            with self.assertRaisesRegex(RecoveryStoreError, "recovery_store_lock_invalid"):
+                store.create_session()
+            self.assertEqual(outside.read_text(encoding="utf-8"), "not a lock")
 
     def test_docx_container_is_recognized(self):
         with tempfile.TemporaryDirectory() as temporary:
