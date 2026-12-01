@@ -367,3 +367,6 @@ Both are independent child branches. Neither has been merged into `main`; no PR 
 
 
 | `work/native-print-page-count-resource-bound-2026-12-01` | 4 ahead / 0 behind `work/native-print-page-range-parser-2026-12-01` | Rejects page counts above 1,000,000 before explicit/all-pages tuple expansion; adds regression tests and handoff documentation | Tests authored only; no Python test run, CI, print dispatch, or Windows compatibility claim |
+
+
+| `work/sane-option-string-budget-regression-2026-12-01` | Child of `work/sane-option-inventory-aggregate-bounds-2026-12-01` | Adds a 65-descriptor regression proving the aggregate SANE string-list payload stops at 4 MiB and marks the final descriptor truncated | Test authored only; no native compile, CTest, CI or hardware scan |
