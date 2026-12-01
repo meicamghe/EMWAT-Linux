@@ -1,6 +1,10 @@
 import pytest
 
-from emwat_linux.print_page_range import PageRangeError, parse_page_range
+from emwat_linux.print_page_range import (
+    PageRangeError,
+    parse_page_range,
+    resolve_print_pages,
+)
 
 
 @pytest.mark.parametrize(("expression", "expected"), [
@@ -47,9 +51,6 @@ def test_oversized_numeric_tokens_raise_page_range_error():
         parse_page_range("9" * 5000, 10)
     with pytest.raises(PageRangeError):
         parse_page_range("1-" + "9" * 5000, 10)
-
-
-from emwat_linux.print_page_range import resolve_print_pages
 
 
 @pytest.mark.parametrize(("mode", "kwargs", "expected"), [
