@@ -231,12 +231,17 @@ void collect_resolution_values(SANE_Handle handle, ScannerCapabilities& result) 
     }
 }
 
-std::string safe_string(const SANE_Char* value) {
-    if (!value) return {};
+std::optional<std::string> bounded_sane_string(const SANE_Char* value, std::size_t limit) {
+    if (!value) return std::nullopt;
     std::size_t length = 0;
-    while (length < max_device_string_length && value[length] != 0) ++length;
-    if (length == max_device_string_length) return {};
+    while (length < limit && value[length] != 0) ++length;
+    if (length == limit) return std::nullopt;
     return std::string(reinterpret_cast<const char*>(value), length);
+}
+
+std::string safe_string(const SANE_Char* value) {
+    const auto text = bounded_sane_string(value, max_device_string_length);
+    return text.value_or(std::string{});
 }
 } // namespace
 
@@ -364,13 +369,14 @@ ScannerOptionInventory SaneScannerBackend::inspect_options(const std::string& de
         item.active = (descriptor->cap & SANE_CAP_INACTIVE) == 0;
         item.soft_detect = (descriptor->cap & SANE_CAP_SOFT_DETECT) != 0;
         item.soft_select = (descriptor->cap & SANE_CAP_SOFT_SELECT) != 0;
-        item.name = safe_string(descriptor->name);
-        if (item.name.empty() || descriptor->size < 0 ||
+        const auto option_name = bounded_sane_string(descriptor->name, max_capability_string_length);
+        if (!option_name || option_name->empty() || descriptor->size < 0 ||
             descriptor->size > static_cast<SANE_Int>(max_capability_string_length * 16)) {
             item.read_status = ScannerOptionReadStatus::malformed;
             inventory.options.push_back(std::move(item));
             continue;
         }
+        item.name = *option_name;
 
         // Preserve bounded constraints without interpreting vendor-specific names.
         if (descriptor->constraint_type == SANE_CONSTRAINT_RANGE && descriptor->constraint.range) {
@@ -411,12 +417,12 @@ ScannerOptionInventory SaneScannerBackend::inspect_options(const std::string& de
                     terminated = true;
                     break;
                 }
-                const auto text = safe_string(value);
-                if (text.empty()) {
+                const auto text = bounded_sane_string(value, max_capability_string_length);
+                if (!text) {
                     item.read_status = ScannerOptionReadStatus::malformed;
                     continue;
                 }
-                item.string_values.push_back(text);
+                item.string_values.push_back(*text);
             }
             if (!terminated && item.read_status != ScannerOptionReadStatus::malformed)
                 item.read_status = ScannerOptionReadStatus::truncated;
