@@ -144,9 +144,9 @@ std::optional<double> read_numeric_option(SANE_Handle handle, const char* name) 
 std::pair<std::optional<double>, std::optional<double>> read_scan_dpi(SANE_Handle handle) {
     const auto x = read_numeric_option(handle, "x-resolution");
     const auto y = read_numeric_option(handle, "y-resolution");
-    if (x || y) return {x ? x : y, y ? y : x};
-    const auto resolution = read_numeric_option(handle, "resolution");
-    return {resolution, resolution};
+    const auto common = (x || y) ? std::optional<double>{}
+                                 : read_numeric_option(handle, "resolution");
+    return resolve_scan_dpi(x, y, common);
 }
 
 void collect_string_values(SANE_Handle handle, const char* option_name,
@@ -226,6 +226,13 @@ std::int32_t sane_fixed_resolution_word(double dpi) {
     if (scaled <= 0 || scaled > std::numeric_limits<std::int32_t>::max())
         throw ScannerError("Fixed-point scan resolution cannot be represented");
     return static_cast<std::int32_t>(scaled);
+}
+
+std::pair<std::optional<double>, std::optional<double>> resolve_scan_dpi(
+    std::optional<double> x_resolution, std::optional<double> y_resolution,
+    std::optional<double> common_resolution) {
+    if (x_resolution || y_resolution) return {x_resolution, y_resolution};
+    return {common_resolution, common_resolution};
 }
 
 void require_valid_scanner_device_id(const std::string& device_id) {

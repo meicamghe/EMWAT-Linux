@@ -8,6 +8,7 @@
 #include <stdexcept>
 #include <string>
 #include <vector>
+#include <utility>
 
 namespace emwat {
 
@@ -47,6 +48,12 @@ public:
     [[nodiscard]] virtual ImagePage scan_one(const std::string& device_id,
                                              const ScanOptions& options = {}) = 0;
 };
+
+// Keep independently reported axis DPI values independent; use the common option only
+// when neither axis-specific value is available.
+[[nodiscard]] std::pair<std::optional<double>, std::optional<double>> resolve_scan_dpi(
+    std::optional<double> x_resolution, std::optional<double> y_resolution,
+    std::optional<double> common_resolution);
 
 // Shared single-frame contract used by the SANE adapter and hardware-independent tests.
 // Throws ScannerError when a device reports that additional frames follow.

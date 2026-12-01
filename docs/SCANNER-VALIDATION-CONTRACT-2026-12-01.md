@@ -83,3 +83,8 @@ After a successful `sane_start`, a scope guard now owns the active scan lifetime
 ## CI validation update — 2026-12-01
 
 The GitHub Actions Native Image Core run for source commit `740f2a1696f6d8ae8488eabb10f1b5e9519b9a69` passed both jobs: the normal CMake build/CTest and the AddressSanitizer + UndefinedBehaviorSanitizer build/CTest. All four native test targets passed in each configuration, including `scanner_backend_contract`. This validates the hardware-independent contract and compilation only; no physical scanner, ADF, duplex, or multipage device test was performed. [Workflow run](https://github.com/meicamghe/EMWAT-Linux/actions/runs/46593436822).
+
+
+## Axis-specific DPI metadata
+
+Axis-specific SANE readback is now preserved independently. If a device exposes only `x-resolution` or only `y-resolution`, the missing axis remains unknown instead of being populated with the available axis value. The common `resolution` option is used for both axes only when neither axis-specific option is available. Hardware-independent tests cover asymmetric, single-axis, common, and unknown readback. This avoids inventing image metadata; physical scanner validation remains outstanding.

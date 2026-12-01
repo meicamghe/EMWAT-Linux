@@ -107,6 +107,21 @@ int main() {
     catch (const ScannerError&) { invalid_fixed_rejected = true; }
     assert(invalid_fixed_rejected);
 
+    // Axis-specific DPI readback must never be copied to an unreported axis.
+    {
+        const auto [x, y] = resolve_scan_dpi(300.0, 600.0, 150.0);
+        assert(x == 300.0 && y == 600.0);
+        const auto [x_only, y_unknown] = resolve_scan_dpi(300.0, std::nullopt, std::nullopt);
+        assert(x_only == 300.0 && !y_unknown);
+        const auto [x_unknown, y_only] = resolve_scan_dpi(std::nullopt, 600.0, std::nullopt);
+        assert(!x_unknown && y_only == 600.0);
+        const auto [common_x, common_y] = resolve_scan_dpi(std::nullopt, std::nullopt, 300.0);
+        assert(common_x == 300.0 && common_y == 300.0);
+        const auto [unknown_x, unknown_y] =
+            resolve_scan_dpi(std::nullopt, std::nullopt, std::nullopt);
+        assert(!unknown_x && !unknown_y);
+    }
+
     // The SANE adapter's multi-frame rejection is a pure, hardware-independent contract.
     require_single_scan_frame(true);
     bool multi_frame_rejected = false;
