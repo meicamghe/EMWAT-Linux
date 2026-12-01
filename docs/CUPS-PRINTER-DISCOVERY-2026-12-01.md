@@ -1,0 +1,32 @@
+# CUPS printer discovery adapter — 2026-12-01
+
+## Implemented scope
+
+The Python bridge now has a read-only, injectable pycups adapter in
+`python/src/emwat_linux/cups_backend.py`.
+
+- Lists locally configured CUPS printers and sorts by stable case-folded name.
+- Marks the configured default only when its name exactly matches an enumerated printer.
+- Reports only known printer metadata and valid state/boolean values.
+- Reads supported color modes, sides (simplex/duplex declarations), media,
+  resolutions and copy-count range from CUPS attributes.
+- Keeps missing, malformed or unsupported capability values unavailable rather
+  than inventing defaults.
+- Loads the system `cups` binding lazily; unit tests inject a fake connection,
+  so the print request model does not require CUPS at import time.
+- Normalizes daemon/binding exceptions without leaking raw daemon error text.
+
+## Deliberate non-goals
+
+This is discovery and capability inspection only. It does not submit jobs,
+cancel jobs, infer recipient/copy ordering, select a fallback printer, or claim
+that a printer physically produced paper. The production environment needs the
+system CUPS service and Python CUPS bindings (commonly packaged as
+`python3-cups`); the binding is not added as a mandatory PyPI dependency.
+
+## Validation
+
+Fake-connection tests cover deterministic ordering, default selection,
+capability parsing, malformed values, invalid printer identifiers, unavailable
+capabilities and normalized backend failures. These tests do not replace a
+local CUPS daemon or physical printer validation.
