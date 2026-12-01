@@ -376,3 +376,7 @@ Both are independent child branches. Neither has been merged into `main`; no PR 
 
 
 | `work/cups-preflight-stopped-queue-warning-2026-12-01` | Child of `work/cups-preflight-preserve-printer-errors-2026-12-01` | Separates CUPS stopped queue state from accepting-jobs and surfaces stopped/unknown state as warnings | Tests authored only; no CUPS daemon or physical printer validation |
+
+
+| `work/cups-preflight-stopped-queue-warning-2026-12-01` | Child of `work/cups-preflight-preserve-printer-errors-2026-12-01` | CUPS stopped state (IPP value 5) blocks readiness even when accepting-jobs is true; unknown state remains a warning | Tests authored only; no CUPS daemon/physical printer validation |
+| `work/native-print-page-count-resource-bound-2026-12-01` | Child of `work/native-print-page-range-parser-2026-12-01` | Removes duplicate safety constant and explicitly tests >1,000,000 page rejection in all/current/explicit modes | Tests authored only; not executed |
