@@ -315,12 +315,17 @@ std::vector<ScannerDevice> SaneScannerBackend::list_devices() {
 
     std::vector<ScannerDevice> result;
     if (!devices) return result;
-    for (auto current = devices; *current != nullptr && result.size() < max_capability_entries; ++current) {
+    auto current = devices;
+    for (; *current != nullptr && result.size() < max_capability_entries; ++current) {
         result.push_back(ScannerDevice{
             safe_string((*current)->name), safe_string((*current)->vendor),
             safe_string((*current)->model), safe_string((*current)->type)
         });
     }
+    // Do not report a silently truncated device inventory as complete.
+    // The extra sentinel check is bounded: at most one entry beyond the cap.
+    if (result.size() == max_capability_entries && *current != nullptr)
+        throw ScannerError("SANE device inventory exceeds the 4096-device safety limit");
     return result;
 }
 
