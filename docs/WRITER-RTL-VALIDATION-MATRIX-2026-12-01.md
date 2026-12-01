@@ -64,3 +64,8 @@ The audit and projection are present on the parent branch, with unit tests cover
 ## Follow-up coverage — 2026-12-01
 
 The unit-test fixture now exercises both previously untested traversal paths: a Writer TextTable with a cell paragraph and a TextFrame with a paragraph. Assertions cover the anonymous cell/frame locations, RTL paragraph metadata, table/frame counters, and non-disclosure of private cell/frame names and paragraph text. These are mocked UNO-object contract tests; they do not replace a real Writer template/rendered-output comparison. The new tests have not been executed in this session.
+
+
+## Additional Writer traversal regression coverage
+
+The test suite now covers enabled split left/right headers and footers in addition to the shared header path, plus nested tables inside text frames. These are metadata-only traversal checks; they do not compare rendered Persian output or establish visual parity with Word.
