@@ -39,7 +39,7 @@ class FakeCupsConnection:
             "print-color-mode-supported": ["monochrome", "color", "color"],
             "sides-supported": ("one-sided", "two-sided-long-edge"),
             "media-supported": ["iso_a4_210x297mm", "na_letter_8.5x11in"],
-            "printer-resolution-supported": ["300dpi", "600dpi"],
+            "printer-resolution-supported": [(300, 300, 3), (600, 600, 3), (300, 300, 3)],
             "copies-supported": (1, 200),
         }
 
@@ -62,7 +62,7 @@ def test_reads_capabilities_without_guessing_missing_values():
     assert capabilities.color_modes == ("monochrome", "color")
     assert capabilities.sides == ("one-sided", "two-sided-long-edge")
     assert capabilities.media == ("iso_a4_210x297mm", "na_letter_8.5x11in")
-    assert capabilities.resolutions == ("300dpi", "600dpi")
+    assert capabilities.resolutions == ("300x300dpi", "600x600dpi")
     assert capabilities.copies_supported == (1, 200)
     assert connection.capability_request[0] == "z-office"
     assert "sides-supported" in connection.capability_request[1]
@@ -91,6 +91,20 @@ def test_invalid_or_unknown_capability_values_remain_unavailable():
     assert capabilities.copies_supported is None
     assert capabilities.media == ()
 
+
+
+def test_normalizes_cups_ipp_resolution_tuples_and_rejects_invalid_units():
+    class ResolutionConnection(FakeCupsConnection):
+        def getPrinterAttributes(self, name, requested_attributes=None):
+            return {
+                "printer-resolution-supported": [
+                    (300, 300, 3), (118, 118, 4), (0, 300, 3),
+                    (300, 300, 9), (True, 300, 3), "1200dpi",
+                ]
+            }
+
+    capabilities = CupsPrinterBackend(ResolutionConnection()).get_capabilities("z-office")
+    assert capabilities.resolutions == ("300x300dpi", "118x118dpcm", "1200dpi")
 
 def test_cups_query_failures_are_normalized():
     class BrokenConnection:

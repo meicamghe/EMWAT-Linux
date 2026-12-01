@@ -76,6 +76,38 @@ def _string_values(value: Any) -> tuple[str, ...]:
     return tuple(result)
 
 
+def _resolution_values(value: Any) -> tuple[str, ...]:
+    """Normalize pycups IPP resolution tuples without assuming string output."""
+    if isinstance(value, str):
+        return _string_values(value)
+    if isinstance(value, tuple) and len(value) == 3 and all(
+        isinstance(part, int) and not isinstance(part, bool) for part in value
+    ):
+        candidates = (value,)
+    elif isinstance(value, (tuple, list)):
+        candidates = tuple(value)
+    else:
+        return ()
+    result = []
+    for item in candidates:
+        if isinstance(item, str):
+            rendered = _optional_text(item)
+        elif (
+            isinstance(item, (tuple, list)) and len(item) == 3
+            and all(isinstance(part, int) and not isinstance(part, bool) for part in item)
+        ):
+            x_dpi, y_dpi, units = item
+            if x_dpi <= 0 or y_dpi <= 0 or units not in (3, 4):
+                continue
+            suffix = "dpi" if units == 3 else "dpcm"
+            rendered = f"{x_dpi}x{y_dpi}{suffix}"
+        else:
+            rendered = None
+        if rendered is not None and rendered not in result:
+            result.append(rendered)
+    return tuple(result)
+
+
 def _copies_range(value: Any) -> tuple[int, int] | None:
     if not isinstance(value, (tuple, list)) or len(value) != 2:
         return None
@@ -153,7 +185,7 @@ class CupsPrinterBackend:
             color_modes=_string_values(attributes.get("print-color-mode-supported")),
             sides=_string_values(attributes.get("sides-supported")),
             media=_string_values(attributes.get("media-supported")),
-            resolutions=_string_values(attributes.get("printer-resolution-supported")),
+            resolutions=_resolution_values(attributes.get("printer-resolution-supported")),
             copies_supported=_copies_range(attributes.get("copies-supported")),
         )
 

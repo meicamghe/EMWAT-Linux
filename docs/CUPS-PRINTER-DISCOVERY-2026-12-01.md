@@ -9,7 +9,7 @@ The Python bridge now has a read-only, injectable pycups adapter in
 - Marks the configured default only when its name exactly matches an enumerated printer.
 - Reports only known printer metadata and valid state/boolean values.
 - Reads supported color modes, sides (simplex/duplex declarations), media,
-  resolutions and copy-count range from CUPS attributes.
+  resolutions (including IPP numeric resolution tuples) and copy-count range from CUPS attributes.
 - Keeps missing, malformed or unsupported capability values unavailable rather
   than inventing defaults.
 - Loads the system `cups` binding lazily; unit tests inject a fake connection,
