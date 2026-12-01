@@ -1,38 +1,37 @@
-# Ubuntu 26.04 amd64 offline preview bundle
+# Ubuntu 26.04 amd64 offline bundle
 
-This bundle is built specifically for **Ubuntu 26.04 LTS, amd64**. It contains the EMWAT source tree, a prebuilt Python wheel, and the Ubuntu runtime .deb packages needed by the preview (including LibreOffice Writer, UNO, GTK 4, PyGObject, Python and Git).
+Target: a clean Ubuntu 26.04 LTS amd64 installation with LibreOffice Writer already installed.
 
-## Build and obtain the archive
+The bundle is intended to contain the EMWAT application and the dependency closure needed for its Linux desktop runtime, Writer UNO integration, and base printer/scanner services. LibreOffice Writer itself is deliberately excluded.
 
-1. Open the repository's **Actions** tab.
-2. Run **Build Ubuntu 26.04 amd64 offline bundle** with **Run workflow**, or push a change to the preview branch that touches one of its watched paths.
-3. Wait for the workflow to finish successfully.
-4. Open its run and download the artifact named `emwat-linux-ubuntu-26.04-amd64-offline`.
-5. Copy the downloaded ZIP artifact to the Ubuntu 26.04 amd64 target machine. Extract the ZIP; inside it is `emwat-linux-ubuntu-26.04-amd64-offline.tar.gz`.
+## Included by the application package dependency closure
 
-The workflow builds the runtime package closure in a clean Ubuntu 26.04 container and verifies that the local .deb files can be installed with APT's `--no-download` option. The GitHub Actions artifact is retained for 30 days, so save a copy somewhere safe.
+- Python UNO bindings (python3-uno) for the installed LibreOffice.
+- GTK 4 and PyGObject (gir1.2-gtk-4.0, python3-gi).
+- CUPS client and print service packages.
+- SANE runtime and command-line scanner tools.
+- Python recovery support packages where recommended by the package.
 
-## Install without network
+The offline builder resolves the package closure inside a clean Ubuntu 26.04 amd64 container. It must not rely on packages preinstalled on the build runner. Installation uses the local APT repository and --no-download.
 
-Disconnect the target machine from the network, then extract the tarball and run:
+## Build and install
 
-```bash
-tar -xzf emwat-linux-ubuntu-26.04-amd64-offline.tar.gz
-cd <extracted-directory>
-bash install-offline.sh
-```
+From a machine with Docker and network access:
 
-The installer checks Ubuntu release and architecture, installs only bundled Debian packages with `--no-download`, installs the bundled Python wheel without an index, runs the local runtime doctor, and creates the desktop launcher. It requires administrator authorization (sudo) for system packages. It refuses to overwrite an existing `~/.local/share/emwat-linux` directory.
+    packaging/build-offline-bundle.sh 0.1.0 ./dist
 
-Launch and diagnostics:
+Transfer the resulting archive to the target, disconnect it from the network, extract it, and run:
 
-```bash
-~/.local/bin/emwat-linux
-~/.local/bin/emwat-linux-doctor
-```
+    tar -xzf emwat-linux-offline-ubuntu-26.04-amd64.tar.gz
+    cd emwat-linux-offline-ubuntu-26.04-amd64
+    sudo ./install-offline-bundle.sh
 
-## Scope and limitations
+The installer validates Ubuntu release, architecture and checksums, then installs exclusively from the local bundle. LibreOffice Writer is not installed or upgraded by this bundle.
 
-- Exact target: Ubuntu 26.04 LTS, amd64. Do not use this archive on another Ubuntu release or architecture.
-- The offline installer itself does not access the network. Building and downloading the artifact require a connected build/download machine.
-- This is an engineering preview, not a stable EMWAT/Almas release. Successful package installation does not prove live Almas communication, document fidelity, printer/scanner support, or complete Save/Discard/Cancel protocol parity.
+## Important capability boundaries
+
+- CUPS/SANE packages provide base operating-system print and scan infrastructure; they do not guarantee that every vendor-specific device has a driver or firmware.
+- Physical USB/network printer and scanner support must be checked against the actual device model and its Ubuntu driver/backend.
+- The current scanner backend has an explicit simplex ADF batch path; duplex ADF is not implemented/accepted.
+- This package change does not by itself complete a printer/scanner management UI, install the previously tested per-user service behavior, or prove Almas/Writer workflow parity. Those remain implementation and acceptance gates.
+- Do not treat successful offline package installation as proof of physical device support or production readiness.
