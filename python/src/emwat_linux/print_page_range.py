@@ -9,6 +9,9 @@ from __future__ import annotations
 MAX_DOCUMENT_PAGES = 1_000_000
 
 
+MAX_DOCUMENT_PAGES = 1_000_000
+
+
 class PageRangeError(ValueError):
     """Raised when an explicit page expression is invalid."""
 
