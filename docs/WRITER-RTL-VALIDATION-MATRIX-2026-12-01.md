@@ -69,3 +69,8 @@ The unit-test fixture now exercises both previously untested traversal paths: a 
 ## Additional Writer traversal regression coverage
 
 The test suite now covers enabled split left/right headers and footers in addition to the shared header path, plus nested tables inside text frames. These are metadata-only traversal checks; they do not compare rendered Persian output or establish visual parity with Word.
+
+
+## CI fixture correction — 2026-12-01
+
+The first full Python Bridge run for the split header/footer traversal test exposed a fixture expectation error, not an audit defect: `VariantDocument` inherited the standard fake body paragraph from `FakeDocument`, but the expected location set listed only the six page-style regions. The audit correctly retained the body paragraph. The test now includes `body/item[0]` while continuing to assert all six enabled header/footer regions. The original run had 251 passing tests, 3 skipped, 77 passing subtests, and this one failing assertion. A corrected CI run is pending.

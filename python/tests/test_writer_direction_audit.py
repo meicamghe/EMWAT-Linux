@@ -366,6 +366,7 @@ class WriterDirectionAuditTests(unittest.TestCase):
         self.assertEqual(
             locations,
             {
+                "body/item[0]",
                 "page-style[0]/header/item[0]",
                 "page-style[0]/header-left/item[0]",
                 "page-style[0]/header-right/item[0]",
