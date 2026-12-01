@@ -234,6 +234,36 @@ std::pair<std::optional<double>, std::optional<double>> resolve_scan_dpi(
     return {common_resolution, common_resolution};
 }
 
+ScanFrameGeometry resolve_scan_frame_geometry(
+    std::int64_t pixels_per_line, std::int64_t lines,
+    std::int64_t bytes_per_line, std::size_t channels) {
+    constexpr std::size_t max_frame_bytes = 1024ULL * 1024ULL * 1024ULL;
+    if (pixels_per_line <= 0 || lines <= 0 || bytes_per_line <= 0 ||
+        (channels != 1 && channels != 3) ||
+        static_cast<std::uint64_t>(pixels_per_line) > std::numeric_limits<std::uint32_t>::max() ||
+        static_cast<std::uint64_t>(lines) > std::numeric_limits<std::uint32_t>::max() ||
+        static_cast<std::uint64_t>(pixels_per_line) > std::numeric_limits<std::size_t>::max() ||
+        static_cast<std::uint64_t>(lines) > std::numeric_limits<std::size_t>::max() ||
+        static_cast<std::uint64_t>(bytes_per_line) > std::numeric_limits<std::size_t>::max()) {
+        throw ScannerError("Scanner returned invalid frame dimensions or channel count");
+    }
+    const auto width = static_cast<std::size_t>(pixels_per_line);
+    const auto height = static_cast<std::size_t>(lines);
+    if (width > std::numeric_limits<std::size_t>::max() / channels)
+        throw ScannerError("Scanner row size overflows addressable memory");
+    const auto row_bytes = width * channels;
+    const auto stride = static_cast<std::size_t>(bytes_per_line);
+    if (stride < row_bytes || stride == 0 || height > max_frame_bytes / stride)
+        throw ScannerError("Scanner frame exceeds the 1 GiB safety limit or has invalid stride");
+    return ScanFrameGeometry{
+        static_cast<std::uint32_t>(pixels_per_line),
+        static_cast<std::uint32_t>(lines),
+        row_bytes,
+        stride,
+        stride * height,
+    };
+}
+
 void require_valid_scanner_device_id(const std::string& device_id) {
     if (device_id.empty() || device_id.find('\0') != std::string::npos)
         throw ScannerError("Scanner device id is empty or contains an embedded NUL");
@@ -324,26 +354,15 @@ ImagePage SaneScannerBackend::scan_one(const std::string& device_id, const ScanO
         throw ScannerError("Scanner output must be 8-bit grayscale or 8-bit RGB");
     }
 
-    if (params.pixels_per_line <= 0 || params.lines <= 0 || params.bytes_per_line <= 0 ||
-        static_cast<std::size_t>(params.pixels_per_line) >
-            std::numeric_limits<std::size_t>::max() / channels) {
-        throw ScannerError("Scanner returned invalid or variable scan dimensions");
-    }
-
-    const auto width = static_cast<std::size_t>(params.pixels_per_line);
-    const auto height = static_cast<std::size_t>(params.lines);
-    const auto row_bytes = width * channels;
-    const auto stride = static_cast<std::size_t>(params.bytes_per_line);
-    if (stride < row_bytes || height > max_scan_bytes / stride) {
-        throw ScannerError("Scanner image exceeds the 1 GiB safety limit or has invalid stride");
-    }
+    const auto geometry = resolve_scan_frame_geometry(
+        params.pixels_per_line, params.lines, params.bytes_per_line, channels);
 
     PixelBuffer pixels;
-    pixels.width = static_cast<std::uint32_t>(params.pixels_per_line);
-    pixels.height = static_cast<std::uint32_t>(params.lines);
-    pixels.stride = stride;
+    pixels.width = geometry.width;
+    pixels.height = geometry.height;
+    pixels.stride = geometry.stride;
     pixels.format = format;
-    pixels.bytes.reserve(stride * height);
+    pixels.bytes.reserve(geometry.total_bytes);
 
     std::array<SANE_Byte, 64 * 1024> chunk{};
     for (;;) {
@@ -353,7 +372,7 @@ ImagePage SaneScannerBackend::scan_one(const std::string& device_id, const ScanO
             throw ScannerError("Scanner returned an invalid read length");
         }
         if (received > 0) {
-            if (static_cast<std::size_t>(received) > stride * height - pixels.bytes.size()) {
+            if (static_cast<std::size_t>(received) > geometry.total_bytes - pixels.bytes.size()) {
                 throw ScannerError("Scanner returned more image data than declared");
             }
             pixels.bytes.insert(pixels.bytes.end(), chunk.begin(), chunk.begin() + received);
@@ -368,7 +387,7 @@ ImagePage SaneScannerBackend::scan_one(const std::string& device_id, const ScanO
     }
 
     scan_guard.complete();
-    if (pixels.bytes.size() != stride * height) {
+    if (pixels.bytes.size() != geometry.total_bytes) {
         throw ScannerError("Scanner returned an incomplete image frame");
     }
     if (!pixels.valid()) throw ScannerError("Scanner produced an invalid pixel buffer");

@@ -122,6 +122,38 @@ int main() {
         assert(!unknown_x && !unknown_y);
     }
 
+    // Frame geometry validation is hardware-independent and precedes allocation.
+    {
+        const auto gray = resolve_scan_frame_geometry(100, 20, 100, 1);
+        assert(gray.width == 100 && gray.height == 20);
+        assert(gray.row_bytes == 100 && gray.stride == 100 && gray.total_bytes == 2000);
+        const auto padded_rgb = resolve_scan_frame_geometry(10, 5, 32, 3);
+        assert(padded_rgb.width == 10 && padded_rgb.height == 5);
+        assert(padded_rgb.row_bytes == 30 && padded_rgb.stride == 32);
+        assert(padded_rgb.total_bytes == 160);
+
+        const auto rejects_geometry = [](std::int64_t width, std::int64_t height,
+                                         std::int64_t stride, std::size_t channels) {
+            try { (void)resolve_scan_frame_geometry(width, height, stride, channels); }
+            catch (const ScannerError&) { return true; }
+            return false;
+        };
+        assert(rejects_geometry(0, 1, 1, 1));
+        assert(rejects_geometry(1, 0, 1, 1));
+        assert(rejects_geometry(1, 1, 0, 1));
+        assert(rejects_geometry(-1, 1, 1, 1));
+        assert(rejects_geometry(1, 1, 1, 2));
+        assert(rejects_geometry(10, 1, 29, 3));
+        assert(rejects_geometry(std::numeric_limits<std::int64_t>::max(), 1,
+                                std::numeric_limits<std::int64_t>::max(), 3));
+        assert(rejects_geometry(1, std::numeric_limits<std::int64_t>::max(), 1, 1));
+        assert(rejects_geometry(1, 1, 1024LL * 1024LL * 1024LL + 1, 1));
+        assert(rejects_geometry(1, 60000, 20000, 1));
+        assert(rejects_geometry(
+            static_cast<std::int64_t>(std::numeric_limits<std::uint32_t>::max()) + 1,
+            1, 1, 1));
+    }
+
     // The SANE adapter's multi-frame rejection is a pure, hardware-independent contract.
     require_single_scan_frame(true);
     bool multi_frame_rejected = false;
