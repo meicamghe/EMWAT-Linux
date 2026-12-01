@@ -66,6 +66,44 @@ class NativeWordFieldAlignmentTests(unittest.TestCase):
         self.assertEqual(audit.writer_properties_missing, ("NativeSignerProperty",))
         self.assertEqual(audit.writer_docinfo_fields_missing, ("NativeSignerProperty",))
 
+    def test_reports_registration_destination_without_claiming_transform_gate(self):
+        fields = (
+            WordField(attributes={"id": "LetterRegistrationNo"}, text="A-123"),
+            WordField(attributes={"id": "LetterRegistrationDate"}, text="1405/09/30"),
+            WordField(attributes={"id": "Receivers"}, text="Sample Receiver"),
+        )
+        maps = build_word_custom_property_field_maps(
+            ("LetterRegistrationNo", "OtherDateProperty", "Receivers"),
+            xml_fields=fields,
+        )
+        catalog = WriterDocumentCatalog(
+            bookmarks=(), named_ranges=(), text_sections=(), text_tables=(),
+            text_frames=(), graphic_objects=(), document_indexes=(), text_fields=(),
+            custom_document_properties=("LetterRegistrationNo", "OtherDateProperty", "Receivers"),
+            custom_document_properties_in_info_order=(
+                "LetterRegistrationNo", "OtherDateProperty", "Receivers"
+            ),
+        )
+
+        audit = audit_native_word_field_alignment(maps, catalog)
+
+        self.assertEqual(
+            [row.native_fill_image_destination for row in audit.rows],
+            ["custom_document_properties", "field_result_text", "field_result_text"],
+        )
+        self.assertEqual(
+            [row.native_special_transform_candidate for row in audit.rows],
+            [True, True, False],
+        )
+        self.assertEqual(
+            [row.special_transform_gate for row in audit.rows],
+            [
+                "requires_verified_post_filter_runtime_keys",
+                "requires_verified_post_filter_runtime_keys",
+                "not_applicable",
+            ],
+        )
+
     def test_reports_unknown_xml_field_reference_without_inventing_id(self):
         maps = build_word_custom_property_field_maps(("PropertyOnly",))
         audit = audit_native_word_field_alignment(maps, writer_catalog())
