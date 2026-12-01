@@ -169,3 +169,21 @@ Push workflow run [#46598313512](https://github.com/meicamghe/EMWAT-Linux/action
 - No live CUPS daemon, physical print, ADF/duplex scanner, or end-to-end Word/Writer print equivalence is established by these tests.
 
 `main` remains `4d09a1e8ac7d990fe1a83839ce445899ebb0f6cd`; PR #2 and PR #6 remain open Draft and unmerged.
+
+
+
+## CUPS print-preflight follow-up — 2026-12-01
+
+A separate child branch now adds a read-only preflight between the immutable print-request model and the CUPS discovery adapter:
+
+| Workstream | Branch | Head | Parent | Ahead / behind | Changed paths |
+|---|---|---|---|---:|---:|
+| CUPS print preflight | work/cups-print-preflight-2026-12-01 | 561d1a85dfd8c8208bc80b9c3713bcf7464177e1 | work/cups-printer-discovery-2026-12-01 at ee2a12cf46c93d2fc5606b4556300466c4532d22 | 3 / 0 | 3 |
+
+The module checks exact printer-ID presence, an explicitly reported accepting-jobs state, and each of the four independent copy counts against the CUPS-advertised copies-supported range. Unknown CUPS attributes produce warnings rather than assumed values. A missing queue, explicit refusal of jobs, or known copy-range violation is a preflight error.
+
+The branch adds `python/src/emwat_linux/print_preflight.py`, `python/tests/test_print_preflight.py`, and `docs/CUPS-PRINT-PREFLIGHT-2026-12-01.md`. All three files were re-read from GitHub and the branch comparison confirms three commits ahead, zero behind, with exactly those three added paths. No test command was run in the authoring environment and no Actions workflow run was returned for the final commit.
+
+This is not print dispatch: it does not submit/cancel jobs, expand recipient categories into jobs, infer CC policy, persist settings, render documents, or prove physical printing. Keep this branch stacked on CUPS discovery; do not cherry-pick it directly onto main without its parent.
+
+`main` remains `4d09a1e8ac7d990fe1a83839ce445899ebb0f6cd`. PR #2 and PR #6 remain open Draft and unmerged.
