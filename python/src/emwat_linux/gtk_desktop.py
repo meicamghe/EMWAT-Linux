@@ -7,6 +7,8 @@ is a safety policy, not a claim of Windows wire compatibility.
 from __future__ import annotations
 
 import argparse
+import shutil
+import subprocess
 import threading
 from typing import Any, Sequence
 
@@ -139,6 +141,58 @@ def create_desktop_application(
         summary.set_xalign(0)
         summary.set_wrap(True)
         root.append(summary)
+
+        device_heading = Gtk.Label(label="مدیریت چاپگر و اسکنر")
+        device_heading.set_xalign(0)
+        device_heading.add_css_class("heading")
+        root.append(device_heading)
+
+        device_actions = Gtk.Box(
+            orientation=Gtk.Orientation.HORIZONTAL, spacing=8
+        )
+        root.append(device_actions)
+        printer_button = Gtk.Button(label="مدیریت چاپگرها")
+        scanner_button = Gtk.Button(label="اسکن سند")
+        device_actions.append(printer_button)
+        device_actions.append(scanner_button)
+        printer_command = shutil.which("system-config-printer")
+        scanner_command = shutil.which("simple-scan")
+        printer_button.set_sensitive(printer_command is not None)
+        scanner_button.set_sensitive(scanner_command is not None)
+        device_status = Gtk.Label(
+            label=(
+                "مدیریت چاپگر با CUPS و اسکن با SANE انجام می‌شود؛ "
+                "برای بعضی دستگاه‌ها ممکن است درایور سازنده لازم باشد."
+            )
+        )
+        device_status.set_xalign(0)
+        device_status.set_wrap(True)
+        root.append(device_status)
+
+        def launch_device_tool(command: str | None, tool_name: str) -> None:
+            if command is None:
+                device_status.set_text(f"ابزار {tool_name} نصب نیست.")
+                return
+            try:
+                subprocess.Popen(
+                    [command],
+                    stdin=subprocess.DEVNULL,
+                    stdout=subprocess.DEVNULL,
+                    stderr=subprocess.DEVNULL,
+                    start_new_session=True,
+                )
+                device_status.set_text(f"ابزار {tool_name} اجرا شد.")
+            except OSError as exc:
+                device_status.set_text(f"اجرای {tool_name} ناموفق بود: {exc}")
+
+        printer_button.connect(
+            "clicked",
+            lambda _button: launch_device_tool(printer_command, "مدیریت چاپگر"),
+        )
+        scanner_button.connect(
+            "clicked",
+            lambda _button: launch_device_tool(scanner_command, "اسکنر"),
+        )
 
         bridge_heading = Gtk.Label(label="سرویس ارتباط با الماس گام")
         bridge_heading.set_xalign(0)
