@@ -152,3 +152,8 @@ No branch has been merged in this refresh. main remains 4d09a1e8ac7d990fe1a83839
 The CUPS branch advanced to `25c3118947e416948145f2220f4cf09c59e7fcc4`, seven commits ahead and zero behind its print-request parent, with four changed paths. Two follow-up fixes were added: actual embedded-NUL rejection in the CUPS adapter/fixtures, and support for list-form as well as tuple-form three-integer IPP resolution values. The code, tests, and CUPS documentation were re-read from GitHub after the updates. Push workflow run [#46598313512](https://github.com/meicamghe/EMWAT-Linux/actions/runs/46598313512) was observed in progress at audit time; no result is claimed yet. This remains fake-connection validation until a local CUPS service and physical printer are tested.
 
 `main` remains `4d09a1e8ac7d990fe1a83839ce445899ebb0f6cd`; PR #2 and PR #6 remain open Draft and unmerged.
+
+
+### CUPS follow-up CI result
+
+Push workflow run [#46598313512](https://github.com/meicamghe/EMWAT-Linux/actions/runs/46598313512) completed successfully for CUPS commit `25c3118947e416948145f2220f4cf09c59e7fcc4`: 228 passed, 2 skipped, and 50 subtests passed. The added list-form IPP resolution regression is included in this run. This remains Python bridge/fake-connection validation only; it is not evidence of a live CUPS daemon or physical print.
