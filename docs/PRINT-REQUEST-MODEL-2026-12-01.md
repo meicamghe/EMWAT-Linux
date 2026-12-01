@@ -26,3 +26,8 @@ Recipient identifiers now reject whitespace-only strings while preserving every 
 ## PageSelection-to-page-number resolver
 
 Added `resolve_page_selection` to connect the immutable request model to the strict page-range parser once the LibreOffice document's page count is available. It resolves all/current/explicit selections into 1-based page tuples and rejects missing or cross-mode current-page arguments. It does not infer Windows handler semantics or perform rendering/dispatch. Integration tests were added but not executed.
+
+
+## CI validation update — 2026-12-01
+
+The Python Bridge workflow passed on commit `e04a0a0d68a797594dc78f1c4f1bde45187be37e`: 217 tests passed, 2 skipped, and 50 subtests passed. The run included the request-to-page-range resolver and the corrected whitespace/page-count fixtures. [Workflow run](https://github.com/meicamghe/EMWAT-Linux/actions/runs/46594170773). This validates the Python contract only; it does not prove Windows print-handler parity or CUPS/IPP dispatch.
