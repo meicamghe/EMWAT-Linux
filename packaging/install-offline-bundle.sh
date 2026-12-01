@@ -96,7 +96,6 @@ if [ -n "${SUDO_USER:-}" ] && [ "$SUDO_USER" != root ] && command -v runuser >/d
 
     user_bus="/run/user/$user_uid/bus"
     if [ -S "$user_bus" ]; then
-        user_env="HOME=$user_home"
         runuser -u "$SUDO_USER" -- env \
             HOME="$user_home" \
             XDG_RUNTIME_DIR="/run/user/$user_uid" \
