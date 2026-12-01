@@ -52,3 +52,55 @@ No direct path overlap was found between the current field/signature and RTL bra
 ## Validation limits
 
 This audit used GitHub branch, PR, and compare metadata plus source/document reads. It did not execute Python tests, compile native code, run LibreOffice/UNO acceptance tests, test physical scanner/printer hardware, or dispatch CI. No runtime parity claim is made.
+
+
+---
+
+## Current refresh — 2026-12-01
+
+### Protected branch and PR state
+
+- `main` remains at `4d09a1e8ac7d990fe1a83839ce445899ebb0f6cd`; no workstream changes have been merged.
+- PR #2 remains Open, Draft, unmerged, and GitHub reports `mergeable=false`. Its head is `feature/recovery-retention-policy` at `00bb6a3387dddc7b25d331f879ad5c60db846fa8`; comparison with main remains 1,517 ahead and 12 behind.
+- PR #6 remains Open, Draft, unmerged, and GitHub reports `mergeable=true`. Its head is `work/parallel-closure-2026-11-28` at `8f5003bfa9d6e4f051b0b044e4e2244be792eec3`; its base remains PR #2's head, and its comparison against that base remains 474 ahead, 0 behind.
+
+### Refreshed independent workstreams
+
+| Workstream | Branch head | Intended base | Ahead / behind | Changed paths |
+|---|---|---|---:|---:|
+| Image field/signature correlation | `bae22a299ba11ad8ce51ded2d87bb38a8e777d9e` | `feat/native-image-field-route-audit-2026-11-30` | 29 / 0 | 7 |
+| Writer RTL validation | `cc55c86e65b13c3ffa7dfdc3276b0f3bb858804e` | `feat/writer-emwat-field-direction-summary-2026-11-30` | 12 / 0 | 3 |
+| SANE scanner contract | `019d69e1990f9b015459f872473a7786c05960d3` | `main` | 32 / 0 | 6 |
+| Printing compatibility contract | `8b01da56fb66d531ee75dbdf5c6aff9b4e2b3b06` | `main` | 5 / 0 | 3 |
+| Print request and page-range model | `de02237a09c2783bb085e6a3f73435a2fe6599a7` | `main` | 22 / 0 | 8 |
+| Standalone page-range parser | `e5f556b0d21b912c74b97d1c816356b80f17b3bb` | `main` | 10 / 0 | 3 |
+
+The print-request branch contains the parser work plus the immutable request model and its resolver. The standalone parser branch remains separately available; avoid integrating both copies of the same parser paths as independent changes.
+
+### CI evidence refreshed
+
+| Workstream | Verified run | Result |
+|---|---|---|
+| Scanner | [Native Image Core #46594909870](https://github.com/meicamghe/EMWAT-Linux/actions/runs/46594909870) | Normal and ASan/UBSan builds each passed all 4 CTest targets |
+| Field/signature correlation | [Python Bridge #46593926234](https://github.com/meicamghe/EMWAT-Linux/actions/runs/46593926234) | 265 passed, 3 skipped, 77 subtests passed |
+| Print request | [Python Bridge #46595090497](https://github.com/meicamghe/EMWAT-Linux/actions/runs/46595090497) | 217 passed, 2 skipped, 50 subtests passed |
+| Writer RTL audit | [Python Bridge #46595198334](https://github.com/meicamghe/EMWAT-Linux/actions/runs/46595198334) | 252 passed, 3 skipped, 77 subtests passed |
+| Writer/LibreOffice integration | [UNO integration #46595198352](https://github.com/meicamghe/EMWAT-Linux/actions/runs/46595198352) | 24 tests passed, including real UNO document/response and close/export flows |
+
+The RTL Python run initially exposed one test-fixture expectation error: the fixture inherited a body paragraph while the expected location set omitted it. The fixture was corrected and the subsequent Python and UNO runs both passed. The first failing run is historical, not the current result.
+
+### Updated overlap assessment
+
+All current workstreams that add README documentation links touch `README.md`. These links occupy separate documentation sections, but should be consolidated in one reviewed README edit during integration rather than independently cherry-picking each README version.
+
+Additional non-README overlap with the older PR history remains:
+- PR #2 overlaps the correlation branch in `python/src/emwat_linux/word_fields.py` and `python/tests/test_word_fields.py`.
+- PR #2 overlaps the scanner branch in `docs/SCANNER-INTERFACE-ANALYSIS.md`, `native/include/emwat/scanner.hpp`, `native/src/sane_scanner.cpp`, and `native/tests/test_scanner.cpp`.
+- PR #2 and PR #6 each overlap the print-request branch in `.github/workflows/python-bridge.yml`; preserve the exact workflow changes and reconcile them rather than replacing the file wholesale.
+- PR #6 overlaps the scanner branch in `docs/SCANNER-INTERFACE-ANALYSIS.md`.
+
+Among the independent workstream deltas themselves, no shared implementation source/test path was found; the common path is README only. This is path-level evidence, not proof of semantic compatibility.
+
+### Integration decision
+
+Keep all work branches and PRs unmerged. The scanner, correlation, print-request and RTL changes now have successful relevant CI evidence, but physical scanner/printer behavior, ADF/duplex/multipage scanning, actual Writer signature/image insertion, and Persian visual parity against the Windows template remain unproven. PR #2's history divergence remains the primary integration blocker. Reconcile PR #2 first, preserve PR #6's stacked relationship, then integrate the independent workstreams with an explicit README/workflow conflict pass.
