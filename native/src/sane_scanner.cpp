@@ -89,6 +89,7 @@ void set_string_option(SANE_Handle handle, const char* name, const std::string& 
         if (descriptor->name && sane_text_equals(descriptor->name, name))
             break;
     }
+    if (index > max_sane_options) descriptor = nullptr;
     if (!descriptor) throw ScannerError(std::string("Scanner does not support option: ") + name);
     if (!(descriptor->cap & SANE_CAP_SOFT_SELECT) || !(descriptor->cap & SANE_CAP_SOFT_DETECT) ||
         (descriptor->cap & SANE_CAP_INACTIVE) || descriptor->type != SANE_TYPE_STRING ||
@@ -115,6 +116,7 @@ void set_resolution_option(SANE_Handle handle, double dpi) {
             sane_text_equals(descriptor->name, "resolution"))
             break;
     }
+    if (index > max_sane_options) descriptor = nullptr;
     if (!descriptor) throw ScannerError("Scanner does not support resolution option");
     if (!(descriptor->cap & SANE_CAP_SOFT_SELECT) || !(descriptor->cap & SANE_CAP_SOFT_DETECT) ||
         (descriptor->cap & SANE_CAP_INACTIVE) || descriptor->size != static_cast<SANE_Int>(sizeof(SANE_Word)) ||
@@ -139,7 +141,7 @@ std::optional<double> read_numeric_option(SANE_Handle handle, const char* name) 
         const auto* descriptor = sane_get_option_descriptor(handle, index);
         if (!descriptor) return std::nullopt;
         if (!descriptor->name ||
-            std::strcmp(reinterpret_cast<const char*>(descriptor->name), name) != 0)
+            !sane_text_equals(descriptor->name, name))
             continue;
         if ((descriptor->cap & SANE_CAP_INACTIVE) ||
             !(descriptor->cap & SANE_CAP_SOFT_DETECT) ||
@@ -154,6 +156,7 @@ std::optional<double> read_numeric_option(SANE_Handle handle, const char* name) 
         if (!std::isfinite(dpi) || dpi <= 0.0 || dpi > 100000.0) return std::nullopt;
         return dpi;
     }
+    return std::nullopt;
 }
 
 std::pair<std::optional<double>, std::optional<double>> read_scan_dpi(SANE_Handle handle) {
@@ -178,8 +181,9 @@ void collect_string_values(SANE_Handle handle, const char* option_name,
             descriptor->constraint_type != SANE_CONSTRAINT_STRING_LIST ||
             !descriptor->constraint.string_list)
             return;
+        std::size_t inspected = 0;
         for (const SANE_Char* const* item = descriptor->constraint.string_list;
-             values.size() < 256 && values.size() < max_capability_entries; ++item) {
+             inspected < max_capability_entries && values.size() < 256; ++item, ++inspected) {
             if (!*item) break;
             const auto* text = reinterpret_cast<const char*>(*item);
             std::size_t length = 0;
