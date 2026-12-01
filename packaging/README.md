@@ -29,8 +29,10 @@ emwat-linux-doctor --json
 
 The service is attached to `graphical-session.target` and runs as the normal
 desktop user. The desktop launcher remains a per-user .desktop entry and
-starts the GTK control application directly. Neither installs LibreOffice
-Writer or configures hardware-specific printer/scanner drivers.
+starts the GTK control application directly. The package does not install LibreOffice Writer. It includes CUPS printer
+management, the system printer configuration utility, SANE command-line
+support, Simple Scan, AirScan and IPP-over-USB backends. Vendor-specific
+printer/scanner drivers may still be required for some hardware.
 
 The packaged `emwat-linux-install-user-service` helper remains available for
 manual repair/reinstallation, but it is not required by the offline bundle
