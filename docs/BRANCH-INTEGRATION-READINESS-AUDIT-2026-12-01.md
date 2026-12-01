@@ -332,3 +332,8 @@ Both branches remain independent and unmerged. `main` remains `4d09a1e8ac7d990fe
 - Added explicit instrumentation asserting the inventory does not call `SANE_ACTION_SET_VALUE`.
 - Retained the 4096-descriptor safety-bound test and the 4097th-descriptor sentinel behavior.
 - Updated the generic inventory contract document. Compilation and execution remain pending; no claim of passing tests is made.
+
+
+### Additional SANE fixed-point regression
+
+The mock descriptor matrix now supplies an actual SANE 16.16 fixed-point range and asserts that minimum, maximum, and quantization are normalized back to 75/600/25 DPI. This checks the fixed-point conversion rather than only the readable status. The test is authored but has not been compiled or run; no CI result is available.
