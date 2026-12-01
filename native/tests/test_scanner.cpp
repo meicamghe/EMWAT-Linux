@@ -42,6 +42,27 @@ public:
 };
 
 int main() {
+
+    // SANE string options must fit including the terminating NUL and may not
+    // contain an embedded NUL that would silently truncate the selected value.
+    require_valid_scanner_option_value("Color", 6);
+    bool invalid_string_option_rejected = false;
+    try { require_valid_scanner_option_value("", 8); }
+    catch (const ScannerError&) { invalid_string_option_rejected = true; }
+    assert(invalid_string_option_rejected);
+    invalid_string_option_rejected = false;
+    try { require_valid_scanner_option_value("Color", 5); }
+    catch (const ScannerError&) { invalid_string_option_rejected = true; }
+    assert(invalid_string_option_rejected);
+    invalid_string_option_rejected = false;
+    try { require_valid_scanner_option_value(std::string("Col\\0or", 6), 16); }
+    catch (const ScannerError&) { invalid_string_option_rejected = true; }
+    assert(invalid_string_option_rejected);
+    invalid_string_option_rejected = false;
+    try { require_valid_scanner_option_value("Color", 0); }
+    catch (const ScannerError&) { invalid_string_option_rejected = true; }
+    assert(invalid_string_option_rejected);
+
     // Checked SANE signed 16.16 conversion: normal, maximum and invalid inputs.
     assert(sane_fixed_resolution_word(300.0) == 19660800);
     constexpr double max_fixed_dpi =
