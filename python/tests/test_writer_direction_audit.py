@@ -149,6 +149,43 @@ class FakeDocumentWithPageStyle(FakeDocument):
         return FakeStyleFamilies()
 
 
+class FakeTableCell:
+    def getText(self):
+        return FakeText([FakeParagraph()])
+
+
+class FakeTable:
+    def getSupportedServiceNames(self):
+        return ("com.sun.star.text.TextTable",)
+
+    def getCellNames(self):
+        return ("A1-private-cell-name",)
+
+    def getCellByName(self, _name):
+        return FakeTableCell()
+
+
+class FakeFrame:
+    def getText(self):
+        return FakeText([FakeParagraph()])
+
+
+class FakeFrames:
+    def getElementNames(self):
+        return ("Private frame name",)
+
+    def getByName(self, _name):
+        return FakeFrame()
+
+
+class FakeDocumentWithTableAndFrame(FakeDocument):
+    def getText(self):
+        return FakeText([FakeTable()])
+
+    def getTextFrames(self):
+        return FakeFrames()
+
+
 class PrivateAsciiObject:
     def __str__(self):
         return "customer-specific ASCII payload"
@@ -211,6 +248,21 @@ class WriterDirectionAuditTests(unittest.TestCase):
         self.assertIn(("CharLocale", "Language=en;Country=IR"), paragraph.runs[1].properties)
         self.assertEqual(report.tables_inspected, 0)
         self.assertEqual(report.frames_inspected, 0)
+
+    def test_traverses_table_cells_and_text_frames_without_exposing_names_or_text(self):
+        report = inspect_writer_text_direction(FakeDocumentWithTableAndFrame())
+        self.assertEqual(report.tables_inspected, 1)
+        self.assertEqual(report.frames_inspected, 1)
+        locations = {paragraph.location for paragraph in report.paragraphs}
+        self.assertIn("body/item[0]/cell[0]/item[0]", locations)
+        self.assertIn("frame[0]/item[0]", locations)
+        for paragraph in report.paragraphs:
+            self.assertIn(("ParaAdjust", "RIGHT"), paragraph.properties)
+            self.assertIn(("WritingMode", "RL_TB"), paragraph.properties)
+        rendered = repr(report)
+        self.assertNotIn("A1-private-cell-name", rendered)
+        self.assertNotIn("Private frame name", rendered)
+        self.assertNotIn("paragraph text", rendered)
 
     def test_inspects_enabled_page_header_without_emitting_style_names_or_text(self):
         report = inspect_writer_text_direction(FakeDocumentWithPageStyle())
