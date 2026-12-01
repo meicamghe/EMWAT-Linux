@@ -36,3 +36,8 @@ local CUPS daemon or physical printer validation.
 ## CI evidence
 
 Python bridge transport run #46596918697 passed on code commit d2a135a9223e32436eb181850af66ce1ec6910b7: 228 passed, 2 skipped, 50 subtests passed. The run exercises the injected fake CUPS connection and does not contact a local CUPS daemon.
+
+
+## IPP resolution sequence compatibility
+
+The resolution normalizer accepts both tuple-form and list-form three-integer IPP resolution values, while retaining validation of positive axes and units (dpi or dpcm). A regression fixture covers a bare list triple as well as a list of multiple resolution tuples. This change has not yet been executed in CI.
