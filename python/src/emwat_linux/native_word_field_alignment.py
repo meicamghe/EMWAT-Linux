@@ -9,8 +9,16 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
+from emwat_linux.native_field_target_semantics import native_fill_image_field_destination
 from emwat_linux.word_fields import WordCustomPropertyFieldMaps, parse_word_field_identifier
 from emwat_linux.writer_inspector import WriterDocumentCatalog
+
+
+_NATIVE_SPECIAL_TRANSFORM_FIELD_IDS = frozenset({
+    "LetterRegistrationDate",
+    "LetterRegistrationNo",
+    "ProduceDate",
+})
 
 
 @dataclass(frozen=True)
@@ -40,6 +48,9 @@ class NativeWordFieldAlignmentRow:
     property_name_equals_xml_field_id: bool | None
     writer_custom_property_exists: bool
     writer_docinfo_custom_field_exists: bool
+    native_fill_image_destination: str | None
+    native_special_transform_candidate: bool
+    special_transform_gate: str
 
 
 @dataclass(frozen=True)
@@ -60,13 +71,18 @@ def audit_native_word_field_alignment(
     The index join is grounded in the recovered AddCustomDocPropertiesToDic
     implementation. Writer custom properties and DocInfo.Custom fields are
     checked by exact name independently. A match does not prove the field's
-    business meaning or display behavior.
+    business meaning or display behavior. It also classifies the recovered
+    FillImageField destination using the supplied ordered Word custom-property
+    keys. This is a static candidate only: the native special-field transform
+    gate requires the post-filter runtime key set, which this Writer catalog
+    cannot establish, so the report never claims the transform is enabled.
     """
     descriptors = sorted(
         (*word_maps.singles, *word_maps.twins),
         key=lambda item: item.index,
     )
-    writer_properties = set(writer_catalog.custom_document_properties_in_info_order)
+    writer_property_names = writer_catalog.custom_document_properties_in_info_order
+    writer_properties = set(writer_property_names)
     writer_docinfo_fields = {
         field.custom_property_name
         for field in writer_catalog.text_fields
@@ -161,6 +177,21 @@ def audit_native_word_field_alignment(
             property_name_equals_xml_field_id=equal,
             writer_custom_property_exists=property_exists,
             writer_docinfo_custom_field_exists=docinfo_exists,
+            native_fill_image_destination=(
+                native_fill_image_field_destination(xml_field_id, writer_property_names)
+                if xml_field_id is not None
+                else None
+            ),
+            native_special_transform_candidate=(
+                xml_field_id in _NATIVE_SPECIAL_TRANSFORM_FIELD_IDS
+                if xml_field_id is not None
+                else False
+            ),
+            special_transform_gate=(
+                "requires_verified_post_filter_runtime_keys"
+                if xml_field_id in _NATIVE_SPECIAL_TRANSFORM_FIELD_IDS
+                else "not_applicable"
+            ),
         ))
 
     return NativeWordFieldAlignmentAudit(
