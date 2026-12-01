@@ -78,3 +78,8 @@ SANE's `sane_open` accepts a NUL-terminated device name. A caller-provided C++ s
 ## Scan cancellation lifetime guard — 2026-12-01
 
 After a successful `sane_start`, a scope guard now owns the active scan lifetime. Any exception before the SANE end-of-frame status—including parameter-read failures, unsupported frame formats, invalid dimensions, allocation failures, malformed read lengths, device read errors, and rejected multi-frame scans—causes `sane_cancel` before the handle is closed. The guard is marked complete only after `SANE_STATUS_EOF`; post-frame image validation therefore does not attempt to cancel a completed scan. This closes the previous manual-cancel coverage gap and centralizes cancellation without changing the supported one-frame Gray8/RGB8 contract. The native tests were not compiled or executed in this session; physical scanner validation remains outstanding.
+
+
+## CI validation update — 2026-12-01
+
+The GitHub Actions Native Image Core run for source commit `740f2a1696f6d8ae8488eabb10f1b5e9519b9a69` passed both jobs: the normal CMake build/CTest and the AddressSanitizer + UndefinedBehaviorSanitizer build/CTest. All four native test targets passed in each configuration, including `scanner_backend_contract`. This validates the hardware-independent contract and compilation only; no physical scanner, ADF, duplex, or multipage device test was performed. [Workflow run](https://github.com/meicamghe/EMWAT-Linux/actions/runs/46593436822).
