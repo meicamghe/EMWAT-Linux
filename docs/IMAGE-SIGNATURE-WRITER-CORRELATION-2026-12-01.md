@@ -33,7 +33,7 @@ These views answer different questions. Their output must not be collapsed into 
 
 ## Correlation module and test coverage
 
-The new correlate_image_routes_with_writer_candidates() operation joins the existing route and Writer-candidate audits without selecting an anchor. Its unit tests cover source ordering, duplicate IDs, non-image rows, external-parameter unresolved status, payload non-disclosure, and invalid catalog input. These tests have been added but have not been executed in this session. The route audit now preserves the absent-versus-present-empty `paramId` distinction.
+The new correlate_image_routes_with_writer_candidates() operation joins the existing route and Writer-candidate audits without selecting an anchor. Its unit tests cover source ordering, duplicate IDs, non-image rows, external-parameter unresolved status, payload non-disclosure, and invalid catalog input. These tests have been added but have not been executed in this session. The route audit and the shared `external_parameter_bindings()` helper now preserve the absent-versus-present-empty `paramId` distinction. A parser-level regression test covers an explicitly empty attribute alongside a truly absent attribute.
 
 ## Required test cases before insertion work
 
