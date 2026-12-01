@@ -1169,3 +1169,13 @@ The screenshots `when open.png` and `when close.png` committed on 2026-11-25 exp
 - README now links the new analysis document.
 - Documentation-only change; no application code, tests, installer, or CI workflow changed or run in this documentation update.
 - Product direction remains native Linux with LibreOffice UNO; Wine is not a product dependency or acceptance target.
+
+
+## 2026-12-01 — aggregate SANE inventory memory bounds
+
+- New child branch: `work/sane-option-inventory-aggregate-bounds-2026-12-01`, based on `work/sane-generic-option-inventory-2026-12-01`.
+- Added aggregate limits to `SaneScannerBackend::inspect_options()`: 65,536 constraint entries and 4 MiB of retained string data across the whole inventory, in addition to the existing per-descriptor/list bounds.
+- When the aggregate budget is exhausted, affected option rows are marked `truncated`; no feature is inferred unsupported.
+- Added a hardware-independent mock regression case with 17 numeric word-list descriptors: 16 consume the 65,536-entry budget and the 17th is explicitly truncated.
+- Updated `docs/SCANNER-GENERIC-OPTION-INVENTORY-2026-12-01.md`.
+- Tests are authored but not compiled or executed here. No CI workflow was triggered, and no physical scanner behavior is claimed.
