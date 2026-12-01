@@ -264,3 +264,22 @@ Both branches remain independent and unmerged. `main` remains `4d09a1e8ac7d990fe
 - Compare: 4 commits ahead, 0 behind; three changed paths: `print_preflight.py`, its regression tests, and the CUPS preflight contract document.
 - If a queue is already known not to accept jobs and the subsequent capability query fails, the result now retains both errors instead of discarding the queue rejection. A regression test covers this combined case.
 - Tests were not executed locally and no CI was dispatched. This remains a read-only preflight contract, not print-job planning or dispatch.
+
+
+## Generic SANE option inventory — 2026-12-01
+
+- Branch: `work/sane-generic-option-inventory-2026-12-01`
+- Intended parent: `work/sane-device-list-truncation-guard-2026-12-01` at `3c45bba26ff6f7872b7af697e34e36fec037c26c`
+- Adds `ScannerOptionInventory`, `ScannerOptionDescriptor`, explicit read states, and `SaneScannerBackend::inspect_options()`.
+- Retains raw type/unit/constraint codes, bounded option names and constraints, capability flags, and whether a GET_VALUE read succeeded. It does not expose current values or mutate scanner settings.
+- Bounds: 4,096 descriptors (with a sentinel completeness check), 4,096 constraint entries, 256 retained string values, and 256-byte option/string values. Malformed recognized constraints are not silently interpreted.
+- New document: `docs/SCANNER-GENERIC-OPTION-INVENTORY-2026-12-01.md`; ADF/duplex contract cross-linked.
+- This remains diagnostic metadata, not ADF/duplex support. Native compilation, unit tests, ASan/UBSan, and hardware validation have not been run.
+
+## Print DFM-to-request traceability — 2026-12-01
+
+- Branch: `work/print-dfm-request-traceability-2026-12-01`
+- Intended parent: `work/printer-compatibility-contract-2026-12-01` at `8b01da56fb66d531ee75dbdf5c6aff9b4e2b3b06`
+- Extends `docs/PRINT-HANDLER-STATIC-TRACE-MAP-2026-12-01.md` with an explicit row-by-row mapping from DFM controls to immutable `PrintRequest` fields.
+- Separates proven stored UI state from unresolved handler semantics, job ordering, recipient expansion, CC policy, persistence, and archive/selected-copy meaning.
+- No BPL handler was newly disassembled and no Windows print observation was performed. No Linux print planner semantics are inferred.
