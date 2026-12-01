@@ -61,10 +61,6 @@ jobs:
               grep -F "python3 -m emwat_linux.service" /usr/lib/emwat-linux/systemd/emwat.service
               dpkg-query -W -f="${Status}" libreoffice-writer | grep -F "install ok installed"
               test -n "$(dpkg-query -W -f="${Package}" python3-uno)"
-              if dpkg-query -W -f="${Package}\\n" "libreoffice*" 2>/dev/null | grep -q .; then
-                echo "Unexpected LibreOffice package in offline repository" >&2
-                exit 1
-              fi
             '
 
       - name: Upload offline installer
