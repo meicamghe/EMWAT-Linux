@@ -35,6 +35,14 @@ class FieldPayloadAuditTests(unittest.TestCase):
         self.assertNotIn("PNG", repr(report))
         self.assertNotIn("must-not-appear", repr(report))
 
+    def test_empty_but_present_external_parameter_is_still_present(self):
+        report = audit_field_payload_shapes((
+            decoded("X", b"", mimetype="image/*", parameter=""),
+            decoded("Y", b"", mimetype="image/*", parameter=None),
+        ))
+        self.assertTrue(report.rows[0].external_parameter_present)
+        self.assertFalse(report.rows[1].external_parameter_present)
+
     def test_text_field_reports_lengths_without_exposing_text_or_mime(self):
         report = audit_field_payload_shapes((
             decoded("ReceiverSecret", "سلام", mimetype="text/plain",
