@@ -149,7 +149,7 @@ def create_desktop_application(
             label=(
                 f"وضعیت: {bridge_supervisor.state.value}"
                 if bridge_supervisor is not None
-                else "وضعیت: پیکربندی نشده؛ سرویس اجرا نمی‌شود"
+                else "وضعیت: مدیریت‌شده توسط systemd؛ برای جزئیات emwat-linux-doctor را اجرا کنید"
             )
         )
         bridge_status.set_xalign(0)
