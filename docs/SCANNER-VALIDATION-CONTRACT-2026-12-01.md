@@ -73,3 +73,8 @@ Before copying SANE `mode` or `source` strings into the backend-provided option 
 ## Scanner device-ID C-string validation — 2026-12-01
 
 SANE's `sane_open` accepts a NUL-terminated device name. A caller-provided C++ string containing an embedded NUL would otherwise be truncated by `c_str()`, potentially opening a different device than the full identifier represented. Added a shared hardware-independent validator that rejects empty and embedded-NUL device IDs before session initialization/open, with a second defensive check at the SANE handle boundary. Native unit cases cover a normal ID, an empty ID, and an embedded-NUL ID. Tests have been added but not compiled or executed.
+
+
+## Scan cancellation lifetime guard — 2026-12-01
+
+After a successful `sane_start`, a scope guard now owns the active scan lifetime. Any exception before the SANE end-of-frame status—including parameter-read failures, unsupported frame formats, invalid dimensions, allocation failures, malformed read lengths, device read errors, and rejected multi-frame scans—causes `sane_cancel` before the handle is closed. The guard is marked complete only after `SANE_STATUS_EOF`; post-frame image validation therefore does not attempt to cancel a completed scan. This closes the previous manual-cancel coverage gap and centralizes cancellation without changing the supported one-frame Gray8/RGB8 contract. The native tests were not compiled or executed in this session; physical scanner validation remains outstanding.
