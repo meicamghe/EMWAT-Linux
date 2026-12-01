@@ -133,6 +133,48 @@ class ImageWriterCorrelationTests(unittest.TestCase):
         self.assertFalse(hasattr(row, "payload"))
         self.assertNotIn(secret.decode(), repr(row))
 
+    def test_signature_end_rule_requires_resolved_active_field_name(self):
+        rows = correlate_image_routes_with_writer_candidates(
+            [
+                field("SignBusinessEnd", "image/*"),
+                field("SignatureBody", "image/*"),
+            ],
+            catalog(),
+        )
+        # Raw XML IDs are not assumed to be the active Word field names.
+        self.assertEqual([row.signature_end_status for row in rows],
+                         ["unresolved", "unresolved"])
+
+        rows = correlate_image_routes_with_writer_candidates(
+            [
+                field("SignBusinessEnd", "image/*"),
+                field("SignatureBody", "image/*"),
+            ],
+            catalog(),
+            resolved_active_field_names={
+                0: "signBusinessEnd",
+                1: "businessSignatureBody",
+            },
+        )
+        self.assertEqual([row.signature_end_status for row in rows],
+                         ["excluded", "not_excluded"])
+
+    def test_rejects_invalid_resolved_active_field_name_map(self):
+        with self.assertRaises(TypeError):
+            correlate_image_routes_with_writer_candidates(
+                [], catalog(), resolved_active_field_names=[]
+            )
+        with self.assertRaises(ValueError):
+            correlate_image_routes_with_writer_candidates(
+                [field("x", "image/*")], catalog(),
+                resolved_active_field_names={1: "signEnd"},
+            )
+        with self.assertRaises(ValueError):
+            correlate_image_routes_with_writer_candidates(
+                [field("x", "image/*")], catalog(),
+                resolved_active_field_names={0: "  "},
+            )
+
     def test_rejects_wrong_catalog_type(self):
         with self.assertRaises(TypeError):
             correlate_image_routes_with_writer_candidates([], object())
