@@ -206,7 +206,11 @@ void collect_resolution_values(SANE_Handle handle, ScannerCapabilities& result) 
             !(descriptor->cap & SANE_CAP_SOFT_DETECT) ||
             (descriptor->type != SANE_TYPE_INT && descriptor->type != SANE_TYPE_FIXED))
             return;
-        if (descriptor->constraint_type == SANE_CONSTRAINT_RANGE && descriptor->constraint.range) {
+        if (descriptor->constraint_type == SANE_CONSTRAINT_RANGE) {
+            if (!descriptor->constraint.range ||
+                (descriptor->type != SANE_TYPE_INT && descriptor->type != SANE_TYPE_FIXED)) {
+                item.read_status = ScannerOptionReadStatus::malformed;
+            } else {
             const auto* range = descriptor->constraint.range;
             const double minimum = sane_numeric_value(range->min, descriptor->type);
             const double maximum = sane_numeric_value(range->max, descriptor->type);
@@ -392,8 +396,12 @@ ScannerOptionInventory SaneScannerBackend::inspect_options(const std::string& de
             } else {
                 item.read_status = ScannerOptionReadStatus::malformed;
             }
-        } else if (descriptor->constraint_type == SANE_CONSTRAINT_WORD_LIST &&
-                   descriptor->constraint.word_list) {
+            }
+        } else if (descriptor->constraint_type == SANE_CONSTRAINT_WORD_LIST) {
+            if (!descriptor->constraint.word_list ||
+                (descriptor->type != SANE_TYPE_INT && descriptor->type != SANE_TYPE_FIXED)) {
+                item.read_status = ScannerOptionReadStatus::malformed;
+            } else {
             const SANE_Word count = descriptor->constraint.word_list[0];
             if (count < 0) {
                 item.read_status = ScannerOptionReadStatus::malformed;
@@ -408,8 +416,11 @@ ScannerOptionInventory SaneScannerBackend::inspect_options(const std::string& de
                 if (count > max_capability_entries)
                     item.read_status = ScannerOptionReadStatus::truncated;
             }
-        } else if (descriptor->constraint_type == SANE_CONSTRAINT_STRING_LIST &&
-                   descriptor->constraint.string_list) {
+            }
+        } else if (descriptor->constraint_type == SANE_CONSTRAINT_STRING_LIST) {
+            if (!descriptor->constraint.string_list || descriptor->type != SANE_TYPE_STRING) {
+                item.read_status = ScannerOptionReadStatus::malformed;
+            } else {
             bool terminated = false;
             for (std::size_t i = 0; i < max_capability_entries && item.string_values.size() < 256; ++i) {
                 const auto* value = descriptor->constraint.string_list[i];
@@ -426,6 +437,7 @@ ScannerOptionInventory SaneScannerBackend::inspect_options(const std::string& de
             }
             if (!terminated && item.read_status != ScannerOptionReadStatus::malformed)
                 item.read_status = ScannerOptionReadStatus::truncated;
+            }
         }
 
         if (item.read_status != ScannerOptionReadStatus::malformed &&
