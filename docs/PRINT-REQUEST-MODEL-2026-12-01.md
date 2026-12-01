@@ -41,3 +41,8 @@ The request model now rejects embedded NUL characters in a supplied printer iden
 ## Printer identifier validation CI — 2026-12-01
 
 The embedded-NUL printer identifier guard and regression test passed the Python Bridge workflow at commit `f29fc8ace76ef94a919a18a1dec559313aec3fa8`: 217 tests passed, 2 skipped, and 50 subtests passed. [Workflow run](https://github.com/meicamghe/EMWAT-Linux/actions/runs/46595090497). This confirms the request-model validation only; no CUPS/IPP printer enumeration or dispatch is claimed.
+
+
+## Identifier boundary hardening
+
+Main-recipient and CC identifiers now reject embedded NUL characters as well as blank and non-string values. Identifiers remain opaque and are not trimmed or otherwise normalized; the added guard prevents C-string truncation or ambiguous downstream handling. Regression tests cover both recipient collections. The request model still does not infer recipient ordering or print-unit semantics.
