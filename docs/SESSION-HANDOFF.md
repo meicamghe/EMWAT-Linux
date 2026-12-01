@@ -1169,3 +1169,12 @@ The screenshots `when open.png` and `when close.png` committed on 2026-11-25 exp
 - README now links the new analysis document.
 - Documentation-only change; no application code, tests, installer, or CI workflow changed or run in this documentation update.
 - Product direction remains native Linux with LibreOffice UNO; Wine is not a product dependency or acceptance target.
+
+
+## 2026-12-01 — recovery store concurrent mutation serialization
+
+- Child branch: `work/recovery-store-concurrent-writer-serialization-2026-12-01`, based on `main`.
+- Added a cross-process advisory lock in the private recovery root for session creation, snapshot writes, verified reads, and session removal.
+- Lock opening uses a no-follow root directory descriptor and rejects symlink/non-regular/foreign-owned lock files.
+- Added concurrent-writer regression coverage using two store instances and a lock-symlink rejection test.
+- Tests authored but not executed; no CI, crash-injection run, or concurrent multi-process runtime test performed. This does not implement Windows `.easz` compatibility/encryption.
