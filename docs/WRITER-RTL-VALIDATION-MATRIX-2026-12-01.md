@@ -74,3 +74,8 @@ The test suite now covers enabled split left/right headers and footers in additi
 ## CI fixture correction — 2026-12-01
 
 The first full Python Bridge run for the split header/footer traversal test exposed a fixture expectation error, not an audit defect: `VariantDocument` inherited the standard fake body paragraph from `FakeDocument`, but the expected location set listed only the six page-style regions. The audit correctly retained the body paragraph. The test now includes `body/item[0]` while continuing to assert all six enabled header/footer regions. The original run had 251 passing tests, 3 skipped, 77 passing subtests, and this one failing assertion. A corrected CI run is pending.
+
+
+## Corrected fixture CI result — 2026-12-01
+
+The corrected Python Bridge run for commit `7a6e12d2e14e8acbb77473ec5803a7cac5c1f741` passed: 252 tests passed, 3 skipped, and 77 subtests passed. The test now includes the inherited body paragraph as well as all six enabled page-style header/footer regions. [Python workflow run](https://github.com/meicamghe/EMWAT-Linux/actions/runs/46595198334). The separate LibreOffice UNO integration run for the same commit is still in progress; no rendered Persian/Word parity is claimed from the unit tests.
