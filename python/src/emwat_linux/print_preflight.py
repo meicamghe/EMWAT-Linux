@@ -60,7 +60,7 @@ def validate_print_request(
     elif printer.accepting_jobs is None:
         warnings.append("CUPS did not report whether the printer accepts jobs")
     if printer.state == 5:
-        warnings.append("CUPS reports that the printer queue is stopped")
+        errors.append("CUPS reports that the printer queue is stopped")
     elif printer.state is None:
         warnings.append("CUPS did not report a valid printer state")
 
