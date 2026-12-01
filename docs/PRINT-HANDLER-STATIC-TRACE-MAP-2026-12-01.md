@@ -83,3 +83,16 @@ The recovered DFM and the current immutable request model can be correlated at t
 ## Evidence needed to promote a row to recovered behavior
 
 For each handler, capture the TD32 procedure record and disassembly, identify its owner through RTTI/VMT or event wiring, follow data reads/writes into the print context, then verify the resulting request/job sequence with a controlled Windows observation. Until that chain exists, the semantic status in the target inventory above remains unresolved.
+
+
+## Trace-tool behavior and evidence limits — 2026-12-01
+
+The workflow's referenced implementations are under `tools/` (not `scripts/`): `trace_td32_procedure.py`, `trace_td32_callers.py`, `trace_pe_target.py`, `scan_pe_pointer_refs.py`, and `list_td32_symbols.py`. Their relevant limits are:
+
+- `trace_td32_procedure.py` resolves TD32 procedure ranges through the module's segment table and corresponding PE section, then disassembles the containing procedure. It depends on the segment/section mapping and raw-range checks; a target with no containing TD32 record remains unresolved.
+- `trace_td32_callers.py` reports only direct immediate `CALL` instructions inside TD32-bounded procedures. It does not resolve indirect calls, VMT dispatch, or callback tables.
+- `scan_pe_pointer_refs.py` searches raw section bytes for an exact little-endian 32-bit VA. A hit is only a byte-pattern reference, not proof of a live event binding.
+- `trace_pe_target.py` disassembles from the supplied VA and follows only simple direct or absolute-indirect JMP thunks. Its output is not a procedure-boundary or control-flow proof.
+- `list_td32_symbols.py` emits matching procedure names and mapped VAs; symbol-name similarity alone does not establish a form event assignment.
+
+The scripts were inspected, but the BPL workflow was not dispatched and no fresh per-target artifacts were produced in this workstream. Consequently, all 14 target semantic statuses remain unresolved.
