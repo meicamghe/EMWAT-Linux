@@ -88,3 +88,8 @@ The GitHub Actions Native Image Core run for source commit `740f2a1696f6d8ae8488
 ## Axis-specific DPI metadata
 
 Axis-specific SANE readback is now preserved independently. If a device exposes only `x-resolution` or only `y-resolution`, the missing axis remains unknown instead of being populated with the available axis value. The common `resolution` option is used for both axes only when neither axis-specific option is available. Hardware-independent tests cover asymmetric, single-axis, common, and unknown readback. This avoids inventing image metadata; physical scanner validation remains outstanding.
+
+
+## Axis-specific DPI CI result — 2026-12-01
+
+The Native Image Core workflow for commit `368743e4c327e818d2f57c437e0a0006c578805b` passed both normal and AddressSanitizer/UndefinedBehaviorSanitizer jobs. All four CTest targets passed in each job, including the scanner backend contract tests covering asymmetric, one-axis-only, common, and unknown DPI readback. This is hardware-independent CI evidence; no physical scanner was attached. [Workflow run](https://github.com/meicamghe/EMWAT-Linux/actions/runs/46594909870).

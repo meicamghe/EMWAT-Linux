@@ -793,3 +793,8 @@ Workflow run `43157168446` با موفقیت اجرا شد؛ artifact `139165262
 The earlier statement above that no native scanner backend had been implemented is historical and is superseded by the current repository state. The Linux code now contains a SANE-backed `SaneScannerBackend` with device discovery, capability inspection, and a deliberately narrow `scan_one()` implementation for one complete 8-bit Gray or RGB frame. It reads effective DPI from the device after applying configuration, enforces a 1 GiB frame bound, rejects unsupported pixel formats and multi-frame sequences, and closes the SANE device through RAII.
 
 This implementation is still narrower than the recovered Windows workflow. It does not claim ImageGear parity, multi-page ADF, duplex, interactive cancellation, scan preview/editor integration, or physical-device compatibility. The hardware-independent native contract tests cover the fake backend and selected pure validation helpers; they do not prove operation against a real SANE device. See `docs/SCANNER-VALIDATION-CONTRACT-2026-12-01.md` for the current matrix.
+
+
+## DPI readback precision correction — 2026-12-01
+
+The native scanner now preserves axis-specific `x-resolution` and `y-resolution` independently. It no longer copies one axis value into the other when only one axis-specific option is readable. The common `resolution` value is used for both axes only when neither axis-specific value is available. This aligns with `ImagePage`'s optional per-axis DPI fields and avoids inventing physical metadata. Hardware-independent tests and normal/sanitizer CI passed; physical-device behavior remains unverified.
