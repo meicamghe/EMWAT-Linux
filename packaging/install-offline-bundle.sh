@@ -44,6 +44,14 @@ fi
 
 test -s "$bundle_dir/debs/Packages.gz"
 test -n "$(find "$bundle_dir/debs" -maxdepth 1 -type f -name 'emwat-linux_*_all.deb' -print -quit)"
+if ! command -v libreoffice >/dev/null 2>&1 && ! command -v soffice >/dev/null 2>&1; then
+    echo "LibreOffice Writer is required but was not found. Install it before running this EMWAT offline bundle." >&2
+    exit 1
+fi
+if find "$bundle_dir/debs" -maxdepth 1 -type f -name 'libreoffice*.deb' -print -quit | grep -q .; then
+    echo "This bundle must not contain LibreOffice packages; install Writer on Ubuntu first." >&2
+    exit 1
+fi
 
 tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT HUP INT TERM
