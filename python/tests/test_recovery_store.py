@@ -52,13 +52,19 @@ class RecoverySnapshotStoreTests(unittest.TestCase):
                 return store.list_snapshots()
 
             with ThreadPoolExecutor(max_workers=8) as executor:
-                futures = [
+                save_futures = [
                     executor.submit(save, index) for index in range(len(payloads))
-                ] + [
+                ]
+                list_futures = [
                     executor.submit(list_during_writes, index) for index in range(24)
                 ]
-                listings = [future.result() for future in futures]
+                saved_items = [future.result() for future in save_futures]
+                listings = [future.result() for future in list_futures]
 
+            for item in saved_items:
+                self.assertEqual(
+                    item.document_name, f"document-{item.sha256}.doc"
+                )
             for listing in listings:
                 self.assertIsInstance(listing, tuple)
                 for item in listing:
