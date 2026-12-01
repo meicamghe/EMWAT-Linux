@@ -14,7 +14,19 @@
 namespace emwat {
 namespace {
 constexpr SANE_Word max_capability_entries = 4096;
+constexpr SANE_Int max_sane_options = 4096;
 constexpr std::size_t max_capability_string_length = 256;
+constexpr std::size_t max_device_string_length = 256;
+
+bool sane_text_equals(const SANE_Char* value, const char* expected) {
+    if (!value || !expected) return false;
+    std::size_t index = 0;
+    while (index < max_capability_string_length && value[index] && expected[index]) {
+        if (value[index] != static_cast<SANE_Char>(expected[index])) return false;
+        ++index;
+    }
+    return index < max_capability_string_length && value[index] == 0 && expected[index] == 0;
+}
 std::mutex& sane_mutex() {
     static std::mutex value;
     return value;
@@ -71,8 +83,10 @@ private:
 void set_string_option(SANE_Handle handle, const char* name, const std::string& value) {
     SANE_Int index = 0;
     const SANE_Option_Descriptor* descriptor = nullptr;
-    for (index = 1; (descriptor = sane_get_option_descriptor(handle, index)) != nullptr; ++index) {
-        if (descriptor->name && std::strcmp(reinterpret_cast<const char*>(descriptor->name), name) == 0)
+    for (index = 1; index <= max_sane_options; ++index) {
+        descriptor = sane_get_option_descriptor(handle, index);
+        if (!descriptor) break;
+        if (descriptor->name && sane_text_equals(descriptor->name, name))
             break;
     }
     if (!descriptor) throw ScannerError(std::string("Scanner does not support option: ") + name);
@@ -94,9 +108,11 @@ void set_resolution_option(SANE_Handle handle, double dpi) {
         throw ScannerError("Scan resolution must be finite and between 0 and 100000 DPI");
     SANE_Int index = 0;
     const SANE_Option_Descriptor* descriptor = nullptr;
-    for (index = 1; (descriptor = sane_get_option_descriptor(handle, index)) != nullptr; ++index) {
+    for (index = 1; index <= max_sane_options; ++index) {
+        descriptor = sane_get_option_descriptor(handle, index);
+        if (!descriptor) break;
         if (descriptor->name &&
-            std::strcmp(reinterpret_cast<const char*>(descriptor->name), "resolution") == 0)
+            sane_text_equals(descriptor->name, "resolution"))
             break;
     }
     if (!descriptor) throw ScannerError("Scanner does not support resolution option");
@@ -119,7 +135,7 @@ double sane_numeric_value(SANE_Word value, SANE_Value_Type type) {
 }
 
 std::optional<double> read_numeric_option(SANE_Handle handle, const char* name) {
-    for (SANE_Int index = 1; ; ++index) {
+    for (SANE_Int index = 1; index <= max_sane_options; ++index) {
         const auto* descriptor = sane_get_option_descriptor(handle, index);
         if (!descriptor) return std::nullopt;
         if (!descriptor->name ||
@@ -150,11 +166,11 @@ std::pair<std::optional<double>, std::optional<double>> read_scan_dpi(SANE_Handl
 
 void collect_string_values(SANE_Handle handle, const char* option_name,
                            std::vector<std::string>& values) {
-    for (SANE_Int index = 1; ; ++index) {
+    for (SANE_Int index = 1; index <= max_sane_options; ++index) {
         const auto* descriptor = sane_get_option_descriptor(handle, index);
         if (!descriptor) break;
         if (!descriptor->name ||
-            std::strcmp(reinterpret_cast<const char*>(descriptor->name), option_name) != 0)
+            !sane_text_equals(descriptor->name, option_name))
             continue;
         if ((descriptor->cap & SANE_CAP_INACTIVE) ||
             !(descriptor->cap & SANE_CAP_SOFT_DETECT) ||
@@ -163,7 +179,8 @@ void collect_string_values(SANE_Handle handle, const char* option_name,
             !descriptor->constraint.string_list)
             return;
         for (const SANE_Char* const* item = descriptor->constraint.string_list;
-             *item && values.size() < 256; ++item) {
+             values.size() < 256 && values.size() < max_capability_entries; ++item) {
+            if (!*item) break;
             const auto* text = reinterpret_cast<const char*>(*item);
             std::size_t length = 0;
             while (length < max_capability_string_length && text[length] != '\0') ++length;
@@ -175,11 +192,11 @@ void collect_string_values(SANE_Handle handle, const char* option_name,
 }
 
 void collect_resolution_values(SANE_Handle handle, ScannerCapabilities& result) {
-    for (SANE_Int index = 1; ; ++index) {
+    for (SANE_Int index = 1; index <= max_sane_options; ++index) {
         const auto* descriptor = sane_get_option_descriptor(handle, index);
         if (!descriptor) break;
         if (!descriptor->name ||
-            std::strcmp(reinterpret_cast<const char*>(descriptor->name), "resolution") != 0)
+            !sane_text_equals(descriptor->name, "resolution"))
             continue;
         if ((descriptor->cap & SANE_CAP_INACTIVE) ||
             !(descriptor->cap & SANE_CAP_SOFT_DETECT) ||
@@ -211,7 +228,11 @@ void collect_resolution_values(SANE_Handle handle, ScannerCapabilities& result) 
 }
 
 std::string safe_string(const SANE_Char* value) {
-    return value ? reinterpret_cast<const char*>(value) : std::string{};
+    if (!value) return {};
+    std::size_t length = 0;
+    while (length < max_device_string_length && value[length] != 0) ++length;
+    if (length == max_device_string_length) return {};
+    return std::string(reinterpret_cast<const char*>(value), length);
 }
 } // namespace
 
@@ -290,7 +311,7 @@ std::vector<ScannerDevice> SaneScannerBackend::list_devices() {
 
     std::vector<ScannerDevice> result;
     if (!devices) return result;
-    for (auto current = devices; *current != nullptr; ++current) {
+    for (auto current = devices; *current != nullptr && result.size() < max_capability_entries; ++current) {
         result.push_back(ScannerDevice{
             safe_string((*current)->name), safe_string((*current)->vendor),
             safe_string((*current)->model), safe_string((*current)->type)
