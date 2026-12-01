@@ -39,6 +39,19 @@ jobs:
           emwat-linux-doctor --help
           emwat-linux --help
           emwat-linux-desktop-entry --help
+      - name: Validate service packaging and build application deb
+        run: |
+          set -eu
+          sh -n packaging/install-user-service.sh
+          sh -n packaging/uninstall-user-service.sh
+          sh -n packaging/install-desktop-entry.sh
+          sh -n packaging/install-offline-bundle.sh
+          sh -n packaging/build-application-package.sh
+          test -s packaging/systemd/emwat.service
+          mkdir -p dist
+          sh packaging/build-application-package.sh 0.1.0 dist
+          dpkg-deb --contents dist/emwat-linux_0.1.0_all.deb | grep -F 'usr/lib/emwat-linux/systemd/emwat.service'
+          dpkg-deb --contents dist/emwat-linux_0.1.0_all.deb | grep -F 'usr/bin/emwat-linux-install-user-service'
       - name: Run bridge transport tests
         working-directory: python
         shell: bash
