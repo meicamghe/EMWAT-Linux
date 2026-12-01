@@ -47,8 +47,23 @@ class RecoverySnapshotStoreTests(unittest.TestCase):
                 store = first_store if index % 2 else second_store
                 return store.save_snapshot(session_id, payloads[index])
 
+            def list_during_writes(_index):
+                store = first_store if _index % 2 else second_store
+                return store.list_snapshots()
+
             with ThreadPoolExecutor(max_workers=8) as executor:
-                tuple(executor.map(save, range(len(payloads))))
+                futures = [
+                    executor.submit(save, index) for index in range(len(payloads))
+                ] + [
+                    executor.submit(list_during_writes, index) for index in range(24)
+                ]
+                listings = [future.result() for future in futures]
+
+            for listing in listings:
+                for item in listing:
+                    self.assertEqual(
+                        item.document_name, f"document-{item.sha256}.doc"
+                    )
 
             final_payload = first_store.load_snapshot(session_id)
             self.assertIn(final_payload, payloads)
