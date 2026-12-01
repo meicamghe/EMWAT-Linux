@@ -24,6 +24,7 @@ const SANE_String_Const string_values[]{"Flatbed", "ADF", nullptr};
 bool fail_value_read{};
 SANE_Int descriptor_count = 1;
 SANE_Int value_read_count = 0;
+SANE_Int set_value_count = 0;
 
 void configure(SANE_Value_Type type, SANE_Constraint_Type constraint, SANE_Int size) {
     option = {};
@@ -68,6 +69,10 @@ SANE_Status sane_control_option(
     (void)handle;
     (void)index;
     if (info) *info = 0;
+    if (action == SANE_ACTION_SET_VALUE) {
+        ++set_value_count;
+        return SANE_STATUS_INVAL;
+    }
     if (action != SANE_ACTION_GET_VALUE || !value) return SANE_STATUS_INVAL;
     ++value_read_count;
     if (fail_value_read) return SANE_STATUS_IO_ERROR;
@@ -133,6 +138,42 @@ int main() {
     inventory = backend.inspect_options("mock:scanner");
     assert(inventory.options[0].read_status == emwat::ScannerOptionReadStatus::read_error);
     fail_value_read = false;
+
+    configure(SANE_TYPE_FIXED, SANE_CONSTRAINT_RANGE, sizeof(SANE_Word));
+    option.constraint.range = &numeric_range;
+    inventory = backend.inspect_options("mock:scanner");
+    assert(inventory.options[0].read_status == emwat::ScannerOptionReadStatus::readable);
+
+    configure(SANE_TYPE_BOOL, SANE_CONSTRAINT_NONE, sizeof(SANE_Word));
+    inventory = backend.inspect_options("mock:scanner");
+    assert(inventory.options[0].read_status == emwat::ScannerOptionReadStatus::readable);
+
+    configure(SANE_TYPE_STRING, SANE_CONSTRAINT_NONE, 16);
+    inventory = backend.inspect_options("mock:scanner");
+    assert(inventory.options[0].read_status == emwat::ScannerOptionReadStatus::readable);
+
+    configure(SANE_TYPE_BUTTON, SANE_CONSTRAINT_NONE, 0);
+    inventory = backend.inspect_options("mock:scanner");
+    assert(inventory.options[0].read_status == emwat::ScannerOptionReadStatus::not_readable);
+
+    configure(SANE_TYPE_GROUP, SANE_CONSTRAINT_NONE, 0);
+    inventory = backend.inspect_options("mock:scanner");
+    assert(inventory.options[0].read_status == emwat::ScannerOptionReadStatus::not_readable);
+
+    configure(SANE_TYPE_INT, SANE_CONSTRAINT_NONE, sizeof(SANE_Word));
+    option.cap = SANE_CAP_INACTIVE;
+    value_read_count = 0;
+    inventory = backend.inspect_options("mock:scanner");
+    assert(inventory.options[0].read_status == emwat::ScannerOptionReadStatus::not_readable);
+    assert(value_read_count == 0);
+
+    configure(SANE_TYPE_INT, SANE_CONSTRAINT_NONE, sizeof(SANE_Word));
+    option.cap &= ~SANE_CAP_SOFT_DETECT;
+    inventory = backend.inspect_options("mock:scanner");
+    assert(inventory.options[0].read_status == emwat::ScannerOptionReadStatus::not_readable);
+    assert(value_read_count == 0);
+
+    assert(set_value_count == 0);
 
     // The inventory is bounded and performs exactly one sentinel lookup.
     configure(SANE_TYPE_INT, SANE_CONSTRAINT_RANGE, sizeof(SANE_Word));
