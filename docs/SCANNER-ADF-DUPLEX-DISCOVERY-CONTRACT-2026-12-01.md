@@ -95,3 +95,10 @@ This is a defensive bound on the existing basic capability paths, not the generi
 ## Device-list truncation behavior
 
 Device discovery now checks the first entry beyond the 4,096-device retention limit. If another device exists, it raises an explicit `ScannerError` rather than returning a partial list that callers could mistake for a complete inventory. The check is bounded to one additional sentinel entry. This does not validate the safety or completeness of backend-owned pointer storage beyond the SANE API contract; it only prevents silent application-level truncation. Native compilation and sanitizer validation remain required.
+
+
+## Generic descriptor inventory implementation
+
+The separate `SaneScannerBackend::inspect_options()` API now exposes bounded raw option metadata through `ScannerOptionInventory`. It retains raw type/unit/constraint codes, exact option names, active/detect/select flags, bounded constraint values, and an explicit read status. It never sets an option and does not copy current option values into the result. A `complete=false` inventory is a bounded prefix, not proof that absent controls are unsupported. See `SCANNER-GENERIC-OPTION-INVENTORY-2026-12-01.md` for field and bound details.
+
+This inventory is diagnostic evidence only. It does not normalize vendor controls into ADF/duplex features, establish feeder readiness, or implement multi-page acquisition. Native compilation, unit tests, sanitizers, and device validation remain pending.
