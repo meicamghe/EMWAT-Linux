@@ -373,3 +373,6 @@ Both are independent child branches. Neither has been merged into `main`; no PR 
 
 
 | `work/field-payload-empty-parameter-presence-2026-12-01` | Child of `work/field-signature-writer-correlation-2026-12-01` | Preserves distinction between an empty-but-present external field parameter and an absent parameter; adds regression test | Tests authored only; no CI or real EMWAT document fixture |
+
+
+| `work/cups-preflight-stopped-queue-warning-2026-12-01` | Child of `work/cups-preflight-preserve-printer-errors-2026-12-01` | Separates CUPS stopped queue state from accepting-jobs and surfaces stopped/unknown state as warnings | Tests authored only; no CUPS daemon or physical printer validation |
