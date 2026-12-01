@@ -157,3 +157,15 @@ The CUPS branch advanced to `25c3118947e416948145f2220f4cf09c59e7fcc4`, seven co
 ### CUPS follow-up CI result
 
 Push workflow run [#46598313512](https://github.com/meicamghe/EMWAT-Linux/actions/runs/46598313512) completed successfully for CUPS commit `25c3118947e416948145f2220f4cf09c59e7fcc4`: 228 passed, 2 skipped, and 50 subtests passed. The added list-form IPP resolution regression is included in this run. This remains Python bridge/fake-connection validation only; it is not evidence of a live CUPS daemon or physical print.
+
+
+---
+
+## Print request and CUPS integration refresh — 2026-12-01
+
+- The print-request model now rejects embedded NUL in main-recipient and CC identifiers while preserving other nonblank identifier text verbatim. This is input-boundary hardening only; recipient order and print-unit policy remain unresolved. Commit `5e450863d182eb2bb36dab02852bf9b6cfff5c4c` passed Python Bridge run [#46598544204](https://github.com/meicamghe/EMWAT-Linux/actions/runs/46598544204): 217 passed, 2 skipped, 50 subtests.
+- The CUPS work branch now incorporates the print-request model fix as a two-parent integration commit `ee2a12cf46c93d2fc5606b4556300466c4532d22`, preserving the CUPS work and the updated request-model ancestry. Its comparison against the print-request model head is now 8 commits ahead, 0 behind, with four CUPS-specific changed paths. Python Bridge run [#46598573253](https://github.com/meicamghe/EMWAT-Linux/actions/runs/46598573253) passed: 228 passed, 2 skipped, 50 subtests.
+- CUPS follow-up also accepts list-form and tuple-form three-integer IPP resolution values, and rejects actual NUL characters in printer text/identifiers. The tests use Python NUL escapes, not literal backslash-plus-zero strings.
+- No live CUPS daemon, physical print, ADF/duplex scanner, or end-to-end Word/Writer print equivalence is established by these tests.
+
+`main` remains `4d09a1e8ac7d990fe1a83839ce445899ebb0f6cd`; PR #2 and PR #6 remain open Draft and unmerged.
