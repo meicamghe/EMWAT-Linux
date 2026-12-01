@@ -14,6 +14,7 @@ import os
 from pathlib import Path
 import re
 import shutil
+import stat
 import tempfile
 import time
 import uuid
@@ -265,12 +266,16 @@ class RecoverySnapshotStore:
         root_fd = os.open(self.root, directory_flags)
         lock_fd = None
         try:
-            if not os.path.isdir(self.root) or not os.stat(self.root, follow_symlinks=False).st_ino == os.fstat(root_fd).st_ino:
+            root_stat = os.fstat(root_fd)
+            if not stat.S_ISDIR(root_stat.st_mode) or root_stat.st_uid != os.geteuid():
                 raise RecoveryStoreError("recovery_root_changed_during_lock")
             lock_flags = os.O_CREAT | os.O_RDWR | getattr(os, "O_NOFOLLOW", 0)
-            lock_fd = os.open(".store.lock", lock_flags, 0o600, dir_fd=root_fd)
+            try:
+                lock_fd = os.open(".store.lock", lock_flags, 0o600, dir_fd=root_fd)
+            except OSError as exc:
+                raise RecoveryStoreError("recovery_store_lock_invalid") from exc
             lock_stat = os.fstat(lock_fd)
-            if not os.path.isfile(self.root / ".store.lock") or lock_stat.st_uid != os.geteuid():
+            if not stat.S_ISREG(lock_stat.st_mode) or lock_stat.st_uid != os.geteuid():
                 raise RecoveryStoreError("recovery_store_lock_invalid")
             os.fchmod(lock_fd, 0o600)
             fcntl.flock(lock_fd, fcntl.LOCK_EX)
