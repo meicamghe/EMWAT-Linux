@@ -364,3 +364,6 @@ The mock descriptor matrix now supplies an actual SANE 16.16 fixed-point range a
 | `work/sane-option-inventory-aggregate-bounds-2026-12-01` | 4 ahead / 0 behind `work/sane-generic-option-inventory-2026-12-01` | Adds inventory-wide 65,536 constraint-entry and 4 MiB retained-string budgets; reports exhausted rows as truncated; adds a 17-descriptor numeric-list regression case | Native compilation, CTest, ASan/UBSan, and physical-device tests not run |
 
 Both are independent child branches. Neither has been merged into `main`; no PR was created and no CI workflow was intentionally dispatched. GitHub workflow-run lookup for the newest SANE child commit did not return a readable run result in this check, so do not infer a CI status from that lookup.
+
+
+| `work/native-print-page-count-resource-bound-2026-12-01` | 4 ahead / 0 behind `work/native-print-page-range-parser-2026-12-01` | Rejects page counts above 1,000,000 before explicit/all-pages tuple expansion; adds regression tests and handoff documentation | Tests authored only; no Python test run, CI, print dispatch, or Windows compatibility claim |
