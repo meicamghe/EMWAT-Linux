@@ -30,3 +30,8 @@ Preflight validates the advertised CUPS copy range only for copy categories whos
 ## CUPS transport failures
 
 A CUPS discovery or printer-capability query failure now produces a not-ready preflight result with an explicit error instead of escaping as an unhandled backend exception. Capability-query failure is fail-closed because the preflight cannot establish whether enabled copy counts fit the printer's advertised range. This is distinct from a successful capability response that omits an individual attribute: missing attributes remain warnings under the unknown-data policy.
+
+
+## Preserve independent preflight findings
+
+When CUPS capability lookup fails, preflight now retains any already-established printer-state errors (for example, a queue explicitly refusing jobs) and appends the capability-query failure. This avoids replacing a known rejection with a less informative transport error. A regression test covers the combined failure case; tests have not been executed in this authoring environment.
