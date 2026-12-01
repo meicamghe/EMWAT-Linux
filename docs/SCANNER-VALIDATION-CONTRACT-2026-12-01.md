@@ -1,0 +1,55 @@
+# Native scanner validation contract — 2026-12-01
+
+Status: documents the current SANE backend boundary and the remaining parity gates. No physical scanner test is claimed.
+
+## Implemented native contract
+
+The current native interface separates device discovery, capability inspection, and a single-frame acquisition operation:
+
+- ScannerDevice: SANE device ID, vendor, model and type.
+- ScannerCapabilities: discovered modes, sources, resolution range and discrete resolutions where the backend exposes them.
+- ScanOptions: optional DPI, mode and source.
+- ScannerBackend: list_devices(), get_capabilities(), and scan_one().
+- SaneScannerBackend: SANE-backed implementation with a per-operation SANE session and serialized access.
+
+The implementation validates option availability before setting values, rejects invalid DPI, bounds capability enumeration, accepts the supported 8-bit Gray/RGB frame forms, checks dimensions/stride/byte-count limits (1 GiB maximum), and cancels/cleans up on acquisition failure.
+
+The generic native unit test uses a fake backend. It verifies the interface shape, device enumeration, capabilities, one-frame result, and propagated failures. It does not exercise SANE hardware or a real vendor backend.
+
+## Windows behavior that must not be guessed
+
+The reverse-engineered Windows scanner paths use ImageGear and separate preview/editor orchestration. Raw integer arguments passed to IG_scan_pages have not been mapped to feeder, duplex, color, or source semantics. Do not map SANE values to those integers by name or numeric similarity.
+
+The recovered design keeps discovery, acquisition, page delivery, image/page storage, preview/editor, and export as separate services. The current scan_one API is a deliberately narrower first slice.
+
+## Validation matrix
+
+| Layer | Test | Evidence required |
+|---|---|---|
+| Build | Native build with SANE headers/library | compiler and linker success on supported distro |
+| Fake backend | discovery/capability/single-frame/failure | existing native unit test |
+| No-device host | empty device list and clean error paths | run on host without attached scanner |
+| Flatbed hardware | Gray and RGB at multiple DPIs | model/backend IDs, effective options, dimensions and output checksums |
+| Source selection | supported source options | capability listing and successful selected-source scan |
+| ADF | multi-page feeder acquisition | explicit multi-frame API and page ordering evidence |
+| Duplex | front/back ordering and failure behavior | physical duplex device test; no assumption from option names |
+| Cancellation | cancel during blocking acquisition | UI-to-backend cancellation contract and resource cleanup |
+| Partial failure | failure after one or more pages | partial result semantics and no silent page loss |
+| Image handoff | scanned page into image document/editor | real integration test with pixel and metadata checks |
+| Export | single- and multi-page save/reopen | page count, dimensions, color model and DPI round trip |
+
+## Next engineering steps
+
+1. Keep the existing single-frame API stable while adding an explicit acquisition-session abstraction for page events and cancellation.
+2. Model multi-frame results as an ordered sequence with explicit complete, cancelled, and failed terminal states.
+3. Ensure a partial ADF result is not silently reported as a complete scan.
+4. Add fake-session tests for start, page delivery, cancellation, terminal failure and cleanup before adding hardware-dependent code.
+5. Add optional hardware tests only when a scanner is available; record exact SANE backend/device identity and effective options.
+6. Do not advertise ADF, duplex, multi-page, interactive cancellation, or universal scanner compatibility until the corresponding matrix rows pass.
+
+## Current non-claims
+
+- No physical scanner model has been validated in this work.
+- ADF and duplex are not implemented as a proven parity feature.
+- The current fake-backend test is not a SANE integration test.
+- The one-frame API is not a replacement for the complete ImageGear preview/editor workflow.
