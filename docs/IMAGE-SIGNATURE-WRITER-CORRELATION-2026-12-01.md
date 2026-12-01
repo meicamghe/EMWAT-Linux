@@ -72,3 +72,8 @@ A regression now interleaves two image fields with an ordinary text field and gi
 The correlation API now accepts an optional mapping from source field ordinal to a separately resolved active Word field name. Only supplied resolved names are passed through the recovered native signature-end predicate. Each output row reports `unresolved`, `excluded`, or `not_excluded`; the resolved name itself is not copied into the report. Raw XML field IDs are never implicitly treated as active-field names.
 
 The mapping validates integer source ordinals, bounds, and nonblank string values. Tests cover unresolved raw IDs, an explicitly resolved signature-end name, a resolved non-end name, and malformed mappings. This is classification only: it does not resolve Word fields, alter Writer content, or prove image/signature insertion. Tests have been added but not executed.
+
+
+## Regex end-anchor compatibility
+
+The signature-end predicate now uses Python `match` with the already anchored `^...$` expression rather than `fullmatch`. This preserves the .NET `Regex.IsMatch` end-anchor behavior, where `$` may match immediately before a final newline, while the default dot still does not cross an embedded newline. A regression test covers both cases. This is a narrow regex-compatibility correction; it does not change the requirement to resolve the active Word field name first. Tests have not been executed.
