@@ -105,6 +105,7 @@ def test_normalizes_cups_ipp_resolution_tuples_and_rejects_invalid_units():
 
     capabilities = CupsPrinterBackend(ResolutionConnection()).get_capabilities("z-office")
     assert capabilities.resolutions == ("300x300dpi", "118x118dpcm", "1200dpi")
+    assert CupsPrinterBackend(ResolutionConnection()).get_capabilities("z-office").resolutions == ("300x300dpi", "118x118dpcm", "1200dpi")
 
 def test_cups_query_failures_are_normalized():
     class BrokenConnection:

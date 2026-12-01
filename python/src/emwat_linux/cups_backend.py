@@ -80,7 +80,7 @@ def _resolution_values(value: Any) -> tuple[str, ...]:
     """Normalize pycups IPP resolution tuples without assuming string output."""
     if isinstance(value, str):
         return _string_values(value)
-    if isinstance(value, tuple) and len(value) == 3 and all(
+    if isinstance(value, (tuple, list)) and len(value) == 3 and all(
         isinstance(part, int) and not isinstance(part, bool) for part in value
     ):
         candidates = (value,)
