@@ -25,6 +25,7 @@ const SANE_String_Const string_values[]{"Flatbed", "ADF", nullptr};
 bool fail_value_read{};
 SANE_Int descriptor_count = 1;
 SANE_Int value_read_count = 0;
+SANE_Int descriptor_lookup_count = 0;
 SANE_Int set_value_count = 0;
 
 void configure(SANE_Value_Type type, SANE_Constraint_Type constraint, SANE_Int size) {
@@ -62,6 +63,7 @@ void sane_close(SANE_Handle handle) { (void)handle; }
 
 const SANE_Option_Descriptor* sane_get_option_descriptor(SANE_Handle handle, SANE_Int index) {
     (void)handle;
+    ++descriptor_lookup_count;
     return index >= 1 && index <= descriptor_count ? &option : nullptr;
 }
 
@@ -184,10 +186,12 @@ int main() {
     option.cap = SANE_CAP_INACTIVE;
     descriptor_count = 4097;
     value_read_count = 0;
+    descriptor_lookup_count = 0;
     inventory = backend.inspect_options("mock:scanner");
     assert(!inventory.complete);
     assert(inventory.options.size() == 4096);
     assert(value_read_count == 0);
+    assert(descriptor_lookup_count == 4097);
     descriptor_count = 1;
 
     return 0;
