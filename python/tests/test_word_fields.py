@@ -250,6 +250,18 @@ class WordFieldDecodingTests(unittest.TestCase):
         self.assertEqual(fields[0].identifier.second, "SignsEnd")
         self.assertEqual(external_parameter_bindings(fields), fields)
 
+    def test_external_parameter_binding_preserves_present_empty_param_id(self):
+        config = parse(
+            '<word-document><fields>'
+            '<field id="empty" paramId="" mimetype="image/*"></field>'
+            '<field id="absent" mimetype="image/*"></field>'
+            '</fields></word-document>'
+        )
+        fields = decode_word_fields(config)
+        self.assertEqual(fields[0].external_parameter, "")
+        self.assertIsNone(fields[1].external_parameter)
+        self.assertEqual(external_parameter_bindings(fields), (fields[0],))
+
     def test_decodes_optional_attribute_using_nested_encoding(self):
         config = parse(
             '<word-document><optional-attributes>'
