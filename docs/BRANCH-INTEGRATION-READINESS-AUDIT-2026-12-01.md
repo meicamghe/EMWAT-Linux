@@ -316,3 +316,11 @@ Both branches remain independent and unmerged. `main` remains `4d09a1e8ac7d990fe
 - Replaced string-literal assignments to mutable `SANE_String` descriptor members with mutable `SANE_Char` fixture arrays to avoid a C++ const-conversion compile error.
 - Added a 4096-entry bounded-inventory case with a non-null 4097th descriptor sentinel; it asserts `complete=false`, exactly 4096 retained rows, and zero GET_VALUE calls for inactive options.
 - These are source-level test additions only. The native-core workflow was not manually dispatched; no compile, CTest, sanitizer, or hardware result is claimed.
+
+
+## SANE option inventory test matrix expanded — 2026-12-01
+
+- The mock test now also covers SANE FIXED and BOOL values, unconstrained STRING values, BUTTON/GROUP non-readability, inactive and non-soft-detect descriptors, and an assertion that the inventory never calls `SANE_ACTION_SET_VALUE`.
+- It also verifies the 4096-descriptor safety cap with a non-null 4097th sentinel and no GET_VALUE calls for inactive rows.
+- Current SANE inventory branch head: `74be858102675e09f352681abe6b4fe2f9c1050c`; compare against its intended parent `work/sane-device-list-truncation-guard-2026-12-01`: 16 ahead, 0 behind, six changed paths. Compare against `main`: 58 ahead, 0 behind, eleven changed paths.
+- GitHub returned no workflow runs and no combined status checks for this commit. Native build, CTest, sanitizers, and hardware scans therefore remain unverified.
