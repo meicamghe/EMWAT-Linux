@@ -77,3 +77,8 @@ The mapping validates integer source ordinals, bounds, and nonblank string value
 ## Regex end-anchor compatibility
 
 The signature-end predicate now uses Python `match` with the already anchored `^...$` expression rather than `fullmatch`. This preserves the .NET `Regex.IsMatch` end-anchor behavior, where `$` may match immediately before a final newline, while the default dot still does not cross an embedded newline. A regression test covers both cases. This is a narrow regex-compatibility correction; it does not change the requirement to resolve the active Word field name first. Tests have not been executed.
+
+
+## CI validation update — 2026-12-01
+
+The corrected signature-end correlation and regex-compatibility changes passed the Python Bridge workflow at commit `954f00b4804afa265a76868b314d4fcbf1809b44`: 265 tests passed, 3 skipped, and 77 subtests passed. [Workflow run](https://github.com/meicamghe/EMWAT-Linux/actions/runs/46593926234). This verifies the metadata-only correlation and regex contract, not actual Writer image/signature insertion.
