@@ -64,10 +64,10 @@ def _user_service_status() -> tuple[bool, str]:
             timeout=3,
         )
         state = loaded.stdout.strip()
-        if loaded.returncode != 0 or not state:
-            return False, "cannot query the systemd user manager (is this a logged-in desktop session?)"
         if state == "not-found":
             return False, "emwat.service is not installed for this user; run emwat-linux-install-user-service"
+        if loaded.returncode != 0 or not state:
+            return False, "cannot query the systemd user manager (is this a logged-in desktop session?)"
         return False, f"emwat.service is installed but not active (LoadState={state})"
     except (OSError, subprocess.TimeoutExpired) as exc:
         return False, f"cannot query systemd user service: {exc}"
