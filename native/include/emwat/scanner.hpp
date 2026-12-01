@@ -2,6 +2,7 @@
 
 #include "emwat/image_document.hpp"
 
+#include <cstdint>
 #include <optional>
 #include <stdexcept>
 #include <string>
@@ -49,6 +50,10 @@ public:
 // Shared single-frame contract used by the SANE adapter and hardware-independent tests.
 // Throws ScannerError when a device reports that additional frames follow.
 void require_single_scan_frame(bool last_frame);
+
+// Convert a DPI value to signed SANE 16.16 fixed-point without overflow.
+// Throws ScannerError for non-finite, non-positive, or out-of-range values.
+std::int32_t sane_fixed_resolution_word(double dpi);
 
 // SANE-backed discovery. Each call owns a complete SANE init/exit lifetime.
 class SaneScannerBackend final : public ScannerBackend {
