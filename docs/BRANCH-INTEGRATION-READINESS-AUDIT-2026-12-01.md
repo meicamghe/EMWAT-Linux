@@ -104,3 +104,18 @@ Among the independent workstream deltas themselves, no shared implementation sou
 ### Integration decision
 
 Keep all work branches and PRs unmerged. The scanner, correlation, print-request and RTL changes now have successful relevant CI evidence, but physical scanner/printer behavior, ADF/duplex/multipage scanning, actual Writer signature/image insertion, and Persian visual parity against the Windows template remain unproven. PR #2's history divergence remains the primary integration blocker. Reconcile PR #2 first, preserve PR #6's stacked relationship, then integrate the independent workstreams with an explicit README/workflow conflict pass.
+
+
+---
+
+## Current refresh — scanner frame-geometry workstream (2026-12-01)
+
+A new independent child branch was created from the existing scanner contract branch:
+
+| Workstream | Branch | Head | Intended base | Ahead / behind | Changed paths |
+|---|---|---|---|---:|---:|
+| Scanner frame geometry | work/scanner-frame-geometry-contract-2026-12-01 | c9effad81280d89ccba621a950b132ab019d9a42 | work/scanner-validation-contract-2026-12-01 at 019d69e1990f9b015459f872473a7786c05960d3 | 2 / 0 | 4 |
+
+The branch extracts SANE frame geometry arithmetic into a pure helper and adds hardware-independent native test cases for dimensions, channel count, stride, overflow, and the 1 GiB allocation ceiling. The scan read loop now consumes the validated geometry result. The branch has been re-read from GitHub and compared with its intended base; no tests or CI have been run for this new workstream yet.
+
+This child branch deliberately overlaps the scanner parent in the same three native paths (scanner.hpp, sane_scanner.cpp, test_scanner.cpp) because it extends that workstream. Integrate it as a continuation of the scanner branch, not as a separate cherry-pick on top of the parent. Its new documentation path is additive. main remains unchanged at 4d09a1e8ac7d990fe1a83839ce445899ebb0f6cd; PR #2 and PR #6 remain Open, Draft, and unmerged.
