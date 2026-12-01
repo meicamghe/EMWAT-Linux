@@ -1177,3 +1177,6 @@ The screenshots `when open.png` and `when close.png` committed on 2026-11-25 exp
 - Preflight now keeps queue state separate from accepting-jobs: CUPS state 5 produces a warning, not an automatic hard rejection; unknown state is surfaced as unknown.
 - Added regression tests for stopped and unknown state while the queue still reports accepting jobs.
 - Tests authored but not executed; no CI, actual CUPS daemon, or physical printer check performed.
+
+
+- Follow-up correctness adjustment: an explicit CUPS `printer-state=5` (stopped) is now a blocking preflight error even if `printer-is-accepting-jobs` is true; unknown state remains a warning. This avoids returning `ready=True` for a stopped queue.
