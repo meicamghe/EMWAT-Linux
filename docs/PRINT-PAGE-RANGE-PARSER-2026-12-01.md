@@ -21,3 +21,9 @@ The parser rejects duplicate selections instead of silently deduplicating them, 
 Unit tests cover valid single pages, ranges, whitespace, the recovered example, empty terms, malformed terms, zero, descending ranges, duplicates, overlaps, out-of-document pages, invalid page counts, non-text input, Unicode whitespace, and non-ASCII numerals.
 
 Tests were added but not executed in this environment. No print job, CUPS interaction, LibreOffice rendering, or physical printer test is claimed.
+
+## Page-mode resolution
+
+Added `resolve_print_pages(mode, page_count, ...)` to turn the three recovered UI modes into an explicit 1-based page tuple. All-pages expands to the full document, current-page requires an in-range integer, and explicit mode delegates to the strict range parser. Cross-mode arguments and unknown modes are rejected.
+
+This is a new Linux-side contract, not recovered Windows handler behavior. It performs no print ordering, recipient expansion, rendering, or dispatch. Unit tests were added but not executed.

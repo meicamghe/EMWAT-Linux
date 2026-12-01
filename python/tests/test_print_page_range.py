@@ -1,6 +1,10 @@
 import pytest
 
-from emwat_linux.print_page_range import PageRangeError, parse_page_range
+from emwat_linux.print_page_range import (
+    PageRangeError,
+    parse_page_range,
+    resolve_print_pages,
+)
 
 
 @pytest.mark.parametrize(("expression", "expected"), [
@@ -40,3 +44,41 @@ def test_accepts_unicode_surrounding_whitespace_but_ascii_digits_only():
     assert parse_page_range("\u20032-3\u2003", 3) == (2, 3)
     with pytest.raises(PageRangeError):
         parse_page_range("۲-۳", 3)
+
+
+def test_oversized_numeric_tokens_raise_page_range_error():
+    with pytest.raises(PageRangeError):
+        parse_page_range("9" * 5000, 10)
+    with pytest.raises(PageRangeError):
+        parse_page_range("1-" + "9" * 5000, 10)
+
+
+@pytest.mark.parametrize(("mode", "kwargs", "expected"), [
+    ("all", {}, (1, 2, 3, 4)),
+    ("current", {"current_page": 3}, (3,)),
+    ("explicit", {"expression": "2,4-5"}, (2, 4, 5)),
+])
+def test_resolves_print_page_modes(mode, kwargs, expected):
+    assert resolve_print_pages(mode, 4, **kwargs) == expected
+
+
+@pytest.mark.parametrize(("mode", "kwargs"), [
+    ("all", {"expression": "1"}),
+    ("all", {"current_page": 1}),
+    ("current", {}),
+    ("current", {"current_page": 0}),
+    ("current", {"current_page": 5}),
+    ("current", {"current_page": True}),
+    ("current", {"current_page": 1, "expression": "1"}),
+    ("explicit", {}),
+    ("explicit", {"expression": "1", "current_page": 1}),
+    ("unknown", {}),
+])
+def test_rejects_invalid_print_page_mode_arguments(mode, kwargs):
+    with pytest.raises(PageRangeError):
+        resolve_print_pages(mode, 4, **kwargs)
+
+
+def test_all_pages_rejects_invalid_document_page_count():
+    with pytest.raises(PageRangeError):
+        resolve_print_pages("all", True)
