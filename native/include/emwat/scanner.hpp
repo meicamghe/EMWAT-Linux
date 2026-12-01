@@ -3,6 +3,7 @@
 #include "emwat/image_document.hpp"
 
 #include <cstdint>
+#include <cstddef>
 #include <optional>
 #include <stdexcept>
 #include <string>
@@ -50,6 +51,10 @@ public:
 // Shared single-frame contract used by the SANE adapter and hardware-independent tests.
 // Throws ScannerError when a device reports that additional frames follow.
 void require_single_scan_frame(bool last_frame);
+
+// Validate a string option before copying it into a SANE option buffer.
+// Reject empty values, embedded NULs, and values that cannot fit with a terminator.
+void require_valid_scanner_option_value(const std::string& value, std::size_t buffer_size);
 
 // Convert a DPI value to signed SANE 16.16 fixed-point without overflow.
 // Throws ScannerError for non-finite, non-positive, or out-of-range values.
