@@ -114,7 +114,7 @@ A new independent child branch was created from the existing scanner contract br
 
 | Workstream | Branch | Head | Intended base | Ahead / behind | Changed paths |
 |---|---|---|---|---:|---:|
-| Scanner frame geometry | work/scanner-frame-geometry-contract-2026-12-01 | c9effad81280d89ccba621a950b132ab019d9a42 | work/scanner-validation-contract-2026-12-01 at 019d69e1990f9b015459f872473a7786c05960d3 | 2 / 0 | 4 |
+| Scanner frame geometry | work/scanner-frame-geometry-contract-2026-12-01 | d82e75799e08f0ad6d232c2469ba84f2687e6970 | work/scanner-validation-contract-2026-12-01 at 019d69e1990f9b015459f872473a7786c05960d3 | 4 / 0 | 5 |
 
 The branch extracts SANE frame geometry arithmetic into a pure helper and adds hardware-independent native test cases for dimensions, channel count, stride, overflow, and the 1 GiB allocation ceiling. The scan read loop now consumes the validated geometry result. The branch has been re-read from GitHub and compared with its intended base. Native Image Core run 46596197363 passed both normal and ASan/UBSan jobs; all four CTest targets passed in each configuration. This validates compilation and hardware-independent tests only, not physical scanner behavior.
 
@@ -127,10 +127,19 @@ This child branch deliberately overlaps the scanner parent in the same three nat
 
 | Workstream | Branch | Head | Intended base | Ahead / behind | Changed paths |
 |---|---|---|---|---:|---:|
-| CUPS discovery | work/cups-printer-discovery-2026-12-01 | 43ad2f62abe85568e8b83ab2f341c22673614615 | work/native-print-request-model-2026-12-01 at de02237a09c2783bb085e6a3f73435a2fe6599a7 | 3 / 0 | 4 |
+| CUPS discovery | work/cups-printer-discovery-2026-12-01 | f31912dfe24267526d7f7b8e795c46df67e0b3c0 | work/native-print-request-model-2026-12-01 at de02237a09c2783bb085e6a3f73435a2fe6599a7 | 5 / 0 | 4 |
 
 The branch adds a read-only pycups adapter for local printer enumeration and reported capabilities (color modes, sides, media, resolutions and copies range), plus injected fake-connection tests. It deliberately does not submit/cancel jobs or invent print-unit ordering. Python bridge CI run 46596918697 passed: 228 tests, 2 skipped, 50 subtests. The workflow exercised fake CUPS data only; no local CUPS daemon or physical printer was tested. The branch includes README and CUPS-specific documentation updates. README is also modified by other workstreams, so consolidate its sections during eventual integration.
 
-The scanner geometry child branch now compares 36 commits ahead and 0 behind its main-based scanner parent, with seven changed paths; its parent workstream's earlier Native Image Core run 46596197363 passed both normal and ASan/UBSan jobs (4/4 CTest targets each). This child branch should be integrated as a continuation of scanner validation, not independently on main.
+The scanner geometry child branch compares 4 commits ahead and 0 behind its scanner-validation parent, with five changed paths; its parent workstream's earlier Native Image Core run 46596197363 passed both normal and ASan/UBSan jobs (4/4 CTest targets each). This child branch should be integrated as a continuation of scanner validation, not independently on main.
 
 No branch has been merged in this refresh. main remains 4d09a1e8ac7d990fe1a83839ce445899ebb0f6cd. PR #2 and PR #6 remain Open, Draft, and unmerged.
+
+
+---
+
+## Corrected branch refresh — 2026-12-01 10:50 +0330
+
+- CUPS discovery branch advanced to `f31912dfe24267526d7f7b8e795c46df67e0b3c0`: 5 commits ahead, 0 behind its print-request parent; 4 changed paths. The adapter and regression fixtures now reject actual embedded NUL characters (Python `\\0` escapes), rather than mistakenly checking for the two-character backslash/zero sequence. This correction has been committed and re-read from GitHub. No new workflow run was returned for the fix; the earlier 228-pass run applies to the prior code commit only.
+- Scanner geometry child is `d82e75799e08f0ad6d232c2469ba84f2687e6970`: 4 commits ahead, 0 behind `work/scanner-validation-contract-2026-12-01`, with 5 changed paths. The previously recorded 36-ahead/7-path count was incorrect for this exact parent comparison and is superseded here. Existing Native Image Core run #46596197363 remains the available validation evidence for its code lineage.
+- `main` remains `4d09a1e8ac7d990fe1a83839ce445899ebb0f6cd`; PR #2 and #6 remain Open, Draft, and unmerged.
