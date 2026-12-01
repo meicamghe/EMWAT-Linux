@@ -41,6 +41,7 @@ jobs:
         run: |
           packaging/build-offline-bundle.sh 0.1.0 "$RUNNER_TEMP/emwat-offline-output"
           test -s "$RUNNER_TEMP/emwat-offline-output/emwat-linux-offline-ubuntu-26.04-amd64.tar.gz"
+          tar -tzf "$RUNNER_TEMP/emwat-offline-output/emwat-linux-offline-ubuntu-26.04-amd64.tar.gz" | grep -Fx "emwat-linux-offline-ubuntu-26.04-amd64/emwat.service"
 
       - name: Install in a clean container with networking disabled
         run: |
