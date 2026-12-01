@@ -55,7 +55,7 @@ int main() {
     catch (const ScannerError&) { invalid_string_option_rejected = true; }
     assert(invalid_string_option_rejected);
     invalid_string_option_rejected = false;
-    try { require_valid_scanner_option_value(std::string("Col\\0or", 6), 16); }
+    try { require_valid_scanner_option_value(std::string("Col\0or", 6), 16); }
     catch (const ScannerError&) { invalid_string_option_rejected = true; }
     assert(invalid_string_option_rejected);
     invalid_string_option_rejected = false;
