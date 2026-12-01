@@ -187,3 +187,25 @@ The branch adds `python/src/emwat_linux/print_preflight.py`, `python/tests/test_
 This is not print dispatch: it does not submit/cancel jobs, expand recipient categories into jobs, infer CC policy, persist settings, render documents, or prove physical printing. Keep this branch stacked on CUPS discovery; do not cherry-pick it directly onto main without its parent.
 
 `main` remains `4d09a1e8ac7d990fe1a83839ce445899ebb0f6cd`. PR #2 and PR #6 remain open Draft and unmerged.
+
+
+
+## Independent follow-ups — print-copy state and field parameter presence (2026-12-01)
+
+### Print copy-category enable state
+
+- Branch: `work/print-copy-enable-flags-2026-12-01`
+- Parent: `work/cups-print-preflight-2026-12-01` at `561d1a85dfd8c8208bc80b9c3713bcf7464177e1`
+- Current branch comparison: 7 commits ahead, 0 behind; six changed paths.
+- The immutable request model now preserves the four copy-category checkbox states as independent booleans. Main-recipient copy is enabled by the DFM default; CC, archive, and selected-copy checkboxes default unchecked. CUPS preflight checks the copies-supported range only for enabled categories. Tests and documentation were added and re-read from GitHub.
+- This remains preflight only. No job expansion, recipient ordering, or Windows event-handler semantics are claimed. Tests have not been executed in this authoring environment.
+
+### Empty external parameter presence
+
+- Branch: `work/field-payload-presence-contract-2026-12-01`
+- Parent: `work/field-signature-writer-correlation-2026-12-01` at `bae22a299ba11ad8ce51ded2d87bb38a8e777d9e`
+- Current branch comparison: 3 commits ahead, 0 behind; three changed paths.
+- The metadata-only payload-shape audit now uses `external_parameter is not None` rather than truthiness. This preserves the distinction between an explicitly present empty parameter and an absent parameter. Regression tests and the evidence-boundary documentation were added and re-read from GitHub.
+- This does not resolve the parameter's meaning or payload ownership and does not prove image/signature insertion. Tests have not been executed in this authoring environment.
+
+Both workstreams remain stacked on their respective parents. No CI was dispatched. `main` remains `4d09a1e8ac7d990fe1a83839ce445899ebb0f6cd`; PR #2 and PR #6 remain open Draft and unmerged.
