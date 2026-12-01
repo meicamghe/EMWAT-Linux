@@ -1,6 +1,11 @@
 import pytest
 
-from emwat_linux.print_request import PageMode, PageSelection, PrintRequest
+from emwat_linux.print_request import (
+    PageMode,
+    PageSelection,
+    PrintRequest,
+    resolve_page_selection,
+)
 
 
 def test_default_request_is_immutable_and_represents_all_pages():
@@ -86,3 +91,34 @@ def test_rejects_whitespace_only_recipient_identifiers(value):
 def test_preserves_nonblank_recipient_identifier_verbatim():
     request = PrintRequest(main_recipient_ids=("  recipient-7  ",))
     assert request.main_recipient_ids == ("  recipient-7  ",)
+
+
+@pytest.mark.parametrize(
+    ("selection", "current_page", "expected"),
+    [
+        (PageSelection(PageMode.ALL), None, (1, 2, 3, 4)),
+        (PageSelection(PageMode.CURRENT), 3, (3,)),
+        (PageSelection(PageMode.EXPLICIT, "2,4-5"), None, (2, 4, 5)),
+    ],
+)
+def test_resolves_request_page_selection(selection, current_page, expected):
+    assert resolve_page_selection(
+        selection, 5 if selection.mode is PageMode.EXPLICIT else 4,
+        current_page=current_page,
+    ) == expected
+
+
+def test_rejects_missing_or_incompatible_current_page_for_request_mode():
+    with pytest.raises(ValueError):
+        resolve_page_selection(PageSelection(PageMode.CURRENT), 4)
+    with pytest.raises(ValueError):
+        resolve_page_selection(PageSelection(PageMode.ALL), 4, current_page=1)
+    with pytest.raises(ValueError):
+        resolve_page_selection(
+            PageSelection(PageMode.EXPLICIT, "1-2"), 4, current_page=1
+        )
+
+
+def test_rejects_non_page_selection_input():
+    with pytest.raises(ValueError):
+        resolve_page_selection("all", 4)
