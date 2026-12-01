@@ -286,7 +286,7 @@ The next native trace should follow the Base64 branch's callers into `FillTextFi
 
 ## 2026-12-01 — Registration-field destination audit refinement
 
-- Extended `native_word_field_alignment.py` to report the recovered `FillImageField` destination branch for each XML field ID against the ordered Word custom-property keys supplied by the Writer catalog.
+- Extended `native_word_field_alignment.py` to report the recovered `FillImageField` destination branch for each XML field ID against the ordered Word custom-property keys recovered in the Word field map (kept separate from LibreOffice's imported property inventory).
 - The report distinguishes `custom_document_properties` from `field_result_text`; the four recipient/CC IDs remain on the field-result path even if a same-named custom property exists.
 - It marks `LetterRegistrationDate`, `LetterRegistrationNo`, and `ProduceDate` as candidates for the native component-reversal branch, but explicitly reports that the +0xF0 gate still requires the verified post-filter runtime key set. It does not claim the transform is active.
 - Added a synthetic regression case covering registration number, a registration date whose property key does not match the field ID, and the Receivers exception.
