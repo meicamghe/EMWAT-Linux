@@ -84,6 +84,22 @@ class RecoverySnapshotStoreTests(unittest.TestCase):
                 store.create_session()
             self.assertEqual(outside.read_text(encoding="utf-8"), "not a lock")
 
+    def test_store_lock_hard_link_is_rejected_without_chmod_side_effect(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary) / "recovery"
+            root.mkdir(mode=0o700)
+            outside = Path(temporary) / "outside-lock"
+            outside.write_text("not a lock", encoding="utf-8")
+            outside.chmod(0o644)
+            os.link(outside, root / ".store.lock")
+
+            store = RecoverySnapshotStore(root)
+            with self.assertRaisesRegex(RecoveryStoreError, "recovery_store_lock_invalid"):
+                store.create_session()
+            self.assertEqual(outside.read_text(encoding="utf-8"), "not a lock")
+            self.assertEqual(stat.S_IMODE(outside.stat().st_mode), 0o644)
+
+
     def test_docx_container_is_recognized(self):
         with tempfile.TemporaryDirectory() as temporary:
             store = RecoverySnapshotStore(Path(temporary) / "recovery")
