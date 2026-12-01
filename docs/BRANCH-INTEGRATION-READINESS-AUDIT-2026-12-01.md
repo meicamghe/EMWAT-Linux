@@ -229,3 +229,18 @@ The scanner boundary was written after reviewing `scanner.hpp`, `sane_scanner.cp
 Both documents were re-fetched from GitHub after commit; their branch comparisons show exactly one added path each. These are documentation commits only; no tests were run and no CI was dispatched. They do not change the earlier CI evidence for their parent branches.
 
 `main` remains `4d09a1e8ac7d990fe1a83839ce445899ebb0f6cd`. No merge or PR was performed.
+
+---
+
+## Current refresh — bounded scanner descriptors and CUPS preflight failure handling (2026-12-01)
+
+| Workstream | Branch | Head | Parent | Ahead / behind | Changed paths |
+|---|---|---|---|---:|---:|
+| SANE descriptor traversal bounds | `work/sane-descriptor-bounds-2026-12-01` | `77704b94dfe7877aef66195343d29b382e92e567` | `work/scanner-adf-duplex-discovery-contract-2026-12-01` at `01b003c4b608a8891672ba805bf4dc8a9428b7be` | 3 / 0 | 2 |
+| CUPS preflight connection failures | `work/cups-preflight-connection-failures-2026-12-01` | `703db010c5d18fc274274434c2a6935f64a5cdbd` | `work/print-copy-enable-flags-2026-12-01` at `24229548d37c5b4ee5de2dd0fda9a1bb8599d1aa` | 2 / 0 | 3 |
+
+The scanner child bounds existing SANE option traversal to 4,096 descriptors, bounds collected string-list entries and values, bounds option-name comparisons, and caps device discovery and device metadata string lengths. It does not yet expose a generic raw descriptor inventory or implement ADF/duplex semantics. Source and contract document were re-read from GitHub; static content checks confirmed the new loop bounds and the absence of the previously unbounded option loops. No native compile, unit test, sanitizer run, or CI execution was performed.
+
+The print child makes preflight fail closed with an explicit not-ready result when CUPS printer discovery or capability queries raise `CupsBackendError`. This is intentionally distinct from a successful query with missing optional IPP attributes, which remain warnings. Two regression tests were added for discovery and capability transport failures. Source, tests, and docs were re-read from GitHub and the branch comparison confirms exactly three changed paths. Tests were not executed and no CI was dispatched.
+
+Both branches remain independent and unmerged. `main` remains `4d09a1e8ac7d990fe1a83839ce445899ebb0f6cd`; PR #2 and PR #6 remain Open, Draft, and unmerged.
