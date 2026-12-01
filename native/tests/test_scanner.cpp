@@ -1,5 +1,8 @@
 #include "emwat/scanner.hpp"
 
+#include <cmath>
+#include <cstdint>
+#include <limits>
 #include <stdexcept>
 #include <utility>
 
@@ -39,6 +42,29 @@ public:
 };
 
 int main() {
+    // Checked SANE signed 16.16 conversion: normal, maximum and invalid inputs.
+    assert(sane_fixed_resolution_word(300.0) == 19660800);
+    constexpr double max_fixed_dpi =
+        static_cast<double>(std::numeric_limits<std::int32_t>::max()) / 65536.0;
+    assert(sane_fixed_resolution_word(max_fixed_dpi) ==
+           std::numeric_limits<std::int32_t>::max());
+    bool invalid_fixed_rejected = false;
+    try { (void)sane_fixed_resolution_word(0.0); }
+    catch (const ScannerError&) { invalid_fixed_rejected = true; }
+    assert(invalid_fixed_rejected);
+    invalid_fixed_rejected = false;
+    try { (void)sane_fixed_resolution_word(std::numeric_limits<double>::infinity()); }
+    catch (const ScannerError&) { invalid_fixed_rejected = true; }
+    assert(invalid_fixed_rejected);
+    invalid_fixed_rejected = false;
+    try { (void)sane_fixed_resolution_word(std::numeric_limits<double>::quiet_NaN()); }
+    catch (const ScannerError&) { invalid_fixed_rejected = true; }
+    assert(invalid_fixed_rejected);
+    invalid_fixed_rejected = false;
+    try { (void)sane_fixed_resolution_word(32768.0); }
+    catch (const ScannerError&) { invalid_fixed_rejected = true; }
+    assert(invalid_fixed_rejected);
+
     // The SANE adapter's multi-frame rejection is a pure, hardware-independent contract.
     require_single_scan_frame(true);
     bool multi_frame_rejected = false;
