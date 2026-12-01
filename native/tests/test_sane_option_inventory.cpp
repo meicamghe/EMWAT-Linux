@@ -19,6 +19,7 @@ SANE_Char option_name[] = "resolution";
 SANE_Char option_title[] = "Resolution";
 SANE_Char option_description[] = "Mock scanner option";
 SANE_Range numeric_range{75, 600, 25};
+SANE_Range fixed_range{SANE_FIX(75), SANE_FIX(600), SANE_FIX(25)};
 const SANE_Word numeric_words[]{4, 75, 150, 300, 600};
 const SANE_String_Const string_values[]{"Flatbed", "ADF", nullptr};
 bool fail_value_read{};
@@ -140,9 +141,12 @@ int main() {
     fail_value_read = false;
 
     configure(SANE_TYPE_FIXED, SANE_CONSTRAINT_RANGE, sizeof(SANE_Word));
-    option.constraint.range = &numeric_range;
+    option.constraint.range = &fixed_range;
     inventory = backend.inspect_options("mock:scanner");
     assert(inventory.options[0].read_status == emwat::ScannerOptionReadStatus::readable);
+    assert(inventory.options[0].range_min == 75.0);
+    assert(inventory.options[0].range_max == 600.0);
+    assert(inventory.options[0].range_quantization == 25.0);
 
     configure(SANE_TYPE_BOOL, SANE_CONSTRAINT_NONE, sizeof(SANE_Word));
     inventory = backend.inspect_options("mock:scanner");
