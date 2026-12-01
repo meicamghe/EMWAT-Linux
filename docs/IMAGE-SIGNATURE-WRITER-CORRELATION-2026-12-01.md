@@ -82,3 +82,9 @@ The signature-end predicate now uses Python `match` with the already anchored `^
 ## CI validation update — 2026-12-01
 
 The corrected signature-end correlation and regex-compatibility changes passed the Python Bridge workflow at commit `954f00b4804afa265a76868b314d4fcbf1809b44`: 265 tests passed, 3 skipped, and 77 subtests passed. [Workflow run](https://github.com/meicamghe/EMWAT-Linux/actions/runs/46593926234). This verifies the metadata-only correlation and regex contract, not actual Writer image/signature insertion.
+
+
+
+## Empty external-parameter presence regression — 2026-12-01
+
+The separate privacy-safe payload-shape audit now treats `external_parameter_present` as an attribute-presence fact (`is not None`), not a truthiness test. An explicitly present empty parameter is therefore distinct from an absent parameter. Regression coverage compares empty-string and absent values while retaining the metadata-only output boundary. This does not resolve the external parameter's meaning or payload ownership, and no insertion behavior is inferred. Tests have been added but not executed in this authoring environment.
