@@ -95,3 +95,8 @@ The loopback transport is hardened with IPv4-loopback-only binding, Host-header 
 ### Parallel implementation progress (2026-11-15)
 
 The native bridge now includes the observed Agent liveness route GET /?heartbeat (HTTP 200, empty response body) with a regression test. A separate office-independent document-session state machine is available at python/src/emwat_linux/sessions.py; it distinguishes office-engine Save from close-time finalization and supports safe idempotent return. Tests were added for lifecycle transitions and heartbeat behavior. These newest commits are not yet represented by a verified CI run, and no production Almas Gam handler or LibreOffice integration is claimed.
+
+
+### CUPS printer discovery foundation
+
+A read-only pycups adapter now enumerates local printers and queries reported color, media, duplex, resolution and copy-count capabilities. It keeps CUPS optional at import time and does not submit print jobs or infer recipient/copy ordering. See [docs/CUPS-PRINTER-DISCOVERY-2026-12-01.md](docs/CUPS-PRINTER-DISCOVERY-2026-12-01.md). Python bridge CI run [#46596918697](https://github.com/meicamghe/EMWAT-Linux/actions/runs/46596918697) passed 228 tests, 2 skipped, and 50 subtests. This is fake-connection unit evidence, not a local CUPS daemon or physical printer test.

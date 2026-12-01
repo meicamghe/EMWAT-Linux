@@ -30,3 +30,8 @@ Fake-connection tests cover deterministic ordering, default selection,
 capability parsing, malformed values, invalid printer identifiers, unavailable
 capabilities and normalized backend failures. These tests do not replace a
 local CUPS daemon or physical printer validation.
+
+
+## CI evidence
+
+Python bridge transport run #46596918697 passed on code commit d2a135a9223e32436eb181850af66ce1ec6910b7: 228 passed, 2 skipped, 50 subtests passed. The run exercises the injected fake CUPS connection and does not contact a local CUPS daemon.
