@@ -55,7 +55,11 @@ jobs:
             echo "LibreOffice packages must not be included in the EMWAT bundle" >&2
             exit 1
           fi
-          tar -tzf "$archive" | grep -E '/debs/python3-uno_[^/]*\.deb          tar -xOzf "$archive" emwat-linux-offline-ubuntu-26.04-amd64/emwat.service | grep -F 'python3 -m emwat_linux.service'
+          tar -tzf "$archive" | grep -E '/debs/python3-uno_[^/]*\\.deb$'
+          tar -tzf "$archive" | grep -E '/debs/fonts-ir_[^/]*\\.deb$'
+          tar -tzf "$archive" | grep -E '/debs/fonts-vazirmatn_[^/]*\\.deb$'
+          tar -tzf "$archive" | grep -E '/debs/fonts-irannastaliq_[^/]*\\.deb$'
+          tar -xOzf "$archive" emwat-linux-offline-ubuntu-26.04-amd64/emwat.service | grep -F 'python3 -m emwat_linux.service'
 
       - name: Prepare offline test image with existing LibreOffice Writer
         run: |
