@@ -174,6 +174,12 @@ class RecoverySnapshotStore:
             raise RecoveryStoreError("recovery_snapshot_unavailable") from exc
 
     def list_snapshots(self) -> tuple[RecoverySnapshotInfo, ...]:
+        if not self.root.exists() and not self.root.is_symlink():
+            return ()
+        with self._exclusive_store_lock():
+            return self._list_snapshots_locked()
+
+    def _list_snapshots_locked(self) -> tuple[RecoverySnapshotInfo, ...]:
         # Never follow a replaced/symlinked state directory while enumerating
         # snapshots. A symlink here could otherwise expose another directory.
         if self.root.is_symlink() or not self.root.is_dir():
@@ -195,7 +201,7 @@ class RecoverySnapshotStore:
                 path = folder / name
                 if path.is_symlink() or not path.is_file():
                     continue
-                payload = self.load_snapshot(folder.name)
+                payload = self._load_snapshot_unlocked(folder.name)
                 snapshots.append(
                     RecoverySnapshotInfo(
                         session_id=folder.name,
