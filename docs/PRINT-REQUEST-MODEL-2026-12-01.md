@@ -21,3 +21,8 @@ Explicit page expressions are retained verbatim here. Use `emwat_linux.print_pag
 Tests cover defaults, immutability, page-mode invariants, independent recipient groups, boolean flags, and all four copy-count bounds. Tests were added but not executed in this environment.
 
 Recipient identifiers now reject whitespace-only strings while preserving every nonblank identifier verbatim. This prevents empty-looking IDs without silently trimming or rewriting opaque external identifiers. Tests were added but not executed.
+
+
+## PageSelection-to-page-number resolver
+
+Added `resolve_page_selection` to connect the immutable request model to the strict page-range parser once the LibreOffice document's page count is available. It resolves all/current/explicit selections into 1-based page tuples and rejects missing or cross-mode current-page arguments. It does not infer Windows handler semantics or perform rendering/dispatch. Integration tests were added but not executed.
