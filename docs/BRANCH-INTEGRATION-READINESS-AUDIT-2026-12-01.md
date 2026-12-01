@@ -196,7 +196,7 @@ This is not print dispatch: it does not submit/cancel jobs, expand recipient cat
 
 - Branch: `work/print-copy-enable-flags-2026-12-01`
 - Parent: `work/cups-print-preflight-2026-12-01` at `561d1a85dfd8c8208bc80b9c3713bcf7464177e1`
-- Current branch comparison: 7 commits ahead, 0 behind; six changed paths.
+- Current branch comparison after fixture correction: 8 commits ahead, 0 behind; six changed paths. The two positive preflight fixtures explicitly enable the categories they exercise, while the disabled-category fixture confirms dormant counts do not block readiness.
 - The immutable request model now preserves the four copy-category checkbox states as independent booleans. Main-recipient copy is enabled by the DFM default; CC, archive, and selected-copy checkboxes default unchecked. CUPS preflight checks the copies-supported range only for enabled categories. Tests and documentation were added and re-read from GitHub.
 - This remains preflight only. No job expansion, recipient ordering, or Windows event-handler semantics are claimed. Tests have not been executed in this authoring environment.
 
