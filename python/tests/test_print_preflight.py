@@ -1,0 +1,115 @@
+import pytest
+
+from emwat_linux.cups_backend import CupsPrinterBackend
+from emwat_linux.print_preflight import validate_print_request
+from emwat_linux.print_request import PrintRequest
+
+
+class FakeConnection:
+    def __init__(self, *, accepting=True, copies=(1, 200), include_copies=True):
+        self.accepting = accepting
+        self.copies = copies
+        self.include_copies = include_copies
+        self.capability_queries = 0
+
+    def getPrinters(self):
+        return {
+            "office": {
+                "printer-state": 3,
+                "printer-is-accepting-jobs": self.accepting,
+            }
+        }
+
+    def getDefault(self):
+        return "office"
+
+    def getPrinterAttributes(self, name, requested_attributes=None):
+        self.capability_queries += 1
+        return {"copies-supported": self.copies} if self.include_copies else {}
+
+
+def test_preflight_accepts_known_printer_and_independent_copy_counts():
+    backend = CupsPrinterBackend(FakeConnection())
+    result = validate_print_request(
+        PrintRequest(
+            printer_id="office",
+            copies_main=2,
+            copies_cc=3,
+            copies_archive=4,
+            copies_selected=5,
+        ),
+        backend,
+    )
+    assert result.ready
+    assert result.errors == ()
+    assert result.warnings == ()
+
+
+def test_preflight_rejects_printer_that_is_not_accepting_jobs():
+    result = validate_print_request(
+        PrintRequest(printer_id="office"),
+        CupsPrinterBackend(FakeConnection(accepting=False)),
+    )
+    assert not result.ready
+    assert result.errors == ("selected printer is not accepting jobs",)
+
+
+def test_preflight_reports_each_copy_category_outside_advertised_range():
+    result = validate_print_request(
+        PrintRequest(
+            printer_id="office",
+            copies_main=1,
+            copies_cc=3,
+            copies_archive=5,
+            copies_selected=2,
+        ),
+        CupsPrinterBackend(FakeConnection(copies=(2, 4))),
+    )
+    assert not result.ready
+    assert len(result.errors) == 2
+    assert "main-recipient copy count 1" in result.errors[0]
+    assert "archive copy count 5" in result.errors[1]
+
+
+def test_missing_copies_capability_is_warning_not_a_guessed_default():
+    result = validate_print_request(
+        PrintRequest(printer_id="office"),
+        CupsPrinterBackend(FakeConnection(include_copies=False)),
+    )
+    assert result.ready
+    assert result.warnings == ("CUPS did not report a valid copies-supported range",)
+
+
+def test_missing_printer_does_not_query_capabilities():
+    class MissingPrinter(FakeConnection):
+        def getPrinters(self):
+            return {}
+
+    missing = MissingPrinter()
+    result = validate_print_request(
+        PrintRequest(printer_id="missing"),
+        CupsPrinterBackend(missing),
+    )
+    assert not result.ready
+    assert missing.capability_queries == 0
+    assert "not found" in result.errors[0]
+
+
+def test_unknown_acceptance_state_is_warning():
+    result = validate_print_request(
+        PrintRequest(printer_id="office"),
+        CupsPrinterBackend(FakeConnection(accepting=None)),
+    )
+    assert result.ready
+    assert result.warnings == ("CUPS did not report whether the printer accepts jobs",)
+
+
+@pytest.mark.parametrize("request", [None, "invalid"])
+def test_preflight_rejects_wrong_request_type(request):
+    with pytest.raises(TypeError):
+        validate_print_request(request, CupsPrinterBackend(FakeConnection()))
+
+
+def test_preflight_requires_explicit_printer_selection():
+    with pytest.raises(ValueError, match="select a printer"):
+        validate_print_request(PrintRequest(), CupsPrinterBackend(FakeConnection()))
