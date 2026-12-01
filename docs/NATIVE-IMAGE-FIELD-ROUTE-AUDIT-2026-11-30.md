@@ -30,3 +30,8 @@ it is unused by every other native image workflow.
 
 No production request-path wiring or target-desktop behavior is claimed.
 Focused synthetic tests have been authored but not executed here.
+
+
+## Empty external-parameter presence regression
+
+The metadata-only field payload audit now distinguishes an absent external parameter (`None`) from an explicitly present empty parameter (`""`). The implementation uses an identity-to-None check, not truthiness, and a regression test covers both values. This preserves declaration presence without exposing parameter names or values. Test authored but not executed.
