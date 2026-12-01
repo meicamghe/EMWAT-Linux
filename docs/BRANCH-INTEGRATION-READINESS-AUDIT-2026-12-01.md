@@ -209,3 +209,23 @@ This is not print dispatch: it does not submit/cancel jobs, expand recipient cat
 - This does not resolve the parameter's meaning or payload ownership and does not prove image/signature insertion. Tests have not been executed in this authoring environment.
 
 Both workstreams remain stacked on their respective parents. No CI was dispatched. `main` remains `4d09a1e8ac7d990fe1a83839ce445899ebb0f6cd`; PR #2 and PR #6 remain open Draft and unmerged.
+
+
+---
+
+## Current refresh — print dispatch and scanner ADF/duplex boundaries (2026-12-01)
+
+Two independent documentation-only child branches were added after source review:
+
+| Workstream | Branch | Head | Parent | Ahead / behind | Added path |
+|---|---|---|---|---:|---|
+| Native print dispatch boundary | `work/native-print-dispatch-boundary-2026-12-01` | `8cabe62345c816a15fdabb3df324eb80de26941e` | `work/print-copy-enable-flags-2026-12-01` at `24229548d37c5b4ee5de2dd0fda9a1bb8599d1aa` | 1 / 0 | `docs/NATIVE-PRINT-DISPATCH-BOUNDARY-2026-12-01.md` |
+| Scanner ADF/duplex discovery | `work/scanner-adf-duplex-discovery-contract-2026-12-01` | `01b003c4b608a8891672ba805bf4dc8a9428b7be` | `work/scanner-frame-geometry-contract-2026-12-01` at `d82e75799e08f0ad6d232c2469ba84f2687e6970` | 1 / 0 | `docs/SCANNER-ADF-DUPLEX-DISCOVERY-CONTRACT-2026-12-01.md` |
+
+The print boundary records the exact current layering: page selection, immutable print request, read-only CUPS discovery, and preflight. It explicitly blocks job expansion or dispatch until BPL event-handler evidence establishes recipient selection, CC policy, four copy-category semantics, ordering, and persistence behavior. The CUPS backend still does not submit or cancel jobs.
+
+The scanner boundary was written after reviewing `scanner.hpp`, `sane_scanner.cpp`, and `test_scanner.cpp`. Current capability inspection reads basic mode/source/resolution metadata; the scan API accepts one complete Gray/RGB frame and rejects multi-frame output. The new contract specifies bounded, read-only SANE option-descriptor inventory and tri-state ADF/duplex evidence. It does not claim that ADF, duplex, or multipage acquisition is implemented.
+
+Both documents were re-fetched from GitHub after commit; their branch comparisons show exactly one added path each. These are documentation commits only; no tests were run and no CI was dispatched. They do not change the earlier CI evidence for their parent branches.
+
+`main` remains `4d09a1e8ac7d990fe1a83839ce445899ebb0f6cd`. No merge or PR was performed.
