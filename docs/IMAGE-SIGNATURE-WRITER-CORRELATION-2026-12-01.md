@@ -1,0 +1,53 @@
+# Image and signature to Writer correlation — 2026-12-01
+
+Status: analysis contract; no insertion implementation or template compatibility claim.
+
+## Existing evidence that can be composed
+
+The current branch contains three independent, read-only views:
+
+1. audit_native_add_images_routes() mirrors only the recovered exact, case-insensitive MIME sentinel image/* in native AddImagesToDoc. It distinguishes fields outside that gate, external-parameter unresolved fields, inline binary candidates, and inline text unresolved fields.
+2. audit_image_field_anchor_candidates() compares image field identifiers (full identifier and dagger-separated twin members) with Writer bookmarks, named ranges, sections, tables, frames, graphics, indexes, custom-property names, and DocInfo.Custom field references. Matching is exact and case-sensitive.
+3. audit_native_signature_end_fields() classifies already-resolved active-field names against the native case-sensitive signature-end exclusion rule. XML field IDs are not assumed to be the active names.
+
+These views answer different questions. Their output must not be collapsed into a single matched/insertable Boolean.
+
+## Important boundaries
+
+- A MIME-gate match does not prove that the field is an image payload accepted by the whole application.
+- An inline binary candidate does not prove a valid image codec, correct image dimensions, signature identity, or insertion position.
+- An external parameter such as signData remains unresolved until request assembly and byte ownership are proven. Do not treat the parameter name as the payload.
+- A Writer structural-name intersection is only a candidate. It does not prove that the Word field is anchored there or that Writer's structure has equivalent placement semantics.
+- The signature-end exclusion rule applies to resolved active-field names. Do not apply it directly to raw XML IDs without the resolution step.
+- No audit may expose payload bytes, decoded field values, customer document text, or external parameter contents.
+
+## Correlation sequence to implement next
+
+1. Preserve original source order and duplicate field IDs.
+2. Produce the native image route report without changing field values.
+3. Produce the Writer structural candidate report from the same anonymized template session.
+4. Join reports only by exact source field identity and ordinal where both are available; report unmatched and ambiguous rows separately.
+5. Keep active-field-name resolution as a separate input and apply signature-end classification only after that resolution.
+6. Require a manually verified template fixture before selecting any Writer insertion target.
+7. Only then implement insertion behind a separate adapter operation with rollback on failure.
+
+## Required test cases before insertion work
+
+- Exact image/* and case variants pass the recovered gate; image/png, image/jpeg, whitespace-padded values, and missing MIME do not.
+- External-parameter fields remain unresolved even when a parameter name is present.
+- Inline binary candidates expose only byte count, never payload bytes.
+- Twin identifier members remain separately attributable; matching stays case-sensitive.
+- Multiple candidate anchors remain multiple candidates; no priority is invented.
+- Duplicate source IDs preserve source order.
+- Active signature-end classification is tested independently from XML field parsing.
+- An absent or ambiguous anchor must fail closed without modifying the Writer document.
+
+## Acceptance evidence still required
+
+- An anonymized real DOC/CFB or DOCX template and corresponding EMWAT field metadata.
+- A trace proving how the original Word implementation resolves image/signature fields to document ranges or shape anchors.
+- A Writer integration test that inserts one known image at one verified location, saves/reopens the document, and verifies placement and dimensions.
+- A signature fixture that distinguishes signature-start, signature-body, and signature-end fields without publishing signature data.
+- A rollback test proving that failed insertion leaves the document unchanged.
+
+Until these gates pass, report this work as field routing and anchor correlation analysis, not image/signature insertion support.
