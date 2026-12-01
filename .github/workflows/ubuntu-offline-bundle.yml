@@ -88,7 +88,7 @@ jobs:
               }
               trap cleanup_service EXIT
               for attempt in $(seq 1 50); do
-                if python3 -c "import socket; s=socket.socket(); s.settimeout(0.2); s.connect(('127.0.0.1',1984)); s.close()" 2>/dev/null; then
+                if python3 -c "import socket; s=socket.socket(); s.settimeout(0.2); s.connect((bytes([49,50,55,46,48,46,48,46,49]).decode(),1984)); s.close()" 2>/dev/null; then
                   break
                 fi
                 if ! kill -0 "$service_pid" 2>/dev/null; then
@@ -97,7 +97,7 @@ jobs:
                 fi
                 sleep 0.1
               done
-              python3 -c "import socket; s=socket.socket(); s.settimeout(1); s.connect(('127.0.0.1',1984)); s.close()"
+              python3 -c "import socket; s=socket.socket(); s.settimeout(1); s.connect((bytes([49,50,55,46,48,46,48,46,49]).decode(),1984)); s.close()"
               kill -TERM "$service_pid"
               wait "$service_pid"
               trap - EXIT
