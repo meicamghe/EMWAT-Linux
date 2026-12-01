@@ -15,7 +15,7 @@ case "$version" in
         ;;
 esac
 
-for command_name in docker dpkg-deb sha256sum tar; do
+for command_name in docker dpkg-deb dpkg-scanpackages sha256sum tar; do
     command -v "$command_name" >/dev/null 2>&1 || {
         echo "Required build command not found: $command_name" >&2
         exit 1
@@ -44,19 +44,21 @@ docker run --rm --platform linux/amd64 \
 
         export DEBIAN_FRONTEND=noninteractive
         apt-get update
-        apt-get install -y --no-install-recommends dpkg-dev ca-certificates
-
         apt-get \
           -o Dir::Cache::archives=/out/'"$bundle_name"'/debs \
           --download-only --no-install-recommends install -y \
           "/out/$APP_DEB" python3-cryptography python3-keyring libperl5.40
 
         cp "/out/$APP_DEB" "/out/'"$bundle_name"'/debs/"
-        cd "/out/'"$bundle_name"'/debs"
-        rm -rf partial lock
-        dpkg-scanpackages . /dev/null > Packages
-        gzip -9c Packages > Packages.gz
     '
+
+cp "$stage/$app_deb" "$stage/$bundle_name/debs/"
+(
+    cd "$stage/$bundle_name/debs"
+    rm -rf partial lock
+    dpkg-scanpackages . /dev/null > Packages
+    gzip -9c Packages > Packages.gz
+)
 
 bundle="$stage/$bundle_name"
 cp "$repo_root/packaging/install-offline-bundle.sh" "$bundle/"
