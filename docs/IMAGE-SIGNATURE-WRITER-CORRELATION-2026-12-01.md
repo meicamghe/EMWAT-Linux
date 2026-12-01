@@ -55,3 +55,8 @@ The new correlate_image_routes_with_writer_candidates() operation joins the exis
 - A rollback test proving that failed insertion leaves the document unchanged.
 
 Until these gates pass, report this work as field routing and anchor correlation analysis, not image/signature insertion support.
+
+
+## MIME comparison regression — 2026-12-01
+
+The correlation tests now explicitly distinguish the native exact sentinel comparison from generic MIME detection: `IMAGE/*` matches case-insensitively, while whitespace-padded ` image/* ` and subtype `image/png` do not. All rows retain `insertion_status=not_proven`; a MIME match remains routing evidence, not proof of an image insertion operation. The new test has not been executed in this session.
