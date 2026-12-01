@@ -337,3 +337,12 @@ Both branches remain independent and unmerged. `main` remains `4d09a1e8ac7d990fe
 ### Additional SANE fixed-point regression
 
 The mock descriptor matrix now supplies an actual SANE 16.16 fixed-point range and asserts that minimum, maximum, and quantization are normalized back to 75/600/25 DPI. This checks the fixed-point conversion rather than only the readable status. The test is authored but has not been compiled or run; no CI result is available.
+
+
+## TD32 parser boundary hardening — 2026-12-01
+
+- Created isolated branch `work/td32-parser-boundary-hardening-2026-12-01` from the printer compatibility workstream.
+- `tools/analyze_emwat_td32.py` now validates image bounds and the full subsection-directory header before unpacking; it rejects undersized headers/entries, excessive counts, and directory tables outside the supplied end bound.
+- Added `tools/test_analyze_emwat_td32.py` with malformed-header, invalid-offset, excessive-count, and truncated-table cases, plus a valid empty-directory case.
+- Added `docs/TD32-PARSER-BOUNDARY-HARDENING-2026-12-01.md`.
+- Tests are authored but not executed; no CI workflow was dispatched. This is parser safety work only and does not resolve any print-handler target semantics.
