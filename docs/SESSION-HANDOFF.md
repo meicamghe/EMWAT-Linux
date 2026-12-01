@@ -1497,3 +1497,15 @@ The screenshots `when open.png` and `when close.png` committed on 2026-11-25 exp
 - `GetCaptionItemFont` iterates caption items and document fields, selects matching field data, calls `EmbedTextToImage`, then a further helper at 0x004C4DBC and `FillMSWFields`; it subsequently re-enters `GetXmlFieldInfo`. Exact caption schema and final Word insertion object remain unresolved.
 - Details and evidence boundaries: [NATIVE-TEXT-IMAGE-FIELD-CALL-PATH-2026-11-30.md](NATIVE-TEXT-IMAGE-FIELD-CALL-PATH-2026-11-30.md).
 - Static analysis only. No Linux code, Writer document, service, or installed system was changed; no tests/CI or manual Almas run were performed.
+
+
+## 2026-12-01 — registration-field destination audit continuation
+
+- New independent branch: `work/registration-field-destination-audit-2026-12-01`, based on `work/field-signature-writer-correlation-2026-12-01`.
+- Extended `native_word_field_alignment.py` to distinguish the recovered native `FillImageField` destination (`CustomDocumentProperties` versus `Field.Result.Text`) using the Word-side custom-property key set, while keeping LibreOffice's imported property inventory separate.
+- Added explicit audit fields for the three native special-transform candidates (`LetterRegistrationDate`, `LetterRegistrationNo`, `ProduceDate`). The report does not claim the transform is active: the +0xF0 gate still requires the verified post-filter runtime key set.
+- Added synthetic tests for registration number, a date whose XML ID does not match the Word property key, and the recipient-field bypass. Tests were authored but not executed in this environment.
+- Updated `docs/FIELD-SEMANTICS-REVERSE-ENGINEERING.md` with provenance and limits.
+- Latest verified comparison: 5 commits ahead of `work/field-signature-writer-correlation-2026-12-01`, 0 behind; exactly 3 changed files relative to that base.
+- A Project/Library search did not surface a matching anonymized DOC/DOCX + corresponding `wordConfig` + Microsoft Word PDF fixture. No Word-vs-LibreOffice parity or live Almas acceptance is claimed.
+- Production field writes remain deliberately unwired: do not infer Word custom-property order from LibreOffice enumeration without the paired real fixture. `main`, existing Draft PRs, and CI workflows were not changed or triggered.
