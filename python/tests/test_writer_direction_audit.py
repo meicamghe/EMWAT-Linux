@@ -88,11 +88,6 @@ class FakeParagraphWithCustomStyle(FakeParagraph):
         self.values["ParaStyleName"] = "Customer-ACME-Confidential-Template"
 
 
-class FakeDocumentWithCustomStyle(FakeDocument):
-    def getText(self):
-        return FakeText([FakeParagraphWithCustomStyle()])
-
-
 class FakeText:
     def __init__(self, paragraphs=None):
         self.paragraphs = paragraphs if paragraphs is not None else [FakeParagraph()]
@@ -107,6 +102,11 @@ class FakeDocument:
 
     def getTextFrames(self):
         raise RuntimeError("no frames")
+
+
+class FakeDocumentWithCustomStyle(FakeDocument):
+    def getText(self):
+        return FakeText([FakeParagraphWithCustomStyle()])
 
 
 class FakePageStyle:
