@@ -8,6 +8,7 @@ import argparse
 import importlib.util
 import json
 import shutil
+import subprocess
 import sys
 from dataclasses import asdict, dataclass
 from typing import Sequence
@@ -40,12 +41,45 @@ def _gtk4_available() -> bool:
         return False
 
 
+def _user_service_status() -> tuple[bool, str]:
+    """Report the actual per-user systemd unit state; never start it here."""
+    systemctl = shutil.which("systemctl")
+    if systemctl is None:
+        return False, "systemctl not found"
+    try:
+        active = subprocess.run(
+            [systemctl, "--user", "is-active", "--quiet", "emwat.service"],
+            check=False,
+            capture_output=True,
+            text=True,
+            timeout=3,
+        )
+        if active.returncode == 0:
+            return True, "emwat.service is active in this user's systemd session"
+        loaded = subprocess.run(
+            [systemctl, "--user", "show", "emwat.service", "--property=LoadState", "--value"],
+            check=False,
+            capture_output=True,
+            text=True,
+            timeout=3,
+        )
+        state = loaded.stdout.strip()
+        if loaded.returncode != 0 or not state:
+            return False, "cannot query the systemd user manager (is this a logged-in desktop session?)"
+        if state == "not-found":
+            return False, "emwat.service is not installed for this user; run emwat-linux-install-user-service"
+        return False, f"emwat.service is installed but not active (LoadState={state})"
+    except (OSError, subprocess.TimeoutExpired) as exc:
+        return False, f"cannot query systemd user service: {exc}"
+
+
 def collect_checks() -> list[Check]:
     """Return local runtime checks without starting services or touching user data."""
     python_ok = sys.version_info >= (3, 10)
     office = shutil.which("libreoffice") or shutil.which("soffice")
     uno_ok = _module_available("uno")
     gtk_ok = _gtk4_available()
+    service_ok, service_detail = _user_service_status()
     return [
         Check(
             "python",
@@ -73,13 +107,14 @@ def collect_checks() -> list[Check]:
             "GTK 4 / PyGObject available" if gtk_ok
             else "optional recovery UI unavailable (install gir1.2-gtk-4.0 and python3-gi)",
         ),
+        Check("emwat_service", False, service_ok, service_detail),
     ]
 
 
 def main(argv: Sequence[str] | None = None) -> int:
     parser = argparse.ArgumentParser(
         prog="emwat-linux-doctor",
-        description="Check local EMWAT Linux runtime dependencies (read-only).",
+        description="Check local EMWAT Linux runtime dependencies and user service (read-only).",
     )
     parser.add_argument(
         "--json",
@@ -92,7 +127,7 @@ def main(argv: Sequence[str] | None = None) -> int:
         print(json.dumps([asdict(check) for check in checks], ensure_ascii=False, indent=2))
     else:
         for check in checks:
-            level = "OK" if check.available else ("MISSING" if check.required else "OPTIONAL")
+            level = "OK" if check.available else ( "MISSING" if check.required else "WARNING")
             print(f"{level:8} {check.name}: {check.detail}")
         missing = [check.name for check in checks if check.required and not check.available]
         if missing:
