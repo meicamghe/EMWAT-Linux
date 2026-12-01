@@ -22,6 +22,8 @@ SANE_Range numeric_range{75, 600, 25};
 const SANE_Word numeric_words[]{4, 75, 150, 300, 600};
 const SANE_String_Const string_values[]{"Flatbed", "ADF", nullptr};
 bool fail_value_read{};
+SANE_Int descriptor_count = 1;
+SANE_Int value_read_count = 0;
 
 void configure(SANE_Value_Type type, SANE_Constraint_Type constraint, SANE_Int size) {
     option = {};
@@ -58,7 +60,7 @@ void sane_close(SANE_Handle handle) { (void)handle; }
 
 const SANE_Option_Descriptor* sane_get_option_descriptor(SANE_Handle handle, SANE_Int index) {
     (void)handle;
-    return index == 1 ? &option : nullptr;
+    return index >= 1 && index <= descriptor_count ? &option : nullptr;
 }
 
 SANE_Status sane_control_option(
@@ -67,6 +69,7 @@ SANE_Status sane_control_option(
     (void)index;
     if (info) *info = 0;
     if (action != SANE_ACTION_GET_VALUE || !value) return SANE_STATUS_INVAL;
+    ++value_read_count;
     if (fail_value_read) return SANE_STATUS_IO_ERROR;
     if (option.type == SANE_TYPE_STRING) {
         std::strcpy(static_cast<char*>(value), "Auto");
@@ -130,6 +133,17 @@ int main() {
     inventory = backend.inspect_options("mock:scanner");
     assert(inventory.options[0].read_status == emwat::ScannerOptionReadStatus::read_error);
     fail_value_read = false;
+
+    // The inventory is bounded and performs exactly one sentinel lookup.
+    configure(SANE_TYPE_INT, SANE_CONSTRAINT_RANGE, sizeof(SANE_Word));
+    option.cap = SANE_CAP_INACTIVE;
+    descriptor_count = 4097;
+    value_read_count = 0;
+    inventory = backend.inspect_options("mock:scanner");
+    assert(!inventory.complete);
+    assert(inventory.options.size() == 4096);
+    assert(value_read_count == 0);
+    descriptor_count = 1;
 
     return 0;
 }
