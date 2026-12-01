@@ -199,6 +199,11 @@ std::string safe_string(const SANE_Char* value) {
 }
 } // namespace
 
+void require_single_scan_frame(bool last_frame) {
+    if (!last_frame)
+        throw ScannerError("Scanner produced a multi-frame sequence; scan_one supports one complete frame only");
+}
+
 std::vector<ScannerDevice> SaneScannerBackend::list_devices() {
     std::lock_guard<std::mutex> lock(sane_mutex());
     SaneSession session;
@@ -257,9 +262,11 @@ ImagePage SaneScannerBackend::scan_one(const std::string& device_id, const ScanO
     // scan_one() promises one complete image. SANE may expose a
     // multi-frame sequence (for example separate color planes); returning
     // only its first frame would silently corrupt the acquired page.
-    if (!params.last_frame) {
+    try {
+        require_single_scan_frame(params.last_frame != SANE_FALSE);
+    } catch (...) {
         sane_cancel(device.get());
-        throw ScannerError("Scanner produced a multi-frame sequence; scan_one supports one complete frame only");
+        throw;
     }
 
     PixelFormat format;
