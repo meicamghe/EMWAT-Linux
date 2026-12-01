@@ -25,3 +25,8 @@ Regression tests cover ready queues, stopped acceptance, unknown attributes, mis
 ## Enabled copy categories
 
 Preflight validates the advertised CUPS copy range only for copy categories whose corresponding request checkbox is enabled. Disabled categories are not expanded into jobs and their dormant count values do not block readiness. The request model defaults the main-recipient copy checkbox to enabled and the other three categories to disabled, matching the recovered DFM checkbox state. This is UI-state preservation, not recovered job-planning semantics.
+
+
+## CUPS transport failures
+
+A CUPS discovery or printer-capability query failure now produces a not-ready preflight result with an explicit error instead of escaping as an unhandled backend exception. Capability-query failure is fail-closed because the preflight cannot establish whether enabled copy counts fit the printer's advertised range. This is distinct from a successful capability response that omits an individual attribute: missing attributes remain warnings under the unknown-data policy.
