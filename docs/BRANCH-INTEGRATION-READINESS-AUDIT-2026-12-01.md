@@ -127,7 +127,7 @@ This child branch deliberately overlaps the scanner parent in the same three nat
 
 | Workstream | Branch | Head | Intended base | Ahead / behind | Changed paths |
 |---|---|---|---|---:|---:|
-| CUPS discovery | work/cups-printer-discovery-2026-12-01 | 43ad2f62abe85568e8b83ab2f341c22673614615 | work/native-print-request-model-2026-12-01 at de02237a09c2783bb085e6a3f73435a2fe6599a7 | 3 / 0 | 5 |
+| CUPS discovery | work/cups-printer-discovery-2026-12-01 | 43ad2f62abe85568e8b83ab2f341c22673614615 | work/native-print-request-model-2026-12-01 at de02237a09c2783bb085e6a3f73435a2fe6599a7 | 3 / 0 | 4 |
 
 The branch adds a read-only pycups adapter for local printer enumeration and reported capabilities (color modes, sides, media, resolutions and copies range), plus injected fake-connection tests. It deliberately does not submit/cancel jobs or invent print-unit ordering. Python bridge CI run 46596918697 passed: 228 tests, 2 skipped, 50 subtests. The workflow exercised fake CUPS data only; no local CUPS daemon or physical printer was tested. The branch includes README and CUPS-specific documentation updates. README is also modified by other workstreams, so consolidate its sections during eventual integration.
 
