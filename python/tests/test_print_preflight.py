@@ -37,6 +37,9 @@ def test_preflight_accepts_known_printer_and_independent_copy_counts():
             copies_cc=3,
             copies_archive=4,
             copies_selected=5,
+            copy_cc_enabled=True,
+            copy_archive_enabled=True,
+            copy_selected_enabled=True,
         ),
         backend,
     )
@@ -62,6 +65,7 @@ def test_preflight_reports_each_copy_category_outside_advertised_range():
             copies_cc=3,
             copies_archive=5,
             copies_selected=2,
+            copy_archive_enabled=True,
         ),
         CupsPrinterBackend(FakeConnection(copies=(2, 4))),
     )
