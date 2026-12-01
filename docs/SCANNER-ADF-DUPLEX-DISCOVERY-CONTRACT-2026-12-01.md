@@ -83,3 +83,10 @@ Hardware-independent CI can validate descriptor parsing and state transitions wi
 Accurate: SANE device discovery, capability inspection for basic modes/source/resolution, and bounded single-frame Gray/RGB scanning are implemented and covered by hardware-independent tests.
 
 Not yet proven: ADF multi-page capture, duplex, preview/editor integration, interactive cancellation UX, real-device compatibility, and parity with the Windows EMWAT scanner flow.
+
+
+## Descriptor traversal hardening follow-up
+
+The current adapter's existing lookups for `mode`, `source`, and `resolution` now stop after at most 4,096 SANE option descriptors. String-list collection inspects at most 4,096 entries and retains at most 256 values; option-name comparisons are length-bounded. Device discovery retains at most 4,096 entries, and device metadata strings are bounded to 256 bytes. Exhausting the option lookup bound fails closed for setters and yields unknown/absent readback rather than continuing an unbounded descriptor walk.
+
+This is a defensive bound on the existing basic capability paths, not the generic descriptor inventory described above. It does not expose raw descriptor metadata, identify duplex controls, or establish that a truncated backend list is complete. The change has not yet been compiled or run in this authoring environment; it needs the native scanner CI and sanitizer matrix before integration.
