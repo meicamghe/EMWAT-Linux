@@ -11,11 +11,12 @@ PythonVersion = namedtuple("PythonVersion", "major minor micro releaselevel seri
 
 
 class DoctorTests(unittest.TestCase):
-    def test_collect_checks_reports_required_and_optional_components(self):
+    def test_collect_checks_reports_required_optional_and_service_components(self):
         with (
             patch.object(doctor.shutil, "which", side_effect=lambda name: "/usr/bin/soffice" if name == "soffice" else None),
             patch.object(doctor, "_module_available", return_value=True),
             patch.object(doctor, "_gtk4_available", return_value=False),
+            patch.object(doctor, "_user_service_status", return_value=(False, "emwat.service is not installed for this user")),
         ):
             checks = doctor.collect_checks()
 
@@ -24,12 +25,16 @@ class DoctorTests(unittest.TestCase):
         self.assertTrue(by_name["uno"].available)
         self.assertFalse(by_name["gtk4"].available)
         self.assertFalse(by_name["gtk4"].required)
+        self.assertFalse(by_name["emwat_service"].available)
+        self.assertFalse(by_name["emwat_service"].required)
+        self.assertIn("not installed", by_name["emwat_service"].detail)
 
     def test_missing_required_dependency_returns_failure(self):
         with (
             patch.object(doctor.shutil, "which", return_value=None),
             patch.object(doctor, "_module_available", return_value=False),
             patch.object(doctor, "_gtk4_available", return_value=False),
+            patch.object(doctor, "_user_service_status", return_value=(False, "unit missing")),
         ):
             output = io.StringIO()
             with redirect_stdout(output):
@@ -38,27 +43,31 @@ class DoctorTests(unittest.TestCase):
         self.assertEqual(result, 1)
         self.assertIn("libreoffice", output.getvalue())
         self.assertIn("uno", output.getvalue())
+        self.assertIn("WARNING", output.getvalue())
 
-    def test_optional_gtk_absence_does_not_fail_diagnostics(self):
+    def test_optional_gtk_and_missing_service_do_not_fail_dependency_diagnostics(self):
         with (
             patch.object(doctor.shutil, "which", return_value="/usr/bin/libreoffice"),
             patch.object(doctor, "_module_available", return_value=True),
             patch.object(doctor, "_gtk4_available", return_value=False),
+            patch.object(doctor, "_user_service_status", return_value=(False, "unit missing")),
         ):
             output = io.StringIO()
             with redirect_stdout(output):
                 result = doctor.main([])
 
         self.assertEqual(result, 0)
-        self.assertIn("OPTIONAL", output.getvalue())
+        self.assertIn("WARNING", output.getvalue())
+        self.assertIn("emwat_service", output.getvalue())
 
-    def test_json_output_is_machine_readable(self):
+    def test_json_output_is_machine_readable_and_includes_service_state(self):
         import json
 
         with (
             patch.object(doctor.shutil, "which", return_value="/usr/bin/libreoffice"),
             patch.object(doctor, "_module_available", return_value=True),
             patch.object(doctor, "_gtk4_available", return_value=True),
+            patch.object(doctor, "_user_service_status", return_value=(True, "active")),
         ):
             output = io.StringIO()
             with redirect_stdout(output):
@@ -66,8 +75,19 @@ class DoctorTests(unittest.TestCase):
 
         self.assertEqual(result, 0)
         parsed = json.loads(output.getvalue())
-        self.assertEqual({item["name"] for item in parsed}, {"python", "libreoffice", "uno", "gtk4"})
+        self.assertEqual({item["name"] for item in parsed}, {"python", "libreoffice", "uno", "gtk4", "emwat_service"})
+        service = next(item for item in parsed if item["name"] == "emwat_service")
+        self.assertTrue(service["available"])
 
+    def test_user_service_status_distinguishes_missing_unit(self):
+        completed = type("Completed", (), {"returncode": 3, "stdout": "not-found\n", "stderr": ""})()
+        with (
+            patch.object(doctor.shutil, "which", return_value="/usr/bin/systemctl"),
+            patch.object(doctor.subprocess, "run", side_effect=[completed, completed]),
+        ):
+            available, detail = doctor._user_service_status()
+        self.assertFalse(available)
+        self.assertIn("not installed", detail)
 
     def test_python_below_minimum_version_is_required_failure(self):
         with (
@@ -75,6 +95,7 @@ class DoctorTests(unittest.TestCase):
             patch.object(doctor.shutil, "which", return_value="/usr/bin/libreoffice"),
             patch.object(doctor, "_module_available", return_value=True),
             patch.object(doctor, "_gtk4_available", return_value=True),
+            patch.object(doctor, "_user_service_status", return_value=(True, "active")),
         ):
             output = io.StringIO()
             with redirect_stdout(output):
@@ -92,6 +113,7 @@ class DoctorTests(unittest.TestCase):
             patch.object(doctor.shutil, "which", return_value=None),
             patch.object(doctor, "_module_available", return_value=False),
             patch.object(doctor, "_gtk4_available", return_value=False),
+            patch.object(doctor, "_user_service_status", return_value=(False, "unit missing")),
         ):
             output = io.StringIO()
             with redirect_stdout(output):
@@ -104,6 +126,9 @@ class DoctorTests(unittest.TestCase):
         self.assertTrue(by_name["libreoffice"]["required"])
         self.assertFalse(by_name["gtk4"]["available"])
         self.assertFalse(by_name["gtk4"]["required"])
+        self.assertFalse(by_name["emwat_service"]["available"])
+        self.assertFalse(by_name["emwat_service"]["required"])
+
 
 if __name__ == "__main__":
     unittest.main()
