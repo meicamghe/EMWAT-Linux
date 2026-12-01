@@ -6,6 +6,9 @@ not evidence of the original EMWAT/Word handler complete input semantics.
 from __future__ import annotations
 
 
+MAX_DOCUMENT_PAGES = 1_000_000
+
+
 class PageRangeError(ValueError):
     """Raised when an explicit page expression is invalid."""
 
@@ -34,6 +37,10 @@ def parse_page_range(expression: str, page_count: int) -> tuple[int, ...]:
         raise PageRangeError("page expression must be text")
     if isinstance(page_count, bool) or not isinstance(page_count, int) or page_count < 1:
         raise PageRangeError("page_count must be a positive integer")
+    if page_count > MAX_DOCUMENT_PAGES:
+        raise PageRangeError(
+            f"page_count exceeds the safety limit ({MAX_DOCUMENT_PAGES})"
+        )
 
     source = expression.strip()
     if not source:
@@ -86,6 +93,10 @@ def resolve_print_pages(
     """
     if isinstance(page_count, bool) or not isinstance(page_count, int) or page_count < 1:
         raise PageRangeError("page_count must be a positive integer")
+    if page_count > MAX_DOCUMENT_PAGES:
+        raise PageRangeError(
+            f"page_count exceeds the safety limit ({MAX_DOCUMENT_PAGES})"
+        )
     if mode == "all":
         if current_page is not None or expression is not None:
             raise PageRangeError("all-pages mode does not accept a current page or expression")
