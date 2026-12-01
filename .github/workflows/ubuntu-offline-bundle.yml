@@ -80,6 +80,10 @@ jobs:
               grep -F "python3 -m emwat_linux.service" /usr/lib/emwat-linux/systemd/emwat.service
               dpkg-query -W -f="${Status}" libreoffice-writer | grep -F "install ok installed"
               test -n "$(dpkg-query -W -f="${Package}" python3-uno)"
+              command -v lpstat
+              command -v system-config-printer
+              command -v scanimage
+              command -v simple-scan
             '
 
       - name: Upload offline installer
