@@ -93,3 +93,10 @@ Axis-specific SANE readback is now preserved independently. If a device exposes 
 ## Axis-specific DPI CI result — 2026-12-01
 
 The Native Image Core workflow for commit `368743e4c327e818d2f57c437e0a0006c578805b` passed both normal and AddressSanitizer/UndefinedBehaviorSanitizer jobs. All four CTest targets passed in each job, including the scanner backend contract tests covering asymmetric, one-axis-only, common, and unknown DPI readback. This is hardware-independent CI evidence; no physical scanner was attached. [Workflow run](https://github.com/meicamghe/EMWAT-Linux/actions/runs/46594909870).
+
+
+## Frame geometry validation extraction — 2026-12-01
+
+The hardware-backed scan path now delegates width, height, channel-count, row-byte, stride and total-byte validation to the pure resolve_scan_frame_geometry() helper. It rejects non-positive or unrepresentable dimensions, channel counts other than one or three, arithmetic overflow, undersized row stride, and frames above the existing 1 GiB bound before allocating the pixel buffer. Valid row padding remains preserved. The read loop uses the validated total byte count and still rejects both overrun and incomplete frames.
+
+Hardware-independent native test cases cover valid Gray and padded RGB geometry, zero/negative inputs, unsupported channels, insufficient stride, row-size overflow, 32-bit image-dimension bounds and total-size limits. The new tests and native changes have not yet been compiled or run in CI; this is a code-level validation contract only, not a physical scanner result. See docs/SCANNER-FRAME-GEOMETRY-VALIDATION-2026-12-01.md.
