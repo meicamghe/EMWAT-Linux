@@ -281,13 +281,17 @@ class RecoverySnapshotStore:
             root_stat = os.fstat(root_fd)
             if not stat.S_ISDIR(root_stat.st_mode) or root_stat.st_uid != os.geteuid():
                 raise RecoveryStoreError("recovery_root_changed_during_lock")
-            lock_flags = os.O_CREAT | os.O_RDWR | getattr(os, "O_NOFOLLOW", 0)
+            lock_flags = os.O_CREAT | os.O_RDWR | getattr(os, "O_NOFOLLOW", 0) | getattr(os, "O_CLOEXEC", 0)
             try:
                 lock_fd = os.open(".store.lock", lock_flags, 0o600, dir_fd=root_fd)
             except OSError as exc:
                 raise RecoveryStoreError("recovery_store_lock_invalid") from exc
             lock_stat = os.fstat(lock_fd)
-            if not stat.S_ISREG(lock_stat.st_mode) or lock_stat.st_uid != os.geteuid():
+            if (
+                not stat.S_ISREG(lock_stat.st_mode)
+                or lock_stat.st_uid != os.geteuid()
+                or lock_stat.st_nlink != 1
+            ):
                 raise RecoveryStoreError("recovery_store_lock_invalid")
             os.fchmod(lock_fd, 0o600)
             fcntl.flock(lock_fd, fcntl.LOCK_EX)
