@@ -90,7 +90,8 @@ void set_resolution_option(SANE_Handle handle, double dpi) {
         (descriptor->type != SANE_TYPE_INT && descriptor->type != SANE_TYPE_FIXED))
         throw ScannerError("Scanner resolution option is unavailable or incompatible");
     SANE_Word value = descriptor->type == SANE_TYPE_FIXED
-        ? SANE_FIX(dpi) : static_cast<SANE_Word>(std::lround(dpi));
+        ? static_cast<SANE_Word>(sane_fixed_resolution_word(dpi))
+        : static_cast<SANE_Word>(std::lround(dpi));
     SANE_Int info = 0;
     const auto status = sane_control_option(handle, index, SANE_ACTION_SET_VALUE, &value, &info);
     if (status != SANE_STATUS_GOOD)
@@ -198,6 +199,18 @@ std::string safe_string(const SANE_Char* value) {
     return value ? reinterpret_cast<const char*>(value) : std::string{};
 }
 } // namespace
+
+std::int32_t sane_fixed_resolution_word(double dpi) {
+    constexpr double scale = 65536.0;
+    constexpr double max_dpi =
+        static_cast<double>(std::numeric_limits<std::int32_t>::max()) / scale;
+    if (!std::isfinite(dpi) || dpi <= 0.0 || dpi > max_dpi)
+        throw ScannerError("Fixed-point scan resolution is outside the signed 16.16 range");
+    const auto scaled = std::llround(dpi * scale);
+    if (scaled <= 0 || scaled > std::numeric_limits<std::int32_t>::max())
+        throw ScannerError("Fixed-point scan resolution cannot be represented");
+    return static_cast<std::int32_t>(scaled);
+}
 
 void require_single_scan_frame(bool last_frame) {
     if (!last_frame)
