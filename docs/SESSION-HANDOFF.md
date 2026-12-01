@@ -1179,3 +1179,6 @@ The screenshots `when open.png` and `when close.png` committed on 2026-11-25 exp
 - Updated `docs/PRINT-PAGE-RANGE-PARSER-2026-12-01.md`.
 - This is a defensive Linux resource policy, not recovered Word behavior. Larger documents would require lazy/streaming page selection.
 - Tests authored but not executed; no CI, print job, LibreOffice render, or physical printer validation performed.
+
+
+- Follow-up cleanup: removed a duplicate `MAX_DOCUMENT_PAGES` declaration and added explicit oversized-document regression coverage for all/current/explicit resolver modes. Tests remain unexecuted.
