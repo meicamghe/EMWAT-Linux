@@ -1,0 +1,21 @@
+# CUPS print preflight — 2026-12-01
+
+## Scope
+
+The `emwat_linux.print_preflight` module adds a read-only check between the immutable `PrintRequest` model and the CUPS discovery adapter. It checks:
+
+- an explicit printer ID is selected and exactly matches a discovered CUPS queue;
+- CUPS explicitly reports whether the queue accepts jobs;
+- each of the four independent copy counts is within the queue's advertised `copies-supported` range.
+
+## Unknown data policy
+
+Missing/invalid `copies-supported` or unknown `printer-is-accepting-jobs` values produce warnings, not invented defaults. A printer that explicitly refuses jobs or a known copy-range violation produces an error. The four copy categories are checked separately; no ordering or expansion into print jobs is inferred.
+
+## Explicit non-goals
+
+This module does not submit/cancel jobs, render documents, split recipient copies, decide CC policy, persist settings, select a fallback printer, or claim physical print success. Windows handler semantics remain unresolved as recorded in `PRINT-HANDLER-STATIC-TRACE-MAP-2026-12-01.md`.
+
+## Validation status
+
+Regression tests cover ready queues, stopped acceptance, unknown attributes, missing printers, four independent copy limits, and invalid requests. Tests are committed but have not been executed in the authoring environment.
