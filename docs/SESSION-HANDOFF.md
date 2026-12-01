@@ -1182,3 +1182,5 @@ The screenshots `when open.png` and `when close.png` committed on 2026-11-25 exp
 
 
 - Follow-up cleanup: removed a duplicate `MAX_DOCUMENT_PAGES` declaration and added explicit oversized-document regression coverage for all/current/explicit resolver modes. Tests remain unexecuted.
+
+- Additional parser resource bound: expressions over 65,536 characters are rejected before splitting; documented as defensive Linux policy, not recovered Word behavior. Regression test added; not executed.
