@@ -212,5 +212,31 @@ int main() {
     assert(inventory.options.back().numeric_values.empty());
     descriptor_count = 1;
 
+    // Aggregate string payload bytes are bounded across all descriptors too.
+    std::vector<std::string> large_strings(256, std::string(255, 'x'));
+    std::vector<SANE_String_Const> large_string_pointers;
+    large_string_pointers.reserve(large_strings.size() + 1);
+    for (const auto& value : large_strings)
+        large_string_pointers.push_back(value.c_str());
+    large_string_pointers.push_back(nullptr);
+    configure(SANE_TYPE_STRING, SANE_CONSTRAINT_STRING_LIST, 256);
+    option.constraint.string_list = large_string_pointers.data();
+    descriptor_count = 65;
+    inventory = backend.inspect_options("mock:scanner");
+    assert(inventory.complete);
+    assert(inventory.options.size() == 65);
+    std::size_t retained_string_values = 0;
+    std::size_t retained_string_bytes = 0;
+    for (const auto& item : inventory.options) {
+        retained_string_values += item.string_values.size();
+        for (const auto& value : item.string_values)
+            retained_string_bytes += value.size();
+    }
+    assert(retained_string_values == 16448);
+    assert(retained_string_bytes == 4 * 1024 * 1024);
+    assert(inventory.options.back().read_status == emwat::ScannerOptionReadStatus::truncated);
+    assert(inventory.options.back().string_values.size() == 64);
+    descriptor_count = 1;
+
     return 0;
 }
