@@ -215,7 +215,7 @@ std::int32_t sane_fixed_resolution_word(double dpi) {
 }
 
 void require_valid_scanner_device_id(const std::string& device_id) {
-    if (device_id.empty() || device_id.find('\\0') != std::string::npos)
+    if (device_id.empty() || device_id.find('\0') != std::string::npos)
         throw ScannerError("Scanner device id is empty or contains an embedded NUL");
 }
 
@@ -262,7 +262,7 @@ ScannerCapabilities SaneScannerBackend::get_capabilities(const std::string& devi
 }
 
 ImagePage SaneScannerBackend::scan_one(const std::string& device_id, const ScanOptions& options) {
-    if (device_id.empty()) throw ScannerError("scanner device id cannot be empty");
+    require_valid_scanner_device_id(device_id);
     std::lock_guard<std::mutex> lock(sane_mutex());
     SaneSession session;
     SaneHandle device(device_id);
