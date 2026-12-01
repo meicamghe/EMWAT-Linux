@@ -64,6 +64,7 @@ docker run --rm --platform linux/amd64 \
 
 bundle="$stage/$bundle_name"
 cp "$repo_root/packaging/install-offline-bundle.sh" "$bundle/"
+cp "$repo_root/packaging/systemd/emwat.service" "$bundle/emwat.service"
 cat > "$bundle/TARGET" <<EOF
 TARGET_UBUNTU=26.04
 TARGET_CODENAME=resolute
