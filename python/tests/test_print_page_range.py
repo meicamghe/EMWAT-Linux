@@ -35,6 +35,11 @@ def test_requires_positive_integer_page_count(page_count):
         parse_page_range("1", page_count)
 
 
+def test_rejects_page_expression_above_resource_safety_limit():
+    with pytest.raises(PageRangeError, match="safety limit"):
+        parse_page_range("1" * 65_537, 10)
+
+
 def test_rejects_non_text_expression():
     with pytest.raises(PageRangeError):
         parse_page_range(None, 10)
