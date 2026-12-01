@@ -16,6 +16,23 @@ def test_default_request_is_immutable_and_represents_all_pages():
         request.copies_main = 2
 
 
+def test_copy_category_enable_flags_preserve_form_defaults():
+    request = PrintRequest()
+    assert request.copy_main_enabled is True
+    assert request.copy_cc_enabled is False
+    assert request.copy_archive_enabled is False
+    assert request.copy_selected_enabled is False
+
+
+@pytest.mark.parametrize("field", [
+    "copy_main_enabled", "copy_cc_enabled",
+    "copy_archive_enabled", "copy_selected_enabled",
+])
+def test_copy_category_enable_flags_require_booleans(field):
+    with pytest.raises(ValueError):
+        PrintRequest(**{field: 1})
+
+
 def test_explicit_page_selection_keeps_expression_without_interpreting_it():
     selection = PageSelection(PageMode.EXPLICIT, "2,3,5-10")
     assert selection.expression == "2,3,5-10"
