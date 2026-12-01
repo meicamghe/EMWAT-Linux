@@ -36,3 +36,8 @@ The Python Bridge workflow passed on commit `e04a0a0d68a797594dc78f1c4f1bde45187
 ## Printer identifier C-string safety
 
 The request model now rejects embedded NUL characters in a supplied printer identifier, in addition to blank/non-text values. Printer identifiers are passed to native print-system interfaces that use C-string boundaries; rejecting embedded NUL prevents silent truncation to a different destination name. This is input validation only and does not claim that a CUPS/IPP dispatch backend is implemented. A regression test covers embedded-NUL rejection.
+
+
+## Printer identifier validation CI — 2026-12-01
+
+The embedded-NUL printer identifier guard and regression test passed the Python Bridge workflow at commit `f29fc8ace76ef94a919a18a1dec559313aec3fa8`: 217 tests passed, 2 skipped, and 50 subtests passed. [Workflow run](https://github.com/meicamghe/EMWAT-Linux/actions/runs/46595090497). This confirms the request-model validation only; no CUPS/IPP printer enumeration or dispatch is claimed.
