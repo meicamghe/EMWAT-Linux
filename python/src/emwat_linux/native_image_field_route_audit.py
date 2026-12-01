@@ -38,6 +38,9 @@ def audit_native_add_images_routes(
     - inline_binary_candidate: the gate matches and decoded bytes exist;
       this is only an insertion candidate, not an instruction to insert.
     - inline_text_unresolved: the gate matches but the value remains text.
+
+    Presence is distinct from content: paramId="" is still a declared,
+    present external parameter and must not be reclassified as inline data.
     """
     if isinstance(fields, (str, bytes)):
         raise TypeError("fields_must_be_iterable")
@@ -54,7 +57,7 @@ def audit_native_add_images_routes(
             field.mimetype
             and field.mimetype.casefold() == _NATIVE_IMAGE_SENTINEL
         )
-        external = bool(field.external_parameter)
+        external = field.external_parameter is not None
         if not matches:
             route = "outside_native_add_images_gate"
             byte_count = None
