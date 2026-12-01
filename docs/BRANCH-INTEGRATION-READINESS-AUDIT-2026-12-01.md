@@ -346,3 +346,11 @@ The mock descriptor matrix now supplies an actual SANE 16.16 fixed-point range a
 - Added `tools/test_analyze_emwat_td32.py` with malformed-header, invalid-offset, excessive-count, and truncated-table cases, plus a valid empty-directory case.
 - Added `docs/TD32-PARSER-BOUNDARY-HARDENING-2026-12-01.md`.
 - Tests are authored but not executed; no CI workflow was dispatched. This is parser safety work only and does not resolve any print-handler target semantics.
+
+
+## PE VA mapping hardening — 2026-12-01
+
+- Created isolated branch `work/pe-va-file-backed-mapping-2026-12-01` from the printer compatibility workstream.
+- `tools/trace_pe_target.py::va_to_raw` now maps only bytes inside `SizeOfRawData`; virtual zero-fill tails no longer alias unrelated file bytes from a following section or overlay.
+- Added regression tests for file-backed addresses, virtual tails, addresses below ImageBase, and raw offsets beyond the input blob.
+- Tests are authored but not executed; no CI workflow was dispatched. This improves address-trace correctness but does not establish event wiring or print semantics.
