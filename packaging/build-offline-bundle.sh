@@ -1,6 +1,8 @@
 #!/bin/sh
 set -eu
 
+# Keep this builder executable: CI invokes it directly from the checkout.
+
 repo_root=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)
 version=${1:-0.1.0}
 output_dir=${2:-"$repo_root/dist"}
