@@ -55,6 +55,21 @@ public:
     std::optional<double> x_resolution, std::optional<double> y_resolution,
     std::optional<double> common_resolution);
 
+// Validated, bounded geometry for one 8-bit grayscale or RGB SANE frame.
+struct ScanFrameGeometry {
+    std::uint32_t width{};
+    std::uint32_t height{};
+    std::size_t row_bytes{};
+    std::size_t stride{};
+    std::size_t total_bytes{};
+};
+
+// Reject invalid dimensions, unsupported channel counts, undersized strides and frames
+// larger than the scanner adapter's 1 GiB bound before allocating image memory.
+[[nodiscard]] ScanFrameGeometry resolve_scan_frame_geometry(
+    std::int64_t pixels_per_line, std::int64_t lines,
+    std::int64_t bytes_per_line, std::size_t channels);
+
 // Shared single-frame contract used by the SANE adapter and hardware-independent tests.
 // Throws ScannerError when a device reports that additional frames follow.
 void require_single_scan_frame(bool last_frame);

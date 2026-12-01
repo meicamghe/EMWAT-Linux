@@ -13,7 +13,6 @@
 
 namespace emwat {
 namespace {
-constexpr std::size_t max_scan_bytes = 1024ULL * 1024ULL * 1024ULL;
 constexpr SANE_Word max_capability_entries = 4096;
 constexpr std::size_t max_capability_string_length = 256;
 std::mutex& sane_mutex() {
