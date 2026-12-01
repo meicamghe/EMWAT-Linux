@@ -27,3 +27,10 @@ Tests were added but not executed in this environment. No print job, CUPS intera
 Added `resolve_print_pages(mode, page_count, ...)` to turn the three recovered UI modes into an explicit 1-based page tuple. All-pages expands to the full document, current-page requires an in-range integer, and explicit mode delegates to the strict range parser. Cross-mode arguments and unknown modes are rejected.
 
 This is a new Linux-side contract, not recovered Windows handler behavior. It performs no print ordering, recipient expansion, rendering, or dispatch. Unit tests were added but not executed.
+
+
+## Resource bound follow-up
+
+- Both explicit-range parsing and all-pages resolution reject a document page count above 1,000,000 before expanding a page tuple.
+- This is a defensive Linux-side resource ceiling, not a recovered Word limit. A future requirement for documents above this size should replace tuple materialization with a lazy/streaming page-selection representation rather than raising the cap blindly.
+- Regression tests cover both parser and all-pages resolution paths. They are authored but not executed here.
