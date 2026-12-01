@@ -47,6 +47,10 @@ docker run --rm --platform linux/amd64 \
 
         export DEBIAN_FRONTEND=noninteractive
         apt-get update
+        # The target already has LibreOffice Writer. Install it only in this
+        # disposable resolver so python3-uno dependencies are satisfied and
+        # apt downloads UNO plus EMWAT dependencies, not LibreOffice itself.
+        apt-get install -y --no-install-recommends libreoffice-writer
         apt-get \
           -o Dir::Cache::archives=/out/'"$bundle_name"'/debs \
           --download-only --no-install-recommends install -y \
