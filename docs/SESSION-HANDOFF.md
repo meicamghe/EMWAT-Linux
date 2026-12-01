@@ -1169,3 +1169,11 @@ The screenshots `when open.png` and `when close.png` committed on 2026-11-25 exp
 - README now links the new analysis document.
 - Documentation-only change; no application code, tests, installer, or CI workflow changed or run in this documentation update.
 - Product direction remains native Linux with LibreOffice UNO; Wine is not a product dependency or acceptance target.
+
+
+## 2026-12-01 — CUPS stopped-queue preflight warning
+
+- Child branch: `work/cups-preflight-stopped-queue-warning-2026-12-01`, based on `work/cups-preflight-preserve-printer-errors-2026-12-01`.
+- Preflight now keeps queue state separate from accepting-jobs: CUPS state 5 produces a warning, not an automatic hard rejection; unknown state is surfaced as unknown.
+- Added regression tests for stopped and unknown state while the queue still reports accepting jobs.
+- Tests authored but not executed; no CI, actual CUPS daemon, or physical printer check performed.
