@@ -174,7 +174,7 @@ class RecoverySnapshotStore:
             raise RecoveryStoreError("recovery_snapshot_unavailable") from exc
 
     def list_snapshots(self) -> tuple[RecoverySnapshotInfo, ...]:
-        if not self.root.exists() and not self.root.is_symlink():
+        if self.root.is_symlink() or not self.root.exists():
             return ()
         with self._exclusive_store_lock():
             return self._list_snapshots_locked()
