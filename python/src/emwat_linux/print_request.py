@@ -64,6 +64,10 @@ class PrintRequest:
     copies_cc: int = 1
     copies_archive: int = 1
     copies_selected: int = 1
+    copy_main_enabled: bool = True
+    copy_cc_enabled: bool = False
+    copy_archive_enabled: bool = False
+    copy_selected_enabled: bool = False
     remember_settings: bool = False
 
     def __post_init__(self) -> None:
@@ -83,7 +87,11 @@ class PrintRequest:
             value = getattr(self, name)
             if isinstance(value, bool) or not isinstance(value, int) or not 1 <= value <= 200:
                 raise ValueError(f"{name} must be an integer between 1 and 200")
-        for name in ("print_cc_on_main", "selected_cc_only", "remember_settings"):
+        for name in (
+            "print_cc_on_main", "selected_cc_only", "copy_main_enabled",
+            "copy_cc_enabled", "copy_archive_enabled", "copy_selected_enabled",
+            "remember_settings",
+        ):
             if not isinstance(getattr(self, name), bool):
                 raise ValueError(f"{name} must be a boolean")
         if not isinstance(self.page_selection, PageSelection):
