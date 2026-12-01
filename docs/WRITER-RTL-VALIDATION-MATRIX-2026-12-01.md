@@ -59,3 +59,8 @@ Use an anonymized template with known expected output. Record only metadata and 
 ## Current status
 
 The audit and projection are present on the parent branch, with unit tests covering RTL metadata, mixed fa/en run locales, enabled header inspection, and non-disclosure of paragraph text. The next missing proof is a real template rendered through Writer and compared with the corresponding Word output. No such end-to-end visual equivalence is claimed by this document.
+
+
+## Follow-up coverage — 2026-12-01
+
+The unit-test fixture now exercises both previously untested traversal paths: a Writer TextTable with a cell paragraph and a TextFrame with a paragraph. Assertions cover the anonymous cell/frame locations, RTL paragraph metadata, table/frame counters, and non-disclosure of private cell/frame names and paragraph text. These are mocked UNO-object contract tests; they do not replace a real Writer template/rendered-output comparison. The new tests have not been executed in this session.
