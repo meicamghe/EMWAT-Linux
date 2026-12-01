@@ -206,11 +206,9 @@ void collect_resolution_values(SANE_Handle handle, ScannerCapabilities& result) 
             !(descriptor->cap & SANE_CAP_SOFT_DETECT) ||
             (descriptor->type != SANE_TYPE_INT && descriptor->type != SANE_TYPE_FIXED))
             return;
+
         if (descriptor->constraint_type == SANE_CONSTRAINT_RANGE) {
-            if (!descriptor->constraint.range ||
-                (descriptor->type != SANE_TYPE_INT && descriptor->type != SANE_TYPE_FIXED)) {
-                item.read_status = ScannerOptionReadStatus::malformed;
-            } else {
+            if (!descriptor->constraint.range) return;
             const auto* range = descriptor->constraint.range;
             const double minimum = sane_numeric_value(range->min, descriptor->type);
             const double maximum = sane_numeric_value(range->max, descriptor->type);
@@ -219,11 +217,13 @@ void collect_resolution_values(SANE_Handle handle, ScannerCapabilities& result) 
                 result.min_resolution_dpi = minimum;
                 result.max_resolution_dpi = maximum;
             }
-        } else if (descriptor->constraint_type == SANE_CONSTRAINT_WORD_LIST &&
-                   descriptor->constraint.word_list && descriptor->constraint.word_list[0] > 0) {
+        } else if (descriptor->constraint_type == SANE_CONSTRAINT_WORD_LIST) {
+            if (!descriptor->constraint.word_list || descriptor->constraint.word_list[0] <= 0)
+                return;
             const auto count = std::min(descriptor->constraint.word_list[0], max_capability_entries);
             for (SANE_Word i = 1; i <= count; ++i) {
-                const double value = sane_numeric_value(descriptor->constraint.word_list[i], descriptor->type);
+                const double value = sane_numeric_value(
+                    descriptor->constraint.word_list[i], descriptor->type);
                 if (std::isfinite(value) && value > 0.0 && value <= 100000.0)
                     result.discrete_resolutions_dpi.push_back(value);
             }
