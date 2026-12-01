@@ -7,6 +7,7 @@ from __future__ import annotations
 
 
 MAX_DOCUMENT_PAGES = 1_000_000
+MAX_PAGE_EXPRESSION_CHARS = 65_536
 
 
 class PageRangeError(ValueError):
@@ -35,6 +36,10 @@ def parse_page_range(expression: str, page_count: int) -> tuple[int, ...]:
     """
     if not isinstance(expression, str):
         raise PageRangeError("page expression must be text")
+    if len(expression) > MAX_PAGE_EXPRESSION_CHARS:
+        raise PageRangeError(
+            f"page expression exceeds the safety limit ({MAX_PAGE_EXPRESSION_CHARS} characters)"
+        )
     if isinstance(page_count, bool) or not isinstance(page_count, int) or page_count < 1:
         raise PageRangeError("page_count must be a positive integer")
     if page_count > MAX_DOCUMENT_PAGES:
