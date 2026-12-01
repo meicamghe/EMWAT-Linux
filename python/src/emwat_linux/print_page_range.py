@@ -10,6 +10,10 @@ class PageRangeError(ValueError):
     """Raised when an explicit page expression is invalid."""
 
 
+def _is_ascii_digits(value: str) -> bool:
+    return bool(value) and value.isascii() and value.isdecimal()
+
+
 def parse_page_range(expression: str, page_count: int) -> tuple[int, ...]:
     """Expand a 1-based explicit page expression into an ordered tuple.
 
@@ -38,15 +42,15 @@ def parse_page_range(expression: str, page_count: int) -> tuple[int, ...]:
             if term.count("-") != 1:
                 raise PageRangeError(f"invalid page range term: {term!r}")
             raw_start, raw_end = (part.strip() for part in term.split("-", 1))
-            if not raw_start.isdecimal() or not raw_end.isdecimal():
-                raise PageRangeError(f"range endpoints must be positive integers: {term!r}")
+            if not _is_ascii_digits(raw_start) or not _is_ascii_digits(raw_end):
+                raise PageRangeError(f"range endpoints must be ASCII positive integers: {term!r}")
             start, end = int(raw_start), int(raw_end)
             if start > end:
                 raise PageRangeError(f"descending page range is not allowed: {term!r}")
             values = range(start, end + 1)
         else:
-            if not term.isdecimal():
-                raise PageRangeError(f"page number must be a positive integer: {term!r}")
+            if not _is_ascii_digits(term):
+                raise PageRangeError(f"page number must be an ASCII positive integer: {term!r}")
             values = (int(term),)
         for page in values:
             if page < 1:
