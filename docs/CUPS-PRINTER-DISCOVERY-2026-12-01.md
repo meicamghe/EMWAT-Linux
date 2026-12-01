@@ -15,6 +15,7 @@ The Python bridge now has a read-only, injectable pycups adapter in
 - Loads the system `cups` binding lazily; unit tests inject a fake connection,
   so the print request model does not require CUPS at import time.
 - Normalizes daemon/binding exceptions without leaking raw daemon error text.
+- Rejects actual embedded NUL characters in printer metadata and query identifiers before passing values across the CUPS boundary; regression fixtures use Python NUL escapes rather than a literal backslash-plus-zero sequence.
 
 ## Deliberate non-goals
 
