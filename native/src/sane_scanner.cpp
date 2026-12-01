@@ -55,6 +55,20 @@ private:
     bool active_{};
 };
 
+class SaneScanGuard {
+public:
+    explicit SaneScanGuard(SANE_Handle handle) noexcept : handle_(handle) {}
+    ~SaneScanGuard() {
+        if (active_) sane_cancel(handle_);
+    }
+    SaneScanGuard(const SaneScanGuard&) = delete;
+    SaneScanGuard& operator=(const SaneScanGuard&) = delete;
+    void complete() noexcept { active_ = false; }
+private:
+    SANE_Handle handle_{};
+    bool active_{true};
+};
+
 void set_string_option(SANE_Handle handle, const char* name, const std::string& value) {
     SANE_Int index = 0;
     const SANE_Option_Descriptor* descriptor = nullptr;
@@ -280,23 +294,17 @@ ImagePage SaneScannerBackend::scan_one(const std::string& device_id, const ScanO
     auto status = sane_start(device.get());
     if (status != SANE_STATUS_GOOD)
         throw ScannerError(std::string("Cannot start scan: ") + sane_strstatus(status));
+    SaneScanGuard scan_guard(device.get());
 
     SANE_Parameters params{};
     status = sane_get_parameters(device.get(), &params);
-    if (status != SANE_STATUS_GOOD) {
-        sane_cancel(device.get());
+    if (status != SANE_STATUS_GOOD)
         throw ScannerError(std::string("Cannot read scan parameters: ") + sane_strstatus(status));
-    }
 
     // scan_one() promises one complete image. SANE may expose a
     // multi-frame sequence (for example separate color planes); returning
     // only its first frame would silently corrupt the acquired page.
-    try {
-        require_single_scan_frame(params.last_frame != SANE_FALSE);
-    } catch (...) {
-        sane_cancel(device.get());
-        throw;
-    }
+    require_single_scan_frame(params.last_frame != SANE_FALSE);
 
     PixelFormat format;
     std::size_t channels = 0;
@@ -307,14 +315,12 @@ ImagePage SaneScannerBackend::scan_one(const std::string& device_id, const ScanO
         format = PixelFormat::RGB8;
         channels = 3;
     } else {
-        sane_cancel(device.get());
         throw ScannerError("Scanner output must be 8-bit grayscale or 8-bit RGB");
     }
 
     if (params.pixels_per_line <= 0 || params.lines <= 0 || params.bytes_per_line <= 0 ||
         static_cast<std::size_t>(params.pixels_per_line) >
             std::numeric_limits<std::size_t>::max() / channels) {
-        sane_cancel(device.get());
         throw ScannerError("Scanner returned invalid or variable scan dimensions");
     }
 
@@ -323,7 +329,6 @@ ImagePage SaneScannerBackend::scan_one(const std::string& device_id, const ScanO
     const auto row_bytes = width * channels;
     const auto stride = static_cast<std::size_t>(params.bytes_per_line);
     if (stride < row_bytes || height > max_scan_bytes / stride) {
-        sane_cancel(device.get());
         throw ScannerError("Scanner image exceeds the 1 GiB safety limit or has invalid stride");
     }
 
@@ -339,27 +344,24 @@ ImagePage SaneScannerBackend::scan_one(const std::string& device_id, const ScanO
         SANE_Int received = 0;
         status = sane_read(device.get(), chunk.data(), static_cast<SANE_Int>(chunk.size()), &received);
         if (received < 0 || static_cast<std::size_t>(received) > chunk.size()) {
-            sane_cancel(device.get());
             throw ScannerError("Scanner returned an invalid read length");
         }
         if (received > 0) {
             if (static_cast<std::size_t>(received) > stride * height - pixels.bytes.size()) {
-                sane_cancel(device.get());
                 throw ScannerError("Scanner returned more image data than declared");
             }
             pixels.bytes.insert(pixels.bytes.end(), chunk.begin(), chunk.begin() + received);
         }
         if (status == SANE_STATUS_EOF) break;
         if (status != SANE_STATUS_GOOD) {
-            sane_cancel(device.get());
             throw ScannerError(std::string("Scanner read failed: ") + sane_strstatus(status));
         }
         if (received == 0) {
-            sane_cancel(device.get());
             throw ScannerError("Scanner returned no data before end-of-frame");
         }
     }
 
+    scan_guard.complete();
     if (pixels.bytes.size() != stride * height) {
         throw ScannerError("Scanner returned an incomplete image frame");
     }
