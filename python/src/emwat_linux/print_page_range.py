@@ -70,3 +70,38 @@ def parse_page_range(expression: str, page_count: int) -> tuple[int, ...]:
             seen.add(page)
             pages.append(page)
     return tuple(pages)
+
+
+def resolve_print_pages(
+    mode: str,
+    page_count: int,
+    *,
+    current_page: int | None = None,
+    expression: str | None = None,
+) -> tuple[int, ...]:
+    """Resolve the recovered all/current/explicit UI modes to 1-based pages.
+
+    This is a conservative Linux-side contract. It does not claim to reproduce
+    the original Windows print handler's validation or current-page semantics.
+    """
+    if isinstance(page_count, bool) or not isinstance(page_count, int) or page_count < 1:
+        raise PageRangeError("page_count must be a positive integer")
+    if mode == "all":
+        if current_page is not None or expression is not None:
+            raise PageRangeError("all-pages mode does not accept a current page or expression")
+        return tuple(range(1, page_count + 1))
+    if mode == "current":
+        if expression is not None:
+            raise PageRangeError("current-page mode does not accept an expression")
+        if isinstance(current_page, bool) or not isinstance(current_page, int):
+            raise PageRangeError("current-page mode requires an integer current_page")
+        if not 1 <= current_page <= page_count:
+            raise PageRangeError("current_page is outside the document")
+        return (current_page,)
+    if mode == "explicit":
+        if current_page is not None:
+            raise PageRangeError("explicit-page mode does not accept current_page")
+        if expression is None:
+            raise PageRangeError("explicit-page mode requires an expression")
+        return parse_page_range(expression, page_count)
+    raise PageRangeError("mode must be 'all', 'current', or 'explicit'")
