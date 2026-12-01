@@ -60,6 +60,7 @@ class RecoverySnapshotStoreTests(unittest.TestCase):
                 listings = [future.result() for future in futures]
 
             for listing in listings:
+                self.assertIsInstance(listing, tuple)
                 for item in listing:
                     self.assertEqual(
                         item.document_name, f"document-{item.sha256}.doc"
