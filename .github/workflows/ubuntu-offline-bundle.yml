@@ -42,6 +42,50 @@ jobs:
           packaging/build-offline-bundle.sh 0.1.0 "$RUNNER_TEMP/emwat-offline-output"
           test -s "$RUNNER_TEMP/emwat-offline-output/emwat-linux-offline-ubuntu-26.04-amd64.tar.gz"
           tar -tzf "$RUNNER_TEMP/emwat-offline-output/emwat-linux-offline-ubuntu-26.04-amd64.tar.gz" | grep -Fx "emwat-linux-offline-ubuntu-26.04-amd64/emwat.service"
+          if tar -tzf "$RUNNER_TEMP/emwat-offline-output/emwat-linux-offline-ubuntu-26.04-amd64.tar.gz" | grep -E '/debs/libreoffice[^/]*\.deb
+        run: |
+          archive="$RUNNER_TEMP/emwat-offline-output/emwat-linux-offline-ubuntu-26.04-amd64.tar.gz"
+          mkdir -p "$RUNNER_TEMP/emwat-offline-extract"
+          tar -xzf "$archive" -C "$RUNNER_TEMP/emwat-offline-extract"
+          bundle="$RUNNER_TEMP/emwat-offline-extract/emwat-linux-offline-ubuntu-26.04-amd64"
+          docker run --rm --network none --platform linux/amd64 \
+            -v "$bundle:/bundle:ro" emwat-offline-test:ubuntu-26.04 bash -euxc '
+              /bundle/install-offline-bundle.sh
+              dpkg-query -W -f="\${Version}" emwat-linux | grep -Fx 0.1.0
+              python3 -c "import emwat_linux; import emwat_linux.gtk_desktop"
+              emwat-linux-doctor --json > /tmp/emwat-doctor.json
+              grep -F "\"name\": \"uno\"" /tmp/emwat-doctor.json
+              test -x /usr/bin/emwat-linux
+              test -x /usr/bin/emwat-linux-doctor
+              test -s /usr/lib/emwat-linux/systemd/emwat.service
+              grep -F "python3 -m emwat_linux.service" /usr/lib/emwat-linux/systemd/emwat.service
+              dpkg-query -W -f="${Status}" libreoffice-writer | grep -F "install ok installed"
+              test -n "$(dpkg-query -W -f="${Package}" python3-uno)"
+              if dpkg-query -W -f="${Package}\\n" "libreoffice*" 2>/dev/null | grep -q .; then
+                echo "Unexpected LibreOffice package in offline repository" >&2
+                exit 1
+              fi
+            '
+
+      - name: Upload offline installer
+        uses: actions/upload-artifact@v4
+        with:
+          name: emwat-linux-offline-ubuntu-26.04-amd64
+          path: ${{ runner.temp }}/emwat-offline-output/emwat-linux-offline-ubuntu-26.04-amd64.tar.gz
+          if-no-files-found: error
+          retention-days: 30
+; then
+            echo "LibreOffice packages must not be included in the EMWAT bundle" >&2
+            exit 1
+          fi
+          tar -xOzf "$RUNNER_TEMP/emwat-offline-output/emwat-linux-offline-ubuntu-26.04-amd64.tar.gz" emwat-linux-offline-ubuntu-26.04-amd64/emwat.service | grep -F 'python3 -m emwat_linux.service'
+
+      - name: Prepare offline test image with existing LibreOffice Writer
+        run: |
+          docker build --platform linux/amd64 -t emwat-offline-test:ubuntu-26.04 - <<'DOCKERFILE'
+          FROM ubuntu:26.04
+          RUN apt-get update && DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends libreoffice-writer && rm -rf /var/lib/apt/lists/*
+          DOCKERFILE
 
       - name: Install in a clean container with networking disabled
         run: |
