@@ -90,3 +90,8 @@ Not yet proven: ADF multi-page capture, duplex, preview/editor integration, inte
 The current adapter's existing lookups for `mode`, `source`, and `resolution` now stop after at most 4,096 SANE option descriptors. String-list collection inspects at most 4,096 entries and retains at most 256 values; option-name comparisons are length-bounded. Device discovery retains at most 4,096 entries, and device metadata strings are bounded to 256 bytes. Exhausting the option lookup bound fails closed for setters and yields unknown/absent readback rather than continuing an unbounded descriptor walk.
 
 This is a defensive bound on the existing basic capability paths, not the generic descriptor inventory described above. It does not expose raw descriptor metadata, identify duplex controls, or establish that a truncated backend list is complete. The change has not yet been compiled or run in this authoring environment; it needs the native scanner CI and sanitizer matrix before integration.
+
+
+## Device-list truncation behavior
+
+Device discovery now checks the first entry beyond the 4,096-device retention limit. If another device exists, it raises an explicit `ScannerError` rather than returning a partial list that callers could mistake for a complete inventory. The check is bounded to one additional sentinel entry. This does not validate the safety or completeness of backend-owned pointer storage beyond the SANE API contract; it only prevents silent application-level truncation. Native compilation and sanitizer validation remain required.
