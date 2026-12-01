@@ -63,6 +63,7 @@ docker run --rm --platform linux/amd64 \
           -o Dir::Cache::archives=/out/'"$bundle_name"'/debs \
           --download-only --no-install-recommends install -y \
           "/out/$APP_DEB" python3-cryptography python3-keyring libperl5.40 \
+          # Persian font families are part of the offline runtime payload.
           fonts-ir fonts-vazirmatn fonts-irannastaliq
 
         cp "/out/$APP_DEB" "/out/'"$bundle_name"'/debs/"
