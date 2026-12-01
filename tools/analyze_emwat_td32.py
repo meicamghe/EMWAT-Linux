@@ -40,9 +40,19 @@ def find_td32(blob):
     return None
 
 def parse_td32(blob, base, end, dir_off):
+    if base < 0 or end < base or end > len(blob) or dir_off < 0:
+        raise ValueError("Invalid TD32 image bounds")
     directory = base + dir_off
+    if directory < base or directory + 16 > end:
+        raise ValueError("Truncated TD32 subsection directory header")
     hdr_size, ent_size, count, next_dir, flags = struct.unpack_from("<HHIII", blob, directory)
-    if ent_size < 12 or count > 100000 or directory + hdr_size + count*ent_size > end:
+    if (
+        hdr_size < 16
+        or ent_size < 12
+        or count > 100000
+        or directory + hdr_size > end
+        or directory + hdr_size + count * ent_size > end
+    ):
         raise ValueError("Invalid TD32 subsection directory")
     entries = []
     for i in range(count):
