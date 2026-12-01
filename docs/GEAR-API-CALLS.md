@@ -196,3 +196,18 @@ The two x87 extended constants used by `EmbedTextToImage` are:
 - `0.3937` — inches per centimetre. Type value 4 divides pixels-per-centimetre values by this constant to obtain pixels per inch.
 
 The normalized four-value tuple is passed to `IG_image_resolution_set` with mode argument 3. This makes the DPI normalization explicit; the exact semantics of GEAR mode 3 still need confirmation.
+
+## GEAR import and preview UI crosswalk — 2026-11-29
+
+The actual PE IAT map supersedes TD32 thunk labels:
+- `0x004AFF00 → 0x00630CF8 → IG_image_dimensions_get`
+- `0x004AFF08 → 0x00630CF4 → IG_image_resolution_get`
+- `0x004AFF10 → 0x00630CF0 → IG_image_resolution_set`
+- `0x004AFF18 → 0x00630CD8 → IG_IP_color_promote`
+- `0x004AFF20 → 0x00630CEC → IG_save_JPEG_quality_set`
+- `0x004AFF28 → 0x00630CE8 → IG_scan_source_select`
+- `0x004AFF30 → 0x00630CE4 → IG_scan_pages`
+- `0x004AFF38 → 0x00630CE0 → IG_IP_crop`
+
+GScanPreview calls the same API surface: `SelectScanner` sets JPEG quality to 65 and calls `IG_scan_pages` twice; `ShowCropRectangle` calls `IG_scan_source_select`; `PaintBoxMouseDown` calls `IG_IP_crop`; `LoadImageToGearHandle` calls `IG_image_dimensions_get`. Its `Scan` method iterates pages and writes page files through Win32 file I/O. Multi-page iteration is evidenced; duplex remains unproven. Do not conflate this GEAR path with ImageEn/WIA editor acquisition.
+

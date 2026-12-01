@@ -69,7 +69,7 @@ jobs:
       - name: Trace direct callers of exact Winspool import thunks
         shell: bash
         run: |
-          for target in 0x004044B4 0x004044BC 0x004044C4 0x004044CC 0x004044D4 0x004044DC 0x004044E4; do
+          for target in 0x004044B4 0x004044BC 0x004044C4 0x004044CC 0x004044D4 0x004044DC 0x004044E4 0x0047D448 0x0047CAF0 0x0047CC94 0x0047D238; do
             safe=${target#0x}
             python tools/trace_td32_callers.py analysis-input/EmwatMethods.bpl1 "$target" \
               "printer-queue/thunk-callers-$safe.md"

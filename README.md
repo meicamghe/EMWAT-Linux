@@ -22,11 +22,13 @@ EMWAT واسط محلی بین اتوماسیون تحت وب الماس گام 
 
 ## وضعیت فعلی
 
-پروژه از مرحله تحلیل اولیه عبور کرده و اکنون هسته‌های Python، پل HTTP محلی، parser/dispatcher، مسیر EditWordDocument، اتصال LibreOffice UNO، بازیابی دوره‌ای، ذخیره‌سازی اختیاری رمزگذاری‌شده و backend اسکن SANE با پشتیبانی از صفحات چندفریمی RGB و batch محدود ADF simplex را دارد. یک پوسته کنترلی GTK4 با diagnostics، پنجره Recovery و کنترل‌های Supervisor تزریق‌شده اضافه شده و لانچر per-user نیز نصب/حذف‌پذیر است. در اجرای عادی، چون پیکربندی معتبر Almas هنوز فراهم نشده، Supervisor تزریق نمی‌شود و listener خودکار شروع نمی‌شود. رابط تنظیمات و مدیریت کامل سرویس، اجرای واقعی در مرورگر الماس گام، mapping کامل فیلدهای Word، قراردادهای Cancel/Discard و بسته‌بندی اجرایی نهایی همچنان باقی مانده‌اند.
+پروژه از مرحله تحلیل اولیه عبور کرده و اکنون هسته‌های Python، پل HTTP محلی، parser/dispatcher، مسیر EditWordDocument، اتصال LibreOffice UNO، بازیابی دوره‌ای، ذخیره‌سازی اختیاری رمزگذاری‌شده و backend اسکن SANE با پشتیبانی از صفحات چندفریمی RGB و batch محدود ADF simplex را دارد. پوسته کنترلی GTK4، diagnostics، پنجره Recovery و لانچر per-user نیز پیاده‌سازی شده‌اند. در شاخه کاری PR شماره ۶، ترکیب BridgeSupervisor در نقطه ورود عادی GTK و راه‌اندازی خودکار پس از بررسی وابستگی‌های Python/LibreOffice/UNO پیاده‌سازی شده است؛ این موضوع با پذیرش زنده در Almas یکسان نیست و ذخیره‌سازی واقعی سند در Almas هنوز تأیید نشده است. mapping کامل فیلدهای Word و signData، تکمیل TIFF/GDI+، قرارداد wire برای Cancel/Discard، پذیرش سخت‌افزار چاپ/اسکن و بسته‌بندی نهایی همچنان باز هستند. وضعیت دقیق و جدیدترین CI در [نقطه کنترل مهندسی PR #6](docs/ENGINEERING-CHECKPOINT-2026-11-28-PR6.md) ثبت می‌شود.
 
 گزارش کامل وضعیت، شواهد، موارد نامشخص و گام‌های بعدی در این فایل نگهداری می‌شود:
 
 - [گزارش وضعیت و نقطه ادامه پروژه](docs/PROJECT-STATUS.md)
+- [فهرست رشته‌ها و متدهای EmwatMethods.bpl](docs/EMWATMETHODS-STRING-INVENTORY-2026-11-29.md)
+- [رفع شکست CI نصب‌کننده آفلاین Ubuntu 26.04](docs/OFFLINE-INSTALLER-CI-FIX-2026-11-29.md)
 - [نقشه جامع پوشش مهندسی معکوس و اولویت‌بندی کارها](docs/REVERSE-ENGINEERING-MASTER-PLAN.md)
 - [تحلیل IPC و چرخه عمر Agent و Service](docs/AGENT-SERVICE-IPC-ANALYSIS.md)
 - [تحلیل آرشیو SevenZip و AutoSave](docs/SEVENZIP-ARCHIVE-ANALYSIS.md)
@@ -144,11 +146,14 @@ Cancel-سپس-بستن دوباره، روی Ubuntu آزمایش شده و مو�
 رابط کامل دسکتاپ و بسته نصب نهایی هنوز تکمیل نشده‌اند. پروژه هنوز آماده انتشار
 یا استفاده عملیاتی نیست.
 
-## Latest component verification — 2026-11-23
+## Latest component verification — 2026-11-29
 
-- Python bridge: [workflow 45186092495](https://github.com/meicamghe/EMWAT-Linux/actions/runs/45186092495) passed **289 tests**; package install and the doctor, GTK application and desktop-entry helper console commands passed.
-- Native image core: [workflow 45186091897](https://github.com/meicamghe/EMWAT-Linux/actions/runs/45186091897) passed build/CTest (**4/4**), ASan/UBSan (**4/4**) and Debian package lifecycle, including fake SANE page-reader tests.
-- GTK desktop: [workflow 45184251362](https://github.com/meicamghe/EMWAT-Linux/actions/runs/45184251362) passed **6 smoke tests**; per-user launcher install, desktop-file validation and uninstall passed.
-- LibreOffice UNO: [workflow 45182739787](https://github.com/meicamghe/EMWAT-Linux/actions/runs/45182739787) passed **25 tests** on a code-equivalent head; subsequent changes were scanner-native tests and documentation/workflow updates.
+- Python bridge run [#1657](https://github.com/meicamghe/EMWAT-Linux/actions/runs/46257554716) passed **346 tests, 3 skipped**.
+- GTK desktop smoke run [#722](https://github.com/meicamghe/EMWAT-Linux/actions/runs/46257554732) passed.
+- Debian application package lifecycle run [#489](https://github.com/meicamghe/EMWAT-Linux/actions/runs/46257554785) passed build, install, upgrade and removal.
+- Native image core run [#908](https://github.com/meicamghe/EMWAT-Linux/actions/runs/46257554819) passed build/CTest, ASan/UBSan and Debian package lifecycle.
+- Ubuntu 26.04 amd64 offline installer run [#9](https://github.com/meicamghe/EMWAT-Linux/actions/runs/46257554827) passed the clean-container installation with networking disabled, doctor/entry-point checks, and artifact upload. Artifact: `emwat-linux-offline-ubuntu-26.04-amd64` (about 218 MB).
 
-These are component-level CI results, not release acceptance. Live Almas browser integration, verified Cancel/Discard response semantics, complete WordConfig/signature/image mapping, Windows .easz interoperability, physical scanner acceptance, and complete production bridge packaging/supervision remain open. PR #2 remains Draft and unmerged.
+The seven parallel reverse-engineering follow-up jobs are not all complete yet: native regression passed in both workflows and ImageEn acquisition passed; image UI/VMT, Word print COM, scanner result ownership and Word printer-thread analysis were still running at the latest poll. Do not report those lanes as fully closed until their runs and artifacts are reviewed.
+
+These are component and packaging CI results, not release acceptance. Live Almas browser integration and Almas persistence, complete WordConfig/signature/image mapping, Windows .easz interoperability, physical scanner/printer acceptance, and TIFF byte parity remain open. PR #6 is Draft/open/unmerged (base: `feature/recovery-retention-policy`); do not merge without explicit instruction.

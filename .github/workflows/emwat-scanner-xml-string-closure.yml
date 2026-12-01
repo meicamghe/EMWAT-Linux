@@ -5,6 +5,7 @@ on:
       - 'analysis-input/EmwatMethods.bpl1'
       - 'tools/trace_td32_procedure_skipdata.py'
       - 'tools/list_td32_symbols.py'
+      - 'tools/trace_td32_immediate_refs.py'
       - '.github/workflows/emwat-scanner-xml-string-closure.yml'
   workflow_dispatch:
 
@@ -34,7 +35,7 @@ jobs:
             Get_MaxResolution Set_MaxResolution Get_MaxFileSize Set_MaxFileSize \
             NewScanDocument LoadRequestXML VerifyConstraints \
             > scanner-xml-strings/symbol-index.md
-          for target in 0x004E9D5C 0x004EA94C 0x004EAA08 0x004EAAD8 0x004EAB58 0x004EAC2C 0x004EACB0 0x004EAD84 0x004EAE08 0x004F2B18 0x004F2C4C; do
+          for target in 0x004EB7F4 0x004EB8BC 0x004EB908 0x004EB9C0 0x004EBA48 0x004EBB04 0x004EBB90 0x004EBC50 0x004EBD0C 0x004EBD98 0x004E9D5C 0x004EA94C 0x004EAA08 0x004EAAD8 0x004EAB58 0x004EAC2C 0x004EACB0 0x004EAD84 0x004EAE08 0x004F21DC 0x004F2558 0x004F2A94 0x004F2B18 0x004F2C4C 0x004F32F4 0x004F2A28 0x004F2A78 0x004F2A8C 0x004F29A0 0x004F29F4 0x004EA760 0x004EA7A8; do
             safe=${target#0x}
             python tools/trace_td32_procedure_skipdata.py analysis-input/EmwatMethods.bpl1 "$target" \
               "scanner-xml-strings/procedure-$safe.md" || true
@@ -47,7 +48,11 @@ jobs:
           base=pe.OPTIONAL_HEADER.ImageBase
           procdir=Path("scanner-xml-strings")
           addrs={0x004E9188,0x004E9DE4,0x004E9E00,0x004F2BF8,0x004F2C0C,
-                 0x004F31F8,0x004F3210,0x004F3224,0x004F3238}
+                 0x004F22A4,0x004F31F8,0x004F3210,0x004F3224,0x004F3238,
+                 0x004F2A28,0x004F2A78,0x004F2A8C,0x004F29E0,0x004F29F4,
+                 0x004EA920,0x004EA9C7,0x004EA9F8,0x004EB87C,0x004EB890,0x004EB8AC,0x004EB8EC,0x004EB9B0,
+                 0x004EBA38,0x004EBAF0,0x004EBB7C,0x004EBC24,0x004EBC40,
+                 0x004EBCF8,0x004EBD84,0x004EBE40}
           for p in procdir.glob("procedure-*.md"):
               txt=p.read_text()
               for m in re.finditer(r"(?:mov|push)\s+(?:edx|ecx|eax)?,?\s*(0x[0-9a-fA-F]{6,8})",txt):
@@ -67,6 +72,15 @@ jobs:
               except Exception as exc: out.append(f"0x{va:08X}: {exc}")
           Path("scanner-xml-strings/decoded-strings.md").write_text("\n".join(out)+"\n")
           PY
+          for target in 0x004F22A4 0x004EBAF0 0x004EBCF8 0x004EBE40 0x004F2BF8 0x004F2A78 0x004F2A8C; do
+            safe=${target#0x}
+            python tools/trace_td32_immediate_refs.py analysis-input/EmwatMethods.bpl1 "$target" \
+              "scanner-xml-strings/immediate-refs-$safe.md" || true
+          done
+          cat <<'EOF' >> scanner-xml-strings/README.md
+
+          The immediate-reference reports identify code sites that pass the response status/errorCode/imageName/encoding literals to XML helpers. They do not detect computed pointers or indirect VMT calls.
+          EOF
       - uses: actions/upload-artifact@v4
         if: always()
         with:

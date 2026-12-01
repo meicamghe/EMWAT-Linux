@@ -56,3 +56,8 @@ The static Windows evidence currently does not establish whether the production 
 - Source and unit tests confirm the current algorithm and its guardrails.
 - CI can validate deterministic fake-SANE behavior.
 - No physical scanner, ADF, duplex, or full Almas acceptance is claimed by this document.
+
+## 2026-11-29 — Color-depth compatibility audit
+
+The SANE reader currently enforces `params.depth == 8` and accepts interleaved Gray/RGB or planar 8-bit RGB. Result formats are Gray8 and RGB8 (24-bit total). It rejects 1-bit and 4-bit frames and cannot emit an indexed/palettized 8-bit page. Thus it can represent EMWAT colorDepth 8 only as grayscale and 24 as RGB; colorDepth 1/4 and the 256-color interpretation of 8 are not covered. The scanner options allow setting a generic SANE `mode`, but no automatic EMWAT colorDepth-to-mode negotiation exists. Keep this as an explicit gap pending source-depth metadata and TIFF format support.
+

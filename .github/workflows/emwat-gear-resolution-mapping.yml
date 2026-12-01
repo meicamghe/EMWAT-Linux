@@ -31,18 +31,133 @@ jobs:
         run: |
           mkdir -p gear-resolution
           python tools/list_td32_symbols.py analysis-input/EmwatMethods.bpl1 \
-            TGearImgProc TImageFormat TImageResolution GetResolution Resolution \
+            TGearImgProc TImageFormat TImageResolution GetResolution Resolution TfrmGScanPreview TfrmImageTools SelectScanner ShowCropRectangle PaintBoxMouseDown LoadImageToGearHandle GearErrorHandling TScanCommand TResultImage TSetOfSinglePageImages TSetOfMultiPageImages IG_scan_pages IG_scan_source_select IG_IP_crop IG_scan_source IG_scan_select_source IG_scan_source_open IG_scan_source_close IG_scan_source_get IG_scan_source_enum IG_scan_source_list \
             > gear-resolution/symbol-index.md
-          for target in 0x004AFF08 0x004EEF30 0x004ECD60; do
+          for target in 0x004AFF00 0x004AFF08 0x004AFF10 0x004AFF18 0x004AFF20 0x004AFF28 0x004AFF30 0x004AFF38 0x004EEF30 0x004EEEC4 0x004ECD60 0x004EF088 0x004EF9CC 0x004EFA96 0x004EFF6C 0x004EFF83 0x0061E036 0x0061E059 0x0061E3DF 0x004F0084 0x004F21DC 0x004F22E4 0x004F2558 0x004EC8B4 0x004ED168 0x004ED298 0x0061DEF4 0x0061DC80; do
             safe=${target#0x}
             python tools/trace_td32_procedure_skipdata.py analysis-input/EmwatMethods.bpl1 "$target" \
               "gear-resolution/procedure-$safe.md" || true
             python tools/trace_td32_callers.py analysis-input/EmwatMethods.bpl1 "$target" \
               "gear-resolution/callers-$safe.md" || true
           done
+      - name: Cross-check GEAR scanner import symbol ownership
+        shell: bash
+        run: |
+          python - <<'PY'
+          from pathlib import Path
+          import re, subprocess, sys
+          p=Path("gear-resolution/symbol-index.md")
+          text=p.read_text()
+          rows=[]
+          for line in text.splitlines():
+              m=re.match(r"\| `(0x[0-9A-Fa-f]+)` \|.*\| `([^|]+)` \|$", line)
+              if not m: continue
+              va,name=m.groups()
+              folded=name.casefold()
+              if any(k in folded for k in ("ig_scan","ig_ip_crop","ig_image_resolution")):
+                  rows.append((va,name))
+          Path("gear-resolution/gear-import-candidates.txt").write_text(
+              "\n".join(f"{va} {name}" for va,name in rows)+"\n")
+          for va,name in rows:
+              safe=va[2:]
+              subprocess.run([sys.executable,"tools/trace_td32_procedure_skipdata.py",
+                  "analysis-input/EmwatMethods.bpl1",va,
+                  f"gear-resolution/import-{safe}.md"],check=True)
+              subprocess.run([sys.executable,"tools/trace_td32_callers.py",
+                  "analysis-input/EmwatMethods.bpl1",va,
+                  f"gear-resolution/import-callers-{safe}.md"],check=True)
+          PY
+
+
+      - name: Decode authoritative GEAR IAT-to-thunk map
+        shell: bash
+        run: |
+          python - <<'PY'
+          from pathlib import Path
+          import pefile, struct, re
+          path=Path("analysis-input/EmwatMethods.bpl1")
+          blob=path.read_bytes()
+          pe=pefile.PE(data=blob, fast_load=False)
+          base=pe.OPTIONAL_HEADER.ImageBase
+          imports={}
+          for desc in getattr(pe,"DIRECTORY_ENTRY_IMPORT",[]):
+              dll=desc.dll.decode("ascii","replace") if desc.dll else "?"
+              for imp in desc.imports:
+                  if imp.address and imp.name:
+                      imports[int(imp.address)] = (dll,imp.name.decode("ascii","replace"))
+          symbols={}
+          for line in Path("gear-resolution/symbol-index.md").read_text().splitlines():
+              m=re.match(r"\| \x60(0x[0-9A-Fa-f]+)\x60 \|.*\| \x60([^|]+)\x60 \|$",line)
+              if m: symbols[int(m.group(1),16)]=m.group(2)
+          out=["# GEAR IAT / thunk / TD32 label crosswalk","",
+               "PE import table and indirect-jump target are authoritative. TD32 thunk labels are recorded separately because their names may be stale or shifted.",""]
+          for va in (0x004AFF00,0x004AFF08,0x004AFF10,0x004AFF18,0x004AFF20,0x004AFF28,0x004AFF30,0x004AFF38):
+              try:
+                  off=pe.get_offset_from_rva(va-base)
+                  raw=blob[off:off+6]
+                  if raw[:2] != b"\xff\x25": raise ValueError(f"unexpected thunk bytes {raw.hex()}")
+                  iat=struct.unpack_from("<I",raw,2)[0]
+                  api=imports.get(iat,("unresolved","unresolved"))
+                  out += [f"## 0x{va:08X}",f"- raw: {raw.hex(' ')}",
+                          f"- IAT: 0x{iat:08X}",
+                          f"- import: {api[0]}!{api[1]}",
+                          f"- TD32 label: {symbols.get(va,'(no matching TD32 symbol)')}",""]
+              except Exception as exc: out += [f"## 0x{va:08X}",f"- error: {exc}",""]
+          Path("gear-resolution/gear-iat-thunk-crosswalk.md").write_text("\n".join(out)+"\n")
+          PY
+      - name: Trace GScanPreview and image-tools scanner UI methods
+        shell: bash
+        run: |
+          python - <<'PY'
+          from pathlib import Path
+          import re, subprocess, sys
+          source=Path("gear-resolution/symbol-index.md").read_text()
+          targets=[]
+          for line in source.splitlines():
+              m=re.match(r"\| \x60(0x[0-9A-Fa-f]+)\x60 \|.*\| \x60([^|]+)\x60 \|$",line)
+              if not m: continue
+              va,name=m.groups()
+              folded=name.casefold()
+              if ("@gscanpreview@tfrmgscanpreview@" in folded or
+                  "@imageprocessing@tgearimgproc@" in folded or
+                  "@simpleeditorform@tfrmsimpleimageeditor@" in folded or
+                  "@scancommandunit@tscancommand@" in folded or
+                  "@ipresultimageunit@tresultimage@" in folded or
+                  "@ipresultimageunit@tsetofsinglepageimages@" in folded or
+                  "@ipresultimageunit@tsetofmultipageimages@" in folded):
+                  targets.append((va,name))
+          targets=sorted(set(targets))
+          Path("gear-resolution/scanner-ui-methods.txt").write_text(
+              "\n".join(f"{va} {name}" for va,name in targets)+"\n")
+          for va,name in targets:
+              safe=va.replace("0x","")
+              subprocess.run([sys.executable,"tools/trace_td32_procedure_skipdata.py",
+                  "analysis-input/EmwatMethods.bpl1",va,
+                  f"gear-resolution/ui-{safe}.md"],check=True)
+              subprocess.run([sys.executable,"tools/trace_td32_callers.py",
+                  "analysis-input/EmwatMethods.bpl1",va,
+                  f"gear-resolution/ui-callers-{safe}.md"],check=True)
+          PY
+
+      - name: Inspect scanner result-image class reference and virtual dispatch
+        shell: bash
+        run: |
+          set -euo pipefail
+          out=gear-resolution
+          python tools/inspect_delphi_vmt_address.py analysis-input/EmwatMethods.bpl1 0x004F0414 \
+            > "$out/result-image-class-vmt-004F0414.md"
+          python tools/trace_pe_target.py analysis-input/EmwatMethods.bpl1 0x00404D5C \
+            "$out/result-image-factory-helper-00404D5C.md"
+          python tools/trace_td32_callers.py analysis-input/EmwatMethods.bpl1 0x00404D5C \
+            "$out/result-image-factory-callers-00404D5C.md"
+          python tools/trace_pe_target.py analysis-input/EmwatMethods.bpl1 0x004AFEE8 \
+            "$out/result-image-force-single-helper-004AFEE8.md"
+          python tools/trace_td32_callers.py analysis-input/EmwatMethods.bpl1 0x004AFEE8 \
+            "$out/result-image-force-single-callers-004AFEE8.md"
       - uses: actions/upload-artifact@v4
         if: always()
         with:
           name: emwat-gear-resolution-field-mapping
           path: gear-resolution/
           if-no-files-found: error
+

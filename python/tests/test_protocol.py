@@ -7,6 +7,7 @@ from emwat_linux.protocol import (
     ProtocolError,
     parse_method_call,
     serialize_word_document_response,
+    serialize_scan_response,
 )
 
 
@@ -135,6 +136,67 @@ class MethodEnvelopeTests(unittest.TestCase):
         document = b"x" * (1024 * 1024)
         with self.assertRaisesRegex(ProtocolError, "response_size_invalid"):
             serialize_word_document_response(document, max_response_bytes=1024)
+
+
+    def test_serializes_recovered_scan_response_shape(self):
+        image_data = b"\x00EMWAT synthetic scan page\xff"
+        response = serialize_scan_response(
+            image_data,
+            status="success",
+            error_code="0",
+            image_name="page-001.tif",
+        )
+        root = ET.fromstring(response)
+        self.assertEqual(root.tag, "response-scan")
+        self.assertEqual(root.attrib, {"status": "success", "errorCode": "0"})
+        image = root.find("./scaned-image")
+        self.assertIsNotNone(image)
+        self.assertEqual(image.attrib, {
+            "imageName": "page-001.tif",
+            "encoding": "base64",
+        })
+        self.assertEqual(base64.b64decode(image.text, validate=True), image_data)
+
+    def test_scan_response_escapes_xml_attributes_and_supports_empty_payload(self):
+        response = serialize_scan_response(
+            b"",
+            status="success&ready",
+            error_code="E<1",
+            image_name='page "A"&B.tif',
+        )
+        root = ET.fromstring(response)
+        self.assertEqual(root.attrib["status"], "success&ready")
+        self.assertEqual(root.attrib["errorCode"], "E<1")
+        image = root.find("./scaned-image")
+        self.assertIsNotNone(image)
+        self.assertEqual(image.attrib["imageName"], 'page "A"&B.tif')
+        self.assertEqual(image.attrib["encoding"], "base64")
+        self.assertIn(image.text, (None, ""))
+
+    def test_scan_response_can_represent_error_without_image_child(self):
+        response = serialize_scan_response(
+            status="error",
+            error_code="scanner_io_error",
+        )
+        root = ET.fromstring(response)
+        self.assertEqual(root.tag, "response-scan")
+        self.assertEqual(root.attrib, {
+            "status": "error",
+            "errorCode": "scanner_io_error",
+        })
+        self.assertIsNone(root.find("./scaned-image"))
+
+    def test_scan_response_serializer_validates_inputs_and_preflights_size(self):
+        with self.assertRaises(ProtocolError):
+            serialize_scan_response(status="")
+        with self.assertRaises(TypeError):
+            serialize_scan_response("not bytes", status="success")
+        with self.assertRaises(TypeError):
+            serialize_scan_response(b"x", status="success", error_code=1)
+        with self.assertRaises(ValueError):
+            serialize_scan_response(b"x", status="success", max_response_bytes=True)
+        with self.assertRaises(ProtocolError):
+            serialize_scan_response(b"x" * 1024, status="success", max_response_bytes=64)
 
     def test_rejects_non_bytes(self):
         with self.assertRaises(TypeError):

@@ -183,3 +183,14 @@ Run 50 (45794156659) completed successfully; Word/Printer artifact 15104841284 i
 - THidePrintingThread.Execute is 3,096 bytes, but only 1,885 bytes were decoded by the current trace; the remaining 1,211 bytes are unresolved. The decoded section contains indirect interface dispatches, page-index loops, file-stream operations and repeated file-existence polling with sleeps/retries.
 - The TWordApplication ActivePrinter getter/setter wrappers have no direct TD32 CALL xrefs in this artifact. Do not claim the code explicitly sets ActivePrinter.
 - Actual Winspool job submission/completion and final output delivery remain unproven. No physical printer or Wine printer acceptance was performed.
+
+## Hidden Word print-worker closure — 2026-11-29
+
+`THidePrintingThread.Execute` creates a hidden Word.Application via late-bound IDispatch, sets `DisplayAlerts=0` and `Visible=0`, assigns `ActivePrinter` from the selected GAM printer, opens the document through `Documents.Open`, and invokes `ActiveDocument.PrintOut`. It checks Word's `BackgroundPrintingStatus`, deletes a stale `JobFinishes.GAM` sentinel, then polls `FileExists` every 10 ms. Deadline: 30 seconds + 2 seconds per page.
+
+On timeout, Windows-only recovery invokes `taskkill.exe /f /t /im zvprtsrv.exe`, `net stop Spooler`, sleeps 3000 ms, then `net start Spooler` and sleeps 50 ms. The shell verb is `Open` on older Windows and `RunAs` on newer Windows. Cleanup sets Word documents' `Saved` property true, closes them, and quits Word.Application.
+
+Helper crosswalk: `0x004032C0=FileExists`, `0x004026B4=DeleteFileW`, `0x004028D0=Sleep`, `0x00402818=GetVersionExW`, `0x00404494=ShellExecuteW`, `0x00403398=Sysutils.Time`, `0x00403578=VarCmpGT`, `0x00404F04=TApplication.ProcessMessages`, `0x00403488=System.Variants.DispInvoke`. The worker does not create/write the sentinel; its producer is outside this BPL.
+
+Installer launch: `GetZanInstallDir` uses `ShellExecuteW` at `0x00404494` to launch `GAMPrinterSetup.exe` with no command-line arguments, hidden show mode, and `Open`/ `RunAs` chosen by OS major version. It polls the `zvprt1` queue up to 300 × 100 ms. Helper `0x0040275C` is `GetPrivateProfileStringW`, reading `ZVPsrc\save.ini` / `[save] basefilename`; it is not ShellExecute. `CheckPrinterPaused` writes `general.ini`: `hidestsdialog=1`, `sentinel=1`, `sentinelfile=JobFinishes.GAM`.
+

@@ -36,7 +36,7 @@ jobs:
             AddChild ChildNodes Attributes GetDocumentElement NodeName NodeValue \
             NewScanDocument LoadRequestXML VerifyConstraints Finalization \
             > scanner-xml-interface/symbol-index.md
-          for target in 0x004E9D5C 0x004F2B18 0x004F2C4C 0x004F32F4 0x004E9188 0x0062A7FC 0x0062A850; do
+          for target in 0x004E9D5C 0x004F2B18 0x004F2C4C 0x004F32F4 0x004E9188 0x0062A7FC 0x0062A850 0x004EA760 0x004EA7A8 0x004EB7F4 0x004EB8BC 0x004EB908 0x004EB9C0 0x004EBA48 0x004EBB04 0x004F2558 0x004F2A28 0x004F2A78 0x004F2A8C 0x004F29A0 0x004F29F4 0x004F2A94 0x0044B498 0x0044B488 0x0044B4C0 0x0044B4D8 0x0044B508; do
             safe=${target#0x}
             python tools/trace_td32_procedure_skipdata.py analysis-input/EmwatMethods.bpl1 "$target" \
               "scanner-xml-interface/procedure-$safe.md" || true
@@ -45,6 +45,50 @@ jobs:
             python tools/scan_pe_pointer_refs.py analysis-input/EmwatMethods.bpl1 "$target" \
               "scanner-xml-interface/pointers-$safe.md" || true
           done
+          for helper in 0x00401250 0x00401448 0x0044B488 0x0044B498 0x0044B4C0 0x0044B4D8 0x0044B508 0x004012F8 0x00403520 0x00403518 0x00401238; do
+            safe=${helper#0x}
+            python tools/trace_pe_target.py analysis-input/EmwatMethods.bpl1 "$helper" \
+              "scanner-xml-interface/helper-$safe.md" 48 || true
+          done
+          python tools/resolve_delphi_vmt_slots.py analysis-input/EmwatMethods.bpl1 scanner-xml-interface/delphi-vmt-slots.md || true
+          python tools/inspect_delphi_vmt_address.py analysis-input/EmwatMethods.bpl1 0x004E98A4 scanner-xml-interface/txmloutputtype-vmt.md || true
+          python tools/inspect_delphi_vmt_address.py analysis-input/EmwatMethods.bpl1 0x004E958C scanner-xml-interface/txmlconfigtype-vmt.md || true
+          python tools/list_td32_symbols.py analysis-input/EmwatMethods.bpl1 TXMLConfigType TXMLOutputType TXMLConstraintsType TXMLResponseScanType TXMLScanDocumentType TXMLScanedImageType TXMLScannedImageType TXMLScanedImage TXMLScannedImage Get_ImageName Set_ImageName Get_Encoding Set_Encoding Get_Image Set_Image Get_Data Set_Data \
+            > scanner-xml-interface/schema-accessor-symbols.md
+          python - <<'PY'
+          from pathlib import Path
+          import subprocess
+          import sys
+
+          source = Path("scanner-xml-interface/schema-accessor-symbols.md").read_text()
+          rows = []
+          for line in source.splitlines():
+              cols = [part.strip() for part in line.strip().strip("|").split("|")]
+              if len(cols) != 5 or not cols[0].startswith("`0x"):
+                  continue
+              address, name = cols[0].strip("`"), cols[4].strip("`")
+              folded = name.casefold()
+              if any(token in folded for token in (
+                  "@get_", "@set_", "afterconstruction", "newscandocument", "loadrequestxml"
+              )):
+                  rows.append((address, name))
+          rows = sorted(set(rows))
+          Path("scanner-xml-interface/schema-accessor-selected.txt").write_text(
+              "\n".join(f"{address} {name}" for address, name in rows) + "\n"
+          )
+          for address, name in rows:
+              safe = address.replace("0x", "")
+              subprocess.run([
+                  sys.executable, "tools/trace_td32_procedure_skipdata.py",
+                  "analysis-input/EmwatMethods.bpl1", address,
+                  f"scanner-xml-interface/accessor-{safe}.md"
+              ], check=True)
+              subprocess.run([
+                  sys.executable, "tools/trace_td32_callers.py",
+                  "analysis-input/EmwatMethods.bpl1", address,
+                  f"scanner-xml-interface/accessor-callers-{safe}.md"
+              ], check=True)
+          PY
       - uses: actions/upload-artifact@v4
         if: always()
         with:
@@ -81,6 +125,11 @@ jobs:
               ("VerifyConstraints boolean literal C",0x004F3224),
               ("VerifyConstraints boolean literal D",0x004F3230),
               ("Finalization color-mode label",0x004F32DC),
+              ("GetNextPage response key candidate A",0x004F2A28),
+              ("GetNextPage response key candidate B",0x004F2A78),
+              ("GetNextPage response key candidate C",0x004F2A8C),
+              ("GetNextPage response key candidate D",0x004F29A0),
+              ("GetNextPage response key candidate E",0x004F29F4),
           ]
           out=["# Scanner XML inline constant candidates","",
                "Decoded text is a static candidate; use callsite context before assigning schema meaning.",""]

@@ -24,8 +24,9 @@ permissions:
   contents: read
 
 concurrency:
-  group: emwat-parallel-re-${{ github.ref }}
-  cancel-in-progress: true
+  # Preserve independent commit evidence runs; newer pushes must not cancel active analysis.
+  group: emwat-parallel-re-${{ github.ref }}-${{ github.sha }}
+  cancel-in-progress: false
 
 jobs:
   word-print-com:
@@ -135,6 +136,7 @@ jobs:
         run: |
           mkdir -p parallel-re/word-print/connector-handlers
           python tools/decode_pe_strings.py analysis-input/EmwatMethods.bpl1 \
+            0x005EE9F4 0x005EEA88 0x005EEAA0 0x005EEABC 0x005EEAD4 \
             0x005EED54 0x005EED6C 0x005EEDB4 0x005EEDCC \
             0x005EEE81 0x005EEE88 0x005EEEFF 0x005EF0EC 0x005EF10C \
             0x005EF1A4 0x005EF1DC \
@@ -146,7 +148,7 @@ jobs:
         shell: bash
         run: |
           mkdir -p parallel-re/word-print/connector-handlers/shared-helpers
-          targets=(0046C9E0 005EFF4C 00502F70 0050291C 005E72B8 005E9B4C 005E9BC0 00404D5C 0044CE44 0046D2E4 0046DE84 0046E324 0046E3CC 004738CC)
+          targets=(0046C9E0 0046DC8C 005EFF4C 00502F70 0050291C 005E72B8 005E9B4C 005E9BC0 00404D5C 0044CE44 0046D2E4 0046DE84 0046E324 0046E3CC 004738CC)
           pids=()
           for target in "${targets[@]}"; do
             (
@@ -175,6 +177,15 @@ jobs:
             0x0047D880 0x0047D8A0 \
             0x0047D161 0x0047D170 0x0047D1EC 0x0047D218 0x0047D228 0x0047D168 \
             > parallel-re/word-print/printer-string-constants.md
+      - name: Decode Word content-control field names and controller keys
+        run: |
+          python tools/decode_pe_strings.py analysis-input/EmwatMethods.bpl1 \
+            0x004A5F1C 0x004A8F48 \
+            0x004A9098 0x004A90BC 0x004A90D0 \
+            0x004A9340 0x004A9360 0x004A9388 0x004A93AC 0x004A93D8 \
+            0x004A97F0 0x004A9814 0x004A999C \
+            0x004A9C40 0x004A9C60 0x004A9C70 \
+            > parallel-re/word-print/content-control-field-constants.md
       - name: Resolve Winspool printer enumeration helper
         run: |
           mkdir -p parallel-re/word-print/printer-api

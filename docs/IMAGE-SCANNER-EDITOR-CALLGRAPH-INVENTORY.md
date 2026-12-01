@@ -720,3 +720,104 @@ Detailed artifact findings: `docs/REVERSE-ENGINEERING-RUN48.md`. No production n
 - The hidden print thread's current trace covers 1,885 of 3,096 bytes. It contains indirect interface dispatches, per-page loops and file-stream/polling behavior, but not a proven spool completion signal.
 - TWordApplication.Get_ActivePrinter and Set_ActivePrinter wrappers have no direct TD32 CALL xrefs in the artifact.
 - Full evidence and caveats: docs/REVERSE-ENGINEERING-DEEP-FOLLOWUP-2026-11-26.md. These findings do not establish physical printer or live Almas acceptance.
+
+
+## Run 51 — scanner ColorDepth enum crosswalk
+
+The deep scanner artifact `15263439921` cross-checks `TScanCommand.VerifyConstraints` (`0x004F2C4C`) with `TScanCommand.Finalization` (`0x004F32F4`) and closes the exact internal colour selector mapping:
+
+- `1` = black/white (`سياه/سفيد`)
+- `4` = grayscale (`طيف سياه و سفيد`)
+- `8` = grayscale or 256 colours (`طيف سياه و سفيد يا 256 رنگ`)
+- `24` = 24-bit colour (`رنگي 24 بيت`)
+- `0` is the unmatched/default stored value, not a fifth supported mode.
+
+The selector is a byte at `TScanCommand+0x08`; the adjacent option fields are min resolution `+0x0C`, max resolution `+0x10`, and max file size `+0x14`. This closes the static numeric enum crosswalk, not physical-device or SANE parity. Detailed evidence: `docs/SCANNER-XML-SERIALIZATION-CONTRACT-2026-11-28.md`.
+
+## 2026-11-29 — TGearImgProc VMT/field crosswalk
+
+The production scanner's `TGearImgProc` VMT is at `0x004EE074` (self-pointer confirmed; instance size `0x60`). First virtual slots: `+0 HasError`, `+4 CheckOutputParameter`, `+8 SelectScanner`. Field table includes `FResultImage +0x24`, `FOpened +0x28`, `FPageCount +0x2C`, `FCurrentPage +0x30`, `FImageFileName +0x34`, `FErrorCode +0x4C`.
+
+`TGearImgProc.SelectScanner` calls `IG_scan_pages` at `0x004EFA96`; return goes to `FErrorCode`. It calls interface-like methods on `FOpened` at slots +0x0C and +0x04, and uses `GetEditorModalResult` to map byte 0/1/2/3 to 0/`0x80028`/`0x15`/2. These are raw arguments only; no ADF/duplex semantics are assigned.
+
+The method named `SetCurrentPage` does not read its integer argument and calls `IG_scan_source_select` with VMT slot +0 result. `TfrmGScanPreview.ShowCropRectangle` is a second direct source-select caller. Keep this separate from the UI preview's two `IG_scan_pages` calls.
+
+## 2026-11-29 — TGearImgProc field offset correction
+
+Withdraw the prior exact field-name/offset mapping. The class VMT and first three virtual slots are confirmed; field-table output is still raw and not parsed. Direct method-body offsets only: HasError reads +0x24; SelectScanner reads +0x28 and stores IG_scan_pages result at +0x4C; the long method at +0x004EFF94 bounds an integer by +0x30 and stores it at +0x34. The short method labelled SetCurrentPage ignores its integer argument and calls IG_scan_source_select with virtual slot +0 result. Keep these as raw facts until the field table is decoded.
+
+## 2026-11-29 — ImageEn editor acquisition and print imports
+
+The ImageEn editor acquisition path resolves as TIEWia.GetRoot (0x004B0104) → TImageEnMIO.SelectAcquireSource (0x004B0124) → TImageEnMIO.Acquire (0x004B012C). InsertPicture passes global API-set byte 0x0050A410=0x01, sets MIO +0x38=1, then calls Acquire. Exact TIEAcquireApi enum bit remains conditional pending PKIECtrl23 RTTI; current ImageEn docs list TWAIN/WIA/DCIM options, so TWAIN-only is not asserted.
+
+Other imports: PrintImage 0x004B0154, GetImageCount 0x004B0174, GetMultiSelectedImagesCount 0x004B0184, GetMultiSelectedImages 0x004B0194, MultiSelectSortList 0x004B01B4, SetJpegQuality 0x004B01EC, MoveImage 0x004B020C. DoPrintingPanel calls PrintImage four times and enumerates image count/multi-selection. ScanPicture remains a one-byte ret stub. This editor path is distinct from production GEAR.
+
+## GEAR32PD scanner API — import and direct-call crosswalk (2026-11-29)
+
+The import table confirms the actual legacy DLL exports and thunk mapping:
+
+| EMWAT thunk | IAT slot | Imported symbol |
+|---|---:|---|
+| `0x004AFF30` | `0x00630CE4` | `GEAR32PD.DLL!IG_scan_pages` |
+| `0x004AFF28` | `0x00630CE8` | `GEAR32PD.DLL!IG_scan_source_select` |
+
+Direct callsites:
+
+- `IG_scan_pages`: `TGearImgProc.SelectScanner` at `0x004EFA96`; returned EAX is stored in `TGearImgProc+0x4C`. Also called by `TfrmGScanPreview.SelectScanner` at `0x0061E036` and `0x0061E059`.
+- `IG_scan_source_select`: `TGearImgProc.SetCurrentPage` at `0x004EFF83`; zero return is treated as failure. Also called by `TfrmGScanPreview.ShowCropRectangle` at `0x0061E3DF`.
+
+This establishes the imported API names and the application call graph, but not the precise parameter ABI or behavioral semantics. The name `IG_scan_pages` is not enough to assert ADF behavior; the use of `IG_scan_source_select` in a current-page routine likewise means the symbol name must not be translated directly into user-facing semantics without the call argument and callee contract. The TWAIN docs for newer `IG_TWAIN_*` exports are not proof of equivalence to these legacy `IG_scan_*` exports.
+
+### Linux porting implications
+
+- Keep GEAR scanner selection separate from the ImageEn/WIA image-editor acquisition path.
+- Keep scanner selection, current-page selection, crop preview, scan execution, and page delivery as distinct operations in the Linux adapter.
+- Do not claim duplex support based on this static evidence.
+- Current SANE support remains one-page scan and ADF simplex only; physical device validation remains pending.
+
+## GEAR32PD complete scanner/image-I/O thunk crosswalk — 2026-11-29
+
+The import table and thunk disassembly correct an easy naming trap in TfrmGScanPreview.SelectScanner: thunk 0x004AFF20 is **IG_save_JPEG_quality_set** (IAT 0x00630CEC), not IG_scan_get_default_DS. The caller passes constant 0x41 (decimal 65), so this path sets JPEG quality to 65 before the subsequent scanner calls.
+
+### Exact imported thunks
+
+| Thunk | IAT | GEAR32PD export |
+|---|---:|---|
+| 0x004AFE98 | 0x00630D2C | IG_load_FD |
+| 0x004AFEA0 | 0x00630D28 | IG_save_FD |
+| 0x004AFEB8 | 0x00630D1C | IG_image_delete |
+| 0x004AFEC0 | 0x00630D18 | IG_image_is_valid |
+| 0x004AFED8 | 0x00630D0C | IG_error_check |
+| 0x004AFEE0 | 0x00630D08 | IG_error_clear |
+| 0x004AFEE8 | 0x00630D04 | IG_error_get |
+| 0x004AFF20 | 0x00630CEC | IG_save_JPEG_quality_set |
+| 0x004AFF28 | 0x00630CE8 | IG_scan_source_select |
+| 0x004AFF30 | 0x00630CE4 | IG_scan_pages |
+| 0x004AFF38 | 0x00630CE0 | IG_IP_crop |
+
+The export name IG_scan_get_default_DS appears in the DLL export catalog, but it is not one of the BPL's static imports in this import table. Do not infer a call to it from thunk 0x004AFF20.
+
+### Callsite separation
+
+- IG_scan_pages: called by TGearImgProc.SelectScanner at 0x004EFA96; the EAX return is stored in TGearImgProc+0x4C. It is also called twice by TfrmGScanPreview.SelectScanner at 0x0061E036 and 0x0061E059. Those two preview calls push different constants (0x28 versus 2) and a final flag 1; the full parameter semantics remain unresolved.
+- IG_scan_source_select: called by TGearImgProc.SetCurrentPage at 0x004EFF83 and TfrmGScanPreview.ShowCropRectangle at 0x0061E3DF. The SetCurrentPage path treats a zero return as failure. The exact argument type/meaning is not proven by the symbol name.
+- IG_save_JPEG_quality_set: called by TfrmGScanPreview.SelectScanner at 0x0061DF66 with 65 (0x41).
+- TfrmGScanPreview.Scan (0x0061DC80) loops over image pages and uses IG_load_FD, IG_save_FD, and IG_image_delete for file-descriptor/image handling. This is downstream image processing, not the acquisition call itself.
+- IG_error_check/get/clear are used in the GEAR scanner-selection and preview paths for error-state handling.
+- IG_IP_crop is imported, but the inspected direct-call scan did not yet establish its direct caller.
+
+This narrows the scanner contract but does not establish ADF/duplex behavior. In particular, the two IG_scan_pages call modes (0x28 and 2) must not be relabeled as simplex/duplex until the legacy ABI or device traces prove that mapping. Keep the GEAR scanner path separate from ImageEn/WIA and SANE.
+
+## GEAR preview mode branch decoded — 2026-11-29
+
+The focused GEAR artifact (run 46246225477, artifact 15304395077) decodes the branch condition inside TfrmGScanPreview.SelectScanner:
+
+- The path/extension string at this+0x458 is compared with the UTF-16LE literal ".tif" at 0x0061E130.
+- If the extension is ".tif", the subsequent IG_scan_pages call at 0x0061E036 pushes mode constant 0x28; otherwise the call at 0x0061E059 pushes mode constant 2.
+- Both branches pass the output path, the value returned by helper 0x004049CC, and trailing flag 1 to IG_scan_pages. Interpreted in logical stack order, the observed arguments are (helper-return, path, mode, 1).
+- Before the format branch, the routine calls IG_save_JPEG_quality_set with 0x41 (65), and the operation/log strings decode to "Scan-Set JPEG Quality" and "Scan-Scan Pages".
+- After the call, it checks the global GEAR error state, invokes the current-page helper, and validates the image handle at this+0x428 with IG_image_is_valid.
+
+This proves that the 0x28-versus-2 branch is selected by the output filename extension, not by an ADF/duplex setting. The values are format-path selectors in this call context; their exact GEAR enum names remain unproven. The preview DFM exposes TIFF/JPEG radio buttons and defaults TIFF checked, which is consistent with—but does not alone prove—the extension mapping.
+
+The separate TfrmGScanPreview.Scan method loops through pages and uses IG_load_FD/IG_save_FD/IG_image_delete to build the selected output container. Its format-like argument is 0x40028 when this+0x434 equals 1, otherwise 0x80028. Keep these raw values tied to the observed TIFF/JPEG UI state until the legacy GEAR prototype confirms the exact enum labels.

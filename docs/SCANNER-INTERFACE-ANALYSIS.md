@@ -807,3 +807,60 @@ Workflow run `43157168446` با موفقیت اجرا شد؛ artifact `139165262
 - Added hardware-independent boundary tests for exact-fit rejection, negative/zero sizes, the 256-byte maximum and oversize descriptors.
 - This limits allocation exposure from malformed or hostile SANE backends; it does not expand scanner functionality or establish ADF/duplex support.
 - CI for code head 1474babe6b1caed58d014bc0a85c76bf67268633 is running; record the final workflow results only after completion.
+
+# GEAR32PD callsite and VMT correction — 2026-11-29
+
+The production scanner path now has a verified `TGearImgProc` VMT/field crosswalk. VMT `0x004EE074`, instance size `0x60`; first virtual slots are `+0 HasError`, `+4 CheckOutputParameter`, `+8 SelectScanner`. Field RTTI names include `FResultImage +0x24`, `FOpened +0x28`, `FPageCount +0x2C`, `FCurrentPage +0x30`, `FImageFileName +0x34`, `FErrorCode +0x4C`.
+
+`TGearImgProc.SelectScanner` calls `IG_scan_pages` at `0x004EFA96` and stores the return in `FErrorCode`. `FOpened` is accessed through interface-like virtual slots `+0x0C` and `+0x04`; its precise type remains unknown. `GetEditorModalResult` maps byte values 0,1,2,3 to 0,`0x80028`,`0x15`,2. The call frame also includes a caller Boolean and other values. These raw arguments are not assigned scanner mode meanings.
+
+The TD32-labelled `SetCurrentPage` at `0x004EFF6C` does not reference its integer argument and calls `IG_scan_source_select` at `0x004EFF83` with the return from VMT slot +0 (HasError). `TfrmGScanPreview.ShowCropRectangle` at `0x0061E3DF` is a second caller, passing helper `0x004049CC` output. Thus this export is not proven to be a page-index setter.
+
+`TfrmGScanPreview.SelectScanner` is a distinct acquisition path: it sets JPEG quality `0x41`, calls `IG_scan_pages` in two branches with raw constants `(1,0x28)` and `(1,2)`, output path and helper-produced argument, then validates an image handle. Do not map these constants to duplex/ADF until the deployed legacy GEAR32PD prototype is identified.
+
+No physical scanner acceptance is claimed.
+
+## 2026-11-29 — VMT/field table correction
+
+The class VMT and leading virtual slots are verified, but the earlier field-name/offset pairs are withdrawn. The current inspection script emitted raw field-table bytes without decoding entries. Direct evidence only: `HasError` reads object offset +0x24 and calls interface slot +0x0C; `SelectScanner` reads +0x28 and calls interface slots +0x0C/+0x04; `IG_scan_pages` return is stored at +0x4C. The long body at `0x004EFF94` behaves as an integer page-index setter (bounds +0x30, writes +0x34), while the short body labelled SetCurrentPage ignores its integer argument and calls `IG_scan_source_select`. Do not assign field names until a parser and code cross-check are complete.
+
+## 2026-11-29 — Production scanner constraints and GEAR boundary
+
+`TScanCommand.Finalization` maps colorDepth values 1/4/8/24 to black/white, grayscale, grayscale-or-256-colors, and 24-bit color. minResolution is command +0x0C, maxResolution +0x10, maxFileSize +0x14 KiB. The next-page suffix table is .tif/.jpg/.bmp. The connector uses euGetASFileName for unique output naming and calls GetNextPage.
+
+TGearImgProc VMT 0x004EE074 has verified self-pointer/size/class and leading slots +0 HasError, +4 CheckOutputParameter, +8 SelectScanner. Exact field-name/offset pairs remain withdrawn until raw RTTI is parsed. Direct code only: HasError reads +0x24 and calls interface slot +0x0C; SelectScanner reads +0x28, calls slots +0x0C/+0x04, calls IG_scan_pages and stores result at +0x4C. Long TD32-labelled SetEditorForm bounds integer using +0x30 and writes +0x34; short SetCurrentPage ignores its integer argument and calls IG_scan_source_select. No ADF/Duplex semantics assigned.
+
+## 2026-11-29 — SANE depth mapping gap
+
+The current SANE reader accepts only 8-bit Gray or 8-bit/channel RGB (24-bit total); 1-bit and 4-bit frames are rejected. No indexed 8-bit palette output is represented. The Windows scanner contract's colorDepth 1/4/8/24 therefore maps only partially: Gray8 and RGB24 are covered, while bitonal, 4-bit grayscale, and 256-color palette output remain unsupported. No automatic mode negotiation is implemented. Preserve original depth or reject; do not silently convert and claim parity.
+
+## GEAR preview mode branch decoded — 2026-11-29
+
+The focused GEAR artifact (run 46246225477, artifact 15304395077) decodes the branch condition inside TfrmGScanPreview.SelectScanner:
+
+- The path/extension string at this+0x458 is compared with the UTF-16LE literal ".tif" at 0x0061E130.
+- If the extension is ".tif", the subsequent IG_scan_pages call at 0x0061E036 pushes mode constant 0x28; otherwise the call at 0x0061E059 pushes mode constant 2.
+- Both branches pass the output path, the value returned by helper 0x004049CC, and trailing flag 1 to IG_scan_pages. Interpreted in logical stack order, the observed arguments are (helper-return, path, mode, 1).
+- Before the format branch, the routine calls IG_save_JPEG_quality_set with 0x41 (65), and the operation/log strings decode to "Scan-Set JPEG Quality" and "Scan-Scan Pages".
+- After the call, it checks the global GEAR error state, invokes the current-page helper, and validates the image handle at this+0x428 with IG_image_is_valid.
+
+This proves that the 0x28-versus-2 branch is selected by the output filename extension, not by an ADF/duplex setting. The values are format-path selectors in this call context; their exact GEAR enum names remain unproven. The preview DFM exposes TIFF/JPEG radio buttons and defaults TIFF checked, which is consistent with—but does not alone prove—the extension mapping.
+
+The separate TfrmGScanPreview.Scan method loops through pages and uses IG_load_FD/IG_save_FD/IG_image_delete to build the selected output container. Its format-like argument is 0x40028 when this+0x434 equals 1, otherwise 0x80028. Keep these raw values tied to the observed TIFF/JPEG UI state until the legacy GEAR prototype confirms the exact enum labels.
+
+## TScanCommand VMT field table — final object layout (2026-11-29)
+
+The completed VMT/field-table artifact (workflow run 46246499897, artifact 15304881124) identifies TScanCommand VMT 0x004F1F94, instance size 0x40, and the following Delphi fields:
+
+| Offset | Exact TD32 field name | Meaning |
+|---:|---|---|
+| +0x20 | ResultImage | Current TResultImage object |
+| +0x24 | FEditorForm | Image editor form reference |
+| +0x28 | FCommandState | GetNextPage/DoRequest state byte (observed values 1–4) |
+| +0x29 | FIsNextPageRequest | Boolean selecting NextPage vs NewDocument path |
+| +0x2C | FPreviousReturnedFileName | Previous returned image filename |
+| +0x30 | FRequestXML | Request-side scan-document XML object |
+| +0x34 | FResponseXML | Response-side response-scan XML object |
+| +0x38 | FHasConstraints | Constraint-presence flag |
+
+This supersedes any earlier tentative naming of +0x29 as a generic error flag: it is FIsNextPageRequest. The state byte at +0x28 is FCommandState; its values 1–4 are still not fully semantically named. The request and response XML objects are separate fields, not one shared document object. The class's constructor initializes FResponseXML.Status to "error"; the successful GetNextPage path changes it to "success".

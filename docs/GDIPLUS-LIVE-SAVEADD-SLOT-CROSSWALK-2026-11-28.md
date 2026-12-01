@@ -89,3 +89,47 @@ The next local extraction command should include the class metadata and the cand
     python3 scripts/dump_pe_va_ranges.py analysis-input/EmwatMethods.bpl1 --range 0x00484700:0x300 --range 0x0047DD2C:0xA0 --range 0x0062EE88:0x90
 
 This exposes the candidate VMT/class records around `0x00484728`, the interface metadata, and the candidate pointer region. The actual pointer values must be checked against executable PE sections and TD32 procedure boundaries before assigning method names. No code/workflow change was made here because changing `tools/**` would trigger another push workflow.
+
+
+## Correction — 2026-11-29 import/wrapper audit
+
+The operation-level Save/SaveAdd/Flush sequence described above is retained as an ABI/control-flow hypothesis, but the slot-to-wrapper mapping is not fully closed. A direct comparison of the raw PE thunk bytes, PE import descriptors, TD32 procedure labels, and wrapper bodies found disagreements. In particular, `0x00490A18` is labelled SaveAdd(image, encoder parameters) but calls `0x00481C64`, whose actual IAT target is `GdipSaveImageToFile`; the three native arguments appear image/image/encoder-parameters shaped, not image/filename/encoder-parameters. The exact five callsite-to-interface-table mapping remains open. See `docs/GDIPLUS-IMPORT-WRAPPER-RECONCILIATION-2026-11-29.md`; this correction supersedes the earlier “functional cycle complete” phrasing.
+
+## Correction — TIFF slot ownership (2026-11-29)
+
+The earlier “candidate table ownership unresolved” wording is superseded. The TGPImage VMT at `0x00484780` references interface table `0x00484704`; its entry specifies vtable `0x00484678` and interface subobject offset `0x14`. This matches the `+0x14` pointer adjustment in both SeparateImages constructor paths and the `-0x14` adjustor thunks. From this verified vtable: `+0x48` → `0x00490A18` Save(filename, image format, encoder parameters) → GdipSaveImageToFile; `+0x5C` → `0x00490A84` SaveAdd(image, encoder parameters) → GdipSaveAddImage; `+0x58` → `0x00490AE8` SaveAdd(encoder parameters) → GdipSaveAdd. The +0x70 and +0x74 cells are at `0x004846E8` and `0x004846EC`; their thunk targets are the last two narrow static-analysis tasks. The exact EAT-based wrapper map and evidence are in `docs/GDIPLUS-IMPORT-WRAPPER-RECONCILIATION-2026-11-29.md`.
+
+
+## 2026-11-29 — Full TGPImage TIFF dispatch closure
+
+The final parallel artifact resolves all five SeparateImages indirect slots through the verified TGPImage interface vtable at `0x00484678`:
+
+- `+0x48` → `TGPImage.Save(UnicodeString, IGPImageFormat, IGPEncoderParameters)` → `GdipSaveImageToFile`.
+- `+0x70` → `TGPImage.GetFrameCount(GUID)` → `GdipImageGetFrameCount` (wrapper `0x0049021C`, thunk `0x00481D04`, IAT `0x00630788`).
+- `+0x74` → `TGPImage.SelectActiveFrame(GUID, UINT)` → `GdipImageSelectActiveFrame` (wrapper `0x00490B28`, thunk `0x00481D0C`, IAT `0x00630784`).
+- `+0x5C` → `TGPImage.SaveAdd(IGPImage, IGPEncoderParameters)` → `GdipSaveAddImage`.
+- `+0x58` → `TGPImage.SaveAdd(IGPEncoderParameters)` → `GdipSaveAdd`.
+
+Constructor provenance is also closed: `0x0048FF60` converts the UnicodeString path with `rtl230.bpl!@System@@UStrToPWChar`; the false embedded-color-management flag at both SeparateImages constructor sites selects `GdipLoadImageFromFile` (not the ICM variant); the object is converted to its interface subobject with offset `0x14`; `IntfCopy` and `IntfClear` manage the interface locals. The VMT interface entry's vtable pointer and offset match this exactly.
+
+This establishes the static native sequence: **Save(MultiFrame) → GetFrameCount → SelectActiveFrame → SaveAddImage(FrameDimensionPage) for each additional frame → SaveAdd(Flush)**. Encoder GUID/value semantics and runtime file/Almas acceptance remain separate gates. No Linux runtime implementation was changed from static evidence.
+
+Analysis workflow run: https://github.com/meicamghe/EMWAT-Linux/actions/runs/46226716628
+Detailed evidence: `docs/GDIPLUS-IMPORT-WRAPPER-RECONCILIATION-2026-11-29.md`.
+
+
+
+## Run 31 — TIFF codec and worker completion closure (2026-11-29)
+
+The GDI+ TIFF path is now fully resolved at the static level. TGPImageFormat.GetTiff (0x0048ED8C) returns the TIFF codec cache interface at 0x0062B338; InitializeCodecs (0x0048EDA8) populates the BMP/JPEG/GIF/TIFF/PNG cache from the native codec FormatId GUIDs. The TIFF ImageFormat GUID is B96B3CB1-0728-11D3-9D7B-0000F81EF32E.
+
+Encoder GUID/value map:
+- EncoderSaveFlag GUID 292266FC-AC40-47BF-8CFC-A85B89A655DE: 18=MultiFrame, 23=FrameDimensionPage, 20=Flush.
+- EncoderCompression GUID E09D739D-CCD4-44EE-8EBA-3FBF8BE4FC58: value 2=LZW.
+- FrameDimensionPage GUID 7462DC86-6180-4C7E-8E3F-EE7333A7A483.
+
+The complete SeparateImages dispatch is Save(filename/TIFF codec) → GetFrameCount → SelectActiveFrame → SaveAddImage per additional page → SaveAdd(Flush). This closes the static GDI+ interface/VMT/API and encoder semantics. Runtime TIFF output, Windows/Linux parity, and live Almas acceptance remain open.
+
+The Word print worker's JobFinishes.GAM sentinel is a separate stage: FileExists polling every 10 ms, deadline 30 seconds + 2 seconds per page, then Windows-only taskkill/Spooler recovery. The sentinel producer is not in this BPL. The .tif output suffix is separate; do not conflate it with JobFinishes.GAM. Linux should use a scoped per-job CUPS/IPP completion signal rather than global spooler recovery.
+
+Evidence: workflow run 46227178460; full crosswalk in docs/GDIPLUS-IMPORT-WRAPPER-RECONCILIATION-2026-11-29.md.

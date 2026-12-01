@@ -1,0 +1,68 @@
+name: Ubuntu 26.04 offline installer
+
+on:
+  pull_request:
+    paths:
+      - 'packaging/**'
+      - 'python/src/emwat_linux/**'
+      - 'python/pyproject.toml'
+      - '.github/workflows/ubuntu-offline-bundle.yml'
+  push:
+    branches:
+      - main
+    paths:
+      - 'packaging/**'
+      - 'python/src/emwat_linux/**'
+      - 'python/pyproject.toml'
+      - '.github/workflows/ubuntu-offline-bundle.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ubuntu-offline-bundle-${{ github.event.pull_request.number || github.ref }}-${{ github.sha }}
+  cancel-in-progress: false
+
+jobs:
+  build-and-install-offline:
+    runs-on: ubuntu-26.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Validate installer shell scripts
+        run: |
+          sh -n packaging/build-offline-bundle.sh
+          sh -n packaging/install-offline-bundle.sh
+          sh -n packaging/build-application-package.sh
+
+      - name: Build dependency-complete offline bundle
+        run: |
+          packaging/build-offline-bundle.sh 0.1.0 "$RUNNER_TEMP/emwat-offline-output"
+          test -s "$RUNNER_TEMP/emwat-offline-output/emwat-linux-offline-ubuntu-26.04-amd64.tar.gz"
+
+      - name: Install in a clean container with networking disabled
+        run: |
+          archive="$RUNNER_TEMP/emwat-offline-output/emwat-linux-offline-ubuntu-26.04-amd64.tar.gz"
+          mkdir -p "$RUNNER_TEMP/emwat-offline-extract"
+          tar -xzf "$archive" -C "$RUNNER_TEMP/emwat-offline-extract"
+          bundle="$RUNNER_TEMP/emwat-offline-extract/emwat-linux-offline-ubuntu-26.04-amd64"
+          docker run --rm --network none --platform linux/amd64 \
+            -v "$bundle:/bundle:ro" ubuntu:26.04 bash -euxc '
+              /bundle/install-offline-bundle.sh
+              dpkg-query -W -f="\${Version}" emwat-linux | grep -Fx 0.1.0
+              python3 -c "import emwat_linux; import emwat_linux.gtk_desktop"
+              emwat-linux-doctor --json > /tmp/emwat-doctor.json
+              grep -F "\"name\": \"uno\"" /tmp/emwat-doctor.json
+              test -x /usr/bin/emwat-linux
+              test -x /usr/bin/emwat-linux-doctor
+            '
+
+      - name: Upload offline installer
+        uses: actions/upload-artifact@v4
+        with:
+          name: emwat-linux-offline-ubuntu-26.04-amd64
+          path: ${{ runner.temp }}/emwat-offline-output/emwat-linux-offline-ubuntu-26.04-amd64.tar.gz
+          if-no-files-found: error
+          retention-days: 30

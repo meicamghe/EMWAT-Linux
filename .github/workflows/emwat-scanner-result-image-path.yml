@@ -1,0 +1,52 @@
+name: EMWAT scanner result imageName ownership
+on:
+  push:
+    paths:
+      - 'analysis-input/EmwatMethods.bpl1'
+      - 'tools/trace_td32_procedure_skipdata.py'
+      - 'tools/trace_td32_callers.py'
+      - 'tools/inspect_delphi_vmt_address.py'
+      - 'tools/scan_td32_indirect_vtable_calls.py'
+      - '.github/workflows/emwat-scanner-result-image-path.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: emwat-scanner-result-image-path-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  result-image-path:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pip install pefile capstone
+      - name: Trace result-image factory, filename helper and response getter
+        shell: bash
+        run: |
+          mkdir -p scanner-result-image
+          for target in 0x0044A998 0x004EC8B4 0x004ECF38 0x004ED150 0x004ED298 0x004ED344 0x004F2558 0x004F21DC 0x004F22E4; do
+            safe=${target#0x}
+            python tools/trace_td32_procedure_skipdata.py analysis-input/EmwatMethods.bpl1 "$target" "scanner-result-image/procedure-$safe.md" || true
+          done
+          for target in 0x0044A998 0x004EC8B4 0x004ECF38 0x004ED150 0x004ED298 0x004ED344 0x004F0174; do
+            safe=${target#0x}
+            python tools/trace_td32_callers.py analysis-input/EmwatMethods.bpl1 "$target" "scanner-result-image/callers-$safe.md" || true
+          done
+          for vmt in 0x004EC558 0x004EC628 0x004EC788; do
+            safe=${vmt#0x}
+            python tools/inspect_delphi_vmt_address.py analysis-input/EmwatMethods.bpl1 "$vmt" "scanner-result-image/vmt-$safe.md" || true
+          done
+          python tools/scan_td32_indirect_vtable_calls.py analysis-input/EmwatMethods.bpl1 scanner-result-image/indirect-slots.md 0x8 0x1c 0xb4 0xb8 || true
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: emwat-scanner-result-image-path
+          path: scanner-result-image/
+          if-no-files-found: error

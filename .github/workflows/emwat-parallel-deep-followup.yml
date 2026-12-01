@@ -20,8 +20,9 @@ permissions:
   contents: read
 
 concurrency:
-  group: emwat-deep-followup-${{ github.ref }}
-  cancel-in-progress: true
+  # Preserve independent commit evidence runs; newer pushes must not cancel active analysis.
+  group: emwat-deep-followup-${{ github.ref }}-${{ github.sha }}
+  cancel-in-progress: false
 
 jobs:
   scanner-result-ownership:
@@ -39,7 +40,7 @@ jobs:
           mkdir -p deep-followup/scanner-result
           python tools/list_td32_symbols.py analysis-input/EmwatMethods.bpl1 \
             TResultImage TSetOfSinglePageImages TSetOfMultiPageImages \
-            GetScanFilePath GetResponseFileName ShiftSerial \
+            GetScanFilePath GetResponseFileName ShiftSerial Ipresultimageunit@Finalization \
             > deep-followup/scanner-result/symbol-index.md
           python - <<'PY'
           from pathlib import Path
@@ -57,7 +58,7 @@ jobs:
               name = cols[4].strip("`")
               if any(term in name.casefold() for term in (
                   "tresultimage", "tsetofsinglepageimages", "tsetofmultipageimages",
-                  "getscanfilepath", "getresponsefilename", "shiftserial"
+                  "getscanfilepath", "getresponsefilename", "shiftserial", "ipresultimageunit@finalization"
               )):
                   rows.append((address, name))
           rows = sorted(set(rows))
@@ -79,6 +80,11 @@ jobs:
                   f"deep-followup/scanner-result/callers-{safe}.md"
               ], check=True)
           PY
+          for va in 0x004EC8B4 0x004ED168 0x004ED298 0x004ED61C; do
+            safe=${va#0x}
+            python tools/trace_td32_procedure_skipdata.py analysis-input/EmwatMethods.bpl1 "$va" \
+              "deep-followup/scanner-result/procedure-$safe-skipdata.md"
+          done
       - name: Inspect global scan-state table and paging references
         run: |
           python tools/scan_pe_pointer_refs.py analysis-input/EmwatMethods.bpl1 0x0062A7F0 \
@@ -481,6 +487,20 @@ jobs:
             deep-followup/imageen/import-004B01FC.md 8
           python tools/trace_pe_target.py analysis-input/EmwatMethods.bpl1 0x004B0204 \
             deep-followup/imageen/import-004B0204.md 8
+          python tools/trace_pe_target.py analysis-input/EmwatMethods.bpl1 0x004B0104 \
+            deep-followup/imageen/import-004B0104.md 8
+          python tools/trace_pe_target.py analysis-input/EmwatMethods.bpl1 0x004B0124 \
+            deep-followup/imageen/import-004B0124.md 8
+          python tools/trace_pe_target.py analysis-input/EmwatMethods.bpl1 0x004B01EC \
+            deep-followup/imageen/import-004B01EC.md 8
+          python tools/trace_pe_target.py analysis-input/EmwatMethods.bpl1 0x004B020C \
+            deep-followup/imageen/import-004B020C.md 8
+      - name: Resolve ImageEn package import names
+        run: |
+          python tools/scan_bpl_package_imports.py analysis-input/EmwatMethods.bpl1 0x00630D88 \
+            > deep-followup/imageen/package-import-00630D88.md
+          python tools/inspect_pe_va.py analysis-input/EmwatMethods.bpl1 0x0050A410 \
+            --before 0x20 --after 0x40 > deep-followup/imageen/acquire-api-global-0050A410.md
       - name: Resolve ImageEn acquisition helper thunk
         run: |
           python tools/trace_td32_procedure.py analysis-input/EmwatMethods.bpl1 0x004B0154 \
@@ -570,8 +590,7 @@ jobs:
         run: |
           mkdir -p deep-followup/word-printer
           python tools/list_td32_symbols.py analysis-input/EmwatMethods.bpl1 \
-            THidePrintingThread TCreateTiff SeparteImages GetPrinterName \
-            SetPrinterForTiffout CheckPrinterPaused Zanprinter@Finalization Get_ActivePrinter Set_ActivePrinter \
+            InstallZanPrinter GetZanInstallDir \
             > deep-followup/word-printer/symbol-index.md
           python - <<'PY'
           from pathlib import Path
@@ -586,9 +605,7 @@ jobs:
                   continue
               address, name = cols[0].strip("`"), cols[4].strip("`")
               if any(term in name.casefold() for term in (
-                  "thideprintingthread", "separteimages", "getprintername",
-                  "setprinterfortiffout", "checkprinterpaused", "zanprinter@finalization", "get_activeprinter",
-                  "set_activeprinter"
+                  "installzanprinter", "getzaninstalldir"
               )):
                   rows.append((address, name))
           rows = sorted(set(rows))
@@ -620,6 +637,12 @@ jobs:
                   f"deep-followup/word-printer/procedure-skipdata-{safe}.md"
               ], check=True)
           PY
+      - name: Decode GAM printer install registry and command strings
+        run: |
+          python tools/decode_pe_strings.py analysis-input/EmwatMethods.bpl1 \
+            0x0047CF90 0x0047CFB8 0x0047CFC4 0x0047CFDC 0x0047CFEC \
+            0x0047D00C 0x0047D02C 0x0047D048 0x0062B310 --max-bytes 0x100 \
+            > deep-followup/word-printer/printer-install-strings.md
       - name: Resolve Word close and archive helper candidates
         run: |
           for target in 0x004BCA88 0x004AEBBC 0x004CD154; do
@@ -711,8 +734,12 @@ jobs:
                   f"deep-followup/word-printer/fill-img-fields-callers-{safe}.md"
               ], check=True)
           PY
-          python tools/trace_pe_range.py analysis-input/EmwatMethods.bpl1 0x004B8C80 0x004B8CE0 \
-            deep-followup/word-printer/on-timer-pointer-context.md
+          python tools/trace_pe_range.py analysis-input/EmwatMethods.bpl1 0x004B8C80 0x004B8E20 \
+            deep-followup/word-printer/word-event-sink-registration-range.md
+          python tools/trace_td32_procedure_skipdata.py analysis-input/EmwatMethods.bpl1 0x004BA3C8 \
+            deep-followup/word-printer/word-event-sink-object-004BA3C8.md
+          python tools/trace_td32_callers.py analysis-input/EmwatMethods.bpl1 0x004BA3C8 \
+            deep-followup/word-printer/word-event-sink-object-callers-004BA3C8.md
       - name: Resolve registered Word event target methods
         run: |
           for target in 0x004D00AC 0x004CE030 0x004CD154 0x004CD54C 0x004CD9C0; do
@@ -757,7 +784,6 @@ jobs:
         run: |
           python tools/list_td32_symbols.py analysis-input/EmwatMethods.bpl1 \
             THidePrintingThread TCreateTiff TEmwatDocPrintHandler euResetMemory euUnArchive \
-            T7zOutArchive T7zInArchive GetOutArchive SaveToStream SetPassword \
             > deep-followup/word-printer/print-archive-symbol-candidates.md
           python - <<'PY'
           from pathlib import Path
@@ -774,8 +800,7 @@ jobs:
               folded = name.casefold()
               if any(term in folded for term in (
                   "thideprintingthread", "tcreatetiff", "temwatdocprinthandler",
-                  "euresetmemory", "euunarchive", "t7zoutarchive", "t7zinarchive",
-                  "getoutarchive", "savetostream", "setpassword"
+                  "euresetmemory", "euunarchive"
               )):
                   rows.append((address, name))
           rows = sorted(set(rows))
@@ -800,6 +825,28 @@ jobs:
                   f"deep-followup/word-printer/print-archive-pointers-{safe}.md"
               ], check=True)
           PY
+      - name: Decode print-worker sentinel and timeout recovery command strings
+        shell: bash
+        run: |
+          set -euo pipefail
+          out=deep-followup/word-printer
+          python tools/decode_pe_strings.py analysis-input/EmwatMethods.bpl1 \
+            0x004A15EC 0x004A1634 0x004A1684 0x004A16A8 0x004A16BC 0x004A16C8 \
+            0x004A16DC 0x004A16F0 0x004A16FC 0x004A170C 0x004A1724 0x004A1744 \
+            0x004A1784 0x004A17A4 0x004A17C0 0x004A1844 0x004A1864 0x004A1894 \
+            0x004A18B0 0x004A18BC 0x004A18D8 0x004A18E0 0x004A18FC 0x004A1914 \
+            0x004A1938 0x004A199C 0x004A19F4 0x004A1A00 0x004A1A10 0x004A1A1C \
+            0x004A1A28 0x004A1A3C 0x004A1A48 0x004A1A60 --max-bytes 0x100 \
+            > "$out/print-worker-strings.md"
+          for target in 0x004032C0 0x004026B4 0x004028D0 0x00402818 0x00404494 \
+                        0x00404F04 0x00403398 0x004034D0 0x00403488 0x00403510 \
+                        0x00403578 0x004041DC 0x0040422C 0x00404244 0x00403450 0x004034E0; do
+            safe=${target#0x}
+            python tools/trace_pe_target.py analysis-input/EmwatMethods.bpl1 "$target" \
+              "$out/print-worker-helper-$safe.md" || true
+            python tools/trace_td32_callers.py analysis-input/EmwatMethods.bpl1 "$target" \
+              "$out/print-worker-helper-callers-$safe.md" || true
+          done
       - uses: actions/upload-artifact@v4
         if: always()
         with:

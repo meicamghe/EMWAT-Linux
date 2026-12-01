@@ -57,7 +57,7 @@ jobs:
           base=pe.OPTIONAL_HEADER.ImageBase
           out=["# QuitWord embedded string and helper bytes","",
                "These are raw bytes for static decoding; candidate text must be checked against call context.",""]
-          for va in (0x004CDC14,0x004CDC0C,0x004CDC18):
+          for va in (0x004CDC14,0x004CDC0C,0x004CDC18,0x004BA350,0x004BA368,0x004BA388,0x004BAB28,0x004BAB40,0x004BAB58):
               try:
                   off=pe.get_offset_from_rva(va-base)
                   raw=blob[off:off+96]
