@@ -143,3 +143,12 @@ No branch has been merged in this refresh. main remains 4d09a1e8ac7d990fe1a83839
 - CUPS discovery branch advanced to `f31912dfe24267526d7f7b8e795c46df67e0b3c0`: 5 commits ahead, 0 behind its print-request parent; 4 changed paths. The adapter and regression fixtures now reject actual embedded NUL characters (Python `\\0` escapes), rather than mistakenly checking for the two-character backslash/zero sequence. This correction has been committed and re-read from GitHub. No new workflow run was returned for the fix; the earlier 228-pass run applies to the prior code commit only.
 - Scanner geometry child is `d82e75799e08f0ad6d232c2469ba84f2687e6970`: 4 commits ahead, 0 behind `work/scanner-validation-contract-2026-12-01`, with 5 changed paths. The previously recorded 36-ahead/7-path count was incorrect for this exact parent comparison and is superseded here. Existing Native Image Core run #46596197363 remains the available validation evidence for its code lineage.
 - `main` remains `4d09a1e8ac7d990fe1a83839ce445899ebb0f6cd`; PR #2 and #6 remain Open, Draft, and unmerged.
+
+
+---
+
+## CUPS follow-up — 2026-12-01
+
+The CUPS branch advanced to `25c3118947e416948145f2220f4cf09c59e7fcc4`, seven commits ahead and zero behind its print-request parent, with four changed paths. Two follow-up fixes were added: actual embedded-NUL rejection in the CUPS adapter/fixtures, and support for list-form as well as tuple-form three-integer IPP resolution values. The code, tests, and CUPS documentation were re-read from GitHub after the updates. Push workflow run [#46598313512](https://github.com/meicamghe/EMWAT-Linux/actions/runs/46598313512) was observed in progress at audit time; no result is claimed yet. This remains fake-connection validation until a local CUPS service and physical printer are tested.
+
+`main` remains `4d09a1e8ac7d990fe1a83839ce445899ebb0f6cd`; PR #2 and PR #6 remain open Draft and unmerged.
