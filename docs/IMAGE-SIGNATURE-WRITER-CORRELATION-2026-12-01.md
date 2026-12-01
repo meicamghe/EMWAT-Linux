@@ -60,3 +60,8 @@ Until these gates pass, report this work as field routing and anchor correlation
 ## MIME comparison regression — 2026-12-01
 
 The correlation tests now explicitly distinguish the native exact sentinel comparison from generic MIME detection: `IMAGE/*` matches case-insensitively, while whitespace-padded ` image/* ` and subtype `image/png` do not. All rows retain `insertion_status=not_proven`; a MIME match remains routing evidence, not proof of an image insertion operation. The new test has not been executed in this session.
+
+
+## Per-field correlation regression coverage
+
+A regression now interleaves two image fields with an ordinary text field and gives each image a distinct exact-name Writer candidate. The test verifies source-order preservation, no candidate leakage between rows, and the unchanged `not_proven` insertion status. It remains a structural-name correlation test, not proof of Writer image insertion semantics.
