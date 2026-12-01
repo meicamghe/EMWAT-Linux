@@ -1,26 +1,37 @@
 # EMWAT Linux desktop launcher and user service
 
-The Debian package installs the GTK application, diagnostics, a systemd user-unit template, and per-user install/remove helpers. The service runs in the logged-in graphical session (not as root) and launches the EMWAT control window, which starts the loopback bridge using the configured deployment composition.
+The offline bundle contains `install-offline-bundle.sh` and its matching
+`emwat.service` in the same directory. The main installer copies that unit
+into the invoking desktop user's `~/.config/systemd/user/emwat.service`.
+No separate service-install script is required for the offline installation.
 
-The offline bundle installer attempts to enable and start the service for the user who invoked sudo, provided that user's systemd session bus is active. If installation was run without an active desktop session, log into Ubuntu and run:
+When the install is run with `sudo` from an active Ubuntu desktop session,
+the installer reloads the user's systemd manager, enables and starts
+`emwat.service`, and verifies that systemd reports it as active. It never
+enables a root-owned graphical service and does not enable lingering.
+
+If no user session bus is available during installation, the unit is still
+copied into the user's configuration directory. After logging into the Ubuntu
+desktop, run:
 
 ```sh
-emwat-linux-install-user-service
+systemctl --user daemon-reload
+systemctl --user enable --now emwat.service
+systemctl --user is-active emwat.service
 ```
 
-Check it with:
+Check the runtime with:
 
 ```sh
 systemctl --user status emwat.service --no-pager -l
 emwat-linux-doctor --json
 ```
 
-The service is enabled for `graphical-session.target`, so it starts on future graphical logins. It runs as the normal desktop user; it does not require root or lingering.
+The service is attached to `graphical-session.target` and runs as the normal
+desktop user. The desktop launcher remains a per-user .desktop entry and
+starts the GTK control application directly. Neither installs LibreOffice
+Writer or configures hardware-specific printer/scanner drivers.
 
-Remove/disable it with:
-
-```sh
-emwat-linux-uninstall-user-service
-```
-
-The desktop launcher remains a per-user .desktop entry. Both launcher and service are user-scoped; neither installs LibreOffice Writer or configures hardware-specific printer/scanner drivers.
+The packaged `emwat-linux-install-user-service` helper remains available for
+manual repair/reinstallation, but it is not required by the offline bundle
+installer.
