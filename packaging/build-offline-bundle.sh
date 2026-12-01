@@ -29,6 +29,9 @@ app_deb="emwat-linux_${version}_all.deb"
 sh "$repo_root/packaging/build-application-package.sh" "$version" "$stage"
 test -s "$stage/$app_deb"
 mkdir -p "$stage/$bundle_name/debs" "$output_dir"
+# Stage the application package as the host user before Docker writes the
+# dependency archive directory through the bind mount.
+cp "$stage/$app_deb" "$stage/$bundle_name/debs/"
 
 # Resolve and download the complete runtime dependency closure in a clean
 # Ubuntu 26.04 amd64 container. The host's preinstalled packages must not
@@ -52,7 +55,6 @@ docker run --rm --platform linux/amd64 \
         cp "/out/$APP_DEB" "/out/'"$bundle_name"'/debs/"
     '
 
-cp "$stage/$app_deb" "$stage/$bundle_name/debs/"
 (
     cd "$stage/$bundle_name/debs"
     rm -rf partial lock
