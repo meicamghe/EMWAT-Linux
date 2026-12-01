@@ -53,13 +53,13 @@ def test_oversized_numeric_tokens_raise_page_range_error():
         parse_page_range("1-" + "9" * 5000, 10)
 
 
-@pytest.mark.parametrize(("mode", "kwargs", "expected"), [
-    ("all", {}, (1, 2, 3, 4)),
-    ("current", {"current_page": 3}, (3,)),
-    ("explicit", {"expression": "2,4-5"}, (2, 4, 5)),
+@pytest.mark.parametrize(("mode", "page_count", "kwargs", "expected"), [
+    ("all", 4, {}, (1, 2, 3, 4)),
+    ("current", 4, {"current_page": 3}, (3,)),
+    ("explicit", 5, {"expression": "2,4-5"}, (2, 4, 5)),
 ])
-def test_resolves_print_page_modes(mode, kwargs, expected):
-    assert resolve_print_pages(mode, 4, **kwargs) == expected
+def test_resolves_print_page_modes(mode, page_count, kwargs, expected):
+    assert resolve_print_pages(mode, page_count, **kwargs) == expected
 
 
 @pytest.mark.parametrize(("mode", "kwargs"), [

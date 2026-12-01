@@ -82,7 +82,7 @@ def test_rejects_malformed_identifiers_and_non_boolean_flags():
         PrintRequest(printer_id="  ")
 
 
-@pytest.mark.parametrize("value", [(" ",), ("\\t",), ("\\n",)])
+@pytest.mark.parametrize("value", [(" ",), ("\t",), ("\n",)])
 def test_rejects_whitespace_only_recipient_identifiers(value):
     with pytest.raises(ValueError):
         PrintRequest(main_recipient_ids=value)
