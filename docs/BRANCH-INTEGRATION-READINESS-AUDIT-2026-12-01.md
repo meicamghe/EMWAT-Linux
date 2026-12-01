@@ -370,3 +370,6 @@ Both are independent child branches. Neither has been merged into `main`; no PR 
 
 
 | `work/sane-option-string-budget-regression-2026-12-01` | Child of `work/sane-option-inventory-aggregate-bounds-2026-12-01` | Adds a 65-descriptor regression proving the aggregate SANE string-list payload remains below the 4 MiB ceiling (4,194,240 retained bytes) and marks the final descriptor truncated | Test authored only; no native compile, CTest, CI or hardware scan |
+
+
+| `work/field-payload-empty-parameter-presence-2026-12-01` | Child of `work/field-signature-writer-correlation-2026-12-01` | Preserves distinction between an empty-but-present external field parameter and an absent parameter; adds regression test | Tests authored only; no CI or real EMWAT document fixture |
