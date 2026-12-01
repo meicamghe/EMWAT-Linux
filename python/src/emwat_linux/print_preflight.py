@@ -19,10 +19,10 @@ class PrintPreflightResult:
 
 
 _COPY_FIELDS = (
-    ("copies_main", "main-recipient"),
-    ("copies_cc", "CC"),
-    ("copies_archive", "archive"),
-    ("copies_selected", "selected"),
+    ("copy_main_enabled", "copies_main", "main-recipient"),
+    ("copy_cc_enabled", "copies_cc", "CC"),
+    ("copy_archive_enabled", "copies_archive", "archive"),
+    ("copy_selected_enabled", "copies_selected", "selected"),
 )
 
 
@@ -61,8 +61,10 @@ def validate_print_request(
         warnings.append("CUPS did not report a valid copies-supported range")
     else:
         minimum, maximum = supported
-        for field, label in _COPY_FIELDS:
-            count = getattr(request, field)
+        for enabled_field, count_field, label in _COPY_FIELDS:
+            if not getattr(request, enabled_field):
+                continue
+            count = getattr(request, count_field)
             if not minimum <= count <= maximum:
                 errors.append(
                     f"{label} copy count {count} is outside printer range "
