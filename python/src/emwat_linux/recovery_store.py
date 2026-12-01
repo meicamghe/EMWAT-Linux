@@ -132,6 +132,12 @@ class RecoverySnapshotStore:
         )
 
     def load_snapshot(self, session_id: str) -> bytes:
+        if not self.root.exists() and not self.root.is_symlink():
+            return self._load_snapshot_unlocked(session_id)
+        with self._exclusive_store_lock():
+            return self._load_snapshot_unlocked(session_id)
+
+    def _load_snapshot_unlocked(self, session_id: str) -> bytes:
         folder = self._session_dir(session_id)
         try:
             if folder.is_symlink() or not folder.is_dir():
