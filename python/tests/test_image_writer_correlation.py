@@ -138,5 +138,38 @@ class ImageWriterCorrelationTests(unittest.TestCase):
             correlate_image_routes_with_writer_candidates([], object())
 
 
+    def test_multiple_image_rows_keep_their_own_anchor_candidates(self):
+        rows = correlate_image_routes_with_writer_candidates(
+            [
+                field("FirstSign", "image/*"),
+                field("OrdinaryText", "text/plain", "safe"),
+                field("SecondSign", "image/*"),
+            ],
+            WriterDocumentCatalog(
+                bookmarks=("FirstSign", "SecondSign"),
+                named_ranges=(),
+                text_sections=(),
+                text_tables=(),
+                text_frames=(),
+                graphic_objects=(),
+                document_indexes=(),
+                text_fields=(),
+                custom_document_properties=(),
+                custom_document_properties_in_info_order=(),
+            ),
+        )
+        self.assertEqual([row.field_id for row in rows],
+                         ["FirstSign", "OrdinaryText", "SecondSign"])
+        self.assertEqual(
+            [candidate.anchor_name for candidate in rows[0].writer_anchor_candidates],
+            ["FirstSign", "SecondSign"],
+        )
+        self.assertEqual(rows[1].writer_anchor_candidates, ())
+        self.assertEqual(
+            [candidate.anchor_name for candidate in rows[2].writer_anchor_candidates],
+            ["FirstSign", "SecondSign"],
+        )
+        self.assertTrue(all(row.insertion_status == "not_proven" for row in rows))
+
 if __name__ == "__main__":
     unittest.main()
