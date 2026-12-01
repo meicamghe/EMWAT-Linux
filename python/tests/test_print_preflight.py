@@ -182,8 +182,6 @@ def test_preflight_reports_capability_query_failure_as_not_ready():
 
 
 def test_capability_failure_preserves_known_printer_rejection():
-    from emwat_linux.cups_backend import CupsBackendError
-
     class RejectedAndUnavailable(FakeConnection):
         def __init__(self):
             super().__init__(accepting=False)
