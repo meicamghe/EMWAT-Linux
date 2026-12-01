@@ -8,11 +8,15 @@ import re
 
 def va_to_raw(pe, va):
     rva = va - pe.OPTIONAL_HEADER.ImageBase
+    if rva < 0:
+        return None, None
     for sec in pe.sections:
-        lo = sec.VirtualAddress
-        span = max(sec.Misc_VirtualSize, sec.SizeOfRawData)
-        if lo <= rva < lo + span:
-            raw = sec.PointerToRawData + rva - lo
+        delta = rva - sec.VirtualAddress
+        # A PE virtual section may be larger than its file-backed raw data.
+        # Never translate zero-filled virtual tails into bytes from the next
+        # section or overlay.
+        if 0 <= delta < sec.SizeOfRawData:
+            raw = sec.PointerToRawData + delta
             if raw < len(pe.__data__):
                 return raw, sec
     return None, None
