@@ -58,7 +58,7 @@ Section: office
 Priority: optional
 Architecture: all
 Maintainer: EMWAT Linux contributors
-Depends: python3 (>= 3.10), python3-uno, python3-gi, gir1.2-gtk-4.0, cups, cups-client, libsane1, sane-utils
+Depends: python3 (>= 3.10), python3-uno, python3-gi, gir1.2-gtk-4.0, cups, cups-client, system-config-printer, libsane1, sane-utils, simple-scan, sane-airscan, ipp-usb
 Recommends: python3-cryptography, python3-keyring
 Description: EMWAT Linux desktop control shell and Writer bridge
  Native Linux control shell, recovery interface, diagnostics, and LibreOffice
