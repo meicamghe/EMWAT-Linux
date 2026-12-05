@@ -48,16 +48,16 @@ def _user_service_status() -> tuple[bool, str]:
         return False, "systemctl not found"
     try:
         active = subprocess.run(
-            [systemctl, "--user", "is-active", "--quiet", "emwat.service"],
+            [systemctl, "--user", "is-active", "--quiet", "emwat-linux-bridge.service"],
             check=False,
             capture_output=True,
             text=True,
             timeout=3,
         )
         if active.returncode == 0:
-            return True, "emwat.service is active in this user's systemd session"
+            return True, "emwat-linux-bridge.service is active in this user's systemd session"
         loaded = subprocess.run(
-            [systemctl, "--user", "show", "emwat.service", "--property=LoadState", "--value"],
+            [systemctl, "--user", "show", "emwat-linux-bridge.service", "--property=LoadState", "--value"],
             check=False,
             capture_output=True,
             text=True,
@@ -65,10 +65,10 @@ def _user_service_status() -> tuple[bool, str]:
         )
         state = loaded.stdout.strip()
         if state == "not-found":
-            return False, "emwat.service is not installed for this user; run emwat-linux-install-user-service"
+            return False, "emwat-linux-bridge.service is not installed for this user; run emwat-linux-install-user-service"
         if loaded.returncode != 0 or not state:
             return False, "cannot query the systemd user manager (is this a logged-in desktop session?)"
-        return False, f"emwat.service is installed but not active (LoadState={state})"
+        return False, f"emwat-linux-bridge.service is installed but not active (LoadState={state})"
     except (OSError, subprocess.TimeoutExpired) as exc:
         return False, f"cannot query systemd user service: {exc}"
 

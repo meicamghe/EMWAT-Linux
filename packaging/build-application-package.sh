@@ -21,8 +21,9 @@ trap 'rm -rf "$stage"' EXIT HUP INT TERM
 root="$stage/root"
 mkdir -p "$root/usr/lib/python3/dist-packages" "$root/usr/lib/emwat-linux/packaging" "$root/usr/lib/emwat-linux/systemd" "$root/usr/bin" "$root/usr/share/doc/emwat-linux" "$root/DEBIAN"
 cp -a "$repo_root/python/src/emwat_linux" "$root/usr/lib/python3/dist-packages/"
-cp "$repo_root/packaging/install-desktop-entry.sh" "$repo_root/packaging/uninstall-desktop-entry.sh" "$repo_root/packaging/install-user-service.sh" "$repo_root/packaging/uninstall-user-service.sh" "$repo_root/packaging/org.emwat.Linux.desktop" "$root/usr/lib/emwat-linux/packaging/"
-cp "$repo_root/packaging/systemd/emwat.service" "$root/usr/lib/emwat-linux/systemd/emwat.service"
+cp "$repo_root/packaging/emwat-linux-session-start.sh" "$repo_root/packaging/install-desktop-entry.sh" "$repo_root/packaging/uninstall-desktop-entry.sh" "$repo_root/packaging/install-user-service.sh" "$repo_root/packaging/uninstall-user-service.sh" "$repo_root/packaging/org.emwat.Linux.desktop" "$root/usr/lib/emwat-linux/packaging/"
+cp "$repo_root/packaging/systemd/emwat-linux-bridge.service" "$root/usr/lib/emwat-linux/systemd/emwat-linux-bridge.service"
+cp "$repo_root/packaging/systemd/bridge.env.example" "$root/usr/lib/emwat-linux/systemd/bridge.env.example"
 cp "$repo_root/packaging/README.md" "$root/usr/share/doc/emwat-linux/README.md"
 
 write_python_command() {
