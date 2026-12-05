@@ -82,7 +82,7 @@ systemctl --user --no-pager --full status emwat-linux-bridge.service
 Use the packaged user-service removal helper when available:
 
 ```sh
-emwat-linux-uninstall-user-service
+sh packaging/uninstall-user-service.sh
 ```
 
 This removes the installed unit, compatibility symlink, session helper and autostart entry for the current user. It should not delete the user's `bridge.env` unless the user explicitly chooses to remove that configuration. Removing the application package and removing per-user configuration are separate actions.
