@@ -158,7 +158,7 @@ jobs:
                   rows.append((address, name))
           rows = sorted(set(rows))
           Path("parallel-followup/scanner/selected-symbols.txt").write_text(
-              "\\n".join(f"{a} {n}" for a,n in rows) + "\\n")
+              "\n".join(f"{a} {n}" for a,n in rows) + "\n")
           for address, name in rows:
               safe = address.replace("0x", "")
               subprocess.run([sys.executable, "tools/trace_td32_procedure_skipdata.py",
