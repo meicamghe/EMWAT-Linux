@@ -61,3 +61,16 @@ The static Windows evidence currently does not establish whether the production 
 
 The SANE reader currently enforces `params.depth == 8` and accepts interleaved Gray/RGB or planar 8-bit RGB. Result formats are Gray8 and RGB8 (24-bit total). It rejects 1-bit and 4-bit frames and cannot emit an indexed/palettized 8-bit page. Thus it can represent EMWAT colorDepth 8 only as grayscale and 24 as RGB; colorDepth 1/4 and the 256-color interpretation of 8 are not covered. The scanner options allow setting a generic SANE `mode`, but no automatic EMWAT colorDepth-to-mode negotiation exists. Keep this as an explicit gap pending source-depth metadata and TIFF format support.
 
+
+
+## 2026-12-05 — current-branch lifecycle review
+
+A read-only review of the current release branch confirms the following implementation details:
+
+- A single process-wide mutex serializes SANE library operations.
+- Each operation constructs the SANE session before opening its device handle; C++ reverse destruction order closes the device handle before calling `sane_exit()`.
+- The ADF collector owns a single cancellation guard. It cancels once on normal feeder exhaustion, page/byte-limit rejection, or read/start exceptions.
+- `SANE_STATUS_NO_DOCS` from the frame reader is treated as normal feeder exhaustion only when the caller explicitly enables ADF-empty handling and no frame bytes have been received. The same status after partial data is an error.
+- The current PR-head native regression job passed in Actions run `47523890418`. This validates deterministic tests, not hardware behavior.
+
+No change was made to the acquisition algorithm in this review. A real simplex ADF device, empty-feeder behavior across actual backends, paper-jam recovery, multi-page TIFF persistence, and duplex remain unverified. The current source-label classifier intentionally rejects ambiguous `ADF` labels and only enables batch acquisition for an explicit simplex/front-side label.

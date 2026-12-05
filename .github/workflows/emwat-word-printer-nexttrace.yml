@@ -1,0 +1,164 @@
+name: EMWAT Word COM and printer next-trace
+on:
+  push:
+    paths:
+      - 'analysis-input/EmwatMethods.bpl1'
+      - 'tools/list_td32_symbols.py'
+      - 'tools/trace_td32_procedure_skipdata.py'
+      - 'tools/trace_td32_callers.py'
+      - 'tools/scan_pe_pointer_refs.py'
+      - '.github/workflows/emwat-word-printer-nexttrace.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: emwat-word-printer-nexttrace-${{ github.ref }}-${{ github.sha }}
+  cancel-in-progress: false
+
+jobs:
+  word-event-callbacks:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pip install pefile capstone
+      - name: Trace Word close callback registration candidates and callers
+        shell: bash
+        run: |
+          mkdir -p nexttrace/word-events
+          python tools/list_td32_symbols.py analysis-input/EmwatMethods.bpl1 \
+            WordAppDocumentBeforeClose WordAppDocumentBeforeSave \
+            FillImgFldsForPrint GetDocFieldIndex FillTextField \
+            FormClose FormCloseQuery BeforeClose BeforeSave \
+            > nexttrace/word-events/symbols.md
+          python - <<'PY'
+          from pathlib import Path
+          import subprocess, sys
+          src=Path("nexttrace/word-events/symbols.md").read_text().splitlines()
+          needles=("wordappdocumentbeforeclose","wordappdocumentbeforesave",
+                   "fillimgfldsforprint","getdocfieldindex","filltextfield",
+                   "formclose","formclosequery","beforeclose","beforesave")
+          rows=[]
+          for line in src:
+              cols=[x.strip() for x in line.strip().strip("|").split("|")]
+              if len(cols)==5 and cols[0].startswith("`0x"):
+                  addr,name=cols[0].strip("`"),cols[4].strip("`")
+                  if any(n in name.casefold() for n in needles): rows.append((addr,name))
+          rows=sorted(set(rows))
+          Path("nexttrace/word-events/selected.txt").write_text(
+              "\n".join(f"{a} {n}" for a,n in rows)+"\n")
+          for addr,name in rows:
+              tag=addr[2:]
+              for tool,suffix in (("trace_td32_procedure_skipdata.py","proc"),
+                                  ("trace_td32_callers.py","callers"),
+                                  ("scan_pe_pointer_refs.py","ptrs")):
+                  subprocess.run([sys.executable,f"tools/{tool}",
+                    "analysis-input/EmwatMethods.bpl1",addr,
+                    f"nexttrace/word-events/{suffix}-{tag}.md"],check=True)
+          print(Path("nexttrace/word-events/selected.txt").read_text())
+          PY
+          # Resolve the code/data context for the only executable-section raw
+          # reference to WordAppDocumentBeforeSave; do not treat a pointer match
+          # as a callback registration until the owning procedure is decoded.
+          python tools/trace_td32_procedure_skipdata.py analysis-input/EmwatMethods.bpl1 0x004B8CA8 \
+            nexttrace/word-events/before-save-reference-owner.md
+          python tools/trace_pe_range.py analysis-input/EmwatMethods.bpl1 0x004B8C80 0x004B8D30 \
+            nexttrace/word-events/before-save-reference-context.md
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: emwat-nexttrace-word-event-callbacks
+          path: nexttrace/word-events/
+          if-no-files-found: error
+
+  word-property-writer-boundaries:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pip install pefile capstone
+      - name: Trace COM property writer helpers and text/plain branch
+        shell: bash
+        run: |
+          mkdir -p nexttrace/word-properties
+          python tools/list_td32_symbols.py analysis-input/EmwatMethods.bpl1 \
+            FillTextField FillImageField FillField GetXmlFieldInfo \
+            AddCustomDocPropertiesToDic AddXmlWordConfigFieldsToDic \
+            GetDocFieldIndex GetDocFieldName FillMSWFields TEmwatDocPrintHandler \
+            > nexttrace/word-properties/symbols.md
+          for target in 0x004A5F68 0x004A8F78 0x004BC980 0x004BC2C4 \
+                        0x004BC30C 0x004BFC18 0x004BCA88 0x004D1454 \
+                        0x004D1148 0x004C0550; do
+            tag=${target#0x}
+            python tools/trace_td32_procedure_skipdata.py analysis-input/EmwatMethods.bpl1 "$target" \
+              "nexttrace/word-properties/proc-$tag.md" || true
+            python tools/trace_td32_callers.py analysis-input/EmwatMethods.bpl1 "$target" \
+              "nexttrace/word-properties/callers-$tag.md" || true
+          done
+          grep -RniE 'CustomDocumentProperties|Fields\.|Result\.Text|SetValue|SetProperty|text/plain|FillTextField' \
+            nexttrace/word-properties/ > nexttrace/word-properties/keyword-index.txt || true
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: emwat-nexttrace-word-property-writers
+          path: nexttrace/word-properties/
+          if-no-files-found: error
+
+  printer-worker-ownership:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pip install pefile capstone
+      - name: Trace print worker and TIFF creation call graph
+        shell: bash
+        run: |
+          mkdir -p nexttrace/printer-worker
+          python tools/list_td32_symbols.py analysis-input/EmwatMethods.bpl1 \
+            BGPrintWithGamPrintOptions THidePrintingThread TCreateTiff \
+            SeparteImages GetPrinterName Finalization \
+            getPrinterNumJobs ExtractFileNameEX \
+            > nexttrace/printer-worker/symbols.md
+          python - <<'PY'
+          from pathlib import Path
+          import subprocess, sys
+          lines=Path("nexttrace/printer-worker/symbols.md").read_text().splitlines()
+          terms=("bgprintwithgamprintoptions","hideprintingthread","tcreatetiff",
+                 "separteimages","separateimages","getprintername","finalization",
+                 "getprinternumjobs","extractfilenameex")
+          rows=[]
+          for line in lines:
+              cols=[x.strip() for x in line.strip().strip("|").split("|")]
+              if len(cols)==5 and cols[0].startswith("`0x"):
+                  a,n=cols[0].strip("`"),cols[4].strip("`")
+                  if any(t in n.casefold() for t in terms): rows.append((a,n))
+          rows=sorted(set(rows))
+          Path("nexttrace/printer-worker/selected.txt").write_text(
+              "\n".join(f"{a} {n}" for a,n in rows)+"\n")
+          for a,n in rows:
+              tag=a[2:]
+              subprocess.run([sys.executable,"tools/trace_td32_procedure_skipdata.py",
+                "analysis-input/EmwatMethods.bpl1",a,
+                f"nexttrace/printer-worker/proc-{tag}.md"],check=True)
+              subprocess.run([sys.executable,"tools/trace_td32_callers.py",
+                "analysis-input/EmwatMethods.bpl1",a,
+                f"nexttrace/printer-worker/callers-{tag}.md"],check=True)
+          print(Path("nexttrace/printer-worker/selected.txt").read_text())
+          PY
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: emwat-nexttrace-printer-worker-ownership
+          path: nexttrace/printer-worker/
+          if-no-files-found: error

@@ -222,7 +222,10 @@ class BridgeHTTPServer:
                     self._send(400, b"invalid_host_header", "text/plain; charset=utf-8")
                     return
                 parsed = urlsplit(self.path)
-                if parsed.path == "/" and parsed.query == "heartbeat":
+                if parsed.path == "/" and parsed.query == "":
+                    # Match the legacy Windows service's empty root probe.
+                    self._send(200, b"", "text/html; charset=ISO-8859-1")
+                elif parsed.path == "/" and parsed.query == "heartbeat":
                     # Captured Windows Agent exchange: HTTP 200, body "TickTack".
                     self._send(200, b"TickTack", "text/html; charset=ISO-8859-1")
                 elif parsed.path == "/" and parsed.query.startswith("init="):

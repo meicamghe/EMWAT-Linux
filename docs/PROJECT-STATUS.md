@@ -4077,3 +4077,63 @@ The likely sentinel producer is the GAM printer monitor/driver service associate
 - Word BeforeClose/BeforeSave control flow is mapped, but the two mode literals at `0x004BAB28` and `0x004BAB40` remain unresolved. LibreOffice Save/Discard/Cancel tests are not Word/Almas acceptance.
 - No runtime code changed and no Actions workflow was triggered in this checkpoint. No live Almas, physical scanner/printer or byte-for-byte TIFF parity is claimed.
 - Next bounded tasks and exact evidence limits: [parallel closure checkpoint 2](PARALLEL-CLOSURE-UPDATE-2026-11-29-2.md).
+
+
+## 2026-12-05 — verified offline baseline and parallel field audit
+
+- Active release branch: `release/offline-test-baseline-20261205`; PR #12 remains open, Draft, unmerged, and mergeable at the time of this checkpoint.
+- Latest source/code commit with CI evidence: `31b000b6c8383e7203682783fa9b28831cafc183`. All four required workflows passed: Python bridge transport, GTK desktop smoke, Debian package, and Ubuntu 26.04 offline installer.
+- Latest offline artifact: ID `15932569836`, SHA-256 `6dd42e82bff12c7341aca3c95025ac04bf0d7b7c3aed2c11729776f0c106f57c`. The downloaded ZIP hash matched the GitHub digest; all inner archive checksums passed.
+- The artifact includes 229 Debian packages, including CUPS, SANE, `system-config-printer`, `simple-scan`, and `python3-uno`; it excludes LibreOffice itself. The bundled UNO binding requires LibreOffice core `4:26.2.7.3-0ubuntu0.26.04.1`; installer preflight rejects a mismatched core version.
+- Printer/scanner UI boundary: GTK launches the OS `system-config-printer` and `simple-scan` applications. This is not a native in-app printer queue/job manager. SANE has a bounded simplex ADF batch path; duplex and physical-device acceptance remain open.
+- Font boundary: the verified artifact does not contain a 40-font Persian font set. No proprietary font files are bundled. Only fonts with redistributable licenses may be added.
+- Word field audit: native destination rules and the `+0xF0` transform gate are represented by pure, tested helpers, deliberately disconnected from production writes. Historical audit-branch comparison found no automatic WordConfig-to-Writer mapping in that inspected branch either. No real matching DOCX + WordConfig fixture is present, so field population and Almas parity remain unaccepted.
+- Live Almas initialization, real Writer save/roundtrip, exact field mapping, physical printer/scanner operation, and vendor-specific GAM printer parity remain release gates. Keep PR #12 Draft until those gates are either passed or explicitly scoped out.
+
+- Persian fonts: a pinned-source audit now identifies 40 candidate OFL families and defines license, font-file, installation, and Writer-render acceptance gates in [PERSIAN-FONT-BUNDLE-AUDIT-2026-12-05.md](PERSIAN-FONT-BUNDLE-AUDIT-2026-12-05.md). This is a candidate manifest only; no font binaries have been added to the installer.
+
+## 2026-12-05 — offline bundle with optional user fonts and field call-flow crosswalk
+
+- Release branch: `release/offline-test-baseline-20261205`; PR #12 remains Draft/open/unmerged. Latest documentation head at this checkpoint: `c1f8d72c7b35bd7879f2ff23eb194aa4b28fcfc4`.
+- Four core CI workflows completed successfully on installer/code commit `04d4776c2a288351d54a1bf40368c090dfa61329`: Python bridge transport, GTK desktop smoke, Debian package lifecycle, and Ubuntu 26.04 offline installation with networking disabled.
+- Fresh offline artifact: ID `15934622617`, size 147,748,670 bytes, SHA-256 `43c5fbf53bc8f9bba4c3046c189a50013755a5415e93e2bc319b7cb59bc32fcd`. It was built from the commit containing optional sibling-font installation and passed the clean offline install job. LibreOffice remains preinstalled and is not bundled.
+- The installer now accepts user-supplied `fonts/` beside the installer, recursively installs only TTF/OTF files into the system font directory, and refreshes the font cache. Missing/empty folders are non-fatal. No font files are bundled or downloaded.
+- New native Word call-flow report: [WORD-FIELD-INDEX-AND-FILL-CALLFLOW-2026-12-05.md](WORD-FIELD-INDEX-AND-FILL-CALLFLOW-2026-12-05.md). It distinguishes `FillField` (internal string-array append), `FillTextField`, `FillImageField`, `FillMSWFields`, and `GetDocFieldIndex`. This is static Word-side evidence only; no UNO field mapping was added.
+- The date/letter-number transform remains isolated behind its recovered native gate. Real DOCX + matching request fixture, Writer target mapping, live Almas initialization/persistence, and physical printer/scanner acceptance remain release gates.
+
+## 2026-12-05 — printer API cross-check
+
+- Added [PRINTER-COMPATIBILITY-PLAN.md](PRINTER-COMPATIBILITY-PLAN.md) cross-check from the 2026-12-05 Word/printer artifacts: `EnumPrintersA`, `OpenPrinterA/W`, `GetPrinterA`, `EnumJobsW`, and `ClosePrinter` call paths are separated by queue discovery, paused-state inspection, and job/document correlation.
+- Linux parity boundary remains explicit: GTK launches `system-config-printer` and `simple-scan`; this is not a native in-app printer queue/job manager. No GAM TIFF or physical printer acceptance is claimed.
+- The four green core CI workflows validate installer/code commit `04d4776`. Commits after that point update documentation only; they have not been re-run through the four core workflows. No runtime code changed in those documentation commits.
+
+
+## 2026-12-05 — PR-head CI and parallel static-analysis checkpoint
+
+- Current branch head: `b257526bef284a092de8fe5d8ec71d90bb0e9a96`. PR #12 remains open, Draft, unmerged, and mergeable.
+- All four core PR workflows completed successfully on this exact head: Python bridge transport, Linux application Debian package, GTK desktop smoke test, and Ubuntu 26.04 offline installer. The offline job validated the scripts/systemd unit, built the dependency-complete bundle, prepared a clean test image with the existing LibreOffice Writer, and installed with networking disabled.
+- Fresh PR-head offline artifact: ID `15934612543`, size 147,748,843 bytes, expires 2027-01-04. Its SHA-256 has not been independently downloaded/verified; do not reuse the previous artifact's digest.
+- Parallel reverse-engineering run `47523890418` completed successfully: native regression, scanner result-image ownership, Word/printer thread, and ImageEn acquisition jobs. Artifacts: scanner ownership `15935150329`, Word/printer thread `15934981235`, ImageEn acquisition `15934975870`. These are static-analysis/native-regression results, not physical-device acceptance.
+- The offline bundle still excludes LibreOffice and supports optional user-supplied sibling `fonts/`. Real user font installation/rendering, Almas live round-trip, physical printer/scanner acceptance, duplex ADF, and vendor GAM/TIFF parity remain open.
+- No production WordConfig-to-Writer mapping was introduced. Keep `letterId` distinct from `LetterRegistrationNo`; no DOCX fixture-backed mapping is established.
+- This entry is a documentation-only checkpoint. No merge, local-machine operation, or runtime configuration change was performed.
+
+
+## 2026-12-05 — four-lane reverse-engineering run completed
+
+- Parallel workflow run `47526101427` completed successfully in all four independent jobs: Word text-field dispatch, Word COM/print lifecycle, Winspool queue/TIFF correlation, and scanner/ImageEn acquisition. Artifacts: Word field `15935535600`, Word lifecycle `15935535691`, printer `15935376006`, scanner/ImageEn `15935680743`.
+- New direct-call refinement: `FillTextField` has nine direct callsites across `GetXmlFieldInfo`, `GetDocFieldIndex`, and `FillImgFldsForPrint`; it delegates to `FillImageField` in two branches, while the `text/plain` branch remains without a proven setter. `WordAppDocumentBeforeClose` reads the +0xE8/+0xEC association arrays and calls `GetXmlFieldInfo`; this is not proof of a Word/Writer save write. See [field call-flow report](WORD-FIELD-INDEX-AND-FILL-CALLFLOW-2026-12-05.md).
+- New printer call graph: `TCreateTiff.SeparteImages` calls `GetPrinterName` and `Zanprinter.Finalization`; `getPrinterNumJobs` has direct callers in `BGPrintWithGamPrintOptions` and an unresolved `TrimLF` procedure. `ExtractFileNameEX` still has no direct caller despite its internal `EnumJobsW` calls. See [spooler analysis](EMWAT-PRINTER-SPOOLER-ANALYSIS.md).
+- New scanner call graph: `TFaxDocument.PerformMethod` constructs `TScanCommand` and calls `GetNextPage`; `GetNextPage` creates `TResultImage` on three branches. Result scan-path and response-filename methods are used by distinct call chains. See [scanner interface analysis](SCANNER-INTERFACE-ANALYSIS.md).
+- No production field mapping, scanner protocol change, printer backend, or user-machine configuration change was made. These findings are static evidence only; real Almas, Word/Writer parity, physical devices, Duplex ADF and GAM TIFF acceptance remain open.
+- Follow-up documentation commits: `e80f0e7` (Word direct-call graph), `d029e42` (Winspool caller ownership), `6807f3e` (scanner result ownership). Their core CI status must be checked on the current branch head before claiming the docs head is green.
+
+
+## 2026-12-05 — scanner pointer-context refinement and latest package checkpoint
+
+- Four-lane reverse-engineering workflow `47526570832` completed successfully in all jobs. Artifacts: Word text `15935925016`, printer `15935795967`, scanner/ImageEn `15935716550`, Word lifecycle `15935466676`.
+- Printer pointer cross-check: `ExtractFileNameEX` has no direct CALL xrefs and no exact raw 32-bit pointer reference in scanned sections. The only extra `getPrinterNumJobs` match is in `.debug`, not executable code. See [spooler analysis](EMWAT-PRINTER-SPOOLER-ANALYSIS.md).
+- Scanner pointer-context run `47526928429` completed successfully; artifact `15935611106`. The apparent `ScanToFile`, `SetResultImage`, `TScanCommand`, and `TScanDocument.PerformMethod` pointer matches are in Delphi method/RTTI-like metadata or false-positive instruction overlap, not confirmed VMT calls. The connector call edge `TFaxDocument.PerformMethod → TScanCommand.GetNextPage` remains the verified runtime edge. See [scanner interface analysis](SCANNER-INTERFACE-ANALYSIS.md).
+- Latest offline package artifact from run `47526468118`: ID `15935735967`, size 147,748,762 bytes. The clean Ubuntu 26.04 install with networking disabled passed; LibreOffice remains external/preinstalled and is not bundled. The package was built from a docs-only head with the same runtime as the verified optional-font installer commit. No SHA-256 for this newer artifact was independently verified.
+- Latest branch head at this entry: `3425525e76ea33164559a4db6d7999054b807fd6`. Four core PR workflows have started for this docs/workflow head and are not yet all green. PR #12 remains open, Draft, unmerged. No runtime field mapping, scanner backend, or printer backend changed.
+- Latest follow-up commits include `a715086` (printer pointer cross-check), `6fcf4f2` (scanner pointer-context workflow), and `3425525` (RTTI/data pointer-match correction).

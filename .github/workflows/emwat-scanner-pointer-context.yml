@@ -1,0 +1,56 @@
+name: EMWAT scanner and result-image pointer context
+on:
+  push:
+    paths:
+      - 'analysis-input/EmwatMethods.bpl1'
+      - 'tools/list_td32_symbols.py'
+      - 'tools/trace_pe_range.py'
+      - '.github/workflows/emwat-scanner-pointer-context.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: emwat-scanner-pointer-context-${{ github.ref }}-${{ github.sha }}
+  cancel-in-progress: false
+
+jobs:
+  scanner-pointer-context:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pip install pefile capstone
+      - name: Index scanner/result classes and decode pointer-reference contexts
+        shell: bash
+        run: |
+          mkdir -p scanner-pointer-context
+          python tools/list_td32_symbols.py analysis-input/EmwatMethods.bpl1 \
+            TGearImgProc TfrmGScanPreview TScanDocument TScanCommand \
+            TResultImage TSetOfSinglePageImages TSetOfMultiPageImages \
+            > scanner-pointer-context/class-symbols.md
+          for pair in \
+            "0x004EE4B0 0x004EE4F8 scantofile-reference" \
+            "0x004EE610 0x004EE658 setresultimage-reference" \
+            "0x004F20D0 0x004F2160 scancommand-vmt-reference" \
+            "0x005ED750 0x005ED7C0 scandocument-dispatch-reference" \
+            "0x00601060 0x006010A0 connector-dispatch-reference"; do
+            set -- $pair
+            python tools/trace_pe_range.py analysis-input/EmwatMethods.bpl1 "$1" "$2" \
+              "scanner-pointer-context/$3.md" || true
+          done
+          for target in 0x004EF8C0 0x004F0160 0x004F21DC 0x004F2558 0x005EE82C; do
+            safe=${target#0x}
+            python tools/scan_pe_pointer_refs.py analysis-input/EmwatMethods.bpl1 "$target" \
+              "scanner-pointer-context/pointers-$safe.md" || true
+          done
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: emwat-scanner-pointer-context
+          path: scanner-pointer-context/
+          if-no-files-found: error

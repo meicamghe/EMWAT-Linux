@@ -1,0 +1,95 @@
+# EMWAT Word registration date / letter number reverse engineering
+
+## Confirmed native behavior
+
+The recovered Word-viewer trace identifies a special transformation path in
+`FillImageField`: when the internal viewer flag at offset `+0xF0` is enabled,
+`FindWindowExtd` is applied only to these exact field identifiers:
+
+- `LetterRegistrationDate`
+- `LetterRegistrationNo`
+- `ProduceDate`
+
+The helper scans the string, separates slash and hyphen delimiters from the
+components, then rebuilds the sequence in reverse order while preserving the
+delimiters. This is a component-order reversal, not a calendar parser or
+locale-aware date formatter. Example: `1405/09/30` becomes `30/09/1405`.
+
+## Newly recovered flag condition
+
+The flag source is no longer wholly unknown. Static analysis of
+`GetDocFieldName` traces it to the runtime `TDocumentCProperty` dictionary
+after `FillPrintOptionForm` performs its key-removal pass. The flag is enabled
+when **any remaining key differs from `RtlDate` under Delphi
+`System.SysUtils.CompareText`** (case-insensitive comparison).
+
+Important limits:
+
+- The caller must provide the post-filter runtime key set, not the original
+  `wordConfig` IDs and not LibreOffice's imported custom-property list.
+- The exact business association of every key removed by
+  `FillPrintOptionForm` is not fully established.
+- This is not a general date-format setting and must not be inferred from a
+  Boolean in `wordConfig`.
+
+The isolated helper now includes
+`should_enable_native_special_field_transform(property_keys)`, which mirrors
+this condition and is covered by tests. It is not connected to document-open,
+field population, or Writer mutation.
+
+## Code carried forward
+
+`python/src/emwat_linux/native_field_value_transforms.py` contains the pure
+component-reversal helper, the recovered key-set gate, and an explicit
+opt-in application function. No production call site derives or enables the
+gate yet.
+
+The native field-destination analysis separately establishes that the four
+recipient/CC identifiers (`Receivers`, `ReceiverDeps`, `ccReceivers`,
+`ccReceiverDeps`) use Word `Field.Result.Text`. Other fields in the
+`FillImageField` branch use `CustomDocumentProperties[index]` when their
+exact ID exists in the runtime dictionary; otherwise they fall back to
+`Field.Result.Text`. This is a Word-side destination classification, not a
+verified LibreOffice target mapping.
+
+## Other native field-pipeline facts
+
+- `GetDocFieldIndex` extracts active Word `DOCPROPERTY` identifiers and
+  resolves them through the single/twin XML descriptor maps.
+- `AddCustomDocPropertiesToDic` pairs Word custom-property entry `i` with
+  `wordConfig.fields[i]`; the original unsplit Word property name remains
+  the dictionary key, and the XML `id` is a separate identity.
+- Twin descriptors use the dagger-delimited pair; native lookup returns the
+  opposite member and then scans Word's Fields collection for its partner.
+- The parser-side setter recognizes the exact XML attribute `concator`.
+  The spelling `concater` is not an established alias. Do not normalize it.
+- Word's property enumeration order is not proven equivalent to LibreOffice's
+  imported property order. Do not use equal counts or index order alone as a
+  production Writer mapping.
+
+## Required next reverse-engineering evidence
+
+1. Obtain one sanitized real failing DOC/DOCX and the exact corresponding
+   captured `wordConfig` request for that document.
+2. Record the three raw field values and their exact field IDs, plus the
+   post-filter Word property key set (metadata only).
+3. Reconstruct the `FillPrintOptionForm` key-removal behavior for that exact
+   template and verify the resulting `+0xF0` gate.
+4. Inspect the same document in Microsoft Word and LibreOffice and compare the
+   actual field codes, custom properties, and displayed results.
+5. Establish the exact Writer target for each field before wiring the
+   transform into the Linux document path.
+
+## Verification status
+
+- Native component-reversal algorithm: recovered from disassembly.
+- Native `+0xF0` gate condition: recovered to post-filter runtime keys; the
+  exact key set for the user's affected template remains unverified.
+- Isolated Python helper and gate tests: updated in this branch; CI result
+  must be checked after this commit.
+- Real DOC/DOCX + matching `wordConfig` fixture: not available in this audit.
+- Writer property/text-field mapping for the three IDs: unresolved.
+- Microsoft Word vs LibreOffice template regression: not yet performed.
+
+Do not mark registration date or letter number as fixed until the exact
+template key set, Writer target mapping, and real round-trip regression pass.

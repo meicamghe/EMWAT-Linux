@@ -49,6 +49,25 @@ if ! command -v libreoffice >/dev/null 2>&1 && ! command -v soffice >/dev/null 2
     echo "LibreOffice Writer is required but was not found. Install it before running this EMWAT offline bundle." >&2
     exit 1
 fi
+
+# python3-uno is built against the exact LibreOffice core ABI shipped by
+# this Ubuntu archive. The bundle intentionally excludes LibreOffice itself,
+# so fail early with a useful message if the preinstalled Writer is older or
+# newer than the matching core package required by python3-uno.
+uno_package=$(find "$bundle_dir/debs" -maxdepth 1 -type f -name 'python3-uno_*.deb' -print -quit)
+if [ -n "$uno_package" ]; then
+    uno_depends=$(dpkg-deb -f "$uno_package" Depends)
+    required_core_version=$(printf '%s\n' "$uno_depends" | sed -n 's/.*libreoffice-core (= \([^)]*\)).*/\1/p')
+    if [ -n "$required_core_version" ]; then
+        installed_core_version=$(dpkg-query -W -f='${Version}' libreoffice-core 2>/dev/null || true)
+        installed_nogui_version=$(dpkg-query -W -f='${Version}' libreoffice-core-nogui 2>/dev/null || true)
+        if [ "$installed_core_version" != "$required_core_version" ] && [ "$installed_nogui_version" != "$required_core_version" ]; then
+            echo "The installed LibreOffice core does not match this bundle's python3-uno requirement ($required_core_version)." >&2
+            echo "Update/install the Ubuntu 26.04 LibreOffice packages from the same archive snapshot, then retry. LibreOffice is intentionally not bundled." >&2
+            exit 1
+        fi
+    fi
+fi
 if find "$bundle_dir/debs" -maxdepth 1 -type f -name 'libreoffice*.deb' -print -quit | grep -q .; then
     echo "This bundle must not contain LibreOffice packages; install Writer on Ubuntu first." >&2
     exit 1
@@ -80,18 +99,32 @@ apt_local() {
 }
 
 apt_local update
-apt_local --no-download --no-install-recommends install -y \
-    emwat-linux fonts-ir fonts-vazirmatn fonts-irannastaliq
+apt_local --no-download --no-install-recommends install -y emwat-linux
 
-for font_package in fonts-ir fonts-vazirmatn fonts-irannastaliq; do
-    dpkg-query -W -f='${Status}\n' "$font_package" 2>/dev/null | grep -Fx 'install ok installed' >/dev/null || {
-        echo "Required Persian font package was not installed: $font_package" >&2
-        exit 1
-    }
-done
-
-if command -v fc-cache >/dev/null 2>&1; then
-    fc-cache -f >/dev/null 2>&1 || true
+# Optional user-supplied fonts live beside this installer in ./fonts/.
+# Preserve subdirectories and install only desktop TTF/OTF files; no fonts
+# are downloaded or bundled by this project.
+font_source="$bundle_dir/fonts"
+font_target="/usr/local/share/fonts/truetype/emwat"
+if [ -d "$font_source" ] && find "$font_source" -type f \( -iname '*.ttf' -o -iname '*.otf' \) -print -quit | grep -q .; then
+    find "$font_source" -type f \( -iname '*.ttf' -o -iname '*.otf' \) \
+        -exec sh -c '
+            source_dir=$1
+            target_dir=$2
+            shift 2
+            for font do
+                relative_path=${font#"$source_dir"/}
+                install -D -m 0644 "$font" "$target_dir/$relative_path"
+            done
+        ' sh "$font_source" "$font_target" {} +
+    if command -v fc-cache >/dev/null 2>&1; then
+        fc-cache -f "$font_target"
+        echo "Installed optional user fonts from $font_source."
+    else
+        echo "Fonts were copied, but fc-cache is unavailable; refresh the font cache manually." >&2
+    fi
+else
+    echo "No optional TTF/OTF files found in $font_source; continuing without extra fonts."
 fi
 
 echo "EMWAT Linux offline package installation completed."
