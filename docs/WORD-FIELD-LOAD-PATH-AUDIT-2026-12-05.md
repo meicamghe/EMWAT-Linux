@@ -160,3 +160,12 @@ The same BPL string/symbol inventory exposes these decorated method signatures:
 - `TWordViwer.SetFieldValue(TXmlWordConfigField, UnicodeString)`
 
 This confirms the native implementation has an explicit per-field operation receiving both an XML field descriptor and a concrete Word Field COM object. The Linux adapter currently has no equivalent verified Word-Field-to-Writer-object resolver. This is a more precise target than attempting to populate every Writer object by matching names. The argument meanings and exact call ordering still require disassembly; the decorated signatures alone do not prove which arguments carry values or flags.
+
+
+## Read-only OOXML inspection lane — 2026-12-05
+
+A new diagnostic module, `python/src/emwat_linux/docx_ooxml_inspector.py`, inventories DOCX field instructions and structural identifiers without exposing document content. It reads `word/document.xml`, headers, footers, footnotes/endnotes, and `docProps/custom.xml` directly from the ZIP package without extracting files. It records complex `w:fldChar`/ `w:instrText` fields, simple `w:fldSimple` fields, bookmark names, content-control tags/aliases, and custom-property names. Displayed field results, ordinary document text, custom-property values, image bytes, and relationship targets are intentionally excluded.
+
+This provides a reproducible next-step diagnostic when a sanitized DOCX becomes available: compare its actual OOXML field-code identifiers against the request's WordConfig IDs and the Writer structural inventory. It is not a field mapper and does not change document contents. Synthetic tests cover complex/split field instructions, simple fields, bookmarks, content controls, custom-property names, and privacy boundaries.
+
+Limitations: a complex field instruction is reconstructed from its instruction-text fragments; field result text is not read. This inventory does not resolve nested field semantics, content-control data bindings, image relationships, or Word-to-Writer object identity. It must not be used to auto-populate fields.
