@@ -4091,3 +4091,12 @@ The likely sentinel producer is the GAM printer monitor/driver service associate
 - Live Almas initialization, real Writer save/roundtrip, exact field mapping, physical printer/scanner operation, and vendor-specific GAM printer parity remain release gates. Keep PR #12 Draft until those gates are either passed or explicitly scoped out.
 
 - Persian fonts: a pinned-source audit now identifies 40 candidate OFL families and defines license, font-file, installation, and Writer-render acceptance gates in [PERSIAN-FONT-BUNDLE-AUDIT-2026-12-05.md](PERSIAN-FONT-BUNDLE-AUDIT-2026-12-05.md). This is a candidate manifest only; no font binaries have been added to the installer.
+
+## 2026-12-05 — offline bundle with optional user fonts and field call-flow crosswalk
+
+- Release branch: `release/offline-test-baseline-20261205`; PR #12 remains Draft/open/unmerged. Latest documentation head at this checkpoint: `c1f8d72c7b35bd7879f2ff23eb194aa4b28fcfc4`.
+- Four core CI workflows completed successfully on installer/code commit `04d4776c2a288351d54a1bf40368c090dfa61329`: Python bridge transport, GTK desktop smoke, Debian package lifecycle, and Ubuntu 26.04 offline installation with networking disabled.
+- Fresh offline artifact: ID `15934622617`, size 147,748,670 bytes, SHA-256 `43c5fbf53bc8f9bba4c3046c189a50013755a5415e93e2bc319b7cb59bc32fcd`. It was built from the commit containing optional sibling-font installation and passed the clean offline install job. LibreOffice remains preinstalled and is not bundled.
+- The installer now accepts user-supplied `fonts/` beside the installer, recursively installs only TTF/OTF files into the system font directory, and refreshes the font cache. Missing/empty folders are non-fatal. No font files are bundled or downloaded.
+- New native Word call-flow report: [WORD-FIELD-INDEX-AND-FILL-CALLFLOW-2026-12-05.md](WORD-FIELD-INDEX-AND-FILL-CALLFLOW-2026-12-05.md). It distinguishes `FillField` (internal string-array append), `FillTextField`, `FillImageField`, `FillMSWFields`, and `GetDocFieldIndex`. This is static Word-side evidence only; no UNO field mapping was added.
+- The date/letter-number transform remains isolated behind its recovered native gate. Real DOCX + matching request fixture, Writer target mapping, live Almas initialization/persistence, and physical printer/scanner acceptance remain release gates.
