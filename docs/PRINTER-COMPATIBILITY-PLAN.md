@@ -224,3 +224,26 @@ The Windows printer identity and Linux queue identity are different contracts:
 - Do not implement a TIFF-producing CUPS filter until a controlled Windows-generated sample and the exact output path, file naming, page ordering, compression, and completion/sentinel contract are confirmed. The Windows setup executable is not itself a Linux CUPS driver.
 
 Current state remains **no Linux printer backend, selection adapter, or submission implementation**. This section is a design boundary, not a claim of completed code.
+
+## 2026-12-05 — Winspool import/callsite cross-check and current Linux UI boundary
+
+The 2026-12-05 parallel Word/printer artifact independently rechecked the Winspool import thunks and the queue-discovery procedures in the checked-in BPL:
+
+| Windows API / method | Evidence in the BPL trace | Compatibility meaning |
+|---|---|---|
+| `EnumPrintersA` | `Zanprinter.GetPrinterName` at `0x0047CAF0`, two calls through thunk `0x004044CC`, level 2 | Two-pass queue enumeration; match `PRINTER_INFO_2A.pDriverName` against `zvprt1`; retain the matching `pPrinterName` |
+| `OpenPrinterA` | `Zanprinter.Finalization` at `0x0047D8BC`, thunk `0x004044E4` | Open the discovered queue for state inspection |
+| `GetPrinterA` | Same procedure, thunk `0x004044D4`, two calls | Two-pass level-2 metadata retrieval; paused status is checked at `PRINTER_INFO_2A+0x48` |
+| `ClosePrinter` | Same procedure, thunk `0x004044B4` | Release the printer handle |
+| `OpenPrinterW` | `Emwatutils.getPrinterNumJobs` at `0x00456258`, thunk `0x004044DC` | Open a queue in the pre-print helper; the exact count implementation is still unresolved |
+| `EnumJobsW` | `Emwatutils.ExtractFileNameEX` at `0x004562C4`, thunk `0x004044BC` | Enumerate level-1 jobs and compare `JOB_INFO_1W.pDocument` with the supplied document label |
+
+The import table also exposes VCL `TPrinter` methods for `Refresh`, `GetPrinterIndex`, `GetCanvas`, `NewPage`, `EndDoc`, and `BeginDoc`. Their presence confirms a separate VCL print surface; it does not prove that the GAM print worker submits through each of these methods.
+
+### Linux implementation boundary clarified
+
+The current Ubuntu package installs CUPS/SANE components and the GTK device section launches the operating-system `system-config-printer` and `simple-scan` applications. This is a working OS-tool integration point, not a native in-app queue/job manager. No parity claim is made for Windows driver-name matching, paused-state reporting, job/document correlation, or the GAM TIFF hand-off.
+
+The next Linux printer increment should keep four operations distinct: destination discovery, destination metadata/state, job enumeration/correlation, and actual document submission. Use stable CUPS/IPP destination and job identifiers; never persist a transient list index. Do not treat successful queue discovery as proof that a document was submitted or that a GAM-compatible TIFF was produced.
+
+Evidence source: the 2026-12-05 `emwat-parallel-word-print` artifact (workflow run `47523890422`, artifact `15934607414`) and `emwat-deep-word-printer-thread` artifact (workflow run `47523890418`, artifact `15934981235`). This is static analysis; physical printer acceptance remains open.
