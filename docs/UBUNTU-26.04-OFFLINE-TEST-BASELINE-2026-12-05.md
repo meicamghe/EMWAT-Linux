@@ -180,3 +180,21 @@ The artifact's workflow metadata reports the same branch and exact source SHA ab
 The inner archive contains the offline installer, the per-user bridge service unit, session-start helper, example environment file, and 229 Debian packages. The EMWAT package metadata declares the Python UNO, GTK, CUPS, SANE, scanner UI and IPP-over-USB dependencies. The archive inspection found no LibreOffice/soffice/Writer payload, consistent with the target design of using the preinstalled LibreOffice. It also found no bundled proprietary Persian font binaries.
 
 This inspection verifies archive integrity and expected package layout. It does not prove installation on a real Ubuntu desktop, Almas initialization, field population in real templates, or physical printer/scanner operation. Keep those as explicit user-acceptance tests.
+
+
+## Latest installer artifact after UNO ABI preflight — 2026-12-05
+
+- Exact source commit: `31b000b6c8383e7203682783fa9b28831cafc183`
+- CI runs: Python bridge transport `47520930504`, GTK desktop smoke `47520930482`, Debian package `47520930507`, Ubuntu offline installer `47520930486` — all completed successfully.
+- Offline installer job completed all steps, including dependency bundle build, preparation of the test image with preinstalled LibreOffice Writer, and installation in a clean container with networking disabled.
+- Artifact ID: `15932569836`
+- Artifact size: `147742642` bytes
+- SHA-256: `6dd42e82bff12c7341aca3c95025ac04bf0d7b7c3aed2c11729776f0c106f57c`
+- Artifact expiry: `2027-01-04T12:42:40Z`
+- GitHub artifact: https://github.com/meicamghe/EMWAT-Linux/actions/runs/47520930486/artifacts/15932569836
+
+The downloaded artifact ZIP was independently hashed and matched the GitHub digest. The inner tar archive was extracted and every entry in `SHA256SUMS` passed. It contains 229 Debian packages and the installer/service/session files. It contains no LibreOffice or soffice package/payload.
+
+The bundled `python3-uno` package declares an exact LibreOffice core dependency of `4:26.2.7.3-0ubuntu0.26.04.1` (or the matching `libreoffice-core-nogui` version). The installer now checks the installed core version before attempting installation and exits with an explicit compatibility message if it differs. Thus, this artifact is intended for Ubuntu 26.04 systems whose preinstalled LibreOffice core matches that package version; a different LibreOffice point release is not silently assumed compatible.
+
+The workflow validates the matching-version installation path. It does not yet test the mismatch branch of the preflight against a real dpkg database, and it does not prove Almas initialization, field population in real templates, or physical printer/scanner operation. The bundle also does not currently include proprietary/Persian font binaries; do not claim the requested 40-font set is included.
