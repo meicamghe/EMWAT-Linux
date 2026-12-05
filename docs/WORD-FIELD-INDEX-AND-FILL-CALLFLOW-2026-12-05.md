@@ -100,3 +100,32 @@ The image-field trace is only 960/1,652 decoded bytes. The earlier helper and st
 - Trace the caller of `FillField` through indirect/VMT references; the direct-call scan alone is not sufficient.
 - Recover the exact `FillMSWFields` argument meanings and the relation between its two arrays and the native print-time field lookup.
 - Keep the Word COM path separate from any proposed UNO/Writer mapping until a matching fixture confirms field identity and result behavior.
+
+
+## Direct-call graph refinement — parallel run 47526101427
+
+The new parallel trace added direct-call xrefs for the field helpers. These xrefs refine the earlier method-body analysis without resolving indirect/VMT calls:
+
+| Target | Direct callers observed | Evidence |
+|---|---|---|
+| `FillTextField` (`0x004BC980`) | `GetXmlFieldInfo` at `0x004BCB1E`, `0x004BCB38`, `0x004BE89C`, `0x004BE8B6`; `GetDocFieldIndex` at `0x004C0937`, `0x004C0BEF`, `0x004C0DF3`; `FillImgFldsForPrint` at `0x004CCF04`, `0x004CCF5B` | `emwat-parallel-word-text-field-dispatch` artifact |
+| `FillImageField` (`0x004BC30C`) | `FillTextField` at `0x004BC9CB` and `0x004BCA10` | Same artifact |
+| `FillField` (`0x004BC2C4`) | No direct immediate CALL xrefs in TD32-bounded procedures | Same artifact; indirect/VMT calls remain outside this scan |
+| `FillMSWFields` (`0x004C009C`) | `GetDocFieldIndex` at `0x004C0955`, `0x004C0C0E`, `0x004C0E12`; `GetCaptionItemFont` at `0x004C2294` | Same artifact |
+| `FillTwinFields` (`0x004C02EC`) | `GetDocFieldIndex` at `0x004C0A17` | Same artifact |
+| `AddImagesToDoc` (`0x004C0410`) | `GetDocFieldIndex` at `0x004C0A5D` | Same artifact |
+
+### Interpretation and limits
+
+- The direct-call graph confirms that `FillTextField` is a dispatch/helper used by both field discovery/resolution and the print-field pass. Its own body calls `FillImageField` only when the descriptor argument is null or the descriptor MIME is not `text/plain`; the ordinary `text/plain` branch does not call that image routine.
+- This still does **not** identify a standalone plain-text Writer/Word setter. The text/plain application step must be resolved from the surrounding COM/property operations and indirect calls. Do not equate the helper name with a proven text write.
+- `FillImgFldsForPrint` invokes `WordAppDocumentBeforeClose` at `0x004CCF8F`. That callback reads the paired internal arrays at `TWordViwer+0xE8/+0xEC` and calls `GetXmlFieldInfo` at `0x004CCCC9`. This establishes participation in the field association/finalization path, but does not by itself prove a document save or a write to `Field.Result.Text`.
+- `FillMSWFields` also has a direct caller in `GetCaptionItemFont`; do not assume all of its records originate only from the main `GetDocFieldIndex` pass.
+- All xref scans list direct immediate CALL instructions in TD32-bounded procedures. Indirect COM/VMT calls, callbacks registered dynamically, and unbounded code/data references are not covered.
+
+### Next trace targets
+
+1. Decode the exact COM interface slots and arguments surrounding the two `FillTextField` callsites in `FillImgFldsForPrint`.
+2. Trace the `text/plain` path through the caller's custom-property and Word Field object operations; identify the actual setter only from its COM dispatch/slot and call arguments.
+3. Resolve the `WordAppDocumentBeforeClose` callback's role relative to `BeforeSave`, `BeforeClose`, and the print pass; retain its current status as an association callback until the event-registration/consumer path proves more.
+4. Extend the caller scan beyond direct CALLs to VMT/interface slots and event registration references.
