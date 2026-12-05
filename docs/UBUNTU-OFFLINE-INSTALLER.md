@@ -1,6 +1,6 @@
 # Ubuntu 26.04 offline installer
 
-Status: implementation added; the first clean-container GitHub Actions run is the acceptance gate.
+Status: implementation added; the latest clean-container GitHub Actions run must pass before this bundle is accepted.
 Target: Ubuntu 26.04 LTS (Resolute), amd64 only.
 
 ## Goal
@@ -42,7 +42,7 @@ The builder downloads packages only while preparing the archive. It does not
 install or remove packages on the build host; dependency resolution occurs in
 a disposable Ubuntu 26.04 container.
 
-## Install on the offline Ubuntu machine
+## Service lifecycle after installation\n\nThe installer configures the canonical per-user unit `emwat-linux-bridge.service` and the `emwat.service` compatibility alias for the invoking desktop user. It never runs the bridge as root. If the install was run outside an active user session bus, log into the Ubuntu desktop and run:\n\n```sh\nsystemctl --user daemon-reload\nsystemctl --user enable --now emwat-linux-bridge.service\n```\n\nThe unit and desktop-login helper are included in the archive. See [EMWAT systemd service operations](EMWAT-SYSTEMD-SERVICE-OPERATIONS.md) for detailed lifecycle and recovery commands.\n\n## Install on the offline Ubuntu machine
 
 1. Transfer the archive to the target machine using USB or another offline
    transfer method.
