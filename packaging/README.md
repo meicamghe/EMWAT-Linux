@@ -1,10 +1,9 @@
 # EMWAT Linux service
 
-The canonical user unit is `emwat-linux-bridge.service`. Installer also
-creates `emwat.service` as a compatibility symlink to the same unit, so only
-one bridge process exists. The per-user environment file is created only if
-absent; existing settings are preserved. An XDG desktop-login helper imports
-the real display and DBus variables and checks port 1984 before startup.
+The canonical per-user systemd unit is `emwat-linux-bridge.service`. The installer also creates `emwat.service` as a compatibility symlink to that same unit; these names must never start separate bridge processes. The unit is enabled for the logged-in desktop user's `default.target`, not as a root/system daemon and not through lingering.
 
-LibreOffice Writer is supplied by Ubuntu and is not included in the offline
-bundle. Printer/scanner dependencies remain part of the application package.
+The offline installer installs the unit, an example environment file, and a desktop-login helper. It preserves an existing `~/.config/emwat-linux/bridge.env`. The helper imports the active display and DBus session environment before asking the user systemd manager to start the service. If installation runs without an active user bus, it leaves the unit installed/enabled and prints the command to start it after desktop login.
+
+Operational lifecycle, upgrade, removal, compatibility alias, diagnostics, and port-1984 recovery procedures are documented in [EMWAT systemd service operations](../docs/EMWAT-SYSTEMD-SERVICE-OPERATIONS.md).
+
+LibreOffice Writer is a prerequisite supplied by Ubuntu and is deliberately not included in the offline bundle. The bundle includes the matching distro `python3-uno` binding and the EMWAT runtime dependency closure. CUPS/SANE utilities provide base printer/scanner infrastructure; actual device support still depends on the model, driver and firmware. See [the offline bundle guide](../docs/UBUNTU-26.04-OFFLINE-BUNDLE.md).
