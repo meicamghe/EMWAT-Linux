@@ -77,7 +77,7 @@ jobs:
           docker run --rm --network none --platform linux/amd64 \
             -v "$bundle:/bundle:ro" emwat-offline-test:ubuntu-26.04 bash -euxc '
               sh /bundle/install-offline-bundle.sh
-              dpkg-query -W -f="${Version}" emwat-linux | grep -Fx 0.1.0
+              dpkg-query -W -f="\${Version}" emwat-linux | grep -Fx 0.1.0
               python3 -c "import emwat_linux; import emwat_linux.gtk_desktop; import emwat_linux.service"
               emwat-linux-doctor --json > /tmp/emwat-doctor.json
               grep -F "\"name\": \"uno\"" /tmp/emwat-doctor.json
@@ -110,8 +110,8 @@ jobs:
               kill -TERM "$service_pid"
               wait "$service_pid"
               trap - EXIT
-              dpkg-query -W -f="${Status}" libreoffice-writer | grep -F "install ok installed"
-              test -n "$(dpkg-query -W -f="${Package}" python3-uno)"
+              dpkg-query -W -f="\${Status}" libreoffice-writer | grep -F "install ok installed"
+              test -n "$(dpkg-query -W -f="\${Package}" python3-uno)"
               command -v lpstat
               command -v system-config-printer
               command -v scanimage
