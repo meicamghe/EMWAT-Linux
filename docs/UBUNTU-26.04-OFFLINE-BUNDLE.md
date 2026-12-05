@@ -63,3 +63,5 @@ device-specific hardware acceptance, EMWAT's legacy GAM queue/driver parity,
 and native in-app printer management remain open. The package therefore
 provides the OS tooling and bridge foundation; do not describe it as complete
 printer/scanner feature parity.
+
+Persian font redistribution is tracked separately in [the 40-family candidate audit](PERSIAN-FONT-BUNDLE-AUDIT-2026-12-05.md). Those fonts are not part of this artifact until each upstream license and the extracted TTF/OTF payload have been verified.
