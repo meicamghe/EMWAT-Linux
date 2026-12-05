@@ -879,3 +879,15 @@ The new parallel scanner/ImageEn lane adds direct-call relationships for the sca
 - `TfrmImageTools.InsertPicture` is directly called by `itToolbarHint`; this is UI/editor evidence, not proof of the scanner connector path.
 
 Evidence: workflow run `47526101427`, artifact `15935680743` (`emwat-parallel-scanner-imageen-acquisition`). The artifact resolves call relationships only; it does not establish physical scanner behavior, ADF/duplex semantics, or a full Linux scanner-management UI.
+
+
+## 2026-12-05 — scanner raw-pointer context correction
+
+A focused follow-up decoded the byte ranges around the raw pointer-reference matches from workflow run `47526570832` (artifact `15935716550`) using workflow run `47526928429` (artifact `15935611106`). This adds an important false-positive boundary:
+
+- The `TGearImgProc.ScanToFile` target-byte match at `0x004EE4D2` sits inside a metadata-like record adjacent to the method name `SaveToFile` and class/type strings. The `SetResultImage` match at `0x004EE634` likewise sits beside `SetJpgQuality` metadata. These are consistent with Delphi method/RTTI tables, not proof of executable calls or VMT slots.
+- The `TScanCommand` constructor/GetNextPage matches around `0x004F20D0–0x004F2160` are embedded among strings and records such as `ScanCommand`, `Create`, `Self`, and `GetRequest`. Capstone decoding this region as instructions is invalid; treat it as metadata/data until its record format is parsed.
+- The `TScanDocument.PerformMethod` raw matches around `0x005ED774`, `0x005ED77C`, and `0x005ED7AE` occur in a connector method-table/RTTI region containing `PerformMethod` and other method names. They support method registration metadata, but do not alone prove a VMT dispatch or identify the active invocation path.
+- The raw match at `0x00601084` is a false positive formed across instruction bytes: it overlaps the displacement in `mov eax, [eax+0x2C]` and the following relative CALL. It is not a pointer to `TScanDocument.PerformMethod`.
+
+Therefore, the earlier raw-reference scan must be interpreted only as a byte-pattern locator. It does not resolve indirect callers. The direct connector call from `TFaxDocument.PerformMethod` to `TScanCommand.GetNextPage` remains the verified runtime call edge. `TGearImgProc.ScanToFile` still has no direct immediate CALL xref; its metadata reference is not sufficient to label it active or inactive. Next step is to parse Delphi method/RTTI record boundaries and cross-check constructor/VMT registrations before assigning any virtual slot.
