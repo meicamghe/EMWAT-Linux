@@ -15,57 +15,81 @@ components, then rebuilds the sequence in reverse order while preserving the
 delimiters. This is a component-order reversal, not a calendar parser or
 locale-aware date formatter. Example: `1405/09/30` becomes `30/09/1405`.
 
-The exact source of the viewer flag `+0xF0` has not yet been mapped to a
-request parameter or `wordConfig` setting. Therefore the transformation must
-remain opt-in and must not be enabled by guessing.
+## Newly recovered flag condition
+
+The flag source is no longer wholly unknown. Static analysis of
+`GetDocFieldName` traces it to the runtime `TDocumentCProperty` dictionary
+after `FillPrintOptionForm` performs its key-removal pass. The flag is enabled
+when **any remaining key differs from `RtlDate` under Delphi
+`System.SysUtils.CompareText`** (case-insensitive comparison).
+
+Important limits:
+
+- The caller must provide the post-filter runtime key set, not the original
+  `wordConfig` IDs and not LibreOffice's imported custom-property list.
+- The exact business association of every key removed by
+  `FillPrintOptionForm` is not fully established.
+- This is not a general date-format setting and must not be inferred from a
+  Boolean in `wordConfig`.
+
+The isolated helper now includes
+`should_enable_native_special_field_transform(property_keys)`, which mirrors
+this condition and is covered by tests. It is not connected to document-open,
+field population, or Writer mutation.
 
 ## Code carried forward
 
-`python/src/emwat_linux/native_field_value_transforms.py` contains a pure,
-isolated implementation of the recovered helper and an explicit flag gate.
-Its tests cover the three exact IDs, slash/hyphen/mixed separators, empty
-components, and the disabled-by-default behavior.
+`python/src/emwat_linux/native_field_value_transforms.py` contains the pure
+component-reversal helper, the recovered key-set gate, and an explicit
+opt-in application function. No production call site derives or enables the
+gate yet.
 
-This module is intentionally not called by `LibreOfficeAdapter`,
-`build_word_config_text_updates`, or document-open flow. The current adapter
-requires an evidence-backed source-index-to-Writer-target mapping and does not
-apply parsed `wordConfig` automatically.
+The native field-destination analysis separately establishes that the four
+recipient/CC identifiers (`Receivers`, `ReceiverDeps`, `ccReceivers`,
+`ccReceiverDeps`) use Word `Field.Result.Text`. Other fields in the
+`FillImageField` branch use `CustomDocumentProperties[index]` when their
+exact ID exists in the runtime dictionary; otherwise they fall back to
+`Field.Result.Text`. This is a Word-side destination classification, not a
+verified LibreOffice target mapping.
 
 ## Other native field-pipeline facts
 
 - `GetDocFieldIndex` extracts active Word `DOCPROPERTY` identifiers and
   resolves them through the single/twin XML descriptor maps.
+- `AddCustomDocPropertiesToDic` pairs Word custom-property entry `i` with
+  `wordConfig.fields[i]`; the original unsplit Word property name remains
+  the dictionary key, and the XML `id` is a separate identity.
 - Twin descriptors use the dagger-delimited pair; native lookup returns the
   opposite member and then scans Word's Fields collection for its partner.
 - The parser-side setter recognizes the exact XML attribute `concator`.
   The spelling `concater` is not an established alias. Do not normalize it.
-- A field's position in `wordConfig.fields` is not, by itself, proof of its
-  target Writer custom property or text-field result. Do not infer mappings
-  from enumeration order.
+- Word's property enumeration order is not proven equivalent to LibreOffice's
+  imported property order. Do not use equal counts or index order alone as a
+  production Writer mapping.
 
 ## Required next reverse-engineering evidence
 
 1. Obtain one sanitized real failing DOC/DOCX and the exact corresponding
    captured `wordConfig` request for that document.
-2. Record the three raw field values and their exact field IDs, including
-   attributes such as `encryption`, `concator`, `concater`, and any setting
-   that could control the viewer flag.
-3. Trace the write/read of viewer offset `+0xF0` back to its constructor or
-   request/configuration assignment; do not assume it is a date-format option.
+2. Record the three raw field values and their exact field IDs, plus the
+   post-filter Word property key set (metadata only).
+3. Reconstruct the `FillPrintOptionForm` key-removal behavior for that exact
+   template and verify the resulting `+0xF0` gate.
 4. Inspect the same document in Microsoft Word and LibreOffice and compare the
    actual field codes, custom properties, and displayed results.
-5. Only after the flag and target mapping are established, add an integration
-   test and wire the transform at the verified point in the field pipeline.
+5. Establish the exact Writer target for each field before wiring the
+   transform into the Linux document path.
 
 ## Verification status
 
 - Native component-reversal algorithm: recovered from disassembly.
-- Isolated Python helper and unit tests: present in this branch; CI result
+- Native `+0xF0` gate condition: recovered to post-filter runtime keys; the
+  exact key set for the user's affected template remains unverified.
+- Isolated Python helper and gate tests: updated in this branch; CI result
   must be checked after this commit.
-- Viewer-flag source: unresolved.
 - Real DOC/DOCX + matching `wordConfig` fixture: not available in this audit.
 - Writer property/text-field mapping for the three IDs: unresolved.
 - Microsoft Word vs LibreOffice template regression: not yet performed.
 
-Do not mark registration date or letter number as fixed until the last three
-items have evidence-backed passing tests.
+Do not mark registration date or letter number as fixed until the exact
+template key set, Writer target mapping, and real round-trip regression pass.
