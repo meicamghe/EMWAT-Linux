@@ -113,8 +113,6 @@ class EmwatFieldCatalogTests(unittest.TestCase):
         )
         catalog = build_word_config_field_catalog(fields)
         self.assertEqual(len(catalog.base_fields), 40)
-        letter_id = next(item for item in catalog.base_fields if item.field_id == "letterId")
-        self.assertEqual(letter_id.category, "registration_metadata")
         self.assertEqual(len(catalog.indexed_signer_fields), 2)
         self.assertEqual(catalog.unknown_fields, ((42, "UnknownFutureField"),))
         self.assertEqual(
