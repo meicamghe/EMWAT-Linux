@@ -64,3 +64,21 @@ Do not include BVL/unclear-license families or commercial fonts. In particular, 
 ## Current state
 
 No font binaries are included in the currently verified offline artifact. This audit records 40 candidates only; it does not claim that the 40-family payload has been downloaded, license-verified, packaged, or tested.
+
+## User-supplied font folder workflow
+
+The project owner will place approximately 5–6 licensed font files in a
+sibling `fonts/` directory beside `install-offline-bundle.sh`. The installer
+now treats this directory as optional input: it recursively copies only
+`.ttf` and `.otf` files to
+`/usr/local/share/fonts/truetype/emwat`, preserves subdirectory layout, and
+runs `fc-cache -f` when font files are present. Missing or empty `fonts/`
+directories do not block installation. No font files are downloaded or
+included in the offline bundle, and LibreOffice remains a preinstalled
+system dependency rather than a bundled payload.
+
+The font directory is user-provided and must contain files the user is
+licensed to install. This change only installs and refreshes the system font
+cache; it does not claim that a particular family is present or that
+LibreOffice has selected it for a specific document. Visual shaping and
+font-substitution acceptance tests remain separate.
