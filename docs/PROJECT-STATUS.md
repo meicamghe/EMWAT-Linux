@@ -4117,3 +4117,13 @@ The likely sentinel producer is the GAM printer monitor/driver service associate
 - The offline bundle still excludes LibreOffice and supports optional user-supplied sibling `fonts/`. Real user font installation/rendering, Almas live round-trip, physical printer/scanner acceptance, duplex ADF, and vendor GAM/TIFF parity remain open.
 - No production WordConfig-to-Writer mapping was introduced. Keep `letterId` distinct from `LetterRegistrationNo`; no DOCX fixture-backed mapping is established.
 - This entry is a documentation-only checkpoint. No merge, local-machine operation, or runtime configuration change was performed.
+
+
+## 2026-12-05 — four-lane reverse-engineering run completed
+
+- Parallel workflow run `47526101427` completed successfully in all four independent jobs: Word text-field dispatch, Word COM/print lifecycle, Winspool queue/TIFF correlation, and scanner/ImageEn acquisition. Artifacts: Word field `15935535600`, Word lifecycle `15935535691`, printer `15935376006`, scanner/ImageEn `15935680743`.
+- New direct-call refinement: `FillTextField` has nine direct callsites across `GetXmlFieldInfo`, `GetDocFieldIndex`, and `FillImgFldsForPrint`; it delegates to `FillImageField` in two branches, while the `text/plain` branch remains without a proven setter. `WordAppDocumentBeforeClose` reads the +0xE8/+0xEC association arrays and calls `GetXmlFieldInfo`; this is not proof of a Word/Writer save write. See [field call-flow report](WORD-FIELD-INDEX-AND-FILL-CALLFLOW-2026-12-05.md).
+- New printer call graph: `TCreateTiff.SeparteImages` calls `GetPrinterName` and `Zanprinter.Finalization`; `getPrinterNumJobs` has direct callers in `BGPrintWithGamPrintOptions` and an unresolved `TrimLF` procedure. `ExtractFileNameEX` still has no direct caller despite its internal `EnumJobsW` calls. See [spooler analysis](EMWAT-PRINTER-SPOOLER-ANALYSIS.md).
+- New scanner call graph: `TFaxDocument.PerformMethod` constructs `TScanCommand` and calls `GetNextPage`; `GetNextPage` creates `TResultImage` on three branches. Result scan-path and response-filename methods are used by distinct call chains. See [scanner interface analysis](SCANNER-INTERFACE-ANALYSIS.md).
+- No production field mapping, scanner protocol change, printer backend, or user-machine configuration change was made. These findings are static evidence only; real Almas, Word/Writer parity, physical devices, Duplex ADF and GAM TIFF acceptance remain open.
+- Follow-up documentation commits: `e80f0e7` (Word direct-call graph), `d029e42` (Winspool caller ownership), `6807f3e` (scanner result ownership). Their core CI status must be checked on the current branch head before claiming the docs head is green.
