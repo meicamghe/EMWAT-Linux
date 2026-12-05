@@ -43,6 +43,40 @@ change runtime behavior and does not include any Almas site address.
   working package may have had a different field mapping or may have relied
   on a particular template's embedded field results.
 
+## Recovered native destination rules
+
+The historical native trace establishes the following behavior specifically
+inside `FillImageField`:
+
+- `Receivers`, `ReceiverDeps`, `ccReceivers`, and `ccReceiverDeps`
+  bypass the custom-property dictionary and use Word `Field.Result.Text`.
+- Other field IDs use `CustomDocumentProperties[index]` when the exact ID is
+  present in the runtime `TDocumentCProperty` dictionary; otherwise they use
+  `Field.Result.Text`. The latter path checks the Word field's locked state.
+- The Python helper `native_fill_image_field_destination()` now mirrors this
+  branch for an explicitly supplied key set. It is a classifier only and is
+  not wired to Writer mutation.
+- Word custom-property entry `i` is paired with `wordConfig.fields[i]`.
+  The original unsplit Word property name is the dictionary key; the XML
+  field `id` is a separate identity. This native Word index relation does
+  not prove that LibreOffice imports properties in the same order.
+
+## Native date/number transform gate
+
+The native component-reversal behavior is limited to
+`LetterRegistrationDate`, `LetterRegistrationNo`, and `ProduceDate`.
+The source of the internal `+0xF0` flag is now recovered: after
+`FillPrintOptionForm` removes some runtime dictionary keys,
+`GetDocFieldName` enables the flag if any remaining key differs from
+`RtlDate` under case-insensitive Delphi `CompareText`.
+
+The pure helper `should_enable_native_special_field_transform()` mirrors
+that condition. Its caller must provide the post-filter Word runtime key set.
+It must not use the raw XML IDs or LibreOffice custom-property inventory as a
+substitute. The helper and transform remain disconnected from document-open
+and Writer mutation because the affected template's post-filter keys and
+actual Writer targets are not yet verified.
+
 ## Regression-isolation plan
 
 Before changing runtime mapping:
@@ -67,14 +101,14 @@ Before changing runtime mapping:
 
 ## Safety boundary
 
-Do not enable the isolated native date/letter-number component reversal as a
-general field transform. Its native flag source and Writer target mapping are
-still unresolved. Do not guess `concater`/`concator` equivalence or
-signData concatenation semantics. Keep the date/number helper opt-in and
-unwired until the matching request fixture establishes the gate.
+Do not enable the date/letter-number component reversal globally. The gate
+condition is recovered, but the affected template's post-filter Word key set
+and Writer target mapping are not. Do not guess `concater`/`concator`
+equivalence or `signData` concatenation semantics.
 
 ## Current conclusion
 
 Request parsing and field decoding are implemented; automatic population of
-all WordConfig fields into Writer is not. The next safe code change depends on
-the exact missing field IDs and a matching sanitized document/request fixture.
+all WordConfig fields into Writer is not. Native Word destination selection
+and the date/number gate are now modeled as isolated, tested classifiers, but
+the exact LibreOffice mapping and the real Almas regression remain open.
