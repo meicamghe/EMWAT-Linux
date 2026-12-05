@@ -891,3 +891,31 @@ A focused follow-up decoded the byte ranges around the raw pointer-reference mat
 - The raw match at `0x00601084` is a false positive formed across instruction bytes: it overlaps the displacement in `mov eax, [eax+0x2C]` and the following relative CALL. It is not a pointer to `TScanDocument.PerformMethod`.
 
 Therefore, the earlier raw-reference scan must be interpreted only as a byte-pattern locator. It does not resolve indirect callers. The direct connector call from `TFaxDocument.PerformMethod` to `TScanCommand.GetNextPage` remains the verified runtime call edge. `TGearImgProc.ScanToFile` still has no direct immediate CALL xref; its metadata reference is not sufficient to label it active or inactive. Next step is to parse Delphi method/RTTI record boundaries and cross-check constructor/VMT registrations before assigning any virtual slot.
+
+
+## 2026-12-05 — Linux SANE lifecycle and cancellation ownership cross-check
+
+This section audits the checked-in Linux implementation (`native/src/sane_scanner.cpp`, `native/include/emwat/scanner_detail.hpp`, and `native/tests/test_scanner.cpp`). It is separate from the Windows ImageGear call graph above.
+
+### Resource lifetime and serialization
+
+- All public SANE backend operations acquire the process-wide `sane_mutex()` before calling SANE. This serializes `list_devices`, `get_capabilities`, single-page acquisition, and ADF batch acquisition within this process.
+- `SaneSession` owns one successful `sane_init`/ `sane_exit` pair. `SaneHandle` owns one successful `sane_open`/ `sane_close` pair. In functions that create both, the session is declared first and the device handle second, so C++ reverse destruction closes the device before calling `sane_exit`.
+- The RAII destructors are non-copyable and close/exit only after successful initialization/open. This covers ordinary returns and exceptions after the resource has been acquired.
+
+### Single-page scan cancellation
+
+- `scan_one` validates the device ID and options before taking the SANE mutex, opens the session/device, applies only explicitly requested resolution/mode/source options, and reads DPI metadata before starting acquisition.
+- If `sane_start` fails, it calls `sane_cancel` before throwing. Once started, it calls `sane_cancel` after a successful page read and in the catch-all exception path. Thus every successful start in this path reaches a cancel call.
+- The page reader validates depth, dimensions, stride, frame sequence, EOF/byte counts and a 1 GiB per-page bound. It supports interleaved Gray/RGB and ordered planar R/G/B, including unknown line counts when EOF yields a whole number of rows.
+
+### Simplex ADF batch lifecycle
+
+- Batch mode is entered only when the caller explicitly supplies a source label accepted by `detail::is_adf_source`; flatbed or unspecified sources fall back to exactly one `scan_one` call. Duplex-like labels are rejected first with `duplex_adf_batch_not_supported`.
+- The collector bounds acquisition to 100 pages and 4 GiB total. `SANE_STATUS_NO_DOCS` from the next-page start callback is normal feeder exhaustion. `NO_DOCS` while reading an empty first frame is converted to the private `ScanBatchEnd` signal.
+- `collect_bounded_pages` invokes its cancellation callback exactly once on normal exhaustion, the explicit feeder-end signal, any exception, or page-limit overflow. It does not cancel between successfully read pages; it starts the next page through the SANE multi-page sequence and cancels the device once the batch is finished/aborted.
+- For planar RGB, the page reader itself calls `sane_start` between red, green and blue frames; this is channel sequencing inside one page, not another ADF page. The next ADF page begins only after the full RGB page is assembled.
+
+### Test evidence and remaining limits
+
+The fake SANE API in `native/tests/test_scanner.cpp` checks interleaved RGB preservation, planar RGB channel ordering, unknown-height frames, malformed/incomplete rows, byte-budget rejection, and cancellation calls. The source also explicitly rejects duplex ADF. These tests establish deterministic control-flow and resource-ownership behavior against the fake API; they do **not** prove hardware compatibility, feeder-empty behavior across all vendor backends, duplex scanning, or a full interactive scanner-management UI. Physical scanner acceptance remains open.
