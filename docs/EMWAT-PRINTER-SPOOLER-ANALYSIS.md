@@ -104,3 +104,16 @@ The complete SeparateImages dispatch is Save(filename/TIFF codec) → GetFrameCo
 The Word print worker's JobFinishes.GAM sentinel is a separate stage: FileExists polling every 10 ms, deadline 30 seconds + 2 seconds per page, then Windows-only taskkill/Spooler recovery. The sentinel producer is not in this BPL. The .tif output suffix is separate; do not conflate it with JobFinishes.GAM. Linux should use a scoped per-job CUPS/IPP completion signal rather than global spooler recovery.
 
 Evidence: workflow run 46227178460; full crosswalk in docs/GDIPLUS-IMPORT-WRAPPER-RECONCILIATION-2026-11-29.md.
+
+
+## 2026-12-05 — direct caller crosswalk from parallel printer lane
+
+The new direct-call scans refine which higher-level procedures reach the spooler helpers:
+
+- `Zanprinter.GetPrinterName` (`0x0047CAF0`) has direct callers in `InstallZanPrinter` (`0x0047CC75`), `GetZanInstallDir` (`0x0047CCCB`), `CheckPrinterPaused` (`0x0047D46E`), `Zanprinter.Finalization` (`0x0047D8D9`), and `TCreateTiff.SeparteImages` (`0x004A0206`). The helper is therefore used both in setup/state checks and in the TIFF creation path.
+- `TCreateTiff.SeparteImages` then directly calls `Zanprinter.Finalization` at `0x004A022E`. This ties the existing queue/paused-state check to the TIFF conversion entry path. It still does not prove that the resulting TIFF was emitted by the selected queue or correlate a spool job to the file.
+- `Emwatutils.getPrinterNumJobs` (`0x00456258`) has two direct callers: `TWordViwer.BGPrintWithGamPrintOptions` (`0x004C6099`) and a procedure labelled `TrimLF` (`0x004A6173`). The second caller's semantic role is not resolved; do not assume it is a separate print request.
+- `Emwatutils.ExtractFileNameEX` (`0x004562C4`) still has no direct immediate CALL xrefs in TD32-bounded procedures, although its body directly invokes `EnumJobsW` twice. Its actual higher-level invocation may be indirect, callback-based, or unused; the direct scan cannot decide among these possibilities.
+- The thunk caller crosswalk confirms two calls each to `EnumPrintersA` in `GetPrinterName`, two calls to `GetPrinterA` in `Finalization`, one `OpenPrinterA`, one `ClosePrinter`, one `OpenPrinterW` in `getPrinterNumJobs`, and two `EnumJobsW` calls in `ExtractFileNameEX`.
+
+This is a caller/ownership refinement from workflow run `47526101427`, artifact `15935376006`. It is static evidence only. The Windows job-name matcher remains unconnected to the proven TIFF writer/producer, and no Linux CUPS job correlation or physical printer acceptance is claimed.
