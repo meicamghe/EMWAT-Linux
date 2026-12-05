@@ -4100,3 +4100,9 @@ The likely sentinel producer is the GAM printer monitor/driver service associate
 - The installer now accepts user-supplied `fonts/` beside the installer, recursively installs only TTF/OTF files into the system font directory, and refreshes the font cache. Missing/empty folders are non-fatal. No font files are bundled or downloaded.
 - New native Word call-flow report: [WORD-FIELD-INDEX-AND-FILL-CALLFLOW-2026-12-05.md](WORD-FIELD-INDEX-AND-FILL-CALLFLOW-2026-12-05.md). It distinguishes `FillField` (internal string-array append), `FillTextField`, `FillImageField`, `FillMSWFields`, and `GetDocFieldIndex`. This is static Word-side evidence only; no UNO field mapping was added.
 - The date/letter-number transform remains isolated behind its recovered native gate. Real DOCX + matching request fixture, Writer target mapping, live Almas initialization/persistence, and physical printer/scanner acceptance remain release gates.
+
+## 2026-12-05 — printer API cross-check
+
+- Added [PRINTER-COMPATIBILITY-PLAN.md](PRINTER-COMPATIBILITY-PLAN.md) cross-check from the 2026-12-05 Word/printer artifacts: `EnumPrintersA`, `OpenPrinterA/W`, `GetPrinterA`, `EnumJobsW`, and `ClosePrinter` call paths are separated by queue discovery, paused-state inspection, and job/document correlation.
+- Linux parity boundary remains explicit: GTK launches `system-config-printer` and `simple-scan`; this is not a native in-app printer queue/job manager. No GAM TIFF or physical printer acceptance is claimed.
+- The four green core CI workflows validate installer/code commit `04d4776`. Commits after that point update documentation only; they have not been re-run through the four core workflows. No runtime code changed in those documentation commits.
