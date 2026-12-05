@@ -75,10 +75,7 @@ Ubuntu package manager and made visible to the Python interpreter that runs
 the bridge. The exact `python3-uno` import path varies by distro Python build;
 do not assume a pip wheel is interchangeable with the system UNO runtime.
 
-No production daemon command is declared yet: startup still requires explicit
-Almas Origin allowlists, a verified Cancel/Discard response policy, and an
-application lifecycle supervisor. Do not expose the bridge on a non-loopback
-interface.
+The packaged deployment now has a systemd **user** service entrypoint: `emwat-linux-bridge.service`. The unit starts `python3 -m emwat_linux.service` as the logged-in desktop user and binds only to loopback. The service installer also provides `emwat.service` as a compatibility symlink. This packaged listener lifecycle is distinct from the optional in-process `BridgeSupervisor` described below. Do not expose the bridge on a non-loopback interface. Almas Origin allowlists and wire-response compatibility remain separate acceptance requirements; a running listener alone does not prove Almas compatibility.
 
 ## 2.1 Headless bridge lifecycle supervisor
 
@@ -102,12 +99,7 @@ Application shutdown serializes with those operations and requests cleanup of
 a running or failed supervisor before the UI exits. A queued Start is prevented
 from running after shutdown begins.
 
-The normal `emwat-linux` entry point still injects no supervisor. Its service
-controls are therefore disabled and no listener starts automatically. This is
-intentional: a production factory must still be supplied with evidence-backed
-Almas Origin allowlists, request handlers, and the exact Cancel/Discard response
-contract. The lifecycle UI is not a substitute for that configuration or a
-system service. See `docs/BRIDGE-SUPERVISOR-LIFECYCLE.md` for the state contract.
+The normal `emwat-linux` GTK control entrypoint is not the process supervisor and does not create a second listener. Persistent startup is handled by the packaged systemd user unit; the desktop-login helper supplies the graphical-session environment. The GTK controls remain distinct from that systemd unit. A running service is not proof of correct Almas Origin allowlists, request handlers, or the exact Cancel/Discard response contract. See `docs/BRIDGE-SUPERVISOR-LIFECYCLE.md` for the in-process state contract and `docs/EMWAT-SYSTEMD-SERVICE-OPERATIONS.md` for the installed service.
 
 ## 3. End-to-end acceptance boundary
 
@@ -224,9 +216,7 @@ when using the recovery window:
 sudo apt install --no-install-recommends gir1.2-gtk-4.0 python3-gi
 ```
 
-The bridge package does not yet declare a production desktop entrypoint, user
-service, or complete application .deb. Do not treat the native-core development
-package as the EMWAT desktop installer.
+The native-core development package is still not the EMWAT desktop installer. The separate `emwat-linux` application package and Ubuntu 26.04 offline bundle carry the user service, desktop integration and runtime dependencies.
 
 ## 8. Product UI and cost boundary
 
@@ -292,8 +282,7 @@ with BridgeRuntime(server):
     run_desktop_event_loop()
 ```
 
-This is lifecycle infrastructure, not yet a production CLI, desktop session
-supervisor, systemd user unit, or installer. The runtime is one-shot; create a
+This is in-process lifecycle infrastructure, separate from the packaged systemd user unit and desktop-session startup helper. The runtime is one-shot; create a
 new configured server/runtime after shutdown rather than attempting restart.
 Its automated tests use a controlled fake server and do not replace signal,
 desktop logout, real LibreOffice, or Almas end-to-end acceptance.
