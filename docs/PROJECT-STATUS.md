@@ -4077,3 +4077,15 @@ The likely sentinel producer is the GAM printer monitor/driver service associate
 - Word BeforeClose/BeforeSave control flow is mapped, but the two mode literals at `0x004BAB28` and `0x004BAB40` remain unresolved. LibreOffice Save/Discard/Cancel tests are not Word/Almas acceptance.
 - No runtime code changed and no Actions workflow was triggered in this checkpoint. No live Almas, physical scanner/printer or byte-for-byte TIFF parity is claimed.
 - Next bounded tasks and exact evidence limits: [parallel closure checkpoint 2](PARALLEL-CLOSURE-UPDATE-2026-11-29-2.md).
+
+
+## 2026-12-05 — verified offline baseline and parallel field audit
+
+- Active release branch: `release/offline-test-baseline-20261205`; PR #12 remains open, Draft, unmerged, and mergeable at the time of this checkpoint.
+- Latest source/code commit with CI evidence: `31b000b6c8383e7203682783fa9b28831cafc183`. All four required workflows passed: Python bridge transport, GTK desktop smoke, Debian package, and Ubuntu 26.04 offline installer.
+- Latest offline artifact: ID `15932569836`, SHA-256 `6dd42e82bff12c7341aca3c95025ac04bf0d7b7c3aed2c11729776f0c106f57c`. The downloaded ZIP hash matched the GitHub digest; all inner archive checksums passed.
+- The artifact includes 229 Debian packages, including CUPS, SANE, `system-config-printer`, `simple-scan`, and `python3-uno`; it excludes LibreOffice itself. The bundled UNO binding requires LibreOffice core `4:26.2.7.3-0ubuntu0.26.04.1`; installer preflight rejects a mismatched core version.
+- Printer/scanner UI boundary: GTK launches the OS `system-config-printer` and `simple-scan` applications. This is not a native in-app printer queue/job manager. SANE has a bounded simplex ADF batch path; duplex and physical-device acceptance remain open.
+- Font boundary: the verified artifact does not contain a 40-font Persian font set. No proprietary font files are bundled. Only fonts with redistributable licenses may be added.
+- Word field audit: native destination rules and the `+0xF0` transform gate are represented by pure, tested helpers, deliberately disconnected from production writes. Historical audit-branch comparison found no automatic WordConfig-to-Writer mapping in that inspected branch either. No real matching DOCX + WordConfig fixture is present, so field population and Almas parity remain unaccepted.
+- Live Almas initialization, real Writer save/roundtrip, exact field mapping, physical printer/scanner operation, and vendor-specific GAM printer parity remain release gates. Keep PR #12 Draft until those gates are either passed or explicitly scoped out.
