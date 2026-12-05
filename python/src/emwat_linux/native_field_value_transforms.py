@@ -1,11 +1,13 @@
 """Evidence-backed transforms for three native EMWAT Word fields.
 
-The recovered Word viewer applies FindWindowExtd only when an internal
-viewer flag is enabled. The flag's request/configuration source is not mapped,
-so callers must opt in explicitly; this module never enables it implicitly.
+The native viewer gate is derived from the post-filter Word custom-property
+dictionary keys. This module mirrors that pure gate but is not wired into the
+LibreOffice document path until matching runtime keys and Writer targets are
+verified.
 """
 from __future__ import annotations
 
+from collections.abc import Iterable
 from typing import Final
 
 
@@ -46,17 +48,39 @@ def reverse_slash_hyphen_components(value: str) -> str:
     return "".join(output)
 
 
+def should_enable_native_special_field_transform(property_keys: Iterable[str]) -> bool:
+    """Mirror GetDocFieldName's +0xF0 gate from post-filter dictionary keys.
+
+    Native code enables the flag when any remaining TDocumentCProperty key
+    compares unequal to "RtlDate" via System.SysUtils.CompareText. The caller
+    must supply the keys after FillPrintOptionForm's removal pass. This helper
+    does not infer that set from wordConfig or from LibreOffice properties.
+    """
+    if isinstance(property_keys, (str, bytes)):
+        raise TypeError("property_keys_must_be_iterable")
+    try:
+        keys = tuple(property_keys)
+    except TypeError as exc:
+        raise TypeError("property_keys_must_be_iterable") from exc
+    for key in keys:
+        if not isinstance(key, str):
+            raise TypeError("property_key_must_be_text")
+        if key.casefold() != "rtldate":
+            return True
+    return False
+
+
 def apply_native_special_field_transform(
     field_id: str,
     value: str,
     *,
     native_compatibility_enabled: bool,
 ) -> str:
-    """Mirror the native flag gate for the exact three special field IDs.
+    """Apply the recovered transform only to its three native special fields.
 
-    This is deliberately not wired into document-open or field population:
-    native_compatibility_enabled must not be inferred until the source of the
-    viewer flag has been traced from a real request/configuration fixture.
+    The explicit flag must be derived from a verified post-filter key set with
+    should_enable_native_special_field_transform(); production wiring remains
+    intentionally disabled pending a matching request/template fixture.
     """
     if not isinstance(field_id, str) or not field_id:
         raise ValueError("field_id_required")
@@ -69,5 +93,6 @@ def apply_native_special_field_transform(
 
 __all__ = [
     "reverse_slash_hyphen_components",
+    "should_enable_native_special_field_transform",
     "apply_native_special_field_transform",
 ]
