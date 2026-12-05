@@ -155,3 +155,28 @@ Before every future offline bundle is handed to the user:
 ### User-machine diagnostic interpretation
 
 If the user reports that Almas says the EMWAT service is not running while systemd is active and `GET /` returns HTTP 200 with an empty body, do not immediately reinstall or change service lifecycle settings. Check the heartbeat body, then inspect the `init` request's Origin and response. A parent-origin rejection can produce the same generic Almas message even while the local bridge is alive. Ask for fresh diagnostics only after checking the latest packaged code and its exact artifact provenance.
+
+
+## Exact-commit validation and archive inspection — 2026-12-05 (follow-up)
+
+This record supersedes the earlier artifact reference above for the current PR head.
+
+- Branch: `release/offline-test-baseline-20261205`
+- Exact source commit: `0c501321387c0a4f5023bfcdbbe74be98dc7868e`
+- PR: #12, open and draft at inspection time
+- Python bridge transport run `47520093161`: completed/success
+- Linux application Debian package run `47520093131`: completed/success
+- Ubuntu 26.04 offline installer run `47520093212`: completed/success
+- GTK desktop smoke test run `47520093195`: completed/success
+- Installer job `build-and-install-offline`: completed/success, including validation of scripts/systemd unit, bundle build, clean-container installation with networking disabled, and artifact upload
+- Artifact: `emwat-linux-offline-ubuntu-26.04-amd64`
+- Artifact ID: `15932836369`
+- Artifact size: `147742118` bytes
+- SHA-256: `1de5fe1863ea18b859859e2dbefb8d337d9b9b260f5c5dfb53e18e3a2ef397ac`
+- Expiry: `2027-01-04T12:34:26Z`
+
+The artifact's workflow metadata reports the same branch and exact source SHA above. The downloaded ZIP hash matches GitHub's artifact digest. The ZIP contains one tar.gz payload. All entries in the inner `SHA256SUMS` manifest verified successfully.
+
+The inner archive contains the offline installer, the per-user bridge service unit, session-start helper, example environment file, and 229 Debian packages. The EMWAT package metadata declares the Python UNO, GTK, CUPS, SANE, scanner UI and IPP-over-USB dependencies. The archive inspection found no LibreOffice/soffice/Writer payload, consistent with the target design of using the preinstalled LibreOffice. It also found no bundled proprietary Persian font binaries.
+
+This inspection verifies archive integrity and expected package layout. It does not prove installation on a real Ubuntu desktop, Almas initialization, field population in real templates, or physical printer/scanner operation. Keep those as explicit user-acceptance tests.
