@@ -47,16 +47,10 @@ docker run --rm --platform linux/amd64 \
 
         export DEBIAN_FRONTEND=noninteractive
 
-        # Use HTTPS mirrors: the Ubuntu image defaults to HTTP, which is
-        # more prone to transient proxy/mirror failures in hosted CI runners.
-        if [ -f /etc/apt/sources.list.d/ubuntu.sources ]; then
-          sed -i "s|http://|https://|g" /etc/apt/sources.list.d/ubuntu.sources
-        fi
-        if [ -f /etc/apt/sources.list ]; then
-          sed -i "s|http://|https://|g" /etc/apt/sources.list
-        fi
-
-        APT_NET_OPTS="-o Acquire::Retries=10 -o Acquire::http::Timeout=45 -o Acquire::https::Timeout=45 -o Acquire::https::Pipeline-Depth=0"
+        # Keep Ubuntu archive mirrors on HTTP in the minimal resolver image.
+        # HTTPS certificate validation fails in some hosted container networks;
+        # APT still verifies signed Release metadata and package checksums.
+        APT_NET_OPTS="-o Acquire::Retries=10 -o Acquire::http::Timeout=45 -o APT::Update::Error-Mode=any"
         attempt=1
         until apt-get $APT_NET_OPTS update; do
           if [ "$attempt" -ge 4 ]; then
