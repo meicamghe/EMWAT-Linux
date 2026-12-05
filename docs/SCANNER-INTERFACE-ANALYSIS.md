@@ -864,3 +864,18 @@ The completed VMT/field-table artifact (workflow run 46246499897, artifact 15304
 | +0x38 | FHasConstraints | Constraint-presence flag |
 
 This supersedes any earlier tentative naming of +0x29 as a generic error flag: it is FIsNextPageRequest. The state byte at +0x28 is FCommandState; its values 1–4 are still not fully semantically named. The request and response XML objects are separate fields, not one shared document object. The class's constructor initializes FResponseXML.Status to "error"; the successful GetNextPage path changes it to "success".
+
+
+# 2026-12-05 — scanner result ownership direct-call crosswalk
+
+The new parallel scanner/ImageEn lane adds direct-call relationships for the scan command and result-image objects. This is a static call graph; indirect interface/VMT dispatch remains outside the direct-call scan.
+
+- `TFaxDocument.PerformMethod` at `0x005EEB48` directly constructs `TScanCommand` at `0x005EECA1` and calls `TScanCommand.GetNextPage` at `0x005EECBD`. This confirms the inner scanner request's execution path from the outer connector handler.
+- `TScanCommand.GetNextPage` directly constructs `TResultImage` at three separate branches (`0x004F262F`, `0x004F2683`, `0x004F26A1`). The result object is therefore selected/created inside the page-response state machine, not inferred from a generic image-tools UI object.
+- `TResultImage.ShiftSerial` is directly used by `TResultImage.DeleteImageFile`, `GetFileSize`, `TSetOfMultiPageImages` construction/deletion, and `TScanCommand.HasError`. Its scan-path candidate logic is shared by result ownership and error-state handling; it should not be modeled as a pure page counter.
+- `TResultImage.GetScanFilePath` is called by `GetFileNamePath` and `ShiftSerial`. Keep the scan-path value distinct from the response filename and location fields already identified in the result-image layout.
+- `TResultImage.GetResponseFileName` has direct callers in the `TGearImgProc` constructor and `SaveCPinMultiPageFile`; this is the ImageEn/editor path and should not be conflated with the `TFaxDocument → TScanCommand` connector response path.
+- `TGearImgProc.ScanToFile` has no direct immediate CALL xrefs in TD32-bounded procedures in this scan. This does not rule out VMT/interface dispatch or external invocation, but it does not establish that it is the scanner connector's acquisition entrypoint.
+- `TfrmImageTools.InsertPicture` is directly called by `itToolbarHint`; this is UI/editor evidence, not proof of the scanner connector path.
+
+Evidence: workflow run `47526101427`, artifact `15935680743` (`emwat-parallel-scanner-imageen-acquisition`). The artifact resolves call relationships only; it does not establish physical scanner behavior, ADF/duplex semantics, or a full Linux scanner-management UI.
