@@ -169,3 +169,8 @@ A new diagnostic module, `python/src/emwat_linux/docx_ooxml_inspector.py`, inven
 This provides a reproducible next-step diagnostic when a sanitized DOCX becomes available: compare its actual OOXML field-code identifiers against the request's WordConfig IDs and the Writer structural inventory. It is not a field mapper and does not change document contents. Synthetic tests cover complex/split field instructions, simple fields, bookmarks, content controls, custom-property names, and privacy boundaries.
 
 Limitations: a complex field instruction is reconstructed from its instruction-text fragments; field result text is not read. This inventory does not resolve nested field semantics, content-control data bindings, image relationships, or Word-to-Writer object identity. It must not be used to auto-populate fields.
+
+
+## Letter number identifier clarification — 2026-12-05
+
+The captured base WordConfig catalog contains a distinct exact identifier `letterId`; the project classification records it under `registration_metadata`. Treat `letterId` as the letter number, as clarified by the project owner. Do not silently substitute `LetterRegistrationNo` for it or treat `letterId` as a generic relationship ID. The catalog regression test now asserts this classification. This semantic clarification does not yet prove the corresponding Writer target or whether both identifiers appear in every template.
