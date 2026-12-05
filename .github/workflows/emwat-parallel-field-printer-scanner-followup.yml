@@ -114,6 +114,8 @@ jobs:
               "parallel-followup/printer/callers-$safe.md" || true
             python tools/trace_pe_range.py analysis-input/EmwatMethods.bpl1 "$target" "$((target+8))" \
               "parallel-followup/printer/thunk-$safe.md" || true
+            python tools/scan_pe_pointer_refs.py analysis-input/EmwatMethods.bpl1 "$target" \
+              "parallel-followup/printer/pointers-$safe.md" || true
           done
       - uses: actions/upload-artifact@v4
         if: always()
@@ -167,6 +169,9 @@ jobs:
               subprocess.run([sys.executable, "tools/trace_td32_callers.py",
                   "analysis-input/EmwatMethods.bpl1", address,
                   f"parallel-followup/scanner/callers-{safe}.md"], check=True)
+              subprocess.run([sys.executable, "tools/scan_pe_pointer_refs.py",
+                  "analysis-input/EmwatMethods.bpl1", address,
+                  f"parallel-followup/scanner/pointers-{safe}.md"], check=True)
           PY
       - uses: actions/upload-artifact@v4
         if: always()
