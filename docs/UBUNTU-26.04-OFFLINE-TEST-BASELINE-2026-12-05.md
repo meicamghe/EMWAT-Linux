@@ -78,3 +78,80 @@ On a clean Ubuntu 26.04 desktop:
 6. Connect the actual printer and scanner and verify discovery, driver availability, print and scan operations.
 
 Do not label the archive production-ready until the real desktop and document acceptance checks pass.
+
+
+## Follow-up correction and release record — 2026-12-05
+
+This section is the authoritative handoff for the parent-page initialization regression. Read it before changing deployment configuration, rebuilding the offline archive, or asking the user to repeat diagnostics.
+
+### Root cause and correction
+
+The bridge's bare-root compatibility probe and its parent-page `init` authorization are separate protocol paths. A successful `GET /` response does **not** prove that the browser's `init` request is authorized.
+
+The earlier observed failure was `403 init_origin_not_allowed`. The deployment factory had the legacy root-probe behavior but its parent-page allowlist was incomplete. The correction adds the previously captured Almas parent origin to `ALMAS_PARENT_ORIGINS` in `python/src/emwat_linux/deployment.py`.
+
+**Documentation privacy rule:** the external parent origin is intentionally not repeated in this document. The canonical exact value is in the deployment source and its regression test. Do not add the Almas site address/origin to public documentation, logs, screenshots, sample configs, or release notes.
+
+### Security boundary — do not merge these allowlists
+
+- `allowed_parent_origins` controls which parent page may perform the `init` handshake. Its deployment value is `ALMAS_PARENT_ORIGINS`.
+- `allowed_origins` controls the browser POST-origin policy. It must remain exactly the loopback origin `http://127.0.0.1:1984`.
+- Never solve an `init_origin_not_allowed` error by adding the parent origin to `allowed_origins`, using a wildcard, allowing every origin, or disabling origin validation.
+- Keep the bridge bound to `127.0.0.1:1984`; do not expose it on a LAN interface.
+
+### Protocol contract to preserve
+
+| Request | Expected result | Meaning |
+|---|---|---|
+| `GET /` | HTTP 200, empty body | Legacy service-presence probe |
+| `GET /?heartbeat` | HTTP 200, body `TickTack` | Legacy heartbeat probe |
+| `init` from the configured parent origin | Authorized by `allowed_parent_origins` | Parent-page handshake |
+| `init` from an unlisted origin | HTTP 403, `init_origin_not_allowed` | Fail-closed parent authorization |
+| Browser POST | Checked against `allowed_origins` only | Must not inherit parent-page authorization |
+
+A successful systemd status, open port, root probe, or heartbeat is only evidence for that individual layer. It does not establish that the Almas parent-page handshake succeeded.
+
+### Regression-test coverage and honest limits
+
+At commit `f37241e0de0035ff8a69e74e7504e341c65abd2f`, `python/tests/test_deployment.py` asserts that:
+- the deployment factory passes `ALMAS_PARENT_ORIGINS` as `allowed_parent_origins`;
+- the parent allowlist contains the loopback origin and the previously captured parent origin;
+- `allowed_origins` remains the loopback-only set.
+
+The Python bridge transport CI job passed. The deployment test is a composition/configuration regression test; it is **not** an end-to-end HTTP test of an actual `init` request from both allowed and denied origins. Do not describe that route-level behavior as independently integration-tested until such a test exists and passes. The target desktop/Almas handshake also still requires user acceptance testing.
+
+### Verified offline artifact for the corrected code
+
+The following artifact was produced by the Ubuntu 26.04 offline-installer workflow for the same corrected code commit above:
+
+- Branch: `release/offline-test-baseline-20261205`
+- Code commit: `f37241e0de0035ff8a69e74e7504e341c65abd2f`
+- PR: #12 (draft/open at the time of this record; do not assume merged)
+- Python bridge transport run: `47513407803` — success
+- GTK desktop smoke test run: `47513407800` — success
+- Linux application Debian package run: `47513407785` — success
+- Ubuntu 26.04 offline installer run: `47513407804` — success
+- Artifact name: `emwat-linux-offline-ubuntu-26.04-amd64`
+- Artifact ID: `15930151715`
+- Artifact size: `147739113` bytes
+- SHA-256: `40bbb0e6d4c92315d60a6241201e2c607fc065907bdf6e6782ea4a9ad9b8791d`
+- Artifact expiry reported by GitHub: 2027-01-04T11:15:38Z
+
+The archive was downloaded from that exact artifact and its internal Debian package was inspected to confirm that the parent-origin correction is present. The SHA-256 above is GitHub's artifact digest. Do not reuse the older artifact from commit `f3d7d7b` (artifact ID `15929245556`): it predates the parent-origin correction.
+
+### Mandatory release handoff checklist
+
+Before every future offline bundle is handed to the user:
+
+1. Identify and record the exact branch and full source commit SHA. Never infer that a successful run on a parent/base branch validates a later PR commit.
+2. Fetch the workflow runs for that exact commit and inspect the four release-critical workflows: Python bridge transport, GTK desktop smoke test, Linux application Debian package, and Ubuntu 26.04 offline installer. Require completed/success for all four.
+3. Fetch the artifact attached to the installer run. Confirm its `head_sha` matches the intended source commit; record artifact ID, byte size, expiry and SHA-256.
+4. Download and inspect the artifact itself. Verify the archive layout, installer entry point, Debian package, service unit, dependency bundle, and the corrected deployment source/package contents. Do not treat the mere existence of an artifact as proof of its contents.
+5. Check the two origin policies independently: parent-page authorization uses `ALMAS_PARENT_ORIGINS`; browser POST authorization remains loopback-only. Reject wildcard or permissive fallback changes.
+6. Confirm LibreOffice is not bundled. Do not silently add fonts with unverified redistribution rights.
+7. State clearly what CI proves and what still requires a real Ubuntu desktop, actual Almas session, real documents, and physical printer/scanner tests.
+8. Never hand out an artifact from an earlier SHA as if it contains a later fix. If a new code commit is made, repeat this checklist for that new commit and its own artifact.
+
+### User-machine diagnostic interpretation
+
+If the user reports that Almas says the EMWAT service is not running while systemd is active and `GET /` returns HTTP 200 with an empty body, do not immediately reinstall or change service lifecycle settings. Check the heartbeat body, then inspect the `init` request's Origin and response. A parent-origin rejection can produce the same generic Almas message even while the local bridge is alive. Ask for fresh diagnostics only after checking the latest packaged code and its exact artifact provenance.
