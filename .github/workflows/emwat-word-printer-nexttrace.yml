@@ -127,8 +127,8 @@ jobs:
           mkdir -p nexttrace/printer-worker
           python tools/list_td32_symbols.py analysis-input/EmwatMethods.bpl1 \
             BGPrintWithGamPrintOptions THidePrintingThread TCreateTiff \
-            SeparteImages SeparateImages GetPrinterName Finalization \
-            getPrinterNumJobs ExtractFileNameEX PrintOut BeginDoc EndDoc \
+            SeparteImages GetPrinterName Finalization \
+            getPrinterNumJobs ExtractFileNameEX \
             > nexttrace/printer-worker/symbols.md
           python - <<'PY'
           from pathlib import Path
