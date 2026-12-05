@@ -49,6 +49,25 @@ if ! command -v libreoffice >/dev/null 2>&1 && ! command -v soffice >/dev/null 2
     echo "LibreOffice Writer is required but was not found. Install it before running this EMWAT offline bundle." >&2
     exit 1
 fi
+
+# python3-uno is built against the exact LibreOffice core ABI shipped by
+# this Ubuntu archive. The bundle intentionally excludes LibreOffice itself,
+# so fail early with a useful message if the preinstalled Writer is older or
+# newer than the matching core package required by python3-uno.
+uno_package=$(find "$bundle_dir/debs" -maxdepth 1 -type f -name 'python3-uno_*.deb' -print -quit)
+if [ -n "$uno_package" ]; then
+    uno_depends=$(dpkg-deb -f "$uno_package" Depends)
+    required_core_version=$(printf '%s\n' "$uno_depends" | sed -n 's/.*libreoffice-core (= \([^)]*\)).*/\1/p')
+    if [ -n "$required_core_version" ]; then
+        installed_core_version=$(dpkg-query -W -f='${Version}' libreoffice-core 2>/dev/null || true)
+        installed_nogui_version=$(dpkg-query -W -f='${Version}' libreoffice-core-nogui 2>/dev/null || true)
+        if [ "$installed_core_version" != "$required_core_version" ] && [ "$installed_nogui_version" != "$required_core_version" ]; then
+            echo "The installed LibreOffice core does not match this bundle's python3-uno requirement ($required_core_version)." >&2
+            echo "Update/install the Ubuntu 26.04 LibreOffice packages from the same archive snapshot, then retry. LibreOffice is intentionally not bundled." >&2
+            exit 1
+        fi
+    fi
+fi
 if find "$bundle_dir/debs" -maxdepth 1 -type f -name 'libreoffice*.deb' -print -quit | grep -q .; then
     echo "This bundle must not contain LibreOffice packages; install Writer on Ubuntu first." >&2
     exit 1
