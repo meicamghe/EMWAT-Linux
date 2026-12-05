@@ -50,10 +50,10 @@ docker run --rm --platform linux/amd64 \
         # Use HTTPS mirrors: the Ubuntu image defaults to HTTP, which is
         # more prone to transient proxy/mirror failures in hosted CI runners.
         if [ -f /etc/apt/sources.list.d/ubuntu.sources ]; then
-          sed -i 's|http://|https://|g' /etc/apt/sources.list.d/ubuntu.sources
+          sed -i "s|http://|https://|g" /etc/apt/sources.list.d/ubuntu.sources
         fi
         if [ -f /etc/apt/sources.list ]; then
-          sed -i 's|http://|https://|g' /etc/apt/sources.list
+          sed -i "s|http://|https://|g" /etc/apt/sources.list
         fi
 
         APT_NET_OPTS="-o Acquire::Retries=10 -o Acquire::http::Timeout=45 -o Acquire::https::Timeout=45 -o Acquire::https::Pipeline-Depth=0"
