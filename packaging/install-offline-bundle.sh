@@ -80,19 +80,7 @@ apt_local() {
 }
 
 apt_local update
-apt_local --no-download --no-install-recommends install -y \
-    emwat-linux fonts-ir fonts-vazirmatn fonts-irannastaliq
-
-for font_package in fonts-ir fonts-vazirmatn fonts-irannastaliq; do
-    dpkg-query -W -f='${Status}\n' "$font_package" 2>/dev/null | grep -Fx 'install ok installed' >/dev/null || {
-        echo "Required Persian font package was not installed: $font_package" >&2
-        exit 1
-    }
-done
-
-if command -v fc-cache >/dev/null 2>&1; then
-    fc-cache -f >/dev/null 2>&1 || true
-fi
+apt_local --no-download --no-install-recommends install -y emwat-linux
 
 echo "EMWAT Linux offline package installation completed."
 
