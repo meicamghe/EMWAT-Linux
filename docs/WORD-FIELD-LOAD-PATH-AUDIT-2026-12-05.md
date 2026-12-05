@@ -112,3 +112,26 @@ Request parsing and field decoding are implemented; automatic population of
 all WordConfig fields into Writer is not. Native Word destination selection
 and the date/number gate are now modeled as isolated, tested classifiers, but
 the exact LibreOffice mapping and the real Almas regression remain open.
+
+
+## Historical branch cross-check — 2026-12-05
+
+A read-only comparison was made against
+`work/registration-field-destination-audit-2026-12-01` to check whether a
+previous adapter implementation automatically populated WordConfig fields.
+That branch's `LibreOfficeAdapter.open_document` also opened the document
+without applying `request.config`; it contained document lifecycle and
+Writer inspection logic, not an automatic EMWAT field-to-Writer mapping.
+The current branch makes the same boundary explicit and adds Stage-A
+inventories plus opt-in, explicit-map update APIs.
+
+This comparison does not establish that every older release or user-side
+working archive behaved identically. It only rules out an automatic mapping
+in the inspected historical audit branch. Therefore, do not describe the
+current blank fields as a regression introduced by the latest adapter change
+without a known-good document/config fixture or a specific older release that
+demonstrably populated those same fields.
+
+The next decisive evidence remains a sanitized failing DOC/DOCX paired with
+the exact same request's `wordConfig`, plus the identity of at least two
+fields that are blank and one field that still loads.
