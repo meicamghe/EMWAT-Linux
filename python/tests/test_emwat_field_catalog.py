@@ -144,6 +144,10 @@ class EmwatFieldCatalogTests(unittest.TestCase):
         self.assertEqual(full_capture.unknown_fields, ())
         self.assertEqual(full_capture.duplicate_field_ids, ())
 
+    def test_letter_id_is_classified_as_the_letter_number(self):
+        from emwat_linux.emwat_field_catalog import classify_base_word_field
+        self.assertEqual(classify_base_word_field("letterId"), "registration_metadata")
+
     def test_rejects_non_text_field_ids(self):
         with self.assertRaisesRegex(TypeError, "field_id_must_be_text"):
             parse_indexed_signer_field(None)
