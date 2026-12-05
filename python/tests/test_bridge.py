@@ -90,6 +90,13 @@ class BridgeHTTPServerTests(unittest.TestCase):
         self.assertEqual(headers["Content-Length"], "0")
         self.assertEqual(headers["Content-Type"], "text/html; charset=ISO-8859-1")
 
+    def test_legacy_root_service_probe_returns_empty_success(self):
+        status, body, headers = self.request("GET", "/")
+        self.assertEqual(status, 200)
+        self.assertEqual(body, b"")
+        self.assertEqual(headers["Content-Length"], "0")
+        self.assertEqual(headers["Content-Type"], "text/html; charset=ISO-8859-1")
+
     def test_health_endpoint(self):
         status, body, headers = self.request("GET", "/healthz")
         self.assertEqual(status, 200)
