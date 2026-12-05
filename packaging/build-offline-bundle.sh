@@ -46,13 +46,53 @@ docker run --rm --platform linux/amd64 \
         test "$(dpkg --print-architecture)" = amd64
 
         export DEBIAN_FRONTEND=noninteractive
-        apt-get update
-        apt-get \
-          -o Dir::Cache::archives=/out/'"$bundle_name"'/debs \
-          --download-only --no-install-recommends install -y \
-          "/out/$APP_DEB" python3-cryptography python3-keyring libperl5.40
 
-        cp "/out/$APP_DEB" "/out/'"$bundle_name"'/debs/"
+        # Keep Ubuntu archive mirrors on HTTP in the minimal resolver image.
+        # HTTPS certificate validation fails in some hosted container networks;
+        # APT still verifies signed Release metadata and package checksums.
+        APT_NET_OPTS="-o Acquire::Retries=10 -o Acquire::http::Timeout=45 -o APT::Update::Error-Mode=any"
+        attempt=1
+        until apt-get $APT_NET_OPTS update; do
+          if [ "$attempt" -ge 4 ]; then
+            echo "APT index refresh failed after $attempt attempts" >&2
+            exit 1
+          fi
+          attempt=$((attempt + 1))
+          sleep $((attempt * 10))
+        done
+        # The target already has LibreOffice Writer. Install it only in this
+        # disposable resolver so python3-uno dependencies are satisfied and
+        # apt downloads UNO plus EMWAT dependencies, not LibreOffice itself.
+        apt-get $APT_NET_OPTS install -y --no-install-recommends libreoffice-writer
+
+        # APT drops in-progress downloads as the unprivileged _apt user.
+        # The bind-mounted archive directory is created by the host user,
+        # so explicitly make its partial directory writable before download.
+        ARCHIVE_DIR="/out/'"$bundle_name"'/debs"
+        mkdir -p "$ARCHIVE_DIR/partial"
+        chmod 1777 "$ARCHIVE_DIR" "$ARCHIVE_DIR/partial"
+
+        attempt=1
+        until apt-get $APT_NET_OPTS \
+          -o Dir::Cache::archives="$ARCHIVE_DIR" \
+          --download-only --no-install-recommends install -y \
+          "/out/$APP_DEB" \
+          fonts-ir fonts-vazirmatn fonts-irannastaliq; do
+          if [ "$attempt" -ge 5 ]; then
+            echo "Offline dependency download failed after $attempt attempts" >&2
+            exit 1
+          fi
+          attempt=$((attempt + 1))
+          echo "Retrying incomplete dependency download (attempt $attempt/5)..." >&2
+          sleep $((attempt * 15))
+        done
+
+        # Ensure no unresolved APT partial downloads are silently packaged.
+        if find "$ARCHIVE_DIR/partial" -type f -print -quit | grep -q .; then
+          echo "APT left incomplete files in $ARCHIVE_DIR/partial" >&2
+          exit 1
+        fi
+        cp "/out/$APP_DEB" "$ARCHIVE_DIR/"
     '
 
 (
@@ -64,6 +104,9 @@ docker run --rm --platform linux/amd64 \
 
 bundle="$stage/$bundle_name"
 cp "$repo_root/packaging/install-offline-bundle.sh" "$bundle/"
+cp "$repo_root/packaging/systemd/emwat-linux-bridge.service" "$bundle/emwat-linux-bridge.service"
+cp "$repo_root/packaging/systemd/bridge.env.example" "$bundle/bridge.env.example"
+cp "$repo_root/packaging/emwat-linux-session-start.sh" "$bundle/emwat-linux-session-start.sh"
 cat > "$bundle/TARGET" <<EOF
 TARGET_UBUNTU=26.04
 TARGET_CODENAME=resolute

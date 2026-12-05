@@ -6,14 +6,15 @@ on:
     paths:
       - 'python/**'
       - '.github/workflows/python-bridge.yml'
+      - 'packaging/**'
   pull_request:
     paths:
       - 'python/**'
+      - 'packaging/**'
       - '.github/workflows/python-bridge.yml'
   workflow_dispatch:
 
 concurrency:
-  # Give every commit its own queue group so pending PR runs are not replaced.
   group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}-${{ github.sha }}
   cancel-in-progress: false
 
@@ -39,6 +40,23 @@ jobs:
           emwat-linux-doctor --help
           emwat-linux --help
           emwat-linux-desktop-entry --help
+      - name: Validate service packaging and build application deb
+        run: |
+          set -eu
+          sh -n packaging/install-user-service.sh
+          sh -n packaging/uninstall-user-service.sh
+          sh -n packaging/install-desktop-entry.sh
+          sh -n packaging/install-offline-bundle.sh
+          sh -n packaging/build-offline-bundle.sh
+          sh -n packaging/build-application-package.sh
+          test -s packaging/systemd/emwat-linux-bridge.service
+          test -s packaging/systemd/bridge.env.example
+          test -s packaging/emwat-linux-session-start.sh
+          mkdir -p dist
+          sh packaging/build-application-package.sh 0.1.0 dist
+          dpkg-deb --contents dist/emwat-linux_0.1.0_all.deb | grep -F 'usr/lib/emwat-linux/systemd/emwat-linux-bridge.service'
+          dpkg-deb --contents dist/emwat-linux_0.1.0_all.deb | grep -F 'usr/lib/emwat-linux/systemd/bridge.env.example'
+          dpkg-deb --contents dist/emwat-linux_0.1.0_all.deb | grep -F 'usr/bin/emwat-linux-install-user-service'
       - name: Run bridge transport tests
         working-directory: python
         shell: bash

@@ -2,6 +2,9 @@
 set -eu
 
 bundle_dir=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
+unit_source="$bundle_dir/emwat-linux-bridge.service"
+env_source="$bundle_dir/bridge.env.example"
+session_source="$bundle_dir/emwat-linux-session-start.sh"
 
 if [ "$(id -u)" -ne 0 ]; then
     if command -v sudo >/dev/null 2>&1; then
@@ -31,6 +34,10 @@ grep -Fx 'TARGET_UBUNTU=26.04' "$bundle_dir/TARGET" >/dev/null
 grep -Fx 'TARGET_CODENAME=resolute' "$bundle_dir/TARGET" >/dev/null
 grep -Fx 'TARGET_ARCH=amd64' "$bundle_dir/TARGET" >/dev/null
 
+for f in "$unit_source" "$env_source" "$session_source"; do
+    [ -s "$f" ] || { echo "Required service component missing: $f" >&2; exit 1; }
+done
+
 (
     cd "$bundle_dir"
     sha256sum -c SHA256SUMS
@@ -38,6 +45,14 @@ grep -Fx 'TARGET_ARCH=amd64' "$bundle_dir/TARGET" >/dev/null
 
 test -s "$bundle_dir/debs/Packages.gz"
 test -n "$(find "$bundle_dir/debs" -maxdepth 1 -type f -name 'emwat-linux_*_all.deb' -print -quit)"
+if ! command -v libreoffice >/dev/null 2>&1 && ! command -v soffice >/dev/null 2>&1; then
+    echo "LibreOffice Writer is required but was not found. Install it before running this EMWAT offline bundle." >&2
+    exit 1
+fi
+if find "$bundle_dir/debs" -maxdepth 1 -type f -name 'libreoffice*.deb' -print -quit | grep -q .; then
+    echo "This bundle must not contain LibreOffice packages; install Writer on Ubuntu first." >&2
+    exit 1
+fi
 
 tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT HUP INT TERM
@@ -65,7 +80,104 @@ apt_local() {
 }
 
 apt_local update
-apt_local --no-download --no-install-recommends install -y emwat-linux python3-cryptography python3-keyring
+apt_local --no-download --no-install-recommends install -y \
+    emwat-linux fonts-ir fonts-vazirmatn fonts-irannastaliq
 
-echo "EMWAT Linux offline installation completed."
-echo "Run 'emwat-linux-doctor' to inspect the local runtime."
+for font_package in fonts-ir fonts-vazirmatn fonts-irannastaliq; do
+    dpkg-query -W -f='${Status}\n' "$font_package" 2>/dev/null | grep -Fx 'install ok installed' >/dev/null || {
+        echo "Required Persian font package was not installed: $font_package" >&2
+        exit 1
+    }
+done
+
+if command -v fc-cache >/dev/null 2>&1; then
+    fc-cache -f >/dev/null 2>&1 || true
+fi
+
+echo "EMWAT Linux offline package installation completed."
+
+# Install the sibling unit directly for the invoking desktop user. The
+# systemd user manager is never configured as root and lingering is not used.
+if [ -n "${SUDO_USER:-}" ] && [ "$SUDO_USER" != root ] && command -v runuser >/dev/null 2>&1; then
+    user_record=$(getent passwd "$SUDO_USER" || true)
+    user_home=$(printf '%s\n' "$user_record" | cut -d: -f6)
+    user_uid=$(id -u "$SUDO_USER")
+    if [ -z "$user_home" ] || [ ! -d "$user_home" ]; then
+        echo "Cannot determine the home directory for invoking user: $SUDO_USER" >&2
+        exit 1
+    fi
+
+    runuser -u "$SUDO_USER" -- env \
+        HOME="$user_home" EMWAT_UNIT_SOURCE="$unit_source" EMWAT_ENV_SOURCE="$env_source" EMWAT_SESSION_SOURCE="$session_source" \
+        sh -eu -c '
+            unit_dir="$HOME/.config/systemd/user"; config_dir="$HOME/.config/emwat-linux"
+            data_bin="$HOME/.local/share/emwat-linux/bin"; autostart="$HOME/.config/autostart"
+            mkdir -p "$unit_dir/default.target.wants" "$config_dir" "$data_bin" "$autostart"
+            systemctl --user disable --now emwat.service 2>/dev/null || true
+            install -m 0644 "$EMWAT_UNIT_SOURCE" "$unit_dir/emwat-linux-bridge.service"
+            rm -f "$unit_dir/emwat.service" "$unit_dir/default.target.wants/emwat.service"
+            ln -sfn emwat-linux-bridge.service "$unit_dir/emwat.service"
+            ln -sfn ../emwat-linux-bridge.service "$unit_dir/default.target.wants/emwat-linux-bridge.service"
+            [ -e "$config_dir/bridge.env" ] || install -m 0600 "$EMWAT_ENV_SOURCE" "$config_dir/bridge.env"
+            install -m 0755 "$EMWAT_SESSION_SOURCE" "$data_bin/emwat-linux-session-start"
+            cat > "$autostart/emwat-linux-bridge.desktop" <<EOF
+[Desktop Entry]
+Type=Application
+Name=EMWAT Linux Bridge
+Exec="$data_bin/emwat-linux-session-start"
+Terminal=false
+NoDisplay=true
+X-GNOME-Autostart-enabled=true
+EOF
+            chmod 0644 "$autostart/emwat-linux-bridge.desktop"
+        '
+
+    # Install the GTK management window in the invoking user's Applications
+    # menu. This is independent of the background systemd user service.
+    runuser -u "$SUDO_USER" -- env \
+        HOME="$user_home" \
+        XDG_DATA_HOME="$user_home/.local/share" \
+        emwat-linux-install-desktop-entry
+    test -s "$user_home/.local/share/applications/org.emwat.Linux.desktop"
+
+    user_bus="/run/user/$user_uid/bus"
+    if [ -S "$user_bus" ]; then
+        runuser -u "$SUDO_USER" -- env \
+            HOME="$user_home" \
+            XDG_RUNTIME_DIR="/run/user/$user_uid" \
+            DBUS_SESSION_BUS_ADDRESS="unix:path=$user_bus" \
+            systemctl --user daemon-reload
+        runuser -u "$SUDO_USER" -- env \
+            HOME="$user_home" \
+            XDG_RUNTIME_DIR="/run/user/$user_uid" \
+            DBUS_SESSION_BUS_ADDRESS="unix:path=$user_bus" \
+            systemctl --user enable emwat-linux-bridge.service
+        if ! ss -ltnH 2>/dev/null | awk '$4 ~ /:1984$/ { found=1 } END { exit !found }'; then
+            runuser -u "$SUDO_USER" -- env \
+                HOME="$user_home" \
+                XDG_RUNTIME_DIR="/run/user/$user_uid" \
+                DBUS_SESSION_BUS_ADDRESS="unix:path=$user_bus" \
+                systemctl --user start emwat-linux-bridge.service
+        fi
+        runuser -u "$SUDO_USER" -- env \
+            HOME="$user_home" \
+            XDG_RUNTIME_DIR="/run/user/$user_uid" \
+            DBUS_SESSION_BUS_ADDRESS="unix:path=$user_bus" \
+            systemctl --user is-active --quiet emwat-linux-bridge.service
+        runuser -u "$SUDO_USER" -- env \
+            HOME="$user_home" \
+            XDG_RUNTIME_DIR="/run/user/$user_uid" \
+            DBUS_SESSION_BUS_ADDRESS="unix:path=$user_bus" \
+            systemctl --user --no-pager --full status emwat-linux-bridge.service
+        echo "EMWAT user service is active for $SUDO_USER."
+    else
+        echo "EMWAT service unit was installed for $SUDO_USER but is not active: no user session bus was found."
+        echo "Log into the Ubuntu desktop, then run: systemctl --user daemon-reload && systemctl --user enable --now emwat-linux-bridge.service"
+    fi
+else
+    echo "EMWAT package is installed, but no invoking desktop user could be identified."
+    echo "Log into the Ubuntu desktop and install the sibling emwat.service into ~/.config/systemd/user/, then run:"
+    echo "  systemctl --user daemon-reload && systemctl --user enable --now emwat.service"
+fi
+
+echo "Run 'emwat-linux-doctor' from the desktop session to inspect runtime and service status."

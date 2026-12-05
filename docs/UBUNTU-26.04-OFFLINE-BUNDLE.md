@@ -14,6 +14,17 @@ The bundle is intended to contain the EMWAT application and the dependency closu
 
 The offline builder resolves the package closure inside a clean Ubuntu 26.04 amd64 container. It must not rely on packages preinstalled on the build runner. Installation uses the local APT repository and --no-download.
 
+## Service lifecycle
+
+The package installs `emwat-linux-bridge.service` for the invoking desktop user. `emwat.service` is a compatibility symlink to the same unit, not a second service. The bridge is a user process and is not run as root. If no user session bus is available during installation, log into the Ubuntu desktop and run:
+
+```sh
+systemctl --user daemon-reload
+systemctl --user enable --now emwat-linux-bridge.service
+```
+
+See [EMWAT systemd service operations](EMWAT-SYSTEMD-SERVICE-OPERATIONS.md) for troubleshooting and recovery.
+
 ## Build and install
 
 From a machine with Docker and network access:
@@ -33,5 +44,5 @@ The installer validates Ubuntu release, architecture and checksums, then install
 - CUPS/SANE packages provide base operating-system print and scan infrastructure; they do not guarantee that every vendor-specific device has a driver or firmware.
 - Physical USB/network printer and scanner support must be checked against the actual device model and its Ubuntu driver/backend.
 - The current scanner backend has an explicit simplex ADF batch path; duplex ADF is not implemented/accepted.
-- This package change does not by itself complete a printer/scanner management UI, install the previously tested per-user service behavior, or prove Almas/Writer workflow parity. Those remain implementation and acceptance gates.
+- The package includes the per-user systemd bridge unit, environment template, desktop-login helper, and service installation logic. Automated packaging checks validate their presence and the service process can be smoke-tested in a container; only a real logged-in Ubuntu desktop test can validate user-bus activation and Almas discovery. This does not prove Almas/Writer workflow parity or a complete physical-device management UI.
 - Do not treat successful offline package installation as proof of physical device support or production readiness.

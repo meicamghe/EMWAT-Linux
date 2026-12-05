@@ -1,10 +1,10 @@
 name: Ubuntu 26.04 offline installer
-
 on:
   pull_request:
     paths:
       - 'packaging/**'
       - 'python/src/emwat_linux/**'
+      - 'python/tests/**'
       - 'python/pyproject.toml'
       - '.github/workflows/ubuntu-offline-bundle.yml'
   push:
@@ -13,6 +13,7 @@ on:
     paths:
       - 'packaging/**'
       - 'python/src/emwat_linux/**'
+      - 'python/tests/**'
       - 'python/pyproject.toml'
       - '.github/workflows/ubuntu-offline-bundle.yml'
   workflow_dispatch:
@@ -27,20 +28,45 @@ concurrency:
 jobs:
   build-and-install-offline:
     runs-on: ubuntu-26.04
-    timeout-minutes: 45
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
 
-      - name: Validate installer shell scripts
+      - name: Validate installer scripts and systemd unit
         run: |
+          set -eu
           sh -n packaging/build-offline-bundle.sh
           sh -n packaging/install-offline-bundle.sh
           sh -n packaging/build-application-package.sh
+          test -s packaging/systemd/emwat-linux-bridge.service
+          test -s packaging/systemd/bridge.env.example
+          test -s packaging/emwat-linux-session-start.sh
+          systemd-analyze verify packaging/systemd/emwat-linux-bridge.service
+          grep -Fx 'WantedBy=default.target' packaging/systemd/emwat-linux-bridge.service
+          grep -Fx 'KillMode=process' packaging/systemd/emwat-linux-bridge.service
+          python3 -m compileall -q python/src/emwat_linux python/tests
 
       - name: Build dependency-complete offline bundle
         run: |
-          packaging/build-offline-bundle.sh 0.1.0 "$RUNNER_TEMP/emwat-offline-output"
-          test -s "$RUNNER_TEMP/emwat-offline-output/emwat-linux-offline-ubuntu-26.04-amd64.tar.gz"
+          sh packaging/build-offline-bundle.sh 0.1.0 "$RUNNER_TEMP/emwat-offline-output"
+          archive="$RUNNER_TEMP/emwat-offline-output/emwat-linux-offline-ubuntu-26.04-amd64.tar.gz"
+          test -s "$archive"
+          tar -tzf "$archive" | grep -Fx "emwat-linux-offline-ubuntu-26.04-amd64/emwat-linux-bridge.service"
+          tar -tzf "$archive" | grep -Fx "emwat-linux-offline-ubuntu-26.04-amd64/bridge.env.example"
+          tar -tzf "$archive" | grep -Fx "emwat-linux-offline-ubuntu-26.04-amd64/emwat-linux-session-start.sh"
+          if tar -tzf "$archive" | grep -E '/debs/libreoffice[^/]*\.deb$'; then
+            echo "LibreOffice packages must not be included in the EMWAT bundle" >&2
+            exit 1
+          fi
+          tar -tzf "$archive" | grep -E '/debs/python3-uno_[^/]*\.deb$'
+          tar -xOzf "$archive" emwat-linux-offline-ubuntu-26.04-amd64/emwat-linux-bridge.service | grep -F 'python3 -m emwat_linux.service'
+
+      - name: Prepare offline test image with existing LibreOffice Writer
+        run: |
+          docker build --platform linux/amd64 -t emwat-offline-test:ubuntu-26.04 - <<'DOCKERFILE'
+          FROM ubuntu:26.04
+          RUN apt-get update && DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends libreoffice-writer && rm -rf /var/lib/apt/lists/*
+          DOCKERFILE
 
       - name: Install in a clean container with networking disabled
         run: |
@@ -49,14 +75,47 @@ jobs:
           tar -xzf "$archive" -C "$RUNNER_TEMP/emwat-offline-extract"
           bundle="$RUNNER_TEMP/emwat-offline-extract/emwat-linux-offline-ubuntu-26.04-amd64"
           docker run --rm --network none --platform linux/amd64 \
-            -v "$bundle:/bundle:ro" ubuntu:26.04 bash -euxc '
-              /bundle/install-offline-bundle.sh
+            -v "$bundle:/bundle:ro" emwat-offline-test:ubuntu-26.04 bash -euxc '
+              sh /bundle/install-offline-bundle.sh
               dpkg-query -W -f="\${Version}" emwat-linux | grep -Fx 0.1.0
-              python3 -c "import emwat_linux; import emwat_linux.gtk_desktop"
+              python3 -c "import emwat_linux; import emwat_linux.gtk_desktop; import emwat_linux.service"
               emwat-linux-doctor --json > /tmp/emwat-doctor.json
               grep -F "\"name\": \"uno\"" /tmp/emwat-doctor.json
               test -x /usr/bin/emwat-linux
               test -x /usr/bin/emwat-linux-doctor
+              test -s /usr/lib/emwat-linux/systemd/emwat-linux-bridge.service
+              test -s /usr/lib/emwat-linux/systemd/bridge.env.example
+              test -s /usr/lib/emwat-linux/packaging/emwat-linux-session-start.sh
+              grep -F "python3 -m emwat_linux.service" /usr/lib/emwat-linux/systemd/emwat-linux-bridge.service
+              grep -Fx "WantedBy=default.target" /usr/lib/emwat-linux/systemd/emwat-linux-bridge.service
+              grep -Fx "KillMode=process" /usr/lib/emwat-linux/systemd/emwat-linux-bridge.service
+              python3 -m emwat_linux.service >/tmp/emwat-service.log 2>&1 &
+              service_pid=$!
+              cleanup_service() {
+                kill -TERM "$service_pid" 2>/dev/null || true
+                wait "$service_pid" 2>/dev/null || true
+              }
+              trap cleanup_service EXIT
+              for attempt in $(seq 1 50); do
+                if python3 -c "import socket; s=socket.socket(); s.settimeout(0.2); s.connect((\"127.0.0.1\",1984)); s.close()" 2>/dev/null; then
+                  break
+                fi
+                if ! kill -0 "$service_pid" 2>/dev/null; then
+                  cat /tmp/emwat-service.log
+                  exit 1
+                fi
+                sleep 0.1
+              done
+              python3 -c "import socket; s=socket.socket(); s.settimeout(1); s.connect((\"127.0.0.1\",1984)); s.close()"
+              kill -TERM "$service_pid"
+              wait "$service_pid"
+              trap - EXIT
+              dpkg-query -W -f="\${Status}" libreoffice-writer | grep -F "install ok installed"
+              test -n "$(dpkg-query -W -f="\${Package}" python3-uno)"
+              command -v lpstat
+              command -v system-config-printer
+              command -v scanimage
+              command -v simple-scan
             '
 
       - name: Upload offline installer

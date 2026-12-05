@@ -52,17 +52,17 @@ class GtkDesktopEntryTests(unittest.TestCase):
 
         application = type("Application", (), {"run": lambda self, _args: 7})()
         controller = object()
-        supervisor = object()
         with (
             patch.object(gtk_desktop, "create_default_recovery_controller", return_value=controller),
-            patch("emwat_linux.deployment.create_default_bridge_supervisor", return_value=supervisor),
+            patch("emwat_linux.deployment.create_default_bridge_supervisor") as create_supervisor,
             patch.object(gtk_desktop, "create_desktop_application", return_value=application) as create_app,
         ):
             self.assertEqual(gtk_desktop.main([]), 7)
+        create_supervisor.assert_not_called()
         create_app.assert_called_once_with(
             recovery_controller=controller,
-            bridge_supervisor=supervisor,
-            auto_start_bridge=True,
+            bridge_supervisor=None,
+            auto_start_bridge=False,
         )
 
     def test_auto_start_requires_an_explicit_supervisor(self):

@@ -1,5 +1,7 @@
 # Bridge supervisor lifecycle
 
+> This document describes the in-process Python `BridgeSupervisor` state machine, not the persistent Ubuntu systemd user service. For login startup, unit installation, recovery, upgrade and removal, see [EMWAT systemd service operations](EMWAT-SYSTEMD-SERVICE-OPERATIONS.md).
+
 `BridgeSupervisor` is the application-level owner for starting and stopping
 the local HTTP bridge. It is intentionally separate from GTK and from Almas
 protocol configuration.
