@@ -62,6 +62,13 @@ jobs:
                     f"nexttrace/word-events/{suffix}-{tag}.md"],check=True)
           print(Path("nexttrace/word-events/selected.txt").read_text())
           PY
+          # Resolve the code/data context for the only executable-section raw
+          # reference to WordAppDocumentBeforeSave; do not treat a pointer match
+          # as a callback registration until the owning procedure is decoded.
+          python tools/trace_td32_procedure_skipdata.py analysis-input/EmwatMethods.bpl1 0x004B8CA8 \
+            nexttrace/word-events/before-save-reference-owner.md
+          python tools/trace_pe_range.py analysis-input/EmwatMethods.bpl1 0x004B8C80 0x004B8D30 \
+            nexttrace/word-events/before-save-reference-context.md
       - uses: actions/upload-artifact@v4
         if: always()
         with:
