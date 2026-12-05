@@ -76,8 +76,7 @@ docker run --rm --platform linux/amd64 \
         until apt-get $APT_NET_OPTS \
           -o Dir::Cache::archives="$ARCHIVE_DIR" \
           --download-only --no-install-recommends install -y \
-          "/out/$APP_DEB" \
-          fonts-ir fonts-vazirmatn fonts-irannastaliq; do
+          "/out/$APP_DEB"; do
           if [ "$attempt" -ge 5 ]; then
             echo "Offline dependency download failed after $attempt attempts" >&2
             exit 1
