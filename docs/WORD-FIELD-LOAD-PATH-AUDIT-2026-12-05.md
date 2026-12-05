@@ -147,3 +147,16 @@ A fresh pass over the checked-in `EmwatMethods.bpl1-strings.txt` string table fo
 The same string cluster contains the messages `field locked.`, `field value stored on Field.Result.Text area.`, and `"%s" field value stored in CustomDocumentProperties[%d]`. This reinforces that the native path tracks multiple index domains and has separate result-text and custom-property destinations. It is not safe to treat a Word Fields collection index, a WordConfig XML field index, and a custom-property collection index as interchangeable.
 
 This is string-table evidence only: the exact callsite/control-flow association for each format still requires disassembly. The next static-analysis target is the data flow from `GetDocFieldIndex` through the two index variables into `FillTextField` / `FillImageField`, including the branch that marks `isInDoc` and the locked-field check. No runtime mapping was changed based on these strings.
+
+
+### Native method-signature cross-check
+
+The same BPL string/symbol inventory exposes these decorated method signatures:
+
+- `TWordViwer.FillField(Document, IXMLFieldType, Word.Field, UnicodeString, UnicodeString)`
+- `TWordViwer.FillImageField(Document, Word.Field, UnicodeString, TStringList, Boolean, Integer)`
+- `TWordViwer.AddImagesToDoc(Word.Fields, Integer, Integer, UnicodeString, IXMLFieldType)`
+- `TWordViwer.GetXmlFieldInfo(UnicodeString, ... out UnicodeString, out IXMLFieldType)`
+- `TWordViwer.SetFieldValue(TXmlWordConfigField, UnicodeString)`
+
+This confirms the native implementation has an explicit per-field operation receiving both an XML field descriptor and a concrete Word Field COM object. The Linux adapter currently has no equivalent verified Word-Field-to-Writer-object resolver. This is a more precise target than attempting to populate every Writer object by matching names. The argument meanings and exact call ordering still require disassembly; the decorated signatures alone do not prove which arguments carry values or flags.
