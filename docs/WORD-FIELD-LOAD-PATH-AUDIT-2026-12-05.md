@@ -189,3 +189,16 @@ A further scan of the BPL string table found field-loop diagnostic messages:
 This suggests the native pipeline has explicit business-skip, duplicate/repeat-skip, exception-skip, and twin-partner failure paths; at least one twin lookup failure can abort filling rather than merely leave one field empty. These strings are diagnostic evidence, not proof that every message belongs to the same loop or is reachable for the user's current template. The next code-level comparison should distinguish fields skipped intentionally from fields whose Writer target was never populated. Do not copy native abort behavior into the Linux bridge without confirming the precise caller and block scope.
 
 The letterId identifier is separately clarified above as the letter number. Keep it distinct from LetterRegistrationNo until the native field-loop identity and template-specific mapping show whether both are used together.
+
+## Native index/fill call-flow crosswalk — 2026-12-05
+
+A focused disassembly pass now connects the previously separate field-index and field-fill routines. See [WORD-FIELD-INDEX-AND-FILL-CALLFLOW-2026-12-05.md](WORD-FIELD-INDEX-AND-FILL-CALLFLOW-2026-12-05.md) for the address-level trace and decoded-byte limits.
+
+Important corrections:
+
+- `FillField` at `0x004BC2C4` only appends a UnicodeString to an internal `TWordViwer+0x60` array in its complete 70-byte body. It is not evidence of a Word/Writer field setter.
+- `FillTextField` at `0x004BC980` conditionally dispatches to `FillImageField` when the descriptor is not `text/plain`; plain-text handling remains a separate unresolved path.
+- `GetDocFieldIndex` enumerates Word Fields and calls `FillMSWFields` in three branches. `FillMSWFields` maintains two internal arrays at `TWordViwer+0xE8` and `+0xEC`; these are not Writer property indices.
+- The exact signer-like regex skip branch is now recorded. It must not be interpreted as global omission of signer images because a separate image insertion path exists.
+
+This advances the native Word-side call-flow reconstruction but does not establish a LibreOffice UNO destination map. No production field mapping or document-open behavior was changed.
