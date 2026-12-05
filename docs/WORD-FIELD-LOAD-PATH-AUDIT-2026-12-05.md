@@ -174,3 +174,18 @@ Limitations: a complex field instruction is reconstructed from its instruction-t
 ## Letter number identifier clarification — 2026-12-05
 
 The captured base WordConfig catalog contains a distinct exact identifier `letterId`; the project classification records it under `registration_metadata`. Treat `letterId` as the letter number, as clarified by the project owner. Do not silently substitute `LetterRegistrationNo` for it or treat `letterId` as a generic relationship ID. The catalog regression test now asserts this classification. This semantic clarification does not yet prove the corresponding Writer target or whether both identifiers appear in every template.
+
+## Native field-loop diagnostics — 2026-12-05
+
+A further scan of the BPL string table found field-loop diagnostic messages:
+
+- `field[%d]: "%s" skiped by business.`
+- `field[%d]: "%s" skiped by repeated process.`
+- `field[%d]: "%s" skiped. due to exception.`
+- `Field "%s" of Twin fields not found in Doc.`
+- `ABORT filling and exit. twin field "%s" not found for field[%d].`
+- `ABORT filling block and exit. due to unsuccessfull fill on fieldsArray[%d].`
+
+This suggests the native pipeline has explicit business-skip, duplicate/repeat-skip, exception-skip, and twin-partner failure paths; at least one twin lookup failure can abort filling rather than merely leave one field empty. These strings are diagnostic evidence, not proof that every message belongs to the same loop or is reachable for the user's current template. The next code-level comparison should distinguish fields skipped intentionally from fields whose Writer target was never populated. Do not copy native abort behavior into the Linux bridge without confirming the precise caller and block scope.
+
+The letterId identifier is separately clarified above as the letter number. Keep it distinct from LetterRegistrationNo until the native field-loop identity and template-specific mapping show whether both are used together.
