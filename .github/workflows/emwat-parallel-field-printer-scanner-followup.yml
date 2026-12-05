@@ -1,0 +1,176 @@
+name: EMWAT parallel Word field, printer and scanner follow-up
+on:
+  push:
+    paths:
+      - 'analysis-input/EmwatMethods.bpl1'
+      - 'tools/list_td32_symbols.py'
+      - 'tools/trace_td32_procedure_skipdata.py'
+      - 'tools/trace_td32_callers.py'
+      - 'tools/scan_pe_pointer_refs.py'
+      - 'tools/trace_pe_range.py'
+      - '.github/workflows/emwat-parallel-field-printer-scanner-followup.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: emwat-parallel-field-printer-scanner-${{ github.ref }}-${{ github.sha }}
+  cancel-in-progress: false
+
+jobs:
+  word-text-field-dispatch:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pip install pefile capstone
+      - name: Trace Word field loader, text dispatch and indirect callers
+        shell: bash
+        run: |
+          mkdir -p parallel-followup/word-text
+          python tools/list_td32_symbols.py analysis-input/EmwatMethods.bpl1 \
+            FillField FillTextField FillImageField FillMSWFields FillTwinFields \
+            GetDocFieldIndex GetDocFieldName GetXmlFieldInfo \
+            AddCustomDocPropertiesToDic AddXmlWordConfigFieldsToDic AddImagesToDoc \
+            > parallel-followup/word-text/symbols.md
+          for target in 0x004BC2C4 0x004BC980 0x004BC30C 0x004C009C \
+                        0x004C02EC 0x004C0550 0x004BCA88 0x004BFC18 \
+                        0x004D1454 0x004D1148 0x004C0410; do
+            safe=${target#0x}
+            python tools/trace_td32_procedure_skipdata.py analysis-input/EmwatMethods.bpl1 "$target" \
+              "parallel-followup/word-text/procedure-$safe.md" || true
+            python tools/trace_td32_callers.py analysis-input/EmwatMethods.bpl1 "$target" \
+              "parallel-followup/word-text/callers-$safe.md" || true
+            python tools/scan_pe_pointer_refs.py analysis-input/EmwatMethods.bpl1 "$target" \
+              "parallel-followup/word-text/pointers-$safe.md" || true
+          done
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: emwat-parallel-word-text-field-dispatch
+          path: parallel-followup/word-text/
+          if-no-files-found: error
+
+  word-com-event-and-print-lifecycle:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pip install pefile capstone
+      - name: Trace Word viewer close, field refresh and print-worker callbacks
+        shell: bash
+        run: |
+          mkdir -p parallel-followup/word-lifecycle
+          python tools/list_td32_symbols.py analysis-input/EmwatMethods.bpl1 \
+            FormClose FormCloseQuery FormDeactivate BeforeClose BeforeSave \
+            DocumentClose DocumentChange WindowDeactivate Quit Terminate \
+            FillImgFldsForPrint SaveOriginalOptions THidePrintingThread \
+            TCreateTiff SeparteImages > parallel-followup/word-lifecycle/symbols.md
+          for target in 0x004B8A84 0x004CCBBC 0x004CCDC8 0x004CD154 \
+                        0x004CD54C 0x004CD9C0 0x004CDB2C 0x004CDB3C \
+                        0x004CDB54 0x004C5CDC 0x004CE030 0x004A0E88 0x004A02B8; do
+            safe=${target#0x}
+            python tools/trace_td32_procedure_skipdata.py analysis-input/EmwatMethods.bpl1 "$target" \
+              "parallel-followup/word-lifecycle/procedure-$safe.md" || true
+            python tools/trace_td32_callers.py analysis-input/EmwatMethods.bpl1 "$target" \
+              "parallel-followup/word-lifecycle/callers-$safe.md" || true
+          done
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: emwat-parallel-word-lifecycle
+          path: parallel-followup/word-lifecycle/
+          if-no-files-found: error
+
+  printer-queue-and-tiff:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pip install pefile capstone
+      - name: Trace Winspool queue, job correlation and TIFF producer boundaries
+        shell: bash
+        run: |
+          mkdir -p parallel-followup/printer
+          python tools/list_td32_symbols.py analysis-input/EmwatMethods.bpl1 \
+            GetPrinterName Finalization getPrinterNumJobs ExtractFileNameEX \
+            THidePrintingThread SeparteImages SeparateImages TCreateTiff \
+            > parallel-followup/printer/symbols.md
+          for target in 0x004044B4 0x004044BC 0x004044CC 0x004044D4 \
+                        0x004044DC 0x004044E4 0x0047CAF0 0x0047D8BC \
+                        0x00456258 0x004562C4 0x004A0E88 0x004A02B8; do
+            safe=${target#0x}
+            python tools/trace_td32_callers.py analysis-input/EmwatMethods.bpl1 "$target" \
+              "parallel-followup/printer/callers-$safe.md" || true
+            python tools/trace_pe_range.py analysis-input/EmwatMethods.bpl1 "$target" "$((target+8))" \
+              "parallel-followup/printer/thunk-$safe.md" || true
+          done
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: emwat-parallel-printer-queue-tiff
+          path: parallel-followup/printer/
+          if-no-files-found: error
+
+  scanner-and-imageen-acquisition:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pip install pefile capstone
+      - name: Trace scanner command, result image and ImageEn acquisition symbols
+        shell: bash
+        run: |
+          mkdir -p parallel-followup/scanner
+          python tools/list_td32_symbols.py analysis-input/EmwatMethods.bpl1 \
+            TScanCommand GetNextPage DoRequest VerifyConstraints LoadRequestXML \
+            TScanDocument PerformMethod TResultImage ShiftSerial \
+            ScanToFile InsertPicture Acquire LoadFromFileAuto SaveToFileTIFF \
+            > parallel-followup/scanner/symbols.md
+          python - <<'PY'
+          from pathlib import Path
+          import subprocess, sys
+          lines = Path("parallel-followup/scanner/symbols.md").read_text().splitlines()
+          rows = []
+          terms = ("tscancommand", "getnextpage", "dorequest", "verifyconstraints",
+                   "loadrequestxml", "tscandocument", "tresultimage", "shiftserial",
+                   "scantofile", "insertpicture", "acquire", "loadfromfileauto",
+                   "savetofiletiff")
+          for line in lines:
+              cols = [part.strip() for part in line.strip().strip("|").split("|")]
+              if len(cols) != 5 or not cols[0].startswith("`0x"):
+                  continue
+              address, name = cols[0].strip("`"), cols[4].strip("`")
+              if any(term in name.casefold() for term in terms):
+                  rows.append((address, name))
+          rows = sorted(set(rows))
+          Path("parallel-followup/scanner/selected-symbols.txt").write_text(
+              "\\n".join(f"{a} {n}" for a,n in rows) + "\\n")
+          for address, name in rows:
+              safe = address.replace("0x", "")
+              subprocess.run([sys.executable, "tools/trace_td32_procedure_skipdata.py",
+                  "analysis-input/EmwatMethods.bpl1", address,
+                  f"parallel-followup/scanner/procedure-{safe}.md"], check=True)
+              subprocess.run([sys.executable, "tools/trace_td32_callers.py",
+                  "analysis-input/EmwatMethods.bpl1", address,
+                  f"parallel-followup/scanner/callers-{safe}.md"], check=True)
+          PY
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: emwat-parallel-scanner-imageen-acquisition
+          path: parallel-followup/scanner/
+          if-no-files-found: error
