@@ -101,6 +101,32 @@ apt_local() {
 apt_local update
 apt_local --no-download --no-install-recommends install -y emwat-linux
 
+# Optional user-supplied fonts live beside this installer in ./fonts/.
+# Preserve subdirectories and install only desktop TTF/OTF files; no fonts
+# are downloaded or bundled by this project.
+font_source="$bundle_dir/fonts"
+font_target="/usr/local/share/fonts/truetype/emwat"
+if [ -d "$font_source" ] && find "$font_source" -type f \( -iname '*.ttf' -o -iname '*.otf' \) -print -quit | grep -q .; then
+    find "$font_source" -type f \( -iname '*.ttf' -o -iname '*.otf' \) \
+        -exec sh -c '
+            source_dir=$1
+            target_dir=$2
+            shift 2
+            for font do
+                relative_path=${font#"$source_dir"/}
+                install -D -m 0644 "$font" "$target_dir/$relative_path"
+            done
+        ' sh "$font_source" "$font_target" {} +
+    if command -v fc-cache >/dev/null 2>&1; then
+        fc-cache -f "$font_target"
+        echo "Installed optional user fonts from $font_source."
+    else
+        echo "Fonts were copied, but fc-cache is unavailable; refresh the font cache manually." >&2
+    fi
+else
+    echo "No optional TTF/OTF files found in $font_source; continuing without extra fonts."
+fi
+
 echo "EMWAT Linux offline package installation completed."
 
 # Install the sibling unit directly for the invoking desktop user. The
