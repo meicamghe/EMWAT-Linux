@@ -64,7 +64,7 @@ They are not bundled in this baseline:
 - Microsoft's published font FAQ says Windows fonts generally may not be redistributed; Times New Roman is listed by Microsoft as supplied exclusively with Microsoft products/services. See https://learn.microsoft.com/en-us/typography/fonts/font-faq and https://learn.microsoft.com/en-us/typography/font-list/times-new-roman.
 - Public listings for B Nazanin do not provide a verifiable redistribution license; some explicitly classify the license as undocumented/personal-use. B Titr's redistribution terms have not been verified either.
 
-Do not download font binaries from arbitrary mirrors and redistribute them in the installer. Add the three fonts only after the user supplies files they are entitled to install, or after obtaining explicit redistribution permission from the respective rights holders. Remove unrelated optional Persian font packages from the final dependency closure only after a clean offline install test proves they are not required dependencies.
+Do not download font binaries from arbitrary mirrors and redistribute them in the installer. Add the three fonts only after the user supplies files they are entitled to install, or after obtaining explicit redistribution permission from the respective rights holders. The offline builder no longer explicitly requests the unrelated optional packages `fonts-ir`, `fonts-vazirmatn` and `fonts-irannastaliq`; the next clean offline build must confirm that no other transitive font packages are pulled in unnecessarily. Essential printing/PostScript font dependencies must remain when required by CUPS/Ghostscript.
 
 ## User acceptance still required
 
