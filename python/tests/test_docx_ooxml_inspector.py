@@ -24,7 +24,7 @@ class DocxOoxmlInspectorTests(unittest.TestCase):
               <w:r><w:fldChar w:fldCharType="separate"/></w:r>
               <w:r><w:t>PRIVATE-RESULT</w:t></w:r>
               <w:r><w:fldChar w:fldCharType="end"/></w:r></w:p>
-              <w:p><w:fldSimple w:instr=" DOCPROPERTY &quot;LetterRegistrationDate&quot; \* MERGEFORMAT ">
+              <w:p><w:fldSimple w:instr=" DOCPROPERTY &quot;LetterRegistrationDate&quot; \\* MERGEFORMAT ">
                 <w:r><w:t>SECRET-DATE</w:t></w:r></w:fldSimple></w:p>
             </w:body></w:document>"""
         )
