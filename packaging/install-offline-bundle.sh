@@ -113,6 +113,7 @@ if [ -n "${SUDO_USER:-}" ] && [ "$SUDO_USER" != root ] && command -v runuser >/d
             unit_dir="$HOME/.config/systemd/user"; config_dir="$HOME/.config/emwat-linux"
             data_bin="$HOME/.local/share/emwat-linux/bin"; autostart="$HOME/.config/autostart"
             mkdir -p "$unit_dir/default.target.wants" "$config_dir" "$data_bin" "$autostart"
+            systemctl --user disable --now emwat.service 2>/dev/null || true
             install -m 0644 "$EMWAT_UNIT_SOURCE" "$unit_dir/emwat-linux-bridge.service"
             rm -f "$unit_dir/emwat.service" "$unit_dir/default.target.wants/emwat.service"
             ln -sfn emwat-linux-bridge.service "$unit_dir/emwat.service"
