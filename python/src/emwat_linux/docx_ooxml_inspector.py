@@ -94,7 +94,10 @@ def _read_source(source: bytes | bytearray | memoryview | str | Path | BinaryIO)
     if isinstance(source, (bytes, bytearray, memoryview)):
         data = bytes(source)
     elif isinstance(source, (str, Path)):
-        data = Path(source).read_bytes()
+        path = Path(source)
+        if path.stat().st_size > _MAX_ARCHIVE_BYTES:
+            raise ValueError("docx_archive_too_large")
+        data = path.read_bytes()
     elif hasattr(source, "read"):
         data = source.read(_MAX_ARCHIVE_BYTES + 1)
     else:
