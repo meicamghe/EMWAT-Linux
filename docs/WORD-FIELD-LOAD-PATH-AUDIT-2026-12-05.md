@@ -135,3 +135,15 @@ demonstrably populated those same fields.
 The next decisive evidence remains a sanitized failing DOC/DOCX paired with
 the exact same request's `wordConfig`, plus the identity of at least two
 fields that are blank and one field that still loads.
+
+
+## Additional native field-index evidence — 2026-12-05
+
+A fresh pass over the checked-in `EmwatMethods.bpl1-strings.txt` string table found two distinct native diagnostic formats:
+
+- `field[%d]: "%s", xmlfidx: %d, isInDoc:%s.`
+- `field[%d]: "%s", xmlidx: %d, isTwin: %s, twin name: %s .`
+
+The same string cluster contains the messages `field locked.`, `field value stored on Field.Result.Text area.`, and `"%s" field value stored in CustomDocumentProperties[%d]`. This reinforces that the native path tracks multiple index domains and has separate result-text and custom-property destinations. It is not safe to treat a Word Fields collection index, a WordConfig XML field index, and a custom-property collection index as interchangeable.
+
+This is string-table evidence only: the exact callsite/control-flow association for each format still requires disassembly. The next static-analysis target is the data flow from `GetDocFieldIndex` through the two index variables into `FillTextField` / `FillImageField`, including the branch that marks `isInDoc` and the locked-field check. No runtime mapping was changed based on these strings.
