@@ -7,6 +7,7 @@ from emwat_linux.deployment import (
     ALMAS_BRIDGE_HOST,
     ALMAS_BRIDGE_PORT,
     ALMAS_LOOPBACK_ORIGIN,
+    ALMAS_PARENT_ORIGINS,
     ALMAS_MAX_REQUEST_BYTES,
     ALMAS_MAX_RESPONSE_BYTES,
     create_default_bridge_supervisor,
@@ -25,7 +26,7 @@ class DeploymentCompositionTests(unittest.TestCase):
             host=ALMAS_BRIDGE_HOST,
             port=ALMAS_BRIDGE_PORT,
             allowed_origins=frozenset({ALMAS_LOOPBACK_ORIGIN}),
-            allowed_parent_origins=frozenset({ALMAS_LOOPBACK_ORIGIN}),
+            allowed_parent_origins=ALMAS_PARENT_ORIGINS,
             cancel_response_factory=explicit_discard_response,
             max_request_bytes=ALMAS_MAX_REQUEST_BYTES,
             max_response_bytes=ALMAS_MAX_RESPONSE_BYTES,
@@ -34,6 +35,12 @@ class DeploymentCompositionTests(unittest.TestCase):
         self.assertEqual(ALMAS_BRIDGE_HOST, "127.0.0.1")
         self.assertEqual(ALMAS_BRIDGE_PORT, 1984)
         self.assertEqual(ALMAS_LOOPBACK_ORIGIN, "http://127.0.0.1:1984")
+        self.assertEqual(
+            ALMAS_PARENT_ORIGINS,
+            frozenset({ALMAS_LOOPBACK_ORIGIN, "https://automation.bsi.ir"}),
+        )
+        # Parent-page authorization is independent from browser POST origins.
+        self.assertEqual(create.call_args.kwargs["allowed_origins"], frozenset({ALMAS_LOOPBACK_ORIGIN}))
 
     def test_server_factory_builds_a_fresh_server_for_each_restart(self):
         first = object()
