@@ -4106,3 +4106,14 @@ The likely sentinel producer is the GAM printer monitor/driver service associate
 - Added [PRINTER-COMPATIBILITY-PLAN.md](PRINTER-COMPATIBILITY-PLAN.md) cross-check from the 2026-12-05 Word/printer artifacts: `EnumPrintersA`, `OpenPrinterA/W`, `GetPrinterA`, `EnumJobsW`, and `ClosePrinter` call paths are separated by queue discovery, paused-state inspection, and job/document correlation.
 - Linux parity boundary remains explicit: GTK launches `system-config-printer` and `simple-scan`; this is not a native in-app printer queue/job manager. No GAM TIFF or physical printer acceptance is claimed.
 - The four green core CI workflows validate installer/code commit `04d4776`. Commits after that point update documentation only; they have not been re-run through the four core workflows. No runtime code changed in those documentation commits.
+
+
+## 2026-12-05 — PR-head CI and parallel static-analysis checkpoint
+
+- Current branch head: `b257526bef284a092de8fe5d8ec71d90bb0e9a96`. PR #12 remains open, Draft, unmerged, and mergeable.
+- All four core PR workflows completed successfully on this exact head: Python bridge transport, Linux application Debian package, GTK desktop smoke test, and Ubuntu 26.04 offline installer. The offline job validated the scripts/systemd unit, built the dependency-complete bundle, prepared a clean test image with the existing LibreOffice Writer, and installed with networking disabled.
+- Fresh PR-head offline artifact: ID `15934612543`, size 147,748,843 bytes, expires 2027-01-04. Its SHA-256 has not been independently downloaded/verified; do not reuse the previous artifact's digest.
+- Parallel reverse-engineering run `47523890418` completed successfully: native regression, scanner result-image ownership, Word/printer thread, and ImageEn acquisition jobs. Artifacts: scanner ownership `15935150329`, Word/printer thread `15934981235`, ImageEn acquisition `15934975870`. These are static-analysis/native-regression results, not physical-device acceptance.
+- The offline bundle still excludes LibreOffice and supports optional user-supplied sibling `fonts/`. Real user font installation/rendering, Almas live round-trip, physical printer/scanner acceptance, duplex ADF, and vendor GAM/TIFF parity remain open.
+- No production WordConfig-to-Writer mapping was introduced. Keep `letterId` distinct from `LetterRegistrationNo`; no DOCX fixture-backed mapping is established.
+- This entry is a documentation-only checkpoint. No merge, local-machine operation, or runtime configuration change was performed.
