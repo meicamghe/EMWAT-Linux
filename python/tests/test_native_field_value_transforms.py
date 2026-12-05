@@ -3,6 +3,7 @@ import unittest
 from emwat_linux.native_field_value_transforms import (
     apply_native_special_field_transform,
     reverse_slash_hyphen_components,
+    should_enable_native_special_field_transform,
 )
 
 
@@ -65,6 +66,19 @@ class NativeFieldValueTransformTests(unittest.TestCase):
             ),
             "1405/09/30",
         )
+
+    def test_native_gate_uses_post_filter_keys_and_case_insensitive_rtl_date(self):
+        self.assertFalse(should_enable_native_special_field_transform(()))
+        self.assertFalse(should_enable_native_special_field_transform(("RtlDate",)))
+        self.assertFalse(should_enable_native_special_field_transform(("rtldate",)))
+        self.assertTrue(should_enable_native_special_field_transform(("LetterRegistrationNo",)))
+        self.assertTrue(should_enable_native_special_field_transform(("RtlDate", "OtherField")))
+
+    def test_native_gate_rejects_non_text_keys_and_string_as_collection(self):
+        with self.assertRaisesRegex(TypeError, "property_keys_must_be_iterable"):
+            should_enable_native_special_field_transform("RtlDate")
+        with self.assertRaisesRegex(TypeError, "property_key_must_be_text"):
+            should_enable_native_special_field_transform(("RtlDate", 7))
 
 
 if __name__ == "__main__":
