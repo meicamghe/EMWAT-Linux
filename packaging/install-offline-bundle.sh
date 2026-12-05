@@ -151,9 +151,14 @@ EOF
             HOME="$user_home" \
             XDG_RUNTIME_DIR="/run/user/$user_uid" \
             DBUS_SESSION_BUS_ADDRESS="unix:path=$user_bus" \
-            systemctl --user daemon-reload
-        systemctl --user enable emwat-linux-bridge.service
-        if ! ss -ltnH 2>/dev/null | awk '$4 ~ /:1984$/ { found=1 } END { exit !found }'; then systemctl --user start emwat-linux-bridge.service; fi
+            systemctl --user enable emwat-linux-bridge.service
+        if ! ss -ltnH 2>/dev/null | awk '$4 ~ /:1984$/ { found=1 } END { exit !found }'; then
+            runuser -u "$SUDO_USER" -- env \
+                HOME="$user_home" \
+                XDG_RUNTIME_DIR="/run/user/$user_uid" \
+                DBUS_SESSION_BUS_ADDRESS="unix:path=$user_bus" \
+                systemctl --user start emwat-linux-bridge.service
+        fi
         runuser -u "$SUDO_USER" -- env \
             HOME="$user_home" \
             XDG_RUNTIME_DIR="/run/user/$user_uid" \
