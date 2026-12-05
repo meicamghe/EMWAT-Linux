@@ -136,7 +136,7 @@ jobs:
           lines=Path("nexttrace/printer-worker/symbols.md").read_text().splitlines()
           terms=("bgprintwithgamprintoptions","hideprintingthread","tcreatetiff",
                  "separteimages","separateimages","getprintername","finalization",
-                 "getprinternumjobs","extractfilenameex","printout","begindoc","enddoc")
+                 "getprinternumjobs","extractfilenameex")
           rows=[]
           for line in lines:
               cols=[x.strip() for x in line.strip().strip("|").split("|")]
