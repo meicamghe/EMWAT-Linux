@@ -1,0 +1,71 @@
+# Word Text Writer Trace — 2026-12-08
+
+## Executive result
+
+The analyzed `EmwatMethods.bpl1` code does **not** expose a confirmed general-purpose writer for plain-text Word fields. The methods previously suspected as writers are value decoders, dictionary builders, field readers, print-option handlers, or lifecycle callbacks. A TD32-bounded indirect-vtable scan found no application-level call to the Word `Field.Set_Result` / `WordRange.Set_Text` candidate slots in `TWordViwer` or `TEmwatDocPrintHandler`.
+
+This is a negative but actionable result: do not add a guessed `wordConfig.fields[i] -> Writer property` production mapping on the basis of these methods. The write operation appears to occur upstream (Almas/request preparation) or in another binary/module not present in the analyzed BPL input.
+
+## Verified method classifications
+
+| Method | VA | Verified role | Text writer? |
+|---|---:|---|---|
+| `TWordViwer.FillField` | `0x004BC2C4` | Appends a UnicodeString to the internal `TWordViwer+0x60` collection | No |
+| `TWordViwer.FillTextField` | `0x004BC980` | Dispatches missing/non-`text/plain` descriptors to `FillImageField`; the `text/plain` branch bypasses that image path | No setter in body |
+| `TWordViwer.FillImageField` | `0x004BC30C` | Reads Word `Field.Result` / `Range.Text` and/or custom document property values for image-related handling | No setter confirmed |
+| `TWordViwer.SetFieldValue` | `0x004BFDB0` | Decodes field value according to the XML `encryption` attribute (including Base64 and URL-encoded forms) and updates the `TXmlWordConfigField` model | No; model update only |
+| `TWordViwer.GetFieldValue` | `0x004BFD38` | Reads the internal XML-field dictionary at `self+0x68` | No; dictionary getter |
+| `TWordViwer.GetDocFieldIndex` | `0x004C0550` | Enumerates Word fields and resolves them against active XML/twin-field metadata | No setter confirmed |
+| `TWordViwer.FillPrintDocFields` | `0x004CB638` | Operates on the internal custom-property dictionary (including contains/remove operations) | No |
+| `TWordViwer.LoadDocument` | `0x004B7724` | Opens the document and builds XML/custom-property dictionaries | No setter found |
+| `TWordViwer.OnTmrAutoSave` | `0x004B8A84` | Reads field/model values and calls `SetFieldValue` to update the XML model | No Word text setter confirmed |
+| `TWordViwer.PreparePrintDocument` | `0x004CB108` | Applies document/print setup; direct caller is the before-save lifecycle path | No |
+| `TWordViwer.WordAppDocumentBeforePrint` | `0x004CDC2C` | Reads/checks document and field state before printing | No setter found |
+| `TWordViwer.WordAppDocumentBeforePrintBGPrint` | `0x004CE030` | Background-print lifecycle and document-state checks | No setter found |
+| `TWordViwer.WordAppDocumentBeforeSave` | `0x004CD154` | Calls print/document setup and save lifecycle logic | No setter found |
+| `TWordViwer.WordAppDocumentBeforeClose` | `0x004CCBBC` | Field metadata/finalization path | No setter found |
+| `TEmwatDocPrintHandler.ForgotMe` | `0x004A8E58` | Sends a value through the `IEDPController` interface | Controller notification, not Word COM write |
+| `TWordViwer.OnControlerNotify` | `0x004BB3B0` | Receives controller notifications | No text setter confirmed |
+| `TWordViwer.RollBackOriginalOptions` | `0x004CA4B0` | Restores original document/print options | The observed `+0x24` call is a getter-shaped call; not a text setter |
+| `ScanRequestXML.ProcessWords` | `0x004C4DBC` | Helper called directly by `GetCaptionItemFont`; processes word/caption data | Not a document text writer |
+
+## COM/vtable evidence
+
+- The Word `Field.Result` and `Range.Text` accesses observed in `FillImageField` use getter-shaped calls.
+- The TD32-aware vtable scan covered `EmwatConsts`, `ScanRequestXML`, and `frmWordPrintOptionUnit`, checking slots `+0x20`, `+0x24`, `+0x40`, and `+0x44`.
+- In the application modules, no `+0x44` call corresponding to the `Field.Set_Result` candidate was found.
+- The only `+0x24` calls in the relevant application code were in `TWordViwer.RollBackOriginalOptions` and `ScanRequestXML.ProcessWords`; their call shapes and contexts are getter/helper operations, not a BSTR text assignment.
+- Other `+0x24` / `+0x44` hits in the complete raw scan belong to unrelated Word/COM wrapper procedures and are not evidence that the application invokes a text setter.
+
+## What is mapped
+
+1. XML field nodes and their attributes/order/duplicates are preserved by the bridge parser.
+2. The XML `encryption` attribute controls value decoding; `SetFieldValue` is the native model-side conversion stage, not the Word destination stage.
+3. `text/plain` is distinguished from image/non-text descriptors. The native `FillTextField` body does not itself assign a text value in its `text/plain` branch.
+4. The XML-field dictionary (`TWordViwer+0x68`) and custom-document-property dictionary (`TWordViwer+0x6C`) are separate name-keyed stores.
+5. The special IDs `Receivers`, `ReceiverDeps`, `ccReceivers`, and `ccReceiverDeps` have a special `FillImageField` read path that bypasses the normal custom-property dictionary lookup and reads Word field-result text.
+6. `LetterRegistrationDate`, `LetterRegistrationNo`, and `ProduceDate` use the existing conditional component-reversal helper; it is not a locale-aware date parser.
+7. `letterId` remains a separate identifier and must not be merged with `LetterRegistrationNo`.
+
+## What is not yet a safe production mapping
+
+The BPL analysis does not prove a general text assignment from an XML field to a Word field or Writer property. It also does not prove that LibreOffice's custom-property enumeration order matches Word's COM collection order. Therefore:
+
+- Do not infer a positional UNO property map from XML order alone.
+- Do not treat `SetFieldValue` as a Word field setter.
+- Do not treat `FillImageField`'s `Field.Result.Text` reads as writes.
+- Do not globally reverse date components or conflate `letterId` with `LetterRegistrationNo`.
+- No production mapping or runtime behavior was changed as part of this trace.
+
+## Evidence runs
+
+- Word property/callback trace: [run 47993085667](https://github.com/meicamghe/EMWAT-Linux/actions/runs/47993085667)
+- XML field value setter/getter trace: [run 47993248786](https://github.com/meicamghe/EMWAT-Linux/actions/runs/47993248786)
+- Document load/print preparation trace: [run 47993576097](https://github.com/meicamghe/EMWAT-Linux/actions/runs/47993576097)
+- Print-event writer candidate trace: [run 47993805603](https://github.com/meicamghe/EMWAT-Linux/actions/runs/47993805603)
+- TD32-aware COM vtable scan: [run 47994390985](https://github.com/meicamghe/EMWAT-Linux/actions/runs/47994390985)
+- Rollback/ProcessWords follow-up: [run 47994641628](https://github.com/meicamghe/EMWAT-Linux/actions/runs/47994641628)
+
+## Next investigation boundary
+
+The next source to inspect is the Almas-side request/document preparation path or any additional binary loaded alongside `EmwatMethods.bpl`. The current BPL evidence points to field discovery, value decoding, metadata association, read-back, and print lifecycle handling—not the initial plain-text assignment into the DOCX.
