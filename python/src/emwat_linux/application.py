@@ -94,7 +94,11 @@ def create_libreoffice_bridge_server(
         from emwat_linux.recovery_key_provider import create_secret_service_encrypted_store
 
         recovery_store = create_secret_service_encrypted_store(recovery_root)
-        office = LibreOfficeAdapter(recovery_store=recovery_store)
+        diagnostics_enabled = os.environ.get("EMWAT_DIAGNOSTICS", "").strip() == "1"
+        office = LibreOfficeAdapter(
+            recovery_store=recovery_store,
+            diagnostics_enabled=diagnostics_enabled,
+        )
     else:
         diagnostics_enabled = os.environ.get("EMWAT_DIAGNOSTICS", "").strip() == "1"
         office = LibreOfficeAdapter(diagnostics_enabled=diagnostics_enabled)
