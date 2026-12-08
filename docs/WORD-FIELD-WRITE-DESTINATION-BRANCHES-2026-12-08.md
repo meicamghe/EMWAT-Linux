@@ -112,7 +112,7 @@ Evidence: `python/src/emwat_linux/libreoffice_adapter.py` (`apply_word_config_te
 1. Resolve the value/producer semantics for `TWordViwer+0xFC/+0x100` and the `Protect.NoReset` temporary using helper `0x00403550` and class-field references.
 2. Correct the PE string decoder's target-address handling for the `0x004CCBxx` constants; verify section mapping and Delphi UnicodeString header/pointer interpretation before retrying.
 3. Build a fixture-backed Word field-index → Writer XTextRange registry and connect it to the request path only after the same-template mapping is proven.
-4. The real UNO bookmark-range update now passes a save/reopen roundtrip in CI (run 48036943384). Add further fixture tests for actual imported Word fields, formatting preservation, empty values, and rollback failure; keep unknown entries untouched.
+4. The real UNO bookmark-range update passes a save/export/reopen roundtrip in CI (run `48037082073`). Add fixture tests for actual imported Word fields, formatting preservation, empty values, and rollback failure; keep unknown entries untouched.
 
 ## Validation boundary
 
