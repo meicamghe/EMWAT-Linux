@@ -162,3 +162,21 @@ The WordConfig/TwinField maps are now body-traced:
 - These are WordConfig object-storage and mapping operations, not proof of a Word COM text setter.
 
 See [the full +0x68/+0x6C helper report](WORDCONFIG-DICTIONARY-HELPER-SEMANTICS-2026-12-08.md) and [the print-record value trace](WORDCONFIG-FIELD-VALUE-STORE-AND-PRINT-RECORD-TRACE-2026-12-08.md).
+
+
+## Confirmed native plain-text setter — 2026-12-08
+
+The Office 10 WordXP.pas import declaration resolves the previously
+unidentified COM slots in FillImageField:
+- Wordxp.Field +0x40 = Get_Result (returns Range);
+- Wordxp.Range +0x20 = Set_Text (takes the prepared WideString);
+- Wordxp.Field +0x38 = Set_Locked (called with -1 / True).
+
+The string argument is pushed before Get_Result and consumed by Range.Set_Text.
+The empty/text/plain FillTextField dispatch therefore has a confirmed native
+plain-text writer. The +0x64 map hit that logs
+CustomDocumentProperties[index] returns early; it is not proof of a custom
+property write. The remaining gaps are full XML field ID/value-to-Word.Field
+association, exact semantics of the extra +0x2F0/+0x2EC calls, and the
+equivalent UNO Writer target mapping. See
+[the type-library setter trace](WORDXP-TYPELIB-FIELD-RANGE-SETTER-TRACE-2026-12-08.md).
