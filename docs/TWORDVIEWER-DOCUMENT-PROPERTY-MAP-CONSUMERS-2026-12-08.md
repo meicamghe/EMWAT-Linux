@@ -12,10 +12,10 @@ consumer populates the map.
 
 | Procedure | VA | Observed use of +0x64 | Evidence boundary |
 |---|---:|---|---|
-| `GetDocFieldName` | `0x004BB81C` | Reads the map pointer, reads a member at map/object-related offset `+8`; another branch calls `0x004D3F24` | Exact helper semantics and returned object interpretation require the procedure body |
+| `GetDocFieldName` | `0x004BB81C` | Calls `FillPrintOptionForm`, then `FillPrintDocFields`, then enumerates remaining `+0x64` keys and sets `+0xF0` when a key equals `RtlDate` | Relevant decoded instructions confirmed; full procedure is only partially decoded |
 | `FillImageField` | `0x004BC30C` | Calls `0x004D3DF8` and `0x004D34B0` using +0x64; reads returned object's `+4` as an integer | Lookup/index path; not proof of final text assignment |
 | `FillPrintDocFields` | `0x004CB638` | Repeated ContainsValue-shaped calls and removals through `0x004D3B78` | Separate print-field processing path; preserve its own index domain |
-| `FillPrintOptionForm` | `0x004D1808` | Reads +0x64 and passes the map plus local key/receiver values into a helper call | Consumer role is not fully reconstructed |
+| `FillPrintOptionForm` | `0x004D1808` | Iterates a configuration-derived list and removes corresponding keys from `+0x64` through `0x004D3B78` | Exact business meaning of each removed key remains unresolved |
 | `TWordViwer.Destroy` | `0x004D1148` | Releases viewer-owned maps including +0x64/+0x68/+0x6C | Identity confirmed by VMT `vmtDestroy` slot and RTTI method record; cleanup only |
 
 ## Important negative finding
@@ -26,14 +26,21 @@ with `TXmlWordConfigField` and `TXmlWordConfigTwinField` objects.
 It does not show an insertion into `+0x64`. The producer of
 `TDocumentCProperty` entries therefore remains unresolved.
 
+## GetDocFieldName filter order and gate
+
+`GetDocFieldName` calls `FillPrintOptionForm` (`0x004D1808`) and then
+`FillPrintDocFields` (`0x004CB638`) before enumerating the remaining map.
+It initializes `+0xF0` to false and sets it true when any remaining key
+compares equal to `RtlDate` case-insensitively. The full address-level trace
+and correction to the pure helper are recorded in
+[GETDOCFIELDNAME-FILTER-SEQUENCE-AND-F0-GATE-2026-12-08.md](GETDOCFIELDNAME-FILTER-SEQUENCE-AND-F0-GATE-2026-12-08.md).
+
 ## Next trace order
 
-1. Reconstruct `FillPrintOptionForm` at `0x004D1808` and its
-   callers to determine whether it enumerates, reads, or only displays existing
-   document-property entries.
-2. Reconstruct `GetDocFieldName` at `0x004BB81C`, including
-   `0x004D3F24`, to establish how keys and `TDocumentCProperty`
-   values are traversed.
+1. Trace the true producer/insertion path for `TDocumentCProperty` entries
+   in `+0x64`; its consumers and removal passes are now better constrained.
+2. Reconstruct the undecoded tail of `GetDocFieldName` and the business
+   semantics of the keys removed by the two preceding passes.
 3. Trace all constructors and insertion calls for `TDocumentCProperty`;
    do not infer a producer from consumers or from dictionary reset.
 4. Treat `0x004D1148` as the destructor, not an XML-config population routine; locate the true +0x68/+0x6C population stage separately.
