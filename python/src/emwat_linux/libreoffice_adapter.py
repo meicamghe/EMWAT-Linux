@@ -26,7 +26,7 @@ from emwat_linux.close_trace import CloseLifecycleEvent, CloseLifecycleTrace
 from emwat_linux.editword_request import EditWordDocumentRequest
 from emwat_linux.office_adapter import CloseDisposition, OfficeCloseEvent
 from emwat_linux.recovery_store import RecoverySnapshotStore
-from emwat_linux.writer_fields import refresh_writer_text_fields
+from emwat_linux.writer_fields import refresh_writer_text_fields, set_writer_text_ranges
 from emwat_linux.word_assets import (
     WordAssetInventory,
     apply_writer_graphic_updates,
@@ -43,6 +43,7 @@ from emwat_linux.image_mapping import ImageMappingInventory, inspect_word_image_
 from emwat_linux.word_config import WordDocumentConfig
 from emwat_linux.word_config_updates import (
     as_custom_property_update_mapping,
+    build_word_config_text_range_updates,
     build_word_config_text_updates,
 )
 from emwat_linux.emwat_field_catalog import (
@@ -696,6 +697,30 @@ class LibreOfficeAdapter:
         if mapping:
             self.apply_custom_property_updates(handle, mapping)
         return tuple(mapping)
+
+    def apply_word_config_text_ranges(
+        self,
+        handle: object,
+        config: WordDocumentConfig,
+        target_ranges_by_field_index: object,
+    ) -> tuple[int, ...]:
+        """Apply decoded WordConfig text to explicitly mapped Writer XTextRanges.
+
+        The caller must provide stable, non-overlapping ranges obtained from
+        verified template fixtures. This method performs no field-name,
+        bookmark, positional, or enumeration-order inference. It does not
+        refresh fields afterward because these are direct range replacements.
+        """
+        if not isinstance(handle, _OfficeHandle):
+            raise TypeError("invalid_libreoffice_handle")
+        updates = build_word_config_text_range_updates(
+            config, target_ranges_by_field_index
+        )
+        with handle.snapshot_lock:
+            set_writer_text_ranges(tuple(
+                (item.target_range, item.value) for item in updates
+            ))
+        return tuple(item.field_index for item in updates)
 
     def apply_writer_graphic_updates(
         self,
