@@ -83,6 +83,10 @@ jobs:
           done
           echo "===== FILLPRINTDOCFIELDS CONSTRUCTOR / INSERTION PATHS (LINES 220-900) ====="
           sed -n '220,900p' wordviewer-runtime-maps/procedure-004CB638.md
+          echo "===== FILLPRINTDOCFIELDS CONSTRUCTOR CONTEXT ====="
+          grep -n -B 14 -A 48 -E '004CB8EA|004CBD1C|004CC582' wordviewer-runtime-maps/procedure-004CB638.md
+          echo "===== FILLPRINTDOCFIELDS INDIRECT / DICTIONARY CALLS ====="
+          grep -n -E 'call +0x4d3|call +dword ptr' wordviewer-runtime-maps/procedure-004CB638.md
           echo "===== LOADDOCUMENT POST-COLLECTION LOOP CALL SITES ====="
           grep -E 'call +0x|call +dword ptr' wordviewer-runtime-maps/LoadDocument-post-collection-loop.md
           echo "===== GENERIC METHODS FOR TDocumentCProperty ====="
