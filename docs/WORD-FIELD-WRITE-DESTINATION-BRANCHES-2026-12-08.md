@@ -60,8 +60,8 @@ The useful confirmed diagnostic literals are instead the correctly decoded strin
 
 The native control flow is not a single proven “text field setter”:
 
-1. Some fields are routed through an indexed CustomDocumentProperties destination.
-2. Other fields are written through the Word field result's Result.Text destination.
+1. Some fields enter a branch labelled for an indexed CustomDocumentProperties destination.
+2. Other fields enter a branch labelled for the Word field result's Result.Text area. Neither branch is a proven value setter until its COM slot and argument flow are resolved.
 3. The `+0x64` map and its `Index` are part of selecting the branch; this must not be conflated with the separate `+0x68` WordConfig field map or `+0x6C` TwinField map.
 4. If these native branches are confirmed as distinct setters, LibreOffice will need separate explicit mapping kinds; do not implement either based only on the log strings. A Writer custom property update is not automatically equivalent to a Writer text-field/range update.
 5. The existing guarded Writer update APIs remain usable as low-level mechanisms, but the service must not select a destination from field-name similarity or enumeration order.
