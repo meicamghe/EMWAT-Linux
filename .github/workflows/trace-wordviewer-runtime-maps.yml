@@ -99,6 +99,8 @@ jobs:
             0x004BF9B0 0x004BF9DC 0x004BFA0C 0x004BFA20 0x004BFA50 0x004BFA84 \
             0x004C0068 0x004C008C \
             0x004CCB38 0x004CCB44 0x004CCB60 0x004CCB6C 0x004CCB80 0x004CCB90 0x004CCBA0 \
+            0x004CACD8 0x004CACF4 0x004CAD28 0x004CAD6C 0x004CAD90 0x004CADAC \
+            0x004CAE14 0x004CAE70 0x004CAEA4 0x004CAEDC 0x004CAF18 0x004CAF34 0x004CAFDC \
             > wordviewer-runtime-maps/runtime-decision-strings.md
       - name: Emit focused disassembly and dictionary-offset evidence
         shell: bash
