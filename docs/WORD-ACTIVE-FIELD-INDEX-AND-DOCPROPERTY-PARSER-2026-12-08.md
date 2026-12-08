@@ -58,7 +58,7 @@ See [the producer and generic method-semantics report](TDOCUMENTCPROPERTY-PRODUC
 
 ## FillImageField and the custom-property / Field.Result boundary
 
-The `FillImageField` body at `0x004BC30C` uses the same key-extraction path and queries `+0x64`. It reads the associated `TDocumentCProperty.Index` from object offset `+0x04`.
+The `FillImageField` body at `0x004BC30C` consumes its caller-supplied string parameter as a key and queries `+0x64`. It reads the associated `TDocumentCProperty.Index` from object offset `+0x04`; the body itself does not call `FindFieldInActivefields`.
 
 The decoded log strings include:
 - `0x004BC82C`: `"%s" field value stored in CustomDocumentProperties[%d]`
@@ -67,7 +67,7 @@ The decoded log strings include:
 - `0x004BC938`: `FilTxtFld:`
 - `0x004BCA70`: `text/plain`
 
-The COM call sequence in `FillImageField` reads `Field.Result` and then `Range.Text` through getter-shaped calls. When a custom-property index is available, it also invokes the document-interface slots `+0x2F0` and `+0x2EC` around that value and emits the custom-property log. In the alternate branch, it logs the value as stored on the `Field.Result.Text` area. It then calls the field-interface slot `+0x38` with `-1` immediately before logging `field locked.`
+The `CustomDocumentProperties[index]` log is emitted in the earlier `+0x64` map branch after a formatted controller/log-interface call; that branch reports the parsed field name and the associated index. Separately, the later branch reads `Field.Result` and then `Range.Text` through getter-shaped calls. When the handler's `+0xFC` index is not `-1`, it also invokes document-interface slots `+0x2F0` and `+0x2EC` around the retrieved text; both indexed and non-indexed paths then log `field value stored on Field.Result.Text area.` It finally calls the field-interface slot `+0x38` with `-1` immediately before logging `field locked.` The exact semantics/direction of the document-interface calls still require WordXP type-library confirmation.
 
 These facts establish the native relationship between a parsed `DOCPROPERTY` key, its `TDocumentCProperty.Index`, the Word field result text, and the custom-document-property path. They do **not** by themselves identify the exact WordXP COM member names or prove a general-purpose text setter. Keep the final setter proof obligation open until the interface receiver, vtable slot, argument types, and value direction are resolved.
 
