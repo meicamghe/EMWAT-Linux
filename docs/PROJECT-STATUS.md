@@ -1,3 +1,43 @@
+# Current engineering status — 2026-12-08
+
+> This is the current handoff. The older 2026-11-28 notes below are retained as historical evidence and must not be used as the current branch/PR/CI snapshot.
+
+- Repository: [meicamghe/EMWAT-Linux](https://github.com/meicamghe/EMWAT-Linux)
+- Current branch: `release/offline-test-baseline-20261205`
+- Latest observed documentation head: `f6491ced2f4a27117cd58a9a14071475b45259bf`
+- Latest code/analysis head with all five core workflows green: `dd68415c62fde732e0efef1131671122d26d5b8d`
+- [PR #12](https://github.com/meicamghe/EMWAT-Linux/pull/12): open, Draft, not merged. Do not merge without explicit instruction.
+
+## Current findings
+
+1. **Native +0x64 producer resolved.** `FillPrintOptionForm` and `FillPrintDocFields` both insert `TDocumentCProperty` objects into `TWordViwer+0x64`. The TD32 names for several generic dictionary methods are misleading: `0x004D3B78` behaves as Add, `0x004D3DF8` as ContainsKey, and `0x004D34B0` as GetItem. See [the full disassembly correction](TDOCUMENTCPROPERTY-PRODUCER-AND-GENERIC-METHOD-SEMANTICS-2026-12-08.md).
+2. **The final text setter remains unresolved.** The existing Writer APIs are explicit, guarded update primitives requiring caller-supplied target mappings. Do not claim automatic mapping for every Almas field or a proven general Word COM text setter. See [the Word field decision register](EMWAT-WORD-FIELD-MAPPING-DECISION-REGISTER-2026-12-08.md) and [the Word text trace](WORD-TEXT-WRITER-TRACE-2026-12-08.md).
+3. **Offline installer CI passed on the matching Ubuntu 26.04 package snapshot.** It built the dependency-complete archive and installed it in a clean container with networking disabled and a pre-existing Writer. LibreOffice is not bundled. The archive was inspected: it includes `python3-uno`, but requires exact core version `4:26.2.7.3-0ubuntu0.26.04.1`. A previously recorded project environment had LibreOffice 26.2.6.3, so verify the actual target before installation. Do not bypass the installer ABI guard. See [offline bundle compatibility](UBUNTU-26.04-OFFLINE-BUNDLE.md#libreoffice--python3-uno-abi-compatibility).
+4. **Printer/scanner scope remains bounded.** The package includes CUPS/SANE dependencies and external desktop tooling; this is not proof of full in-app printer/scanner parity or physical device acceptance.
+5. **No live Almas acceptance is claimed.** Real Almas requests/templates, actual desktop user-session activation, and physical printer/scanner hardware still require target-side validation.
+
+## CI and artifacts
+
+All five workflows completed successfully for code/analysis head `dd68415c62fde732e0efef1131671122d26d5b8d`:
+
+- [Python bridge transport](https://github.com/meicamghe/EMWAT-Linux/actions/runs/48019995423)
+- [GTK desktop smoke test](https://github.com/meicamghe/EMWAT-Linux/actions/runs/48019995208)
+- [Debian package lifecycle](https://github.com/meicamghe/EMWAT-Linux/actions/runs/48019995358)
+- [Ubuntu 26.04 offline installer](https://github.com/meicamghe/EMWAT-Linux/actions/runs/48019995415) — artifact `emwat-linux-offline-ubuntu-26.04-amd64`
+- [WordViewer runtime-map trace](https://github.com/meicamghe/EMWAT-Linux/actions/runs/48019989084) — artifact `emwat-wordviewer-runtime-maps`, ID `16149367266`
+
+The latest docs-only commits have new component validation runs in progress. Check Actions against the latest branch head before claiming that exact documentation head is green. The above successful runs validate the code/analysis head shown, not the subsequent docs-only commits.
+
+## Immediate next work
+
+1. Map the exact COM source of every key, `Index`, and `Prop` value in the two +0x64 producers.
+2. Resolve the WordXP interface slots and final text setter/input-value path; do not infer setter semantics from getter-shaped `Field.Result` / `Range.Text` calls.
+3. Match the offline bundle's `python3-uno` ABI to the actual installed Writer version without bundling LibreOffice.
+4. Build a fixture-backed DOCX + exact WordConfig table before connecting explicit Writer updates to the service path.
+5. Run actual Almas document roundtrips and real printer/scanner acceptance before declaring release readiness.
+
+---
+
 # Latest engineering status — 2026-11-28 (SignData and TIFF follow-up)
 
 **Branch:** `work/parallel-closure-2026-11-28` (observed head `80b6300e` at this checkpoint). **PR #6:** Open, Draft, not merged. Do not merge without explicit instruction.
