@@ -65,17 +65,22 @@ inside `FillImageField`:
 
 The native component-reversal behavior is limited to
 `LetterRegistrationDate`, `LetterRegistrationNo`, and `ProduceDate`.
-The source of the internal `+0xF0` flag is now recovered: after
-`FillPrintOptionForm` removes some runtime dictionary keys,
-`GetDocFieldName` enables the flag if any remaining key differs from
-`RtlDate` under case-insensitive Delphi `CompareText`.
+The source and exact condition of the internal `+0xF0` flag are now
+recovered from `GetDocFieldName` at `0x004BB81C`. The method calls
+`FillPrintOptionForm` at `0x004D1808`, then `FillPrintDocFields` at
+`0x004CB638`, before enumerating the remaining `TDocumentCProperty`
+dictionary at `self+0x64`. For each remaining key it calls Delphi
+`CompareText` against `RtlDate`; when the comparison returns zero
+(equal), it sets `self+0xF0` to true. Thus the gate is enabled when at
+least one post-filter key equals `RtlDate` case-insensitively—not when
+a key differs from it.
 
-The pure helper `should_enable_native_special_field_transform()` mirrors
-that condition. Its caller must provide the post-filter Word runtime key set.
-It must not use the raw XML IDs or LibreOffice custom-property inventory as a
-substitute. The helper and transform remain disconnected from document-open
-and Writer mutation because the affected template's post-filter keys and
-actual Writer targets are not yet verified.
+The pure helper `should_enable_native_special_field_transform()` now mirrors
+that equality condition. Its caller must provide the key set after both
+removal passes. It must not use raw XML IDs or LibreOffice custom-property
+inventory as a substitute. The helper and transform remain disconnected from
+document-open and Writer mutation because the affected template's post-filter
+keys and actual Writer targets are not yet verified.
 
 ## Regression-isolation plan
 
