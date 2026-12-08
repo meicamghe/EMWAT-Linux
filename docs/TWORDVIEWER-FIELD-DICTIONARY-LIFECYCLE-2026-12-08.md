@@ -185,3 +185,14 @@ are in the decoded region; no claim is made about undecoded bytes.
 ## Producer and generic-helper correction — 2026-12-08
 
 The producer of `TWordViwer +0x64` is now resolved: both `FillPrintOptionForm` and `FillPrintDocFields` insert `TDocumentCProperty` objects into this map. The TD32 labels on several generic dictionary methods were misleading. In particular, `0x004D3B78` behaves as Add, `0x004D3DF8` behaves as ContainsKey, and `0x004D34B0` behaves as GetItem. See [the full producer and method-semantics correction](TDOCUMENTCPROPERTY-PRODUCER-AND-GENERIC-METHOD-SEMANTICS-2026-12-08.md). This supersedes the earlier statements in this report that the +0x64 producer was unresolved and that these consumers were ContainsValue/SetItem.
+
+
+## +0x68 / +0x6C generic helper correction — 2026-12-08
+
+The extended body trace supersedes the older TD32-label-only descriptions for the WordConfig and TwinField dictionaries:
+
+- +0x68: `0x004D559C` behaves as ContainsKey; `0x004D4C54` as GetItem; `0x004D552C` as AddOrSetValue; `0x004D54E0` as TryGetValue. The application insertion call at `AddCustomDocPropertiesToDic` uses `0x004D531C`, whose body behaves as Add despite the TD32 Remove label.
+- +0x6C: `0x004D6B54` behaves as ContainsKey; `0x004D620C` as GetItem; `0x004D6AE4` as AddOrSetValue; `0x004D6A98` as TryGetValue. The application insertion call uses `0x004D68D4`, whose body behaves as Add despite the TD32 Remove label.
+- `AddCustomDocPropertiesToDic` populates +0x68 and +0x6C. It does not populate +0x64; the +0x64 producers are `FillPrintOptionForm` and `FillPrintDocFields`.
+
+See [the full WordConfig/TwinField dictionary helper report](WORDCONFIG-DICTIONARY-HELPER-SEMANTICS-2026-12-08.md). Do not use the older TD32 names as semantic descriptions where this body-level correction applies.
