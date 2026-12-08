@@ -102,7 +102,7 @@ The earlier trace note missed the string argument because it was pushed before t
 
 ### Additional pre-write path (+0xFC != -1)
 
-The alternate path at 0x004BC4EF–0x004BC582 calls `_Document.Unprotect`, performs `Field.Get_Result → Range.Set_Text(value)`, then calls `_Document.Protect`. It jumps to the shared diagnostic after the setter. The shared block then calls Field.Set_Locked(True), so both direct and protection-wrapped paths lock the field after writing. The exact Protect.NoReset value remains open.
+The alternate path at 0x004BC4EF–0x004BC582 calls `_Document.Unprotect`, performs `Field.Get_Result → Range.Set_Text(value)`, then calls `_Document.Protect`. It jumps to the shared diagnostic after the setter. The shared block then calls Field.Set_Locked(True), so both direct and protection-wrapped paths lock the field after writing. Protect.NoReset is initialized by `EmptyParam` and therefore represents an omitted optional COM argument.
 
 ### Separate +0x64 map diagnostic path
 
@@ -123,7 +123,7 @@ The slot calculation uses the seven inherited `IUnknown/IDispatch` entries follo
 2. The same branch performs `Field.Get_Result → Range.Set_Text(value)`.
 3. `0x004BC549–0x004BC577` passes `TWordViwer+0xFC` as `Protect.Type`, a local temporary at `[EBP-0x48]` as `Protect.NoReset`, and the address at `TWordViwer+0x100` as `Protect.Password`, then invokes `_Document.Protect`.
 
-The exact semantic value and initialization rules for the `NoReset` temporary at `[EBP-0x48]` remain unresolved; helper `0x00403550` initializes/prepares that local OleVariant. The `+0x100` Password pointer is pushed before this helper and remains on the stack as Protect's third argument. Do not assign a protection mode or password content to `TWordViwer+0xFC/+0x100` beyond their confirmed argument positions until the owning-field references and producers are traced.
+The expanded PE import trace resolves helper `0x00403550` to IAT `0x0062F380`, imported as `@System@Variants@EmptyParam$qqrv`. It initializes the local OleVariant with Delphi's `EmptyParam` sentinel, so the optional `NoReset` argument is passed as missing/omitted, not as a Boolean. The caller keeps `TWordViwer+0x100` on the stack as the separate `Password` argument. `RollBackOriginalOptions` calls `_Document.Get_ProtectionType` at slot `+0x13C` and stores it in `TWordViwer+0xFC`. The `+0x100` Password OleVariant is created from a UnicodeString constant via `OleVarFromUStr` (`0x00403520` → IAT `0x0062F398`); the exact literal is pending targeted string decode.
 
 The direct `+0xFC == -1` path does not call Unprotect or Protect; it performs the text setter and reaches the shared Field.Set_Locked(True) block. The alternate path performs Unprotect, the same text setter, Protect, then reaches that same shared Field.Set_Locked(True) block.
 ## Dispatch and value preparation
