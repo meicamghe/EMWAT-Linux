@@ -31,7 +31,7 @@ jobs:
           set -euo pipefail
           mkdir -p wordviewer-runtime-maps
           pids=""
-          for target in 004D1808 004BB81C 004CB638 004B7724 004B8A84 004D12D0 004D1454 004D0D24 004D34B0 004D3DF8 004D3B78 004D3B38 004D34F8 004D3564 004D3D3C 004C0550 004BFC18 004BCA88 004BC980 004BC30C 004C009C 004C02EC 004C0410; do
+          for target in 004D1808 004BB81C 004CB638 004B7724 004B8A84 004D12D0 004D1454 004D0D24 004D34B0 004D3DF8 004D3B78 004D3B38 004D34F8 004D3564 004D35B4 004D3604 004D33DC 004D348C 004D3D3C 004C0550 004BFC18 004BCA88 004BC980 004BC30C 004C009C 004C02EC 004C0410; do
             (
               set -e
               python tools/trace_td32_procedure.py analysis-input/EmwatMethods.bpl1 0x$target "wordviewer-runtime-maps/procedure-$target.md"
@@ -52,7 +52,7 @@ jobs:
           python tools/trace_pe_target.py analysis-input/EmwatMethods.bpl1 0x004D16FD wordviewer-runtime-maps/AddCustomDocProperties-tail-004D16FD.md 300 ret
           python tools/trace_td32_callers.py analysis-input/EmwatMethods.bpl1 0x004D34B0 wordviewer-runtime-maps/callers-TDocumentCProperty-SetItem.md
           python tools/trace_td32_callers.py analysis-input/EmwatMethods.bpl1 0x004D3DF8 wordviewer-runtime-maps/callers-TDocumentCProperty-ContainsValue.md
-          for target in 004D3B38 004D34F8 004D3564 004D3D3C; do
+          for target in 004D3B38 004D34F8 004D3564 004D35B4 004D3604 004D33DC 004D348C 004D3D3C; do
             python tools/trace_td32_callers.py analysis-input/EmwatMethods.bpl1 0x$target "wordviewer-runtime-maps/callers-dictionary-$target.md"
           done
           python tools/scan_pe_pointer_refs.py analysis-input/EmwatMethods.bpl1 0x004B0550 wordviewer-runtime-maps/TDocumentCProperty-classref-pointers.md
@@ -77,7 +77,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          for target in 004D1808 004BB81C 004CB638 004B8A84 004D1454; do
+          for target in 004D1808 004BB81C 004CB638 004B8A84 004D1454 004D3B78 004D35B4 004D3604 004D33DC 004D348C; do
             echo "===== COMPLETE PROCEDURE EXCERPT: $target ====="
             sed -n '1,220p' "wordviewer-runtime-maps/procedure-$target.md"
           done
@@ -123,7 +123,7 @@ jobs:
           echo "===== DOCUMENT PROPERTY DICTIONARY CALLERS ====="
           cat wordviewer-runtime-maps/callers-TDocumentCProperty-SetItem.md
           cat wordviewer-runtime-maps/callers-TDocumentCProperty-ContainsValue.md
-          for target in 004D3B38 004D34F8 004D3564 004D3D3C; do
+          for target in 004D3B38 004D34F8 004D3564 004D35B4 004D3604 004D33DC 004D348C 004D3D3C; do
             cat "wordviewer-runtime-maps/callers-dictionary-$target.md"
           done
           echo "===== TWordViwer FIELD-OFFSET REFERENCES ====="
