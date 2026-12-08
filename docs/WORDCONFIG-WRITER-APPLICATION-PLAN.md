@@ -10,15 +10,7 @@ Status: implementation boundary and acceptance contract; no guessed field mappin
 - `field_mapping_audit` reports exact-name intersections and unambiguous case-only candidates. It deliberately does not treat enumeration-order similarity as semantic equivalence.
 - `LibreOfficeAdapter.open_document()` currently opens the document payload but does not apply WordConfig to Writer. This is the remaining integration gap.
 
-## Native Word destination evidence — 2026-12-08
-
-The native plain-text setter is now proven from the Office 10 WordXP.pas import unit: Field +0x40 = Get_Result; returned Range +0x20 = Set_Text; Field +0x38 = Set_Locked(True). The +0x64 TDocumentCProperty path that logs CustomDocumentProperties[index] returns early and is not a proven custom-property setter. One pre-write path invokes extra +0x2F0/+0x2EC interface calls whose receiver and argument semantics remain open.
-
-The current Writer method apply_word_config_text_fields() remains a custom-property-only pipeline: explicit field-index → existing UNO user-defined property name, decode value, set the property, then refresh imported Writer text fields. It is not a direct Writer range/text setter. Full XML field ID/value-to-Word.Field mapping and Writer text-range mapping remain unimplemented.
-
-Detailed evidence and limits: [native destination-labelled branches](WORD-FIELD-WRITE-DESTINATION-BRANCHES-2026-12-08.md).
-
-## Native text setter resolved — 2026-12-08
+## Native Word setter and Writer boundary — 2026-12-08
 
 The Office 10 WordXP.pas imported interface declaration resolves the native
 plain-text writer in FillImageField:
@@ -28,13 +20,20 @@ plain-text writer in FillImageField:
 
 FillTextField dispatches empty and text/plain descriptors into this routine.
 The +0x64 TDocumentCProperty lookup that logs CustomDocumentProperties[index]
-returns early and is not a proven custom-property setter. The extra
-+0x2F0/+0x2EC calls before the text setter in one branch still need receiver
-and argument resolution.
+returns early and is not a proven custom-property setter. One pre-write path
+invokes extra +0x2F0/+0x2EC interface calls whose receiver and argument
+semantics remain open.
 
-The Linux adapter still has only the explicit UNO custom-property update
-pipeline; it does not yet implement the corresponding Writer text-range
-update or the full field-ID/value-to-Word.Field mapping. Detailed proof:
+The Linux adapter now has two explicit low-level operations:
+- existing custom-property updates through exact UNO user-defined property names;
+- a rollback-safe XTextRange batch update, which requires caller-supplied
+  stable, non-overlapping ranges.
+
+No automatic field-name, bookmark, position, or enumeration-order mapping
+is enabled. The production request path does not yet invoke the new range
+helper. A fixture-backed DOCX + exact wordConfig mapping is still required.
+
+Detailed native proof:
 [Word XP type-library setter trace](WORDXP-TYPELIB-FIELD-RANGE-SETTER-TRACE-2026-12-08.md).
 
 ## Mapping policy
