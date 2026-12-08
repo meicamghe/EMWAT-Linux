@@ -206,6 +206,9 @@ jobs:
           done
           python tools/list_pe_imports.py analysis-input/EmwatMethods.bpl1 wordviewer-runtime-maps/protection-pe-imports.md
           grep -Ei '0x0062F380|0x0062F394|0x0062F3E4|0x0062F3DC|0x0062F3D0' wordviewer-runtime-maps/protection-pe-imports.md || true
+          python tools/trace_td32_procedure.py analysis-input/EmwatMethods.bpl1 0x004CB638 wordviewer-runtime-maps/fill-print-doc-fields-resynced.md --skip-data
+          python tools/scan_pe_delphi_strings.py analysis-input/EmwatMethods.bpl1 0x004CCB00 0x004CCC00 > wordviewer-runtime-maps/fill-print-doc-fields-embedded-strings.md
+          cat wordviewer-runtime-maps/fill-print-doc-fields-embedded-strings.md
           grep -n -B 5 -A 8 -E '004CA144|004CA529|004CA5A0|004CA6AF|004CA6BB|004CAA78' wordviewer-runtime-maps/protection-procedure-004CA4B0.md
           grep -n -B 5 -A 8 -E '004CA144|004CA529|004CA5A0|004CA6AF|004CA6BB|004CAA78' wordviewer-runtime-maps/protection-procedure-004C9EA8.md || true
       - uses: actions/upload-artifact@v4
