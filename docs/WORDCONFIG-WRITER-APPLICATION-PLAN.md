@@ -23,6 +23,25 @@ The current Writer method `apply_word_config_text_fields()` is specifically a cu
 
 Detailed evidence and limits: [native destination-labelled branches](WORD-FIELD-WRITE-DESTINATION-BRANCHES-2026-12-08.md).
 
+## Native text setter resolved — 2026-12-08
+
+The Office 10 WordXP.pas imported interface declaration resolves the native
+plain-text writer in FillImageField:
+- Wordxp.Field +0x40 = Get_Result;
+- Wordxp.Range +0x20 = Set_Text (the prepared string is passed);
+- Wordxp.Field +0x38 = Set_Locked(True).
+
+FillTextField dispatches empty and text/plain descriptors into this routine.
+The +0x64 TDocumentCProperty lookup that logs CustomDocumentProperties[index]
+returns early and is not a proven custom-property setter. The extra
++0x2F0/+0x2EC calls before the text setter in one branch still need receiver
+and argument resolution.
+
+The Linux adapter still has only the explicit UNO custom-property update
+pipeline; it does not yet implement the corresponding Writer text-range
+update or the full field-ID/value-to-Word.Field mapping. Detailed proof:
+[Word XP type-library setter trace](WORDXP-TYPELIB-FIELD-RANGE-SETTER-TRACE-2026-12-08.md).
+
 ## Mapping policy
 
 A mapping candidate is not a mapping decision. Production application must require all of the following:
