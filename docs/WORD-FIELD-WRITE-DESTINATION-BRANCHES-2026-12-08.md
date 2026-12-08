@@ -57,9 +57,7 @@ Wordxp._Document first argument. The Office 10 WordXP.pas crosswalk resolves
 _Document.Protect (after the text write). The Unprotect password argument comes from TWordViwer+0x100. The Protect
 argument positions are resolved from the stack order: TWordViwer+0xFC is
 Protect.Type, the local OleVariant at [EBP-0x48] is Protect.NoReset, and
-TWordViwer+0x100 is Protect.Password. The value/initialization semantics of
-the NoReset temporary and the owning-field producer for +0xFC/+0x100 remain
-open; helper 0x00403550 is included in the expanded runtime trace.
+TWordViwer+0x100 is Protect.Password. `NoReset` is initialized by `EmptyParam`; `+0xFC` is populated from `_Document.Get_ProtectionType` at slot `+0x13C`; `+0x100` is the Password OleVariant. The native routine tries `gamsign`, then `Gam7.5.` if the first Unprotect attempt fails.
 
 ## Word XP vtable crosswalk
 
@@ -76,8 +74,9 @@ Full slot arithmetic, imported interface declarations, and disassembly:
 [Word XP Field/Range setter trace](WORDXP-TYPELIB-FIELD-RANGE-SETTER-TRACE-2026-12-08.md).
 
 The +0x64 diagnostic and native text setter are separate branches. Do not
-treat the former as a property write. +0xFC is an observed branch discriminator;
-TDocumentCProperty.Index is a separate value.
+treat the former as a property write. +0xFC is the current Word ProtectionType;
+TDocumentCProperty.Index is a separate value. The later protection branch uses
+Type 3 (`wdAllowOnlyReading`) with `EmptyParam` and the same Password.
 
 ## Important correction to the latest format-string trace
 
