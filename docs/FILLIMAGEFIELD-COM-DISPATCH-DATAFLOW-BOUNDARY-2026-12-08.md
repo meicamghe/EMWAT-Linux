@@ -75,14 +75,15 @@ Current confidence:
 - **Confirmed:** Field +0x38 is Set_Locked and receives -1 (True).
 - **Confirmed:** the empty/text/plain dispatch route reaches this setter.
 - **Confirmed:** +0x2F0 is `_Document.Unprotect` before the text write; +0x2EC is `_Document.Protect` after it.
-- **Unresolved:** the exact Type_/NoReset/Password argument mapping at the Protect callsite.
+- **Confirmed:** Protect.Type receives TWordViwer+0xFC; Protect.NoReset receives the local OleVariant at [EBP-0x48]; Protect.Password receives TWordViwer+0x100.
+- **Unresolved:** the semantic value/initialization of NoReset and the producer/value semantics of the +0xFC/+0x100 fields.
 - **Unresolved:** complete field-ID-to-Word.Field association and the
   equivalent LibreOffice UNO target for each template.
 
 ## Next decisive work
 
 1. Resolve the three Protect parameters (Type_, NoReset, Password) against the observed stack/register setup at +0x2EC.
-2. Trace the semantic source of the TWordViwer +0xFC/+0x100 fields; retain their raw names until that dataflow is established.
+2. Trace the producer/value semantics of TWordViwer+0xFC (passed as Protect.Type) and +0x100 (passed as Password); the callsite roles are known, but their values are not.
 3. Recover the exact `0x004CCBxx` constructor format strings for `TDocumentCProperty.Index` and `Prop`.
 4. Cross-check the `+0x64` map producers and consumers while keeping their index domain separate from `+0x68` and `+0x6C`.
 5. Obtain a sanitized real DOCX plus its exact matching `wordConfig` and expected output to build a fixture-backed Word.Field-to-Writer-XTextRange mapping.
