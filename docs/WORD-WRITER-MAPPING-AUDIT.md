@@ -51,3 +51,26 @@ field ID in their original order and avoids the previous repeated
 structural evidence only: duplicate IDs remain visible for investigation, no
 missing field is synthesized, and no Word-to-Writer mapping is inferred.
 A regression test covers an interleaved duplicate signer field.
+
+
+## Native field pipeline evidence updates — 2026-12-08
+
+The following follow-up notes supersede earlier control-flow assumptions and
+separate configuration lookup, value normalization, and document access:
+
+- [FillTextField control-flow correction](FILLTEXTFIELD-CONTROL-FLOW-CORRECTION-2026-12-08.md):
+  `text/plain` and empty descriptors reach `FillImageField`.
+- [FillImageField COM/dataflow boundary](FILLIMAGEFIELD-COM-DISPATCH-DATAFLOW-BOUNDARY-2026-12-08.md):
+  current callsites show access/dispatch shapes, not a proven generic text
+  setter.
+- [TWordViwer dictionary lifecycle](TWORDVIEWER-FIELD-DICTIONARY-LIFECYCLE-2026-12-08.md):
+  distinguishes the `+0x64` document-property object map from the
+  `+0x68` configured-field map and `+0x6C` twin-field map.
+- [SetFieldValue encoding role](SETFIELDVALUE-ENCODING-AND-CALLER-ROLE-2026-12-08.md):
+  documents conditional `urlencoded` / `base64` transforms and confirms
+  this helper is not the final document writer.
+
+These updates are static reverse-engineering evidence only. No production
+field mapping was changed and no live Word/Almas/Ubuntu/LibreOffice regression
+was run. Keep `letterId` separate from `LetterRegistrationNo`, and do not
+enable global date reversal based on these findings.
