@@ -192,6 +192,18 @@ jobs:
             /^## / { method=$0 }
             /field \+0x(64|68|6C|E8|EC|F0) / { print method; print; if (getline) print }
           ' wordviewer-runtime-maps/TWordViwer-index-domains.md
+      - name: Trace document protection configuration producers
+        shell: bash
+        run: |
+          set -euo pipefail
+          for target in 004C9EA8 004CA4B0 004B8A84 004BCA88 004BC30C; do
+            python tools/trace_td32_procedure.py analysis-input/EmwatMethods.bpl1 0x$target "wordviewer-runtime-maps/protection-procedure-$target.md"
+            python tools/trace_td32_callers.py analysis-input/EmwatMethods.bpl1 0x$target "wordviewer-runtime-maps/protection-callers-$target.md"
+          done
+          python tools/list_pe_imports.py analysis-input/EmwatMethods.bpl1 wordviewer-runtime-maps/protection-pe-imports.md
+          grep -Ei '0x0062F380|0x0062F394|0x0062F3E4|0x0062F3DC|0x0062F3D0' wordviewer-runtime-maps/protection-pe-imports.md || true
+          grep -n -B 5 -A 8 -E '004CA144|004CA529|004CA5A0|004CA6AF|004CA6BB|004CAA78' wordviewer-runtime-maps/protection-procedure-004CA4B0.md
+          grep -n -B 5 -A 8 -E '004CA144|004CA529|004CA5A0|004CA6AF|004CA6BB|004CAA78' wordviewer-runtime-maps/protection-procedure-004C9EA8.md || true
       - uses: actions/upload-artifact@v4
         with:
           name: emwat-wordviewer-runtime-maps
