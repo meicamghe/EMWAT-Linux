@@ -1,0 +1,75 @@
+# Native Word SetFieldValue trace — 2026-12-08
+
+## Scope and evidence
+
+Read-only continuation of the Word-field reverse-engineering audit. Evidence was recovered from the checked-in `analysis-input/EmwatMethods.bpl1` and the archived TD32/Capstone outputs:
+
+- workflow artifact `15467156479` (procedure and direct-call traces)
+- workflow artifact `15467201854` (field-offset and VMT cross-checks)
+- workflow artifact `15467540277` (field-processing string references)
+
+Addresses below are BPL virtual addresses. No runtime code or production mapping was changed.
+
+## `SetFieldValue` is not the Word/Writer COM writer
+
+TD32 identifies:
+
+- `TWordViwer.SetFieldValue(TXmlWordConfigField, UnicodeString)`
+- VA: `0x004BFDB0`
+- extent: `0x004BFDB0–0x004BFF1B` (364 bytes; 305 bytes decoded)
+- file offset: `.text + 0x000BF1B0`
+
+The routine has three explicit branches keyed by exact encoding strings:
+
+- `urlencoded` at `0x004BFEE8`
+- `base64` at `0x004BFF0C`
+- ordinary/default branch
+
+The URL-encoded and Base64 branches take separate conversion/helper chains. The default branch passes the input through a UnicodeString conversion path. The procedure has no Word `Document` or Word `Field` COM parameter, makes no COM-interface/vtable call, and does not reference `CustomDocumentProperties` or `Field.Result.Text`. Its final operation converts/copies a UnicodeString to the output WideString pointer supplied on the stack. Therefore the strongest supported interpretation is **input decoding/normalization into an output string**, not writing a value into a Word field or document property.
+
+The `TXmlWordConfigField` class layout independently supports this distinction: its published fields are `Index` (+0x04), `Field1Name` (+0x08), `Field2Name` (+0x0C), and `Field` (+0x10). It is an XML field descriptor, not a Word COM Field object.
+
+## Direct callers
+
+The TD32 direct-call scan found 10 calls to `SetFieldValue`:
+
+| Caller | Call sites | Interpretation |
+|---|---:|---|
+| `TWordViwer.GetDocFieldIndex` | `0x004C0BA2`, `0x004C0CE4`, `0x004C0D98` | field-index/config processing |
+| `TWordViwer.GetCaptionItemFont` | `0x004C1B8F`, `0x004C1C6B` | caption/font option processing |
+| `TWordViwer.ShowRecAndCcOptionForm` | `0x004D1BC0`, `0x004D1CDB`, `0x004D1E52`, `0x004D1F22`, `0x004D201A` | recipient/CC option-form processing |
+
+No direct caller is a method named `FillPrintDocFields`, and the callee body itself does not mutate Word COM state. Indirect dispatches remain a separate question.
+
+## Relationship to the field loop
+
+`TWordViwer.GetDocFieldIndex` at `0x004C0550` enumerates the Word `Fields` collection and performs XML-field lookup. In the relevant branches it calls `SetFieldValue`, then `FillTextField` (`0x004BC980`), and in the associated flow calls `FillMSWFields` (`0x004C009C`). The three `SetFieldValue` calls therefore belong to per-field value preparation, not proof of the final Word write.
+
+`TWordViwer.FillPrintDocFields` at `0x004CB638` is a separate 5,508-byte method taking Word `Document` and `Fields` interfaces. It has multiple indirect COM calls and field-processing branches. Its direct callers and the exact COM setter slot still need to be traced before assigning the plain-text write to it.
+
+`TWordViwer.GetFieldValue` at `0x004BFD38` is a dictionary read against `TWordViwer+0x68`; it is not a document writer either.
+
+## Destination map — current evidence level
+
+| Path / identifier | Native evidence | Safe conclusion |
+|---|---|---|
+| `Receivers`, `ReceiverDeps`, `ccReceivers`, `ccReceiverDeps` | `FillImageField` bypasses custom-property dictionary and uses Word `Field.Result.Text` | Result.Text destination confirmed for this native path |
+| Other IDs found in runtime custom-property dictionary | `FillImageField` uses `CustomDocumentProperties[index]` | Custom-property destination confirmed for this native path |
+| Other IDs absent from that dictionary | `FillImageField` falls back to Word `Field.Result.Text` and checks locked state | Result.Text fallback confirmed for this native path |
+| `text/plain` branch in `FillTextField` | It does not call `FillImageField`; non-text/empty-descriptor branches do | Plain-text writer remains unresolved |
+| `letterId` | Project-owner clarification | Letter number; keep distinct from `LetterRegistrationNo` |
+| `LetterRegistrationDate`, `LetterRegistrationNo`, `ProduceDate` | Separate native special transform gate and component-reversal helper | Do not globally transform; runtime key gate must be established |
+
+The first three rows describe the native `FillImageField` path only. They must not be generalized to all text fields or treated as a complete field-ID-to-Writer map.
+
+## Next decisive static-analysis target
+
+1. Trace the COM calls inside `FillPrintDocFields` and its five direct callers.
+2. Resolve the relevant Word `Field.Result` / `Result.Text` property setter dispatch (including interface slot and argument dataflow).
+3. Compare that setter with the COM path in `FillImageField` and the exact `text/plain` branch in `FillTextField`.
+4. Trace the three `GetDocFieldIndex` branches from XML descriptor lookup through decoded value, field index, and final destination.
+5. Only then add a production field map. Do not infer identity from collection position alone; do not merge `letterId` with `LetterRegistrationNo`; do not activate date reversal globally.
+
+## Conclusion
+
+The candidate `SetFieldValue` has now been resolved and ruled out as the final Word-field writer: it prepares/decodes string values. Native destination selection is confirmed for the `FillImageField` path, but the plain-text `text/plain` writer and the complete field-ID-to-destination mapping remain unproven. No production mapping was added because doing so now would encode an unsupported guess.
