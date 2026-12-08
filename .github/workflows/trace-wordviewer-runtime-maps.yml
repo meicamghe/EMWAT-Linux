@@ -79,10 +79,11 @@ jobs:
           grep -E 'call +0x|call +dword ptr' wordviewer-runtime-maps/LoadDocument-post-collection-loop.md
           echo "===== DICTIONARY GENERIC METHODS FOR TDocumentCProperty ====="
           python tools/list_td32_symbols.py analysis-input/EmwatMethods.bpl1 \
-            'TDictionary<UnicodeString,TDocumentCProperty>' \
-            'TObjectDictionary<UnicodeString,TDocumentCProperty>' \
+            TDictionary TObjectDictionary TDocumentCProperty \
             > wordviewer-runtime-maps/TDocumentCProperty-dictionary-methods.md
-          cat wordviewer-runtime-maps/TDocumentCProperty-dictionary-methods.md
+          grep -i -C 1 'TDocumentCProperty' wordviewer-runtime-maps/TDocumentCProperty-dictionary-methods.md || true
+          echo "===== ALL GENERIC DICTIONARY METHOD SYMBOLS ====="
+          grep -Ei 'TDictionary|TObjectDictionary' wordviewer-runtime-maps/TDocumentCProperty-dictionary-methods.md || true
           python - <<'PY'
           import concurrent.futures
           import pathlib
