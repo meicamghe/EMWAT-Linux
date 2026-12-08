@@ -134,14 +134,15 @@ jobs:
         run: |
           mkdir -p nexttrace/word-apply
           python tools/list_td32_symbols.py analysis-input/EmwatMethods.bpl1 \
-            PrepareDocument PreparePrintDocument PrintWithGamPrintOptions \
+            LoadDocument OnTmrAutoSave PrepareDocument PreparePrintDocument PrintWithGamPrintOptions \
             BGPrintWithGamPrintOptions ShowRecAndCcOptionForm \
             WordAppDocumentBeforeSave WordAppDocumentBeforeClose \
             FillImgFldsForPrint CollectCustomField GetDocFieldIndex \
             GetDocFieldName FillTextField FillImageField \
             > nexttrace/word-apply/symbols.md
-          for target in 0x004BB77C 0x004CB108 0x004C5E04 0x004C5FF8 \
-                        0x004D1B30 0x004CD154 0x004CCBBC 0x004CCDC8 \
+          for target in 0x004B7724 0x004B8A84 0x004BB77C 0x004CB108 \
+                        0x004C5E04 0x004C5FF8 0x004D1B30 0x004CD154 \
+                        0x004CCBBC 0x004CCDC8 \
                         0x004C0550 0x004BB81C 0x004BC980 0x004BC30C; do
             tag=${target#0x}
             python tools/trace_td32_procedure_skipdata.py analysis-input/EmwatMethods.bpl1 "${target}" \
