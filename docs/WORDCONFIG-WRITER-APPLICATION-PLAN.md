@@ -12,14 +12,9 @@ Status: implementation boundary and acceptance contract; no guessed field mappin
 
 ## Native Word destination evidence — 2026-12-08
 
-The latest `FillImageField` trace identifies two destination-labelled branches after lookup in the separate `TWordViwer+0x64` `TDocumentCProperty` map:
+The native plain-text setter is now proven from the Office 10 WordXP.pas import unit: Field +0x40 = Get_Result; returned Range +0x20 = Set_Text; Field +0x38 = Set_Locked(True). The +0x64 TDocumentCProperty path that logs CustomDocumentProperties[index] returns early and is not a proven custom-property setter. One pre-write path invokes extra +0x2F0/+0x2EC interface calls whose receiver and argument semantics remain open.
 
-- an indexed branch whose diagnostic names `CustomDocumentProperties[index]`;
-- a second branch whose diagnostic names the `Field.Result.Text` area.
-
-These are not yet two proven setters. The `Field +0x40` / returned-interface `+0x20` sequence in the second branch is getter-shaped at the observed callsite; the exact WordXP COM slot names, receivers, and value argument flow remain unresolved. The `0x004CCBxx` format-string targets in trace run `48026784743` did not decode as valid string literals.
-
-The current Writer method `apply_word_config_text_fields()` is specifically a custom-property pipeline: explicit field-index → existing UNO user-defined property name, decode value, set the property, then refresh imported Writer text fields. It is not a direct Writer range/text setter and must not be described as implementing the native `Field.Result.Text` branch.
+The current Writer method apply_word_config_text_fields() remains a custom-property-only pipeline: explicit field-index → existing UNO user-defined property name, decode value, set the property, then refresh imported Writer text fields. It is not a direct Writer range/text setter. Full XML field ID/value-to-Word.Field mapping and Writer text-range mapping remain unimplemented.
 
 Detailed evidence and limits: [native destination-labelled branches](WORD-FIELD-WRITE-DESTINATION-BRANCHES-2026-12-08.md).
 
