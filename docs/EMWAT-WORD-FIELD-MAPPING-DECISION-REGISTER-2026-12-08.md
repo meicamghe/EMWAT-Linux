@@ -127,11 +127,11 @@ A previous completed regression run recorded in the gate report passed **371 tes
 
 ## Next execution order
 
-1. Finish and inspect artifact from run `48018949856`: read all `FillPrintDocFields` constructor sites and identify whether/how the `+0x64` dictionary insertion occurs. Resolve indirect/VMT dispatch before naming it.
-2. If `FillPrintDocFields` inserts into `+0x64`, document the key/value/index source and removal/reconciliation semantics; if not, follow constructor pointer references and the remaining LoadDocument loop without assuming the producer.
-3. Resolve WordXP type-library interfaces for `Field +0x40`, returned interface `+0x20`, `Field +0x38`, and document-interface `+0x2F0/+0x2EC`; identify a setter only when the receiver, slot and input value are all established.
-4. Complete current offline installer run and inspect the uploaded artifact; keep LibreOffice external (already installed on target), and preserve optional user-supplied `fonts/` installation behavior.
-5. For actual Writer mapping, obtain one sanitized DOCX and its exact matching WordConfig from the same Almas request. Build an explicit fixture table of field ID, twin members, MIME/encoding, Word destination, Writer destination, expected visible value and roundtrip result.
+1. Trace the COM source semantics for the four `FillPrintDocFields` insertion branches and the `FillPrintOptionForm` branch. Record exactly where each key string, `Index`, and `Prop` value originates; do not infer COM property names from stack locals.
+2. Resolve WordXP type-library interfaces for `Field +0x40`, returned interface `+0x20`, `Field +0x38`, and document-interface `+0x2F0/+0x2EC`; identify a setter only when the receiver, slot, and input value are all established.
+3. Continue tracing the `FillImageField` / text dispatch with the now-known +0x64 map consumer semantics. Determine whether the stored `Prop` object is used as a Word field index, a custom-document-property index, or both under different branches.
+4. Resolve the target LibreOffice / `python3-uno` ABI mismatch before using the current offline archive. The artifact includes `python3-uno` requiring exact LibreOffice core version `4:26.2.7.3-0ubuntu0.26.04.1`; the target's previously recorded LO version was 26.2.6.3. Keep LibreOffice out of the bundle; rebuild against the actual target package version or plan an explicitly approved matching offline LO update.
+5. For actual Writer mapping, obtain one sanitized DOCX and its exact matching WordConfig from the same Almas request. Build an explicit fixture table of field ID, twin members, MIME/encoding, native key, `Index`, `Prop`, Word destination, Writer destination, expected visible value and roundtrip result.
 6. Only after fixture-level tests pass, connect the explicit update builder to the request/service path. Add regression tests for duplicate IDs, empty values, special recipient/CC fields, twin fields, image/signature fields, and the gated date/number transforms.
 
 ## Release boundary
