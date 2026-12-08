@@ -18,7 +18,7 @@ The offline builder resolves the package closure inside a clean Ubuntu 26.04 amd
 
 The offline bundle deliberately excludes `libreoffice-core` and `libreoffice-writer`, but it currently includes Ubuntu's `python3-uno` package. That package has an exact ABI dependency on the LibreOffice core version from the same Ubuntu archive snapshot.
 
-For the artifact built by workflow run `48018955377`, the packaged `python3-uno` dependency is:
+For the latest inspected artifact built by workflow run `48025106932` (artifact ID `16152246292`), the packaged `python3-uno` dependency is:
 
 ```
 libreoffice-core (= 4:26.2.7.3-0ubuntu0.26.04.1)
@@ -34,7 +34,9 @@ dpkg-query -W -f='${Version}\n' libreoffice-core libreoffice-core-nogui 2>/dev/n
 dpkg-deb -f debs/python3-uno_*.deb Depends
 ```
 
-Only one of `libreoffice-core` or `libreoffice-core-nogui` may be installed, so a missing-package message for the other is expected. If the installed core version differs, do not bypass the installer's guard. Rebuild the offline bundle against the target's LibreOffice archive version or deliberately update the existing LibreOffice installation from a matching offline package set. Do not silently bundle or upgrade LibreOffice as part of the EMWAT package.
+Only one of `libreoffice-core` or `libreoffice-core-nogui` may be installed, so a missing-package message for the other is expected.
+
+Latest artifact verification: 229 Debian packages, zero `libreoffice*.deb` packages, archive `SHA256SUMS` check passed. ZIP SHA-256: `8db533364a3d9ffc757087efe69b060055dcb32e935c8c82da16beb6e3883740`. [Actions artifact page](https://github.com/meicamghe/EMWAT-Linux/actions/runs/48025106932). If the installed core version differs, do not bypass the installer's guard. Rebuild the offline bundle against the target's LibreOffice archive version or deliberately update the existing LibreOffice installation from a matching offline package set. Do not silently bundle or upgrade LibreOffice as part of the EMWAT package.
 
 The CI offline-install test uses a matching Ubuntu 26.04 package snapshot. It proves the bundle installs in that matched test image with networking disabled; it does not prove compatibility with every separately updated Ubuntu desktop.
 
