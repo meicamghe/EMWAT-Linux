@@ -51,42 +51,6 @@ jobs:
           grep -Fx 'KillMode=process' packaging/systemd/emwat-linux-bridge.service
           python3 -m compileall -q python/src/emwat_linux python/tests
 
-      - name: Test per-user service installer with isolated home
-        run: |
-          set -eu
-          tmp=$(mktemp -d)
-          trap 'rm -rf "$tmp"' EXIT
-          mkdir -p "$tmp/bin" "$tmp/home" "$tmp/run" "$tmp/data"
-          python3 - "$tmp/run/bus" <<'PY'
-          import socket
-          import sys
-          sock = socket.socket(socket.AF_UNIX)
-          sock.bind(sys.argv[1])
-          sock.close()
-          PY
-          cat > "$tmp/bin/systemctl" <<'SH'
-          #!/bin/sh
-          printf '%s\n' "$*" >> "$SYSTEMCTL_LOG"
-          exit 0
-          SH
-          cat > "$tmp/bin/ss" <<'SH'
-          #!/bin/sh
-          exit 0
-          SH
-          chmod +x "$tmp/bin/systemctl" "$tmp/bin/ss"
-          HOME="$tmp/home" \
-          XDG_CONFIG_HOME="$tmp/home/.config" \
-          XDG_DATA_HOME="$tmp/data" \
-          XDG_RUNTIME_DIR="$tmp/run" \
-          SYSTEMCTL_LOG="$tmp/systemctl.log" \
-          PATH="$tmp/bin:$PATH" sh packaging/install-user-service.sh
-          test -s "$tmp/home/.config/systemd/user/emwat-linux-bridge.service"
-          test "$(readlink "$tmp/home/.config/systemd/user/emwat.service")" = "emwat-linux-bridge.service"
-          test "$(readlink "$tmp/home/.config/systemd/user/default.target.wants/emwat-linux-bridge.service")" = "../emwat-linux-bridge.service"
-          test -s "$tmp/home/.config/autostart/emwat-linux-bridge.desktop"
-          grep -Fx -- "--user enable emwat-linux-bridge.service" "$tmp/systemctl.log"
-          grep -Fx -- "--user start emwat-linux-bridge.service" "$tmp/systemctl.log"
-
       - name: Build dependency-complete offline bundle
         run: |
           sh packaging/build-offline-bundle.sh 0.1.0 "$RUNNER_TEMP/emwat-offline-output"
@@ -129,6 +93,35 @@ jobs:
               test -s /usr/lib/emwat-linux/systemd/emwat-linux-bridge.service
               test -s /usr/lib/emwat-linux/systemd/bridge.env.example
               test -s /usr/lib/emwat-linux/packaging/emwat-linux-session-start.sh
+              test -x /usr/bin/emwat-linux-install-user-service
+              test -s /usr/lib/emwat-linux/packaging/install-user-service.sh
+              tmp_service=$(mktemp -d)
+              mkdir -p "$tmp_service/bin" "$tmp_service/home" "$tmp_service/run" "$tmp_service/data"
+              python3 - "$tmp_service/run/bus" <<PY
+              import socket
+              import sys
+              sock = socket.socket(socket.AF_UNIX)
+              sock.bind(sys.argv[1])
+              sock.close()
+              PY
+              cat > "$tmp_service/bin/systemctl" <<SH
+              #!/bin/sh
+              printf "%s\\n" "\\$*" >> "\\$SYSTEMCTL_LOG"
+              exit 0
+              SH
+              cat > "$tmp_service/bin/ss" <<SH
+              #!/bin/sh
+              exit 0
+              SH
+              chmod +x "$tmp_service/bin/systemctl" "$tmp_service/bin/ss"
+              HOME="$tmp_service/home" XDG_CONFIG_HOME="$tmp_service/home/.config" XDG_DATA_HOME="$tmp_service/data" XDG_RUNTIME_DIR="$tmp_service/run" SYSTEMCTL_LOG="$tmp_service/systemctl.log" PATH="$tmp_service/bin:$PATH" emwat-linux-install-user-service
+              test -s "$tmp_service/home/.config/systemd/user/emwat-linux-bridge.service"
+              test "$(readlink "$tmp_service/home/.config/systemd/user/emwat.service")" = "emwat-linux-bridge.service"
+              test "$(readlink "$tmp_service/home/.config/systemd/user/default.target.wants/emwat-linux-bridge.service")" = "../emwat-linux-bridge.service"
+              test -s "$tmp_service/home/.config/autostart/emwat-linux-bridge.desktop"
+              grep -Fx -- "--user enable emwat-linux-bridge.service" "$tmp_service/systemctl.log"
+              grep -Fx -- "--user start emwat-linux-bridge.service" "$tmp_service/systemctl.log"
+              rm -rf "$tmp_service"
               grep -F "python3 -m emwat_linux.service" /usr/lib/emwat-linux/systemd/emwat-linux-bridge.service
               grep -Fx "WantedBy=default.target" /usr/lib/emwat-linux/systemd/emwat-linux-bridge.service
               grep -Fx "KillMode=process" /usr/lib/emwat-linux/systemd/emwat-linux-bridge.service
