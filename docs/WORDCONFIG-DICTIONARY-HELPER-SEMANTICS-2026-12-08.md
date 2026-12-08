@@ -13,8 +13,8 @@ The +0x68 and +0x6C generic dictionaries have the same kind of TD32 label/body m
 | `0x004D559C` | `ContainsValue(TXmlWordConfigField)` | `ContainsKey(UnicodeString)` | Takes the string key, probes the bucket table and returns `index >= 0` |
 | `0x004D552C` | `ContainsKey(UnicodeString)` | `AddOrSetValue(UnicodeString,TXmlWordConfigField)` | Has key and value arguments; updates the existing bucket or inserts into a free bucket |
 | `0x004D54E0` | `AddOrSetValue(UnicodeString,TXmlWordConfigField)` | `TryGetValue(UnicodeString,out TXmlWordConfigField)` | Returns a Boolean and writes the found value pointer or nil to the output slot |
-| `0x004D52DC` | `Add` | `Add` | Capacity/growth path followed by insertion helper |
-| `0x004D531C` | `Remove` | `Remove` | Finds the key and calls the removal helper |
+| `0x004D531C` | `Remove(UnicodeString)` | `Add(UnicodeString,TXmlWordConfigField)` | Duplicate-key guard; when the key is absent it calls `DoSetValue` to insert. Direct caller is `AddCustomDocPropertiesToDic` at `0x004D1635` |
+| `0x004D52DC` | `Add` | Not used by the observed application insertion callsite; do not infer semantics from the TD32 label alone | No direct CALL xrefs from the scanned TD32 procedures |
 
 The `GetFieldValue` body at `0x004BFD38` calls:
 - `0x004D559C` with the field-name key — body behavior is ContainsKey.
@@ -32,10 +32,24 @@ This confirms the +0x68 read path; it is not a call to ContainsValue followed by
 | `0x004D6B54` | `ContainsValue(TXmlWordConfigTwinField)` | `ContainsKey(UnicodeString)` | Takes the string key, probes the bucket table and returns `index >= 0` |
 | `0x004D6AE4` | `ContainsKey(UnicodeString)` | `AddOrSetValue(UnicodeString,TXmlWordConfigTwinField)` | Has key and value arguments; updates the existing bucket or inserts into a free bucket |
 | `0x004D6A98` | `AddOrSetValue(UnicodeString,TXmlWordConfigTwinField)` | `TryGetValue(UnicodeString,out TXmlWordConfigTwinField)` | Returns a Boolean and writes the found value pointer or nil to the output slot |
-| `0x004D6894` | `Add` | `Add` | Capacity/growth path followed by insertion helper |
-| `0x004D68D4` | `Remove` | `Remove` | Finds the key and calls the removal helper |
+| `0x004D68D4` | `Remove(UnicodeString)` | `Add(UnicodeString,TXmlWordConfigTwinField)` | Duplicate-key guard; when the key is absent it calls `DoSetValue` to insert. Direct caller is `AddCustomDocPropertiesToDic` at `0x004D15C6` |
+| `0x004D6894` | `Add` | Not used by the observed application insertion callsite; do not infer semantics from the TD32 label alone | No direct CALL xrefs from the scanned TD32 procedures |
 
 The +0x6C map is the TwinField map and remains distinct from both +0x68 and +0x64.
+
+
+## Producer and consumer callsites
+
+`TWordViwer.AddCustomDocPropertiesToDic` at `0x004D1454` populates both dictionaries:
+- `0x004D1635`: `EAX = self+0x68`, `EDX = key`, `ECX = TXmlWordConfigField object`, then calls the body-confirmed Add wrapper `0x004D531C` (TD32 label Remove).
+- `0x004D15C6`: `EAX = self+0x6C`, `EDX = key`, `ECX = TXmlWordConfigTwinField object`, then calls the body-confirmed Add wrapper `0x004D68D4` (TD32 label Remove).
+
+`TWordViwer.GetXmlFieldInfo` at `0x004BCA88` consumes both maps:
+- `+0x68`: `0x004D559C` (ContainsKey), then `0x004D4C54` (GetItem); the returned field object has its `Index` read at `+0x04`.
+- `+0x6C`: `0x004D6B54` (ContainsKey), then `0x004D620C` (GetItem); the returned TwinField object's `Prop` at `+0x08` is compared with the current field name.
+
+The +0x68 and +0x6C producer/consumer roles are therefore distinct from the +0x64 map's `FillPrintOptionForm` / `FillPrintDocFields` producers.
+
 
 ## Corrected WordConfig value path
 
