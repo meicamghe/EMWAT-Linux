@@ -25,7 +25,8 @@ All five workflows completed successfully for code/analysis head `dd68415c62fde7
 - [Python bridge transport](https://github.com/meicamghe/EMWAT-Linux/actions/runs/48019995423)
 - [GTK desktop smoke test](https://github.com/meicamghe/EMWAT-Linux/actions/runs/48019995208)
 - [Debian package lifecycle](https://github.com/meicamghe/EMWAT-Linux/actions/runs/48019995358)
-- [Ubuntu 26.04 offline installer](https://github.com/meicamghe/EMWAT-Linux/actions/runs/48025106932) — artifact ID `16152246292`; 229 Debian packages, no LibreOffice `.deb`, SHA256SUMS verified.
+- [Ubuntu 26.04 offline installer on code head dd68415](https://github.com/meicamghe/EMWAT-Linux/actions/runs/48019995415) — success.
+- Latest offline-installer re-run [48025106932](https://github.com/meicamghe/EMWAT-Linux/actions/runs/48025106932) also succeeded — artifact ID `16152246292`; 229 Debian packages, no LibreOffice `.deb`, SHA256SUMS verified.
 - [WordViewer runtime-map trace](https://github.com/meicamghe/EMWAT-Linux/actions/runs/48019989084) — artifact `emwat-wordviewer-runtime-maps`, ID `16149367266`.
 - [Active-field / DOCPROPERTY trace](https://github.com/meicamghe/EMWAT-Linux/actions/runs/48022106631) — artifact ID `16150825738`.
 - [Diagnostic-string trace](https://github.com/meicamghe/EMWAT-Linux/actions/runs/48023636606) — artifact ID `16150717255`.
