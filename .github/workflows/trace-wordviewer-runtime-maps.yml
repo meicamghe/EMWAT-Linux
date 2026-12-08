@@ -81,6 +81,8 @@ jobs:
             echo "===== COMPLETE PROCEDURE EXCERPT: $target ====="
             sed -n '1,220p' "wordviewer-runtime-maps/procedure-$target.md"
           done
+          echo "===== FILLPRINTDOCFIELDS CONSTRUCTOR / INSERTION PATHS (LINES 220-900) ====="
+          sed -n '220,900p' wordviewer-runtime-maps/procedure-004CB638.md
           echo "===== LOADDOCUMENT POST-COLLECTION LOOP CALL SITES ====="
           grep -E 'call +0x|call +dword ptr' wordviewer-runtime-maps/LoadDocument-post-collection-loop.md
           echo "===== GENERIC METHODS FOR TDocumentCProperty ====="
