@@ -5,7 +5,7 @@
 - Repository: [meicamghe/EMWAT-Linux](https://github.com/meicamghe/EMWAT-Linux)
 - Current branch: `release/offline-test-baseline-20261205`
 - For the exact current commit, use the [release branch](https://github.com/meicamghe/EMWAT-Linux/tree/release/offline-test-baseline-20261205); this status note is a rolling handoff, not a pinned SHA snapshot.
-- Latest branch head after this documentation update: `6a3e61a064af2c55feea9609966d0addad2a46f3` (docs-only; core CI green claims below remain tied to their recorded code heads).
+- Latest code/workflow change in this continuation: `41f5e646c4d319809bd28c09f71f1770efd2102b` (trace workflow update). Commits after it in this continuation are documentation-only; the release-branch link above resolves the exact current docs head.
 - [PR #12](https://github.com/meicamghe/EMWAT-Linux/pull/12): open, Draft, not merged. Do not merge without explicit instruction.
 
 ## Current findings
@@ -34,7 +34,7 @@ All five workflows completed successfully for code/analysis head `dd68415c62fde7
 - [Expanded +0x68/+0x6C and TWrapRecord trace](https://github.com/meicamghe/EMWAT-Linux/actions/runs/48025095329) — success; artifact ID `16153285193`. It confirms helper body semantics and the `urlencoded`/`base64` encoding labels.
 - [TDocumentCProperty / Word field destination-labelled trace](https://github.com/meicamghe/EMWAT-Linux/actions/runs/48026784743) — completed successfully; artifact ID `16152286689`, SHA-256 `4164e3cf710ce6824d74dc60deedaa19fee595b2e5d1d9d6fb88d4f67b54a654`. It confirms two distinct Word write destination branches in `FillImageField`. Important limitation: the attempted `0x004CCBxx` targets decode as invalid binary/code-like data, so exact `Index`/`Prop` format strings remain unresolved.
 
-The latest docs-only commits have new component validation runs in progress. Check Actions against the latest branch head before claiming that exact documentation head is green. The above successful runs validate the code/analysis head shown, not the subsequent docs-only commits.
+The successive documentation-only commits after the trace workflow update triggered fresh component validations. At the last poll, some runs had passed (Python bridge and GTK on one docs head) while Debian package and offline-installer jobs were still running; later docs-only commits triggered another set. Do not claim the latest branch head is fully green until the four component workflows complete for that head. The older successful runs above validate only their recorded code heads.
 
 ## Immediate next work
 
