@@ -74,8 +74,8 @@ Sensitive document contents and credentials must be removed. Preserve field name
 |---|---|---|
 | F01 | Exact DOCPROPERTY key | Resolve by extracted key, not collection position |
 | F02 | Key differs only by case | Case-insensitive match |
-| F03 | Duplicate key records | First matching record wins, matching native scan |
-| F04 | Missing key | Explicit NOT_FOUND; never index zero |
+| F03 | Duplicate keys in the +0xE8 print-record scan | First matching record wins in that list scan; do not generalize this to dictionaries |
+| F04 | Duplicate key insertion into the +0x64 dictionary | Native Add rejects an already-present key; do not model this dictionary as a first-match list |\n| F05 | Missing key | Explicit NOT_FOUND; never index zero |
 | F05 | Empty descriptor | Follow proven text/plain dispatch only when the corresponding native field is established |
 | F06 | Descriptor = text/plain | Use text-result path for a proven mapped field |
 | F07 | Unknown non-empty descriptor | Leave unchanged |
