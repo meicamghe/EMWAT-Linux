@@ -48,7 +48,7 @@ jobs:
         run: |
           set -euo pipefail
           python tools/trace_pe_target.py analysis-input/EmwatMethods.bpl1 0x004B79B5 wordviewer-runtime-maps/LoadDocument-post-collection-loop.md 3600 ret
-          python tools/trace_pe_target.py analysis-input/EmwatMethods.bpl1 0x004B8A84 wordviewer-runtime-maps/GetDocFieldIndex-target-004B8A84.md 500 ret
+          python tools/trace_pe_target.py analysis-input/EmwatMethods.bpl1 0x004B8A84 wordviewer-runtime-maps/Word-field-helper-004B8A84.md 500 ret
           python tools/trace_pe_target.py analysis-input/EmwatMethods.bpl1 0x004D16FD wordviewer-runtime-maps/AddCustomDocProperties-tail-004D16FD.md 300 ret
           python tools/trace_td32_callers.py analysis-input/EmwatMethods.bpl1 0x004D34B0 wordviewer-runtime-maps/callers-TDocumentCProperty-SetItem.md
           python tools/trace_td32_callers.py analysis-input/EmwatMethods.bpl1 0x004D3DF8 wordviewer-runtime-maps/callers-TDocumentCProperty-ContainsValue.md
@@ -77,9 +77,9 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          for target in 004D1808 004BB81C 004D1454; do
+          for target in 004D1808 004BB81C 004CB638 004B8A84 004D1454; do
             echo "===== COMPLETE PROCEDURE EXCERPT: $target ====="
-            sed -n '1,150p' "wordviewer-runtime-maps/procedure-$target.md"
+            sed -n '1,220p' "wordviewer-runtime-maps/procedure-$target.md"
           done
           echo "===== LOADDOCUMENT POST-COLLECTION LOOP CALL SITES ====="
           grep -E 'call +0x|call +dword ptr' wordviewer-runtime-maps/LoadDocument-post-collection-loop.md
