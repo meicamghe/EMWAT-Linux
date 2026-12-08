@@ -50,24 +50,32 @@ if ! command -v libreoffice >/dev/null 2>&1 && ! command -v soffice >/dev/null 2
     exit 1
 fi
 
-# python3-uno is built against the exact LibreOffice core ABI shipped by
-# this Ubuntu archive. The bundle intentionally excludes LibreOffice itself,
-# so fail early with a useful message if the preinstalled Writer is older or
-# newer than the matching core package required by python3-uno.
-uno_package=$(find "$bundle_dir/debs" -maxdepth 1 -type f -name 'python3-uno_*.deb' -print -quit)
-if [ -n "$uno_package" ]; then
+# python3-uno is built against an exact LibreOffice core ABI. The bundle
+# carries supported bindings for both the Ubuntu 26.04 26.2.6.3 security build
+# and 26.2.7.3 updates build. Select by the already-installed Writer version;
+# never replace or downgrade the user's LibreOffice installation.
+installed_core_version=$(dpkg-query -W -f='${Version}' libreoffice-core 2>/dev/null || true)
+installed_nogui_version=$(dpkg-query -W -f='${Version}' libreoffice-core-nogui 2>/dev/null || true)
+matching_uno=0
+available_uno_versions=
+for uno_package in "$bundle_dir"/debs/python3-uno_*.deb; do
+    [ -f "$uno_package" ] || continue
     uno_depends=$(dpkg-deb -f "$uno_package" Depends)
     required_core_version=$(printf '%s\n' "$uno_depends" | sed -n 's/.*libreoffice-core (= \([^)]*\)).*/\1/p')
-    if [ -n "$required_core_version" ]; then
-        installed_core_version=$(dpkg-query -W -f='${Version}' libreoffice-core 2>/dev/null || true)
-        installed_nogui_version=$(dpkg-query -W -f='${Version}' libreoffice-core-nogui 2>/dev/null || true)
-        if [ "$installed_core_version" != "$required_core_version" ] && [ "$installed_nogui_version" != "$required_core_version" ]; then
-            echo "The installed LibreOffice core does not match this bundle's python3-uno requirement ($required_core_version)." >&2
-            echo "Update/install the Ubuntu 26.04 LibreOffice packages from the same archive snapshot, then retry. LibreOffice is intentionally not bundled." >&2
-            exit 1
-        fi
+    [ -n "$required_core_version" ] || continue
+    available_uno_versions="${available_uno_versions} ${required_core_version}"
+    if [ "$installed_core_version" = "$required_core_version" ] || [ "$installed_nogui_version" = "$required_core_version" ]; then
+        matching_uno=1
     fi
+done
+if [ "$matching_uno" -ne 1 ]; then
+    echo "No bundled python3-uno binding matches the installed LibreOffice core." >&2
+    echo "Installed core: ${installed_core_version:-none} (nogui: ${installed_nogui_version:-none})" >&2
+    echo "Supported core versions:${available_uno_versions:- none}" >&2
+    echo "Install a supported Ubuntu 26.04 LibreOffice version, then retry. LibreOffice is intentionally not bundled." >&2
+    exit 1
 fi
+
 if find "$bundle_dir/debs" -maxdepth 1 -type f -name 'libreoffice*.deb' -print -quit | grep -q .; then
     echo "This bundle must not contain LibreOffice packages; install Writer on Ubuntu first." >&2
     exit 1
