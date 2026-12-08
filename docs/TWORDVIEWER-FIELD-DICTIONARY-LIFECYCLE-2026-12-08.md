@@ -1,0 +1,137 @@
+# TWordViwer field dictionary lifecycle and lookup — 2026-12-08
+
+## Purpose and evidence boundary
+
+This report follows the three dictionary-like object fields at offsets
+`TWordViwer +0x64`, `+0x68`, and `+0x6C` across construction,
+configuration loading, custom-document-property enumeration, lookup, and
+field filling. It uses TD32 procedure boundaries and disassembly extracted
+from the archived GitHub Actions artifacts for
+`analysis-input/EmwatMethods.bpl1`.
+
+It is static reverse-engineering evidence only. No live Microsoft Word,
+Almas, Ubuntu, or LibreOffice execution was performed.
+
+## Confirmed object-field lifecycle
+
+The constructor/destructor trace for `TWordViwer` at `0x004D0D24`
+initializes and later releases three distinct fields:
+
+| TWordViwer offset | Constructor helper | Evidence-backed type |
+|---|---:|---|
+| `+0x64` | `0x004D4670` | `TDictionary<UnicodeString,TDocumentCProperty>` |
+| `+0x68` | `0x004D5C28` | `TDictionary<UnicodeString,TXmlWordConfigField>` |
+| `+0x6C` | `0x004D71E0` | `TDictionary<UnicodeString,TXmlWordConfigTwinField>` |
+
+The generic type identities are recovered from TD32 symbol names at the
+corresponding dictionary methods, not guessed from the field offsets.
+
+## Dictionary +0x64: Word custom-document-property index
+
+The `FillImageField` body uses the dictionary at `TWordViwer +0x64`:
+
+- `0x004D3DF8` is TD32-named
+  `TDictionary<UnicodeString,TDocumentCProperty>.ContainsValue`.
+- `0x004D34B0` is TD32-named
+  `TDictionary<UnicodeString,TDocumentCProperty>.SetItem`.
+- `FillImageField` obtains a string from the current field descriptor,
+  calls the dictionary's `ContainsValue` helper, and on a positive result
+  calls `SetItem`; the returned `TDocumentCProperty` object has its
+  `+4` member read as an integer index.
+- `FillPrintDocFields` independently queries this same dictionary in
+  several branches and also calls its remove helper at `0x004D3B78`.
+
+The custom-property population routine is
+`TWordViwer.AddCustomDocPropertiesToDic` at `0x004D1454`.
+Its disassembly enumerates a Word custom-document-properties collection:
+the object at `self +0x40` is used to obtain a collection through slot
+`+0xBC`, retrieve the collection count through `+0xAC`, and retrieve
+individual entries through `+0xC0`. It reads each entry's name/value
+properties through additional interface calls, creates
+`TDocumentCProperty` objects, stores an integer ordinal at object
+offset `+4`, and inserts objects into the dictionaries at `+0x68`
+or `+0x6C` depending on the branch.
+
+The precise COM interface names for slots `+0xBC`, `+0xAC`, and
+`+0xC0` are not asserted here. The receiver's role as a custom-property
+collection is strongly supported by the method name, collection-count /
+item-shaped call sequence, and the surrounding document-property
+enumeration; exact WordXP member names still require matching the correct
+type-library interface.
+
+## Dictionaries +0x68 and +0x6C: XML field configuration maps
+
+The second lookup overload,
+`TWordViwer.GetXmlFieldInfo(UnicodeString, out TXmlWordConfigField)`
+at `0x004BFC18`, uses both dictionaries:
+
+- At `+0x68`, TD32 identifies the helper at `0x004D559C` as
+  `TDictionary<UnicodeString,TXmlWordConfigField>.ContainsValue`
+  and `0x004D4C54` as its `SetItem` accessor.
+- At `+0x6C`, TD32 identifies `0x004D6B54` as
+  `TDictionary<UnicodeString,TXmlWordConfigTwinField>.ContainsValue`
+  and `0x004D620C` as its `SetItem` accessor.
+- The routine initializes the output index to `-1` and a Boolean
+  out-parameter to false. The first dictionary branch returns the
+  `TXmlWordConfigField` record/object index at `+4` and copies a
+  string member at `+8` to an output. If that branch does not match,
+  the twin-field branch performs two string comparisons against members
+  at `+8` and `+0xC`, conditionally copies the opposite member, returns
+  the index at `+4`, copies a member at `+0x10`, and sets the Boolean
+  out-parameter true.
+- This is evidence for a primary configured-field path and a secondary
+  twin/alias path. It is not yet a full semantic naming of the fields'
+  XML attributes because the XML interface declarations and the producer
+  object layout still need a separate exact mapping.
+
+The other overload,
+`GetXmlFieldInfo(..., IXMLFieldType)` at `0x004BCA88`, is a separate
+12,688-byte routine. The short overload above is called by
+`GetDocFieldIndex`, `FillTwinFields`, and `FillPrintDocFields`.
+Do not conflate this configuration lookup with the custom-property
+dictionary at `+0x64`.
+
+## XML dictionary population and reset
+
+`TWordViwer.AddXmlWordConfigFieldsToDic` at `0x004D1148` is a distinct
+lifecycle routine. It obtains XML configuration interfaces from the
+object's `+0x44` member, creates/initializes temporary XML field
+structures, and later releases/reset-clears the dictionaries at
+`+0x64`, `+0x68`, and `+0x6C`. This method name and call pattern
+establish that the XML configuration dictionaries are populated in a
+separate stage from the Word custom-property enumeration. The current
+artifact's decoded range is incomplete at some exception/finalization
+boundaries; no claim is made here that every insertion branch is fully
+reconstructed.
+
+## Practical consequences for field mapping
+
+1. There are at least three distinct maps with different value types;
+   a single flat `fieldName -> Word field` mapping is not faithful to
+   the native object model.
+2. Word custom-document-property ordinals are stored in
+   `TDocumentCProperty +4`; they are not the same thing as the XML
+   field-config index returned by `GetXmlFieldInfo`.
+3. Twin fields have a separate map and a two-name comparison path.
+   A Writer implementation must preserve both names and the twin flag
+   rather than silently flattening aliases.
+4. The current evidence does not prove that the custom-property branch
+   or Field.Result branch is a generic text setter. It identifies the
+   dictionaries and the lookup/index dataflow, not every final COM
+   property mutation.
+5. Keep `letterId` separate from `LetterRegistrationNo`. Do not
+   introduce global date reversal based on this evidence.
+
+## Next proof obligations
+
+- Resolve the exact WordXP interface/type-library declarations for the
+  custom-property collection slots used by `AddCustomDocPropertiesToDic`
+  and the document/property slots used by `FillImageField`.
+- Recover the complete `AddXmlWordConfigFieldsToDic` insertion loop and
+  map `TXmlWordConfigField` / `TXmlWordConfigTwinField` member offsets
+  back to their XML attribute names.
+- Trace each `GetXmlFieldInfo` caller's input key and returned index into
+  `FillTextField`, `FillImageField`, `FillTwinFields`, and
+  `FillPrintDocFields`.
+- Validate with sanitized matching Word templates, their exact
+  `wordConfig`, and expected values before changing the native bridge.
