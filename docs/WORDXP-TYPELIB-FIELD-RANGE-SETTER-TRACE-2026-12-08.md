@@ -138,7 +138,7 @@ SetFieldValue at 0x004BFDB0 remains a separate XML-model decoding routine. It no
 2. The current Linux Writer adapter still only updates explicitly mapped existing UNO custom document properties and refreshes imported fields. It does not yet implement the corresponding direct Writer text-field/range update.
 3. Do not equate TDocumentCProperty.Index or the +0x64 map with the +0x68 WordConfig field map or +0x6C TwinField map.
 4. Do not treat the CustomDocumentProperties[index] log as proof of a property write.
-5. The Linux adapter now exposes a controlled, rollback-compensated UNO `XTextRange` update API. The remaining implementation step is the evidence-backed WordConfig-field-index → Writer-range registry and production request integration, followed by a real UNO save/reopen roundtrip. Keep unknown fields unchanged.
+5. The Linux adapter exposes a controlled, rollback-compensated UNO `XTextRange` update API. Its real UNO bookmark-range test now passes a save/export/reopen roundtrip (run `48037082073`). The remaining implementation step is the evidence-backed WordConfig-field-index → actual Writer field/range registry and production request integration. Keep unknown fields unchanged.
 
 ## Validation boundary
 
