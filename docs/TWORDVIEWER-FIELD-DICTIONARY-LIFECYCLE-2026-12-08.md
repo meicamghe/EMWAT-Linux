@@ -30,18 +30,12 @@ corresponding dictionary methods, not guessed from the field offsets.
 
 The `FillImageField` body uses the dictionary at `TWordViwer +0x64`:
 
-- `0x004D3DF8` is TD32-named
-  `TDictionary<UnicodeString,TDocumentCProperty>.ContainsValue` (the
-  `+0x64` field itself is initialized through the corresponding
-  `TObjectDictionary` constructor).
-- `0x004D34B0` is TD32-named
-  `TDictionary<UnicodeString,TDocumentCProperty>.SetItem`.
-- `FillImageField` obtains a string from the current field descriptor,
-  calls the dictionary's `ContainsValue` helper, and on a positive result
-  calls `SetItem`; the returned `TDocumentCProperty` object has its
-  `+4` member read as an integer index.
-- `FillPrintDocFields` independently queries this same dictionary in
-  several branches and also calls its remove helper at `0x004D3B78`.
+- `0x004D3DF8` behaves as `ContainsKey(UnicodeString)` despite the TD32 `ContainsValue` label.
+- `0x004D34B0` behaves as `GetItem(UnicodeString)` despite the TD32 `SetItem` label.
+- `0x004D3B78` behaves as `Add(UnicodeString,TDocumentCProperty)` despite the TD32 `Remove` label; its body inserts through `DoSetValue` when the key is absent and raises on a duplicate.
+- `FillImageField` consumes a caller-supplied key, tests it with `ContainsKey`, retrieves the associated object with `GetItem`, and reads the object's `Index` at `+4`.
+- `FillPrintDocFields` parses `DOCPROPERTY` field-code names, queries the map, and has four Add callsites for new `TDocumentCProperty` objects.
+- `FillPrintOptionForm` adds option-form `TDocumentCProperty` entries; it visibly assigns sequential indices beginning at 1.
 
 The XML-config population routine named
 `TWordViwer.AddCustomDocPropertiesToDic` at `0x004D1454` receives an
@@ -110,8 +104,7 @@ including `+0x64`, `+0x68`, and `+0x6C`, and releases other viewer
 resources. The destructor evidence proves cleanup, not XML configuration
 ingestion or insertion. The actual population of the `+0x68` and
 `+0x6C` maps is separately evidenced by
-`AddCustomDocPropertiesToDic` at `0x004D1454`. No producer for the
-`+0x64` `TDocumentCProperty` map has been identified in this trace.
+`AddCustomDocPropertiesToDic` at `0x004D1454`. The `+0x64` producer is separately resolved: `FillPrintOptionForm` and `FillPrintDocFields` insert `TDocumentCProperty` objects through the body-confirmed Add wrapper at `0x004D3B78`.
 
 Do not cite `0x004D1148` as `AddXmlWordConfigFieldsToDic` or use it
 as evidence of an XML-config population stage.
@@ -139,6 +132,8 @@ as evidence of an XML-config population stage.
 - Resolve the exact WordXP interface/type-library declarations for the
   custom-property collection slots used by `AddCustomDocPropertiesToDic`
   and the document/property slots used by `FillImageField`.
+- Trace the source of each `TDocumentCProperty.Index` and `Prop` member
+  in the `FillPrintOptionForm` and `FillPrintDocFields` branches.
 - Identify the actual XML-config population path for the `+0x68` and `+0x6C`
   maps; do not use the destructor at `0x004D1148` as evidence of population.
 - Map `TXmlWordConfigField` / `TXmlWordConfigTwinField` member offsets back
