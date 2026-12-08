@@ -95,3 +95,17 @@ Current confidence:
 
 Do not merge `letterId` with `LetterRegistrationNo`. Do not enable global
 date reversal. No production code or field mapping is changed by this note.
+
+
+## Word XP type-library setter resolution — supersedes earlier boundary
+
+The public Office 10 WordXP.pas import unit was located and checked against
+the BPL's Wordxp.Field IID. Its method order proves:
+- Field +0x40 = Get_Result;
+- Range +0x20 = Set_Text;
+- Field +0x38 = Set_Locked.
+
+The string argument is pushed before the Get_Result call and is consumed by
+the subsequent Range.Set_Text call. This corrects the earlier claim that no
+BSTR argument was present. Full callsite and slot evidence:
+[WORDXP-TYPELIB-FIELD-RANGE-SETTER-TRACE](WORDXP-TYPELIB-FIELD-RANGE-SETTER-TRACE-2026-12-08.md).
