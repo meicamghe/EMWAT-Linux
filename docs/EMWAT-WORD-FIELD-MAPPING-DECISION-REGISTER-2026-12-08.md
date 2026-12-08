@@ -137,3 +137,8 @@ A previous completed regression run recorded in the gate report passed **371 tes
 ## Release boundary
 
 This register does not approve PR merge, claim complete Almas compatibility, or claim physical printer/scanner acceptance. Keep the existing working service/offline installer baseline intact. Do not bundle LibreOffice. Do not add Wine as a dependency or workaround.
+
+
+## Latest native-map resolution — 2026-12-08
+
+The previously open `+0x64` producer task is closed at the static-analysis level. `FillPrintOptionForm` and `FillPrintDocFields` both insert `TDocumentCProperty` entries. The old TD32 labels for the relevant generic helpers are misleading: `0x004D3B78` = Add, `0x004D3DF8` = ContainsKey, and `0x004D34B0` = GetItem by body behavior. The remaining reverse-engineering work is the exact COM interface/property semantics and the final text setter/value dataflow, not discovery of the +0x64 producer. See [the detailed correction](TDOCUMENTCPROPERTY-PRODUCER-AND-GENERIC-METHOD-SEMANTICS-2026-12-08.md).
