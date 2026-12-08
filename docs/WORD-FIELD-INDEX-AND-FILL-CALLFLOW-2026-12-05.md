@@ -67,12 +67,12 @@ This is an internal Word-field inventory/association step, not a verified LibreO
 
 ## FillTextField dispatches to FillImageField conditionally
 
-The `FillTextField` body (`0x004BC980`) calls `FillImageField` in two observed cases:
+The `FillTextField` body (`0x004BC980`) calls `FillImageField` in these observed cases:
 
 - when its incoming field-kind/interface argument is null; or
-- when the field descriptor's MIME string does not compare equal to `text/plain`.
+- when the field descriptor's MIME string compares equal to `text/plain`.
 
-When the descriptor is `text/plain`, this routine does not call `FillImageField` on that branch. The trace does not justify claiming that `FillTextField` itself writes a plain-text Word field in the displayed body; the remaining text application path must be followed through its caller and related routines.
+The comparison thunk at `0x00403248` is `System.Sysutils.CompareText`; equality returns zero, so the `jne` branch is not taken for `text/plain` and execution falls through to `FillImageField`. A non-empty descriptor that is not equal to `text/plain` skips that call. This is a dispatch fact only: it does not prove that `FillImageField` performs a general-purpose text assignment or that every field ID has a known destination. See [the control-flow correction](FILLTEXTFIELD-CONTROL-FLOW-CORRECTION-2026-12-08.md).
 
 ## FillImageField destination rules and special transforms
 
@@ -89,7 +89,7 @@ The image-field trace is only 960/1,652 decoded bytes. The earlier helper and st
 1. Keep the existing native destination classifier and date/number gate as read-only compatibility models.
 2. Do not wire `FillField` as a Writer setter; its complete body does not do that.
 3. Do not equate `FillMSWFields`'s internal array indices with WordConfig field indices or Writer property positions.
-4. Continue mapping the plain-text path separately from the non-`text/plain` image path.
+4. Follow the `text/plain` branch through `FillImageField` and its COM/property operations; do not classify it as image-only from the routine name.
 5. Keep twin-field resolution separate from signer-image insertion and from the external `signData` caption path.
 6. A sanitized DOCX plus the exact same request's `wordConfig` is still required to establish the actual Writer-side destination for a failing template.
 
@@ -117,8 +117,8 @@ The new parallel trace added direct-call xrefs for the field helpers. These xref
 
 ### Interpretation and limits
 
-- The direct-call graph confirms that `FillTextField` is a dispatch/helper used by both field discovery/resolution and the print-field pass. Its own body calls `FillImageField` only when the descriptor argument is null or the descriptor MIME is not `text/plain`; the ordinary `text/plain` branch does not call that image routine.
-- This still does **not** identify a standalone plain-text Writer/Word setter. The text/plain application step must be resolved from the surrounding COM/property operations and indirect calls. Do not equate the helper name with a proven text write.
+- The direct-call graph confirms that `FillTextField` is a dispatch/helper used by both field discovery/resolution and the print-field pass. Its own body calls `FillImageField` when the descriptor argument is null or the descriptor MIME compares equal to `text/plain`; a non-equal, non-empty descriptor skips that call.
+- This still does **not** identify a standalone plain-text Writer/Word setter. The `text/plain` application step must be resolved inside the `FillImageField` COM/property operations and its caller dataflow. Do not equate the helper name with a proven text write.
 - `FillImgFldsForPrint` invokes `WordAppDocumentBeforeClose` at `0x004CCF8F`. That callback reads the paired internal arrays at `TWordViwer+0xE8/+0xEC` and calls `GetXmlFieldInfo` at `0x004CCCC9`. This establishes participation in the field association/finalization path, but does not by itself prove a document save or a write to `Field.Result.Text`.
 - `FillMSWFields` also has a direct caller in `GetCaptionItemFont`; do not assume all of its records originate only from the main `GetDocFieldIndex` pass.
 - All xref scans list direct immediate CALL instructions in TD32-bounded procedures. Indirect COM/VMT calls, callbacks registered dynamically, and unbounded code/data references are not covered.
