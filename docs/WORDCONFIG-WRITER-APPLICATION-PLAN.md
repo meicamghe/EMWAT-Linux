@@ -32,7 +32,11 @@ The Linux adapter now has two explicit low-level operations:
 
 No automatic field-name, bookmark, position, or enumeration-order mapping
 is enabled. The production request path does not yet invoke the new range
-helper. A fixture-backed DOCX + exact wordConfig mapping is still required.
+helper. A real UNO bookmark-range test now replaces Persian text, saves/exports,
+reopens the returned Word document, and verifies persistence; focused unit tests
+cover preflight, duplicate range identity, MIME/image/external-parameter rejects,
+empty values, and rollback compensation. These tests validate the primitive,
+not the mapping. A fixture-backed DOCX + exact wordConfig mapping is still required.
 
 Detailed native proof:
 [Word XP type-library setter trace](WORDXP-TYPELIB-FIELD-RANGE-SETTER-TRACE-2026-12-08.md).
