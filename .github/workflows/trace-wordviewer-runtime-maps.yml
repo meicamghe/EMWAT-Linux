@@ -11,6 +11,8 @@ on:
       - 'tools/scan_td32_class_field_refs.py'
       - 'tools/list_td32_symbols.py'
       - 'tools/decode_pe_strings.py'
+      - 'tools/list_pe_imports.py'
+      - 'tools/scan_pe_import_thunks.py'
   workflow_dispatch:
 
 permissions:
@@ -143,6 +145,10 @@ jobs:
           echo "===== RAW RTL / COM HELPER CODE RANGES ====="
           python tools/trace_pe_range.py analysis-input/EmwatMethods.bpl1 0x00401300 0x00401500 wordviewer-runtime-maps/rtl-helpers-00401300-00401500.md
           python tools/trace_pe_range.py analysis-input/EmwatMethods.bpl1 0x00403200 0x00403600 wordviewer-runtime-maps/rtl-helpers-00403200-00403600.md
+          python tools/list_pe_imports.py analysis-input/EmwatMethods.bpl1 wordviewer-runtime-maps/pe-imports.md
+          python tools/scan_pe_import_thunks.py analysis-input/EmwatMethods.bpl1 0x0062F380 > wordviewer-runtime-maps/import-thunks-0062F380.md
+          grep -i -C 2 '0x0062F380' wordviewer-runtime-maps/pe-imports.md || true
+          cat wordviewer-runtime-maps/import-thunks-0062F380.md
           echo "===== WORD VIEWER FIELD OFFSETS ====="
           for offset in 0xE8 0xEC 0xFC 0x100 0x104; do
             python tools/trace_field_accesses.py analysis-input/EmwatMethods.bpl1 "$offset" "wordviewer-runtime-maps/field-access-$offset.md"
@@ -150,6 +156,8 @@ jobs:
           done
           cat wordviewer-runtime-maps/rtl-helpers-00401300-00401500.md
           cat wordviewer-runtime-maps/rtl-helpers-00403200-00403600.md
+          cat wordviewer-runtime-maps/pe-imports.md
+          cat wordviewer-runtime-maps/import-thunks-0062F380.md
           echo "===== WORD WRITE / FIELD POPULATION SYMBOLS ====="
           cat wordviewer-runtime-maps/word-write-symbols.md
           while read -r target; do
