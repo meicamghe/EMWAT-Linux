@@ -180,3 +180,19 @@ property write. The remaining gaps are full XML field ID/value-to-Word.Field
 association, exact semantics of the extra +0x2F0/+0x2EC calls, and the
 equivalent UNO Writer target mapping. See
 [the type-library setter trace](WORDXP-TYPELIB-FIELD-RANGE-SETTER-TRACE-2026-12-08.md).
+
+
+## Superseding correction — native setter and protection callsites (2026-12-08, branch head 0d61bd0)
+
+This addendum supersedes the earlier wording above that described the FillImageField calls as getter-shaped or the native text setter as unresolved. The Office 10 WordXP.pas IID/vtable crosswalk and the BPL callsite establish:
+
+- `Wordxp.Field +0x40 = Get_Result`, returning a Range interface.
+- `Wordxp.Range +0x20 = Set_Text`, consuming the prepared WideString.
+- `Wordxp.Field +0x38 = Set_Locked(True)`.
+- The empty and `text/plain` FillTextField dispatches reach this setter sequence.
+- A hit in the separate `TWordViwer+0x64` map logs `CustomDocumentProperties[index]` and returns early; that branch is not a custom-property setter.
+- The alternate route calls `_Document.Unprotect` (+0x2F0), performs the same text write, then calls `_Document.Protect` (+0x2EC). The Protect argument positions are known: Type is +0xFC, NoReset is the local OleVariant at [EBP-0x48], Password is +0x100. The value/initialization semantics of NoReset and the producers of +0xFC/+0x100 remain unresolved.
+
+The Linux adapter's explicit rollback-compensated UNO `XTextRange` primitive and real bookmark save/export/reopen test establish that a low-level Writer range can be written. They do not establish the Almas field-ID-to-Writer-range mapping, nor do they connect the request path to automatic range writes. Keep automatic application disabled until a sanitized DOCX, its exact matching WordConfig, expected native output, explicit target registry, and negative preservation tests are available.
+
+The expanded protection-producer trace run `48044264334` was still in progress at the time of this addendum. Do not claim its results until the artifact is complete and inspected. For branch head `0d61bd0b934aa8a021c5ca309295ceb700896a7d`, the five core workflows (Python bridge, GTK desktop, LibreOffice UNO, Debian package, Ubuntu 26.04 offline installer) all completed successfully. CI success is not live Almas acceptance.
