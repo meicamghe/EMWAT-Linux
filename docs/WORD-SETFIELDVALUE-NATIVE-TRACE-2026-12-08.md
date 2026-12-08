@@ -53,8 +53,8 @@ No direct caller is a method named `FillPrintDocFields`, and the callee body its
 
 | Path / identifier | Native evidence | Safe conclusion |
 |---|---|---|
-| `Receivers`, `ReceiverDeps`, `ccReceivers`, `ccReceiverDeps` | `FillImageField` bypasses custom-property dictionary and uses Word `Field.Result.Text` | Result.Text destination confirmed for this native path |
-| Other IDs found in runtime custom-property dictionary | `FillImageField` uses `CustomDocumentProperties[index]` | Custom-property destination confirmed for this native path |
+| `Receivers`, `ReceiverDeps`, `ccReceivers`, `ccReceiverDeps` | `FillImageField` follows a Word `Field.Result` / returned-interface access path | Result.Text access path observed; assignment is not proven by this callsite |
+| Other IDs found in runtime custom-property dictionary | `FillImageField` enters a custom-property-related interface branch with index-like arguments | Custom-property access path observed; exact member and mutation semantics unresolved |
 | Other IDs absent from that dictionary | `FillImageField` falls back to Word `Field.Result.Text` and checks locked state | Result.Text fallback confirmed for this native path |
 | `text/plain` branch in `FillTextField` | Equal `text/plain` and empty descriptors call `FillImageField`; non-equal non-empty descriptors skip that call | Dispatch is confirmed; final text setter remains unresolved |
 | `letterId` | Project-owner clarification | Letter number; keep distinct from `LetterRegistrationNo` |
@@ -100,3 +100,21 @@ specific COM setter or establish the field-ID-to-Writer mapping. The
 `SetFieldValue` classification above remains unchanged: it prepares/decodes
 a string and is not itself the document writer. No production mapping change
 is implied.
+
+
+## Setter-evidence qualification — 2026-12-08
+
+The subsequent call-shape audit is recorded in
+[`FILLIMAGEFIELD-COM-DISPATCH-DATAFLOW-BOUNDARY-2026-12-08.md](FILLIMAGEFIELD-COM-DISPATCH-DATAFLOW-BOUNDARY-2026-12-08.md).
+
+It narrows the wording above: the `Field +0x40` call returns an interface
+which is then called at `+0x20` with getter-shaped arguments and no visible
+BSTR input. The `Field +0x38` call receives literal `-1`. The custom
+branch uses unresolved interface calls at `+0x2F0` and `+0x2EC`. Until
+the exact WordXP interface declarations and receiver initialization are
+resolved, these are access/dispatch paths—not proof of a text or custom
+property setter.
+
+Accordingly, the prior phrase "destination confirmed" must be read as
+destination/access-path classification only. No general-purpose writer or
+complete field-ID-to-Writer map is currently proven.
