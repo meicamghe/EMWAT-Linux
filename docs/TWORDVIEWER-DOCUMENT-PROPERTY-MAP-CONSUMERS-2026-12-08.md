@@ -13,9 +13,9 @@ consumer populates the map.
 | Procedure | VA | Observed use of +0x64 | Evidence boundary |
 |---|---:|---|---|
 | `GetDocFieldName` | `0x004BB81C` | Calls `FillPrintOptionForm`, then `FillPrintDocFields`, then enumerates remaining `+0x64` keys and sets `+0xF0` when a key equals `RtlDate` | Relevant decoded instructions confirmed; full procedure is only partially decoded |
-| `FillImageField` | `0x004BC30C` | Calls `0x004D3DF8` and `0x004D34B0` using +0x64; reads returned object's `+4` as an integer | Lookup/index path; not proof of final text assignment |
-| `FillPrintDocFields` | `0x004CB638` | Repeated ContainsValue-shaped calls and removals through `0x004D3B78` | Separate print-field processing path; preserve its own index domain |
-| `FillPrintOptionForm` | `0x004D1808` | Iterates a configuration-derived list and removes corresponding keys from `+0x64` through `0x004D3B78` | Exact business meaning of each removed key remains unresolved |
+| `FillImageField` | `0x004BC30C` | Consumes a caller-supplied key, calls body-confirmed `ContainsKey` (`0x004D3DF8`) and `GetItem` (`0x004D34B0`), reads returned object's `+4` index | Lookup/index and log path; not proof of a general text setter |
+| `FillPrintDocFields` | `0x004CB638` | Normalizes Word `DOCPROPERTY` field-code names, checks `+0x64` keys, retrieves existing objects or inserts new `TDocumentCProperty` entries through body-confirmed Add (`0x004D3B78`) | Four Add callsites confirmed; exact `Index`/`Prop` source remains open |
+| `FillPrintOptionForm` | `0x004D1808` | Iterates a configuration-derived list, creates `TDocumentCProperty` entries with sequential indices beginning at 1, and inserts them into `+0x64` through body-confirmed Add (`0x004D3B78`) | Option-form entry creation confirmed; semantic mapping to every Word property remains open |
 | `TWordViwer.Destroy` | `0x004D1148` | Releases viewer-owned maps including +0x64/+0x68/+0x6C | Identity confirmed by VMT `vmtDestroy` slot and RTTI method record; cleanup only |
 
 ## Important negative finding
@@ -37,13 +37,10 @@ and correction to the pure helper are recorded in
 
 ## Next trace order
 
-1. Trace the true producer/insertion path for `TDocumentCProperty` entries
-   in `+0x64`; its consumers and removal passes are now better constrained.
-2. Reconstruct the undecoded tail of `GetDocFieldName` and the business
-   semantics of the keys removed by the two preceding passes.
-3. Trace all constructors and insertion calls for `TDocumentCProperty`;
-   do not infer a producer from consumers or from dictionary reset.
-4. Treat `0x004D1148` as the destructor, not an XML-config population routine; locate the true +0x68/+0x6C population stage separately.
+1. Trace the exact source of `TDocumentCProperty.Index` and `Prop` in each `FillPrintDocFields` branch and in the `FillPrintOptionForm` branch.
+2. Reconstruct the undecoded tail of `GetDocFieldName` and the business semantics of the remaining keys after both population passes.
+3. Resolve the document-interface COM slots used by `FillImageField`; do not infer setter direction from log wording.
+4. Treat `0x004D1148` as the destructor, not an XML-config population routine; keep the separate +0x68/+0x6C population path distinct.
 5. Keep +0x64 ordinals distinct from +0x68/+0x6C XML configuration indices.
 
 ## Evidence boundary
