@@ -91,3 +91,22 @@ provides the OS tooling and bridge foundation; do not describe it as complete
 printer/scanner feature parity.
 
 Persian fonts are not downloaded or bundled. The user may place their own licensed `.ttf`/`.otf` files in a `fonts/` folder beside the extracted installer; the installer copies them to `/usr/local/share/fonts/truetype/emwat`, refreshes the font cache when `fc-cache` is available, and continues normally if the folder or supported font files are absent.
+
+
+## Superseding artifact verification — branch code head 0d61bd0 (2026-12-08)
+
+The latest offline installer run for code head `0d61bd0b934aa8a021c5ca309295ceb700896a7d` is [run 48044277013](https://github.com/meicamghe/EMWAT-Linux/actions/runs/48044277013), successful. Its artifact is `emwat-linux-offline-ubuntu-26.04-amd64`, artifact ID `16160087409`, size 147,900,333 bytes.
+
+The downloaded ZIP and inner tarball were independently inspected:
+- ZIP SHA-256: `3ba338ed43b41003a5c8806324e7b8badb2a153fba71370591f44224a576df7f`
+- Inner tar.gz SHA-256: `a36220c54dc61e2226af25523fc5575be56ecf4cd4e5c338c0a7ab848a1dd53d`
+- 230 Debian packages; no `libreoffice*.deb` packages.
+- Both exact `python3-uno` ABI variants are present:
+  - LibreOffice core `4:26.2.6.3-0ubuntu0.26.04.2`
+  - LibreOffice core `4:26.2.7.3-0ubuntu0.26.04.1`
+- All 237 entries in `SHA256SUMS` match their extracted file bytes.
+- The installer selects the UNO binding matching the already-installed `libreoffice-core` or `libreoffice-core-nogui`; it does not install, upgrade, or downgrade LibreOffice.
+- The packaged bridge retains the strict `init_origin_not_allowed` rejection and explicitly allows the captured Almas parent origin in `allowed_parent_origins`; POST `allowed_origins` remains loopback-only. The legacy empty-root probe and heartbeat routes are retained.
+- The optional user-supplied `fonts/` directory remains unbundled. The installer copies supported `.ttf`/`.otf` files if supplied and continues when absent.
+
+The CI run also completed the offline install test successfully in its matched Ubuntu 26.04 test image with networking disabled. This validates the tested image and artifact contents; it is not a substitute for installing on the user's actual Ubuntu desktop, verifying its installed LibreOffice version, and exercising the live Almas request path.
