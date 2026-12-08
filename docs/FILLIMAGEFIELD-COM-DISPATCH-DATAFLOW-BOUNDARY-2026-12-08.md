@@ -35,11 +35,14 @@ The following indirect calls are visible in the bounded disassembly:
 | `0x004BC504` | Local interface at `[ebp-0x1c]` | `+0x2F0` | One additional pointer argument is pushed | Interface call in the custom-property branch; exact receiver type and member remain unresolved |
 | `0x004BC577` | Same local interface at `[ebp-0x1c]` | `+0x2EC` | Multiple arguments, including an index-like value and a temporary, are pushed | Custom-property-related call; exact member and whether it mutates a property are unresolved |
 
-The `+0x40 -> +0x20` sequence is important: the second call is made on
-the interface returned by the first call and is getter-shaped at this
-callsite. There is no visible BSTR input value passed as a text setter
-argument. Therefore this trace cannot be cited as proof that
-`Field.Result.Text` is assigned by `FillImageField`.
+The exact Office XP WordXP.pas imported interface declarations now resolve
+this sequence as a setter. Wordxp.Field +0x40 is Get_Result (returns a Range
+interface); Range +0x20 is Set_Text. The string argument is pushed before
+the Get_Result call at 0x004BC595 and remains for the subsequent Range.Set_Text
+call at 0x004BC5B6. The earlier report missed it because it was not pushed
+immediately before the Range call. Therefore FillImageField does assign the
+field result text on this path. See
+[the exact WordXP type-library crosswalk](WORDXP-TYPELIB-FIELD-RANGE-SETTER-TRACE-2026-12-08.md).
 
 ## Logging is not a substitute for setter evidence
 
@@ -49,34 +52,32 @@ The routine references these strings:
 - `0x004BC82C`: format string associated with the custom-property path,
   corroborated by the extracted field-processing string report.
 
-The log message at `0x004BC8A8` follows the getter-shaped interface calls.
-Its wording alone does not establish that the current routine assigned the
-value. The setter identity and the value flow into it must be proven from
-the exact interface declaration and call arguments, or from a runtime trace.
+The log message at 0x004BC8A8 follows the now-resolved Range.Set_Text call.
+Its wording is corroborative; the setter proof comes from the matching WordXP
+interface slots and the BSTR argument on the stack.
 
-Likewise, the `-1` argument at `+0x38` is consistent with a true Boolean
-state being applied, but the property name must remain unresolved until the
-WordXP interface slot is matched.
+The -1 argument at Field +0x38 is now resolved by the same imported unit as
+Field.Set_Locked(True).
 
 ## Relationship to the corrected text/plain route
 
-The separate control-flow correction establishes that
-`FillTextField` calls `FillImageField` for an empty descriptor and for a
-descriptor equal to `text/plain`. That means `FillImageField` participates
-in the plain-text dispatch route. It does **not** convert the getter-shaped
-calls above into proven setters.
+The separate control-flow correction establishes that FillTextField calls
+FillImageField for an empty descriptor and for a descriptor equal to
+text/plain. Combined with the type-library slot crosswalk, this proves that
+the plain-text route writes the value through Field.Get_Result followed by
+Range.Set_Text, then locks the field.
 
 Current confidence:
 - **Confirmed:** `text/plain` reaches `FillImageField`.
-- **Confirmed:** `Field +0x40` returns an interface that is then called at
-  `+0x20`; this callsite has getter-shaped argument flow.
-- **Confirmed:** the Field interface receives a `-1` argument at `+0x38`.
-- **Unresolved:** exact names/types for the `+0x40`, returned-interface
-  `+0x20`, and `+0x38` members.
-- **Unresolved:** exact local-interface type and semantics for `+0x2F0`
-  and `+0x2EC`.
-- **Not proven:** a general-purpose plain-text setter, a complete field-ID
-  mapping, or the equivalent LibreOffice UNO destination.
+- **Confirmed:** Field +0x40 is Get_Result; it returns a Range interface.
+- **Confirmed:** returned Range +0x20 is Set_Text; the prepared string is
+  supplied as its argument.
+- **Confirmed:** Field +0x38 is Set_Locked and receives -1 (True).
+- **Confirmed:** the empty/text/plain dispatch route reaches this setter.
+- **Unresolved:** the receiver type and exact semantics of the extra +0x2F0
+  and +0x2EC calls in the alternate pre-write path.
+- **Unresolved:** complete field-ID-to-Word.Field association and the
+  equivalent LibreOffice UNO target for each template.
 
 ## Next decisive work
 
