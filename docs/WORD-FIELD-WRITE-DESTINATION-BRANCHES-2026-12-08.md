@@ -54,10 +54,12 @@ at +0x2F0 and +0x2EC, then converges on the same text setter sequence:
 The TD32 FillImageField signature types the receiver at [ebp-0x1c] as its
 Wordxp._Document first argument. The Office 10 WordXP.pas crosswalk resolves
 +0x2F0 as _Document.Unprotect (before the text write) and +0x2EC as
-_Document.Protect (after the text write). The Unprotect password argument
-comes from TWordViwer+0x100. The Protect call's complete Type_/NoReset/Password
-argument mapping remains unresolved; do not infer the meaning of +0xFC/+0x100
-fields beyond the observed argument positions.
+_Document.Protect (after the text write). The Unprotect password argument comes from TWordViwer+0x100. The Protect
+argument positions are resolved from the stack order: TWordViwer+0xFC is
+Protect.Type, the local OleVariant at [EBP-0x48] is Protect.NoReset, and
+TWordViwer+0x100 is Protect.Password. The value/initialization semantics of
+the NoReset temporary and the owning-field producer for +0xFC/+0x100 remain
+open; helper 0x00403550 is included in the expanded runtime trace.
 
 ## Word XP vtable crosswalk
 
@@ -109,7 +111,7 @@ Evidence: `python/src/emwat_linux/libreoffice_adapter.py` (`apply_word_config_te
 
 ## Next reverse-engineering tasks
 
-1. Resolve the remaining value/producer semantics for `TWordViwer+0xFC/+0x100` and the `Protect.NoReset` temporary; helper `0x00403550` is now included in the expanded runtime trace.
+1. Resolve the value/producer semantics for `TWordViwer+0xFC/+0x100` and the `Protect.NoReset` temporary using helper `0x00403550` and class-field references.
 2. Correct the PE string decoder's target-address handling for the `0x004CCBxx` constants; verify section mapping and Delphi UnicodeString header/pointer interpretation before retrying.
 3. Build a fixture-backed Word field-index → Writer XTextRange registry and connect it to the request path only after the same-template mapping is proven.
 4. Add real UNO roundtrip tests for range replacement, formatting preservation, empty values, Persian text, and failure rollback; keep unknown entries untouched.
