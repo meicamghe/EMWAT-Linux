@@ -37,6 +37,11 @@ jobs:
           set -eu
           sh -n packaging/build-offline-bundle.sh
           sh -n packaging/install-offline-bundle.sh
+          grep -F 'emwat-linux-install-user-service' packaging/install-offline-bundle.sh
+          if grep -F 'install the sibling emwat.service' packaging/install-offline-bundle.sh; then
+            echo 'Stale manual service-install guidance found' >&2
+            exit 1
+          fi
           sh -n packaging/build-application-package.sh
           test -s packaging/systemd/emwat-linux-bridge.service
           test -s packaging/systemd/bridge.env.example
@@ -45,6 +50,42 @@ jobs:
           grep -Fx 'WantedBy=default.target' packaging/systemd/emwat-linux-bridge.service
           grep -Fx 'KillMode=process' packaging/systemd/emwat-linux-bridge.service
           python3 -m compileall -q python/src/emwat_linux python/tests
+
+      - name: Test per-user service installer with isolated home
+        run: |
+          set -eu
+          tmp=$(mktemp -d)
+          trap 'rm -rf "$tmp"' EXIT
+          mkdir -p "$tmp/bin" "$tmp/home" "$tmp/run" "$tmp/data"
+          python3 - "$tmp/run/bus" <<'PY'
+          import socket
+          import sys
+          sock = socket.socket(socket.AF_UNIX)
+          sock.bind(sys.argv[1])
+          sock.close()
+          PY
+          cat > "$tmp/bin/systemctl" <<'SH'
+          #!/bin/sh
+          printf '%s\\n' "$*" >> "$SYSTEMCTL_LOG"
+          exit 0
+          SH
+          cat > "$tmp/bin/ss" <<'SH'
+          #!/bin/sh
+          exit 0
+          SH
+          chmod +x "$tmp/bin/systemctl" "$tmp/bin/ss"
+          HOME="$tmp/home" \\
+          XDG_CONFIG_HOME="$tmp/home/.config" \\
+          XDG_DATA_HOME="$tmp/data" \\
+          XDG_RUNTIME_DIR="$tmp/run" \\
+          SYSTEMCTL_LOG="$tmp/systemctl.log" \\
+          PATH="$tmp/bin:$PATH" sh packaging/install-user-service.sh
+          test -s "$tmp/home/.config/systemd/user/emwat-linux-bridge.service"
+          test "$(readlink "$tmp/home/.config/systemd/user/emwat.service")" = "emwat-linux-bridge.service"
+          test "$(readlink "$tmp/home/.config/systemd/user/default.target.wants/emwat-linux-bridge.service")" = "../emwat-linux-bridge.service"
+          test -s "$tmp/home/.config/autostart/emwat-linux-bridge.desktop"
+          grep -Fx -- "--user enable emwat-linux-bridge.service" "$tmp/systemctl.log"
+          grep -Fx -- "--user start emwat-linux-bridge.service" "$tmp/systemctl.log"
 
       - name: Build dependency-complete offline bundle
         run: |
@@ -83,6 +124,8 @@ jobs:
               grep -F "\"name\": \"uno\"" /tmp/emwat-doctor.json
               test -x /usr/bin/emwat-linux
               test -x /usr/bin/emwat-linux-doctor
+              test -x /usr/bin/emwat-linux-install-user-service
+              test -s /usr/lib/emwat-linux/packaging/install-user-service.sh
               test -s /usr/lib/emwat-linux/systemd/emwat-linux-bridge.service
               test -s /usr/lib/emwat-linux/systemd/bridge.env.example
               test -s /usr/lib/emwat-linux/packaging/emwat-linux-session-start.sh
