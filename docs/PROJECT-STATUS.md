@@ -5,7 +5,7 @@
 - Repository: [meicamghe/EMWAT-Linux](https://github.com/meicamghe/EMWAT-Linux)
 - Current branch: `release/offline-test-baseline-20261205`
 - For the exact current commit, use the [release branch](https://github.com/meicamghe/EMWAT-Linux/tree/release/offline-test-baseline-20261205); this status note is a rolling handoff, not a pinned SHA snapshot.
-- Current branch head at this handoff: `2ae610a5e21fbcc1897f19f47d446be0b0e747a8` (the latest commits after tested code head `235d26c` are documentation-only). The implementation commit adding explicit Writer `XTextRange` updates is `12d9c1f`; focused range-update unit tests are in `dfaec52`; the real UNO bookmark save/reopen test is `b179a68`. The latest trace-workflow expansion adds protection-field producer and Delphi Variant helper evidence.
+- Current executable changes are on the release branch; the latest implementation change is `6e34e06` (the installer pins the exact `python3-uno` version matching the installed Writer core). The latest trace-workflow expansion is `ba745de` and adds aligned string probes for `FillPrintDocFields` plus protection-field producer evidence. The implementation commit adding explicit Writer `XTextRange` updates is `12d9c1f`; focused range-update unit tests are in `dfaec52`; the real UNO bookmark save/reopen test is `b179a68`.
 - [PR #12](https://github.com/meicamghe/EMWAT-Linux/pull/12): open, Draft, not merged. Do not merge without explicit instruction.
 
 ## Current findings
@@ -20,24 +20,24 @@
 
 ## CI and artifacts
 
-All five application workflows completed successfully for implementation/test head `5a14cb24c3d7c8c79a721ed6760cd8917ea3eead`: Python bridge, GTK desktop smoke test, Debian package, Ubuntu 26.04 offline installer, and real LibreOffice UNO bookmark text-range save/export/reopen. The offline workflow installed in a clean Ubuntu 26.04 container with `--network none`. The installer now explicitly pins the `python3-uno` APT package version selected from the detected Writer core, rather than relying on APT's candidate choice when both ABI packages are present. Follow-up trace/workflow-only head `235d26c` has all five application workflows green, including the offline installer after its stale test-image pin was corrected. Subsequent commits through current head `2ae610a` only update documentation.
+All five application workflows completed successfully for implementation head `6e34e06`: Python bridge, GTK desktop smoke test, Debian package, Ubuntu 26.04 offline installer, and LibreOffice UNO integration. The offline workflow installed in a clean Ubuntu 26.04 container with `--network none`. The installer now explicitly pins the exact `python3-uno` package version selected from the detected Writer core. The 26.2.7.3 path is runtime-tested; the 26.2.6.3 package is included and metadata-verified but still needs a target already running that Writer version. The latest trace-only workflow head `ba745de` is still being processed; docs-only commits after the tested implementation head do not alter executable behavior.
 
-- [Python bridge transport](https://github.com/meicamghe/EMWAT-Linux/actions/runs/48042391023) — success.
-- [GTK desktop smoke test](https://github.com/meicamghe/EMWAT-Linux/actions/runs/48042391033) — success.
-- [Debian package lifecycle](https://github.com/meicamghe/EMWAT-Linux/actions/runs/48042393241) — success.
-- [Ubuntu 26.04 offline installer](https://github.com/meicamghe/EMWAT-Linux/actions/runs/48043001302) — success; clean container install with networking disabled and the secondary 26.2.6.3 package metadata check.
-- [LibreOffice UNO integration / Persian text range save-reopen](https://github.com/meicamghe/EMWAT-Linux/actions/runs/48042390921) — success.
+- [Python bridge transport](https://github.com/meicamghe/EMWAT-Linux/actions/runs/48044884008) — success.
+- [GTK desktop smoke test](https://github.com/meicamghe/EMWAT-Linux/actions/runs/48044884234) — success.
+- [Debian package lifecycle](https://github.com/meicamghe/EMWAT-Linux/actions/runs/48044883833) — success.
+- [Ubuntu 26.04 offline installer](https://github.com/meicamghe/EMWAT-Linux/actions/runs/48044883866) — success; clean container install with networking disabled and the secondary 26.2.6.3 package metadata check.
+- [LibreOffice UNO integration / Persian text range save-reopen](https://github.com/meicamghe/EMWAT-Linux/actions/runs/48044883947) — success.
 - Latest inspected offline artifact: run `48043001302`, artifact ID `16159479033`. It contains 230 Debian packages, zero `libreoffice*.deb` packages, and both matching UNO binding packages. Outer ZIP SHA-256: `6f87d6e8993c764b5ecfc93f77d6ddab029a433b852633b6a6968c8d2b5c7d05`; inner tar.gz SHA-256: `3fd68e01c4f8426083826d1b4c2b4cec8762667c426591a1ccb757977c304c26`. All 237 entries in the inner `SHA256SUMS` passed verification. The latest artifact has not been installed on the user's actual VM.
-- [WordViewer field-index / protection helper trace](https://github.com/meicamghe/EMWAT-Linux/actions/runs/48037372161) — success; artifact ID `16158190551`. It traces the `+0xFC` and `+0x100` accesses, `GetXmlFieldInfo` paths and raw RTL thunk ranges. The call at `0x00403550` is an import thunk at IAT `0x0062F380`; its imported symbol identity still needs confirmation from the expanded import-table artifact.
-- [Follow-up protection producer / Variant helper trace](https://github.com/meicamghe/EMWAT-Linux/actions/runs/48042989421) — in progress at last poll; expands `ProtectDocument`, `RollBackOriginalOptions`, `OnTmrAutoSave`, and import-table output.
-- The previous offline workflow run `48039639229` failed only while building a disposable test image pinned to the now-unavailable LibreOffice 26.2.6.3 package version; the current-version offline install path itself was not the cause. The workflow was corrected to verify the retained 26.2.6.3 UNO package's exact version/dependency metadata instead of trying to install a retired Writer package. The corrected offline run `48043001302` passed.
+- [WordViewer field-index / protection helper trace](https://github.com/meicamghe/EMWAT-Linux/actions/runs/48037372161) — success; artifact ID `16158190551`. The expanded import-table artifact from [run 48042989421](https://github.com/meicamghe/EMWAT-Linux/actions/runs/48042989421), artifact `16157899993`, resolves `0x00403550` → IAT `0x0062F380` → `@System@Variants@EmptyParam$qqrv`, and `0x00403520` → IAT `0x0062F398` → `OleVarFromUStr`.
+- [Follow-up protection producer / Variant helper trace](https://github.com/meicamghe/EMWAT-Linux/actions/runs/48042989421) — success; artifact `16157899993`. `RollBackOriginalOptions` reads `_Document.Get_ProtectionType` at slot `+0x13C` into `TWordViwer+0xFC`; `TWordViwer+0x100` is the Password OleVariant initialized from a UnicodeString constant. The exact password literal remains pending.
+- The previous offline workflow run `48039639229` failed only while building a disposable test image pinned to the now-unavailable LibreOffice 26.2.6.3 package version; the current-version offline install path itself was not the cause. The workflow was corrected to verify the retained 26.2.6.3 UNO package's exact version/dependency metadata instead of trying to install a retired Writer package. The corrected offline run `48043001302` passed; the later ABI-pinned installer run `48044883866` also passed.
 
 PR #12 remains open, Draft, and unmerged. The current head includes no live Almas/template roundtrip or physical printer/scanner acceptance.
  
 ## Immediate next work
 
-1. Resolve the NoReset OleVariant initialization/value semantics via helper `0x00403550`, and trace the owning-field producers for TWordViwer+0xFC (Protect.Type) and +0x100 (Password).
-2. Recover the exact source/meaning of the `0x004CCBxx` format constants for TDocumentCProperty.Index/Prop.
+1. Decode the exact UnicodeString constant(s) used to initialize the `TWordViwer+0x100` Password OleVariant; `NoReset` is resolved as `EmptyParam`, and `+0xFC` is populated from `_Document.Get_ProtectionType`.
+2. Revisit `TDocumentCProperty.Index`/`Prop` format strings with aligned string-header probes; the earlier `0x004CCB38`–`0x004CCBA0` targets were not valid string starts and must not be treated as format constants.
 3. Build the fixture-backed XML field ID/value → Wordxp.Field association and map each target to a Writer XTextRange or appropriate Writer field object.
 4. Match the offline bundle's `python3-uno` ABI to the actual installed Writer version without bundling LibreOffice.
 5. Build a fixture-backed DOCX + exact WordConfig table before connecting explicit Writer updates to the service request path.
