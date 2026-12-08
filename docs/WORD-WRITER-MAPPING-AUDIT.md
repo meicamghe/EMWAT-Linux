@@ -54,11 +54,13 @@ A regression test covers an interleaved duplicate signer field.
 
 
 ## Native field pipeline evidence updates — 2026-12-08
-- [TWordViwer +0x64 consumer inventory](TWORDVIEWER-DOCUMENT-PROPERTY-MAP-CONSUMERS-2026-12-08.md): adds the confirmed `GetDocFieldName`, `FillPrintOptionForm`, and reset-path consumers while keeping the map producer unresolved.
+- [TWordViwer +0x64 consumer inventory](TWORDVIEWER-DOCUMENT-PROPERTY-MAP-CONSUMERS-2026-12-08.md): adds the confirmed `GetDocFieldName`, `FillPrintOptionForm`, and the destructor cleanup path while keeping the map producer unresolved.
 
 The following follow-up notes supersede earlier control-flow assumptions and
 separate configuration lookup, value normalization, object layout, and
-document access:
+document access. The dictionary lifecycle note also corrects the stale TD32
+label at `0x004D1148`: VMT/RTTI metadata identifies it as `TWordViwer.Destroy`,
+not `AddXmlWordConfigFieldsToDic`.
 
 - [FillTextField control-flow correction](FILLTEXTFIELD-CONTROL-FLOW-CORRECTION-2026-12-08.md):
   `text/plain` and empty descriptors reach `FillImageField`.
