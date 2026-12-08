@@ -90,18 +90,27 @@ The following newer reports are authoritative where they conflict with older wor
 
 Do not delete historical reports; preserve them as evidence history and link to the correcting addenda.
 
-## Active parallel validation snapshot
+## Completed CI and artifacts
 
-At the time this register was prepared for commit, the latest observed branch head was `d3cfe35abab18db3fbe24249f10fb16a7b80716b`.
+All five workflows completed successfully for audited code head `d3cfe35abab18db3fbe24249f10fb16a7b80716b`:
 
-For that head:
 - Python bridge transport: success — [run 48018955569](https://github.com/meicamghe/EMWAT-Linux/actions/runs/48018955569)
 - GTK desktop smoke test: success — [run 48018955495](https://github.com/meicamghe/EMWAT-Linux/actions/runs/48018955495)
 - Linux Debian package build/install/upgrade/remove: success — [run 48018955371](https://github.com/meicamghe/EMWAT-Linux/actions/runs/48018955371)
-- Ubuntu 26.04 offline installer: in progress at last poll — [run 48018955377](https://github.com/meicamghe/EMWAT-Linux/actions/runs/48018955377); bundle build and test-image preparation had completed, network-disabled installation and artifact upload were pending.
-- WordViewer runtime-map trace: in progress at last poll — [run 48018949856](https://github.com/meicamghe/EMWAT-Linux/actions/runs/48018949856); full procedure/caller/pointer trace completed, class/dictionary insertion scan was underway, followed by focused disassembly output and artifact upload.
+- Ubuntu 26.04 offline installer: success — [run 48018955377](https://github.com/meicamghe/EMWAT-Linux/actions/runs/48018955377). The job validated scripts/systemd, built the dependency-complete bundle, prepared a test image with the pre-existing LibreOffice Writer, installed in a clean container with networking disabled, and uploaded the artifact.
+  - Artifact: `emwat-linux-offline-ubuntu-26.04-amd64`
+  - Artifact ID: `16147804549`
+  - Size: 147,748,522 bytes (~141 MiB)
+  - [Open run and download artifact from the Actions page](https://github.com/meicamghe/EMWAT-Linux/actions/runs/48018955377)
+- WordViewer runtime-map trace: success — [run 48018949856](https://github.com/meicamghe/EMWAT-Linux/actions/runs/48018949856). Full procedure/caller/pointer tracing, class/dictionary insertion scan, runtime string decoding, focused disassembly output, and artifact upload all completed.
+  - Artifact: `emwat-wordviewer-runtime-maps`
+  - Artifact ID: `16149810237`
+  - Size: 124,713 bytes
+  - [Open trace run and inspect/download its artifact](https://github.com/meicamghe/EMWAT-Linux/actions/runs/48018949856)
 
-A previous completed regression run recorded in the gate report passed **371 tests, 10 skipped, 359 subtests**, and Native C++ **5/5**. This is not a claim that all tests for the newer head have completed.
+The trace artifact has been generated successfully, but its detailed contents still need to be inspected before deciding whether the `+0x64` producer or the exact COM setter has been resolved. Workflow success is not proof of those semantic conclusions.
+
+A previous completed regression run recorded in the gate report passed **371 tests, 10 skipped, 359 subtests**, and Native C++ **5/5**. This count belongs to that recorded run and is not inferred from the five workflow statuses above.
 
 ## Next execution order
 
