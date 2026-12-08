@@ -256,6 +256,7 @@ jobs:
           code=sec.get_data()
           md=Cs(CS_ARCH_X86, CS_MODE_32)
           md.detail=True
+          md.skipdata=True
           ins=list(md.disasm(code,base))
           wanted={"0x20","0x24","0x40","0x44"}
           hits=[]
