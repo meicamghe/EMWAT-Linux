@@ -121,3 +121,8 @@ interchangeable or merge their index domains.
 Static disassembly and Delphi TD32/VMT metadata only. No live Word, Almas,
 LibreOffice, Ubuntu, or printer/scanner regression was run. No production
 field-mapping code was changed.
+
+
+## +0x64 producer correction — 2026-12-08
+
+The producer for `TDocumentCProperty` is resolved by the extended dictionary-helper trace: `FillPrintOptionForm` and `FillPrintDocFields` both call the body-confirmed Add wrapper at `0x004D3B78`. The latter contains four insertion callsites, three of which allocate and populate a new `TDocumentCProperty` in the decoded branches. The prior "producer remains unresolved" statement is superseded. Generic helper TD32 labels also require correction; see [the detailed method-semantics report](TDOCUMENTCPROPERTY-PRODUCER-AND-GENERIC-METHOD-SEMANTICS-2026-12-08.md).
