@@ -97,13 +97,13 @@ All five workflows completed successfully for audited code head `d3cfe35abab18db
 - Python bridge transport: success — [run 48018955569](https://github.com/meicamghe/EMWAT-Linux/actions/runs/48018955569)
 - GTK desktop smoke test: success — [run 48018955495](https://github.com/meicamghe/EMWAT-Linux/actions/runs/48018955495)
 - Linux Debian package build/install/upgrade/remove: success — [run 48018955371](https://github.com/meicamghe/EMWAT-Linux/actions/runs/48018955371)
-- Ubuntu 26.04 offline installer: success — [run 48019995415](https://github.com/meicamghe/EMWAT-Linux/actions/runs/48019995415). The job validated scripts/systemd, built the dependency-complete bundle, prepared a test image with the pre-existing LibreOffice Writer, installed in a clean container with networking disabled, and uploaded the artifact.
+- Ubuntu 26.04 offline installer: success — [run 48025106932](https://github.com/meicamghe/EMWAT-Linux/actions/runs/48025106932). The job validated scripts/systemd, built the dependency-complete bundle, prepared a test image with the pre-existing LibreOffice Writer, installed in a clean container with networking disabled, and uploaded the artifact.
   - Artifact: `emwat-linux-offline-ubuntu-26.04-amd64`
-  - Artifact ID: `16148792689`
-  - Size: 147,748,954 bytes (~141 MiB)
+  - Artifact ID: `16152246292`
+  - Size: 147,748,994 bytes (~141 MiB)
   - Downloaded and inspected: 229 Debian packages; zero `libreoffice*.deb` packages; SHA256SUMS verification passed.
-  - ZIP SHA-256: `66306bd0647dbfc64fde9b978e4b327d8af2d24b8015ae6dd2794cf1fbed3cc9`
-  - [Open run and download artifact from the Actions page](https://github.com/meicamghe/EMWAT-Linux/actions/runs/48019995415)
+  - ZIP SHA-256: `8db533364a3d9ffc757087efe69b060055dcb32e935c8c82da16beb6e3883740`
+  - [Open run and download artifact from the Actions page](https://github.com/meicamghe/EMWAT-Linux/actions/runs/48025106932)
 - WordViewer runtime-map trace: success — [run 48018949856](https://github.com/meicamghe/EMWAT-Linux/actions/runs/48018949856). Full procedure/caller/pointer tracing, class/dictionary insertion scan, runtime string decoding, focused disassembly output, and artifact upload all completed.
   - Artifact: `emwat-wordviewer-runtime-maps`
   - Artifact ID: `16149810237`
