@@ -114,3 +114,17 @@ The new active-field trace separates two previously conflated structures:
 `FillImageField` consumes a caller-supplied key, queries `+0x64`, and reads the associated `TDocumentCProperty.Index`. Its decoded log text includes `"%s" field value stored in CustomDocumentProperties[%d]`. Separately, it reads `Field.Result` and `Range.Text` via getter-shaped calls; when its `+0xFC` index is present it also calls document-interface slots `+0x2F0` and `+0x2EC`, then logs `field value stored on Field.Result.Text area.` The exact COM semantics/direction of those document-interface calls remain unproven pending WordXP type-library confirmation. The field-interface `+0x38` call receives `-1` immediately before the `field locked.` log.
 
 These findings refine the dataflow but do not change the main boundary: no general-purpose Word text setter or complete Almas-to-Writer mapping is yet proven. See [the active-field parser and COM boundary report](WORD-ACTIVE-FIELD-INDEX-AND-DOCPROPERTY-PARSER-2026-12-08.md).
+
+
+## Word XP type-library resolution — 2026-12-08
+
+The Office 10 WordXP.pas import unit now resolves the native COM writer:
+Field +0x40 is Get_Result; Range +0x20 is Set_Text; Field +0x38 is
+Set_Locked. The prepared text argument is pushed before Get_Result and is
+consumed by the subsequent Set_Text call. The earlier “no setter confirmed”
+row is superseded.
+
+The +0x64 TDocumentCProperty lookup path that logs
+CustomDocumentProperties[index] is an early-return diagnostic path, not a
+proven custom-property setter. See
+[the complete slot and callsite proof](WORDXP-TYPELIB-FIELD-RANGE-SETTER-TRACE-2026-12-08.md).
