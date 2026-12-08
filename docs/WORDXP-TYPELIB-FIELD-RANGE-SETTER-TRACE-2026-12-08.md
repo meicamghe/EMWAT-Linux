@@ -50,6 +50,37 @@ Reference source: [WordXP.pas, webSAMS repository, pinned commit](https://github
 
 These positions are derived by counting each declared safecall method in order after the seven inherited COM slots, not by guessing from the method names.
 
+### Wordxp._Document protection slots
+
+The same imported unit resolves the extra document-interface calls in
+FillImageField. The TD32 symbol for FillImageField explicitly types its first
+interface argument as Wordxp._Document, and the receiver used at +0x2F0/+0x2EC
+is the corresponding parent-frame local at [ebp-0x1c].
+
+After the seven inherited COM slots, the _Document declaration places:
+- +0x2EC = Protect(Type_: WdProtectionType; var NoReset: OleVariant;
+  var Password: OleVariant);
+- +0x2F0 = Unprotect(var Password: OleVariant).
+
+This identifies the extra pre-write sequence by method slot, not just by
+log wording:
+1. +0x2F0 calls _Document.Unprotect before the text-result write.
+2. +0x2EC calls _Document.Protect after the text-result write.
+
+The Unprotect callsite pushes the address of TWordViwer+0x100 as its
+by-reference password argument, matching the imported declaration.
+
+The Protect callsite is not fully decoded at the argument level: the observed
+stack setup exposes a temporary variant and the TWordViwer+0xFC value, while
+the imported signature has three explicit parameters. The exact mapping of
+Type_, NoReset, and Password (including any register/temporary handling)
+remains open. Do not assign semantic names to +0xFC or +0x100 fields solely
+from their offsets.
+
+The control-flow result is nevertheless clear: the +0xFC != -1 path brackets
+the same Field.Get_Result / Range.Set_Text operation with Unprotect and
+Protect; the +0xFC == -1 path goes directly to the text setter.
+
 ## Native callsite proof
 
 Artifact: workflow run [48026784743](https://github.com/meicamghe/EMWAT-Linux/actions/runs/48026784743), artifact 16152286689, file procedure-004BC30C.md.
