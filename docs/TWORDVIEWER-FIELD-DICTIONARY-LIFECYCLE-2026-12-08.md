@@ -185,3 +185,8 @@ population path for the `+0x68` and `+0x6C` maps. The producer for the
 
 The extraction decoded 537 of 780 procedure bytes. The cleanup calls above
 are in the decoded region; no claim is made about undecoded bytes.
+
+
+## Producer and generic-helper correction — 2026-12-08
+
+The producer of `TWordViwer +0x64` is now resolved: both `FillPrintOptionForm` and `FillPrintDocFields` insert `TDocumentCProperty` objects into this map. The TD32 labels on several generic dictionary methods were misleading. In particular, `0x004D3B78` behaves as Add, `0x004D3DF8` behaves as ContainsKey, and `0x004D34B0` behaves as GetItem. See [the full producer and method-semantics correction](TDOCUMENTCPROPERTY-PRODUCER-AND-GENERIC-METHOD-SEMANTICS-2026-12-08.md). This supersedes the earlier statements in this report that the +0x64 producer was unresolved and that these consumers were ContainsValue/SetItem.
