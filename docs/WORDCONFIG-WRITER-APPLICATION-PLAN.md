@@ -21,8 +21,9 @@ plain-text writer in FillImageField:
 FillTextField dispatches empty and text/plain descriptors into this routine.
 The +0x64 TDocumentCProperty lookup that logs CustomDocumentProperties[index]
 returns early and is not a proven custom-property setter. One route calls _Document.Unprotect at +0x2F0 before the text setter and
-_Document.Protect at +0x2EC afterward. The Protect parameter mapping remains
-open.
+_Document.Protect at +0x2EC afterward. Protect.Type comes from TWordViwer+0xFC,
+NoReset from a local OleVariant, and Password from TWordViwer+0x100; the
+NoReset value and field producers remain open.
 
 The Linux adapter now has two explicit low-level operations:
 - existing custom-property updates through exact UNO user-defined property names;
