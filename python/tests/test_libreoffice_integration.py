@@ -187,6 +187,35 @@ class LibreOfficeIntegrationTests(unittest.TestCase):
             self.assertEqual(applied, (0,))
             self.assertEqual(target_range.getString(), "موضوع آزمایشی")
             self.assertIn("موضوع آزمایشی", handle.document.getText().getString())
+
+            # Confirm the direct XTextRange replacement survives a real Writer
+            # save/export and a fresh reopen, not merely the in-memory proxy.
+            handle.document.store()
+            handle.document.close(True)
+            adapter.wait_for_close(handle)
+            roundtrip_payload = adapter.export_final_document(handle)
+            self.assertTrue(roundtrip_payload.startswith(_CFB_SIGNATURE))
+
+            roundtrip_request = EditWordDocumentRequest(
+                config=config,
+                document_bytes=roundtrip_payload,
+                sign_data_text="",
+                extra_parameters={},
+            )
+            roundtrip_handle = adapter.open_document(
+                roundtrip_request, on_modified=lambda: 1, on_saved=lambda: None
+            )
+            try:
+                self.assertIn(
+                    "موضوع آزمایشی",
+                    roundtrip_handle.document.getText().getString(),
+                )
+                roundtrip_handle.document.close(True)
+                adapter.wait_for_close(roundtrip_handle)
+                adapter.export_final_document(roundtrip_handle)
+            finally:
+                if roundtrip_handle.process.poll() is None:
+                    adapter._cleanup(roundtrip_handle)
         finally:
             if handle.process.poll() is None:
                 try:
