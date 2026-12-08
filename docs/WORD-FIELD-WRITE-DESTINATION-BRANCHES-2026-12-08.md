@@ -66,6 +66,19 @@ The native control flow is not a single proven “text field setter”:
 4. If these native branches are confirmed as distinct setters, LibreOffice will need separate explicit mapping kinds; do not implement either based only on the log strings. A Writer custom property update is not automatically equivalent to a Writer text-field/range update.
 5. The existing guarded Writer update APIs remain usable as low-level mechanisms, but the service must not select a destination from field-name similarity or enumeration order.
 
+## Current Writer-side implementation boundary
+
+The current adapter method `apply_word_config_text_fields()` is not a generic Word `Field.Result.Text` setter. Its path is:
+
+1. `build_word_config_text_updates()` decodes selected text fields using an explicit source-field-index to target-property-name mapping.
+2. `as_custom_property_update_mapping()` converts those entries into a custom-property mapping.
+3. `apply_custom_property_updates()` calls `set_custom_document_properties()` on existing UNO user-defined document properties.
+4. The adapter then calls `refresh_writer_text_fields()` so imported Writer `DOCPROPERTY` results can refresh.
+
+The strict setter validates that every target property already exists, captures prior values, and attempts rollback after a partial failure. It does not create properties, infer target names, or write a Writer text range directly. The `writer_fields.py` helper only refreshes imported text fields. Consequently, the existing explicit Writer API covers a controlled **custom-property update + field refresh** path; it does not yet implement the native branch labelled `Field.Result.Text`.
+
+Evidence: `python/src/emwat_linux/libreoffice_adapter.py` (`apply_word_config_text_fields`, `apply_custom_property_updates`), `word_config_updates.py`, `writer_properties.py`, `writer_fields.py`, and `tests/test_word_config_updates.py`.
+
 ## Next reverse-engineering tasks
 
 1. Resolve the WordXP COM interface vtables for the document `+0x2F0/+0x2EC` calls and field `+0x40/+0x38` calls using the exact type library/interface inheritance and argument order.
