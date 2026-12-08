@@ -118,3 +118,17 @@ property setter.
 Accordingly, the prior phrase "destination confirmed" must be read as
 destination/access-path classification only. No general-purpose writer or
 complete field-ID-to-Writer map is currently proven.
+
+
+## Correction: native Word text setter now identified — 2026-12-08
+
+The earlier statement that FillImageField did not expose a proven setter is
+superseded by the Word XP type-library crosswalk. In the native plain-text
+dispatch path, FillImageField calls Field.Get_Result (+0x40), then
+Range.Set_Text (+0x20) with the prepared text argument, and then
+Field.Set_Locked(True) (+0x38). SetFieldValue remains only the XML-model
+decoder; it is not the COM setter.
+
+The +0x64 map diagnostic labelled CustomDocumentProperties[index] returns
+early and does not itself write a custom property. Full evidence:
+[WORDXP-TYPELIB-FIELD-RANGE-SETTER-TRACE](WORDXP-TYPELIB-FIELD-RANGE-SETTER-TRACE-2026-12-08.md).
