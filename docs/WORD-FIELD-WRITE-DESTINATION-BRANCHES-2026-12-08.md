@@ -24,7 +24,7 @@ The artifact's procedure disassembly and decoded literal strings are the evidenc
 - `0x004BC45E`: retrieves the `TDocumentCProperty` object via `0x004D34B0` (body-confirmed GetItem).
 - `0x004BC463`: reads object `Index` at `+0x04`.
 
-The routine has two materially different destination-labelled branches. The branch diagnostics identify intended storage areas, but the COM callsites do not yet prove the actual value assignment because the relevant interface slots and input-value flow are unresolved:
+The routine has a separate +0x64 custom-property-index diagnostic path and two execution paths that converge on one proven Word field-result text setter. The exact WordXP interface declarations now resolve the COM slots and string argument flow:
 
 ### A. Indexed CustomDocumentProperties path
 
@@ -58,12 +58,13 @@ The useful confirmed diagnostic literals are instead the correctly decoded strin
 
 ## Implications for Linux Writer mapping
 
-The native control flow is not a single proven “text field setter”:
+The native control flow contains one confirmed plain-text field-result setter and a separate custom-property-index diagnostic path:
 
-1. Some fields enter a branch labelled for an indexed CustomDocumentProperties destination.
-2. Other fields enter a branch labelled for the Word field result's Result.Text area. Neither branch is a proven value setter until its COM slot and argument flow are resolved.
+1. The +0x64 map hit reads TDocumentCProperty.Index, logs CustomDocumentProperties[index], and returns without a setter.
+2. The normal text route calls Field.Get_Result → Range.Set_Text(value) → Field.Set_Locked(True).
+3. When the viewer +0xFC condition selects the alternate pre-write route, additional +0x2F0/+0x2EC interface calls occur before the same Range.Set_Text operation; their exact receiver/semantics remain open.
 3. The `+0x64` map and its `Index` are part of selecting the branch; this must not be conflated with the separate `+0x68` WordConfig field map or `+0x6C` TwinField map.
-4. If these native branches are confirmed as distinct setters, LibreOffice will need separate explicit mapping kinds; do not implement either based only on the log strings. A Writer custom property update is not automatically equivalent to a Writer text-field/range update.
+4. The Linux implementation must represent the confirmed Word field-result write separately from the existing Writer custom-property update. Do not treat the +0x64 log as authorization to write a UNO custom property.
 5. The existing guarded Writer update APIs remain usable as low-level mechanisms, but the service must not select a destination from field-name similarity or enumeration order.
 
 ## Current Writer-side implementation boundary
@@ -90,3 +91,12 @@ Evidence: `python/src/emwat_linux/libreoffice_adapter.py` (`apply_word_config_te
 ## Validation boundary
 
 This is static reverse-engineering evidence from the supplied native binary. It does not prove that the current Linux service applies WordConfig values to Writer, nor that all Almas templates use either branch in the same way. Live Almas roundtrip and physical printer/scanner acceptance remain untested.
+
+
+## Setter identity correction
+
+The exact Word XP imported interface declarations resolve the callsite:
+Field +0x40 = Get_Result, Range +0x20 = Set_Text, and Field +0x38 =
+Set_Locked. The value argument is pushed before Get_Result and consumed by
+Range.Set_Text. See
+[the type-library crosswalk](WORDXP-TYPELIB-FIELD-RANGE-SETTER-TRACE-2026-12-08.md).
