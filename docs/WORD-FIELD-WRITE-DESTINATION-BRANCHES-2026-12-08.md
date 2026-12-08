@@ -16,49 +16,61 @@ The artifact's procedure disassembly and decoded literal strings are the evidenc
 
 `FillTextField` checks the field descriptor and calls `FillImageField` when the descriptor is empty or equals `text/plain`. A non-empty descriptor unequal to `text/plain` skips that call. This establishes that plain-text Word fields enter the same downstream writer routine; it does not by itself identify the setter.
 
-## Destination-labelled branches in FillImageField
+## Confirmed Word field-result setter and separate +0x64 diagnostic
 
-`FillImageField` first uses the field name to query `TWordViwer+0x64` (the `TDocumentCProperty` map):
+FillImageField first queries TWordViwer+0x64 by field key:
+- 0x004BC42B: ContainsKey on the +0x64 TDictionary.
+- 0x004BC45E: GetItem on the same map.
+- 0x004BC463: reads TDocumentCProperty.Index at +0x04.
 
-- `0x004BC42B`: key lookup in the `+0x64` map via `0x004D3DF8` (body-confirmed ContainsKey).
-- `0x004BC45E`: retrieves the `TDocumentCProperty` object via `0x004D34B0` (body-confirmed GetItem).
-- `0x004BC463`: reads object `Index` at `+0x04`.
+If the key is found, the routine emits the CustomDocumentProperties[index]
+diagnostic at 0x004BC4BB–0x004BC4CA and jumps to the epilogue at 0x004BC5EF.
+This is an early-return diagnostic/classification path. It does not execute
+Field.Get_Result or Range.Set_Text and is not proof of a custom-property write.
 
-The routine has a separate +0x64 custom-property-index diagnostic path and two execution paths that converge on one proven Word field-result text setter. The exact WordXP interface declarations now resolve the COM slots and string argument flow:
+When the +0x64 map does not take that early return, the routine reaches one
+native text setter through two control-flow paths.
 
-### A. +0x64 CustomDocumentProperties index diagnostic (not a setter)
+### Direct path (+0xFC == -1)
 
-When the field key exists in TWordViwer+0x64, FillImageField retrieves the
-TDocumentCProperty object, reads Index at +0x04, emits the diagnostic below
-at 0x004BC4BB–0x004BC4CA, and jumps to the epilogue at 0x004BC5EF. This path
-does not call Field.Get_Result or Range.Set_Text. It records/reports the
-custom-property index; it does not prove a CustomDocumentProperties write.
-The diagnostic is:
+At 0x004BC584–0x004BC5B9:
+1. 0x004BC592 prepares the string temporary from the parent FillTextField
+   frame through helper 0x00401358.
+2. 0x004BC595 pushes the prepared string argument before the Get_Result call.
+3. 0x004BC5A8 calls Wordxp.Field +0x40.
+4. 0x004BC5B6 calls +0x20 on the returned Range interface.
+5. The log at 0x004BC5BE follows the write.
+6. 0x004BC5CD–0x004BC5D8 calls Field +0x38 with -1.
 
-```
-"%s" field value stored in CustomDocumentProperties[%d]
-```
+### Additional pre-write path (+0xFC != -1)
 
-The diagnostic is referenced at 0x004BC82C. The early jump to 0x004BC5EF is the decisive control-flow fact: no subsequent text setter or custom-property setter is executed on this path.
+At 0x004BC4EF–0x004BC582 the routine performs additional interface calls
+at +0x2F0 and +0x2EC, then converges on the same text setter sequence:
+- 0x004BC51D prepares the string;
+- 0x004BC533 calls Field +0x40;
+- 0x004BC541 calls returned Range +0x20;
+- the path then joins the Field.Result.Text diagnostic and lock operation.
 
-**Not yet proven:** the exact WordXP type-library member names corresponding to the COM vtable slots, the exact source of the value argument, and whether `Prop` is used as the property name, an intermediate key, or a separate discriminator in every producer branch. Do not assign names to the vtable slots from offsets alone.
+The receiver type and argument semantics of the extra +0x2F0/+0x2EC calls
+remain unresolved. Do not assign method names to them based on offsets alone.
 
-### B. Field.Result.Text setter
+## Word XP vtable crosswalk
 
-When the +0x64 map does not take the early-return path, FillImageField can
-reach the text-result setter. The direct path at 0x004BC584–0x004BC5B9
-prepares a string, calls Field.Get_Result at +0x40, then calls Range.Set_Text
-at +0x20 with the prepared string. The alternate pre-write path at
-0x004BC4EF–0x004BC582 performs extra interface calls first, then converges
-on the same setter sequence at 0x004BC51D–0x004BC544. The diagnostic is:
+The pinned Office 10 WordXP.pas import unit declares Field and Range in the
+same order as the BPL's Wordxp.Field IID. After seven inherited COM slots:
+- Field +0x40 = Get_Result, returning a Range interface.
+- Range +0x20 = Set_Text, accepting a WideString.
+- Field +0x38 = Set_Locked, accepting WordBool.
 
-```
-field value stored on Field.Result.Text area.
-```
+The string is pushed before Get_Result and remains on the stack for the
+subsequent Range.Set_Text call. The -1 argument to Field +0x38 is True.
 
-The literal is referenced at `0x004BC8A8`; the log call occurs at `0x004BC5BE–0x004BC5CA`. The routine then invokes another field-interface method at `+0x38` with `-1`, followed by the diagnostic `field locked.` at `0x004BC910`.
+Full slot arithmetic, imported interface declarations, and disassembly:
+[Word XP Field/Range setter trace](WORDXP-TYPELIB-FIELD-RANGE-SETTER-TRACE-2026-12-08.md).
 
-The type-library crosswalk proves the actual assignment: Field +0x40 = Get_Result, returned Range +0x20 = Set_Text. The BSTR is pushed before Get_Result and remains for the subsequent Set_Text call. After the log, Field +0x38 is called with -1; the imported declaration identifies this as Set_Locked(True).
+The +0x64 diagnostic and native text setter are separate branches. Do not
+treat the former as a property write. +0xFC is an observed branch discriminator;
+TDocumentCProperty.Index is a separate value.
 
 ## Important correction to the latest format-string trace
 
