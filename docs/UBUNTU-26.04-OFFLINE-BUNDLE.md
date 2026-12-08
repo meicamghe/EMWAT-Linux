@@ -18,7 +18,7 @@ The offline builder resolves the package closure inside a clean Ubuntu 26.04 amd
 
 The offline bundle deliberately excludes `libreoffice-core` and `libreoffice-writer`, but it currently includes Ubuntu's `python3-uno` package. That package has an exact ABI dependency on the LibreOffice core version from the same Ubuntu archive snapshot.
 
-For the latest fully inspected artifact built by workflow run `48043001302` (artifact ID `16159479033`), the packaged `python3-uno` dependency is:
+For the latest fully inspected artifact built by workflow run `48044883866` (artifact ID `16160424086`), the packaged `python3-uno` dependency is:
 
 ```
 libreoffice-core (= 4:26.2.7.3-0ubuntu0.26.04.1)
@@ -36,7 +36,7 @@ dpkg-deb -f debs/python3-uno_*.deb Depends
 
 Only one of `libreoffice-core` or `libreoffice-core-nogui` may be installed, so a missing-package message for the other is expected.
 
-Latest artifact verification (run `48043001302`, artifact `16159479033`): 230 Debian packages, zero `libreoffice*.deb` packages, both UNO ABI packages, and all 237 entries in `SHA256SUMS` independently verified. ZIP SHA-256: `6f87d6e8993c764b5ecfc93f77d6ddab029a433b852633b6a6968c8d2b5c7d05`; inner tar.gz SHA-256: `3fd68e01c4f8426083826d1b4c2b4cec8762667c426591a1ccb757977c304c26`. The archive contains no user `fonts/` directory; optional fonts are supplied by the user. [Actions artifact page](https://github.com/meicamghe/EMWAT-Linux/actions/runs/48043001302). The CI install test succeeded with Writer core 26.2.7.3. The 26.2.6.3 package is included but not runtime-tested in a matching Writer image. If the installed core differs from both supported versions, do not bypass the installer's guard. Rebuild the offline bundle against the target's LibreOffice archive version or deliberately update the existing LibreOffice installation from a matching offline package set. Do not silently bundle or upgrade LibreOffice as part of the EMWAT package.
+Latest artifact verification (run `48044883866`, artifact `16160424086`): 230 Debian packages, zero `libreoffice*.deb` packages, both UNO ABI packages, and all 237 entries in `SHA256SUMS` independently verified. ZIP SHA-256: `68e057dec826362d1f153081b7b8ccbd4e38152cde486103efb2db2801afbb08`; inner tar.gz SHA-256: `9a47d8f05747f9cb69cee09e1e1e4a8e8a06b228c6c19df734dc3534cef72dfc`. The archive contains no user `fonts/` directory; optional fonts are supplied by the user. [Actions artifact page](https://github.com/meicamghe/EMWAT-Linux/actions/runs/48044883866). The CI install test succeeded with Writer core 26.2.7.3 and the installer explicitly pins the matching UNO package version. The 26.2.6.3 package is included but not runtime-tested in a matching Writer image. If the installed core differs from both supported versions, do not bypass the installer's guard. Rebuild the offline bundle against the target's LibreOffice archive version or deliberately update the existing LibreOffice installation from a matching offline package set. Do not silently bundle or upgrade LibreOffice as part of the EMWAT package.
 
 The CI offline-install test uses a matching Ubuntu 26.04 package snapshot. It proves the bundle installs in that matched test image with networking disabled; it does not prove compatibility with every separately updated Ubuntu desktop.
 
