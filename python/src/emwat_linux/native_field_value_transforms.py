@@ -63,12 +63,13 @@ def should_enable_native_special_field_transform(property_keys: Iterable[str]) -
         keys = tuple(property_keys)
     except TypeError as exc:
         raise TypeError("property_keys_must_be_iterable") from exc
+    has_rtl_date = False
     for key in keys:
         if not isinstance(key, str):
             raise TypeError("property_key_must_be_text")
         if key.casefold() == "rtldate":
-            return True
-    return False
+            has_rtl_date = True
+    return has_rtl_date
 
 
 def apply_native_special_field_transform(
