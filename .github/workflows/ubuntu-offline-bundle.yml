@@ -95,22 +95,9 @@ jobs:
               test -s /usr/lib/emwat-linux/packaging/emwat-linux-session-start.sh
               tmp_service=$(mktemp -d)
               mkdir -p "$tmp_service/bin" "$tmp_service/home" "$tmp_service/run" "$tmp_service/data"
-              python3 - "$tmp_service/run/bus" <<PY
-              import socket
-              import sys
-              sock = socket.socket(socket.AF_UNIX)
-              sock.bind(sys.argv[1])
-              sock.close()
-              PY
-              cat > "$tmp_service/bin/systemctl" <<SH
-              #!/bin/sh
-              printf "%s\n" "\$*" >> "\$SYSTEMCTL_LOG"
-              exit 0
-              SH
-              cat > "$tmp_service/bin/ss" <<SH
-              #!/bin/sh
-              exit 0
-              SH
+              python3 -c "import socket, sys; sock = socket.socket(socket.AF_UNIX); sock.bind(sys.argv[1]); sock.close()" "$tmp_service/run/bus"
+              printf "%s\n" "#!/bin/sh" "printf \"%s\\n\" \"\$*\" >> \"\$SYSTEMCTL_LOG\"" "exit 0" > "$tmp_service/bin/systemctl"
+              printf "%s\n" "#!/bin/sh" "exit 0" > "$tmp_service/bin/ss"
               chmod +x "$tmp_service/bin/systemctl" "$tmp_service/bin/ss"
               HOME="$tmp_service/home" XDG_CONFIG_HOME="$tmp_service/home/.config" XDG_DATA_HOME="$tmp_service/data" XDG_RUNTIME_DIR="$tmp_service/run" SYSTEMCTL_LOG="$tmp_service/systemctl.log" PATH="$tmp_service/bin:$PATH" emwat-linux-install-user-service
               test -s "$tmp_service/home/.config/systemd/user/emwat-linux-bridge.service"
