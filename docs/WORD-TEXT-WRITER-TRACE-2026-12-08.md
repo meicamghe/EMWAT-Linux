@@ -43,6 +43,7 @@ This is a negative but actionable result: do not add a guessed `wordConfig.field
 2. The XML `encryption` attribute controls value decoding; `SetFieldValue` is the native model-side conversion stage, not the Word destination stage.
 3. `text/plain` is distinguished from image/non-text descriptors. The native `FillTextField` body does not itself assign a text value in its `text/plain` branch.
 4. The XML-field dictionary (`TWordViwer+0x68`) and custom-document-property dictionary (`TWordViwer+0x6C`) are separate name-keyed stores.
+5. The native index path associates `wordConfig.fields[i]` with Word `CustomDocumentProperties.Item(i)`. This does not prove that LibreOffice UNO enumerates custom properties in the same order; a Linux implementation must resolve the exact property names from the DOCX custom-properties XML rather than assume UNO index parity.
 5. The special IDs `Receivers`, `ReceiverDeps`, `ccReceivers`, and `ccReceiverDeps` have a special `FillImageField` read path that bypasses the normal custom-property dictionary lookup and reads Word field-result text.
 6. `LetterRegistrationDate`, `LetterRegistrationNo`, and `ProduceDate` use the existing conditional component-reversal helper; it is not a locale-aware date parser.
 7. `letterId` remains a separate identifier and must not be merged with `LetterRegistrationNo`.
