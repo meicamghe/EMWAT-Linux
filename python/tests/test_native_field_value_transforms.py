@@ -67,12 +67,13 @@ class NativeFieldValueTransformTests(unittest.TestCase):
             "1405/09/30",
         )
 
-    def test_native_gate_uses_post_filter_keys_and_case_insensitive_rtl_date(self):
+    def test_native_gate_requires_rtl_date_in_post_filter_keys(self):
         self.assertFalse(should_enable_native_special_field_transform(()))
-        self.assertFalse(should_enable_native_special_field_transform(("RtlDate",)))
-        self.assertFalse(should_enable_native_special_field_transform(("rtldate",)))
-        self.assertTrue(should_enable_native_special_field_transform(("LetterRegistrationNo",)))
+        self.assertTrue(should_enable_native_special_field_transform(("RtlDate",)))
+        self.assertTrue(should_enable_native_special_field_transform(("rtldate",)))
+        self.assertFalse(should_enable_native_special_field_transform(("LetterRegistrationNo",)))
         self.assertTrue(should_enable_native_special_field_transform(("RtlDate", "OtherField")))
+        self.assertFalse(should_enable_native_special_field_transform(("OtherField", "LetterRegistrationNo")))
 
     def test_native_gate_rejects_non_text_keys_and_string_as_collection(self):
         with self.assertRaisesRegex(TypeError, "property_keys_must_be_iterable"):
