@@ -120,6 +120,60 @@ jobs:
           path: nexttrace/word-properties/
           if-no-files-found: error
 
+  word-text-apply-path:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pip install pefile capstone
+      - name: Trace document preparation and text application path
+        shell: bash
+        run: |
+          mkdir -p nexttrace/word-apply
+          python tools/list_td32_symbols.py analysis-input/EmwatMethods.bpl1 \
+            PrepareDocument PreparePrintDocument PrintWithGamPrintOptions \
+            BGPrintWithGamPrintOptions ShowRecAndCcOptionForm \
+            WordAppDocumentBeforeSave WordAppDocumentBeforeClose \
+            FillImgFldsForPrint CollectCustomField GetDocFieldIndex \
+            GetDocFieldName FillTextField FillImageField \
+            > nexttrace/word-apply/symbols.md
+          for target in 0x004BB77C 0x004CB108 0x004C5E04 0x004C5FF8 \
+                        0x004D1B30 0x004CD154 0x004CCBBC 0x004CCDC8 \
+                        0x004C0550 0x004BB81C 0x004BC980 0x004BC30C; do
+            tag=${target#0x}
+            python tools/trace_td32_procedure_skipdata.py analysis-input/EmwatMethods.bpl1 "${target}" \
+              "nexttrace/word-apply/proc-${tag}.md" || true
+            python tools/trace_td32_callers.py analysis-input/EmwatMethods.bpl1 "${target}" \
+              "nexttrace/word-apply/callers-${tag}.md" || true
+          done
+          python - <<'PY'
+          from pathlib import Path
+          import subprocess, sys
+          rows=[]
+          for line in Path("nexttrace/word-apply/symbols.md").read_text().splitlines():
+              cols=[x.strip() for x in line.strip().strip("|").split("|")]
+              if len(cols)==5 and cols[0].startswith("`0x") and "CollectCustomField" in cols[4]:
+                  rows.append(cols[0].strip("`"))
+          for addr in sorted(set(rows)):
+              tag=addr[2:]
+              subprocess.run([sys.executable,"tools/trace_td32_procedure_skipdata.py",
+                "analysis-input/EmwatMethods.bpl1",addr,
+                f"nexttrace/word-apply/proc-{tag}.md"],check=True)
+              subprocess.run([sys.executable,"tools/trace_td32_callers.py",
+                "analysis-input/EmwatMethods.bpl1",addr,
+                f"nexttrace/word-apply/callers-{tag}.md"],check=True)
+          print("CollectCustomField targets:", ", ".join(rows) if rows else "none")
+          PY
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: emwat-nexttrace-word-apply-path
+          path: nexttrace/word-apply/
+          if-no-files-found: error
+
   printer-worker-ownership:
     runs-on: ubuntu-latest
     timeout-minutes: 20
