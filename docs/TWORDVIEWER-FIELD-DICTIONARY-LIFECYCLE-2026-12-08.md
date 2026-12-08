@@ -159,3 +159,29 @@ populates the XML field and twin-field maps at `+0x68` and `+0x6C`;
 its disassembly does not show it inserting into `+0x64`. The producer
 for `+0x64` remains to be located. This separation is important: the
 three maps must not be described as one shared custom-property index.
+
+
+### Destructor-body cross-check — 2026-12-08
+
+A fresh complete TD32 procedure extraction around `0x004D12D0` resolves the
+stale decorated name conflict. TD32 labels the procedure range
+`0x004D1148–0x004D1453` as `AddXmlWordConfigFieldsToDic`, but Delphi VMT
+`vmtDestroy` metadata and the associated RTTI method record identify the
+same entry as `TWordViwer.Destroy`. The body is consistent with cleanup:
+
+- It releases viewer-owned interfaces/resources, including members rooted at
+  `+0x74`, `+0x8C`, `+0x90`, `+0x94`, `+0x98`, and `+0x9C`.
+- At `0x004D12D0`, `0x004D12DB`, and `0x004D12E6`, it loads the maps at
+  `self+0x64`, `self+0x68`, and `self+0x6C` respectively and calls the
+  common cleanup helper `0x004010E8` on each.
+- It then completes cleanup and returns through the destructor-style path.
+
+Therefore the TD32 decorated name `AddXmlWordConfigFieldsToDic` at this
+address is stale/misleading and must not be used to claim XML dictionary
+population. The routine is the destructor. This is separate from
+`AddCustomDocPropertiesToDic` at `0x004D1454`, which is the observed
+population path for the `+0x68` and `+0x6C` maps. The producer for the
+`+0x64` `TDocumentCProperty` map remains unresolved.
+
+The extraction decoded 537 of 780 procedure bytes. The cleanup calls above
+are in the decoded region; no claim is made about undecoded bytes.
