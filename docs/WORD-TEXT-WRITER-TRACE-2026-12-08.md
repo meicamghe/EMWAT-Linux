@@ -103,3 +103,14 @@ The prior table's generic dictionary method labels were misleading. The extended
 
 This resolves the map producer and the lookup semantics; it does **not** resolve the final COM setter. The calls to Word `Field.Result` and `Range.Text` observed in `FillImageField` remain getter-shaped, and the exact property setter/input value flow remains open. See [the full correction and disassembly evidence](TDOCUMENTCPROPERTY-PRODUCER-AND-GENERIC-METHOD-SEMANTICS-2026-12-08.md).
 
+
+
+## Active-field and DOCPROPERTY parser correction — 2026-12-08
+
+The new active-field trace separates two previously conflated structures:
+- `TWordViwer+0x60` is a dynamic array of active-field strings. `FillField` (`0x004BC2C4`) appends a string to it; `AddFieldInActivefields` (`0x004BC278`) actually checks membership.
+- `FindFieldInActivefields` (`0x004BC170`) parses a Word field-code string. When it sees `DOCPROPERTY`, it extracts the property-name token after the command; otherwise it returns the original string. `FillPrintDocFields` uses that normalized key against the separate `+0x64` dictionary.
+
+`FillImageField` consumes a caller-supplied key, queries `+0x64`, and reads the associated `TDocumentCProperty.Index`. Its decoded log text includes `"%s" field value stored in CustomDocumentProperties[%d]`. Separately, it reads `Field.Result` and `Range.Text` via getter-shaped calls; when its `+0xFC` index is present it also calls document-interface slots `+0x2F0` and `+0x2EC`, then logs `field value stored on Field.Result.Text area.` The exact COM semantics/direction of those document-interface calls remain unproven pending WordXP type-library confirmation. The field-interface `+0x38` call receives `-1` immediately before the `field locked.` log.
+
+These findings refine the dataflow but do not change the main boundary: no general-purpose Word text setter or complete Almas-to-Writer mapping is yet proven. See [the active-field parser and COM boundary report](WORD-ACTIVE-FIELD-INDEX-AND-DOCPROPERTY-PARSER-2026-12-08.md).
