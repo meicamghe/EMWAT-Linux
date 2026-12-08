@@ -110,6 +110,19 @@ All five workflows completed successfully for audited code head `d3cfe35abab18db
 
 The trace artifact has been generated successfully, but its detailed contents still need to be inspected before deciding whether the `+0x64` producer or the exact COM setter has been resolved. Workflow success is not proof of those semantic conclusions.
 
+### Important target compatibility check — LibreOffice UNO ABI
+
+The downloaded offline artifact was inspected directly. It includes `python3-uno` but no `libreoffice*.deb` packages, as intended. However, the packaged `python3-uno` requires exactly:
+
+```
+libreoffice-core (= 4:26.2.7.3-0ubuntu0.26.04.1)
+or libreoffice-core-nogui (= 4:26.2.7.3-0ubuntu0.26.04.1)
+```
+
+The installer deliberately aborts if the target's installed core does not match. The CI test passed because its test image was prepared with a matching Writer/core package snapshot; this does not establish compatibility with every Ubuntu 26.04 desktop installation. A previously recorded project test environment had LibreOffice 26.2.6.3, which would not satisfy this artifact's 26.2.7.3 exact dependency if that is still the target version. Verify the target's actual installed version before using this archive; do not bypass the guard or bundle LibreOffice silently.
+
+See [offline bundle ABI compatibility](UBUNTU-26.04-OFFLINE-BUNDLE.md#libreoffice--python3-uno-abi-compatibility).
+
 A previous completed regression run recorded in the gate report passed **371 tests, 10 skipped, 359 subtests**, and Native C++ **5/5**. This count belongs to that recorded run and is not inferred from the five workflow statuses above.
 
 ## Next execution order
