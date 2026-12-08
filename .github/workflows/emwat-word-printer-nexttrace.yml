@@ -251,7 +251,7 @@ jobs:
           from pathlib import Path
           path="analysis-input/EmwatMethods.bpl1"
           pe=pefile.PE(path, fast_load=True)
-          sec=next(s for s in pe.sections if s.Name.rstrip(b"\\0")==b".text")
+          sec=next(s for s in pe.sections if s.Name[:5]==b".text")
           base=pe.OPTIONAL_HEADER.ImageBase+sec.VirtualAddress
           code=sec.get_data()
           md=Cs(CS_ARCH_X86, CS_MODE_32)
@@ -261,7 +261,7 @@ jobs:
           hits=[]
           for i,x in enumerate(ins):
               if x.mnemonic!="call": continue
-              m=re.search(r"\\[(?:e[a-z]{2}) \\+ (0x[0-9a-f]+)\\]",x.op_str)
+              m=re.search(r"\[(?:e[a-z]{2}) \+ (0x[0-9a-f]+)\]",x.op_str)
               if not m or m.group(1) not in wanted: continue
               if m.group(1) not in {"0x24","0x44"}: continue
               hits.append((i,x.address,m.group(1),x.op_str))
@@ -277,7 +277,7 @@ jobs:
               out.append(f"## 0x{va:08X} — slot {slot} — {op}")
               for q in ins[max(0,i-7):min(len(ins),i+4)]:
                   out.append(f"`0x{q.address:08X}` {q.mnemonic} {q.op_str}")
-          Path("nexttrace/word-com-setters/setter-slots.md").write_text("\\n".join(out)+"\\n")
+          Path("nexttrace/word-com-setters/setter-slots.md").write_text("\n".join(out)+"\n")
           PY
       - uses: actions/upload-artifact@v4
         if: always()
