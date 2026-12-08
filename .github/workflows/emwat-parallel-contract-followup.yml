@@ -65,6 +65,9 @@ jobs:
             python tools/trace_td32_callers.py analysis-input/EmwatMethods.bpl1 "$target" \
               "contract-followup/scanner/focus-callers-$safe.md"
           done
+          python tools/decode_pe_strings.py analysis-input/EmwatMethods.bpl1 \
+            0x004E9DE4 0x004E9E00 0x004F31D8 0x004F31F8 0x004F3210 0x004F3224 0x004F3238 \
+            > contract-followup/scanner/xml-string-constants.md
       - uses: actions/upload-artifact@v4
         if: always()
         with:
