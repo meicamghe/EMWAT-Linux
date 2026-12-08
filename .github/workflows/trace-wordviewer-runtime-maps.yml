@@ -97,7 +97,7 @@ jobs:
             0x004B8504 0x004B8590 0x004B8614 \
             0x004BC7F4 0x004BC7F8 0x004BC7FC 0x004BC800 0x004BC804 0x004BC82C 0x004BC8A8 0x004BC910 0x004BC938 0x004BCA70 \
             0x004BF9B0 0x004BF9DC 0x004BFA0C 0x004BFA20 0x004BFA50 0x004BFA84 \
-            0x004C0068 0x004C008C \
+            0x004C0068 0x004C008C 0x004C12A4 0x004C12C4 0x004C1370 0x004C1408 0x004C15E8 0x004C1648 0x004C16AC 0x004C1718 \
             0x004CCB38 0x004CCB44 0x004CCB60 0x004CCB6C 0x004CCB80 0x004CCB90 0x004CCBA0 \
             0x004CACD8 0x004CACF4 0x004CAD28 0x004CAD6C 0x004CAD90 0x004CADAC \
             0x004CCB70 0x004CCB74 0x004CCB78 0x004CCB7C 0x004CCB80 0x004CCB84 0x004CCB88 0x004CCB8C \
@@ -108,11 +108,15 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
+          python tools/trace_td32_procedure.py analysis-input/EmwatMethods.bpl1 0x004C0550 wordviewer-runtime-maps/procedure-004C0550-skip-data.md --skip-data
           for target in 004D1808 004BB81C 004CB638 004B8A84 004D1454 004BC170 004BC278 004BC2C4 004BFD38 004BFDB0 004BFF1C 004D2A29 004D4C30 004D4C54 004D552C 004D559C 004D54D0 004D54E0 004D61E8 004D620C 004D6AE4 004D6B54 004D6A88 004D6A98 004D52DC 004D531C 004D6894 004D68D4 004D3B78 004D35B4 004D3604 004D33DC 004D348C; do
             echo "===== COMPLETE PROCEDURE EXCERPT: $target ====="
             sed -n '1,220p' "wordviewer-runtime-maps/procedure-$target.md"
           done
           echo "===== FILLPRINTDOCFIELDS CONSTRUCTOR / INSERTION PATHS (LINES 220-900) ====="
+          echo "===== GETDOCFIELDINDEX FULL TRACE (SKIP EMBEDDED DATA) ====="
+          grep -n -B 12 -A 30 -E "004C0937|004C0BEF|004C0DF3|004C1408" wordviewer-runtime-maps/procedure-004C0550-skip-data.md
+          cat wordviewer-runtime-maps/runtime-decision-strings.md
           sed -n '220,900p' wordviewer-runtime-maps/procedure-004CB638.md
           echo "===== FILLPRINTDOCFIELDS CONSTRUCTOR CONTEXT ====="
           grep -n -B 14 -A 48 -E '004CB8EA|004CBD1C|004CC582' wordviewer-runtime-maps/procedure-004CB638.md
