@@ -67,6 +67,8 @@ The decoded log strings include:
 - `0x004BC938`: `FilTxtFld:`
 - `0x004BCA70`: `text/plain`
 
+`FillTextField` at `0x004BC980` calls `FillImageField` for an empty descriptor and when the descriptor compares equal to `text/plain`; a non-empty, non-equal descriptor skips that call. The comparison helper is `System.Sysutils.CompareText`, where equality returns zero. This confirms that `FillImageField` participates in the text/plain route, but it does not prove a setter. See [the control-flow correction](FILLTEXTFIELD-CONTROL-FLOW-CORRECTION-2026-12-08.md).
+
 The `CustomDocumentProperties[index]` log is emitted in the earlier `+0x64` map branch after a formatted controller/log-interface call; that branch reports the parsed field name and the associated index. Separately, the later branch reads `Field.Result` and then `Range.Text` through getter-shaped calls. When the handler's `+0xFC` index is not `-1`, it also invokes document-interface slots `+0x2F0` and `+0x2EC` around the retrieved text; both indexed and non-indexed paths then log `field value stored on Field.Result.Text area.` It finally calls the field-interface slot `+0x38` with `-1` immediately before logging `field locked.` The exact semantics/direction of the document-interface calls still require WordXP type-library confirmation.
 
 These facts establish the native relationship between a parsed `DOCPROPERTY` key, its `TDocumentCProperty.Index`, the Word field result text, and the custom-document-property path. They do **not** by themselves identify the exact WordXP COM member names or prove a general-purpose text setter. Keep the final setter proof obligation open until the interface receiver, vtable slot, argument types, and value direction are resolved.
