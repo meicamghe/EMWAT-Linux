@@ -32,8 +32,8 @@ The following indirect calls are visible in the bounded disassembly:
 | `0x004BC533` | `Wordxp.Field` argument | `+0x40` | Calls with an output/interface temporary; result is retained in local `[ebp-0x38]` | Interface/property retrieval; exact member name awaits WordXP type-library mapping |
 | `0x004BC541` | Interface returned by the preceding `Field +0x40` call | `+0x20` | Calls with returned Range interface; text argument was pushed earlier at `0x004BC51D` | `Range.Set_Text` — exact WordXP slot mapping proves this is the native text setter |
 | `0x004BC5D8` | `Wordxp.Field` argument | `+0x38` | Literal `-1` is pushed before the call | `Field.Set_Locked(True)` — exact WordXP slot mapping |
-| `0x004BC504` | Local interface at `[ebp-0x1c]` | `+0x2F0` | One additional pointer argument is pushed | Additional pre-write interface call; exact receiver type and member remain unresolved |
-| `0x004BC577` | Same local interface at `[ebp-0x1c]` | `+0x2EC` | Multiple arguments, including an index-like value and a temporary, are pushed | Additional pre-write interface call; exact member and argument semantics remain unresolved |
+| `0x004BC504` | `Wordxp._Document` first argument at parent `[ebp-0x1c]` | `+0x2F0` | One by-reference password pointer is pushed | `_Document.Unprotect(var Password)`; method identity and receiver are resolved |
+| `0x004BC577` | Same `Wordxp._Document` receiver | `+0x2EC` | Temporary variant and `+0xFC` value are pushed | `_Document.Protect`; method identity is resolved, but full three-parameter mapping remains open |
 
 The exact Office XP WordXP.pas imported interface declarations now resolve
 this sequence as a setter. Wordxp.Field +0x40 is Get_Result (returns a Range
@@ -74,15 +74,15 @@ Current confidence:
   supplied as its argument.
 - **Confirmed:** Field +0x38 is Set_Locked and receives -1 (True).
 - **Confirmed:** the empty/text/plain dispatch route reaches this setter.
-- **Unresolved:** the receiver type and exact semantics of the extra +0x2F0
-  and +0x2EC calls in the alternate pre-write path.
+- **Confirmed:** +0x2F0 is `_Document.Unprotect` before the text write; +0x2EC is `_Document.Protect` after it.
+- **Unresolved:** the exact Type_/NoReset/Password argument mapping at the Protect callsite.
 - **Unresolved:** complete field-ID-to-Word.Field association and the
   equivalent LibreOffice UNO target for each template.
 
 ## Next decisive work
 
-1. Trace the initialization/assignment of local `[ebp-0x1c]` to identify the actual receiver for `+0x2F0` and `+0x2EC`.
-2. Trace the value source and argument ABI passed into `+0x2EC`; do not name the calls until receiver and signature agree.
+1. Resolve the three Protect parameters (Type_, NoReset, Password) against the observed stack/register setup at +0x2EC.
+2. Trace the semantic source of the TWordViwer +0xFC/+0x100 fields; retain their raw names until that dataflow is established.
 3. Recover the exact `0x004CCBxx` constructor format strings for `TDocumentCProperty.Index` and `Prop`.
 4. Cross-check the `+0x64` map producers and consumers while keeping their index domain separate from `+0x68` and `+0x6C`.
 5. Obtain a sanitized real DOCX plus its exact matching `wordConfig` and expected output to build a fixture-backed Word.Field-to-Writer-XTextRange mapping.
@@ -103,3 +103,14 @@ The string argument is pushed before the Get_Result call and is consumed by
 the subsequent Range.Set_Text call. This corrects the earlier claim that no
 BSTR argument was present. Full callsite and slot evidence:
 [WORDXP-TYPELIB-FIELD-RANGE-SETTER-TRACE](WORDXP-TYPELIB-FIELD-RANGE-SETTER-TRACE-2026-12-08.md).
+
+
+## Document protection slot resolution
+
+The receiver is the Wordxp._Document first parameter identified by the TD32
+FillImageField signature. The WordXP.pas import unit maps +0x2F0 to
+_Document.Unprotect and +0x2EC to _Document.Protect. The routine therefore
+unprotects the document before the text setter and protects it again after.
+Unprotect's by-reference password argument is passed from TWordViwer+0x100.
+The Protect call's full three-parameter mapping remains unresolved.
+See the Word XP type-library crosswalk.
