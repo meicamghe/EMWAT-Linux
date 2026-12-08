@@ -52,8 +52,8 @@ def should_enable_native_special_field_transform(property_keys: Iterable[str]) -
     """Mirror GetDocFieldName's +0xF0 gate from post-filter dictionary keys.
 
     Native code enables the flag when any remaining TDocumentCProperty key
-    compares unequal to "RtlDate" via System.SysUtils.CompareText. The caller
-    must supply the keys after FillPrintOptionForm's removal pass. This helper
+    compares equal to "RtlDate" via System.SysUtils.CompareText. The caller
+    must supply the keys after both FillPrintOptionForm and FillPrintDocFields have completed their removal passes. This helper
     does not infer that set from wordConfig or from LibreOffice properties.
     """
     if isinstance(property_keys, (str, bytes)):
@@ -65,7 +65,7 @@ def should_enable_native_special_field_transform(property_keys: Iterable[str]) -
     for key in keys:
         if not isinstance(key, str):
             raise TypeError("property_key_must_be_text")
-        if key.casefold() != "rtldate":
+        if key.casefold() == "rtldate":
             return True
     return False
 
