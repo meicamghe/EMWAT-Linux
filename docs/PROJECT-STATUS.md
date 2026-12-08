@@ -5,7 +5,7 @@
 - Repository: [meicamghe/EMWAT-Linux](https://github.com/meicamghe/EMWAT-Linux)
 - Current branch: `release/offline-test-baseline-20261205`
 - For the exact current commit, use the [release branch](https://github.com/meicamghe/EMWAT-Linux/tree/release/offline-test-baseline-20261205); this status note is a rolling handoff, not a pinned SHA snapshot.
-- Latest code/workflow change in this continuation: `41f5e646c4d319809bd28c09f71f1770efd2102b` (trace workflow update). Commits after it in this continuation are documentation-only; the release-branch link above resolves the exact current docs head.
+- Latest implementation/workflow code in this continuation: `41f5e646c4d319809bd28c09f71f1770efd2102b` (trace workflow update). Subsequent commits on this branch are documentation-only; current branch head is available from the release-branch link above.
 - [PR #12](https://github.com/meicamghe/EMWAT-Linux/pull/12): open, Draft, not merged. Do not merge without explicit instruction.
 
 ## Current findings
@@ -20,13 +20,13 @@
 
 ## CI and artifacts
 
-All five workflows completed successfully for code/analysis head `dd68415c62fde732e0efef1131671122d26d5b8d`:
+The four component workflows completed successfully for implementation head `c4f4520cc4a4c9516fc872cbb79251df8c74619c` (Python bridge, GTK desktop smoke test, Debian package, Ubuntu 26.04 offline installer). The offline workflow explicitly built a clean Ubuntu 26.04 Writer test image and installed the bundle with `--network none`. These tests cover the code in that head; subsequent commits are documentation-only.
 
-- [Python bridge transport](https://github.com/meicamghe/EMWAT-Linux/actions/runs/48019995423)
-- [GTK desktop smoke test](https://github.com/meicamghe/EMWAT-Linux/actions/runs/48019995208)
-- [Debian package lifecycle](https://github.com/meicamghe/EMWAT-Linux/actions/runs/48019995358)
-- [Ubuntu 26.04 offline installer on code head dd68415](https://github.com/meicamghe/EMWAT-Linux/actions/runs/48019995415) — success.
-- Latest offline-installer re-run [48025106932](https://github.com/meicamghe/EMWAT-Linux/actions/runs/48025106932) also succeeded — artifact ID `16152246292`; 229 Debian packages, no LibreOffice `.deb`, SHA256SUMS verified.
+- [Python bridge transport](https://github.com/meicamghe/EMWAT-Linux/actions/runs/48033559483) — success.
+- [GTK desktop smoke test](https://github.com/meicamghe/EMWAT-Linux/actions/runs/48033559362) — success.
+- [Debian package lifecycle](https://github.com/meicamghe/EMWAT-Linux/actions/runs/48033559632) — success.
+- [Ubuntu 26.04 offline installer](https://github.com/meicamghe/EMWAT-Linux/actions/runs/48033559321) — success; clean container install with networking disabled.
+- Latest inspected offline artifact: ID `16153959445`, 229 Debian packages, zero `libreoffice*.deb`, archive `SHA256SUMS` passed. ZIP SHA-256 `bb792dd9bc86e15e470f1b084993631f084802572bc97aeea2ad1d541da6d989`. `python3-uno` requires exact LibreOffice core `4:26.2.7.3-0ubuntu0.26.04.1`; a previously recorded project environment had `26.2.6.3`, which will fail the explicit installer guard.
 - [WordViewer runtime-map trace](https://github.com/meicamghe/EMWAT-Linux/actions/runs/48019989084) — artifact `emwat-wordviewer-runtime-maps`, ID `16149367266`.
 - [Active-field / DOCPROPERTY trace](https://github.com/meicamghe/EMWAT-Linux/actions/runs/48022106631) — artifact ID `16150825738`.
 - [Diagnostic-string trace](https://github.com/meicamghe/EMWAT-Linux/actions/runs/48023636606) — artifact ID `16150717255`.
@@ -34,7 +34,7 @@ All five workflows completed successfully for code/analysis head `dd68415c62fde7
 - [Expanded +0x68/+0x6C and TWrapRecord trace](https://github.com/meicamghe/EMWAT-Linux/actions/runs/48025095329) — success; artifact ID `16153285193`. It confirms helper body semantics and the `urlencoded`/`base64` encoding labels.
 - [TDocumentCProperty / Word field destination-labelled trace](https://github.com/meicamghe/EMWAT-Linux/actions/runs/48026784743) — completed successfully; artifact ID `16152286689`, SHA-256 `4164e3cf710ce6824d74dc60deedaa19fee595b2e5d1d9d6fb88d4f67b54a654`. It confirms two distinct Word write destination branches in `FillImageField`. Important limitation: the attempted `0x004CCBxx` targets decode as invalid binary/code-like data, so exact `Index`/`Prop` format strings remain unresolved.
 
-The successive documentation-only commits after the trace workflow update triggered fresh component validations. At the last poll, some runs had passed (Python bridge and GTK on one docs head) while Debian package and offline-installer jobs were still running; later docs-only commits triggered another set. Do not claim the latest branch head is fully green until the four component workflows complete for that head. The older successful runs above validate only their recorded code heads.
+The four latest component workflows above all completed successfully for implementation head `c4f4520`. Subsequent branch changes through current head `71ef375` are documentation-only (including `[skip ci]` handoff corrections); no executable source or packaging script changed after the tested head.
 
 ## Immediate next work
 
