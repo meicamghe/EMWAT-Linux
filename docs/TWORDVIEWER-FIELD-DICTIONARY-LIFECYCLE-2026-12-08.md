@@ -31,7 +31,9 @@ corresponding dictionary methods, not guessed from the field offsets.
 The `FillImageField` body uses the dictionary at `TWordViwer +0x64`:
 
 - `0x004D3DF8` is TD32-named
-  `TDictionary<UnicodeString,TDocumentCProperty>.ContainsValue`.
+  `TDictionary<UnicodeString,TDocumentCProperty>.ContainsValue` (the
+  `+0x64` field itself is initialized through the corresponding
+  `TObjectDictionary` constructor).
 - `0x004D34B0` is TD32-named
   `TDictionary<UnicodeString,TDocumentCProperty>.SetItem`.
 - `FillImageField` obtains a string from the current field descriptor,
@@ -47,10 +49,11 @@ The XML-config population routine named
 the object at `self +0x40` is used to obtain a collection through slot
 `+0xBC`, retrieve the collection count through `+0xAC`, and retrieve
 individual entries through `+0xC0`. It reads each entry's name/value
-properties through additional interface calls, creates
-`TDocumentCProperty` objects, stores an integer ordinal at object
-offset `+4`, and inserts objects into the dictionaries at `+0x68`
-or `+0x6C` depending on the branch.
+properties through additional interface calls, creates configuration
+objects whose fields are consumed by the `+0x68` and `+0x6C` maps,
+stores an integer ordinal at object offset `+4`, and inserts those
+objects into `+0x68` or `+0x6C` depending on the branch. The
+disassembly does not show an insertion into the `+0x64` dictionary.
 
 The precise COM interface names for slots `+0xBC`, `+0xAC`, and
 `+0xC0` are not asserted here. The receiver's role as a custom-property
