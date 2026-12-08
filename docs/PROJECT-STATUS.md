@@ -5,7 +5,7 @@
 - Repository: [meicamghe/EMWAT-Linux](https://github.com/meicamghe/EMWAT-Linux)
 - Current branch: `release/offline-test-baseline-20261205`
 - For the exact current commit, use the [release branch](https://github.com/meicamghe/EMWAT-Linux/tree/release/offline-test-baseline-20261205); this status note is a rolling handoff, not a pinned SHA snapshot.
-- Current branch head at this handoff: `235d26c1181eddfb5b603d829c966c7e710e7a6b`. The implementation commit adding explicit Writer `XTextRange` updates is `12d9c1f`; focused range-update unit tests are in `dfaec52`; the real UNO bookmark save/reopen test is `b179a68`. The latest trace-workflow expansion adds protection-field producer and Delphi Variant helper evidence.
+- Current branch head at this handoff: `2ae610a5e21fbcc1897f19f47d446be0b0e747a8` (the latest commits after tested code head `235d26c` are documentation-only). The implementation commit adding explicit Writer `XTextRange` updates is `12d9c1f`; focused range-update unit tests are in `dfaec52`; the real UNO bookmark save/reopen test is `b179a68`. The latest trace-workflow expansion adds protection-field producer and Delphi Variant helper evidence.
 - [PR #12](https://github.com/meicamghe/EMWAT-Linux/pull/12): open, Draft, not merged. Do not merge without explicit instruction.
 
 ## Current findings
@@ -20,17 +20,17 @@
 
 ## CI and artifacts
 
-All five application workflows completed successfully for implementation/test head `5a14cb24c3d7c8c79a721ed6760cd8917ea3eead`: Python bridge, GTK desktop smoke test, Debian package, Ubuntu 26.04 offline installer, and real LibreOffice UNO bookmark text-range save/export/reopen. The offline workflow installed in a clean Ubuntu 26.04 container with `--network none`. A follow-up trace/workflow-only head `235d26c` has Python, GTK, Debian package, and UNO integration green; its offline installer run is still in progress at the time of this handoff.
+All five application workflows completed successfully for implementation/test head `5a14cb24c3d7c8c79a721ed6760cd8917ea3eead`: Python bridge, GTK desktop smoke test, Debian package, Ubuntu 26.04 offline installer, and real LibreOffice UNO bookmark text-range save/export/reopen. The offline workflow installed in a clean Ubuntu 26.04 container with `--network none`. Follow-up trace/workflow-only head `235d26c` has all five application workflows green, including the offline installer after its stale test-image pin was corrected. Subsequent commits through current head `2ae610a` only update documentation.
 
 - [Python bridge transport](https://github.com/meicamghe/EMWAT-Linux/actions/runs/48042391023) — success.
 - [GTK desktop smoke test](https://github.com/meicamghe/EMWAT-Linux/actions/runs/48042391033) — success.
 - [Debian package lifecycle](https://github.com/meicamghe/EMWAT-Linux/actions/runs/48042393241) — success.
-- [Ubuntu 26.04 offline installer](https://github.com/meicamghe/EMWAT-Linux/actions/runs/48042390993) — success; clean container install with networking disabled.
+- [Ubuntu 26.04 offline installer](https://github.com/meicamghe/EMWAT-Linux/actions/runs/48043001302) — success; clean container install with networking disabled and the secondary 26.2.6.3 package metadata check.
 - [LibreOffice UNO integration / Persian text range save-reopen](https://github.com/meicamghe/EMWAT-Linux/actions/runs/48042390921) — success.
-- Latest inspected offline artifact: run `48042390993`, artifact ID `16158233342`. It contains 230 Debian packages, zero `libreoffice*.deb` packages, and both matching UNO binding packages. Outer ZIP SHA-256: `694edb3bac15515338414d4104ef4cec421b4932a3f13ba17418405d9b9a5d54`; inner tar.gz SHA-256: `0bada00de941ca2a04946d99f3b79a7aafed690b355a6c3788949089328f7ed7`. All 237 entries in the inner `SHA256SUMS` passed verification. The latest artifact has not been installed on the user's actual VM.
+- Latest inspected offline artifact: run `48043001302`, artifact ID `16159479033`. It contains 230 Debian packages, zero `libreoffice*.deb` packages, and both matching UNO binding packages. Outer ZIP SHA-256: `6f87d6e8993c764b5ecfc93f77d6ddab029a433b852633b6a6968c8d2b5c7d05`; inner tar.gz SHA-256: `3fd68e01c4f8426083826d1b4c2b4cec8762667c426591a1ccb757977c304c26`. All 237 entries in the inner `SHA256SUMS` passed verification. The latest artifact has not been installed on the user's actual VM.
 - [WordViewer field-index / protection helper trace](https://github.com/meicamghe/EMWAT-Linux/actions/runs/48037372161) — success; artifact ID `16158190551`. It traces the `+0xFC` and `+0x100` accesses, `GetXmlFieldInfo` paths and raw RTL thunk ranges. The call at `0x00403550` is an import thunk at IAT `0x0062F380`; its imported symbol identity still needs confirmation from the expanded import-table artifact.
 - [Follow-up protection producer / Variant helper trace](https://github.com/meicamghe/EMWAT-Linux/actions/runs/48042989421) — in progress at last poll; expands `ProtectDocument`, `RollBackOriginalOptions`, `OnTmrAutoSave`, and import-table output.
-- The previous offline workflow run `48039639229` failed only while building a disposable test image pinned to the now-unavailable LibreOffice 26.2.6.3 package version; the actual current-version offline install path passed on the prior tested head. The workflow was corrected to verify the retained 26.2.6.3 UNO package's metadata instead of trying to install a retired Writer package. The corrected offline run is `48043001302`, still in progress at this handoff.
+- The previous offline workflow run `48039639229` failed only while building a disposable test image pinned to the now-unavailable LibreOffice 26.2.6.3 package version; the current-version offline install path itself was not the cause. The workflow was corrected to verify the retained 26.2.6.3 UNO package's exact version/dependency metadata instead of trying to install a retired Writer package. The corrected offline run `48043001302` passed.
 
 PR #12 remains open, Draft, and unmerged. The current head includes no live Almas/template roundtrip or physical printer/scanner acceptance.
  
