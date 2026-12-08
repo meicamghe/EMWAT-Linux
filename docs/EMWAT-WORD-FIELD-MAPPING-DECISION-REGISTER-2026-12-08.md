@@ -110,7 +110,7 @@ All five workflows completed successfully for audited code head `d3cfe35abab18db
   - Size: 124,713 bytes
   - [Open trace run and inspect/download its artifact](https://github.com/meicamghe/EMWAT-Linux/actions/runs/48018949856)
 
-The trace artifact has been generated successfully, but its detailed contents still need to be inspected before deciding whether the `+0x64` producer or the exact COM setter has been resolved. Workflow success is not proof of those semantic conclusions.
+The extended trace artifact has been downloaded and inspected. It resolves the `+0x64` producer and the actual Add/ContainsKey/GetItem body semantics. It does not resolve the final Word COM setter or the full input-value-to-setter flow; workflow success is not proof of those remaining semantic conclusions.
 
 ### Important target compatibility check — LibreOffice UNO ABI
 
