@@ -66,7 +66,7 @@ jobs:
           PY
           cat > "$tmp/bin/systemctl" <<'SH'
           #!/bin/sh
-          printf '%s\\n' "$*" >> "$SYSTEMCTL_LOG"
+          printf '%s\n' "$*" >> "$SYSTEMCTL_LOG"
           exit 0
           SH
           cat > "$tmp/bin/ss" <<'SH'
@@ -74,11 +74,11 @@ jobs:
           exit 0
           SH
           chmod +x "$tmp/bin/systemctl" "$tmp/bin/ss"
-          HOME="$tmp/home" \\
-          XDG_CONFIG_HOME="$tmp/home/.config" \\
-          XDG_DATA_HOME="$tmp/data" \\
-          XDG_RUNTIME_DIR="$tmp/run" \\
-          SYSTEMCTL_LOG="$tmp/systemctl.log" \\
+          HOME="$tmp/home" \
+          XDG_CONFIG_HOME="$tmp/home/.config" \
+          XDG_DATA_HOME="$tmp/data" \
+          XDG_RUNTIME_DIR="$tmp/run" \
+          SYSTEMCTL_LOG="$tmp/systemctl.log" \
           PATH="$tmp/bin:$PATH" sh packaging/install-user-service.sh
           test -s "$tmp/home/.config/systemd/user/emwat-linux-bridge.service"
           test "$(readlink "$tmp/home/.config/systemd/user/emwat.service")" = "emwat-linux-bridge.service"
