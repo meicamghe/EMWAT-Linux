@@ -30,7 +30,7 @@ jobs:
         run: |
           set -euo pipefail
           mkdir -p wordviewer-runtime-maps
-          targets=(004D1808 004BB81C 004CB638 004B7724 004C0550 004BFC18 004BCA88 004BC980 004BC30C 004C009C 004C02EC 004C0410)
+          targets=(004D1808 004BB81C 004CB638 004B7724 004D12D0 004D1454 004D0D24 004C0550 004BFC18 004BCA88 004BC980 004BC30C 004C009C 004C02EC 004C0410)
           pids=()
           for target in "${targets[@]}"; do
             (
@@ -67,11 +67,13 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          for target in 004D1808 004BB81C 004CB638 004B7724; do
+          for target in 004D1808 004BB81C 004CB638 004B7724 004D12D0 004D1454 004D0D24; do
             echo "===== COMPLETE PROCEDURE EXCERPT: $target ====="
             sed -n '1,220p' "wordviewer-runtime-maps/procedure-$target.md"
           done
           echo "===== TWordViwer field-offset references: +0x64/+0x68/+0x6C/+0xE8/+0xEC/+0xF0 ====="
+          echo "===== XML CONFIG LOADER / CUSTOM PROPERTY SYMBOL ADDRESSES ====="
+          grep -E 'AddXmlWordConfigFieldsToDic|AddCustomDocPropertiesToDic|GetDocFieldName|FillPrintOptionForm|LoadDocument' wordviewer-runtime-maps/class-symbols.md || true
           awk '
             /^## / { method=$0 }
             /field \+0x(64|68|6C|E8|EC|F0) / { print method; print; if (getline) print }
