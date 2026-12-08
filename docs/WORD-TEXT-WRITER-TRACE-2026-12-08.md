@@ -12,7 +12,7 @@ This is a negative but actionable result: do not add a guessed `wordConfig.field
 |---|---:|---|---|
 | `TWordViwer.FillField` | `0x004BC2C4` | Appends a UnicodeString to the internal `TWordViwer+0x60` collection | No |
 | `TWordViwer.FillTextField` | `0x004BC980` | Dispatches empty and `text/plain` descriptors to `FillImageField`; non-equal non-empty descriptors skip that call | No setter identity proven in this dispatcher |
-| `TWordViwer.FillImageField` | `0x004BC30C` | Reads Word `Field.Result` / `Range.Text`; queries the `+0x64` map by key and retrieves the associated `TDocumentCProperty.Index` | No setter confirmed |
+| `TWordViwer.FillImageField` | `0x004BC30C` | Queries the `+0x64` map; otherwise calls `Field.Get_Result` (+0x40), `Range.Set_Text` (+0x20), then `Field.Set_Locked(True)` (+0x38) | **Yes — native plain-text setter proven** |
 | `TWordViwer.SetFieldValue` | `0x004BFDB0` | Decodes field value according to the XML `encryption` attribute (including Base64 and URL-encoded forms) and updates the `TXmlWordConfigField` model | No; model update only |
 | `TWordViwer.GetFieldValue` | `0x004BFD38` | Reads the internal XML-field dictionary at `self+0x68` | No; dictionary getter |
 | `TWordViwer.GetDocFieldIndex` | `0x004C0550` | Enumerates Word fields and resolves them against active XML/twin-field metadata | No setter confirmed |
@@ -31,7 +31,7 @@ This is a negative but actionable result: do not add a guessed `wordConfig.field
 
 ## COM/vtable evidence
 
-- The Word `Field.Result` and `Range.Text` accesses observed in `FillImageField` use getter-shaped calls.
+- The Word XP type-library crosswalk now resolves the `FillImageField` calls as `Field.Get_Result` (+0x40) followed by `Range.Set_Text` (+0x20); the latter is the actual text setter.
 - The TD32-aware vtable scan covered `EmwatConsts`, `ScanRequestXML`, and `frmWordPrintOptionUnit`, checking slots `+0x20`, `+0x24`, `+0x40`, and `+0x44`.
 - In the application modules, no `+0x44` call corresponding to the `Field.Set_Result` candidate was found.
 - The only `+0x24` calls in the relevant application code were in `TWordViwer.RollBackOriginalOptions` and `ScanRequestXML.ProcessWords`; their call shapes and contexts are getter/helper operations, not a BSTR text assignment.
@@ -101,7 +101,7 @@ The prior table's generic dictionary method labels were misleading. The extended
 - `0x004D3DF8` behaves as `ContainsKey(UnicodeString)`, although TD32 labels it `ContainsValue(TDocumentCProperty)`.
 - `0x004D34B0` behaves as `GetItem(UnicodeString)`, although TD32 labels it `SetItem`.
 
-This resolves the map producer and the lookup semantics; it does **not** resolve the final COM setter. The calls to Word `Field.Result` and `Range.Text` observed in `FillImageField` remain getter-shaped, and the exact property setter/input value flow remains open. See [the full correction and disassembly evidence](TDOCUMENTCPROPERTY-PRODUCER-AND-GENERIC-METHOD-SEMANTICS-2026-12-08.md).
+This resolves the map producer and lookup semantics. The separate Field.Result.Text setter is now proven from the Office 10 WordXP.pas vtable declaration; see [the Word XP setter crosswalk](WORDXP-TYPELIB-FIELD-RANGE-SETTER-TRACE-2026-12-08.md).
 
 
 
@@ -111,9 +111,9 @@ The new active-field trace separates two previously conflated structures:
 - `TWordViwer+0x60` is a dynamic array of active-field strings. `FillField` (`0x004BC2C4`) appends a string to it; `AddFieldInActivefields` (`0x004BC278`) actually checks membership.
 - `FindFieldInActivefields` (`0x004BC170`) parses a Word field-code string. When it sees `DOCPROPERTY`, it extracts the property-name token after the command; otherwise it returns the original string. `FillPrintDocFields` uses that normalized key against the separate `+0x64` dictionary.
 
-`FillImageField` consumes a caller-supplied key, queries `+0x64`, and reads the associated `TDocumentCProperty.Index`. Its decoded log text includes `"%s" field value stored in CustomDocumentProperties[%d]`. Separately, it reads `Field.Result` and `Range.Text` via getter-shaped calls; when its `+0xFC` index is present it also calls document-interface slots `+0x2F0` and `+0x2EC`, then logs `field value stored on Field.Result.Text area.` The exact COM semantics/direction of those document-interface calls remain unproven pending WordXP type-library confirmation. The field-interface `+0x38` call receives `-1` immediately before the `field locked.` log.
+`FillImageField` consumes a caller-supplied key and queries `+0x64`. If the key is found, it reads `TDocumentCProperty.Index`, logs `CustomDocumentProperties[index]`, and returns early; that path is not a property setter. Otherwise the routine calls `Field.Get_Result` then `Range.Set_Text(value)`, and finally `Field.Set_Locked(True)`. One pre-write path also invokes +0x2F0/+0x2EC on an additional interface; those calls still need exact receiver/argument mapping.
 
-These findings refine the dataflow but do not change the main boundary: no general-purpose Word text setter or complete Almas-to-Writer mapping is yet proven. See [the active-field parser and COM boundary report](WORD-ACTIVE-FIELD-INDEX-AND-DOCPROPERTY-PARSER-2026-12-08.md).
+The native text setter is therefore proven, but complete Almas field-ID/value-to-Word.Field mapping and Writer UNO equivalence remain open. See [the active-field parser and COM boundary report](WORD-ACTIVE-FIELD-INDEX-AND-DOCPROPERTY-PARSER-2026-12-08.md) and [the Word XP setter crosswalk](WORDXP-TYPELIB-FIELD-RANGE-SETTER-TRACE-2026-12-08.md).
 
 
 ## Word XP type-library resolution — 2026-12-08
