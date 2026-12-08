@@ -91,7 +91,8 @@ jobs:
           import subprocess
           import sys
           source = pathlib.Path('wordviewer-runtime-maps/TDocumentCProperty-dictionary-methods.md').read_text()
-          vas = sorted(set(re.findall(r'\x60(0x[0-9A-Fa-f]{8})\x60', source)))
+          rows = [line for line in source.splitlines() if 'TDocumentCProperty' in line]
+          vas = sorted(set(re.findall(r'\x60(0x[0-9A-Fa-f]{8})\x60', '\\n'.join(rows))))
           def trace(va):
               out = f'wordviewer-runtime-maps/dictionary-method-callers-{va[2:]}.md'
               subprocess.run([sys.executable, 'tools/trace_td32_callers.py',
