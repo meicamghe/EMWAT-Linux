@@ -56,7 +56,7 @@ No direct caller is a method named `FillPrintDocFields`, and the callee body its
 | `Receivers`, `ReceiverDeps`, `ccReceivers`, `ccReceiverDeps` | `FillImageField` bypasses custom-property dictionary and uses Word `Field.Result.Text` | Result.Text destination confirmed for this native path |
 | Other IDs found in runtime custom-property dictionary | `FillImageField` uses `CustomDocumentProperties[index]` | Custom-property destination confirmed for this native path |
 | Other IDs absent from that dictionary | `FillImageField` falls back to Word `Field.Result.Text` and checks locked state | Result.Text fallback confirmed for this native path |
-| `text/plain` branch in `FillTextField` | It does not call `FillImageField`; non-text/empty-descriptor branches do | Plain-text writer remains unresolved |
+| `text/plain` branch in `FillTextField` | Equal `text/plain` and empty descriptors call `FillImageField`; non-equal non-empty descriptors skip that call | Dispatch is confirmed; final text setter remains unresolved |
 | `letterId` | Project-owner clarification | Letter number; keep distinct from `LetterRegistrationNo` |
 | `LetterRegistrationDate`, `LetterRegistrationNo`, `ProduceDate` | Separate native special transform gate and component-reversal helper | Do not globally transform; runtime key gate must be established |
 
@@ -83,3 +83,20 @@ The direct-call scan resolves two callers of `FillPrintDocFields` at `0x004CB638
 - `TWordViwer.GetFieldIndexInList` calls it at `0x004CB338`.
 
 This places `FillPrintDocFields` inside the broader field-discovery/indexing workflow; its name must not be read as proof that it is exclusively a print-time operation. The method accepts Word `Document` and `Fields` interfaces and performs substantial indirect interface dispatch. The current trace does not yet resolve which dispatch is the `Field.Result.Text` setter or establish a complete plain-text ID map. The next trace must identify the exact interface/vtable method and follow its value argument, rather than infer a setter from method names or slot numbers.
+
+
+## Control-flow correction — 2026-12-08
+
+The earlier destination-map statement that `text/plain` does not call
+`FillImageField` is superseded. The corrected disassembly in
+[`FILLTEXTFIELD-CONTROL-FLOW-CORRECTION-2026-12-08.md](FILLTEXTFIELD-CONTROL-FLOW-CORRECTION-2026-12-08.md)
+shows that `System.Sysutils.CompareText` equality on the `text/plain`
+descriptor falls through to the call to `FillImageField`; the empty
+descriptor path calls it as well.
+
+This changes only the control-flow classification. It does not prove that
+`FillImageField` writes every plain-text field, nor does it identify the
+specific COM setter or establish the field-ID-to-Writer mapping. The
+`SetFieldValue` classification above remains unchanged: it prepares/decodes
+a string and is not itself the document writer. No production mapping change
+is implied.
