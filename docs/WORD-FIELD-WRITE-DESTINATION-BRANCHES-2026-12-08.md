@@ -1,0 +1,79 @@
+# Word field write destinations — FillImageField COM branch trace (2026-12-08)
+
+## Evidence source
+
+- Repository: `meicamghe/EMWAT-Linux`
+- Branch: `release/offline-test-baseline-20261205`
+- Native module: `EmwatMethods.bpl1`
+- Procedure: `TWordViwer.FillImageField`, VA `0x004BC30C–0x004BC97F`
+- Dispatch wrapper: `FillTextField`, VA `0x004BC980–0x004BCA87`
+- Trace workflow: [run 48026784743](https://github.com/meicamghe/EMWAT-Linux/actions/runs/48026784743), completed successfully.
+- Artifact: `emwat-wordviewer-runtime-maps`, ID `16152286689`, SHA-256 `4164e3cf710ce6824d74dc60deedaa19fee595b2e5d1d9d6fb88d4f67b54a654`.
+
+The artifact's procedure disassembly and decoded literal strings are the evidence. Workflow success means the extraction completed; it does not mean every requested string target decoded correctly.
+
+## Confirmed dispatch
+
+`FillTextField` checks the field descriptor and calls `FillImageField` when the descriptor is empty or equals `text/plain`. A non-empty descriptor unequal to `text/plain` skips that call. This establishes that plain-text Word fields enter the same downstream writer routine; it does not by itself identify the setter.
+
+## Confirmed destination branches in FillImageField
+
+`FillImageField` first uses the field name to query `TWordViwer+0x64` (the `TDocumentCProperty` map):
+
+- `0x004BC42B`: key lookup in the `+0x64` map via `0x004D3DF8` (body-confirmed ContainsKey).
+- `0x004BC45E`: retrieves the `TDocumentCProperty` object via `0x004D34B0` (body-confirmed GetItem).
+- `0x004BC463`: reads object `Index` at `+0x04`.
+
+The routine has two materially different write paths:
+
+### A. Indexed CustomDocumentProperties path
+
+The branch at `0x004BC4EF–0x004BC582` is selected when the per-field index is not `-1`. The disassembly performs COM vtable calls on the Word document/field interfaces, including offsets `+0x2F0`, `+0x40`, `+0x20`, and `+0x2EC`. The routine emits the literal diagnostic:
+
+```
+"%s" field value stored in CustomDocumentProperties[%d]
+```
+
+The diagnostic is referenced at `0x004BC82C` and emitted from the indexed branch at `0x004BC4BB–0x004BC4CA`. Together with the preceding `+0x64` lookup and `Index` load, this confirms the indexed custom-document-property destination family.
+
+**Not yet proven:** the exact WordXP type-library member names corresponding to the COM vtable slots, the exact source of the value argument, and whether `Prop` is used as the property name, an intermediate key, or a separate discriminator in every producer branch. Do not assign names to the vtable slots from offsets alone.
+
+### B. Field.Result.Text path
+
+The alternative branch at `0x004BC584–0x004BC5BE` obtains a returned interface through the field object's `+0x40` vtable call and then invokes `+0x20` on that returned interface. Immediately afterward it emits the literal diagnostic:
+
+```
+field value stored on Field.Result.Text area.
+```
+
+The literal is referenced at `0x004BC8A8`; the log call occurs at `0x004BC5BE–0x004BC5CA`. The routine then invokes another field-interface method at `+0x38` with `-1`, followed by the diagnostic `field locked.` at `0x004BC910`.
+
+This confirms a distinct Word field-result destination path. The exact interface slot names and whether the `+0x38` call is a lock-state setter remain subject to type-library/vtable resolution.
+
+## Important correction to the latest format-string trace
+
+Run `48026784743` succeeded and produced the requested procedure artifacts. However, the added targets `0x004CCB38`, `0x004CCB44`, `0x004CCB60`, `0x004CCB6C`, `0x004CCB80`, `0x004CCB90`, and `0x004CCBA0` did **not** decode as valid Delphi string literals: their output is binary/code-like garbage. Therefore this run does not resolve the exact format strings used to construct `TDocumentCProperty.Index` and `Prop`. The run's success must not be reported as successful decoding of those constants.
+
+The useful confirmed diagnostic literals are instead the correctly decoded strings at `0x004BC82C` and `0x004BC8A8`, both in the earlier FillImageField string inventory already included in the artifact.
+
+## Implications for Linux Writer mapping
+
+The native behavior is not a single “text field setter”:
+
+1. Some fields are routed through an indexed CustomDocumentProperties destination.
+2. Other fields are written through the Word field result's Result.Text destination.
+3. The `+0x64` map and its `Index` are part of selecting the branch; this must not be conflated with the separate `+0x68` WordConfig field map or `+0x6C` TwinField map.
+4. LibreOffice must represent these as separate explicit mapping kinds. A Writer custom property update is not automatically equivalent to a Writer text-field/range update.
+5. The existing guarded Writer update APIs remain usable as low-level mechanisms, but the service must not select a destination from field-name similarity or enumeration order.
+
+## Next reverse-engineering tasks
+
+1. Resolve the WordXP COM interface vtables for the document `+0x2F0/+0x2EC` calls and field `+0x40/+0x38` calls using the exact type library/interface inheritance and argument order.
+2. Trace the value source passed to each COM call, including the `TDocumentCProperty.Prop` field and the actual field text/value object.
+3. Correct the PE string decoder's target-address handling for the `0x004CCBxx` constants; verify section mapping and Delphi UnicodeString header/pointer interpretation before retrying.
+4. Build separate fixture-backed Writer mapping records for CustomDocumentProperties and Field.Result.Text. Keep unknown entries untouched.
+5. Add regression tests for both branches, including empty values, Persian text, duplicate field names, and roundtrip serialization.
+
+## Validation boundary
+
+This is static reverse-engineering evidence from the supplied native binary. It does not prove that the current Linux service applies WordConfig values to Writer, nor that all Almas templates use either branch in the same way. Live Almas roundtrip and physical printer/scanner acceptance remain untested.
