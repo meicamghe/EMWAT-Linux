@@ -102,7 +102,7 @@ The earlier trace note missed the string argument because it was pushed before t
 
 ### Additional pre-write path (+0xFC != -1)
 
-The alternate path at 0x004BC4EF–0x004BC582 calls `_Document.Unprotect`, performs `Field.Get_Result → Range.Set_Text(value)`, then calls `_Document.Protect`. It jumps to the shared diagnostic after the setter and does not execute the direct path's `Field.Set_Locked(True)` call. The exact `Protect.NoReset` value remains open.
+The alternate path at 0x004BC4EF–0x004BC582 calls `_Document.Unprotect`, performs `Field.Get_Result → Range.Set_Text(value)`, then calls `_Document.Protect`. It jumps to the shared diagnostic after the setter. The shared block then calls Field.Set_Locked(True), so both direct and protection-wrapped paths lock the field after writing. The exact Protect.NoReset value remains open.
 
 ### Separate +0x64 map diagnostic path
 
@@ -125,7 +125,7 @@ The slot calculation uses the seven inherited `IUnknown/IDispatch` entries follo
 
 The exact semantic value and initialization rules for the `NoReset` temporary at `[EBP-0x48]` remain unresolved; helper `0x00403550` prepares it from the `+0x100` field. Do not assign a protection mode or password meaning to `TWordViwer+0xFC/+0x100` beyond their argument positions until the owning-field references and producer are traced.
 
-The direct `+0xFC == -1` path does not call `Unprotect` or `Protect`; it performs the text setter and then locks the Word field. The alternate path performs the document protection calls around the same text setter.
+The direct `+0xFC == -1` path does not call Unprotect or Protect; it performs the text setter and reaches the shared Field.Set_Locked(True) block. The alternate path performs Unprotect, the same text setter, Protect, then reaches that same shared Field.Set_Locked(True) block.
 ## Dispatch and value preparation
 
 FillTextField calls the nested FillImageField when the descriptor is empty or equals text/plain. Therefore the confirmed Range.Set_Text path is the native plain-text route for those dispatched fields.
