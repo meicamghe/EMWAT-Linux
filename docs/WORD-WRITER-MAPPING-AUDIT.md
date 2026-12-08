@@ -54,7 +54,8 @@ A regression test covers an interleaved duplicate signer field.
 
 
 ## Native field pipeline evidence updates — 2026-12-08
-- [TWordViwer +0x64 consumer inventory](TWORDVIEWER-DOCUMENT-PROPERTY-MAP-CONSUMERS-2026-12-08.md): adds the confirmed `GetDocFieldName`, `FillPrintOptionForm`, and the destructor cleanup path while keeping the map producer unresolved.
+- [TWordViwer +0x64 consumer inventory](TWORDVIEWER-DOCUMENT-PROPERTY-MAP-CONSUMERS-2026-12-08.md): adds the confirmed `GetDocFieldName`, `FillPrintOptionForm`, and destructor cleanup path while keeping the map producer unresolved.
+- [GetDocFieldName filter sequence and +0xF0 gate](GETDOCFIELDNAME-FILTER-SEQUENCE-AND-F0-GATE-2026-12-08.md): corrects the native gate to equality with `RtlDate` after both `FillPrintOptionForm` and `FillPrintDocFields`; the pure predicate and regression tests were corrected accordingly.
 
 The following follow-up notes supersede earlier control-flow assumptions and
 separate configuration lookup, value normalization, object layout, and
@@ -82,7 +83,9 @@ not `AddXmlWordConfigFieldsToDic`.
   documents conditional `urlencoded` / `base64` transforms and confirms
   this helper is not the final document writer.
 
-These updates are static reverse-engineering evidence only. No production
-field mapping was changed and no live Word/Almas/Ubuntu/LibreOffice regression
+These updates are static reverse-engineering evidence only, with one pure
+compatibility predicate corrected against the decoded native branch. The
+predicate remains disconnected from Writer mutation. No automatic production
+field mapping was enabled and no live Word/Almas/Ubuntu/LibreOffice regression
 was run. Keep `letterId` separate from `LetterRegistrationNo`, and do not
 enable global date reversal based on these findings.
