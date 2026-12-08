@@ -102,12 +102,30 @@ The earlier trace note missed the string argument because it was pushed before t
 
 ### Additional pre-write path (+0xFC != -1)
 
-The alternate path at 0x004BC4EF–0x004BC582 performs additional document/interface calls before converging at 0x004BC5BE. It then reaches the same Field.Get_Result → Range.Set_Text(value) → Field.Set_Locked(True) sequence. The exact receiver and argument semantics for the extra +0x2F0/+0x2EC calls remain a separate proof item; this does not weaken the proven Range text setter.
+The alternate path at 0x004BC4EF–0x004BC582 calls `_Document.Unprotect`, performs `Field.Get_Result → Range.Set_Text(value)`, then calls `_Document.Protect`. It jumps to the shared diagnostic after the setter and does not execute the direct path's `Field.Set_Locked(True)` call. The exact `Protect.NoReset` value remains open.
 
 ### Separate +0x64 map diagnostic path
 
 When the field key is found in TWordViwer+0x64, the routine retrieves TDocumentCProperty.Index and emits the CustomDocumentProperties[index] diagnostic at 0x004BC4BB–0x004BC4CA, then jumps to the epilogue at 0x004BC5EF. This branch does **not** execute the Field.Get_Result/Range.Set_Text calls. The diagnostic proves that the index is reported/classified as a custom-property index; it is not proof that this routine writes the custom property.
 
+## Document protection calls in the alternate path
+
+The same Office 10 `_Document` interface declaration resolves the additional calls in the pre-write path:
+
+| Vtable byte offset | Imported `_Document` method | Callsite |
+|---:|---|---|
+| `+0x2EC` | `Protect(Type, var NoReset, var Password)` | `0x004BC577` |
+| `+0x2F0` | `Unprotect(var Password)` | `0x004BC504` |
+
+The slot calculation uses the seven inherited `IUnknown/IDispatch` entries followed by the declared `_Document` methods. In the native call sequence:
+
+1. `0x004BC4F5–0x004BC504` passes the address at `TWordViwer+0x100` as the `Unprotect.Password` argument, then invokes `_Document.Unprotect`.
+2. The same branch performs `Field.Get_Result → Range.Set_Text(value)`.
+3. `0x004BC549–0x004BC577` passes `TWordViwer+0xFC` as `Protect.Type`, a local temporary at `[EBP-0x48]` as `Protect.NoReset`, and the address at `TWordViwer+0x100` as `Protect.Password`, then invokes `_Document.Protect`.
+
+The exact semantic value and initialization rules for the `NoReset` temporary at `[EBP-0x48]` remain unresolved; helper `0x00403550` prepares it from the `+0x100` field. Do not assign a protection mode or password meaning to `TWordViwer+0xFC/+0x100` beyond their argument positions until the owning-field references and producer are traced.
+
+The direct `+0xFC == -1` path does not call `Unprotect` or `Protect`; it performs the text setter and then locks the Word field. The alternate path performs the document protection calls around the same text setter.
 ## Dispatch and value preparation
 
 FillTextField calls the nested FillImageField when the descriptor is empty or equals text/plain. Therefore the confirmed Range.Set_Text path is the native plain-text route for those dispatched fields.
