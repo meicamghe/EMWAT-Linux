@@ -72,6 +72,15 @@ docker run --rm --platform linux/amd64 \
         mkdir -p "$ARCHIVE_DIR/partial"
         chmod 1777 "$ARCHIVE_DIR" "$ARCHIVE_DIR/partial"
 
+        # Keep both supported preinstalled Writer ABIs in the local APT repo.
+        # Ubuntu 26.04 security images may still have 26.2.6.3 while the
+        # updates pocket supplies 26.2.7.3. Never replace the user's Writer.
+        (
+          cd "$ARCHIVE_DIR"
+          apt-get download 'python3-uno=4:26.2.6.3-0ubuntu0.26.04.2'
+          echo '27e39b7b9d60471046afdb9dbfc05d7156654c434b7cebb1381215c33cda7504  python3-uno_26.2.6.3-0ubuntu0.26.04.2_amd64.deb' | sha256sum -c -
+        )
+
         attempt=1
         until apt-get $APT_NET_OPTS \
           -o Dir::Cache::archives="$ARCHIVE_DIR" \
@@ -97,7 +106,7 @@ docker run --rm --platform linux/amd64 \
 (
     cd "$stage/$bundle_name/debs"
     rm -rf partial lock
-    dpkg-scanpackages . /dev/null > Packages
+    dpkg-scanpackages --multiversion . /dev/null > Packages
     gzip -9c Packages > Packages.gz
 )
 
