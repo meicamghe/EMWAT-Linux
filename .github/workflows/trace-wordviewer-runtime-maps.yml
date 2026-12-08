@@ -1,0 +1,69 @@
+name: Trace WordViewer runtime maps and field index domains
+on:
+  push:
+    paths:
+      - '.github/workflows/trace-wordviewer-runtime-maps.yml'
+      - 'analysis-input/EmwatMethods.bpl1'
+      - 'tools/trace_td32_procedure.py'
+      - 'tools/trace_td32_callers.py'
+      - 'tools/scan_pe_pointer_refs.py'
+      - 'tools/scan_td32_class_field_refs.py'
+      - 'tools/find_td32_class_procedures.py'
+      - 'tools/list_td32_symbols.py'
+      - 'tools/decode_pe_strings.py'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  wordviewer-runtime-maps:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pip install pefile capstone
+      - name: Trace full procedures, callers and pointer references concurrently
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p wordviewer-runtime-maps
+          targets=(004D1808 004BB81C 004CB638 004B7724 004C0550 004BFC18 004BCA88 004BC980 004BC30C 004C009C 004C02EC 004C0410)
+          pids=()
+          for target in "${targets[@]}"; do
+            (
+              set -e
+              python tools/trace_td32_procedure.py analysis-input/EmwatMethods.bpl1 0x$target "wordviewer-runtime-maps/procedure-$target.md"
+              python tools/trace_td32_callers.py analysis-input/EmwatMethods.bpl1 0x$target "wordviewer-runtime-maps/callers-$target.md"
+              python tools/scan_pe_pointer_refs.py analysis-input/EmwatMethods.bpl1 0x$target "wordviewer-runtime-maps/pointer-refs-$target.md"
+            ) &
+            pids+=("$!")
+          done
+          status=0
+          for pid in "${pids[@]}"; do wait "$pid" || status=1; done
+          exit "$status"
+      - name: Scan class fields and native index domains
+        shell: bash
+        run: |
+          set -euo pipefail
+          python tools/scan_td32_class_field_refs.py analysis-input/EmwatMethods.bpl1 TWordViwer wordviewer-runtime-maps/TWordViwer-index-domains.md --offsets 0x40 0x44 0x60 0x64 0x68 0x6C 0xE8 0xEC 0xF0
+          python tools/scan_td32_class_field_refs.py analysis-input/EmwatMethods.bpl1 TDocumentCProperty wordviewer-runtime-maps/TDocumentCProperty-layout-refs.md --offsets 0x04 0x08
+          python tools/scan_td32_class_field_refs.py analysis-input/EmwatMethods.bpl1 TXmlWordConfigField wordviewer-runtime-maps/TXmlWordConfigField-layout-refs.md --offsets 0x04 0x08
+          python tools/scan_td32_class_field_refs.py analysis-input/EmwatMethods.bpl1 TXmlWordConfigTwinField wordviewer-runtime-maps/TXmlWordConfigTwinField-layout-refs.md --offsets 0x04 0x08 0x0C 0x10
+          python tools/list_td32_symbols.py analysis-input/EmwatMethods.bpl1 TWordViwer TDocumentCProperty TXmlWordConfigField TXmlWordConfigTwinField > wordviewer-runtime-maps/class-symbols.md
+      - name: Decode nearby runtime decision strings
+        run: |
+          python tools/decode_pe_strings.py analysis-input/EmwatMethods.bpl1 \
+            0x004D1704 0x004D1768 0x004D1778 0x004D13F0 0x004D1384 \
+            0x004BBE24 0x004BBE58 0x004BBE9C 0x004BBEE8 \
+            0x004BBF1C 0x004BBF6C 0x004BC08C 0x004BC0C0 \
+            0x004BC23C 0x004BC260 0x004BC274 0x004D0BD0 \
+            0x004D0BF0 0x004D0C18 0x004D0C3C 0x004D0C5C \
+            0x004D0C60 0x004D0C70 0x004D0CC8 \
+            > wordviewer-runtime-maps/runtime-decision-strings.md
+      - uses: actions/upload-artifact@v4
+        with:
+          name: emwat-wordviewer-runtime-maps
+          path: wordviewer-runtime-maps/
