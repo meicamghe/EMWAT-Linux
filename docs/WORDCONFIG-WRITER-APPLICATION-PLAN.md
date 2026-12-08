@@ -10,6 +10,19 @@ Status: implementation boundary and acceptance contract; no guessed field mappin
 - `field_mapping_audit` reports exact-name intersections and unambiguous case-only candidates. It deliberately does not treat enumeration-order similarity as semantic equivalence.
 - `LibreOfficeAdapter.open_document()` currently opens the document payload but does not apply WordConfig to Writer. This is the remaining integration gap.
 
+## Native Word destination evidence — 2026-12-08
+
+The latest `FillImageField` trace identifies two destination-labelled branches after lookup in the separate `TWordViwer+0x64` `TDocumentCProperty` map:
+
+- an indexed branch whose diagnostic names `CustomDocumentProperties[index]`;
+- a second branch whose diagnostic names the `Field.Result.Text` area.
+
+These are not yet two proven setters. The `Field +0x40` / returned-interface `+0x20` sequence in the second branch is getter-shaped at the observed callsite; the exact WordXP COM slot names, receivers, and value argument flow remain unresolved. The `0x004CCBxx` format-string targets in trace run `48026784743` did not decode as valid string literals.
+
+The current Writer method `apply_word_config_text_fields()` is specifically a custom-property pipeline: explicit field-index → existing UNO user-defined property name, decode value, set the property, then refresh imported Writer text fields. It is not a direct Writer range/text setter and must not be described as implementing the native `Field.Result.Text` branch.
+
+Detailed evidence and limits: [native destination-labelled branches](WORD-FIELD-WRITE-DESTINATION-BRANCHES-2026-12-08.md).
+
 ## Mapping policy
 
 A mapping candidate is not a mapping decision. Production application must require all of the following:
