@@ -89,3 +89,6 @@ predicate remains disconnected from Writer mutation. No automatic production
 field mapping was enabled and no live Word/Almas/Ubuntu/LibreOffice regression
 was run. Keep `letterId` separate from `LetterRegistrationNo`, and do not
 enable global date reversal based on these findings.
+
+## Plain-text dispatch and mapping boundary — 2026-12-08
+- [Plain-text field mapping boundary](PLAIN-TEXT-FIELD-MAPPING-BOUNDARY-2026-12-08.md): consolidates the corrected `text/plain` dispatch, clarifies that no general Word/Writer text setter is proven, records the current bridge wiring boundary, and lists the fixture-level proof required before enabling writes.
