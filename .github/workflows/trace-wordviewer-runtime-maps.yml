@@ -112,7 +112,7 @@ jobs:
           echo "===== WORD FIELD TYPE CONSTANTS ====="
           cat wordviewer-runtime-maps/runtime-decision-strings.md
           echo "===== FIELD INDEX HELPER / CUSTOM PROPERTY TAIL ====="
-          cat wordviewer-runtime-maps/GetDocFieldIndex-target-004B8A84.md
+          cat wordviewer-runtime-maps/Word-field-helper-004B8A84.md
           cat wordviewer-runtime-maps/AddCustomDocProperties-tail-004D16FD.md
           echo "===== DOCUMENT PROPERTY DICTIONARY CALLERS ====="
           cat wordviewer-runtime-maps/callers-TDocumentCProperty-SetItem.md
