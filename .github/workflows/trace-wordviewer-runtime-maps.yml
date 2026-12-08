@@ -98,7 +98,7 @@ jobs:
           source = pathlib.Path('wordviewer-runtime-maps/TDocumentCProperty-dictionary-methods.md').read_text()
           rows = [line for line in source.splitlines()
                   if 'TDocumentCProperty' in line and any(token in line for token in
-                     ('@Add)]
+                     ('@Add', '@SetItem', '@DoAdd', '@RehashAdd', '@AddOrSetValue'))]
           vas = sorted({match.group(1) for line in rows
                         for match in re.finditer(r'\x60(0x[0-9A-Fa-f]{8})\x60', line)})
           def trace(va):
