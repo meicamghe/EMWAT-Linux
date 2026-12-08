@@ -64,7 +64,7 @@ jobs:
           python tools/scan_td32_class_field_refs.py analysis-input/EmwatMethods.bpl1 TXmlWordConfigField wordviewer-runtime-maps/TXmlWordConfigField-layout-refs.md --offsets 0x04 0x08
           python tools/scan_td32_class_field_refs.py analysis-input/EmwatMethods.bpl1 TXmlWordConfigTwinField wordviewer-runtime-maps/TXmlWordConfigTwinField-layout-refs.md --offsets 0x04 0x08 0x0C 0x10
           python tools/list_td32_symbols.py analysis-input/EmwatMethods.bpl1 TWordViwer TDocumentCProperty TXmlWordConfigField TXmlWordConfigTwinField > wordviewer-runtime-maps/class-symbols.md
-          python tools/list_td32_symbols.py analysis-input/EmwatMethods.bpl1 FillImgFldsForPrint FillTextField GetDocFieldIndex FillMSWFields SetFieldValue > wordviewer-runtime-maps/word-write-symbols.md
+          python tools/list_td32_symbols.py analysis-input/EmwatMethods.bpl1 FillImgFldsForPrint FillTextField GetDocFieldIndex FillMSWFields SetFieldValue GetFieldIndexInList CollectFieldsSets AddCustomDocPropertiesToDic GetXmlFieldInfo > wordviewer-runtime-maps/word-write-symbols.md
           python - <<'PY'
           import concurrent.futures
           import pathlib
@@ -140,6 +140,16 @@ jobs:
               '\n'.join(outputs) + '\n')
           PY
           while read -r f; do cat "$f" || true; done < wordviewer-runtime-maps/dictionary-method-caller-index.txt
+          echo "===== RAW RTL / COM HELPER CODE RANGES ====="
+          python tools/trace_pe_range.py analysis-input/EmwatMethods.bpl1 0x00401300 0x00401500 wordviewer-runtime-maps/rtl-helpers-00401300-00401500.md
+          python tools/trace_pe_range.py analysis-input/EmwatMethods.bpl1 0x00403200 0x00403600 wordviewer-runtime-maps/rtl-helpers-00403200-00403600.md
+          echo "===== WORD VIEWER FIELD OFFSETS ====="
+          for offset in 0xE8 0xEC 0xFC 0x100 0x104; do
+            python tools/trace_field_accesses.py analysis-input/EmwatMethods.bpl1 "$offset" "wordviewer-runtime-maps/field-access-$offset.md"
+            cat "wordviewer-runtime-maps/field-access-$offset.md"
+          done
+          cat wordviewer-runtime-maps/rtl-helpers-00401300-00401500.md
+          cat wordviewer-runtime-maps/rtl-helpers-00403200-00403600.md
           echo "===== WORD WRITE / FIELD POPULATION SYMBOLS ====="
           cat wordviewer-runtime-maps/word-write-symbols.md
           while read -r target; do
