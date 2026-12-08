@@ -59,8 +59,9 @@ python3 -m venv --system-site-packages "$VENV"
 install -m 644 \
   "$ROOT/packaging/systemd/emwat-linux-bridge.service" \
   "$UNIT_DIR/emwat-linux-bridge.service"
+# The session helper lives beside this installer in service/ (not scripts/).
 install -m 755 \
-  "$ROOT/scripts/emwat-linux-session-start.sh" \
+  "$ROOT/service/emwat-linux-session-start.sh" \
   "$SESSION_START"
 
 # XDG autostart runs inside the logged-in desktop session. The helper imports
