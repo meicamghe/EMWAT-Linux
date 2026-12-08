@@ -30,7 +30,7 @@ jobs:
         run: |
           set -euo pipefail
           mkdir -p wordviewer-runtime-maps
-          targets=(004D1808 004BB81C 004CB638 004B7724 004D12D0 004D1454 004D0D24 004D34B0 004D3DF8 004D3B78 004C0550 004BFC18 004BCA88 004BC980 004BC30C 004C009C 004C02EC 004C0410)
+          targets=(004D1808 004BB81C 004CB638 004B7724 004B8A84 004D12D0 004D1454 004D0D24 004D34B0 004D3DF8 004D3B78 004C0550 004BFC18 004BCA88 004BC980 004BC30C 004C009C 004C02EC 004C0410)
           pids=()
           for target in "${targets[@]}"; do
             (
@@ -65,12 +65,14 @@ jobs:
             0x004BC23C 0x004BC260 0x004BC274 0x004D0BD0 \
             0x004D0BF0 0x004D0C18 0x004D0C3C 0x004D0C5C \
             0x004D0C60 0x004D0C70 0x004D0CC8 \
+            0x004B83C0 0x004B83E0 0x004B843C 0x004B848C \
+            0x004B8504 0x004B8590 0x004B8614 \
             > wordviewer-runtime-maps/runtime-decision-strings.md
       - name: Emit focused disassembly and dictionary-offset evidence
         shell: bash
         run: |
           set -euo pipefail
-          for target in 004D1808 004BB81C 004CB638 004B7724 004D12D0 004D1454 004D0D24; do
+          for target in 004D1808 004BB81C 004CB638 004B7724 004B8A84 004D12D0 004D1454 004D0D24; do
             echo "===== COMPLETE PROCEDURE EXCERPT: $target ====="
             sed -n '1,220p' "wordviewer-runtime-maps/procedure-$target.md"
           done
