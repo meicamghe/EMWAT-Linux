@@ -13,11 +13,14 @@ class WriterTextRangeUpdateError(RuntimeError):
 def set_writer_text_ranges(
     updates: tuple[tuple[object, str], ...],
 ) -> None:
-    """Set caller-supplied, non-overlapping UNO XTextRange objects atomically.
+    """Set caller-supplied, non-overlapping UNO XTextRange objects with rollback compensation.
 
     Targets must be selected by a verified field mapping outside this helper.
     The helper preflights every range, snapshots its current string, then writes
-    the batch. It never searches the document or creates a target range.
+    the batch. If a setter fails, it attempts reverse-order rollback; this is
+    best-effort compensation, not a true UNO transaction. The caller must
+    guarantee ranges do not overlap. It never searches the document or creates
+    a target range.
     """
     if not isinstance(updates, tuple):
         raise TypeError("writer_text_range_updates_must_be_tuple")
