@@ -30,19 +30,18 @@ jobs:
         run: |
           set -euo pipefail
           mkdir -p wordviewer-runtime-maps
-          targets=(004D1808 004BB81C 004CB638 004B7724 004B8A84 004D12D0 004D1454 004D0D24 004D34B0 004D3DF8 004D3B78 004D3B38 004D34F8 004D3564 004D3D3C 004C0550 004BFC18 004BCA88 004BC980 004BC30C 004C009C 004C02EC 004C0410)
-          pids=()
-          for target in "\${targets[@]}"; do
+          pids=""
+          for target in 004D1808 004BB81C 004CB638 004B7724 004B8A84 004D12D0 004D1454 004D0D24 004D34B0 004D3DF8 004D3B78 004D3B38 004D34F8 004D3564 004D3D3C 004C0550 004BFC18 004BCA88 004BC980 004BC30C 004C009C 004C02EC 004C0410; do
             (
               set -e
               python tools/trace_td32_procedure.py analysis-input/EmwatMethods.bpl1 0x$target "wordviewer-runtime-maps/procedure-$target.md"
               python tools/trace_td32_callers.py analysis-input/EmwatMethods.bpl1 0x$target "wordviewer-runtime-maps/callers-$target.md"
               python tools/scan_pe_pointer_refs.py analysis-input/EmwatMethods.bpl1 0x$target "wordviewer-runtime-maps/pointer-refs-$target.md"
             ) &
-            pids+=("$!")
+            pids="$pids $!"
           done
           status=0
-          for pid in "\${pids[@]}"; do wait "$pid" || status=1; done
+          for pid in $pids; do wait "$pid" || status=1; done
           exit "$status"
       - name: Scan class fields and dictionary insertion callers
         shell: bash
