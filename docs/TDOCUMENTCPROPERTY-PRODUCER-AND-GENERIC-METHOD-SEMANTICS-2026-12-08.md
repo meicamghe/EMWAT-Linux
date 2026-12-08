@@ -83,3 +83,13 @@ The `+0x64`, `+0x68`, and `+0x6C` dictionaries remain distinct. This finding doe
 
 Do not infer a production Writer target from the newly resolved map producer alone. Keep `letterId` separate from `LetterRegistrationNo`, and keep the date/number transform behind the existing post-filter `RtlDate` gate.
 
+
+
+## Constructor source refinement — 2026-12-08
+
+The four `FillPrintDocFields` insertion branches now have a narrower source boundary:
+- `TDocumentCProperty.Index` at object offset `+0x04` is assigned from a local string through helper `0x00403498`, which returns an integer.
+- `TDocumentCProperty.Prop` at object offset `+0x08` is assigned from a local string through helper `0x00403528`.
+- The local strings are built through formatting/variant helpers around `0x00403488`, `0x004034E0`, `0x00403558`, and `0x00403550`; the format constants at `0x004CCB38`, `0x004CCB44`, `0x004CCB60`, and `0x004CCB6C` are queued for decoding in the next trace.
+
+This establishes that the constructor stores a string-like `Prop` value and derives the integer `Index` from a converted local string. It does not yet establish the business meaning of the Prop string or whether Index is a Word custom-property ordinal, a Word field ordinal, or a request/XML field index in every branch.
