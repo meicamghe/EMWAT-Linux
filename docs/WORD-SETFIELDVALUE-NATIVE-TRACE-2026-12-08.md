@@ -73,3 +73,13 @@ The first three rows describe the native `FillImageField` path only. They must n
 ## Conclusion
 
 The candidate `SetFieldValue` has now been resolved and ruled out as the final Word-field writer: it prepares/decodes string values. Native destination selection is confirmed for the `FillImageField` path, but the plain-text `text/plain` writer and the complete field-ID-to-destination mapping remain unproven. No production mapping was added because doing so now would encode an unsupported guess.
+
+
+## Additional caller cross-check for `FillPrintDocFields`
+
+The direct-call scan resolves two callers of `FillPrintDocFields` at `0x004CB638`:
+
+- `TWordViwer.GetDocFieldName` calls it at `0x004BB8AE`.
+- `TWordViwer.GetFieldIndexInList` calls it at `0x004CB338`.
+
+This places `FillPrintDocFields` inside the broader field-discovery/indexing workflow; its name must not be read as proof that it is exclusively a print-time operation. The method accepts Word `Document` and `Fields` interfaces and performs substantial indirect interface dispatch. The current trace does not yet resolve which dispatch is the `Field.Result.Text` setter or establish a complete plain-text ID map. The next trace must identify the exact interface/vtable method and follow its value argument, rather than infer a setter from method names or slot numbers.
