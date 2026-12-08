@@ -19,7 +19,7 @@ initializes and later releases three distinct fields:
 
 | TWordViwer offset | Constructor helper | Evidence-backed type |
 |---|---:|---|
-| `+0x64` | `0x004D4670` | `TDictionary<UnicodeString,TDocumentCProperty>` |
+| `+0x64` | `0x004D4670` | `TObjectDictionary<UnicodeString,TDocumentCProperty>` |
 | `+0x68` | `0x004D5C28` | `TDictionary<UnicodeString,TXmlWordConfigField>` |
 | `+0x6C` | `0x004D71E0` | `TDictionary<UnicodeString,TXmlWordConfigTwinField>` |
 
@@ -41,9 +41,9 @@ The `FillImageField` body uses the dictionary at `TWordViwer +0x64`:
 - `FillPrintDocFields` independently queries this same dictionary in
   several branches and also calls its remove helper at `0x004D3B78`.
 
-The custom-property population routine is
-`TWordViwer.AddCustomDocPropertiesToDic` at `0x004D1454`.
-Its disassembly enumerates a Word custom-document-properties collection:
+The XML-config population routine named
+`TWordViwer.AddCustomDocPropertiesToDic` at `0x004D1454` receives an
+`OleVariant` and enumerates a custom-document-properties collection:
 the object at `self +0x40` is used to obtain a collection through slot
 `+0xBC`, retrieve the collection count through `+0xAC`, and retrieve
 individual entries through `+0xC0`. It reads each entry's name/value
@@ -135,3 +135,14 @@ reconstructed.
   `FillPrintDocFields`.
 - Validate with sanitized matching Word templates, their exact
   `wordConfig`, and expected values before changing the native bridge.
+
+
+## Clarification to avoid conflating the three maps
+
+The `+0x64` map is a `TObjectDictionary` and is used by
+`FillImageField` / `FillPrintDocFields` for `TDocumentCProperty`
+objects. The separately named `AddCustomDocPropertiesToDic` routine
+populates the XML field and twin-field maps at `+0x68` and `+0x6C`;
+its disassembly does not show it inserting into `+0x64`. The producer
+for `+0x64` remains to be located. This separation is important: the
+three maps must not be described as one shared custom-property index.
