@@ -11,7 +11,7 @@ This is a negative but actionable result: do not add a guessed `wordConfig.field
 | Method | VA | Verified role | Text writer? |
 |---|---:|---|---|
 | `TWordViwer.FillField` | `0x004BC2C4` | Appends a UnicodeString to the internal `TWordViwer+0x60` collection | No |
-| `TWordViwer.FillTextField` | `0x004BC980` | Dispatches missing/non-`text/plain` descriptors to `FillImageField`; the `text/plain` branch bypasses that image path | No setter in body |
+| `TWordViwer.FillTextField` | `0x004BC980` | Dispatches empty and `text/plain` descriptors to `FillImageField`; non-equal non-empty descriptors skip that call | No setter identity proven in this dispatcher |
 | `TWordViwer.FillImageField` | `0x004BC30C` | Reads Word `Field.Result` / `Range.Text` and/or custom document property values for image-related handling | No setter confirmed |
 | `TWordViwer.SetFieldValue` | `0x004BFDB0` | Decodes field value according to the XML `encryption` attribute (including Base64 and URL-encoded forms) and updates the `TXmlWordConfigField` model | No; model update only |
 | `TWordViwer.GetFieldValue` | `0x004BFD38` | Reads the internal XML-field dictionary at `self+0x68` | No; dictionary getter |
@@ -41,7 +41,7 @@ This is a negative but actionable result: do not add a guessed `wordConfig.field
 
 1. XML field nodes and their attributes/order/duplicates are preserved by the bridge parser.
 2. The XML `encryption` attribute controls value decoding; `SetFieldValue` is the native model-side conversion stage, not the Word destination stage.
-3. `text/plain` is distinguished from image/non-text descriptors. The native `FillTextField` body does not itself assign a text value in its `text/plain` branch.
+3. `text/plain` is distinguished by `FillTextField`, but the corrected branch trace shows that an equal `text/plain` descriptor calls `FillImageField`. This establishes dispatch only, not a setter or successful text assignment.
 4. The XML-field dictionary (`TWordViwer+0x68`) and custom-document-property dictionary (`TWordViwer+0x6C`) are separate name-keyed stores.
 5. The native index path associates `wordConfig.fields[i]` with Word `CustomDocumentProperties.Item(i)`. This does not prove that LibreOffice UNO enumerates custom properties in the same order; a Linux implementation must resolve the exact property names from the DOCX custom-properties XML rather than assume UNO index parity.
 5. The special IDs `Receivers`, `ReceiverDeps`, `ccReceivers`, and `ccReceiverDeps` have a special `FillImageField` read path that bypasses the normal custom-property dictionary lookup and reads Word field-result text.
@@ -70,3 +70,23 @@ The BPL analysis does not prove a general text assignment from an XML field to a
 ## Next investigation boundary
 
 The next source to inspect is the Almas-side request/document preparation path or any additional binary loaded alongside `EmwatMethods.bpl`. The current BPL evidence points to field discovery, value decoding, metadata association, read-back, and print lifecycle handling—not the initial plain-text assignment into the DOCX.
+
+
+## Control-flow correction — 2026-12-08
+
+The initial interpretation in this report that the `text/plain` branch bypasses
+`FillImageField` is superseded by
+[`FILLTEXTFIELD-CONTROL-FLOW-CORRECTION-2026-12-08.md](FILLTEXTFIELD-CONTROL-FLOW-CORRECTION-2026-12-08.md)
+and
+[`FILLTEXTFIELD-CALLCHAIN-REASSESSMENT-2026-12-08.md](FILLTEXTFIELD-CALLCHAIN-REASSESSMENT-2026-12-08.md).
+
+The decisive sequence compares the descriptor to `text/plain` with
+`System.Sysutils.CompareText`; equality returns zero, so the conditional
+branch falls through to `FillImageField`. The empty-descriptor path also
+calls `FillImageField`. Only a non-equal, non-empty descriptor skips it.
+
+This does not change the report's main negative conclusion: the analyzed BPL
+does not yet expose a proven general-purpose text setter. The call destination,
+COM interface slot, and value dataflow inside `FillImageField` remain separate
+proof obligations. No production field mapping is authorized by this
+control-flow correction.
