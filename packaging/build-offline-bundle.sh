@@ -74,7 +74,7 @@ docker run --rm --platform linux/amd64 \
 
         # Keep both supported preinstalled Writer ABIs in the local APT repo.
         # Ubuntu 26.04 security images may still have 26.2.6.3 while the
-        # updates pocket supplies 26.2.7.3. Never replace the user's Writer.
+        # updates pocket supplies 26.2.7.3. Never replace the preinstalled Writer.
         (
           cd "$ARCHIVE_DIR"
           apt-get download "python3-uno=4:26.2.6.3-0ubuntu0.26.04.2"
