@@ -31,7 +31,7 @@ jobs:
           set -euo pipefail
           mkdir -p wordviewer-runtime-maps
           pids=""
-          for target in 004D1808 004BB81C 004CB638 004B7724 004B8A84 004D12D0 004D1454 004D0D24 004D34B0 004D3DF8 004D3B78 004D3B38 004D34F8 004D3564 004D35B4 004D3604 004D33DC 004D348C 004D3D3C 004C0550 004BFC18 004BCA88 004BC980 004BC30C 004C009C 004C02EC 004C0410; do
+          for target in 004D1808 004BB81C 004CB638 004B7724 004B8A84 004D12D0 004D1454 004D0D24 004D34B0 004D3DF8 004BC170 004BC278 004BC2C4 004D3B78 004D3B38 004D34F8 004D3564 004D35B4 004D3604 004D33DC 004D348C 004D3D3C 004C0550 004BFC18 004BCA88 004BC980 004BC30C 004C009C 004C02EC 004C0410; do
             (
               set -e
               python tools/trace_td32_procedure.py analysis-input/EmwatMethods.bpl1 0x$target "wordviewer-runtime-maps/procedure-$target.md"
@@ -52,6 +52,9 @@ jobs:
           python tools/trace_pe_target.py analysis-input/EmwatMethods.bpl1 0x004D16FD wordviewer-runtime-maps/AddCustomDocProperties-tail-004D16FD.md 300 ret
           python tools/trace_td32_callers.py analysis-input/EmwatMethods.bpl1 0x004D34B0 wordviewer-runtime-maps/callers-TDocumentCProperty-SetItem.md
           python tools/trace_td32_callers.py analysis-input/EmwatMethods.bpl1 0x004D3DF8 wordviewer-runtime-maps/callers-TDocumentCProperty-ContainsValue.md
+          for target in 004BC170 004BC278 004BC2C4; do
+            python tools/trace_td32_callers.py analysis-input/EmwatMethods.bpl1 0x$target "wordviewer-runtime-maps/callers-$target.md"
+          done
           for target in 004D3B38 004D34F8 004D3564 004D35B4 004D3604 004D33DC 004D348C 004D3D3C; do
             python tools/trace_td32_callers.py analysis-input/EmwatMethods.bpl1 0x$target "wordviewer-runtime-maps/callers-dictionary-$target.md"
           done
@@ -72,12 +75,13 @@ jobs:
             0x004D0C60 0x004D0C70 0x004D0CC8 \
             0x004B83C0 0x004B83E0 0x004B843C 0x004B848C \
             0x004B8504 0x004B8590 0x004B8614 \
+            0x004BC7F8 0x004BC804 0x004BC82C 0x004BC8A8 0x004BC910 0x004BC938 0x004BCA70 \
             > wordviewer-runtime-maps/runtime-decision-strings.md
       - name: Emit focused disassembly and dictionary-offset evidence
         shell: bash
         run: |
           set -euo pipefail
-          for target in 004D1808 004BB81C 004CB638 004B8A84 004D1454 004D3B78 004D35B4 004D3604 004D33DC 004D348C; do
+          for target in 004D1808 004BB81C 004CB638 004B8A84 004D1454 004BC170 004BC278 004BC2C4 004D3B78 004D35B4 004D3604 004D33DC 004D348C; do
             echo "===== COMPLETE PROCEDURE EXCERPT: $target ====="
             sed -n '1,220p' "wordviewer-runtime-maps/procedure-$target.md"
           done
@@ -119,6 +123,10 @@ jobs:
           cat wordviewer-runtime-maps/runtime-decision-strings.md
           echo "===== FIELD INDEX HELPER / CUSTOM PROPERTY TAIL ====="
           cat wordviewer-runtime-maps/Word-field-helper-004B8A84.md
+          for target in 004BC170 004BC278 004BC2C4; do
+            cat "wordviewer-runtime-maps/procedure-$target.md"
+            cat "wordviewer-runtime-maps/callers-$target.md"
+          done
           cat wordviewer-runtime-maps/AddCustomDocProperties-tail-004D16FD.md
           echo "===== DOCUMENT PROPERTY DICTIONARY CALLERS ====="
           cat wordviewer-runtime-maps/callers-TDocumentCProperty-SetItem.md
