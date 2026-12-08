@@ -12,11 +12,11 @@ This is a negative but actionable result: do not add a guessed `wordConfig.field
 |---|---:|---|---|
 | `TWordViwer.FillField` | `0x004BC2C4` | Appends a UnicodeString to the internal `TWordViwer+0x60` collection | No |
 | `TWordViwer.FillTextField` | `0x004BC980` | Dispatches empty and `text/plain` descriptors to `FillImageField`; non-equal non-empty descriptors skip that call | No setter identity proven in this dispatcher |
-| `TWordViwer.FillImageField` | `0x004BC30C` | Reads Word `Field.Result` / `Range.Text` and/or custom document property values for image-related handling | No setter confirmed |
+| `TWordViwer.FillImageField` | `0x004BC30C` | Reads Word `Field.Result` / `Range.Text`; queries the `+0x64` map by key and retrieves the associated `TDocumentCProperty.Index` | No setter confirmed |
 | `TWordViwer.SetFieldValue` | `0x004BFDB0` | Decodes field value according to the XML `encryption` attribute (including Base64 and URL-encoded forms) and updates the `TXmlWordConfigField` model | No; model update only |
 | `TWordViwer.GetFieldValue` | `0x004BFD38` | Reads the internal XML-field dictionary at `self+0x68` | No; dictionary getter |
 | `TWordViwer.GetDocFieldIndex` | `0x004C0550` | Enumerates Word fields and resolves them against active XML/twin-field metadata | No setter confirmed |
-| `TWordViwer.FillPrintDocFields` | `0x004CB638` | Operates on the internal custom-property dictionary (including contains/remove operations) | No |
+| `TWordViwer.FillPrintDocFields` | `0x004CB638` | Populates `TWordViwer+0x64` with Word-field-derived `TDocumentCProperty` entries; four Add callsites confirmed | No COM text setter confirmed |
 | `TWordViwer.LoadDocument` | `0x004B7724` | Opens the document and builds XML/custom-property dictionaries | No setter found |
 | `TWordViwer.OnTmrAutoSave` | `0x004B8A84` | Reads field/model values and calls `SetFieldValue` to update the XML model | No Word text setter confirmed |
 | `TWordViwer.PreparePrintDocument` | `0x004CB108` | Applies document/print setup; direct caller is the before-save lifecycle path | No |
@@ -90,3 +90,16 @@ does not yet expose a proven general-purpose text setter. The call destination,
 COM interface slot, and value dataflow inside `FillImageField` remain separate
 proof obligations. No production field mapping is authorized by this
 control-flow correction.
+
+
+## +0x64 map producer and consumer correction — 2026-12-08
+
+The prior table's generic dictionary method labels were misleading. The extended body traces prove:
+- `FillPrintOptionForm` inserts option-form entries into `TWordViwer+0x64`.
+- `FillPrintDocFields` inserts Word-field-derived entries into the same map (four callsites to `0x004D3B78`).
+- `0x004D3B78` is an Add wrapper by body behavior, although TD32 labels it `Remove`.
+- `0x004D3DF8` behaves as `ContainsKey(UnicodeString)`, although TD32 labels it `ContainsValue(TDocumentCProperty)`.
+- `0x004D34B0` behaves as `GetItem(UnicodeString)`, although TD32 labels it `SetItem`.
+
+This resolves the map producer and the lookup semantics; it does **not** resolve the final COM setter. The calls to Word `Field.Result` and `Range.Text` observed in `FillImageField` remain getter-shaped, and the exact property setter/input value flow remains open. See [the full correction and disassembly evidence](TDOCUMENTCPROPERTY-PRODUCER-AND-GENERIC-METHOD-SEMANTICS-2026-12-08.md).
+
