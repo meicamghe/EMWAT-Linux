@@ -175,8 +175,8 @@ Therefore the TD32 decorated name `AddXmlWordConfigFieldsToDic` at this
 address is stale/misleading and must not be used to claim XML dictionary
 population. The routine is the destructor. This is separate from
 `AddCustomDocPropertiesToDic` at `0x004D1454`, which is the observed
-population path for the `+0x68` and `+0x6C` maps. The producer for the
-`+0x64` `TDocumentCProperty` map remains unresolved.
+population path for the `+0x68` and `+0x6C` maps. The `+0x64` producer is resolved; the remaining proof obligations are the
+exact COM property/index/value sources and the final text setter semantics.
 
 The extraction decoded 537 of 780 procedure bytes. The cleanup calls above
 are in the decoded region; no claim is made about undecoded bytes.
