@@ -77,7 +77,7 @@ class LocalDiagnosticCollector:
                 "template_mapping_error": template_mapping_error,
                 "image_mapping": _metadata(image_mapping) if image_mapping is not None else None,
                 "image_mapping_error": image_mapping_error,
-                "asset_inventory": _metadata(asset_inventory) if asset_inventory is not None else None,
+                "asset_inventory_available": asset_inventory is not None,
                 "asset_inventory_error": asset_inventory_error,
                 "field_catalog": _metadata(field_catalog) if field_catalog is not None else None,
                 "field_catalog_error": field_catalog_error,
