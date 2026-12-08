@@ -31,7 +31,8 @@ All five workflows completed successfully for code/analysis head `dd68415c62fde7
 - [Active-field / DOCPROPERTY trace](https://github.com/meicamghe/EMWAT-Linux/actions/runs/48022106631) — artifact ID `16150825738`.
 - [Diagnostic-string trace](https://github.com/meicamghe/EMWAT-Linux/actions/runs/48023636606) — artifact ID `16150717255`.
 - [WordConfig value-storage trace](https://github.com/meicamghe/EMWAT-Linux/actions/runs/48024259209) — artifact ID `16150059956`.
-- [Expanded +0x68/+0x6C and TWrapRecord trace](https://github.com/meicamghe/EMWAT-Linux/actions/runs/48025095329) — in progress at last check; it targets the field dictionary helper bodies, `TWrapRecord.LineCount`, and MIME/type strings.
+- [Expanded +0x68/+0x6C and TWrapRecord trace](https://github.com/meicamghe/EMWAT-Linux/actions/runs/48025095329) — success; artifact ID `16153285193`. It confirms helper body semantics and the `urlencoded`/`base64` encoding labels.
+- [TDocumentCProperty constructor format-string trace](https://github.com/meicamghe/EMWAT-Linux/actions/runs/48026784743) — in progress at last check; it decodes the `FillPrintDocFields` format constants used to derive `Index` and `Prop`.
 
 The latest docs-only commits have new component validation runs in progress. Check Actions against the latest branch head before claiming that exact documentation head is green. The above successful runs validate the code/analysis head shown, not the subsequent docs-only commits.
 
