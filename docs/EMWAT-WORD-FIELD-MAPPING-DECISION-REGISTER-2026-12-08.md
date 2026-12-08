@@ -149,3 +149,15 @@ The previously open `+0x64` producer task is closed at the static-analysis level
 ## Active-field parser resolution — 2026-12-08
 
 The new trace also resolves the active-field helper boundary: `+0x60` is a dynamic array of strings; `FillField` appends to it; `AddFieldInActivefields` checks membership; and `FindFieldInActivefields` extracts the property-name token from a Word `DOCPROPERTY` field-code string (or returns the input unchanged when no `DOCPROPERTY` token exists). `FillPrintDocFields` uses that normalized token as the key in `+0x64`. `FillImageField` consumes its caller-supplied key and reads the mapped `Index`; it does not itself call the parser. See [the active-field parser and COM boundary report](WORD-ACTIVE-FIELD-INDEX-AND-DOCPROPERTY-PARSER-2026-12-08.md).
+
+
+## +0x68 / +0x6C dictionary and print-value resolution — 2026-12-08
+
+The WordConfig/TwinField maps are now body-traced:
+- `AddCustomDocPropertiesToDic` populates `+0x68` and `+0x6C` through the Add-like wrappers at `0x004D531C` and `0x004D68D4` (both carry TD32 Remove labels but require a missing key and call DoSetValue).
+- `GetXmlFieldInfo` consumes `+0x68` through `0x004D559C` (ContainsKey) and `0x004D4C54` (GetItem); the returned field object's `Index` is read at `+0x04`.
+- `GetXmlFieldInfo` consumes `+0x6C` through `0x004D6B54` (ContainsKey) and `0x004D620C` (GetItem); the returned TwinField object's `Prop` at `+0x08` is compared with the current field name.
+- `SetFieldValue` normalizes URL-encoded/Base64 values into WordConfig field objects. `StoreFieldValuesForPrint` checks the encoding labels `urlencoded` and `base64`; `TWrapRecord.LineCount` invokes it six times.
+- These are WordConfig object-storage and mapping operations, not proof of a Word COM text setter.
+
+See [the full +0x68/+0x6C helper report](WORDCONFIG-DICTIONARY-HELPER-SEMANTICS-2026-12-08.md) and [the print-record value trace](WORDCONFIG-FIELD-VALUE-STORE-AND-PRINT-RECORD-TRACE-2026-12-08.md).
