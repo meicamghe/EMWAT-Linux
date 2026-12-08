@@ -144,3 +144,8 @@ This register does not approve PR merge, claim complete Almas compatibility, or 
 ## Latest native-map resolution — 2026-12-08
 
 The previously open `+0x64` producer task is closed at the static-analysis level. `FillPrintOptionForm` and `FillPrintDocFields` both insert `TDocumentCProperty` entries. The old TD32 labels for the relevant generic helpers are misleading: `0x004D3B78` = Add, `0x004D3DF8` = ContainsKey, and `0x004D34B0` = GetItem by body behavior. The remaining reverse-engineering work is the exact COM interface/property semantics and the final text setter/value dataflow, not discovery of the +0x64 producer. See [the detailed correction](TDOCUMENTCPROPERTY-PRODUCER-AND-GENERIC-METHOD-SEMANTICS-2026-12-08.md).
+
+
+## Active-field parser resolution — 2026-12-08
+
+The new trace also resolves the active-field helper boundary: `+0x60` is a dynamic array of strings; `FillField` appends to it; `AddFieldInActivefields` checks membership; and `FindFieldInActivefields` extracts the property-name token from a Word `DOCPROPERTY` field-code string (or returns the input unchanged when no `DOCPROPERTY` token exists). `FillPrintDocFields` uses that normalized token as the key in `+0x64`. `FillImageField` consumes its caller-supplied key and reads the mapped `Index`; it does not itself call the parser. See [the active-field parser and COM boundary report](WORD-ACTIVE-FIELD-INDEX-AND-DOCPROPERTY-PARSER-2026-12-08.md).
