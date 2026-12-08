@@ -37,7 +37,7 @@ The adapter already exposes explicit, separately guarded methods:
 
 These APIs do not infer targets. The caller must supply evidence-backed maps. The presence of these methods does not mean they are part of the automatic EditWordDocument open path.
 
-## Exact integration gap
+## Fixture availability check\n\nThe current tests exercise parsers and adapters with inline synthetic XML, generated minimal DOCX ZIP packages, fake UNO objects, and explicit target maps. They prove those isolated primitives, but the inspected test tree does not contain a sanitized real Almas DOCX + exact matching captured `wordConfig` fixture pair. A minimal generated DOCX used to test OOXML parsing is not a substitute for the original template/field-code/custom-property relationship.\n\n## Exact integration gap
 
 There is currently no fixture-backed mapping provider injected into `LibreOfficeAdapter.open_document`, and no automatic call from `open_document` to any of the explicit application APIs.
 
@@ -64,7 +64,7 @@ This seam must not be filled by matching array positions, assuming Word COM and 
 
 ## Required next implementation stage
 
-1. Obtain one sanitized DOCX/DOC template and its exact matching `wordConfig` capture.
+1. Obtain one sanitized DOCX/DOC template and its exact matching `wordConfig` capture; current inline/generated unit fixtures do not satisfy this requirement.
 2. Extract OOXML `DOCPROPERTY` instructions, custom-property names, bookmarks, content-control tags/aliases and image relationships.
 3. Compare them with the runtime Writer catalog from the same opened fixture.
 4. Verify each candidate by controlled one-field-at-a-time value changes and save/export/reopen.
