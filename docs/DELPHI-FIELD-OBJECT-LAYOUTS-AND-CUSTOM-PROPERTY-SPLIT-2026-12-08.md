@@ -76,6 +76,17 @@ two halves of a delimiter-separated property name remains a domain-level
 question; preserve both strings rather than guessing which is the canonical
 field ID.
 
+### LoadDocument call context
+
+`LoadDocument` at `0x004B7724` is the only direct caller of
+`AddCustomDocPropertiesToDic` found in the TD32-bounded call-site scan.
+It invokes the method at `0x004B7994`, passing the loaded document wrapper.
+Immediately afterward, `LoadDocument` separately enumerates another
+collection through the interface at `self+0x40` using vtable offset
+`+0xC4`. This confirms that custom-document-property dictionary setup is
+part of document loading, but it does not establish that the subsequent
+collection loop populates the `+0x64` map.
+
 ## 3. Important dictionary boundary
 
 This procedure populates only:
