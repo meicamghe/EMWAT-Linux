@@ -51,7 +51,7 @@ jobs:
           python tools/trace_pe_target.py analysis-input/EmwatMethods.bpl1 0x004B79B5 wordviewer-runtime-maps/LoadDocument-post-collection-loop.md 3600 ret
           python tools/trace_td32_callers.py analysis-input/EmwatMethods.bpl1 0x004D34B0 wordviewer-runtime-maps/callers-TDocumentCProperty-SetItem.md
           python tools/trace_td32_callers.py analysis-input/EmwatMethods.bpl1 0x004D3DF8 wordviewer-runtime-maps/callers-TDocumentCProperty-ContainsValue.md
-          python tools/trace_td32_class_field_refs.py analysis-input/EmwatMethods.bpl1 TWordViwer wordviewer-runtime-maps/TWordViwer-index-domains.md --offsets 0x40 0x44 0x60 0x64 0x68 0x6C 0xE8 0xEC 0xF0
+          python tools/scan_td32_class_field_refs.py analysis-input/EmwatMethods.bpl1 TWordViwer wordviewer-runtime-maps/TWordViwer-index-domains.md --offsets 0x40 0x44 0x60 0x64 0x68 0x6C 0xE8 0xEC 0xF0
           python tools/scan_td32_class_field_refs.py analysis-input/EmwatMethods.bpl1 TDocumentCProperty wordviewer-runtime-maps/TDocumentCProperty-layout-refs.md --offsets 0x04 0x08
           python tools/scan_td32_class_field_refs.py analysis-input/EmwatMethods.bpl1 TXmlWordConfigField wordviewer-runtime-maps/TXmlWordConfigField-layout-refs.md --offsets 0x04 0x08
           python tools/scan_td32_class_field_refs.py analysis-input/EmwatMethods.bpl1 TXmlWordConfigTwinField wordviewer-runtime-maps/TXmlWordConfigTwinField-layout-refs.md --offsets 0x04 0x08 0x0C 0x10
