@@ -50,3 +50,8 @@ and correction to the pure helper are recorded in
 
 Static TD32 field-access scan only. No live Word, Almas, LibreOffice, or
 Ubuntu test was run. No production code or field mapping was changed.
+
+
+## Producer resolution and lookup semantics — 2026-12-08
+
+The earlier unresolved-producer conclusion is superseded. `FillPrintOptionForm` inserts option-form entries into `+0x64`; `FillPrintDocFields` inserts Word-field-derived `TDocumentCProperty` objects. The wrapper at `0x004D3B78` is Add by body behavior, despite its TD32 Remove label. Likewise, `0x004D3DF8` is ContainsKey and `0x004D34B0` is GetItem by their actual argument/dataflow. See [the complete correction](TDOCUMENTCPROPERTY-PRODUCER-AND-GENERIC-METHOD-SEMANTICS-2026-12-08.md).
