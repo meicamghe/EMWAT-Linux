@@ -87,14 +87,12 @@ The useful confirmed diagnostic literals are instead the correctly decoded strin
 
 ## Implications for Linux Writer mapping
 
-The native control flow contains one confirmed plain-text field-result setter and a separate custom-property-index diagnostic path:
-
 1. The +0x64 map hit reads TDocumentCProperty.Index, logs CustomDocumentProperties[index], and returns without a setter.
-2. The normal text route calls Field.Get_Result → Range.Set_Text(value) → Field.Set_Locked(True).
-3. When the viewer +0xFC condition selects the alternate route, the routine calls `_Document.Unprotect(Password)`, performs the same `Range.Set_Text` operation, then calls `_Document.Protect(Type, NoReset, Password)`. The method identities and argument positions are resolved from the imported Office 10 `_Document` interface; the semantic value of the `NoReset` temporary remains open.
-3. The `+0x64` map and its `Index` are part of selecting the branch; this must not be conflated with the separate `+0x68` WordConfig field map or `+0x6C` TwinField map.
-4. The Linux implementation must represent the confirmed Word field-result write separately from the existing Writer custom-property update. Do not treat the +0x64 log as authorization to write a UNO custom property.
-5. The Linux adapter now has a rollback-capable explicit `XTextRange` batch update primitive in addition to the custom-property update path. It requires caller-supplied stable, non-overlapping ranges; no field-to-range discovery or production request integration is enabled. The service must not select a destination from field-name similarity or enumeration order.
+2. The normal text route calls Field.Get_Result → Range.Set_Text(value).
+3. When the viewer +0xFC condition selects the alternate route, the routine calls _Document.Unprotect(Password), performs the same Range.Set_Text operation, then calls _Document.Protect(Type, NoReset, Password).
+4. Both routes converge on the shared Field.Set_Locked(True) call after the Field.Result.Text diagnostic.
+5. The +0x64 map and its Index must not be conflated with the separate +0x68 WordConfig field map or +0x6C TwinField map.
+6. The Linux adapter now has a rollback-compensated explicit XTextRange batch update primitive in addition to the custom-property update path. It requires caller-supplied stable, non-overlapping ranges; no field-to-range discovery or production request integration is enabled.
 
 ## Current Writer-side implementation boundary
 
@@ -105,16 +103,16 @@ The current adapter method apply_word_config_text_fields() is a custom-property-
 3. `apply_custom_property_updates()` calls `set_custom_document_properties()` on existing UNO user-defined document properties.
 4. The adapter then calls `refresh_writer_text_fields()` so imported Writer `DOCPROPERTY` results can refresh.
 
-The strict setter validates that every target property already exists, captures prior values, and attempts rollback after a partial failure. It does not create properties, infer target names, or write a Writer text range directly. The `writer_fields.py` helper only refreshes imported text fields. Consequently, the adapter now exposes two separate low-level mechanisms: a controlled **custom-property update + field refresh** path, and a rollback-capable **explicit XTextRange replacement** path. The latter is not yet wired to EditWord requests; an evidence-backed field-index-to-Writer-range registry and matching fixtures are still required.
+The strict custom-property setter validates that every target property already exists, captures prior values, and attempts rollback after a partial failure. It does not create properties or infer target names. The writer_fields.py module now also exposes a separate rollback-compensated XTextRange replacement helper. The adapter exposes two low-level mechanisms: a controlled **custom-property update + field refresh** path, and an **explicit XTextRange replacement** path. The latter is not yet wired to EditWord requests; an evidence-backed field-index-to-Writer-range registry and matching fixtures are still required.
 
-Evidence: `python/src/emwat_linux/libreoffice_adapter.py` (`apply_word_config_text_fields`, `apply_custom_property_updates`), `word_config_updates.py`, `writer_properties.py`, `writer_fields.py`, and `tests/test_word_config_updates.py`.
+Evidence: `python/src/emwat_linux/libreoffice_adapter.py` (`apply_word_config_text_fields`, `apply_word_config_text_ranges`), `word_config_updates.py`, `writer_properties.py`, `writer_fields.py`, `tests/test_word_config_updates.py`, `tests/test_word_config_text_ranges.py`, and `tests/test_libreoffice_integration.py`.
 
 ## Next reverse-engineering tasks
 
 1. Resolve the value/producer semantics for `TWordViwer+0xFC/+0x100` and the `Protect.NoReset` temporary using helper `0x00403550` and class-field references.
 2. Correct the PE string decoder's target-address handling for the `0x004CCBxx` constants; verify section mapping and Delphi UnicodeString header/pointer interpretation before retrying.
 3. Build a fixture-backed Word field-index → Writer XTextRange registry and connect it to the request path only after the same-template mapping is proven.
-4. Add real UNO roundtrip tests for range replacement, formatting preservation, empty values, Persian text, and failure rollback; keep unknown entries untouched.
+4. The real UNO bookmark-range update now passes a save/reopen roundtrip in CI (run 48036943384). Add further fixture tests for actual imported Word fields, formatting preservation, empty values, and rollback failure; keep unknown entries untouched.
 
 ## Validation boundary
 
@@ -123,4 +121,4 @@ This is static reverse-engineering evidence from the supplied native binary. It 
 
 ## Setter identity correction
 
-The exact Word XP imported interface declarations resolve the callsites: `Field +0x40 = Get_Result`, `Range +0x20 = Set_Text`, `Field +0x38 = Set_Locked`, `_Document +0x2F0 = Unprotect`, and `_Document +0x2EC = Protect`. The value argument is pushed before `Get_Result` and consumed by `Range.Set_Text`. The alternate path wraps the text setter in document protection calls; the direct path locks the field afterward. See [the type-library crosswalk](WORDXP-TYPELIB-FIELD-RANGE-SETTER-TRACE-2026-12-08.md).
+The exact Word XP imported interface declarations resolve the callsites: `Field +0x40 = Get_Result`, `Range +0x20 = Set_Text`, `Field +0x38 = Set_Locked`, `_Document +0x2F0 = Unprotect`, and `_Document +0x2EC = Protect`. The value argument is pushed before `Get_Result` and consumed by `Range.Set_Text`. The alternate path wraps the text setter in document protection calls; both paths then execute the shared Field.Set_Locked(True) call. See [the type-library crosswalk](WORDXP-TYPELIB-FIELD-RANGE-SETTER-TRACE-2026-12-08.md).
