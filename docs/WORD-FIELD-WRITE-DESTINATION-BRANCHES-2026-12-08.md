@@ -1,4 +1,4 @@
-# Word field write destinations — FillImageField COM branch trace (2026-12-08)
+# Word field destination-labelled branches — FillImageField COM trace (2026-12-08)
 
 ## Evidence source
 
@@ -16,7 +16,7 @@ The artifact's procedure disassembly and decoded literal strings are the evidenc
 
 `FillTextField` checks the field descriptor and calls `FillImageField` when the descriptor is empty or equals `text/plain`. A non-empty descriptor unequal to `text/plain` skips that call. This establishes that plain-text Word fields enter the same downstream writer routine; it does not by itself identify the setter.
 
-## Confirmed destination branches in FillImageField
+## Destination-labelled branches in FillImageField
 
 `FillImageField` first uses the field name to query `TWordViwer+0x64` (the `TDocumentCProperty` map):
 
@@ -24,7 +24,7 @@ The artifact's procedure disassembly and decoded literal strings are the evidenc
 - `0x004BC45E`: retrieves the `TDocumentCProperty` object via `0x004D34B0` (body-confirmed GetItem).
 - `0x004BC463`: reads object `Index` at `+0x04`.
 
-The routine has two materially different write paths:
+The routine has two materially different destination-labelled branches. The branch diagnostics identify intended storage areas, but the COM callsites do not yet prove the actual value assignment because the relevant interface slots and input-value flow are unresolved:
 
 ### A. Indexed CustomDocumentProperties path
 
@@ -34,7 +34,7 @@ The branch at `0x004BC4EF–0x004BC582` is selected when the per-field index is 
 "%s" field value stored in CustomDocumentProperties[%d]
 ```
 
-The diagnostic is referenced at `0x004BC82C` and emitted from the indexed branch at `0x004BC4BB–0x004BC4CA`. Together with the preceding `+0x64` lookup and `Index` load, this confirms the indexed custom-document-property destination family.
+The diagnostic is referenced at `0x004BC82C` and emitted from the indexed branch at `0x004BC4BB–0x004BC4CA`. Together with the preceding `+0x64` lookup and `Index` load, this confirms that the native code selects and labels an indexed custom-document-property branch. The diagnostic is not, by itself, proof that the value was successfully assigned.
 
 **Not yet proven:** the exact WordXP type-library member names corresponding to the COM vtable slots, the exact source of the value argument, and whether `Prop` is used as the property name, an intermediate key, or a separate discriminator in every producer branch. Do not assign names to the vtable slots from offsets alone.
 
@@ -48,7 +48,7 @@ field value stored on Field.Result.Text area.
 
 The literal is referenced at `0x004BC8A8`; the log call occurs at `0x004BC5BE–0x004BC5CA`. The routine then invokes another field-interface method at `+0x38` with `-1`, followed by the diagnostic `field locked.` at `0x004BC910`.
 
-This confirms a distinct Word field-result destination path. The exact interface slot names and whether the `+0x38` call is a lock-state setter remain subject to type-library/vtable resolution.
+This confirms that the native code labels this branch as the `Field.Result.Text` area. The `+0x40` then returned-interface `+0x20` sequence is getter-shaped at the observed callsite, so the log wording is not proof that the current routine assigned the text. The exact interface slot names and whether the `+0x38` call is a lock-state setter remain subject to type-library/vtable resolution.
 
 ## Important correction to the latest format-string trace
 
@@ -58,12 +58,12 @@ The useful confirmed diagnostic literals are instead the correctly decoded strin
 
 ## Implications for Linux Writer mapping
 
-The native behavior is not a single “text field setter”:
+The native control flow is not a single proven “text field setter”:
 
 1. Some fields are routed through an indexed CustomDocumentProperties destination.
 2. Other fields are written through the Word field result's Result.Text destination.
 3. The `+0x64` map and its `Index` are part of selecting the branch; this must not be conflated with the separate `+0x68` WordConfig field map or `+0x6C` TwinField map.
-4. LibreOffice must represent these as separate explicit mapping kinds. A Writer custom property update is not automatically equivalent to a Writer text-field/range update.
+4. If these native branches are confirmed as distinct setters, LibreOffice will need separate explicit mapping kinds; do not implement either based only on the log strings. A Writer custom property update is not automatically equivalent to a Writer text-field/range update.
 5. The existing guarded Writer update APIs remain usable as low-level mechanisms, but the service must not select a destination from field-name similarity or enumeration order.
 
 ## Next reverse-engineering tasks
