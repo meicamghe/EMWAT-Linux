@@ -5,7 +5,7 @@
 - Repository: [meicamghe/EMWAT-Linux](https://github.com/meicamghe/EMWAT-Linux)
 - Current branch: `release/offline-test-baseline-20261205`
 - For the exact current commit, use the [release branch](https://github.com/meicamghe/EMWAT-Linux/tree/release/offline-test-baseline-20261205); this status note is a rolling handoff, not a pinned SHA snapshot.
-- Current branch head at this handoff: `cdbb778efac1285e54c53015440225060b7e0f00`. The implementation commits adding explicit Writer `XTextRange` updates and the real UNO save/reopen test are `12d9c1f` and `b179a68`; the LibreOffice integration workflow was enabled on this release branch in `6dc8af7`. The latest trace-workflow expansion is `ba3cf8c`; subsequent commits through the current head are documentation-only.
+- Current branch head at this handoff: `a68645f1` (see branch for the full SHA). The implementation commit adding explicit Writer `XTextRange` updates is `12d9c1f`; the real UNO bookmark save/reopen test is `b179a68`. The LibreOffice integration workflow was enabled on this release branch in `6dc8af7`. The latest trace-workflow expansion is `ba3cf8c`; subsequent commits through this head are documentation-only.
 - [PR #12](https://github.com/meicamghe/EMWAT-Linux/pull/12): open, Draft, not merged. Do not merge without explicit instruction.
 
 ## Current findings
@@ -27,7 +27,7 @@ The four component workflows plus the real LibreOffice UNO save/reopen integrati
 - [Debian package lifecycle](https://github.com/meicamghe/EMWAT-Linux/actions/runs/48037082222) — success.
 - [Ubuntu 26.04 offline installer](https://github.com/meicamghe/EMWAT-Linux/actions/runs/48037082950) — success; clean container install with networking disabled.
 - [LibreOffice UNO integration / Persian text range save-reopen](https://github.com/meicamghe/EMWAT-Linux/actions/runs/48037082073) — success.
-- Latest inspected offline artifact: ID `16153959445`, 229 Debian packages, zero `libreoffice*.deb`, archive `SHA256SUMS` passed. ZIP SHA-256 `bb792dd9bc86e15e470f1b084993631f084802572bc97aeea2ad1d541da6d989`. `python3-uno` requires exact LibreOffice core `4:26.2.7.3-0ubuntu0.26.04.1`; a previously recorded project environment had `26.2.6.3`, which will fail the explicit installer guard.
+- Latest inspected offline artifact: run `48037082950`, artifact ID `16156801975`, 229 Debian packages, zero `libreoffice*.deb`, 239 tar entries, all 236 `SHA256SUMS` entries verified. ZIP SHA-256 `be5ea72e6bc3619da913ee9583633c1e51eac95de46b72901467ebe46db67e93`; inner tar.gz SHA-256 `e290fb2f121afa4395debdfac073ad1e211beb7342b398492635fd49a6a20bc5`. `python3-uno` requires exact LibreOffice core `4:26.2.7.3-0ubuntu0.26.04.1`; a previously recorded project environment had `26.2.6.3`, which will fail the explicit installer guard.
 - [WordViewer runtime-map trace](https://github.com/meicamghe/EMWAT-Linux/actions/runs/48019989084) — artifact `emwat-wordviewer-runtime-maps`, ID `16149367266`.
 - [Active-field / DOCPROPERTY trace](https://github.com/meicamghe/EMWAT-Linux/actions/runs/48022106631) — artifact ID `16150825738`.
 - [Diagnostic-string trace](https://github.com/meicamghe/EMWAT-Linux/actions/runs/48023636606) — artifact ID `16150717255`.
@@ -37,16 +37,16 @@ The four component workflows plus the real LibreOffice UNO save/reopen integrati
 - [Expanded Word field caller/helper trace](https://github.com/meicamghe/EMWAT-Linux/actions/runs/48035907051) — artifact ID `16155558615`, SHA-256 `e33e0900704eb17192b694082cb46bb7f6b44e2d6c452501ef65faa30c2f50a7`. It traces `FillImgFldsForPrint`, `FillMSWFields`, and `FillTextField` callsites; helper addresses in the RTL range are not TD32 procedure records, so a follow-up raw-range trace was added.
 - [Follow-up Word field-index/RTL-range trace](https://github.com/meicamghe/EMWAT-Linux/actions/runs/48037372161) — in progress at last poll; expands to `GetFieldIndexInList`, `+0xE8/+0xEC/+0xFC/+0x100` field accesses, and raw helper disassembly.
 
-The five successful workflows above validate the implementation and integration tests at head `364144a`. The later `ba3cf8c` commit changes only reverse-engineering workflow coverage; current head `cdbb778` adds documentation corrections only. The new trace run is still in progress.
+The five successful workflows above validate the implementation and integration tests at head `364144a`. The later `ba3cf8c` commit changes only reverse-engineering workflow coverage; current head `a68645f1` adds documentation corrections only. The follow-up raw helper/field-index trace run is still in progress.
 
 ## Immediate next work
 
-1. Resolve the receiver type and argument semantics of the extra `+0x2F0/+0x2EC` calls that precede the proven Range.Set_Text path in one branch.
+1. Resolve the NoReset OleVariant initialization/value semantics via helper `0x00403550`, and trace the owning-field producers for TWordViwer+0xFC (Protect.Type) and +0x100 (Password).
 2. Recover the exact source/meaning of the `0x004CCBxx` format constants for TDocumentCProperty.Index/Prop.
-3. Build the fixture-backed XML field ID/value → Wordxp.Field association and map each target to a Writer range/field.
-3. Match the offline bundle's `python3-uno` ABI to the actual installed Writer version without bundling LibreOffice.
-4. Build a fixture-backed DOCX + exact WordConfig table before connecting explicit Writer updates to the service path.
-5. Run actual Almas document roundtrips and real printer/scanner acceptance before declaring release readiness.
+3. Build the fixture-backed XML field ID/value → Wordxp.Field association and map each target to a Writer XTextRange or appropriate Writer field object.
+4. Match the offline bundle's `python3-uno` ABI to the actual installed Writer version without bundling LibreOffice.
+5. Build a fixture-backed DOCX + exact WordConfig table before connecting explicit Writer updates to the service request path.
+6. Run actual Almas document roundtrips and real printer/scanner acceptance before declaring release readiness.
 
 ---
 
