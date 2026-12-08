@@ -25,7 +25,7 @@ libreoffice-core (= 4:26.2.7.3-0ubuntu0.26.04.1)
 or libreoffice-core-nogui (= 4:26.2.7.3-0ubuntu0.26.04.1)
 ```
 
-The installer checks this exact version and aborts before package installation if the target's installed core does not match. This prevents a broken PyUNO ABI, but it also means that "Ubuntu 26.04 with LibreOffice installed" is not sufficient by itself: the installed Writer/core must match the bundle's UNO package version.
+The installer checks the installed core version, selects the matching `python3-uno` package, and now passes that exact package version to APT. It aborts before package installation if no matching binding exists. This prevents a broken PyUNO ABI, but it also means that "Ubuntu 26.04 with LibreOffice installed" is not sufficient by itself: the installed Writer/core must match one of the bundle's supported UNO package versions.
 
 Check the target before installing:
 
