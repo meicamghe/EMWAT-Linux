@@ -94,7 +94,8 @@ jobs:
           import sys
           source = pathlib.Path('wordviewer-runtime-maps/TDocumentCProperty-dictionary-methods.md').read_text()
           rows = [line for line in source.splitlines() if 'TDocumentCProperty' in line]
-          vas = sorted(set(re.findall(r'\x60(0x[0-9A-Fa-f]{8})\x60', '\\n'.join(rows))))
+          vas = sorted({match.group(1) for line in rows
+                        for match in re.finditer(r'\x60(0x[0-9A-Fa-f]{8})\x60', line)})
           def trace(va):
               out = f'wordviewer-runtime-maps/dictionary-method-callers-{va[2:]}.md'
               subprocess.run([sys.executable, 'tools/trace_td32_callers.py',
@@ -103,9 +104,9 @@ jobs:
           with concurrent.futures.ThreadPoolExecutor(max_workers=8) as pool:
               outputs = list(pool.map(trace, vas))
           pathlib.Path('wordviewer-runtime-maps/dictionary-method-caller-index.txt').write_text(
-              '\\n'.join(outputs) + '\\n')
+              '\n'.join(outputs) + '\n')
           PY
-          while read -r f; do cat "$f"; done < wordviewer-runtime-maps/dictionary-method-caller-index.txt
+          while read -r f; do cat "$f" || true; done < wordviewer-runtime-maps/dictionary-method-caller-index.txt
           echo "===== DIRECT CALLERS OF +0x64 DICTIONARY HELPERS ====="
           cat wordviewer-runtime-maps/callers-TDocumentCProperty-SetItem.md
           cat wordviewer-runtime-maps/callers-TDocumentCProperty-ContainsValue.md
