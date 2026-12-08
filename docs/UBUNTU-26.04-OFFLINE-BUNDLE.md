@@ -18,7 +18,7 @@ The offline builder resolves the package closure inside a clean Ubuntu 26.04 amd
 
 The offline bundle deliberately excludes `libreoffice-core` and `libreoffice-writer`, but it currently includes Ubuntu's `python3-uno` package. That package has an exact ABI dependency on the LibreOffice core version from the same Ubuntu archive snapshot.
 
-For the latest inspected artifact built by workflow run `48025106932` (artifact ID `16152246292`), the packaged `python3-uno` dependency is:
+For the latest inspected artifact built by workflow run `48033559321` (artifact ID `16153959445`), the packaged `python3-uno` dependency is:
 
 ```
 libreoffice-core (= 4:26.2.7.3-0ubuntu0.26.04.1)
@@ -36,7 +36,7 @@ dpkg-deb -f debs/python3-uno_*.deb Depends
 
 Only one of `libreoffice-core` or `libreoffice-core-nogui` may be installed, so a missing-package message for the other is expected.
 
-Latest artifact verification: 229 Debian packages, zero `libreoffice*.deb` packages, archive `SHA256SUMS` check passed. ZIP SHA-256: `8db533364a3d9ffc757087efe69b060055dcb32e935c8c82da16beb6e3883740`. [Actions artifact page](https://github.com/meicamghe/EMWAT-Linux/actions/runs/48025106932). If the installed core version differs, do not bypass the installer's guard. Rebuild the offline bundle against the target's LibreOffice archive version or deliberately update the existing LibreOffice installation from a matching offline package set. Do not silently bundle or upgrade LibreOffice as part of the EMWAT package.
+Latest artifact verification: 229 Debian packages, zero `libreoffice*.deb` packages, archive `SHA256SUMS` check passed. ZIP SHA-256: `bb792dd9bc86e15e470f1b084993631f084802572bc97aeea2ad1d541da6d989`. [Actions artifact page](https://github.com/meicamghe/EMWAT-Linux/actions/runs/48033559321). The CI install test succeeded with an existing Writer whose core matched the bundled UNO ABI; this does not establish compatibility with a different patch version. If the installed core version differs, do not bypass the installer's guard. Rebuild the offline bundle against the target's LibreOffice archive version or deliberately update the existing LibreOffice installation from a matching offline package set. Do not silently bundle or upgrade LibreOffice as part of the EMWAT package.
 
 The CI offline-install test uses a matching Ubuntu 26.04 package snapshot. It proves the bundle installs in that matched test image with networking disabled; it does not prove compatibility with every separately updated Ubuntu desktop.
 
@@ -90,4 +90,4 @@ and native in-app printer management remain open. The package therefore
 provides the OS tooling and bridge foundation; do not describe it as complete
 printer/scanner feature parity.
 
-Persian font redistribution is tracked separately in [the 40-family candidate audit](PERSIAN-FONT-BUNDLE-AUDIT-2026-12-05.md). Those fonts are not part of this artifact until each upstream license and the extracted TTF/OTF payload have been verified.
+Persian fonts are not downloaded or bundled. The user may place their own licensed `.ttf`/`.otf` files in a `fonts/` folder beside the extracted installer; the installer copies them to `/usr/local/share/fonts/truetype/emwat`, refreshes the font cache when `fc-cache` is available, and continues normally if the folder or supported font files are absent.
