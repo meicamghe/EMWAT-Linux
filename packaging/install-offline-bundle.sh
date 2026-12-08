@@ -219,8 +219,9 @@ EOF
     fi
 else
     echo "EMWAT package is installed, but no invoking desktop user could be identified."
-    echo "Log into the Ubuntu desktop and install the sibling emwat.service into ~/.config/systemd/user/, then run:"
-    echo "  systemctl --user daemon-reload && systemctl --user enable --now emwat.service"
+    echo "Log into the Ubuntu desktop, open a terminal as the desktop user (not root), and run:"
+    echo "  emwat-linux-install-user-service"
+    echo "The helper installs and enables emwat-linux-bridge.service for that user."
 fi
 
 echo "Run 'emwat-linux-doctor' from the desktop session to inspect runtime and service status."
