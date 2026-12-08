@@ -55,6 +55,7 @@ A regression test covers an interleaved duplicate signer field.
 
 ## Native field pipeline evidence updates — 2026-12-08
 - [TWordViwer +0x64 consumer inventory](TWORDVIEWER-DOCUMENT-PROPERTY-MAP-CONSUMERS-2026-12-08.md): adds the confirmed `GetDocFieldName`, `FillPrintOptionForm`, and destructor cleanup path while keeping the map producer unresolved.
+- [LoadDocument Word-field enumeration and image/TIFF handler](LOADDOCUMENT-WORD-FIELD-ENUMERATION-AND-IMAGE-TIF-HANDLER-2026-12-08.md): separates the Word `Fields` scan and `image/tif`/base64 handler from the unresolved `+0x64` document-property map producer.
 - [GetDocFieldName filter sequence and +0xF0 gate](GETDOCFIELDNAME-FILTER-SEQUENCE-AND-F0-GATE-2026-12-08.md): corrects the native gate to equality with `RtlDate` after both `FillPrintOptionForm` and `FillPrintDocFields`; the pure predicate and regression tests were corrected accordingly.
 
 The following follow-up notes supersede earlier control-flow assumptions and
