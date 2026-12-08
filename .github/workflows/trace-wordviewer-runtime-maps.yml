@@ -63,6 +63,19 @@ jobs:
             0x004D0BF0 0x004D0C18 0x004D0C3C 0x004D0C5C \
             0x004D0C60 0x004D0C70 0x004D0CC8 \
             > wordviewer-runtime-maps/runtime-decision-strings.md
+      - name: Emit focused disassembly and dictionary-offset evidence
+        shell: bash
+        run: |
+          set -euo pipefail
+          for target in 004D1808 004BB81C 004CB638 004B7724; do
+            echo "===== COMPLETE PROCEDURE EXCERPT: $target ====="
+            sed -n '1,220p' "wordviewer-runtime-maps/procedure-$target.md"
+          done
+          echo "===== TWordViwer field-offset references: +0x64/+0x68/+0x6C/+0xE8/+0xEC/+0xF0 ====="
+          awk '
+            /^## / { method=$0 }
+            /field \+0x(64|68|6C|E8|EC|F0) / { print method; print; if (getline) print }
+          ' wordviewer-runtime-maps/TWordViwer-index-domains.md
       - uses: actions/upload-artifact@v4
         with:
           name: emwat-wordviewer-runtime-maps
