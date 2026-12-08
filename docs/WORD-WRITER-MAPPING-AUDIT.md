@@ -54,6 +54,7 @@ A regression test covers an interleaved duplicate signer field.
 
 
 ## Native field pipeline evidence updates — 2026-12-08
+- [TWordViwer +0x64 consumer inventory](TWORDVIEWER-DOCUMENT-PROPERTY-MAP-CONSUMERS-2026-12-08.md): adds the confirmed `GetDocFieldName`, `FillPrintOptionForm`, and reset-path consumers while keeping the map producer unresolved.
 
 The following follow-up notes supersede earlier control-flow assumptions and
 separate configuration lookup, value normalization, object layout, and
