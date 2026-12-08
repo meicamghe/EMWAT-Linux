@@ -51,8 +51,13 @@ at +0x2F0 and +0x2EC, then converges on the same text setter sequence:
 - 0x004BC541 calls returned Range +0x20;
 - the path then joins the Field.Result.Text diagnostic and lock operation.
 
-The receiver type and argument semantics of the extra +0x2F0/+0x2EC calls
-remain unresolved. Do not assign method names to them based on offsets alone.
+The TD32 FillImageField signature types the receiver at [ebp-0x1c] as its
+Wordxp._Document first argument. The Office 10 WordXP.pas crosswalk resolves
++0x2F0 as _Document.Unprotect (before the text write) and +0x2EC as
+_Document.Protect (after the text write). The Unprotect password argument
+comes from TWordViwer+0x100. The Protect call's complete Type_/NoReset/Password
+argument mapping remains unresolved; do not infer the meaning of +0xFC/+0x100
+fields beyond the observed argument positions.
 
 ## Word XP vtable crosswalk
 
@@ -84,7 +89,7 @@ The native control flow contains one confirmed plain-text field-result setter an
 
 1. The +0x64 map hit reads TDocumentCProperty.Index, logs CustomDocumentProperties[index], and returns without a setter.
 2. The normal text route calls Field.Get_Result → Range.Set_Text(value) → Field.Set_Locked(True).
-3. When the viewer +0xFC condition selects the alternate pre-write route, additional +0x2F0/+0x2EC interface calls occur before the same Range.Set_Text operation; their exact receiver/semantics remain open.
+3. When the viewer +0xFC condition selects the alternate route, the routine calls _Document.Unprotect, performs the same Range.Set_Text operation, then calls _Document.Protect. The Protect parameter mapping remains open.
 3. The `+0x64` map and its `Index` are part of selecting the branch; this must not be conflated with the separate `+0x68` WordConfig field map or `+0x6C` TwinField map.
 4. The Linux implementation must represent the confirmed Word field-result write separately from the existing Writer custom-property update. Do not treat the +0x64 log as authorization to write a UNO custom property.
 5. The existing guarded Writer update APIs remain usable as low-level mechanisms, but the service must not select a destination from field-name similarity or enumeration order.
