@@ -66,6 +66,7 @@ separate configuration lookup, value normalization, and document access:
 - [TWordViwer dictionary lifecycle](TWORDVIEWER-FIELD-DICTIONARY-LIFECYCLE-2026-12-08.md):
   distinguishes the `+0x64` document-property object map from the
   `+0x68` configured-field map and `+0x6C` twin-field map.
+- [WordConfig XML field attributes](WORDCONFIG-XML-FIELD-ATTRIBUTES-AND-WRITER-INPUTS-2026-12-08.md): records the generated `Id`, `Mimetype`, `Encryption`, `Separator`, `Concator`, `ParamId`, and `IsNew` property surface.
 - [SetFieldValue encoding role](SETFIELDVALUE-ENCODING-AND-CALLER-ROLE-2026-12-08.md):
   documents conditional `urlencoded` / `base64` transforms and confirms
   this helper is not the final document writer.
