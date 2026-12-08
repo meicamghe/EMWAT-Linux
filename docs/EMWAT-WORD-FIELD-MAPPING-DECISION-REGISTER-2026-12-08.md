@@ -63,6 +63,7 @@ Evidence:
 - `FillImageField` has two destination-labelled branches after consulting `TWordViwer+0x64`: one diagnostic names `CustomDocumentProperties[index]` and returns early; the other executes the proven `Field.Result.Text` setter. The `+0x64` diagnostic is not proof of a custom-property assignment. Earlier probes at `0x004CCB38`–`0x004CCBA0` were not valid string starts; exact `Index`/`Prop` format strings remain open. See [native write destination branches](WORD-FIELD-WRITE-DESTINATION-BRANCHES-2026-12-08.md) and [Word XP type-library setter trace](WORDXP-TYPELIB-FIELD-RANGE-SETTER-TRACE-2026-12-08.md).
 
 Evidence:
+- [Word document protection fallback trace](WORD-DOCUMENT-PROTECTION-FALLBACK-TRACE-2026-12-08.md)
 - [Plain-text mapping boundary](PLAIN-TEXT-FIELD-MAPPING-BOUNDARY-2026-12-08.md)
 - [FillTextField call-chain reassessment](FILLTEXTFIELD-CALLCHAIN-REASSESSMENT-2026-12-08.md)
 - [FillImageField COM/dataflow boundary](FILLIMAGEFIELD-COM-DISPATCH-DATAFLOW-BOUNDARY-2026-12-08.md)
