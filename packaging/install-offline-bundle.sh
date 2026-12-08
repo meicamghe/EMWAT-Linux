@@ -57,6 +57,7 @@ fi
 installed_core_version=$(dpkg-query -W -f='${Version}' libreoffice-core 2>/dev/null || true)
 installed_nogui_version=$(dpkg-query -W -f='${Version}' libreoffice-core-nogui 2>/dev/null || true)
 matching_uno=0
+matching_uno_version=
 available_uno_versions=
 for uno_package in "$bundle_dir"/debs/python3-uno_*.deb; do
     [ -f "$uno_package" ] || continue
@@ -66,6 +67,7 @@ for uno_package in "$bundle_dir"/debs/python3-uno_*.deb; do
     available_uno_versions="${available_uno_versions} ${required_core_version}"
     if [ "$installed_core_version" = "$required_core_version" ] || [ "$installed_nogui_version" = "$required_core_version" ]; then
         matching_uno=1
+        matching_uno_version=$(dpkg-deb -f "$uno_package" Version)
     fi
 done
 if [ "$matching_uno" -ne 1 ]; then
@@ -107,7 +109,7 @@ apt_local() {
 }
 
 apt_local update
-apt_local --no-download --no-install-recommends install -y emwat-linux
+apt_local --no-download --no-install-recommends install -y emwat-linux "python3-uno=$matching_uno_version"
 
 # Optional user-supplied fonts live beside this installer in ./fonts/.
 # Preserve subdirectories and install only desktop TTF/OTF files; no fonts
