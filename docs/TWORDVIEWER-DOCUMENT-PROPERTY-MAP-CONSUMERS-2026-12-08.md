@@ -3,10 +3,9 @@
 ## Scope
 
 This note extends the dictionary lifecycle report with a bounded inventory of
-procedures that read the `TWordViwer +0x64` document-property map. It is
-based on the TD32 field-offset scan artifact generated from
-`analysis-input/EmwatMethods.bpl1`. It does not claim that any listed
-consumer populates the map.
+procedures that read or populate the `TWordViwer +0x64` document-property map.
+It is based on the TD32 procedure and field-offset artifacts generated from
+`analysis-input/EmwatMethods.bpl1`; producers and consumers are distinguished.
 
 ## Confirmed consumers
 
@@ -23,8 +22,9 @@ consumer populates the map.
 The inspected `AddCustomDocPropertiesToDic` procedure
 (`0x004D1454–0x004D1807`) populates `+0x68` and `+0x6C`
 with `TXmlWordConfigField` and `TXmlWordConfigTwinField` objects.
-It does not show an insertion into `+0x64`. The producer of
-`TDocumentCProperty` entries therefore remains unresolved.
+It does not show an insertion into `+0x64`. That map is populated separately
+by `FillPrintOptionForm` and `FillPrintDocFields`, using the body-confirmed
+Add wrapper at `0x004D3B78`.
 
 ## GetDocFieldName filter order and gate
 
