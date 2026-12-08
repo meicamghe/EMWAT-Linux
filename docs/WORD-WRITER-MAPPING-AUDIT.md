@@ -44,9 +44,9 @@ Until this fixture exists, keep property updates explicit and exact-name-only. D
 
 ## Indexed signer catalog ordering hardening — 2026-11-23
 
-The indexed signer-slot audit now records each recognized field's actual input
-position in a single pass. This preserves repeated occurrences of an identical
-field ID in their original order and avoids the previous repeated
+The indexed signer-slot audit now records each recognized field's actual
+input position in a single pass. This preserves repeated occurrences of an
+identical field ID in their original order and avoids the previous repeated
 `field_ids.index()` scan (quadratic behavior on large catalogs). This is still
 structural evidence only: duplicate IDs remain visible for investigation, no
 missing field is synthesized, and no Word-to-Writer mapping is inferred.
@@ -56,7 +56,8 @@ A regression test covers an interleaved duplicate signer field.
 ## Native field pipeline evidence updates — 2026-12-08
 
 The following follow-up notes supersede earlier control-flow assumptions and
-separate configuration lookup, value normalization, and document access:
+separate configuration lookup, value normalization, object layout, and
+document access:
 
 - [FillTextField control-flow correction](FILLTEXTFIELD-CONTROL-FLOW-CORRECTION-2026-12-08.md):
   `text/plain` and empty descriptors reach `FillImageField`.
@@ -66,7 +67,14 @@ separate configuration lookup, value normalization, and document access:
 - [TWordViwer dictionary lifecycle](TWORDVIEWER-FIELD-DICTIONARY-LIFECYCLE-2026-12-08.md):
   distinguishes the `+0x64` document-property object map from the
   `+0x68` configured-field map and `+0x6C` twin-field map.
-- [WordConfig XML field attributes](WORDCONFIG-XML-FIELD-ATTRIBUTES-AND-WRITER-INPUTS-2026-12-08.md): records the generated `Id`, `Mimetype`, `Encryption`, `Separator`, `Concator`, `ParamId`, and `IsNew` property surface.
+- [Delphi field-object layouts and custom-property split](DELPHI-FIELD-OBJECT-LAYOUTS-AND-CUSTOM-PROPERTY-SPLIT-2026-12-08.md):
+  records exact VMT field offsets for `TDocumentCProperty`,
+  `TXmlWordConfigField`, and `TXmlWordConfigTwinField`; also documents
+  the U+2020 twin-name split and confirms that AddCustomDocPropertiesToDic
+  fills only `+0x68` and `+0x6C`, not the still-unresolved `+0x64` map.
+- [WordConfig XML field attributes](WORDCONFIG-XML-FIELD-ATTRIBUTES-AND-WRITER-INPUTS-2026-12-08.md):
+  records the generated `Id`, `Mimetype`, `Encryption`, `Separator`,
+  `Concator`, `ParamId`, and `IsNew` property surface.
 - [SetFieldValue encoding role](SETFIELDVALUE-ENCODING-AND-CALLER-ROLE-2026-12-08.md):
   documents conditional `urlencoded` / `base64` transforms and confirms
   this helper is not the final document writer.
