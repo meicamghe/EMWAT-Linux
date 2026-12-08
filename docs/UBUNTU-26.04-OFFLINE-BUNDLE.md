@@ -14,6 +14,30 @@ The bundle is intended to contain the EMWAT application and the dependency closu
 
 The offline builder resolves the package closure inside a clean Ubuntu 26.04 amd64 container. It must not rely on packages preinstalled on the build runner. Installation uses the local APT repository and --no-download.
 
+## LibreOffice / python3-uno ABI compatibility
+
+The offline bundle deliberately excludes `libreoffice-core` and `libreoffice-writer`, but it currently includes Ubuntu's `python3-uno` package. That package has an exact ABI dependency on the LibreOffice core version from the same Ubuntu archive snapshot.
+
+For the artifact built by workflow run `48018955377`, the packaged `python3-uno` dependency is:
+
+```
+libreoffice-core (= 4:26.2.7.3-0ubuntu0.26.04.1)
+or libreoffice-core-nogui (= 4:26.2.7.3-0ubuntu0.26.04.1)
+```
+
+The installer checks this exact version and aborts before package installation if the target's installed core does not match. This prevents a broken PyUNO ABI, but it also means that "Ubuntu 26.04 with LibreOffice installed" is not sufficient by itself: the installed Writer/core must match the bundle's UNO package version.
+
+Check the target before installing:
+
+```sh
+dpkg-query -W -f='${Version}\n' libreoffice-core libreoffice-core-nogui 2>/dev/null
+dpkg-deb -f debs/python3-uno_*.deb Depends
+```
+
+Only one of `libreoffice-core` or `libreoffice-core-nogui` may be installed, so a missing-package message for the other is expected. If the installed core version differs, do not bypass the installer's guard. Rebuild the offline bundle against the target's LibreOffice archive version or deliberately update the existing LibreOffice installation from a matching offline package set. Do not silently bundle or upgrade LibreOffice as part of the EMWAT package.
+
+The CI offline-install test uses a matching Ubuntu 26.04 package snapshot. It proves the bundle installs in that matched test image with networking disabled; it does not prove compatibility with every separately updated Ubuntu desktop.
+
 ## Service lifecycle
 
 The package installs `emwat-linux-bridge.service` for the invoking desktop user. `emwat.service` is a compatibility symlink to the same unit, not a second service. The bridge is a user process and is not run as root. If no user session bus is available during installation, log into the Ubuntu desktop and run:
