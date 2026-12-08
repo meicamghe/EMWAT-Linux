@@ -94,18 +94,27 @@ The other overload,
 Do not conflate this configuration lookup with the custom-property
 dictionary at `+0x64`.
 
-## XML dictionary population and reset
+## Destruction and dictionary release — corrected identity
 
-`TWordViwer.AddXmlWordConfigFieldsToDic` at `0x004D1148` is a distinct
-lifecycle routine. It obtains XML configuration interfaces from the
-object's `+0x44` member, creates/initializes temporary XML field
-structures, and later releases/reset-clears the dictionaries at
-`+0x64`, `+0x68`, and `+0x6C`. This method name and call pattern
-establish that the XML configuration dictionaries are populated in a
-separate stage from the Word custom-property enumeration. The current
-artifact's decoded range is incomplete at some exception/finalization
-boundaries; no claim is made here that every insertion branch is fully
-reconstructed.
+The procedure at `0x004D1148` was previously described here as
+`AddXmlWordConfigFieldsToDic` based on a stale TD32 label and embedded
+diagnostic strings. That identity is superseded by stronger Delphi class
+metadata: the `TWordViwer` VMT candidate at `0x004B10A4` has its
+`vmtDestroy` slot at `0x004B10A0` pointing to `0x004D1148`, and
+the associated RTTI method record names the entry `Destroy`.
+The routine is therefore `TWordViwer.Destroy`, not an XML dictionary
+population routine.
+
+Its observed body releases the viewer-owned dictionaries/collections,
+including `+0x64`, `+0x68`, and `+0x6C`, and releases other viewer
+resources. The destructor evidence proves cleanup, not XML configuration
+ingestion or insertion. The actual population of the `+0x68` and
+`+0x6C` maps is separately evidenced by
+`AddCustomDocPropertiesToDic` at `0x004D1454`. No producer for the
+`+0x64` `TDocumentCProperty` map has been identified in this trace.
+
+Do not cite `0x004D1148` as `AddXmlWordConfigFieldsToDic` or use it
+as evidence of an XML-config population stage.
 
 ## Practical consequences for field mapping
 
@@ -130,9 +139,10 @@ reconstructed.
 - Resolve the exact WordXP interface/type-library declarations for the
   custom-property collection slots used by `AddCustomDocPropertiesToDic`
   and the document/property slots used by `FillImageField`.
-- Recover the complete `AddXmlWordConfigFieldsToDic` insertion loop and
-  map `TXmlWordConfigField` / `TXmlWordConfigTwinField` member offsets
-  back to their XML attribute names.
+- Identify the actual XML-config population path for the `+0x68` and `+0x6C`
+  maps; do not use the destructor at `0x004D1148` as evidence of population.
+- Map `TXmlWordConfigField` / `TXmlWordConfigTwinField` member offsets back
+  to XML attribute names through the true population path.
 - Trace each `GetXmlFieldInfo` caller's input key and returned index into
   `FillTextField`, `FillImageField`, `FillTwinFields`, and
   `FillPrintDocFields`.
