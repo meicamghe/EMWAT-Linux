@@ -58,6 +58,14 @@ Writer open/update path, and the date/number transform remains disabled in
 production until a sanitized matching Almas document + `wordConfig` fixture
 establishes the Writer destination and expected visible output.
 
+## Automated validation
+
+The corrected predicate and bridge suite passed the GitHub Actions Python
+regression run: **371 passed, 10 skipped, 359 subtests passed**. The Native
+C++ regression suite also passed (5/5). This validates the Python predicate
+and native helper contracts; it does not validate real Word/Almas template
+behavior or Writer visual output.
+
 ## Evidence boundary
 
 Static TD32 disassembly and direct callsite analysis only. No live Word,
