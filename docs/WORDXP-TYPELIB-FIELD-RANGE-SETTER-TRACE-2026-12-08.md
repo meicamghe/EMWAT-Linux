@@ -70,12 +70,12 @@ log wording:
 The Unprotect callsite pushes the address of TWordViwer+0x100 as its
 by-reference password argument, matching the imported declaration.
 
-The Protect callsite is not fully decoded at the argument level: the observed
-stack setup exposes a temporary variant and the TWordViwer+0xFC value, while
-the imported signature has three explicit parameters. The exact mapping of
-Type_, NoReset, and Password (including any register/temporary handling)
-remains open. Do not assign semantic names to +0xFC or +0x100 fields solely
-from their offsets.
+The Protect callsite argument positions are resolved from the stack order:
+- `TWordViwer+0xFC` is passed as `Type_`;
+- the local OleVariant temporary at `[EBP-0x48]` is passed as `NoReset`;
+- `TWordViwer+0x100` is passed by reference as `Password` (the same field used by `Unprotect`).
+
+The value/initialization semantics of the `[EBP-0x48]` `NoReset` temporary and the owning-field producer for `+0xFC/+0x100` are still open. Helper `0x00403550` prepares the temporary; its body is included in the pending expanded trace. Do not infer the semantic protection mode or password content from offsets alone.
 
 The control-flow result is nevertheless clear: the +0xFC != -1 path brackets
 the same Field.Get_Result / Range.Set_Text operation with Unprotect and
@@ -138,7 +138,7 @@ SetFieldValue at 0x004BFDB0 remains a separate XML-model decoding routine. It no
 2. The current Linux Writer adapter still only updates explicitly mapped existing UNO custom document properties and refreshes imported fields. It does not yet implement the corresponding direct Writer text-field/range update.
 3. Do not equate TDocumentCProperty.Index or the +0x64 map with the +0x68 WordConfig field map or +0x6C TwinField map.
 4. Do not treat the CustomDocumentProperties[index] log as proof of a property write.
-5. The next implementation step is a separate, evidence-backed Writer text target map and a controlled UNO text-range update API, followed by fixture roundtrip tests. Keep unknown fields unchanged.
+5. The Linux adapter now exposes a controlled, rollback-compensated UNO `XTextRange` update API. The remaining implementation step is the evidence-backed WordConfig-field-index → Writer-range registry and production request integration, followed by a real UNO save/reopen roundtrip. Keep unknown fields unchanged.
 
 ## Validation boundary
 
