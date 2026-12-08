@@ -77,6 +77,7 @@ These facts establish the native relationship between a parsed `DOCPROPERTY` key
 
 - `+0x60` active-field strings are not the `+0x64` custom-property map.
 - `+0x64` values are `TDocumentCProperty` objects with `Index` at `+0x04` and `Prop` at `+0x08`.
+- In the `FillPrintDocFields` constructor branches, `Index` is assigned from a local string through integer-conversion helper `0x00403498`; `Prop` is assigned from a local string through helper `0x00403528`. The string locals are built by formatting/variant helpers; the exact format constants at `0x004CCB38/`0x004CCB44/`0x004CCB60/`0x004CCB6C` are pending the current trace.
 - `FillPrintOptionForm` visibly assigns one-based sequential indices beginning at 1.
 - Do not assume the same index source or ordering for every `FillPrintDocFields` branch until each COM enumeration/property source is traced.
 - The precise source/type/ownership of the `Prop` member remains unresolved.
