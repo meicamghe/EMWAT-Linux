@@ -53,8 +53,9 @@ def should_enable_native_special_field_transform(property_keys: Iterable[str]) -
 
     Native code enables the flag when any remaining TDocumentCProperty key
     compares equal to "RtlDate" via System.SysUtils.CompareText. The caller
-    must supply the keys after both FillPrintOptionForm and FillPrintDocFields have completed their removal passes. This helper
-    does not infer that set from wordConfig or from LibreOffice properties.
+    must supply the keys after both FillPrintOptionForm and FillPrintDocFields
+    have completed their removal passes. This helper does not infer that set
+    from wordConfig or from LibreOffice properties.
     """
     if isinstance(property_keys, (str, bytes)):
         raise TypeError("property_keys_must_be_iterable")
