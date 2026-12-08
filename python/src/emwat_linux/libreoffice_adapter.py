@@ -40,6 +40,7 @@ from emwat_linux.template_mapping import (
     inspect_template_mapping,
 )
 from emwat_linux.image_mapping import ImageMappingInventory, inspect_word_image_mapping
+from emwat_linux.local_diagnostics import LocalDiagnosticCollector
 from emwat_linux.word_config import WordDocumentConfig
 from emwat_linux.word_config_updates import (
     as_custom_property_update_mapping,
@@ -287,6 +288,8 @@ class LibreOfficeAdapter:
         close_timeout_seconds: float | None = None,
         recovery_store: RecoverySnapshotStore | None = None,
         recovery_interval_seconds: float = 10.0,
+        diagnostics_enabled: bool = False,
+        diagnostics_root: str | Path | None = None,
     ) -> None:
         def positive_finite_seconds(value: object) -> bool:
             if isinstance(value, bool) or not isinstance(value, (int, float)):
@@ -312,6 +315,9 @@ class LibreOfficeAdapter:
         self._close_timeout = close_timeout_seconds
         self._recovery_store = recovery_store if recovery_store is not None else RecoverySnapshotStore()
         self._recovery_interval = recovery_interval_seconds
+        if not isinstance(diagnostics_enabled, bool):
+            raise TypeError("diagnostics_enabled_must_be_boolean")
+        self._diagnostics = LocalDiagnosticCollector(diagnostics_root) if diagnostics_enabled else None
 
     def _uno_runtime(self) -> object:
         if self._uno is None:
@@ -644,6 +650,27 @@ class LibreOfficeAdapter:
             )
         except Exception:
             handle.word_image_mapping_inventory_error = "word_image_mapping_inventory_unavailable"
+
+        # Strictly opt-in, local, metadata-only, and best-effort.
+        if self._diagnostics is not None:
+            try:
+                self._diagnostics.write_open_report(
+                    session_id=handle.recovery_session_id,
+                    evidence=handle.word_writer_evidence,
+                    evidence_error=handle.word_writer_evidence_error,
+                    template_mapping=handle.template_mapping_inventory,
+                    template_mapping_error=handle.template_mapping_inventory_error,
+                    image_mapping=handle.word_image_mapping_inventory,
+                    image_mapping_error=handle.word_image_mapping_inventory_error,
+                    asset_inventory=handle.word_asset_inventory,
+                    asset_inventory_error=handle.word_asset_inventory_error,
+                    field_catalog=handle.word_config_field_catalog,
+                    field_catalog_error=handle.word_config_field_catalog_error,
+                )
+            except Exception:
+                handle.word_writer_evidence_error = (
+                    handle.word_writer_evidence_error or "local_diagnostic_write_failed"
+                )
 
     def audit_word_writer_evidence(
         self,
