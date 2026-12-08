@@ -174,6 +174,60 @@ jobs:
           path: nexttrace/word-apply/
           if-no-files-found: error
 
+  word-print-event-writer-path:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pip install pefile capstone
+      - name: Trace Word before-print handlers and field collection
+        shell: bash
+        run: |
+          mkdir -p nexttrace/word-print-events
+          python tools/list_td32_symbols.py analysis-input/EmwatMethods.bpl1 \
+            WordAppDocumentBeforePrint WordAppDocumentBeforePrintBGPrint \
+            CrateOptionFormFields FillPrintOptionForm SilentSaveEmwatDoc \
+            CostumizeRecAndCC EmbedTextToImage SetDocCaption WordAppNewDocument \
+            CollectCustomField TEmwatDocPrintHandler > nexttrace/word-print-events/symbols.md
+          for target in 0x004CDC2C 0x004CE030 0x004CFC74 0x004D1808 \
+                        0x004D23D8 0x004D281C 0x004C436C 0x004C5D68 \
+                        0x004CD54C; do
+            tag=${target#0x}
+            python tools/trace_td32_procedure_skipdata.py analysis-input/EmwatMethods.bpl1 "${target}" \
+              "nexttrace/word-print-events/proc-${tag}.md" || true
+            python tools/trace_td32_callers.py analysis-input/EmwatMethods.bpl1 "${target}" \
+              "nexttrace/word-print-events/callers-${tag}.md" || true
+          done
+          python - <<'PY'
+          from pathlib import Path
+          import subprocess, sys
+          rows=[]
+          for line in Path("nexttrace/word-print-events/symbols.md").read_text().splitlines():
+              cols=[x.strip() for x in line.strip().strip("|").split("|")]
+              if len(cols)==5 and cols[0].startswith("`0x") and "CollectCustomField" in cols[4]:
+                  rows.append(cols[0].strip("`"))
+          for addr in sorted(set(rows)):
+              tag=addr[2:]
+              subprocess.run([sys.executable,"tools/trace_td32_procedure_skipdata.py",
+                "analysis-input/EmwatMethods.bpl1",addr,
+                f"nexttrace/word-print-events/proc-{tag}.md"],check=True)
+              subprocess.run([sys.executable,"tools/trace_td32_callers.py",
+                "analysis-input/EmwatMethods.bpl1",addr,
+                f"nexttrace/word-print-events/callers-{tag}.md"],check=True)
+          print("CollectCustomField targets:", ", ".join(rows) if rows else "none")
+          PY
+          grep -RniE 'call +dword ptr \\[(eax|ecx|edx|edi|esi) \\+ (0x24|0x44)\\]' \
+            nexttrace/word-print-events/proc-*.md > nexttrace/word-print-events/setter-slot-candidates.txt || true
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: emwat-nexttrace-word-print-event-writer-path
+          path: nexttrace/word-print-events/
+          if-no-files-found: error
+
   printer-worker-ownership:
     runs-on: ubuntu-latest
     timeout-minutes: 20
