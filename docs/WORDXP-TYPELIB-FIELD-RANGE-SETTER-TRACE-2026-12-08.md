@@ -123,7 +123,7 @@ The slot calculation uses the seven inherited `IUnknown/IDispatch` entries follo
 2. The same branch performs `Field.Get_Result → Range.Set_Text(value)`.
 3. `0x004BC549–0x004BC577` passes `TWordViwer+0xFC` as `Protect.Type`, a local temporary at `[EBP-0x48]` as `Protect.NoReset`, and the address at `TWordViwer+0x100` as `Protect.Password`, then invokes `_Document.Protect`.
 
-The exact semantic value and initialization rules for the `NoReset` temporary at `[EBP-0x48]` remain unresolved; helper `0x00403550` prepares it from the `+0x100` field. Do not assign a protection mode or password meaning to `TWordViwer+0xFC/+0x100` beyond their argument positions until the owning-field references and producer are traced.
+The exact semantic value and initialization rules for the `NoReset` temporary at `[EBP-0x48]` remain unresolved; helper `0x00403550` initializes/prepares that local OleVariant. The `+0x100` Password pointer is pushed before this helper and remains on the stack as Protect's third argument. Do not assign a protection mode or password content to `TWordViwer+0xFC/+0x100` beyond their confirmed argument positions until the owning-field references and producers are traced.
 
 The direct `+0xFC == -1` path does not call Unprotect or Protect; it performs the text setter and reaches the shared Field.Set_Locked(True) block. The alternate path performs Unprotect, the same text setter, Protect, then reaches that same shared Field.Set_Locked(True) block.
 ## Dispatch and value preparation
