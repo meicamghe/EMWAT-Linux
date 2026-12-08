@@ -58,7 +58,7 @@ Evidence:
 - `FillTextField` sends empty descriptors and `text/plain` descriptors to `FillImageField`; non-empty descriptors that are not `text/plain` skip that call.
 - This is a dispatch fact only. The currently recovered `Field.Result` / returned-interface calls in `FillImageField` are getter-shaped at the observed callsites. The exact COM setter and complete input-value-to-setter flow are not yet proven.
 - `SetFieldValue` at `0x004BFDB0` is a decoding/normalization helper for URL-encoded/Base64/default UnicodeString values; it is not the final Word/Writer COM setter.
-- The current strongest lead for the `+0x64` map producer is `FillPrintDocFields` at `0x004CB638`: it constructs `TDocumentCProperty` objects on several branches. The final dictionary insertion dispatch still needs to be followed, including possible indirect/VMT calls.
+- The `+0x64` producer is now resolved: `FillPrintOptionForm` and `FillPrintDocFields` both insert `TDocumentCProperty` objects. `FillPrintDocFields` has four insertion callsites; `FillPrintOptionForm` has one. The wrapper at `0x004D3B78` inserts via `DoSetValue` and behaves as Add despite its TD32 Remove label. See [the full body-level correction](TDOCUMENTCPROPERTY-PRODUCER-AND-GENERIC-METHOD-SEMANTICS-2026-12-08.md). The remaining gap is not map creation but the exact COM property/value source and final text setter.
 
 Evidence:
 - [Plain-text mapping boundary](PLAIN-TEXT-FIELD-MAPPING-BOUNDARY-2026-12-08.md)
