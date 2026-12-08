@@ -93,3 +93,8 @@ enable global date reversal based on these findings.
 
 ## Plain-text dispatch and mapping boundary — 2026-12-08
 - [Plain-text field mapping boundary](PLAIN-TEXT-FIELD-MAPPING-BOUNDARY-2026-12-08.md): consolidates the corrected `text/plain` dispatch, clarifies that no general Word/Writer text setter is proven, records the current bridge wiring boundary, and lists the fixture-level proof required before enabling writes.
+
+
+## Native +0x64 producer resolution — 2026-12-08
+
+The latest static trace resolves the `TDocumentCProperty` map producer: `FillPrintOptionForm` and `FillPrintDocFields` insert key/object pairs into `TWordViwer+0x64`. It also corrects the actual body semantics of the generic lookup helpers: `0x004D3DF8` is ContainsKey, `0x004D34B0` is GetItem, and `0x004D3B78` is Add, despite the stale TD32 labels. This advances the Native map lifecycle but does not establish a general Word COM text setter or a complete UNO mapping. See [the producer and generic method-semantics correction](TDOCUMENTCPROPERTY-PRODUCER-AND-GENERIC-METHOD-SEMANTICS-2026-12-08.md).
