@@ -16,7 +16,7 @@ consumer populates the map.
 | `FillImageField` | `0x004BC30C` | Calls `0x004D3DF8` and `0x004D34B0` using +0x64; reads returned object's `+4` as an integer | Lookup/index path; not proof of final text assignment |
 | `FillPrintDocFields` | `0x004CB638` | Repeated ContainsValue-shaped calls and removals through `0x004D3B78` | Separate print-field processing path; preserve its own index domain |
 | `FillPrintOptionForm` | `0x004D1808` | Reads +0x64 and passes the map plus local key/receiver values into a helper call | Consumer role is not fully reconstructed |
-| `AddXmlWordConfigFieldsToDic` | `0x004D1148` | Releases/clears the +0x64 field during reset | Lifecycle/reset only; no insertion shown |
+| `TWordViwer.Destroy` | `0x004D1148` | Releases viewer-owned maps including +0x64/+0x68/+0x6C | Identity confirmed by VMT `vmtDestroy` slot and RTTI method record; cleanup only |
 
 ## Important negative finding
 
@@ -36,7 +36,8 @@ It does not show an insertion into `+0x64`. The producer of
    values are traversed.
 3. Trace all constructors and insertion calls for `TDocumentCProperty`;
    do not infer a producer from consumers or from dictionary reset.
-4. Keep +0x64 ordinals distinct from +0x68/+0x6C XML configuration indices.
+4. Treat `0x004D1148` as the destructor, not an XML-config population routine; locate the true +0x68/+0x6C population stage separately.
+5. Keep +0x64 ordinals distinct from +0x68/+0x6C XML configuration indices.
 
 ## Evidence boundary
 
