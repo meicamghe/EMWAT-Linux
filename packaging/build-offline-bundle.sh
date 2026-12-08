@@ -77,8 +77,8 @@ docker run --rm --platform linux/amd64 \
         # updates pocket supplies 26.2.7.3. Never replace the user's Writer.
         (
           cd "$ARCHIVE_DIR"
-          apt-get download 'python3-uno=4:26.2.6.3-0ubuntu0.26.04.2'
-          echo '27e39b7b9d60471046afdb9dbfc05d7156654c434b7cebb1381215c33cda7504  python3-uno_26.2.6.3-0ubuntu0.26.04.2_amd64.deb' | sha256sum -c -
+          apt-get download "python3-uno=4:26.2.6.3-0ubuntu0.26.04.2"
+          echo "27e39b7b9d60471046afdb9dbfc05d7156654c434b7cebb1381215c33cda7504  python3-uno_26.2.6.3-0ubuntu0.26.04.2_amd64.deb" | sha256sum -c -
         )
 
         attempt=1
