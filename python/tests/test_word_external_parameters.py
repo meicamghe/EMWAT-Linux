@@ -143,6 +143,15 @@ class ExternalParameterBindingTests(unittest.TestCase):
             ExternalParameterResolutionError, "external_parameter_decode_failed"
         ):
             decode_external_parameter_segments(invalid)
+        # Native Base64 decoding uses a strict lookup path; whitespace is not
+        # stripped before decoding.
+        whitespace = resolve_external_parameter_bindings(
+            parsed, {"signData": " " + base64.b64encode(b"X" * 1024).decode()}
+        )[0]
+        with self.assertRaisesRegex(
+            ExternalParameterResolutionError, "external_parameter_decode_failed"
+        ):
+            decode_external_parameter_segments(whitespace)
         valid = resolve_external_parameter_bindings(
             parsed, {"signData": base64.b64encode(b"X" * 2048).decode()}
         )[0]
