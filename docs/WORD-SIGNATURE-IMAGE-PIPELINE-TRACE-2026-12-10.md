@@ -88,3 +88,15 @@ The latest trace adds the following concrete behavior:
   marker before applying decoded JPG paths.
 - Keep the 1024-byte check and decoder status visible in metadata-only
   diagnostics; never include decoded bytes, raw URL, or document text.
+
+## Linux decoder parity correction — 2026-12-10
+
+The external-parameter Base64 decoder previously stripped leading/trailing
+whitespace from each segment before decoding. The native SetFieldValue / Base64
+helper uses a strict lookup path and the field decoder already records that
+whitespace is not normalized. The external-parameter path now passes the
+segment unchanged to strict Base64 decoding; a regression test rejects a
+whitespace-prefixed segment.
+
+This aligns decoding behavior only. It does not yet execute the native
+temporary-JPG / ImageEn / field-result pipeline or identify the Writer target.
