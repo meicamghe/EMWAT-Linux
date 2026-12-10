@@ -462,7 +462,10 @@ class LibreOfficeAdapter:
             # must never prevent opening the user's document; retain only a
             # value-free status code for diagnostics.
             self._capture_word_writer_evidence(
-                handle, request.config, request.external_parameter_bindings
+                handle,
+                request.config,
+                request.external_parameter_bindings,
+                request.extra_parameters,
             )
             close_listener = _DocumentCloseListener(
                 document,
@@ -623,6 +626,7 @@ class LibreOfficeAdapter:
         handle: _OfficeHandle,
         config: WordDocumentConfig,
         external_parameter_bindings: tuple[object, ...] = (),
+        auxiliary_parameters: Mapping[str, str] | None = None,
     ) -> None:
         """Attach a value-free Stage-A inventory without blocking document open."""
         handle.word_writer_evidence = None
@@ -699,6 +703,7 @@ class LibreOfficeAdapter:
                     word_config_apply_error=handle.word_config_apply_error,
                     external_parameter_bindings=external_parameter_bindings,
                     word_config_fields=config.fields,
+                    auxiliary_parameters=auxiliary_parameters,
                 )
             except Exception:
                 handle.word_writer_evidence_error = (
