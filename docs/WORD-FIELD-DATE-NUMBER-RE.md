@@ -129,3 +129,15 @@ not activate the transform and that an explicitly supplied native key set
 does. This closes the unsafe inference; it does not resolve the missing
 field-to-Writer mapping or prove the visible date/number output on the Almas
 fixture.
+
+## Separate print-handler content-control path
+
+The parallel Word-print trace also resolved `TEmwatDocPrintHandler`'s
+`SetCCValueForMain`, `SetCCValueForArchive`, and `SetCCValueForSelected`
+procedures. These paths parse Word `DOCPROPERTY` field codes and route only
+the recipient/CC identifiers `Receivers`, `ReceiverDeps`, `ccReceivers`, and
+`ccReceiverDeps` into their corresponding content-control collections. They
+are a separate print-handler path and do not establish the target mapping for
+`LetterRegistrationDate` or `LetterRegistrationNo`. Keep them separate from
+`TWordViwer.GetDocFieldIndex` / `FillMSWFields` when interpreting the Almas
+letter diagnostic.
