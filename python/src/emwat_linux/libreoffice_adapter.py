@@ -6,8 +6,9 @@ recovery snapshots while it is open, tracks the last confirmed-saved Word
 copy separately, and returns that copy after close. Recovery snapshots use
 the Linux-native owner-only store, not the Windows .easz archive format.
 
-EMWAT-specific field IDs, signData, permissions, and cancellation semantics
-are intentionally not guessed here. Those mappings require verified fixtures.
+Only exact, unique text custom-property mappings are applied after open.
+Direct-range fields, image/signData anchors, permissions, and cancellation
+semantics still require separate verified mappings.
 """
 from __future__ import annotations
 
@@ -42,6 +43,10 @@ from emwat_linux.template_mapping import (
 from emwat_linux.image_mapping import ImageMappingInventory, inspect_word_image_mapping
 from emwat_linux.local_diagnostics import LocalDiagnosticCollector
 from emwat_linux.word_config import WordDocumentConfig
+from emwat_linux.word_config_apply import (
+    WordConfigApplyReport,
+    apply_exact_word_config_custom_properties,
+)
 from emwat_linux.word_config_updates import (
     as_custom_property_update_mapping,
     build_word_config_text_range_updates,
@@ -261,6 +266,8 @@ class _OfficeHandle:
         self.word_asset_inventory_error: str | None = None
         self.word_config_field_catalog: WordConfigFieldCatalog | None = None
         self.word_config_field_catalog_error: str | None = None
+        self.word_config_apply_report: WordConfigApplyReport | None = None
+        self.word_config_apply_error: str | None = None
 
     def mark_closed(self) -> None:
         if not self._closed_once:
@@ -359,10 +366,9 @@ class LibreOfficeAdapter:
     ) -> object:
         """Open the captured Word payload and attach isolated UNO listeners.
 
-        The parsed request config is retained on ``request`` but is not applied
-        here: EMWAT field IDs, twin-field rules, image anchors, and print-time
-        substitutions still require verified native mappings. Call the explicit
-        property-update API only with an externally verified property map.
+        Apply only exact, unique text fields whose IDs match existing Writer
+        custom properties and DocInfo.Custom fields. Ambiguous fields, direct
+        Field.Result.Text targets, and all image/signData fields remain untouched.
         """
         work_dir = Path(tempfile.mkdtemp(prefix="emwat-lo-"))
         process: subprocess.Popen[bytes] | None = None
@@ -417,7 +423,19 @@ class LibreOfficeAdapter:
                 self._property(uno, "FilterName", "MS Word 97"),
                 self._property(uno, "Overwrite", True),
             )
-            # Capture a known-good baseline before the user can make edits.
+            word_config_apply_report = None
+            word_config_apply_error = None
+            try:
+                writer_catalog = inspect_writer_document(document)
+                word_config_apply_report = apply_exact_word_config_custom_properties(
+                    document, request.config, writer_catalog
+                )
+            except Exception:
+                # Field application is best-effort; never block opening the letter
+                # or retain UNO exception text that may contain document details.
+                word_config_apply_error = "word_config_custom_property_update_unavailable"
+
+            # The recovery baseline must include the initial native-like field fill.
             document.storeToURL(_file_url(saved_state_path), snapshot_properties)
             if not saved_state_path.is_file():
                 raise RuntimeError("libreoffice_initial_saved_state_missing")
@@ -432,6 +450,14 @@ class LibreOfficeAdapter:
             )
             handle.snapshot_properties = snapshot_properties
             handle.saved_document_path = saved_state_path
+            handle.word_config_apply_report = word_config_apply_report
+            handle.word_config_apply_error = word_config_apply_error
+            set_modified = getattr(document, "setModified", None)
+            if callable(set_modified):
+                try:
+                    set_modified(False)
+                except Exception:
+                    pass
             # Stage-A WordConfig/Writer inventory is read-only. A catalog failure
             # must never prevent opening the user's document; retain only a
             # value-free status code for diagnostics.
@@ -669,6 +695,8 @@ class LibreOfficeAdapter:
                     asset_inventory_error=handle.word_asset_inventory_error,
                     field_catalog=handle.word_config_field_catalog,
                     field_catalog_error=handle.word_config_field_catalog_error,
+                    word_config_apply_report=handle.word_config_apply_report,
+                    word_config_apply_error=handle.word_config_apply_error,
                     external_parameter_bindings=external_parameter_bindings,
                     word_config_fields=config.fields,
                 )

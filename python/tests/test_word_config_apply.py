@@ -1,0 +1,193 @@
+import base64
+import unittest
+
+from emwat_linux.word_config import parse_word_config
+from emwat_linux.word_config_apply import apply_exact_word_config_custom_properties
+from emwat_linux.writer_inspector import WriterDocumentCatalog, WriterTextFieldInfo
+
+
+def config(xml):
+    return parse_word_config(base64.b64encode(xml.encode()).decode())
+
+
+class FakePropertyInfo:
+    def __init__(self, names):
+        self.names = set(names)
+
+    def hasPropertyByName(self, name):
+        return name in self.names
+
+
+class FakeUserProperties:
+    def __init__(self, values):
+        self.values = dict(values)
+        self.info = FakePropertyInfo(self.values)
+
+    def getPropertySetInfo(self):
+        return self.info
+
+    def getPropertyValue(self, name):
+        return self.values[name]
+
+    def setPropertyValue(self, name, value):
+        if name not in self.values:
+            raise KeyError(name)
+        self.values[name] = value
+
+
+class FakeTextFields:
+    def __init__(self, fail=False):
+        self.refresh_count = 0
+        self.fail = fail
+
+    def refresh(self):
+        self.refresh_count += 1
+        if self.fail:
+            raise RuntimeError("private UNO detail")
+
+
+class FakeDocument:
+    def __init__(self, values, *, refresh_fail=False):
+        self.properties = FakeUserProperties(values)
+        self.fields = FakeTextFields(refresh_fail)
+
+    def getDocumentProperties(self):
+        return type(
+            "DocumentProperties",
+            (),
+            {"getUserDefinedProperties": lambda _self: self.properties},
+        )()
+
+    def getTextFields(self):
+        return self.fields
+
+
+def catalog(property_names, *, text_field_names=None):
+    text_field_names = tuple(text_field_names if text_field_names is not None else property_names)
+    fields = tuple(
+        WriterTextFieldInfo(
+            implementation_name="DocInfoCustom",
+            property_names=("Name",),
+            supported_services=("com.sun.star.text.TextField.DocInfo.Custom",),
+            custom_property_name=name,
+        )
+        for name in text_field_names
+    )
+    return WriterDocumentCatalog(
+        bookmarks=(),
+        named_ranges=(),
+        text_sections=(),
+        text_tables=(),
+        text_frames=(),
+        graphic_objects=(),
+        document_indexes=(),
+        text_fields=fields,
+        custom_document_properties=tuple(sorted(property_names)),
+        custom_document_properties_in_info_order=tuple(property_names),
+    )
+
+
+class WordConfigApplyTests(unittest.TestCase):
+    def test_applies_exact_properties_and_native_gate_without_conflating_letter_id(self):
+        parsed = config(
+            "<word-document><fields>"
+            "<field id='LetterRegistrationDate' mimetype='text/plain' encryption='urlencoded'>1405%2F09%2F30</field>"
+            "<field id='LetterRegistrationNo' mimetype='text/plain'>01-02-1405</field>"
+            "<field id='letterId' mimetype='text/plain'>A/123</field>"
+            "<field id='Receivers' mimetype='text/plain'>receiver-list</field>"
+            "<field id='SignsStart&#8224;SignsEnd' mimetype='image/jpeg' paramId='signData'/>"
+            "</fields></word-document>"
+        )
+        names = (
+            "LetterRegistrationDate", "LetterRegistrationNo", "letterId",
+            "Receivers", "RtlDate",
+        )
+        document = FakeDocument({name: "old" for name in names})
+        report = apply_exact_word_config_custom_properties(
+            document, parsed, catalog(names)
+        )
+
+        self.assertEqual(
+            report.updated_field_ids,
+            ("LetterRegistrationDate", "LetterRegistrationNo", "letterId"),
+        )
+        self.assertEqual(report.updated_field_indices, (0, 1, 2))
+        self.assertTrue(report.native_transform_gate_enabled)
+        self.assertEqual(report.native_transform_gate_source, "writer_custom_properties")
+        self.assertEqual(document.properties.values["LetterRegistrationDate"], "30/09/1405")
+        self.assertEqual(document.properties.values["LetterRegistrationNo"], "1405-02-01")
+        self.assertEqual(document.properties.values["letterId"], "A/123")
+        self.assertEqual(document.properties.values["Receivers"], "old")
+        self.assertEqual(document.fields.refresh_count, 1)
+        self.assertNotIn("1405", repr(report))
+
+    def test_keeps_special_values_unchanged_when_rtl_date_is_not_observed(self):
+        parsed = config(
+            "<word-document><fields>"
+            "<field id='LetterRegistrationDate' mimetype='text/plain'>1405/09/30</field>"
+            "</fields></word-document>"
+        )
+        names = ("LetterRegistrationDate",)
+        document = FakeDocument({"LetterRegistrationDate": "old"})
+        report = apply_exact_word_config_custom_properties(
+            document, parsed, catalog(names)
+        )
+        self.assertFalse(report.native_transform_gate_enabled)
+        self.assertEqual(
+            document.properties.values["LetterRegistrationDate"], "1405/09/30"
+        )
+
+    def test_rejects_casefold_collisions(self):
+        parsed = config(
+            "<word-document><fields>"
+            "<field id='LetterRegistrationDate' mimetype='text/plain'>1405/09/30</field>"
+            "</fields></word-document>"
+        )
+        document = FakeDocument({
+            "LetterRegistrationDate": "old",
+            "letterregistrationdate": "other",
+        })
+        report = apply_exact_word_config_custom_properties(
+            document,
+            parsed,
+            catalog(
+                ("LetterRegistrationDate", "letterregistrationdate"),
+                text_field_names=("LetterRegistrationDate",),
+            ),
+        )
+        self.assertEqual(report.updated_field_ids, ())
+        self.assertEqual(document.properties.values["LetterRegistrationDate"], "old")
+        self.assertEqual(document.fields.refresh_count, 0)
+
+    def test_requires_existing_docinfo_custom_field(self):
+        parsed = config(
+            "<word-document><fields>"
+            "<field id='LetterRegistrationDate' mimetype='text/plain'>1405/09/30</field>"
+            "</fields></word-document>"
+        )
+        document = FakeDocument({"LetterRegistrationDate": "old"})
+        report = apply_exact_word_config_custom_properties(
+            document, parsed, catalog(("LetterRegistrationDate",), text_field_names=())
+        )
+        self.assertEqual(report.updated_field_ids, ())
+        self.assertEqual(document.properties.values["LetterRegistrationDate"], "old")
+
+    def test_refresh_failure_rolls_back_custom_properties(self):
+        parsed = config(
+            "<word-document><fields>"
+            "<field id='letterId' mimetype='text/plain'>new-id</field>"
+            "</fields></word-document>"
+        )
+        document = FakeDocument({"letterId": "old"}, refresh_fail=True)
+        with self.assertRaisesRegex(
+            Exception, "custom_property_refresh_failed_and_rollback_incomplete"
+        ):
+            apply_exact_word_config_custom_properties(
+                document, parsed, catalog(("letterId",))
+            )
+        self.assertEqual(document.properties.values["letterId"], "old")
+        self.assertEqual(document.fields.refresh_count, 2)
+
+
+if __name__ == "__main__":
+    unittest.main()

@@ -3,6 +3,7 @@ import unittest
 from emwat_linux.writer_properties import (
     WriterPropertyUpdateError,
     set_custom_document_properties,
+    set_custom_document_properties_and_refresh,
     set_custom_document_property,
 )
 
@@ -164,6 +165,35 @@ class WriterPropertyUpdateTests(unittest.TestCase):
             )
 
         self.assertNotIn("sensitive-new-value", str(caught.exception))
+
+    def test_refresh_failure_rolls_back_custom_properties(self):
+        class RefreshFields:
+            def __init__(self):
+                self.calls = 0
+
+            def refresh(self):
+                self.calls += 1
+                raise RuntimeError("private refresh detail")
+
+        class DocumentWithFields(FakeDocument):
+            def __init__(self):
+                super().__init__()
+                self.fields = RefreshFields()
+
+            def getTextFields(self):
+                return self.fields
+
+        document = DocumentWithFields()
+        with self.assertRaisesRegex(
+            WriterPropertyUpdateError,
+            "custom_property_refresh_failed_and_rollback_incomplete",
+        ) as caught:
+            set_custom_document_properties_and_refresh(
+                document, {"LetterSubject": "new"}
+            )
+        self.assertEqual(document.properties.getPropertyValue("LetterSubject"), "old")
+        self.assertEqual(document.fields.calls, 2)
+        self.assertNotIn("private refresh detail", str(caught.exception))
 
     def test_batch_rejects_non_text_values(self):
         with self.assertRaisesRegex(TypeError, "custom_property_value_must_be_text"):

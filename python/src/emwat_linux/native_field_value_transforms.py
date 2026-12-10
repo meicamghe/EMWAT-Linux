@@ -4,8 +4,11 @@ The native viewer gate is derived from the runtime TDocumentCProperty
 dictionary at TWordViwer+0x64. GetDocFieldName checks its keys after
 FillPrintOptionForm and FillPrintDocFields populate it. This is not the
 LibreOffice custom-property list or a direct copy of wordConfig field IDs.
-The helper remains unwired until that runtime key set and Writer targets are
-verified.
+The Linux adapter uses a conservative positive gate: it enables this transform
+only when RtlDate is present among existing Writer custom-property names.
+FillPrintOptionForm adds Word CustomDocumentProperties keys to the native
+dictionary before the gate check. Absence is treated as gate-off until other
+field-key sources are proven.
 """
 from __future__ import annotations
 
@@ -84,10 +87,10 @@ def apply_native_special_field_transform(
 ) -> str:
     """Apply the recovered transform only to its three native special fields.
 
-    The explicit flag must be derived from the verified TWordViwer+0x64 key
-    set with should_enable_native_special_field_transform(); production
-    wiring remains intentionally disabled pending a matching request/template
-    fixture.
+    The explicit flag is derived conservatively from existing Writer custom
+    property names. Production wiring is limited to exact, unique custom-property
+    candidates in word_config_apply.py; ambiguous and direct-range fields remain
+    untouched.
     """
     if not isinstance(field_id, str) or not field_id:
         raise ValueError("field_id_required")

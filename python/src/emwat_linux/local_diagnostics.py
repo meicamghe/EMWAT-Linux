@@ -232,6 +232,8 @@ class LocalDiagnosticCollector:
         field_catalog_error: str | None,
         external_parameter_bindings: object | None = None,
         word_config_fields: object | None = None,
+        word_config_apply_report: object | None = None,
+        word_config_apply_error: str | None = None,
     ) -> Path:
         self.root.mkdir(mode=0o700, parents=True, exist_ok=True)
         try:
@@ -254,6 +256,7 @@ class LocalDiagnosticCollector:
                 "image_payload_metadata_included": asset_inventory is not None,
                 "native_special_field_values_included": False,
                 "native_special_field_metadata_included": word_config_fields is not None,
+                "word_config_values_included": False,
             },
             "capture": {
                 "word_writer_evidence": _metadata(evidence) if evidence is not None else None,
@@ -265,6 +268,8 @@ class LocalDiagnosticCollector:
                 "asset_inventory_available": asset_inventory is not None,
                 "image_asset_metadata": _image_asset_metadata(asset_inventory, external_parameter_bindings),
                 "native_special_field_metadata": _native_special_field_metadata(word_config_fields),
+                "word_config_apply_report": _metadata(word_config_apply_report) if word_config_apply_report is not None else None,
+                "word_config_apply_error": word_config_apply_error,
                 "asset_inventory_error": asset_inventory_error,
                 "field_catalog": _metadata(field_catalog) if field_catalog is not None else None,
                 "field_catalog_error": field_catalog_error,

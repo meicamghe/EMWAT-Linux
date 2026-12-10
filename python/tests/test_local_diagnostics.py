@@ -33,6 +33,7 @@ def test_writes_private_metadata_only_report(tmp_path):
         "LetterSubject", "letterId"
     ]
     assert report["privacy"]["document_text_included"] is False
+    assert report["privacy"]["word_config_values_included"] is False
     assert path.stat().st_mode & 0o777 == 0o600
     assert tmp_path.stat().st_mode & 0o777 == 0o700
 
