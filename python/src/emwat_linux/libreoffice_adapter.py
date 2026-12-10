@@ -21,7 +21,7 @@ import subprocess
 import tempfile
 from threading import Event, Lock, RLock, Thread
 import time
-from typing import Callable
+from typing import Callable, Mapping
 
 from emwat_linux.close_trace import CloseLifecycleEvent, CloseLifecycleTrace
 from emwat_linux.editword_request import EditWordDocumentRequest
