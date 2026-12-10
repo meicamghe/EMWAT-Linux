@@ -4,6 +4,7 @@ import unittest
 from emwat_linux.word_config import parse_word_config
 from emwat_linux.word_external_parameters import (
     ExternalParameterResolutionError,
+    decode_external_parameter_segments,
     resolve_external_parameter_bindings,
 )
 
@@ -82,6 +83,73 @@ class ExternalParameterBindingTests(unittest.TestCase):
         with self.assertRaisesRegex(ExternalParameterResolutionError, "outer_parameters_must_be_text"):
             resolve_external_parameter_bindings(parsed, {"signData": b"binary"})
 
+
+    def test_decodes_base64_segments_and_applies_native_1024_byte_threshold(self):
+        first = b"A" * 1024
+        second = b"B" * 1023
+        parsed = config(
+            "<word-document><fields><field id='SignsStart&#8224;SignsEnd' "
+            "paramId='signData' mimetype='image/jpeg' encryption='base64' "
+            "separator='|'/></fields></word-document>"
+        )
+        raw = base64.b64encode(first).decode() + "|" + base64.b64encode(second).decode()
+        binding = resolve_external_parameter_bindings(parsed, {"signData": raw})[0]
+        segments = decode_external_parameter_segments(binding)
+        self.assertEqual(len(segments), 2)
+        self.assertEqual(segments[0].payload, first)
+        self.assertEqual(segments[1].payload, second)
+        self.assertTrue(segments[0].meets_native_minimum_size)
+        self.assertFalse(segments[1].meets_native_minimum_size)
+        self.assertEqual(segments[0].payload_length_bytes, 1024)
+        self.assertNotIn(first, repr(segments[0]).encode())
+
+    def test_urlencoded_native_decoder_converts_plus_and_percent_bytes(self):
+        parsed = config(
+            "<word-document><fields><field id='SignsStart&#8224;SignsEnd' "
+            "paramId='signData' mimetype='image/jpeg' encryption='urlencoded' "
+            "separator='|'/></fields></word-document>"
+        )
+        binding = resolve_external_parameter_bindings(
+            parsed, {"signData": "A%2BB+C%20D"}
+        )[0]
+        segments = decode_external_parameter_segments(binding)
+        self.assertEqual(segments[0].payload, b"A+B C D")
+
+    def test_missing_empty_and_unsupported_external_parameter_values(self):
+        parsed = config(
+            "<word-document><fields>"
+            "<field id='A' paramId='missing' encryption='base64'/>"
+            "<field id='B' paramId='empty' encryption='base64'/>"
+            "<field id='C' paramId='unknown' encryption='rot13'/>"
+            "</fields></word-document>"
+        )
+        missing, empty, unknown = resolve_external_parameter_bindings(
+            parsed, {"empty": "", "unknown": "opaque"}
+        )
+        self.assertEqual(decode_external_parameter_segments(missing), ())
+        self.assertEqual(decode_external_parameter_segments(empty), ())
+        with self.assertRaisesRegex(
+            ExternalParameterResolutionError, "unsupported_external_parameter_encryption"
+        ):
+            decode_external_parameter_segments(unknown)
+
+    def test_rejects_invalid_base64_and_decoded_size_overflow(self):
+        parsed = config(
+            "<word-document><fields><field id='A' paramId='signData' encryption='base64' "
+            "separator='|'/></fields></word-document>"
+        )
+        invalid = resolve_external_parameter_bindings(parsed, {"signData": "%%%"} )[0]
+        with self.assertRaisesRegex(
+            ExternalParameterResolutionError, "external_parameter_decode_failed"
+        ):
+            decode_external_parameter_segments(invalid)
+        valid = resolve_external_parameter_bindings(
+            parsed, {"signData": base64.b64encode(b"X" * 2048).decode()}
+        )[0]
+        with self.assertRaisesRegex(
+            ExternalParameterResolutionError, "total_external_parameter_decoded_size_exceeded"
+        ):
+            decode_external_parameter_segments(valid, max_total_decoded_bytes=1024)
 
 if __name__ == "__main__":
     unittest.main()
