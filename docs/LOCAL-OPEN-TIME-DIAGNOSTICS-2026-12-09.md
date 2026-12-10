@@ -1,22 +1,28 @@
-# Local Open-Time Diagnostics (2026-12-09)
+# Local Open-Time Diagnostics
 
 ## Purpose
 
-When Almas is unavailable, the Linux bridge can save a local, metadata-only snapshot of the WordConfig/Writer structural inventory each time an EditWordDocument request opens in LibreOffice. This is a diagnostic aid, not a substitute for a paired real Almas DOCX and exact WordConfig capture.
+The offline installer enables a local, metadata-only diagnostic report whenever an Almas EditWordDocument request opens in LibreOffice Writer. This captures the structural WordConfig/Writer inventory needed for the next field-mapping investigation. It is a diagnostic aid, not a substitute for a paired real Almas document and exact WordConfig capture.
 
-## Enable
+## Default activation
 
-Set this environment variable for the bridge service:
+The offline installer writes:
 
 ```ini
 EMWAT_DIAGNOSTICS=1
 ```
 
-Restart the bridge service after changing its environment. With the variable absent or set to any value other than `1`, no diagnostic file is written. A caller-supplied OfficeAdapter is not modified implicitly; construct it with `diagnostics_enabled=True` if explicit opt-in is intended.
+to the per-user service environment file at:
+
+```
+~/.config/emwat-linux/bridge.env
+```
+
+For an existing installation, the installer adds this setting only when the file does not already define `EMWAT_DIAGNOSTICS`. An explicit existing value of `0` is preserved. After installation, the service is restarted by the installer when the desktop user's systemd session is available.
 
 ## Output
 
-Reports are written under:
+Reports are written automatically on document open under:
 
 ```
 ~/.local/share/emwat-linux/diagnostics/
@@ -24,19 +30,26 @@ Reports are written under:
 
 Each report is a timestamped JSON file. The directory is created with mode 0700 and report files with mode 0600. Writes use a temporary file followed by atomic replacement. At most 20 newest reports are retained.
 
+No manual export or external save is required. After opening a document through Almas, close it normally; the report is already stored locally.
+
 ## Data boundary
 
 The report includes the existing metadata-only WordConfig/Writer evidence, structural mapping candidates, image mapping metadata, field catalog, and fixed diagnostic status codes. It deliberately excludes document text, custom-property values, raw WordConfig field contents, external parameter payloads (including signData), image bytes, and exception text. The asset inventory is represented only by an availability boolean so binary payload material cannot enter the report.
 
-Collection is strictly opt-in and best-effort. If report generation or disk writing fails, the document open flow continues. It does not modify the DOCX, change save behavior, alter field values, or enable any guessed field mapping.
+Collection is local and best-effort. If report generation or disk writing fails, the document open flow continues. It does not modify the DOC/DOCX, change save behavior, alter field values, or enable any guessed field mapping.
 
-## User workflow
+Review the JSON before sharing it. Structural field identifiers and template names may themselves be confidential.
 
-1. Enable the flag before the next Almas/Word document open.
-2. Open the document normally through the bridge.
-3. Close the document normally; no external save is required for the diagnostic JSON.
-4. Share the JSON report for analysis. Review it before sharing if field identifiers or template structure are confidential.
-5. Disable the flag by removing the environment variable and restarting the bridge.
+## Disable
+
+To stop future reports, change the setting to `0` and restart the per-user service:
+
+```bash
+sed -i 's/^EMWAT_DIAGNOSTICS=1$/EMWAT_DIAGNOSTICS=0/' ~/.config/emwat-linux/bridge.env
+systemctl --user restart emwat-linux-bridge.service
+```
+
+Existing reports are not automatically deleted.
 
 ## Current limitations
 
