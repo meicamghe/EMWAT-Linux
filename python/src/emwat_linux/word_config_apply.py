@@ -41,17 +41,14 @@ def apply_exact_word_config_custom_properties(
     document: object,
     config: WordDocumentConfig,
     catalog: WriterDocumentCatalog,
-    *,
-    native_runtime_property_keys: tuple[str, ...] | None = None,
 ) -> WordConfigApplyReport:
     """Apply exact, unique text-property candidates and refresh Writer fields.
 
-    RtlDate is a positive-only gate over the native TDocumentCProperty (+0x64)
-    key set after FillPrintOptionForm and FillPrintDocFields. LibreOffice's
-    custom-property inventory is not proven equivalent to that runtime key
-    set, so it must never be used as a proxy. The transform remains disabled
-    unless the caller supplies the corresponding native_runtime_property_keys
-    captured from an evidence-equivalent runtime state.
+    The native RtlDate gate is checked against TDocumentCProperty (+0x64)
+    after FillPrintDocFields has enumerated Word Fields. The positive-only
+    Writer equivalent is the set of actual DocInfo.Custom text-field names.
+    A custom document property by itself is insufficient: it can exist
+    without a corresponding document field.
     """
     if not isinstance(config, WordDocumentConfig):
         raise TypeError("invalid_word_document_config")
@@ -67,11 +64,7 @@ def apply_exact_word_config_custom_properties(
         for field in catalog.text_fields
         if field.custom_property_name is not None
     }
-    native_gate = (
-        should_enable_native_special_field_transform(native_runtime_property_keys)
-        if native_runtime_property_keys is not None
-        else False
-    )
+    native_gate = should_enable_native_special_field_transform(writer_text_field_names)
 
     eligible = tuple(
         candidate
@@ -131,13 +124,9 @@ def apply_exact_word_config_custom_properties(
         skipped_field_indices=tuple(sorted(skipped)),
         native_transform_gate_enabled=native_gate,
         native_transform_gate_source=(
-            "native_runtime_property_keys"
-            if native_runtime_property_keys is not None and native_gate
-            else (
-                "native_runtime_property_keys_without_marker"
-                if native_runtime_property_keys is not None
-                else "not_observed"
-            )
+            "writer_docinfo_custom_field_names"
+            if native_gate
+            else "writer_docinfo_custom_field_names_without_marker"
         ),
     )
 
