@@ -75,3 +75,78 @@ def test_rejects_non_metadata_objects(tmp_path):
         assert "unsupported_diagnostic_metadata_type" in str(exc)
     else:
         raise AssertionError("unsupported object was serialized")
+
+
+
+@dataclass
+class FakeImageAsset:
+    field_index: int
+    field_id: str
+    mimetype: str
+    data: bytes
+    external_parameter: str | None = None
+
+
+@dataclass
+class FakeAssetInventory:
+    images: tuple[FakeImageAsset, ...]
+    empty_image_field_indices: tuple[int, ...] = ()
+    unresolved_external_parameter_fields: tuple[tuple[int, str], ...] = ()
+
+
+@dataclass
+class FakeExternalParameterBinding:
+    field_index: int
+    field_id: str
+    parameter_id: str
+    present: bool
+    raw_value: str
+
+
+def test_reports_image_payload_presence_and_lengths_without_serializing_payloads(tmp_path):
+    collector = LocalDiagnosticCollector(tmp_path)
+    inventory = FakeAssetInventory(
+        images=(
+            FakeImageAsset(0, "InlineSignature", "image/png", b"private-image-payload"),
+            FakeImageAsset(1, "SignsStart†SignsEnd", "image/png", b"", "signData"),
+        ),
+        unresolved_external_parameter_fields=((1, "signData"),),
+    )
+    bindings = (
+        FakeExternalParameterBinding(
+            1, "SignsStart†SignsEnd", "signData", True, "private-signData-payload"
+        ),
+    )
+    path = collector.write_open_report(
+        session_id="image-session",
+        evidence=None,
+        evidence_error=None,
+        template_mapping=None,
+        template_mapping_error=None,
+        image_mapping=None,
+        image_mapping_error=None,
+        asset_inventory=inventory,
+        asset_inventory_error=None,
+        field_catalog=None,
+        field_catalog_error=None,
+        external_parameter_bindings=bindings,
+    )
+    encoded = path.read_text(encoding="utf-8")
+    report = json.loads(encoded)
+    metadata = report["capture"]["image_asset_metadata"]
+    assert metadata["image_field_count"] == 2
+    assert metadata["images"][0]["payload_present"] is True
+    assert metadata["images"][0]["payload_length_bytes"] == len(b"private-image-payload")
+    assert metadata["images"][1]["payload_present"] is False
+    assert metadata["images"][1]["external_parameter_present"] is True
+    assert metadata["images"][1]["external_parameter_length_chars"] == len("private-signData-payload")
+    assert metadata["unresolved_external_parameters"] == [{
+        "field_index": 1,
+        "parameter_id": "signData",
+        "present": True,
+        "value_length_chars": len("private-signData-payload"),
+    }]
+    assert report["privacy"]["image_bytes_included"] is False
+    assert report["privacy"]["image_payload_metadata_included"] is True
+    assert "private-image-payload" not in encoded
+    assert "private-signData-payload" not in encoded

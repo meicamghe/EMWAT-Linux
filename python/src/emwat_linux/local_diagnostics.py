@@ -28,6 +28,71 @@ def _metadata(value: Any) -> Any:
     raise TypeError("unsupported_diagnostic_metadata_type")
 
 
+def _image_asset_metadata(
+    asset_inventory: object | None,
+    external_parameter_bindings: object | None,
+) -> dict[str, object] | None:
+    """Return image payload lengths/presence only; never serialize image or signData bytes."""
+    if asset_inventory is None:
+        return None
+
+    bindings_by_index: dict[int, object] = {}
+    for binding in external_parameter_bindings or ():
+        field_index = getattr(binding, "field_index", None)
+        if type(field_index) is int:
+            bindings_by_index[field_index] = binding
+
+    images: list[dict[str, object]] = []
+    for asset in getattr(asset_inventory, "images", ()):
+        field_index = getattr(asset, "field_index", None)
+        field_id = getattr(asset, "field_id", None)
+        mimetype = getattr(asset, "mimetype", None)
+        data = getattr(asset, "data", None)
+        external_parameter = getattr(asset, "external_parameter", None)
+        if type(field_index) is not int or not isinstance(field_id, str):
+            raise TypeError("invalid_image_asset_metadata")
+        if not isinstance(mimetype, str) or not isinstance(data, (bytes, bytearray, memoryview)):
+            raise TypeError("invalid_image_asset_metadata")
+        binding = bindings_by_index.get(field_index)
+        binding_present = getattr(binding, "present", None) if binding is not None else None
+        raw_value = getattr(binding, "raw_value", None) if binding is not None else None
+        if binding is not None and (not isinstance(binding_present, bool) or not isinstance(raw_value, str)):
+            raise TypeError("invalid_external_parameter_metadata")
+        images.append({
+            "field_index": field_index,
+            "field_id": field_id,
+            "mimetype": mimetype,
+            "payload_present": bool(data),
+            "payload_length_bytes": len(data),
+            "external_parameter_id": external_parameter,
+            "external_parameter_present": binding_present,
+            "external_parameter_length_chars": len(raw_value) if raw_value is not None else None,
+        })
+
+    empty_indices = tuple(getattr(asset_inventory, "empty_image_field_indices", ()))
+    unresolved = tuple(getattr(asset_inventory, "unresolved_external_parameter_fields", ()))
+    unresolved_metadata: list[dict[str, object]] = []
+    for item in unresolved:
+        if not isinstance(item, tuple) or len(item) != 2 or type(item[0]) is not int or not isinstance(item[1], str):
+            raise TypeError("invalid_unresolved_external_parameter_metadata")
+        binding = bindings_by_index.get(item[0])
+        raw_value = getattr(binding, "raw_value", None) if binding is not None else None
+        present = getattr(binding, "present", None) if binding is not None else None
+        unresolved_metadata.append({
+            "field_index": item[0],
+            "parameter_id": item[1],
+            "present": present,
+            "value_length_chars": len(raw_value) if isinstance(raw_value, str) else None,
+        })
+
+    return {
+        "image_field_count": len(images),
+        "images": images,
+        "empty_image_field_indices": list(empty_indices),
+        "unresolved_external_parameters": unresolved_metadata,
+    }
+
+
 class LocalDiagnosticCollector:
     """Persist bounded metadata-only reports under an owner-private directory."""
 
@@ -53,6 +118,7 @@ class LocalDiagnosticCollector:
         asset_inventory_error: str | None,
         field_catalog: object | None,
         field_catalog_error: str | None,
+        external_parameter_bindings: object | None = None,
     ) -> Path:
         self.root.mkdir(mode=0o700, parents=True, exist_ok=True)
         try:
@@ -69,6 +135,7 @@ class LocalDiagnosticCollector:
                 "property_values_included": False,
                 "request_payloads_included": False,
                 "image_bytes_included": False,
+                "image_payload_metadata_included": True,
             },
             "capture": {
                 "word_writer_evidence": _metadata(evidence) if evidence is not None else None,
@@ -78,6 +145,7 @@ class LocalDiagnosticCollector:
                 "image_mapping": _metadata(image_mapping) if image_mapping is not None else None,
                 "image_mapping_error": image_mapping_error,
                 "asset_inventory_available": asset_inventory is not None,
+                "image_asset_metadata": _image_asset_metadata(asset_inventory, external_parameter_bindings),
                 "asset_inventory_error": asset_inventory_error,
                 "field_catalog": _metadata(field_catalog) if field_catalog is not None else None,
                 "field_catalog_error": field_catalog_error,

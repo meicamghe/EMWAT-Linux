@@ -435,7 +435,9 @@ class LibreOfficeAdapter:
             # Stage-A WordConfig/Writer inventory is read-only. A catalog failure
             # must never prevent opening the user's document; retain only a
             # value-free status code for diagnostics.
-            self._capture_word_writer_evidence(handle, request.config)
+            self._capture_word_writer_evidence(
+                handle, request.config, request.external_parameter_bindings
+            )
             close_listener = _DocumentCloseListener(
                 document,
                 _file_url(saved_state_path),
@@ -594,6 +596,7 @@ class LibreOfficeAdapter:
         self,
         handle: _OfficeHandle,
         config: WordDocumentConfig,
+        external_parameter_bindings: tuple[object, ...] = (),
     ) -> None:
         """Attach a value-free Stage-A inventory without blocking document open."""
         handle.word_writer_evidence = None
@@ -666,6 +669,7 @@ class LibreOfficeAdapter:
                     asset_inventory_error=handle.word_asset_inventory_error,
                     field_catalog=handle.word_config_field_catalog,
                     field_catalog_error=handle.word_config_field_catalog_error,
+                    external_parameter_bindings=external_parameter_bindings,
                 )
             except Exception:
                 handle.word_writer_evidence_error = (
