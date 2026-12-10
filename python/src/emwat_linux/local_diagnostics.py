@@ -174,6 +174,30 @@ def _image_asset_metadata(
     }
 
 
+def _letter_images_parameter_metadata(
+    auxiliary_parameters: Mapping[str, str] | None,
+) -> dict[str, object] | None:
+    """Expose only whether the separate letterImages parameter was supplied."""
+    if auxiliary_parameters is None:
+        return None
+    if not isinstance(auxiliary_parameters, Mapping):
+        raise TypeError("invalid_auxiliary_parameter_metadata")
+    if "letterImages" not in auxiliary_parameters:
+        return {
+            "parameter_present": False,
+            "value_present": False,
+            "length_chars": None,
+        }
+    value = auxiliary_parameters["letterImages"]
+    if not isinstance(value, str):
+        raise TypeError("invalid_letter_images_parameter")
+    return {
+        "parameter_present": True,
+        "value_present": bool(value),
+        "length_chars": len(value),
+    }
+
+
 def _native_special_field_metadata(word_config_fields: object | None) -> list[dict[str, object]] | None:
     """Expose presence/length for affected fields and a value-free RtlDate marker candidate."""
     if word_config_fields is None:
@@ -234,6 +258,7 @@ class LocalDiagnosticCollector:
         word_config_fields: object | None = None,
         word_config_apply_report: object | None = None,
         word_config_apply_error: str | None = None,
+        auxiliary_parameters: Mapping[str, str] | None = None,
     ) -> Path:
         self.root.mkdir(mode=0o700, parents=True, exist_ok=True)
         try:
@@ -257,6 +282,8 @@ class LocalDiagnosticCollector:
                 "native_special_field_values_included": False,
                 "native_special_field_metadata_included": word_config_fields is not None,
                 "word_config_values_included": False,
+                "auxiliary_parameter_values_included": False,
+                "letter_images_parameter_metadata_included": auxiliary_parameters is not None,
             },
             "capture": {
                 "word_writer_evidence": _metadata(evidence) if evidence is not None else None,
@@ -270,6 +297,9 @@ class LocalDiagnosticCollector:
                 "native_special_field_metadata": _native_special_field_metadata(word_config_fields),
                 "word_config_apply_report": _metadata(word_config_apply_report) if word_config_apply_report is not None else None,
                 "word_config_apply_error": word_config_apply_error,
+                "letter_images_parameter_metadata": _letter_images_parameter_metadata(
+                    auxiliary_parameters
+                ),
                 "asset_inventory_error": asset_inventory_error,
                 "field_catalog": _metadata(field_catalog) if field_catalog is not None else None,
                 "field_catalog_error": field_catalog_error,
