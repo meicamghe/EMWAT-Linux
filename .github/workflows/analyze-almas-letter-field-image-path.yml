@@ -70,6 +70,16 @@ jobs:
         run: |
           set -euo pipefail
           python tools/trace_pe_target.py analysis-input/EmwatMethods.bpl1 0x00445B70 almas-letter-trace/extended-00445B70.md 700 ret
+      - name: Trace exact signData split and decoding helpers
+        shell: bash
+        run: |
+          set -euo pipefail
+          python tools/trace_pe_target.py analysis-input/EmwatMethods.bpl1 0x00401398 almas-letter-trace/helper-00401398-split.md 700 ret
+          python tools/trace_pe_target.py analysis-input/EmwatMethods.bpl1 0x00401390 almas-letter-trace/helper-00401390-next-segment.md 450 ret
+          python tools/trace_pe_target.py analysis-input/EmwatMethods.bpl1 0x00455314 almas-letter-trace/helper-00455314-url-decode.md 900 ret
+          python tools/trace_pe_target.py analysis-input/EmwatMethods.bpl1 0x004735D0 almas-letter-trace/helper-004735D0-base64-decode.md 900 ret
+          python tools/trace_pe_target.py analysis-input/EmwatMethods.bpl1 0x00403248 almas-letter-trace/helper-00403248-field-encryption-lookup.md 500 ret
+          python tools/trace_pe_target.py analysis-input/EmwatMethods.bpl1 0x00403268 almas-letter-trace/helper-00403268-string-copy.md 500 ret
       - name: Index symbols, class layouts and field/image string constants
         shell: bash
         run: |
