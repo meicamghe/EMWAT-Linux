@@ -100,11 +100,21 @@ def _safe_enum_name(value: object) -> str | None:
 
 
 def _known_anchor_marker_kind(text: str) -> str | None:
-    """Classify only known EMWAT signature markers; never return anchor text."""
+    """Classify known EMWAT signature markers without returning anchor text."""
+    import re
+
     compact = "".join(text.casefold().split())
     for token, marker_kind in (
         ("signofsignerstart", "signer_start"),
         ("signofsignerend", "signer_end"),
+    ):
+        match = re.search(token + r"([0-9]{1,2})?", compact)
+        if match:
+            suffix = match.group(1)
+            return f"{marker_kind}_{int(suffix)}" if suffix is not None else marker_kind
+    for token, marker_kind in (
+        ("signofsenderstart", "sender_start"),
+        ("signofsenderend", "sender_end"),
         ("signsstart", "signs_start"),
         ("signsend", "signs_end"),
         ("signsarea", "signs_area"),
