@@ -84,3 +84,5 @@ jobs:
           path: almas-letter-trace/
           if-no-files-found: error
           retention-days: 90
+
+# Supplementary string constants for the CreateTiff.PrintWordDoc call path.
