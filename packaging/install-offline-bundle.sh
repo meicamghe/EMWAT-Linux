@@ -51,8 +51,8 @@ if ! command -v libreoffice >/dev/null 2>&1 && ! command -v soffice >/dev/null 2
 fi
 
 # python3-uno is built against an exact LibreOffice core ABI. The bundle
-# carries supported bindings for both the Ubuntu 26.04 26.2.6.3 security build
-# and 26.2.7.3 updates build. Select by the already-installed Writer version;
+# carries supported bindings for Ubuntu 26.04 GA 26.2.5.2, security 26.2.6.3,
+# and updates 26.2.7.3. Select by the already-installed Writer version;
 # never replace or downgrade the user's LibreOffice installation.
 installed_core_version=$(dpkg-query -W -f='${Version}' libreoffice-core 2>/dev/null || true)
 installed_nogui_version=$(dpkg-query -W -f='${Version}' libreoffice-core-nogui 2>/dev/null || true)
