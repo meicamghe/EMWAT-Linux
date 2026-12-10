@@ -210,6 +210,25 @@ class FakeDocument:
 
 
 class WriterInspectorTests(unittest.TestCase):
+    def test_classifies_only_known_signature_anchor_markers(self):
+        class MarkerGraphic(FakeGraphic):
+            def getAnchor(self):
+                return FakeAnchor("gamsign SignOfSignerEnd3")
+
+        class MarkerContainer(FakeContainer):
+            def getByName(self, _name):
+                return MarkerGraphic()
+
+        class MarkerDocument(FakeDocument):
+            def getGraphicObjects(self):
+                return MarkerContainer(["Image1"])
+
+        catalog = inspect_writer_document(MarkerDocument())
+        graphic = catalog.graphic_object_details[0]
+        self.assertEqual(graphic.anchor_marker_kind, "signer_end")
+        self.assertNotIn("gamsign", repr(graphic))
+        self.assertNotIn("SignOfSignerEnd3", repr(graphic))
+
     def test_reports_unavailable_writer_containers_instead_of_silently_omitting_them(self):
         class PartiallyUnavailableDocument(FakeDocument):
             def getBookmarks(self):
@@ -239,6 +258,7 @@ class WriterInspectorTests(unittest.TestCase):
         self.assertEqual(graphic.graphic_url_kind, "embedded")
         self.assertTrue(graphic.anchor_present)
         self.assertEqual(graphic.anchor_text_length_chars, len("signature"))
+        self.assertIsNone(graphic.anchor_marker_kind)
         self.assertNotIn("secret-image-id", repr(graphic))
         self.assertEqual(len(catalog.text_frame_details), 1)
         frame = catalog.text_frame_details[0]

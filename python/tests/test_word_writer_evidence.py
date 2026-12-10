@@ -172,6 +172,29 @@ class WordWriterEvidenceReportTests(unittest.TestCase):
             report.writer_graphic_object_properties,
             (("SignatureFrame", ("AnchorType", "GraphicURL", "Size")),),
         )
+        self.assertEqual(report.writer_graphic_object_details[0].name, "SignatureFrame")
+
+    def test_reports_rtl_date_custom_property_candidates_without_values(self):
+        import base64
+        from emwat_linux.word_config import parse_word_config
+        from emwat_linux.word_writer_evidence import build_word_writer_evidence_report
+        from emwat_linux.writer_inspector import WriterTextFieldInfo
+
+        config = parse_word_config(base64.b64encode(b"<word-document/>").decode())
+        catalog = empty_catalog(
+            custom_document_properties=("LetterSubject", "RtlDate"),
+            custom_document_properties_in_info_order=("LetterSubject", "RtlDate"),
+            text_fields=(WriterTextFieldInfo(
+                implementation_name="DocInfoCustom",
+                property_names=("Name",),
+                supported_services=("com.sun.star.text.TextField.DocInfo.Custom",),
+                custom_property_name="RtlDate",
+            ),),
+        )
+        report = build_word_writer_evidence_report(config, catalog)
+        self.assertTrue(report.native_rtl_date_custom_property_candidate_present)
+        self.assertTrue(report.native_rtl_date_docinfo_custom_field_candidate_present)
+        self.assertNotIn("private", repr(report))
 
 if __name__ == "__main__":
     unittest.main()

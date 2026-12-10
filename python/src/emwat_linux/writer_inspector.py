@@ -18,6 +18,7 @@ class WriterTextFieldInfo:
     enumeration_index: int = 0
     anchor_present: bool = False
     anchor_text_length_chars: int | None = None
+    anchor_marker_kind: str | None = None
 
 
 @dataclass(frozen=True)
@@ -31,6 +32,7 @@ class WriterGraphicObjectInfo:
     graphic_url_kind: str | None = None
     anchor_present: bool = False
     anchor_text_length_chars: int | None = None
+    anchor_marker_kind: str | None = None
 
 
 @dataclass(frozen=True)
@@ -44,6 +46,7 @@ class WriterTextFrameInfo:
     anchor_present: bool = False
     anchor_text_length_chars: int | None = None
     text_length_chars: int | None = None
+    anchor_marker_kind: str | None = None
 
 
 @dataclass(frozen=True)
@@ -96,27 +99,48 @@ def _safe_enum_name(value: object) -> str | None:
     return type(value).__name__ if value is not None else None
 
 
-def _anchor_metadata(content: object, warning_prefix: str, warnings: list[str]) -> tuple[bool, int | None]:
+def _known_anchor_marker_kind(text: str) -> str | None:
+    """Classify only known EMWAT signature markers; never return anchor text."""
+    compact = "".join(text.casefold().split())
+    for token, marker_kind in (
+        ("signofsignerstart", "signer_start"),
+        ("signofsignerend", "signer_end"),
+        ("signsstart", "signs_start"),
+        ("signsend", "signs_end"),
+        ("signsarea", "signs_area"),
+        ("gamsign", "gamsign"),
+        ("signtext", "sign_text"),
+    ):
+        if token in compact:
+            return marker_kind
+    return None
+
+
+def _anchor_metadata(
+    content: object, warning_prefix: str, warnings: list[str]
+) -> tuple[bool, int | None, str | None]:
     getter = getattr(content, "getAnchor", None)
     if not callable(getter):
         warnings.append(f"{warning_prefix}_anchor_unavailable")
-        return False, None
+        return False, None, None
     try:
         anchor = getter()
     except Exception:
         warnings.append(f"{warning_prefix}_anchor_unavailable")
-        return False, None
+        return False, None, None
     if anchor is None:
-        return False, None
+        return False, None, None
     get_string = getattr(anchor, "getString", None)
     if not callable(get_string):
-        return True, None
+        return True, None, None
     try:
         anchor_text = get_string()
     except Exception:
         warnings.append(f"{warning_prefix}_anchor_text_length_unavailable")
-        return True, None
-    return True, len(anchor_text) if isinstance(anchor_text, str) else None
+        return True, None, None
+    if not isinstance(anchor_text, str):
+        return True, None, None
+    return True, len(anchor_text), _known_anchor_marker_kind(anchor_text)
 
 
 def _shape_metadata(
@@ -124,7 +148,7 @@ def _shape_metadata(
     property_names: tuple[str, ...],
     warning_prefix: str,
     warnings: list[str],
-) -> tuple[str | None, int | None, int | None, bool | None, str | None, bool, int | None]:
+) -> tuple[str | None, int | None, int | None, bool | None, str | None, bool, int | None, str | None]:
     def read(name: str) -> object | None:
         if name not in property_names:
             return None
@@ -159,8 +183,13 @@ def _shape_metadata(
             graphic_url_kind = "private"
         else:
             graphic_url_kind = "other"
-    anchor_present, anchor_text_length = _anchor_metadata(content, warning_prefix, warnings)
-    return anchor_type, width, height, visible, graphic_url_kind, anchor_present, anchor_text_length
+    anchor_present, anchor_text_length, anchor_marker_kind = _anchor_metadata(
+        content, warning_prefix, warnings
+    )
+    return (
+        anchor_type, width, height, visible, graphic_url_kind,
+        anchor_present, anchor_text_length, anchor_marker_kind,
+    )
 
 
 def _text_fields(document: object, warnings: list[str]) -> tuple[WriterTextFieldInfo, ...]:
@@ -206,7 +235,7 @@ def _text_fields(document: object, warnings: list[str]) -> tuple[WriterTextField
             except Exception:
                 custom_property_name = None
                 warnings.append("custom_text_field_name_unavailable")
-        anchor_present, anchor_text_length = _anchor_metadata(
+        anchor_present, anchor_text_length, anchor_marker_kind = _anchor_metadata(
             field, "text_field", warnings
         )
         result.append(
@@ -218,6 +247,7 @@ def _text_fields(document: object, warnings: list[str]) -> tuple[WriterTextField
                 enumeration_index=enumeration_index,
                 anchor_present=anchor_present,
                 anchor_text_length_chars=anchor_text_length,
+                anchor_marker_kind=anchor_marker_kind,
             )
         )
         enumeration_index += 1
@@ -245,7 +275,7 @@ def _graphic_object_details(
             ))
             (
                 anchor_type, width, height, visible, graphic_url_kind,
-                anchor_present, anchor_text_length,
+                anchor_present, anchor_text_length, anchor_marker_kind,
             ) = _shape_metadata(graphic, properties, "graphic_object", warnings)
             details.append(WriterGraphicObjectInfo(
                 name=name,
@@ -257,6 +287,7 @@ def _graphic_object_details(
                 graphic_url_kind=graphic_url_kind,
                 anchor_present=anchor_present,
                 anchor_text_length_chars=anchor_text_length,
+                anchor_marker_kind=anchor_marker_kind,
             ))
         except Exception:
             warnings.append("graphic_object_properties_unavailable")
@@ -281,9 +312,10 @@ def _text_frame_details(
                 str(item.Name)
                 for item in frame.getPropertySetInfo().getProperties()
             ))
-            anchor_type, width, height, visible, _url_kind, anchor_present, anchor_length = (
-                _shape_metadata(frame, properties, "text_frame", warnings)
-            )
+            (
+                anchor_type, width, height, visible, _url_kind,
+                anchor_present, anchor_length, anchor_marker_kind,
+            ) = _shape_metadata(frame, properties, "text_frame", warnings)
             text_length = None
             get_text = getattr(frame, "getText", None)
             if callable(get_text):
@@ -302,6 +334,7 @@ def _text_frame_details(
                 anchor_present=anchor_present,
                 anchor_text_length_chars=anchor_length,
                 text_length_chars=text_length,
+                anchor_marker_kind=anchor_marker_kind,
             ))
         except Exception:
             warnings.append("text_frame_properties_unavailable")

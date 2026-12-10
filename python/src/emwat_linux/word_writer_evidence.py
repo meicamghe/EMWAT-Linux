@@ -10,7 +10,11 @@ from dataclasses import dataclass
 
 from emwat_linux.word_config import WordDocumentConfig
 from emwat_linux.word_fields import parse_word_field_identifier
-from emwat_linux.writer_inspector import WriterDocumentCatalog
+from emwat_linux.writer_inspector import (
+    WriterDocumentCatalog,
+    WriterGraphicObjectInfo,
+    WriterTextFrameInfo,
+)
 
 
 @dataclass(frozen=True)
@@ -57,6 +61,10 @@ class WordWriterEvidenceReport:
     writer_docinfo_custom_field_names: tuple[str, ...]
     writer_inventory_warnings: tuple[str, ...] = ()
     writer_graphic_object_properties: tuple[tuple[str, tuple[str, ...]], ...] = ()
+    writer_graphic_object_details: tuple[WriterGraphicObjectInfo, ...] = ()
+    writer_text_frame_details: tuple[WriterTextFrameInfo, ...] = ()
+    native_rtl_date_custom_property_candidate_present: bool = False
+    native_rtl_date_docinfo_custom_field_candidate_present: bool = False
 
 
 def _duplicates(values: tuple[str, ...]) -> tuple[str, ...]:
@@ -150,6 +158,16 @@ def build_word_writer_evidence_report(
         writer_graphic_object_properties=tuple(
             (item.name, item.property_names)
             for item in writer_catalog.graphic_object_details
+        ),
+        writer_graphic_object_details=writer_catalog.graphic_object_details,
+        writer_text_frame_details=writer_catalog.text_frame_details,
+        native_rtl_date_custom_property_candidate_present=any(
+            name.casefold() == "rtldate" for name in custom_names
+        ),
+        native_rtl_date_docinfo_custom_field_candidate_present=any(
+            field.custom_property_name is not None
+            and field.custom_property_name.casefold() == "rtldate"
+            for field in writer_catalog.text_fields
         ),
     )
 
