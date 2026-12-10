@@ -15,12 +15,35 @@ class WriterTextFieldInfo:
     property_names: tuple[str, ...]
     supported_services: tuple[str, ...] = ()
     custom_property_name: str | None = None
+    enumeration_index: int = 0
+    anchor_present: bool = False
+    anchor_text_length_chars: int | None = None
 
 
 @dataclass(frozen=True)
 class WriterGraphicObjectInfo:
     name: str
     property_names: tuple[str, ...]
+    anchor_type: str | None = None
+    width: int | None = None
+    height: int | None = None
+    visible: bool | None = None
+    graphic_url_kind: str | None = None
+    anchor_present: bool = False
+    anchor_text_length_chars: int | None = None
+
+
+@dataclass(frozen=True)
+class WriterTextFrameInfo:
+    name: str
+    property_names: tuple[str, ...]
+    anchor_type: str | None = None
+    width: int | None = None
+    height: int | None = None
+    visible: bool | None = None
+    anchor_present: bool = False
+    anchor_text_length_chars: int | None = None
+    text_length_chars: int | None = None
 
 
 @dataclass(frozen=True)
@@ -37,6 +60,7 @@ class WriterDocumentCatalog:
     custom_document_properties_in_info_order: tuple[str, ...]
     inspection_warnings: tuple[str, ...] = ()
     graphic_object_details: tuple[WriterGraphicObjectInfo, ...] = ()
+    text_frame_details: tuple[WriterTextFrameInfo, ...] = ()
 
 
 def _element_names(container: object, warning_code: str, warnings: list[str]) -> tuple[str, ...]:
@@ -60,6 +84,85 @@ def _container_names(document: object, method_name: str, warnings: list[str]) ->
         return ()
 
 
+def _safe_enum_name(value: object) -> str | None:
+    if isinstance(value, (str, int, bool)):
+        return str(value)
+    name = getattr(value, "name", None)
+    if isinstance(name, str):
+        return name
+    enum_value = getattr(value, "value", None)
+    if isinstance(enum_value, (str, int)):
+        return f"{type(value).__name__}:{enum_value}"
+    return type(value).__name__ if value is not None else None
+
+
+def _anchor_metadata(content: object, warning_prefix: str, warnings: list[str]) -> tuple[bool, int | None]:
+    getter = getattr(content, "getAnchor", None)
+    if not callable(getter):
+        warnings.append(f"{warning_prefix}_anchor_unavailable")
+        return False, None
+    try:
+        anchor = getter()
+    except Exception:
+        warnings.append(f"{warning_prefix}_anchor_unavailable")
+        return False, None
+    if anchor is None:
+        return False, None
+    get_string = getattr(anchor, "getString", None)
+    if not callable(get_string):
+        return True, None
+    try:
+        anchor_text = get_string()
+    except Exception:
+        warnings.append(f"{warning_prefix}_anchor_text_length_unavailable")
+        return True, None
+    return True, len(anchor_text) if isinstance(anchor_text, str) else None
+
+
+def _shape_metadata(
+    content: object,
+    property_names: tuple[str, ...],
+    warning_prefix: str,
+    warnings: list[str],
+) -> tuple[str | None, int | None, int | None, bool | None, str | None, bool, int | None]:
+    def read(name: str) -> object | None:
+        if name not in property_names:
+            return None
+        try:
+            return content.getPropertyValue(name)
+        except Exception:
+            warnings.append(f"{warning_prefix}_{name.lower()}_unavailable")
+            return None
+
+    anchor_type_value = read("AnchorType")
+    anchor_type = _safe_enum_name(anchor_type_value)
+    size = read("Size")
+    width = getattr(size, "Width", None) if size is not None else None
+    height = getattr(size, "Height", None) if size is not None else None
+    width = width if type(width) is int else None
+    height = height if type(height) is int else None
+    visible_value = read("Visible")
+    visible = visible_value if isinstance(visible_value, bool) else None
+    graphic_url = read("GraphicURL")
+    graphic_url_kind = None
+    if isinstance(graphic_url, str):
+        lowered = graphic_url.casefold()
+        if not graphic_url:
+            graphic_url_kind = "empty"
+        elif lowered.startswith("vnd.sun.star.graphicobject:"):
+            graphic_url_kind = "embedded"
+        elif lowered.startswith("file:"):
+            graphic_url_kind = "file"
+        elif lowered.startswith("data:"):
+            graphic_url_kind = "data"
+        elif lowered.startswith("private:"):
+            graphic_url_kind = "private"
+        else:
+            graphic_url_kind = "other"
+    anchor_present, anchor_text_length = _anchor_metadata(content, warning_prefix, warnings)
+    return anchor_type, width, height, visible, graphic_url_kind, anchor_present, anchor_text_length
+
+
 def _text_fields(document: object, warnings: list[str]) -> tuple[WriterTextFieldInfo, ...]:
     try:
         fields = document.getTextFields()
@@ -69,6 +172,7 @@ def _text_fields(document: object, warnings: list[str]) -> tuple[WriterTextField
         return ()
 
     result: list[WriterTextFieldInfo] = []
+    enumeration_index = 0
     while True:
         try:
             if not enumeration.hasMoreElements():
@@ -102,21 +206,28 @@ def _text_fields(document: object, warnings: list[str]) -> tuple[WriterTextField
             except Exception:
                 custom_property_name = None
                 warnings.append("custom_text_field_name_unavailable")
+        anchor_present, anchor_text_length = _anchor_metadata(
+            field, "text_field", warnings
+        )
         result.append(
             WriterTextFieldInfo(
                 implementation_name=implementation,
                 property_names=properties,
                 supported_services=services,
                 custom_property_name=custom_property_name,
+                enumeration_index=enumeration_index,
+                anchor_present=anchor_present,
+                anchor_text_length_chars=anchor_text_length,
             )
         )
+        enumeration_index += 1
     return tuple(result)
 
 
 def _graphic_object_details(
     document: object, warnings: list[str]
 ) -> tuple[WriterGraphicObjectInfo, ...]:
-    """Inventory graphic property names only; never read GraphicURL or bytes."""
+    """Record graphic geometry/anchor metadata without serializing URLs or bytes."""
     try:
         container = document.getGraphicObjects()
         names = tuple(sorted(str(name) for name in container.getElementNames()))
@@ -132,9 +243,68 @@ def _graphic_object_details(
                 str(item.Name)
                 for item in graphic.getPropertySetInfo().getProperties()
             ))
-            details.append(WriterGraphicObjectInfo(name, properties))
+            (
+                anchor_type, width, height, visible, graphic_url_kind,
+                anchor_present, anchor_text_length,
+            ) = _shape_metadata(graphic, properties, "graphic_object", warnings)
+            details.append(WriterGraphicObjectInfo(
+                name=name,
+                property_names=properties,
+                anchor_type=anchor_type,
+                width=width,
+                height=height,
+                visible=visible,
+                graphic_url_kind=graphic_url_kind,
+                anchor_present=anchor_present,
+                anchor_text_length_chars=anchor_text_length,
+            ))
         except Exception:
             warnings.append("graphic_object_properties_unavailable")
+    return tuple(details)
+
+
+def _text_frame_details(
+    document: object, warnings: list[str]
+) -> tuple[WriterTextFrameInfo, ...]:
+    try:
+        container = document.getTextFrames()
+        names = tuple(sorted(str(name) for name in container.getElementNames()))
+    except Exception:
+        warnings.append("text_frame_details_unavailable")
+        return ()
+
+    details: list[WriterTextFrameInfo] = []
+    for name in names:
+        try:
+            frame = container.getByName(name)
+            properties = tuple(sorted(
+                str(item.Name)
+                for item in frame.getPropertySetInfo().getProperties()
+            ))
+            anchor_type, width, height, visible, _url_kind, anchor_present, anchor_length = (
+                _shape_metadata(frame, properties, "text_frame", warnings)
+            )
+            text_length = None
+            get_text = getattr(frame, "getText", None)
+            if callable(get_text):
+                try:
+                    text = get_text().getString()
+                    text_length = len(text) if isinstance(text, str) else None
+                except Exception:
+                    warnings.append("text_frame_text_length_unavailable")
+            details.append(WriterTextFrameInfo(
+                name=name,
+                property_names=properties,
+                anchor_type=anchor_type,
+                width=width,
+                height=height,
+                visible=visible,
+                anchor_present=anchor_present,
+                anchor_text_length_chars=anchor_length,
+                text_length_chars=text_length,
+            ))
+        except Exception:
+            warnings.append("text_frame_properties_unavailable")
     return tuple(details)
 
 
@@ -169,6 +339,7 @@ def inspect_writer_document(document: object) -> WriterDocumentCatalog:
         custom_document_properties_in_info_order=custom_names_in_info_order,
         inspection_warnings=tuple(dict.fromkeys(warnings)),
         graphic_object_details=graphic_details,
+        text_frame_details=_text_frame_details(document, warnings),
     )
 
 
@@ -176,5 +347,6 @@ __all__ = [
     "WriterDocumentCatalog",
     "WriterGraphicObjectInfo",
     "WriterTextFieldInfo",
+    "WriterTextFrameInfo",
     "inspect_writer_document",
 ]

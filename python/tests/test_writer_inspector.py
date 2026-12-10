@@ -14,6 +14,19 @@ class FakeContainer:
         return FakeGraphic()
 
 
+class FakeAnchor:
+    def __init__(self, text):
+        self.text = text
+
+    def getString(self):
+        return self.text
+
+
+class FakeSize:
+    Width = 2540
+    Height = 1270
+
+
 class FakeGraphic:
     def getPropertySetInfo(self):
         return type("PropertyInfo", (), {
@@ -21,11 +34,23 @@ class FakeGraphic:
                 type("Property", (), {"Name": "AnchorType"})(),
                 type("Property", (), {"Name": "GraphicURL"})(),
                 type("Property", (), {"Name": "Size"})(),
+                type("Property", (), {"Name": "Visible"})(),
             ]
         })()
 
-    def getPropertyValue(self, _name):
-        raise AssertionError("graphic values and image bytes must not be read")
+    def getPropertyValue(self, name):
+        values = {
+            "AnchorType": "AT_PARAGRAPH",
+            "GraphicURL": "vnd.sun.star.GraphicObject:secret-image-id",
+            "Size": FakeSize(),
+            "Visible": True,
+        }
+        if name not in values:
+            raise AssertionError("unexpected graphic property read")
+        return values[name]
+
+    def getAnchor(self):
+        return FakeAnchor("signature")
 
 
 class FakeEnumeration:
@@ -52,6 +77,9 @@ class FakeField:
     def getImplementationName(self):
         return "com.sun.star.text.TextField.DateTime"
 
+    def getAnchor(self):
+        return FakeAnchor("date")
+
     def getSupportedServiceNames(self):
         return ("com.sun.star.text.TextField.DateTime",)
 
@@ -74,6 +102,9 @@ class FakeField:
 class FakeCustomPropertyField:
     def getImplementationName(self):
         return "com.sun.star.comp.Writer.SwXTextField"
+
+    def getAnchor(self):
+        return FakeAnchor("letter-number")
 
     def getSupportedServiceNames(self):
         return ("com.sun.star.text.TextField.DocInfo.Custom",)
@@ -117,6 +148,38 @@ class FakeDocumentProperties:
         return FakeUserDefinedProperties()
 
 
+class FakeFrame:
+    def getPropertySetInfo(self):
+        return type("PropertyInfo", (), {
+            "getProperties": lambda _self: [
+                type("Property", (), {"Name": "AnchorType"})(),
+                type("Property", (), {"Name": "Size"})(),
+                type("Property", (), {"Name": "Visible"})(),
+            ]
+        })()
+
+    def getPropertyValue(self, name):
+        values = {
+            "AnchorType": "AT_PARAGRAPH",
+            "Size": FakeSize(),
+            "Visible": True,
+        }
+        if name not in values:
+            raise AssertionError("unexpected frame property read")
+        return values[name]
+
+    def getAnchor(self):
+        return FakeAnchor("frame-anchor")
+
+    def getText(self):
+        return type("FakeText", (), {"getString": lambda _self: "signature placeholder"})()
+
+
+class FakeFrameContainer(FakeContainer):
+    def getByName(self, _name):
+        return FakeFrame()
+
+
 class FakeDocument:
     def getBookmarks(self):
         return FakeContainer(["LetterSubject", "LetterNumber"])
@@ -131,7 +194,7 @@ class FakeDocument:
         return FakeContainer(["Table1"])
 
     def getTextFrames(self):
-        return FakeContainer([])
+        return FakeFrameContainer(["Frame1"])
 
     def getGraphicObjects(self):
         return FakeContainer(["Image1"])
@@ -167,8 +230,24 @@ class WriterInspectorTests(unittest.TestCase):
         self.assertEqual(catalog.graphic_object_details[0].name, "Image1")
         self.assertEqual(
             catalog.graphic_object_details[0].property_names,
-            ("AnchorType", "GraphicURL", "Size"),
+            ("AnchorType", "GraphicURL", "Size", "Visible"),
         )
+        graphic = catalog.graphic_object_details[0]
+        self.assertEqual(graphic.anchor_type, "AT_PARAGRAPH")
+        self.assertEqual((graphic.width, graphic.height), (2540, 1270))
+        self.assertTrue(graphic.visible)
+        self.assertEqual(graphic.graphic_url_kind, "embedded")
+        self.assertTrue(graphic.anchor_present)
+        self.assertEqual(graphic.anchor_text_length_chars, len("signature"))
+        self.assertNotIn("secret-image-id", repr(graphic))
+        self.assertEqual(len(catalog.text_frame_details), 1)
+        frame = catalog.text_frame_details[0]
+        self.assertEqual(frame.name, "Frame1")
+        self.assertEqual(frame.anchor_type, "AT_PARAGRAPH")
+        self.assertEqual((frame.width, frame.height), (2540, 1270))
+        self.assertTrue(frame.visible)
+        self.assertEqual(frame.anchor_text_length_chars, len("frame-anchor"))
+        self.assertEqual(frame.text_length_chars, len("signature placeholder"))
         self.assertEqual(len(catalog.text_fields), 2)
         self.assertEqual(
             catalog.text_fields[0].implementation_name,
@@ -184,6 +263,9 @@ class WriterInspectorTests(unittest.TestCase):
             catalog.text_fields[1].custom_property_name,
             "EMWATIntegrationMarker",
         )
+        self.assertEqual(catalog.text_fields[1].enumeration_index, 1)
+        self.assertTrue(catalog.text_fields[1].anchor_present)
+        self.assertEqual(catalog.text_fields[1].anchor_text_length_chars, len("letter-number"))
         self.assertEqual(
             catalog.custom_document_properties,
             ("EMWATLetterNumber", "EMWATSubject"),

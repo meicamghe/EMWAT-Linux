@@ -178,6 +178,8 @@ class LocalDiagnosticCollector:
                 "property_values_included": False,
                 "request_payloads_included": False,
                 "image_bytes_included": False,
+                "graphic_urls_included": False,
+                "writer_anchor_text_included": False,
                 "image_payload_metadata_included": asset_inventory is not None,
                 "native_special_field_values_included": False,
                 "native_special_field_metadata_included": word_config_fields is not None,
