@@ -149,3 +149,30 @@ read-only candidate from a graphic object's anchor marker. A generic
 `signer_start` marker is not assigned to an indexed signer field, and a
 single graphic cannot be assigned to multiple fields. These are diagnostic
 candidates only; the adapter still does not apply image updates automatically.
+
+## Request-parameter handoff — 2026-12-10
+
+The full `TScanDocument.PerformMethod` trace (`0x005EE82C`) establishes four
+separate request keys: `wordConfig`, `wordBody`, `letterImages`, and
+`signData`. At this layer, `wordConfig` and `wordBody` are Base64-decoded;
+`letterImages` and `signData` are passed as raw strings to
+`TWordViwer.LoadDocument` (`0x004B7724`).
+
+`LoadDocument` stores the `signData` argument at `TWordViwer +0xF4`
+(instruction `0x004B7902`); `GetCaptionItemFont` later reads that same field.
+This confirms the complete `signData` handoff rather than inferring it from
+field names alone.
+
+`letterImages` is a distinct path. `LoadDocument` passes it to helper
+`0x004A0148`, which parses it as JSON and iterates an image array, returning a
+list that is passed to a document-wrapper method through VMT slot `+0x68`.
+The exact per-item schema and final placement behavior are not yet resolved.
+A separate `CreateImageFile` helper (`0x004A0C08`) calls the Base64 decoder
+and writes image bytes to a file, but the direct call scan found no direct
+callers; its exact linkage to the `letterImages` list remains unproven.
+
+The Linux request parser already preserves `letterImages` in
+`extra_parameters`, but the open path does not render it. The diagnostic now
+records only whether `letterImages` was supplied and its character count;
+its raw value and image bytes remain excluded. Neither image source is
+currently applied to Writer until the document anchor mapping is verified.
