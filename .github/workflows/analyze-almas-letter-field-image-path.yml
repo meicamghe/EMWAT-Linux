@@ -86,6 +86,24 @@ jobs:
           python tools/trace_pe_range.py analysis-input/EmwatMethods.bpl1 0x004A0700 0x004A0760 almas-letter-trace/letterImages-json-key-range.md
           python tools/trace_pe_range.py analysis-input/EmwatMethods.bpl1 0x004A0A20 0x004A0A70 almas-letter-trace/letterImages-log-string-range.md
           python tools/trace_pe_range.py analysis-input/EmwatMethods.bpl1 0x004B104C 0x004B1110 almas-letter-trace/wordviewer-vmt-range.md
+          python - <<'PY'
+          from pathlib import Path
+          binary = Path("analysis-input/EmwatMethods.bpl1").read_bytes()
+          ranges = {
+              "letterImages-json-key": (0x004A071C, 0x0009FB1C),
+              "letterImages-log-string": (0x004A0A34, 0x0009FE34),
+          }
+          output = Path("almas-letter-trace")
+          for label, (va, offset) in ranges.items():
+              raw = binary[offset:offset + 160]
+              (output / f"{label}-raw.txt").write_text(
+                  f"VA=0x{va:08X} raw_offset=0x{offset:08X}\\n"
+                  f"hex={raw.hex()}\\n"
+                  f"utf16le={raw.decode('utf-16le', errors='replace')!r}\\n"
+                  f"cp1252={raw.decode('cp1252', errors='replace')!r}\\n",
+                  encoding="utf-8",
+              )
+          PY
           python tools/scan_pe_pointer_refs.py analysis-input/EmwatMethods.bpl1 0x004B104C almas-letter-trace/wordviewer-vmt-pointer-refs.md
       - name: Trace WordConfig dictionary population and signData handoff
         shell: bash
