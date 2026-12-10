@@ -32,3 +32,59 @@ For the three affected text fields, the next diagnostic also records only whethe
 ## Safety gate
 
 No image-to-`Image1` mapping, date normalization, or property-index join is introduced by this trace. Production behavior remains unchanged until a real Almas fixture or equivalent runtime evidence confirms the exact destination and transformation rules.
+
+
+## Confirmed native pipeline from the focused helper trace
+
+The latest trace adds the following concrete behavior:
+
+1. `GetDocFieldIndex` uses the regular expression
+   `^sign.*end[0-2]?[0-9]?$` while enumerating Word fields. Matching end-marker
+   fields are skipped by the ordinary business-field path. The configuration
+   carries explicit start/end pairs separated by `†`; Linux diagnostics now
+   expose the two names separately.
+2. `AddImagesToDoc` filters for image MIME types and calls
+   `GetCaptionItemFont`. For the special `paramId=signData`, that method uses
+   the external parameter rather than the ordinary field value.
+3. The caption item supplies a `separator`; native code repeatedly locates
+   it with Delphi `System.Pos` and removes each consumed segment with
+   `System.UStrDelete`. This is equivalent to splitting the parameter by the
+   exact separator.
+4. `SetFieldValue` compares the `encryption` value case-insensitively.
+   `urlencoded` uses the native percent decoder, including conversion of
+   literal `+` to a space. `base64` uses the Base64 decoder. The Linux helper
+   now implements these two verified modes and preserves each decoded segment
+   as bytes without serializing those bytes into diagnostics.
+5. The native image path rejects decoded segments shorter than 1024 bytes,
+   writes accepted segments to temporary JPG files through
+   `PrintWordDoc`, and then processes them through `ProcessWords` /
+   ImageEn before field filling.
+6. `FillTextField` dispatches image MIME types to `FillImageField`.
+   `FillImageField` writes the resulting path through the
+   `TDocumentCProperty` custom-property mapping when available, otherwise
+   through `Field.Result.Text`. This is field-result/custom-property
+   substitution; the focused trace did **not** establish a direct
+   `InlineShapes.AddPicture` or `Document.Range` insertion call. The
+   `TWordDocument.Range` wrappers inspected in this trace had no direct
+   callers. Therefore the Linux implementation must not assume a direct
+   picture-insertion API until the Writer marker/anchor evidence confirms the
+   equivalent target.
+7. `GetDocFieldName` calls `FillPrintOptionForm` and
+   `FillPrintDocFields`, then enumerates keys in the native
+   `TDocumentCProperty` dictionary. Presence of the exact key `RtlDate`
+   enables the special date/number transform flag. This runtime key set is
+   not proven equivalent to WordConfig IDs or LibreOffice's custom-property
+   list; the Linux date transform remains gated until that key-set mapping is
+   established.
+
+### Remaining proof before wiring image insertion
+
+- Match each start/end marker pair to the actual Writer text-field/graphic
+  anchor in the same opened document.
+- Confirm whether the existing `Image1` is the signature target or an
+  unrelated embedded graphic; use its anchor type, dimensions, visibility,
+  and anchor text-length metadata.
+- Confirm the exact custom-property/field-result target used for each start
+  marker before applying decoded JPG paths.
+- Keep the 1024-byte check and decoder status visible in metadata-only
+  diagnostics; never include decoded bytes, raw URL, or document text.
