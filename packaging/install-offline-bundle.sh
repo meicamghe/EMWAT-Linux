@@ -162,6 +162,11 @@ if [ -n "${SUDO_USER:-}" ] && [ "$SUDO_USER" != root ] && command -v runuser >/d
             ln -sfn emwat-linux-bridge.service "$unit_dir/emwat.service"
             ln -sfn ../emwat-linux-bridge.service "$unit_dir/default.target.wants/emwat-linux-bridge.service"
             [ -e "$config_dir/bridge.env" ] || install -m 0600 "$EMWAT_ENV_SOURCE" "$config_dir/bridge.env"
+            # Enable metadata-only open diagnostics by default, but preserve an explicit user choice.
+            if ! grep -q '^EMWAT_DIAGNOSTICS=' "$config_dir/bridge.env"; then
+                printf '\n# Local metadata-only diagnostics; set to 0 to disable.\nEMWAT_DIAGNOSTICS=1\n' >> "$config_dir/bridge.env"
+                chmod 0600 "$config_dir/bridge.env"
+            fi
             install -m 0755 "$EMWAT_SESSION_SOURCE" "$data_bin/emwat-linux-session-start"
             cat > "$autostart/emwat-linux-bridge.desktop" <<EOF
 [Desktop Entry]
