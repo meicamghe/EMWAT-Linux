@@ -93,6 +93,13 @@ docker run --rm --platform linux/amd64 \
           echo "1444aac9366f765f1775fccbe87c54b41179bc8fdbfcb1b716d54efc7c2dd325  python3-uno_26.2.5.2-0ubuntu0.26.04.1_amd64.deb" | sha256sum -c -
         )
 
+        # Remove build-only TLS/download tooling before resolving the offline
+        # runtime closure. Otherwise packages pulled in only for curl/CA setup
+        # appear preinstalled here and are omitted from the bundle, even though
+        # they are absent from a clean target that already has Writer.
+        apt-get $APT_NET_OPTS remove -y curl ca-certificates
+        apt-get $APT_NET_OPTS autoremove -y
+
         # The installer matches python3-uno to the already-installed Writer
         # core ABI. LibreOffice itself is never bundled, replaced or downgraded.
         # Supported ABI builds: 26.2.5.2 (Ubuntu GA), 26.2.6.3 (security),
