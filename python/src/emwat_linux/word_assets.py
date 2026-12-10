@@ -28,6 +28,8 @@ class WordImageAsset:
     mimetype: str
     data: bytes
     external_parameter: str | None
+    start_field_id: str | None = None
+    end_field_id: str | None = None
 
     @property
     def is_empty(self) -> bool:
@@ -93,6 +95,14 @@ _SIGNER_FAMILIES = (
     "signature_number", "behalf_name", "signature_image",
 )
 _MAX_SIGNER_SLOT = 19
+
+
+def _split_image_field_pair(field_id: str) -> tuple[str | None, str | None]:
+    """Return exact start/end marker names only for a single non-empty twin pair."""
+    parts = field_id.split("†")
+    if len(parts) != 2 or not all(part and part.strip() == part for part in parts):
+        return None, None
+    return parts[0], parts[1]
 
 
 def _text_value(field: DecodedWordField) -> str:
@@ -181,6 +191,7 @@ def inspect_word_assets(
                     raise WriterAssetMappingError("total_image_payload_size_exceeded")
                 if not data:
                     empty_indices.append(index)
+            start_field_id, end_field_id = _split_image_field_pair(field.field_id)
             images.append(
                 WordImageAsset(
                     field_index=index,
@@ -188,6 +199,8 @@ def inspect_word_assets(
                     mimetype=mimetype,
                     data=data,
                     external_parameter=field.external_parameter,
+                    start_field_id=start_field_id,
+                    end_field_id=end_field_id,
                 )
             )
 

@@ -62,6 +62,8 @@ def _image_asset_metadata(
         images.append({
             "field_index": field_index,
             "field_id": field_id,
+            "start_field_id": getattr(asset, "start_field_id", None),
+            "end_field_id": getattr(asset, "end_field_id", None),
             "mimetype": mimetype,
             "payload_present": bool(data),
             "payload_length_bytes": len(data),
