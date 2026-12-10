@@ -229,6 +229,25 @@ class WriterInspectorTests(unittest.TestCase):
         self.assertNotIn("gamsign", repr(graphic))
         self.assertNotIn("SignOfSignerEnd3", repr(graphic))
 
+    def test_rejects_anchor_with_multiple_signature_field_markers(self):
+        class MarkerGraphic(FakeGraphic):
+            def getAnchor(self):
+                return FakeAnchor("SignOfSenderStart SignOfSignerStart0")
+
+        class MarkerContainer(FakeContainer):
+            def getByName(self, _name):
+                return MarkerGraphic()
+
+        class MarkerDocument(FakeDocument):
+            def getGraphicObjects(self):
+                return MarkerContainer(["Image1"])
+
+        catalog = inspect_writer_document(MarkerDocument())
+        self.assertEqual(
+            catalog.graphic_object_details[0].anchor_marker_kind,
+            "multiple_signature_markers",
+        )
+
     def test_preserves_sender_and_indexed_signer_anchor_kinds(self):
         class MarkerGraphic(FakeGraphic):
             def __init__(self, marker):
