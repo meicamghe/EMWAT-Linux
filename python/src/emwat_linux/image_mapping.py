@@ -7,6 +7,7 @@ ambiguous until a fixture-backed registry resolves them.
 from __future__ import annotations
 
 from dataclasses import dataclass
+import re
 
 from emwat_linux.word_config import WordDocumentConfig
 from emwat_linux.word_fields import parse_word_field_identifier
@@ -23,11 +24,36 @@ class ImageStructureCandidate:
 
 
 @dataclass(frozen=True)
+class ImageTwinFieldPresence:
+    field_index: int
+    field_id: str
+    start_field_id: str
+    end_field_id: str
+    start_present: bool
+    end_present: bool
+    pair_present: bool
+
+
+@dataclass(frozen=True)
 class ImageMappingInventory:
     image_field_count: int
     candidates: tuple[ImageStructureCandidate, ...]
     unmatched_image_field_indices: tuple[int, ...]
     ambiguous_image_field_indices: tuple[int, ...]
+    twin_field_presence: tuple[ImageTwinFieldPresence, ...] = ()
+
+
+def _anchor_marker_kind(field_name: str) -> str | None:
+    compact = "".join(field_name.casefold().split())
+    signer = re.fullmatch(r"signofsigner(start|end)([0-9]{1,2})", compact)
+    if signer:
+        return f"signer_{signer.group(1)}_{int(signer.group(2))}"
+    return {
+        "signofsenderstart": "sender_start",
+        "signofsenderend": "sender_end",
+        "signsstart": "signs_start",
+        "signsend": "signs_end",
+    }.get(compact)
 
 
 def inspect_word_image_mapping(
@@ -41,6 +67,14 @@ def inspect_word_image_mapping(
         raise TypeError("invalid_writer_document_catalog")
 
     graphic_names = catalog.graphic_objects
+    graphic_details = {
+        item.name: item for item in catalog.graphic_object_details
+    }
+    writer_docinfo_field_names = {
+        field.custom_property_name
+        for field in catalog.text_fields
+        if field.custom_property_name is not None
+    }
     by_folded: dict[str, list[str]] = {}
     for name in graphic_names:
         by_folded.setdefault(name.casefold(), []).append(name)
@@ -48,6 +82,7 @@ def inspect_word_image_mapping(
     candidates: list[ImageStructureCandidate] = []
     unmatched: list[int] = []
     ambiguous: list[int] = []
+    twin_presence: list[ImageTwinFieldPresence] = []
     image_count = 0
     for field_index, field in enumerate(config.fields):
         if not field.attributes.get("mimetype", "").casefold().startswith("image/"):
@@ -57,6 +92,18 @@ def inspect_word_image_mapping(
         members = tuple(dict.fromkeys(
             member for member in (identifier.first, identifier.second) if member
         ))
+        if identifier.first and identifier.second:
+            start_present = identifier.first in writer_docinfo_field_names
+            end_present = identifier.second in writer_docinfo_field_names
+            twin_presence.append(ImageTwinFieldPresence(
+                field_index=field_index,
+                field_id=field.field_id,
+                start_field_id=identifier.first,
+                end_field_id=identifier.second,
+                start_present=start_present,
+                end_present=end_present,
+                pair_present=start_present and end_present,
+            ))
         matches: list[ImageStructureCandidate] = []
         field_ambiguous = False
         for member in members:
@@ -73,6 +120,25 @@ def inspect_word_image_mapping(
                     ))
                 elif len(folded) > 1:
                     field_ambiguous = True
+        if not matches and not field_ambiguous:
+            anchor_matches: list[ImageStructureCandidate] = []
+            for member in members:
+                marker_kind = _anchor_marker_kind(member)
+                if marker_kind is None:
+                    continue
+                anchored = tuple(
+                    detail.name
+                    for detail in graphic_details.values()
+                    if detail.anchor_marker_kind == marker_kind
+                )
+                if len(anchored) > 1:
+                    field_ambiguous = True
+                elif len(anchored) == 1:
+                    anchor_matches.append(ImageStructureCandidate(
+                        field_index, field.field_id, member, anchored[0], "anchor_marker"
+                    ))
+            matches.extend(anchor_matches)
+
         if field_ambiguous or len(matches) > 1:
             ambiguous.append(field_index)
         elif len(matches) == 1:
@@ -103,11 +169,13 @@ def inspect_word_image_mapping(
         candidates=tuple(candidates),
         unmatched_image_field_indices=tuple(unmatched),
         ambiguous_image_field_indices=ambiguous_tuple,
+        twin_field_presence=tuple(twin_presence),
     )
 
 
 __all__ = [
     "ImageMappingInventory",
+    "ImageTwinFieldPresence",
     "ImageStructureCandidate",
     "inspect_word_image_mapping",
 ]
