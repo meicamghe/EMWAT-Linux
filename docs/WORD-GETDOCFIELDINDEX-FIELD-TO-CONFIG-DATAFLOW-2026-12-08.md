@@ -74,3 +74,24 @@ No equality or ordering relationship between these domains is established by the
 ## Remaining proof boundary
 
 This trace resolves how native Word Field identifiers are found and mapped to the XML configuration dictionaries, and how twin partner fields are located in the Word Fields collection. It does not yet prove the exact UNO object/range corresponding to each field in an arbitrary imported DOCX, nor the complete semantics of every external-parameter/multi-value branch. A matching sanitized DOCX + exact request WordConfig + expected native Word output is still required before enabling automatic Writer field mutation.
+
+## Full procedure confirmation — 2026-12-10
+
+The complete native procedure is `TWordViwer.GetDocFieldIndex` at
+`0x004C0550` (4,676 bytes). It enumerates the Word Fields collection,
+reads each field's code text, applies active-field/duplicate filtering, and
+resolves field configuration through the XML field-info helpers. The
+signature-image branch is distinct from ordinary text filling: it classifies
+signature end markers with `^sign.*end[0-2]?[0-9]?$`, calls
+`FillTwinFields` (`0x004C02EC`) to find a paired field, and only then calls
+`AddImagesToDoc` (`0x004C0410`).
+
+`AddImagesToDoc` verifies the XML MIME value is `image/*` before calling
+`GetCaptionItemFont` (`0x004C19C0`). That helper handles `signData` through
+the viewer's `+0xF4` value, decodes separated image segments, enforces a
+1,024-byte minimum per decoded segment, and writes accepted segments to
+`.jpg` files. The exact final placement operation is still unresolved.
+
+The native `FillTextField` -> `FillImageField` call path is separate from the
+open-time `GetDocFieldIndex` -> `AddImagesToDoc` branch. Do not treat
+`FillImageField` alone as proof of the open-time signature insertion path.
