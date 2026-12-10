@@ -112,23 +112,24 @@ template key set, Writer target mapping, and real round-trip regression pass.
 
 ## Linux gate correction — 2026-12-10
 
-A code review found that the first Linux application draft used
-LibreOffice's `custom_document_properties_in_info_order` as a proxy for the
-native `TDocumentCProperty (+0x64)` key set. The native trace does not prove
-those collections equivalent: the native key set is observed only after
-`FillPrintOptionForm` and `FillPrintDocFields` have filtered and populated it.
+The first Linux draft incorrectly used LibreOffice's custom-property inventory
+as a proxy for the native `TDocumentCProperty (+0x64)` key set. The complete
+`GetDocFieldName` trace shows that it calls `FillPrintDocFields`, which
+enumerates Word Fields, before checking that dictionary for the exact
+`RtlDate` key and setting the viewer's `+0xF0` flag.
 
-That proxy has been removed. `apply_exact_word_config_custom_properties`
-now enables the special transform only when its caller explicitly supplies
-`native_runtime_property_keys`. The current LibreOffice open path does not
-have that evidence-equivalent key set, so the transform remains disabled.
+The Linux gate now uses the positive evidence subset available from actual
+Writer `DocInfo.Custom` text fields (`catalog.text_fields[].custom_property_name`).
+A bare custom document property named `RtlDate` is insufficient; the
+corresponding document field must also exist. If LibreOffice does not expose
+that field as `DocInfo.Custom`, the gate remains off rather than guessing.
 Exact, unambiguous custom-property updates remain separate from this gate.
 
-Regression coverage verifies both that a Writer-only `RtlDate` property does
-not activate the transform and that an explicitly supplied native key set
-does. This closes the unsafe inference; it does not resolve the missing
-field-to-Writer mapping or prove the visible date/number output on the Almas
-fixture.
+Regression tests cover both cases: a bare `RtlDate` property does not activate
+the transform, while an actual `DocInfo.Custom` field named `RtlDate` does.
+This aligns the positive gate with the native Word Fields collection without
+claiming the entire native dictionary has been reproduced. It does not by
+itself resolve the blank date/number report on the Almas fixture.
 
 ## Separate print-handler content-control path
 
@@ -141,3 +142,17 @@ are a separate print-handler path and do not establish the target mapping for
 `LetterRegistrationDate` or `LetterRegistrationNo`. Keep them separate from
 `TWordViwer.GetDocFieldIndex` / `FillMSWFields` when interpreting the Almas
 letter diagnostic.
+
+## Native RtlDate gate dataflow — 2026-12-10
+
+`TWordViwer.GetDocFieldName` (`0x004BB81C`) calls `FillPrintOptionForm`
+(`0x004D1808`) and then `FillPrintDocFields` (`0x004CB638`) before scanning
+the `+0x64` dictionary for `RtlDate`. `FillPrintDocFields` iterates the Word
+Fields collection and populates the dictionary from document field names.
+When `RtlDate` is found, the viewer's `+0xF0` flag is set. This is a document
+field-presence gate, not a global instruction to reverse all dates.
+
+The Linux `WriterDocumentCatalog` currently exposes names for imported
+`DocInfo.Custom` fields, not every possible Word field-code type. The gate
+therefore uses those names only as positive evidence; it does not infer a
+missing native key from the general custom-property list.
