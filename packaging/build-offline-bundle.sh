@@ -63,7 +63,8 @@ docker run --rm --platform linux/amd64 \
         # The target already has LibreOffice Writer. Install it only in this
         # disposable resolver so python3-uno dependencies are satisfied and
         # apt downloads UNO plus EMWAT dependencies, not LibreOffice itself.
-        apt-get $APT_NET_OPTS install -y --no-install-recommends libreoffice-writer curl
+        apt-get $APT_NET_OPTS install -y --no-install-recommends libreoffice-writer curl ca-certificates
+        update-ca-certificates
 
         # APT drops in-progress downloads as the unprivileged _apt user.
         # The bind-mounted archive directory is created by the host user,
