@@ -88,12 +88,12 @@ docker run --rm --platform linux/amd64 \
         legacy_lists=$(mktemp -d)
         mkdir -p "$legacy_lists/partial"
         legacy_sources=$(mktemp)
-        printf '%s\n' 'deb [check-valid-until=no] http://snapshot.ubuntu.com/ubuntu/20260809T000000Z/ resolute main universe' > "$legacy_sources"
+        printf "%s\n" "deb [check-valid-until=no] http://snapshot.ubuntu.com/ubuntu/20260809T000000Z/ resolute main universe" > "$legacy_sources"
         apt_legacy() {
           apt-get -o "Dir::Etc::sourcelist=$legacy_sources" \
-            -o 'Dir::Etc::sourceparts=-' \
+            -o "Dir::Etc::sourceparts=-" \\
             -o "Dir::State::lists=$legacy_lists" \
-            -o 'Acquire::Check-Valid-Until=false' "$@"
+            -o "Acquire::Check-Valid-Until=false" "$@"
         }
         apt_legacy update
         (
@@ -101,7 +101,7 @@ docker run --rm --platform linux/amd64 \
           apt_legacy -o APT::Sandbox::User=root download "python3-uno=4:26.2.5.2-0ubuntu0.26.04.1"
           mv "python3-uno_4%3a26.2.5.2-0ubuntu0.26.04.1_amd64.deb" "python3-uno_26.2.5.2-0ubuntu0.26.04.1_amd64.deb"
           test "$(dpkg-deb -f python3-uno_26.2.5.2-0ubuntu0.26.04.1_amd64.deb Version)" = "4:26.2.5.2-0ubuntu0.26.04.1"
-          dpkg-deb -f python3-uno_26.2.5.2-0ubuntu0.26.04.1_amd64.deb Depends | grep -F 'libreoffice-core (= 4:26.2.5.2-0ubuntu0.26.04.1)'
+          dpkg-deb -f python3-uno_26.2.5.2-0ubuntu0.26.04.1_amd64.deb Depends | grep -F "libreoffice-core (= 4:26.2.5.2-0ubuntu0.26.04.1)"
         )
         rm -rf "$legacy_lists" "$legacy_sources"
 
