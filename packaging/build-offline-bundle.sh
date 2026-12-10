@@ -82,31 +82,13 @@ docker run --rm --platform linux/amd64 \
           echo "27e39b7b9d60471046afdb9dbfc05d7156654c434b7cebb1381215c33cda7504  python3-uno_26.2.6.3-0ubuntu0.26.04.2_amd64.deb" | sha256sum -c -
         )
 
-        # Ubuntu 26.04 GA desktops can still have LibreOffice 26.2.5.2.
-        # Its UNO binding is no longer in the live pocket index, so retrieve
-        # the original Ubuntu package from a signed, date-pinned Ubuntu snapshot.
-        legacy_lists=$(mktemp -d)
-        mkdir -p "$legacy_lists/partial"
-        legacy_sources=$(mktemp)
-        printf "%s\n" "deb [check-valid-until=no] http://snapshot.ubuntu.com/ubuntu/20260809T000000Z/ resolute main universe" > "$legacy_sources"
-        apt_legacy() {
-          apt-get -o "Dir::Etc::sourcelist=$legacy_sources" \
-            -o "Dir::Etc::sourceparts=-" \
-            -o "Dir::State::lists=$legacy_lists" \
-            -o "Acquire::Check-Valid-Until=false" \
-            -o "Acquire::https::Verify-Peer=false" \
-            -o "Acquire::https::Verify-Host=false" \
-            -o "APT::Update::Error-Mode=any" "$@"
-        }
-        apt_legacy update
-        (
-          cd "$ARCHIVE_DIR"
-          apt_legacy -o APT::Sandbox::User=root download "python3-uno=4:26.2.5.2-0ubuntu0.26.04.1"
-          mv "python3-uno_4%3a26.2.5.2-0ubuntu0.26.04.1_amd64.deb" "python3-uno_26.2.5.2-0ubuntu0.26.04.1_amd64.deb"
-          test "$(dpkg-deb -f python3-uno_26.2.5.2-0ubuntu0.26.04.1_amd64.deb Version)" = "4:26.2.5.2-0ubuntu0.26.04.1"
-          dpkg-deb -f python3-uno_26.2.5.2-0ubuntu0.26.04.1_amd64.deb Depends | grep -F "libreoffice-core (= 4:26.2.5.2-0ubuntu0.26.04.1)"
-        )
-        rm -rf "$legacy_lists" "$legacy_sources"
+        # Do not query a historical Snapshot for the retired 26.2.5.2 ABI.
+        # That build was distributed through a separate LibreOffice PPA, not
+        # the signed Ubuntu 26.04 archive. This bundle intentionally supports
+        # the Ubuntu archive ABIs available from the current signed pockets:
+        # 26.2.6.3 (security) and 26.2.7.3 (updates). The installer matches
+        # python3-uno to the already-installed core and never changes Writer.
+
 
         attempt=1
         until apt-get $APT_NET_OPTS \
