@@ -20,8 +20,9 @@ locale-aware date formatter. Example: `1405/09/30` becomes `30/09/1405`.
 The flag source is no longer wholly unknown. Static analysis of
 `GetDocFieldName` traces it to the runtime `TDocumentCProperty` dictionary
 after `FillPrintOptionForm` performs its key-removal pass. The flag is enabled
-when **any remaining key differs from `RtlDate` under Delphi
-`System.SysUtils.CompareText`** (case-insensitive comparison).
+when **any remaining key compares equal to `RtlDate` under Delphi
+`System.SysUtils.CompareText`** (case-insensitive comparison). The key set is
+examined only after both `FillPrintOptionForm` and `FillPrintDocFields` run.
 
 Important limits:
 
