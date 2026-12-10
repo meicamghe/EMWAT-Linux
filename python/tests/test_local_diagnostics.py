@@ -150,3 +150,52 @@ def test_reports_image_payload_presence_and_lengths_without_serializing_payloads
     assert report["privacy"]["image_payload_metadata_included"] is True
     assert "private-image-payload" not in encoded
     assert "private-signData-payload" not in encoded
+
+
+@dataclass
+class FakeWordConfigField:
+    field_id: str
+    text: str
+    attributes: dict[str, str]
+
+
+def test_reports_presence_and_length_for_native_date_fields_without_values(tmp_path):
+    collector = LocalDiagnosticCollector(tmp_path)
+    path = collector.write_open_report(
+        session_id="native-date-session",
+        evidence=None,
+        evidence_error=None,
+        template_mapping=None,
+        template_mapping_error=None,
+        image_mapping=None,
+        image_mapping_error=None,
+        asset_inventory=None,
+        asset_inventory_error=None,
+        field_catalog=None,
+        field_catalog_error=None,
+        word_config_fields=(
+            FakeWordConfigField(
+                "LetterRegistrationDate", "private-date-value",
+                {"mimetype": "text/plain", "encryption": "urlencoded"},
+            ),
+            FakeWordConfigField(
+                "LetterRegistrationNo", "private-letter-number",
+                {"mimetype": "text/plain", "encryption": ""},
+            ),
+            FakeWordConfigField("letterId", "do-not-conflate", {}),
+        ),
+    )
+    encoded = path.read_text(encoding="utf-8")
+    report = json.loads(encoded)
+    metadata = report["capture"]["native_special_field_metadata"]
+    assert [(item["field_id"], item["content_present"], item["content_length_chars"])
+            for item in metadata] == [
+        ("LetterRegistrationDate", True, len("private-date-value")),
+        ("LetterRegistrationNo", True, len("private-letter-number")),
+    ]
+    assert report["privacy"]["native_special_field_values_included"] is False
+    assert report["privacy"]["native_special_field_metadata_included"] is True
+    assert report["privacy"]["image_payload_metadata_included"] is False
+    assert "private-date-value" not in encoded
+    assert "private-letter-number" not in encoded
+    assert "do-not-conflate" not in encoded

@@ -670,6 +670,7 @@ class LibreOfficeAdapter:
                     field_catalog=handle.word_config_field_catalog,
                     field_catalog_error=handle.word_config_field_catalog_error,
                     external_parameter_bindings=external_parameter_bindings,
+                    word_config_fields=config.fields,
                 )
             except Exception:
                 handle.word_writer_evidence_error = (

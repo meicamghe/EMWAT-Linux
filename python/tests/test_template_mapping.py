@@ -154,5 +154,31 @@ class TemplateMappingTests(unittest.TestCase):
         self.assertEqual(report.inspection_warnings, ("getTextFrames_unavailable",))
 
 
+    def test_reports_exact_config_field_to_custom_property_candidates_without_order_join(self):
+        report = inspect_template_mapping(
+            config("LetterRegistrationDate", "LetterRegistrationNo", "letterId"),
+            catalog(("Other", "LetterRegistrationNo", "LetterRegistrationDate")),
+        )
+        self.assertEqual(
+            [(item.field_index, item.field_id, item.custom_property_name, item.match_kind)
+             for item in report.config_field_property_candidates],
+            [
+                (0, "LetterRegistrationDate", "LetterRegistrationDate", "exact"),
+                (1, "LetterRegistrationNo", "LetterRegistrationNo", "exact"),
+            ],
+        )
+        self.assertEqual(report.unmatched_config_property_field_indices, (2,))
+        self.assertEqual(report.ambiguous_config_property_field_indices, ())
+        self.assertFalse(report.property_order_equivalence_verified)
+
+    def test_rejects_casefold_collisions_for_exact_custom_property_candidates(self):
+        report = inspect_template_mapping(
+            config("LetterRegistrationDate", "letterregistrationdate"),
+            catalog(("LetterRegistrationDate", "letterregistrationdate")),
+        )
+        self.assertEqual(report.config_field_property_candidates, ())
+        self.assertEqual(report.ambiguous_config_property_field_indices, (0, 1))
+
+
 if __name__ == "__main__":
     unittest.main()

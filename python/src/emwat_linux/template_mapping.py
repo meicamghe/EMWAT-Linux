@@ -2,7 +2,8 @@
 
 This module deliberately does NOT join a custom-property enumeration index to a
 WordConfig field index: LibreOffice's property order has not been proven equal
-to Word COM's order. It reports property-to-Writer structural candidates only.
+to Word COM's order. It reports property-to-Writer structural candidates and
+independent exact-name WordConfig-to-property candidates.
 No values are read and no document is modified.
 """
 from __future__ import annotations
@@ -34,6 +35,14 @@ class ConfigFieldStructureCandidate:
 
 
 @dataclass(frozen=True)
+class ConfigFieldPropertyCandidate:
+    field_index: int
+    field_id: str
+    custom_property_name: str
+    match_kind: str
+
+
+@dataclass(frozen=True)
 class TemplateMappingInventory:
     config_field_count: int
     custom_property_count: int
@@ -50,6 +59,9 @@ class TemplateMappingInventory:
     unmatched_config_field_indices: tuple[int, ...] = ()
     partial_config_field_indices: tuple[int, ...] = ()
     ambiguous_config_field_indices: tuple[int, ...] = ()
+    config_field_property_candidates: tuple[ConfigFieldPropertyCandidate, ...] = ()
+    unmatched_config_property_field_indices: tuple[int, ...] = ()
+    ambiguous_config_property_field_indices: tuple[int, ...] = ()
 
 
 def _duplicates(values: tuple[str, ...]) -> tuple[str, ...]:
@@ -198,6 +210,38 @@ def inspect_template_mapping(
         candidate for candidate in config_candidates
         if candidate.field_index not in ambiguous_config_tuple
     ]
+
+    # Exact-name custom-property candidates are independent of property
+    # enumeration order and ignore the duplicate Writer text-field structure
+    # that can otherwise make a property appear ambiguous. Reject any
+    # case-insensitive collision because native Delphi CompareText is
+    # case-insensitive.
+    exact_property_counts: dict[str, int] = {}
+    folded_property_counts: dict[str, int] = {}
+    for property_name in property_names:
+        exact_property_counts[property_name] = exact_property_counts.get(property_name, 0) + 1
+        folded = property_name.casefold()
+        folded_property_counts[folded] = folded_property_counts.get(folded, 0) + 1
+    config_property_candidates: list[ConfigFieldPropertyCandidate] = []
+    unmatched_config_property_fields: list[int] = []
+    ambiguous_config_property_fields: list[int] = []
+    for field_index, field in enumerate(config.fields):
+        exact_count = exact_property_counts.get(field.field_id, 0)
+        folded_count = folded_property_counts.get(field.field_id.casefold(), 0)
+        if exact_count == 1 and folded_count == 1:
+            config_property_candidates.append(
+                ConfigFieldPropertyCandidate(
+                    field_index=field_index,
+                    field_id=field.field_id,
+                    custom_property_name=field.field_id,
+                    match_kind="exact",
+                )
+            )
+        elif folded_count > 1:
+            ambiguous_config_property_fields.append(field_index)
+        else:
+            unmatched_config_property_fields.append(field_index)
+
     return TemplateMappingInventory(
         config_field_count=len(config.fields),
         custom_property_count=len(property_names),
@@ -222,10 +266,14 @@ def inspect_template_mapping(
         unmatched_config_field_indices=tuple(unmatched_config),
         partial_config_field_indices=tuple(partial_config),
         ambiguous_config_field_indices=ambiguous_config_tuple,
+        config_field_property_candidates=tuple(config_property_candidates),
+        unmatched_config_property_field_indices=tuple(unmatched_config_property_fields),
+        ambiguous_config_property_field_indices=tuple(ambiguous_config_property_fields),
     )
 
 
 __all__ = [
+    "ConfigFieldPropertyCandidate",
     "ConfigFieldStructureCandidate",
     "TemplateMappingInventory",
     "TemplateStructureCandidate",

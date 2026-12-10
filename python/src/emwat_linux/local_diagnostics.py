@@ -6,6 +6,7 @@ are serialized. Files are owner-only and written atomically.
 """
 from __future__ import annotations
 
+from collections.abc import Mapping
 from dataclasses import asdict, is_dataclass
 from datetime import datetime, timezone
 import json
@@ -93,6 +94,35 @@ def _image_asset_metadata(
     }
 
 
+def _native_special_field_metadata(word_config_fields: object | None) -> list[dict[str, object]] | None:
+    """Expose only presence/length metadata for the three affected native fields."""
+    if word_config_fields is None:
+        return None
+    target_ids = frozenset({
+        "LetterRegistrationDate",
+        "LetterRegistrationNo",
+        "ProduceDate",
+    })
+    result: list[dict[str, object]] = []
+    for field_index, field in enumerate(word_config_fields):
+        field_id = getattr(field, "field_id", None)
+        if field_id not in target_ids:
+            continue
+        text = getattr(field, "text", None)
+        attributes = getattr(field, "attributes", {})
+        if not isinstance(text, str) or not isinstance(attributes, Mapping):
+            raise TypeError("invalid_native_special_field_metadata")
+        result.append({
+            "field_index": field_index,
+            "field_id": field_id,
+            "content_present": bool(text),
+            "content_length_chars": len(text),
+            "mimetype": attributes.get("mimetype"),
+            "encoding": attributes.get("encryption"),
+        })
+    return result
+
+
 class LocalDiagnosticCollector:
     """Persist bounded metadata-only reports under an owner-private directory."""
 
@@ -119,6 +149,7 @@ class LocalDiagnosticCollector:
         field_catalog: object | None,
         field_catalog_error: str | None,
         external_parameter_bindings: object | None = None,
+        word_config_fields: object | None = None,
     ) -> Path:
         self.root.mkdir(mode=0o700, parents=True, exist_ok=True)
         try:
@@ -135,7 +166,9 @@ class LocalDiagnosticCollector:
                 "property_values_included": False,
                 "request_payloads_included": False,
                 "image_bytes_included": False,
-                "image_payload_metadata_included": True,
+                "image_payload_metadata_included": asset_inventory is not None,
+                "native_special_field_values_included": False,
+                "native_special_field_metadata_included": word_config_fields is not None,
             },
             "capture": {
                 "word_writer_evidence": _metadata(evidence) if evidence is not None else None,
@@ -146,6 +179,7 @@ class LocalDiagnosticCollector:
                 "image_mapping_error": image_mapping_error,
                 "asset_inventory_available": asset_inventory is not None,
                 "image_asset_metadata": _image_asset_metadata(asset_inventory, external_parameter_bindings),
+                "native_special_field_metadata": _native_special_field_metadata(word_config_fields),
                 "asset_inventory_error": asset_inventory_error,
                 "field_catalog": _metadata(field_catalog) if field_catalog is not None else None,
                 "field_catalog_error": field_catalog_error,
