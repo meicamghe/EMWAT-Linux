@@ -119,7 +119,7 @@ jobs:
         run: |
           set -euo pipefail
           python tools/list_td32_symbols.py analysis-input/EmwatMethods.bpl1 TWordViwer TXmlWordConfigField TXmlWordConfigTwinField TCaptionItem TEmwatFieldType TDocumentCProperty TCreateTiff TWordDocument TWordRange TWordInlineShapes TWordInlineShape TWordFields TWordField TWordSelection TWordShapes TWordShape WordXP _Application _Document _Field _Fields _Range _InlineShapes _InlineShape _Shape _Shapes > almas-letter-trace/symbol-index.md
-          python tools/scan_td32_class_field_refs.py analysis-input/EmwatMethods.bpl1 TWordViwer almas-letter-trace/TWordViwer-fields.md --offsets 0x64 0x68 0x6C 0xE8 0xEC 0xF0 0xF4 0xFC 0x100 0x104
+          python tools/scan_td32_class_field_refs.py analysis-input/EmwatMethods.bpl1 TWordViwer almas-letter-trace/TWordViwer-fields.md --offsets 0x40 0x44 0x48 0x64 0x68 0x6C 0x74 0x8C 0x90 0x94 0x98 0x9C 0xE8 0xEC 0xF0 0xF4 0xFC 0x100 0x104
           python tools/scan_td32_class_field_refs.py analysis-input/EmwatMethods.bpl1 TDocumentCProperty almas-letter-trace/TDocumentCProperty-fields.md --offsets 0x4 0x8 0xC 0x10 0x14 0x18
           python tools/scan_td32_class_field_refs.py analysis-input/EmwatMethods.bpl1 TXmlWordConfigField almas-letter-trace/TXmlWordConfigField-fields.md --offsets 0x4 0x8 0xC 0x10 0x14 0x18 0x1C 0x20 0x24 0x28 0x2C
           python tools/scan_td32_class_field_refs.py analysis-input/EmwatMethods.bpl1 TXmlWordConfigTwinField almas-letter-trace/TXmlWordConfigTwinField-fields.md --offsets 0x4 0x8 0xC 0x10 0x14 0x18 0x1C 0x20 0x24 0x28 0x2C
