@@ -138,3 +138,14 @@ the direct-call trace. No direct `InlineShapes.AddPicture` string/call was
 identified, and the Linux `Image1` graphic object is not yet proven to be the
 native `signData` output. Therefore no positional or first-image mapping has
 been added to production code.
+
+## Linux diagnostic refinement — 2026-12-10
+
+The metadata-only Writer image inventory now reports whether both members of
+each `Start†End` image-field pair are present as actual `DocInfo.Custom`
+fields. It also recognizes exact anchor markers for sender fields and
+indexed signer fields (for example, `signer_start_0`) and can report a
+read-only candidate from a graphic object's anchor marker. A generic
+`signer_start` marker is not assigned to an indexed signer field, and a
+single graphic cannot be assigned to multiple fields. These are diagnostic
+candidates only; the adapter still does not apply image updates automatically.
