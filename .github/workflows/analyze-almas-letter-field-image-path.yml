@@ -22,6 +22,7 @@ permissions:
 jobs:
   native-word-field-and-image-traces:
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
