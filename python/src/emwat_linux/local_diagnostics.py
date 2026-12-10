@@ -16,6 +16,12 @@ import tempfile
 from typing import Any
 from uuid import uuid4
 
+from emwat_linux.word_external_parameters import (
+    ExternalParameterBinding,
+    ExternalParameterResolutionError,
+    decode_external_parameter_segments,
+)
+
 
 def _metadata(value: Any) -> Any:
     if is_dataclass(value) and not isinstance(value, type):
@@ -27,6 +33,66 @@ def _metadata(value: Any) -> Any:
     if value is None or isinstance(value, (str, int, float, bool)):
         return value
     raise TypeError("unsupported_diagnostic_metadata_type")
+
+
+def _external_parameter_decode_metadata(binding: object | None) -> dict[str, object]:
+    if binding is None:
+        return {
+            "decode_status": "binding_missing",
+            "decoded_segment_count": 0,
+            "decoded_segment_lengths_bytes": [],
+            "native_minimum_size_passed": [],
+        }
+    if not isinstance(binding, ExternalParameterBinding):
+        try:
+            binding = ExternalParameterBinding(
+                field_index=getattr(binding, "field_index"),
+                field_id=getattr(binding, "field_id"),
+                parameter_id=getattr(binding, "parameter_id"),
+                present=getattr(binding, "present"),
+                raw_value=getattr(binding, "raw_value"),
+                mimetype=getattr(binding, "mimetype", None),
+                encryption=getattr(binding, "encryption", None),
+                separator=getattr(binding, "separator", None),
+                concater=getattr(binding, "concater", None),
+                concator=getattr(binding, "concator", None),
+            )
+        except (AttributeError, TypeError):
+            return {
+                "decode_status": "binding_metadata_unavailable",
+                "decoded_segment_count": 0,
+                "decoded_segment_lengths_bytes": [],
+                "native_minimum_size_passed": [],
+            }
+    if not binding.present:
+        return {
+            "decode_status": "payload_missing",
+            "decoded_segment_count": 0,
+            "decoded_segment_lengths_bytes": [],
+            "native_minimum_size_passed": [],
+        }
+    if not binding.raw_value:
+        return {
+            "decode_status": "payload_empty",
+            "decoded_segment_count": 0,
+            "decoded_segment_lengths_bytes": [],
+            "native_minimum_size_passed": [],
+        }
+    try:
+        segments = decode_external_parameter_segments(binding)
+    except ExternalParameterResolutionError as exc:
+        return {
+            "decode_status": str(exc),
+            "decoded_segment_count": 0,
+            "decoded_segment_lengths_bytes": [],
+            "native_minimum_size_passed": [],
+        }
+    return {
+        "decode_status": "decoded",
+        "decoded_segment_count": len(segments),
+        "decoded_segment_lengths_bytes": [item.payload_length_bytes for item in segments],
+        "native_minimum_size_passed": [item.meets_native_minimum_size for item in segments],
+    }
 
 
 def _image_asset_metadata(
@@ -75,6 +141,7 @@ def _image_asset_metadata(
             "external_parameter_separator": getattr(binding, "separator", None) if binding is not None else None,
             "external_parameter_concater": getattr(binding, "concater", None) if binding is not None else None,
             "external_parameter_concator": getattr(binding, "concator", None) if binding is not None else None,
+            **_external_parameter_decode_metadata(binding),
         })
 
     empty_indices = tuple(getattr(asset_inventory, "empty_image_field_indices", ()))
@@ -96,6 +163,7 @@ def _image_asset_metadata(
             "separator": getattr(binding, "separator", None) if binding is not None else None,
             "concater": getattr(binding, "concater", None) if binding is not None else None,
             "concator": getattr(binding, "concator", None) if binding is not None else None,
+            **_external_parameter_decode_metadata(binding),
         })
 
     return {
@@ -180,6 +248,7 @@ class LocalDiagnosticCollector:
                 "property_values_included": False,
                 "request_payloads_included": False,
                 "image_bytes_included": False,
+                "decoded_external_image_bytes_included": False,
                 "graphic_urls_included": False,
                 "writer_anchor_text_included": False,
                 "image_payload_metadata_included": asset_inventory is not None,

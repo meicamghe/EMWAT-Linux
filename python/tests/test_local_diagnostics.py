@@ -1,3 +1,4 @@
+import base64
 import json
 import os
 from dataclasses import dataclass
@@ -117,9 +118,10 @@ def test_reports_image_payload_presence_and_lengths_without_serializing_payloads
         ),
         unresolved_external_parameter_fields=((1, "signData"),),
     )
+    encoded_sign_data = base64.b64encode(b"X" * 1024).decode("ascii")
     bindings = (
         FakeExternalParameterBinding(
-            1, "SignsStart†SignsEnd", "signData", True, "private-signData-payload",
+            1, "SignsStart†SignsEnd", "signData", True, encoded_sign_data,
             mimetype="image/jpeg", encryption="base64", separator="|",
             concater="left-join", concator="right-join",
         ),
@@ -146,7 +148,11 @@ def test_reports_image_payload_presence_and_lengths_without_serializing_payloads
     assert metadata["images"][0]["payload_length_bytes"] == len(b"private-image-payload")
     assert metadata["images"][1]["payload_present"] is False
     assert metadata["images"][1]["external_parameter_present"] is True
-    assert metadata["images"][1]["external_parameter_length_chars"] == len("private-signData-payload")
+    assert metadata["images"][1]["external_parameter_length_chars"] == len(encoded_sign_data)
+    assert metadata["images"][1]["decode_status"] == "decoded"
+    assert metadata["images"][1]["decoded_segment_count"] == 1
+    assert metadata["images"][1]["decoded_segment_lengths_bytes"] == [1024]
+    assert metadata["images"][1]["native_minimum_size_passed"] == [True]
     assert metadata["images"][1]["external_parameter_mimetype"] == "image/jpeg"
     assert metadata["images"][1]["external_parameter_encryption"] == "base64"
     assert metadata["images"][1]["external_parameter_separator"] == "|"
@@ -156,17 +162,22 @@ def test_reports_image_payload_presence_and_lengths_without_serializing_payloads
         "field_index": 1,
         "parameter_id": "signData",
         "present": True,
-        "value_length_chars": len("private-signData-payload"),
+        "value_length_chars": len(encoded_sign_data),
         "mimetype": "image/jpeg",
         "encryption": "base64",
         "separator": "|",
         "concater": "left-join",
         "concator": "right-join",
+        "decode_status": "decoded",
+        "decoded_segment_count": 1,
+        "decoded_segment_lengths_bytes": [1024],
+        "native_minimum_size_passed": [True],
     }]
     assert report["privacy"]["image_bytes_included"] is False
+    assert report["privacy"]["decoded_external_image_bytes_included"] is False
     assert report["privacy"]["image_payload_metadata_included"] is True
     assert "private-image-payload" not in encoded
-    assert "private-signData-payload" not in encoded
+    assert encoded_sign_data not in encoded
 
 
 @dataclass
