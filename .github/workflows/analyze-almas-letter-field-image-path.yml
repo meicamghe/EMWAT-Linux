@@ -34,7 +34,7 @@ jobs:
         run: |
           set -euo pipefail
           mkdir -p almas-letter-trace
-          targets=(004C0550 004C0410 004C19C0 004C009C 004C02EC 004BC170 004BC278 004BC2C4 004BC30C 004BC980 004BCA88 004BFC18 004BFD38 004BFF1C 004C2B20 004C2DE0 004C436C 004C4DBC 004C2EFC 004C17CC 004BB81C 004CB638 004D1808 004D1454 004D1B30 004D281C 0042CA50 0042C770 0042B55C 0042AE94 0043EBCC 0043EB14 004A017E)
+          targets=(004C0550 004C0410 004C19C0 004C009C 004C02EC 004BC170 004BC278 004BC2C4 004BC30C 004BC980 004BCA88 004BFC18 004BFD38 004BFF1C 004BFDB0 004C2B20 004C2DE0 004C436C 004C4DBC 004C2EFC 004C17CC 004BB81C 004CB638 004D1808 004D1454 004D1B30 004D281C 0042CA50 0042C770 0042B55C 0042AE94 0043EBCC 0043EB14 00431400 00431454 004314D0 0043EC28 0043E210 00445B70 004A017E)
           pids=()
           for target in "${targets[@]}"; do
             (
@@ -52,7 +52,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          specs=("004C0550 5200" "004C0410 700" "004C19C0 6200" "004C009C 1000" "004C02EC 900" "004BC170 900" "004BC30C 2200" "004BC980 1400" "004C2B20 1400" "004C436C 1600" "004C4DBC 1800" "004C2EFC 1800" "004C17CC 1200" "004BB81C 2600" "004CB638 5900" "004D1808 1100" "004D1454 1300" "004D1B30 2600" "004D281C 600" "004C2DE0 500" "0042CA50 220" "0042C770 180" "0042B55C 180" "0042AE94 180" "0043EBCC 180" "0043EB14 180" "004A017E 1400" "004BCA88 13000" "004BFC18 400" "004BFD38 250" "004BFF1C 500" "004BC278 180" "004BC2C4 220")
+          specs=("004C0550 5200" "004C0410 700" "004C19C0 6200" "004C009C 1000" "004C02EC 900" "004BC170 900" "004BC30C 2200" "004BC980 1400" "004C2B20 1400" "004C436C 1600" "004C4DBC 1800" "004C2EFC 1800" "004C17CC 1200" "004BB81C 2600" "004CB638 5900" "004D1808 1100" "004D1454 1300" "004D1B30 2600" "004D281C 600" "004C2DE0 500" "0042CA50 220" "0042C770 180" "0042B55C 180" "0042AE94 180" "0043EBCC 180" "0043EB14 180" "004A017E 1400" "004BCA88 13000" "004BFC18 400" "004BFD38 250" "004BFF1C 500" "004BC278 180" "004BC2C4 220" "004BFDB0 500" "00431400 180" "00431454 240" "004314D0 240" "0043EC28 180" "0043E210 160" "00445B70 240")
           pids=()
           for spec in "${specs[@]}"; do
             (
@@ -85,7 +85,7 @@ jobs:
             0x004BC6D4 0x004BC710 0x004BC748 0x004BC76C 0x004BC78C 0x004BC7B4 0x004BC7D8 0x004BC7F8 0x004BC804 \
             0x004C26B8 0x004C26BC 0x004C26C4 0x004C26E0 0x004C2718 0x004C2730 0x004C27BC \
             0x004BBE9C 0x004BBEB8 0x004BBF1C 0x004BBF6C 0x004BBFA4 0x004BBFE8 0x004BC08C 0x004BC0C0 0x004BC13C \
-            0x004D1704 0x004D1768 0x004D1778 0x004D1A00 0x004D1A58 0x004D1A64 0x004D1A80 0x004D1A8C 0x004D1AA0 \
+            0x004D1704 0x004D1768 0x004D1778 0x004D1A00 0x004D1A58 0x004D1A64 0x004D1A80 0x004D1A8C 0x004D1AA0 0x004BFEE8 0x004BFF0C \
             0x004C1924 0x004C193C 0x004C1970 0x004C1998 \
             0x004C281C 0x004C2844 0x004C287C 0x004C289C 0x004C28DC 0x004C2958 \
             > almas-letter-trace/field-image-string-constants.md
@@ -94,7 +94,7 @@ jobs:
         run: |
           set -euo pipefail
           strings -el -t x analysis-input/EmwatMethods.bpl1 \
-            | grep -Ei 'AddPicture|InlineShapes|Shapes|Picture|Image|Tiff|Jpg|Sign|Caption|RtlDate|CustomDocument|Field|Range|Bookmark|TextFrame|Graphic|WrapFormat|Anchor' \
+            | grep -Ei 'AddPicture|InlineShapes|Shapes|Picture|Image|Tiff|Jpg|Sign|Caption|RtlDate|CustomDocument|Field|Range|Bookmark|TextFrame|Graphic|WrapFormat|Anchor|base64|urlencoded|encrypt|concator|concater|separator|signData' \
             > almas-letter-trace/relevant-delphi-strings.txt || true
       - name: Locate native signature insertion and TIFF conversion error handlers
         shell: bash
@@ -115,6 +115,8 @@ jobs:
           python tools/scan_pe_pointer_refs.py analysis-input/EmwatMethods.bpl1 0x0042C770 almas-letter-trace/refs-word-shapes-getter.md
           python tools/scan_pe_pointer_refs.py analysis-input/EmwatMethods.bpl1 0x0042B55C almas-letter-trace/refs-word-fields-getter.md
           python tools/scan_pe_pointer_refs.py analysis-input/EmwatMethods.bpl1 0x0043EBCC almas-letter-trace/refs-word-selection-getter.md
+          python tools/scan_pe_pointer_refs.py analysis-input/EmwatMethods.bpl1 0x00431400 almas-letter-trace/refs-word-document-range.md
+          python tools/scan_pe_pointer_refs.py analysis-input/EmwatMethods.bpl1 0x00431454 almas-letter-trace/refs-word-document-range-start-end.md
           python tools/scan_pe_pointer_refs.py analysis-input/EmwatMethods.bpl1 0x0062B374 almas-letter-trace/refs-tiffout-string-table-base.md
       - uses: actions/upload-artifact@v4
         with:
