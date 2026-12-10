@@ -225,9 +225,40 @@ class WriterInspectorTests(unittest.TestCase):
 
         catalog = inspect_writer_document(MarkerDocument())
         graphic = catalog.graphic_object_details[0]
-        self.assertEqual(graphic.anchor_marker_kind, "signer_end")
+        self.assertEqual(graphic.anchor_marker_kind, "signer_end_3")
         self.assertNotIn("gamsign", repr(graphic))
         self.assertNotIn("SignOfSignerEnd3", repr(graphic))
+
+    def test_preserves_sender_and_indexed_signer_anchor_kinds(self):
+        class MarkerGraphic(FakeGraphic):
+            def __init__(self, marker):
+                self.marker = marker
+
+            def getAnchor(self):
+                return FakeAnchor(self.marker)
+
+        class MarkerContainer(FakeContainer):
+            def __init__(self, names, markers):
+                super().__init__(names)
+                self.markers = markers
+
+            def getByName(self, name):
+                return MarkerGraphic(self.markers[name])
+
+        class MarkerDocument(FakeDocument):
+            def getGraphicObjects(self):
+                return MarkerContainer(
+                    ("SenderImage", "SignerImage"),
+                    {
+                        "SenderImage": "SignOfSenderStart",
+                        "SignerImage": "SignOfSignerStart0",
+                    },
+                )
+
+        catalog = inspect_writer_document(MarkerDocument())
+        kinds = {item.name: item.anchor_marker_kind for item in catalog.graphic_object_details}
+        self.assertEqual(kinds["SenderImage"], "sender_start")
+        self.assertEqual(kinds["SignerImage"], "signer_start_0")
 
     def test_reports_unavailable_writer_containers_instead_of_silently_omitting_them(self):
         class PartiallyUnavailableDocument(FakeDocument):
