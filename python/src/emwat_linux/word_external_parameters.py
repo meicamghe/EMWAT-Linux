@@ -99,7 +99,7 @@ def decode_external_parameter_segments(
     for segment_index, raw_segment in enumerate(raw_segments):
         try:
             if encryption == "base64":
-                payload = base64.b64decode(raw_segment.strip(), validate=True)
+                payload = base64.b64decode(raw_segment, validate=True)
             else:
                 # Native URL decode converts '+' to a space and decodes %XX.
                 payload = unquote_to_bytes(raw_segment.replace("+", " "))
