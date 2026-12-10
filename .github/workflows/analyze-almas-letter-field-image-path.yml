@@ -1,0 +1,85 @@
+name: Analyze Almas letter fields and signature image path
+
+on:
+  push:
+    branches:
+      - release/offline-test-baseline-20261205
+    paths:
+      - '.github/workflows/analyze-almas-letter-field-image-path.yml'
+      - 'analysis-input/EmwatMethods.bpl1'
+      - 'tools/trace_td32_procedure.py'
+      - 'tools/trace_td32_callers.py'
+      - 'tools/trace_pe_target.py'
+      - 'tools/scan_pe_pointer_refs.py'
+      - 'tools/decode_pe_strings.py'
+      - 'tools/list_td32_symbols.py'
+      - 'tools/scan_td32_class_field_refs.py'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  native-word-field-and-image-traces:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install static-analysis dependencies
+        run: pip install pefile capstone
+      - name: Trace field discovery, text writing, twin fields and image insertion concurrently
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p almas-letter-trace
+          targets=(004C0550 004C0410 004C19C0 004C009C 004C02EC 004BC170 004BC30C 004BC980 004C2B20 004C436C 004C4DBC)
+          pids=()
+          for target in "${targets[@]}"; do
+            (
+              set -e
+              python tools/trace_td32_procedure.py analysis-input/EmwatMethods.bpl1 0x$target "almas-letter-trace/procedure-$target.md" --skip-data
+              python tools/trace_td32_callers.py analysis-input/EmwatMethods.bpl1 0x$target "almas-letter-trace/callers-$target.md"
+              python tools/scan_pe_pointer_refs.py analysis-input/EmwatMethods.bpl1 0x$target "almas-letter-trace/pointers-$target.md"
+            ) &
+            pids+=("$!")
+          done
+          status=0
+          for pid in "${pids[@]}"; do wait "$pid" || status=1; done
+          exit "$status"
+      - name: Extend critical field and image procedures
+        shell: bash
+        run: |
+          set -euo pipefail
+          specs=("004C0550 5200" "004C0410 700" "004C19C0 6200" "004C009C 1000" "004C02EC 900" "004BC170 900" "004BC30C 2200" "004BC980 1400" "004C2B20 1400" "004C436C 1600" "004C4DBC 1800")
+          pids=()
+          for spec in "${specs[@]}"; do
+            (
+              set -e
+              read -r target size <<< "$spec"
+              python tools/trace_pe_target.py analysis-input/EmwatMethods.bpl1 0x$target "almas-letter-trace/extended-$target.md" "$size" ret
+            ) &
+            pids+=("$!")
+          done
+          status=0
+          for pid in "${pids[@]}"; do wait "$pid" || status=1; done
+          exit "$status"
+      - name: Index symbols, class layouts and field/image string constants
+        shell: bash
+        run: |
+          set -euo pipefail
+          python tools/list_td32_symbols.py analysis-input/EmwatMethods.bpl1 TWordViwer TXmlWordConfigField TXmlWordConfigTwinField TCaptionItem TEmwatFieldType > almas-letter-trace/symbol-index.md
+          python tools/scan_td32_class_field_refs.py analysis-input/EmwatMethods.bpl1 TWordViwer almas-letter-trace/TWordViwer-fields.md --offsets 0x64 0x68 0x6C 0xE8 0xEC 0xF0 0xF4 0xFC 0x100 0x104
+          python tools/decode_pe_strings.py analysis-input/EmwatMethods.bpl1 \
+            0x004C04DC 0x004C0510 0x004C052C 0x004C10A0 0x004C10DC 0x004C1130 0x004C1160 0x004C11C0 \
+            0x004BC6D4 0x004BC710 0x004BC748 0x004BC76C 0x004BC78C 0x004BC7B4 0x004BC7D8 0x004BC7F8 0x004BC804 \
+            0x004C26B8 0x004C26BC 0x004C26C4 0x004C26E0 0x004C2718 0x004C2730 0x004C27BC \
+            0x004C281C 0x004C2844 0x004C287C 0x004C289C 0x004C28DC 0x004C2958 \
+            > almas-letter-trace/field-image-string-constants.md
+      - uses: actions/upload-artifact@v4
+        with:
+          name: emwat-almas-letter-field-image-trace
+          path: almas-letter-trace/
+          if-no-files-found: error
+          retention-days: 90
