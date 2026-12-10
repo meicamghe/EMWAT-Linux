@@ -94,8 +94,8 @@ docker run --rm --platform linux/amd64 \
             -o "Dir::Etc::sourceparts=-" \
             -o "Dir::State::lists=$legacy_lists" \
             -o "Acquire::Check-Valid-Until=false" \
-            -o "Acquire::https::Verify-Peer=false" \\
-            -o "Acquire::https::Verify-Host=false" \\
+            -o "Acquire::https::Verify-Peer=false" \
+            -o "Acquire::https::Verify-Host=false" \
             -o "APT::Update::Error-Mode=any" "$@"
         }
         apt_legacy update
