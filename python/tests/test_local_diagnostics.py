@@ -101,6 +101,11 @@ class FakeExternalParameterBinding:
     parameter_id: str
     present: bool
     raw_value: str
+    mimetype: str | None = None
+    encryption: str | None = None
+    separator: str | None = None
+    concater: str | None = None
+    concator: str | None = None
 
 
 def test_reports_image_payload_presence_and_lengths_without_serializing_payloads(tmp_path):
@@ -114,7 +119,9 @@ def test_reports_image_payload_presence_and_lengths_without_serializing_payloads
     )
     bindings = (
         FakeExternalParameterBinding(
-            1, "SignsStart†SignsEnd", "signData", True, "private-signData-payload"
+            1, "SignsStart†SignsEnd", "signData", True, "private-signData-payload",
+            mimetype="image/jpeg", encryption="base64", separator="|",
+            concater="left-join", concator="right-join",
         ),
     )
     path = collector.write_open_report(
@@ -140,11 +147,21 @@ def test_reports_image_payload_presence_and_lengths_without_serializing_payloads
     assert metadata["images"][1]["payload_present"] is False
     assert metadata["images"][1]["external_parameter_present"] is True
     assert metadata["images"][1]["external_parameter_length_chars"] == len("private-signData-payload")
+    assert metadata["images"][1]["external_parameter_mimetype"] == "image/jpeg"
+    assert metadata["images"][1]["external_parameter_encryption"] == "base64"
+    assert metadata["images"][1]["external_parameter_separator"] == "|"
+    assert metadata["images"][1]["external_parameter_concater"] == "left-join"
+    assert metadata["images"][1]["external_parameter_concator"] == "right-join"
     assert metadata["unresolved_external_parameters"] == [{
         "field_index": 1,
         "parameter_id": "signData",
         "present": True,
         "value_length_chars": len("private-signData-payload"),
+        "mimetype": "image/jpeg",
+        "encryption": "base64",
+        "separator": "|",
+        "concater": "left-join",
+        "concator": "right-join",
     }]
     assert report["privacy"]["image_bytes_included"] is False
     assert report["privacy"]["image_payload_metadata_included"] is True

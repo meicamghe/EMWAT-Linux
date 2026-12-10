@@ -68,6 +68,11 @@ def _image_asset_metadata(
             "external_parameter_id": external_parameter,
             "external_parameter_present": binding_present,
             "external_parameter_length_chars": len(raw_value) if raw_value is not None else None,
+            "external_parameter_mimetype": getattr(binding, "mimetype", None) if binding is not None else None,
+            "external_parameter_encryption": getattr(binding, "encryption", None) if binding is not None else None,
+            "external_parameter_separator": getattr(binding, "separator", None) if binding is not None else None,
+            "external_parameter_concater": getattr(binding, "concater", None) if binding is not None else None,
+            "external_parameter_concator": getattr(binding, "concator", None) if binding is not None else None,
         })
 
     empty_indices = tuple(getattr(asset_inventory, "empty_image_field_indices", ()))
@@ -84,6 +89,11 @@ def _image_asset_metadata(
             "parameter_id": item[1],
             "present": present,
             "value_length_chars": len(raw_value) if isinstance(raw_value, str) else None,
+            "mimetype": getattr(binding, "mimetype", None) if binding is not None else None,
+            "encryption": getattr(binding, "encryption", None) if binding is not None else None,
+            "separator": getattr(binding, "separator", None) if binding is not None else None,
+            "concater": getattr(binding, "concater", None) if binding is not None else None,
+            "concator": getattr(binding, "concator", None) if binding is not None else None,
         })
 
     return {
@@ -95,7 +105,7 @@ def _image_asset_metadata(
 
 
 def _native_special_field_metadata(word_config_fields: object | None) -> list[dict[str, object]] | None:
-    """Expose only presence/length metadata for the three affected native fields."""
+    """Expose presence/length for affected fields and a value-free RtlDate marker candidate."""
     if word_config_fields is None:
         return None
     target_ids = frozenset({
