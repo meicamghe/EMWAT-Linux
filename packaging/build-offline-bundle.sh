@@ -91,7 +91,7 @@ docker run --rm --platform linux/amd64 \
         printf "%s\n" "deb [check-valid-until=no] http://snapshot.ubuntu.com/ubuntu/20260809T000000Z/ resolute main universe" > "$legacy_sources"
         apt_legacy() {
           apt-get -o "Dir::Etc::sourcelist=$legacy_sources" \
-            -o "Dir::Etc::sourceparts=-" \\
+            -o "Dir::Etc::sourceparts=-" \
             -o "Dir::State::lists=$legacy_lists" \
             -o "Acquire::Check-Valid-Until=false" "$@"
         }
