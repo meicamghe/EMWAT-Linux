@@ -109,3 +109,23 @@ verified LibreOffice target mapping.
 
 Do not mark registration date or letter number as fixed until the exact
 template key set, Writer target mapping, and real round-trip regression pass.
+
+## Linux gate correction — 2026-12-10
+
+A code review found that the first Linux application draft used
+LibreOffice's `custom_document_properties_in_info_order` as a proxy for the
+native `TDocumentCProperty (+0x64)` key set. The native trace does not prove
+those collections equivalent: the native key set is observed only after
+`FillPrintOptionForm` and `FillPrintDocFields` have filtered and populated it.
+
+That proxy has been removed. `apply_exact_word_config_custom_properties`
+now enables the special transform only when its caller explicitly supplies
+`native_runtime_property_keys`. The current LibreOffice open path does not
+have that evidence-equivalent key set, so the transform remains disabled.
+Exact, unambiguous custom-property updates remain separate from this gate.
+
+Regression coverage verifies both that a Writer-only `RtlDate` property does
+not activate the transform and that an explicitly supplied native key set
+does. This closes the unsafe inference; it does not resolve the missing
+field-to-Writer mapping or prove the visible date/number output on the Almas
+fixture.
