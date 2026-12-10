@@ -83,6 +83,8 @@ jobs:
           python tools/trace_pe_target.py analysis-input/EmwatMethods.bpl1 0x004A0148 almas-letter-trace/extended-004A0148.md 1800 ret
           python tools/trace_pe_target.py analysis-input/EmwatMethods.bpl1 0x004A017E almas-letter-trace/extended-004A017E.md 1800 ret
           python tools/trace_pe_target.py analysis-input/EmwatMethods.bpl1 0x004A0C08 almas-letter-trace/extended-004A0C08.md 1800 ret
+          python tools/trace_pe_range.py analysis-input/EmwatMethods.bpl1 0x004A0700 0x004A0760 almas-letter-trace/letterImages-json-key-range.md
+          python tools/trace_pe_range.py analysis-input/EmwatMethods.bpl1 0x004A0A20 0x004A0A70 almas-letter-trace/letterImages-log-string-range.md
       - name: Trace WordConfig dictionary population and signData handoff
         shell: bash
         run: |
