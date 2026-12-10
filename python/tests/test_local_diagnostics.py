@@ -183,19 +183,25 @@ def test_reports_presence_and_length_for_native_date_fields_without_values(tmp_p
                 {"mimetype": "text/plain", "encryption": ""},
             ),
             FakeWordConfigField("letterId", "do-not-conflate", {}),
+            FakeWordConfigField(
+                "RtlDate", "private-gate-marker",
+                {"mimetype": "text/plain", "encryption": ""},
+            ),
         ),
     )
     encoded = path.read_text(encoding="utf-8")
     report = json.loads(encoded)
     metadata = report["capture"]["native_special_field_metadata"]
-    assert [(item["field_id"], item["content_present"], item["content_length_chars"])
+    assert [(item["field_id"], item["role"], item["content_present"], item["content_length_chars"])
             for item in metadata] == [
-        ("LetterRegistrationDate", True, len("private-date-value")),
-        ("LetterRegistrationNo", True, len("private-letter-number")),
+        ("LetterRegistrationDate", "transform_target", True, len("private-date-value")),
+        ("LetterRegistrationNo", "transform_target", True, len("private-letter-number")),
+        ("RtlDate", "gate_marker_candidate", True, len("private-gate-marker")),
     ]
     assert report["privacy"]["native_special_field_values_included"] is False
     assert report["privacy"]["native_special_field_metadata_included"] is True
     assert report["privacy"]["image_payload_metadata_included"] is False
     assert "private-date-value" not in encoded
     assert "private-letter-number" not in encoded
+    assert "private-gate-marker" not in encoded
     assert "do-not-conflate" not in encoded

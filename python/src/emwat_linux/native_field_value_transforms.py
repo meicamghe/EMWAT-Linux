@@ -1,8 +1,10 @@
 """Evidence-backed transforms for three native EMWAT Word fields.
 
-The native viewer gate is derived from the post-filter Word custom-property
-dictionary keys. This module mirrors that pure gate but is not wired into the
-LibreOffice document path until matching runtime keys and Writer targets are
+The native viewer gate is derived from the runtime TDocumentCProperty
+dictionary at TWordViwer+0x64. GetDocFieldName checks its keys after
+FillPrintOptionForm and FillPrintDocFields populate it. This is not the
+LibreOffice custom-property list or a direct copy of wordConfig field IDs.
+The helper remains unwired until that runtime key set and Writer targets are
 verified.
 """
 from __future__ import annotations
@@ -49,13 +51,15 @@ def reverse_slash_hyphen_components(value: str) -> str:
 
 
 def should_enable_native_special_field_transform(property_keys: Iterable[str]) -> bool:
-    """Mirror GetDocFieldName's +0xF0 gate from post-filter dictionary keys.
+    """Mirror GetDocFieldName's +0xF0 gate from the populated +0x64 dictionary.
 
-    Native code enables the flag when any remaining TDocumentCProperty key
-    compares equal to "RtlDate" via System.SysUtils.CompareText. The caller
-    must supply the keys after both FillPrintOptionForm and FillPrintDocFields
-    have completed their removal passes. This helper does not infer that set
-    from wordConfig or from LibreOffice properties.
+    GetDocFieldName calls FillPrintOptionForm and FillPrintDocFields, sets
+    +0xF0 false, then enumerates the current TDocumentCProperty keys at
+    TWordViwer+0x64. It sets +0xF0 true if any key compares equal to "RtlDate"
+    via System.SysUtils.CompareText. This happens before the later
+    ShowRecAndCcOptionForm and CostumizeRecAndCC calls. The caller must supply
+    that exact runtime key set; this helper does not infer it from wordConfig
+    or from LibreOffice properties.
     """
     if isinstance(property_keys, (str, bytes)):
         raise TypeError("property_keys_must_be_iterable")
@@ -80,9 +84,10 @@ def apply_native_special_field_transform(
 ) -> str:
     """Apply the recovered transform only to its three native special fields.
 
-    The explicit flag must be derived from a verified post-filter key set with
-    should_enable_native_special_field_transform(); production wiring remains
-    intentionally disabled pending a matching request/template fixture.
+    The explicit flag must be derived from the verified TWordViwer+0x64 key
+    set with should_enable_native_special_field_transform(); production
+    wiring remains intentionally disabled pending a matching request/template
+    fixture.
     """
     if not isinstance(field_id, str) or not field_id:
         raise ValueError("field_id_required")

@@ -102,6 +102,7 @@ def _native_special_field_metadata(word_config_fields: object | None) -> list[di
         "LetterRegistrationDate",
         "LetterRegistrationNo",
         "ProduceDate",
+        "RtlDate",
     })
     result: list[dict[str, object]] = []
     for field_index, field in enumerate(word_config_fields):
@@ -115,6 +116,7 @@ def _native_special_field_metadata(word_config_fields: object | None) -> list[di
         result.append({
             "field_index": field_index,
             "field_id": field_id,
+            "role": "gate_marker_candidate" if field_id == "RtlDate" else "transform_target",
             "content_present": bool(text),
             "content_length_chars": len(text),
             "mimetype": attributes.get("mimetype"),

@@ -17,12 +17,21 @@ locale-aware date formatter. Example: `1405/09/30` becomes `30/09/1405`.
 
 ## Newly recovered flag condition
 
-The flag source is no longer wholly unknown. Static analysis of
-`GetDocFieldName` traces it to the runtime `TDocumentCProperty` dictionary
-after `FillPrintOptionForm` performs its key-removal pass. The flag is enabled
-when **any remaining key compares equal to `RtlDate` under Delphi
-`System.SysUtils.CompareText`** (case-insensitive comparison). The key set is
-examined only after both `FillPrintOptionForm` and `FillPrintDocFields` run.
+Static analysis of `GetDocFieldName` confirms that the flag is derived
+from the runtime `TDocumentCProperty` dictionary stored at
+`TWordViwer+0x64`. `GetDocFieldName` calls `FillPrintOptionForm` and then
+`FillPrintDocFields`, sets the `+0xF0` flag to false, and enumerates the
+current dictionary keys. It sets the flag to true if **any key compares equal
+to `RtlDate` under Delphi `System.SysUtils.CompareText`** (case-insensitive
+comparison).
+
+This check occurs before the later `ShowRecAndCcOptionForm` and
+`CostumizeRecAndCC` calls, so those recipient/CC operations do not determine
+the flag. `AddCustomDocPropertiesToDic` populates separate structures at
+`+0x68` and `+0x6C`; those are not the `+0x64` dictionary used by this
+gate. The `+0x64` keys are populated by the print-option form and document
+field passes, so they are not interchangeable with LibreOffice's imported
+custom-property names.
 
 Important limits:
 
@@ -37,6 +46,12 @@ The isolated helper now includes
 `should_enable_native_special_field_transform(property_keys)`, which mirrors
 this condition and is covered by tests. It is not connected to document-open,
 field population, or Writer mutation.
+
+The diagnostic inventory now reports unique exact-name
+WordConfig-to-custom-property candidates separately from Writer text-field
+structure candidates. This avoids positional joins, but remains diagnostic
+only; it does not prove that the native `+0x64` dictionary uses the same
+names or authorize a Writer update.
 
 ## Code carried forward
 
