@@ -1,8 +1,9 @@
 """Read-only candidate matching for WordConfig image fields to Writer graphics.
 
-Candidates are exact or unique case-folded name intersections only. They are
-never applied automatically; duplicate IDs and multi-target matches stay
-ambiguous until a fixture-backed registry resolves them.
+Candidates use exact names or exact known anchor markers. Twin-field presence
+is reported separately from graphic mapping. Candidates are never applied
+automatically; duplicate IDs and multi-target matches stay ambiguous until a
+fixture-backed registry resolves them.
 """
 from __future__ import annotations
 
