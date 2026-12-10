@@ -326,6 +326,8 @@ def inspect_writer_document(document: object) -> WriterDocumentCatalog:
         document, warnings
     )
     graphic_details = _graphic_object_details(document, warnings)
+    text_fields = _text_fields(document, warnings)
+    frame_details = _text_frame_details(document, warnings)
     return WriterDocumentCatalog(
         bookmarks=_container_names(document, "getBookmarks", warnings),
         named_ranges=_container_names(document, "getNamedRanges", warnings),
@@ -334,12 +336,12 @@ def inspect_writer_document(document: object) -> WriterDocumentCatalog:
         text_frames=_container_names(document, "getTextFrames", warnings),
         graphic_objects=_container_names(document, "getGraphicObjects", warnings),
         document_indexes=_container_names(document, "getDocumentIndexes", warnings),
-        text_fields=_text_fields(document, warnings),
+        text_fields=text_fields,
         custom_document_properties=tuple(sorted(custom_names_in_info_order)),
         custom_document_properties_in_info_order=custom_names_in_info_order,
         inspection_warnings=tuple(dict.fromkeys(warnings)),
         graphic_object_details=graphic_details,
-        text_frame_details=_text_frame_details(document, warnings),
+        text_frame_details=frame_details,
     )
 
 
