@@ -100,3 +100,41 @@ whitespace-prefixed segment.
 
 This aligns decoding behavior only. It does not yet execute the native
 temporary-JPG / ImageEn / field-result pipeline or identify the Writer target.
+
+## Complete native open-time branch trace — 2026-12-10
+
+The focused trace now decodes the complete `GetDocFieldIndex` procedure
+(`0x004C0550`, 4,676 bytes), `FillTwinFields` (`0x004C02EC`),
+`AddImagesToDoc` (`0x004C0410`, 320 bytes), and
+`GetCaptionItemFont` (`0x004C19C0`, 4,448 bytes).
+
+Observed control flow:
+
+1. `GetDocFieldIndex` enumerates Word fields and inspects their field-code
+   text. It uses the `^sign.*end[0-2]?[0-9]?$` pattern while classifying
+   signature end markers.
+2. In the image branch it calls `FillTwinFields` to locate a corresponding
+   field later in the Word Fields collection. A positive match is required
+   before it calls `AddImagesToDoc`.
+3. `AddImagesToDoc` checks the XML field MIME value against `image/*`; only
+   then does it call `GetCaptionItemFont`.
+4. `GetCaptionItemFont` recognizes the `signData` field name and reads the
+   viewer's `+0xF4` sign-data value for that case. It splits the data into
+   segments, sends each segment through the native field-value decoder, and
+   rejects decoded segments shorter than `0x400` (1,024) bytes.
+5. Each accepted segment is written to a temporary `.jpg` file by the
+   `Createtiff.PrintWordDoc` routine. Despite the historical unit/procedure
+   name, the traced body creates a `.jpg` file and writes the supplied image
+   bytes; this routine is not a Word-to-TIFF conversion.
+
+The native trace also contains explicit messages for invalid image-buffer
+length, created-image count, missing image files, and successful image-add
+completion. The separate `FillTextField` -> `FillImageField` path is not the
+same direct call path as `GetDocFieldIndex` -> `AddImagesToDoc`; do not merge
+the two when reproducing open-time behavior.
+
+The exact final Word insertion/anchor operation is still not established by
+the direct-call trace. No direct `InlineShapes.AddPicture` string/call was
+identified, and the Linux `Image1` graphic object is not yet proven to be the
+native `signData` output. Therefore no positional or first-image mapping has
+been added to production code.
