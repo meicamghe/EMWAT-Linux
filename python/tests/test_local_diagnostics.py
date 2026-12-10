@@ -188,6 +188,37 @@ class FakeWordConfigField:
     attributes: dict[str, str]
 
 
+def test_reports_letter_images_parameter_presence_and_length_only(tmp_path):
+    collector = LocalDiagnosticCollector(tmp_path)
+    secret_payload = '[{"imageName":"private.png","encoding":"base64","base64":"PRIVATE"}]'
+    path = collector.write_open_report(
+        session_id="letter-images-session",
+        evidence=None,
+        evidence_error=None,
+        template_mapping=None,
+        template_mapping_error=None,
+        image_mapping=None,
+        image_mapping_error=None,
+        asset_inventory=None,
+        asset_inventory_error=None,
+        field_catalog=None,
+        field_catalog_error=None,
+        auxiliary_parameters={"letterImages": secret_payload},
+    )
+    encoded = path.read_text(encoding="utf-8")
+    report = json.loads(encoded)
+    assert report["capture"]["letter_images_parameter_metadata"] == {
+        "parameter_present": True,
+        "value_present": True,
+        "length_chars": len(secret_payload),
+    }
+    assert report["privacy"]["auxiliary_parameter_values_included"] is False
+    assert report["privacy"]["letter_images_parameter_metadata_included"] is True
+    assert secret_payload not in encoded
+    assert "private.png" not in encoded
+    assert "PRIVATE" not in encoded
+
+
 def test_reports_presence_and_length_for_native_date_fields_without_values(tmp_path):
     collector = LocalDiagnosticCollector(tmp_path)
     path = collector.write_open_report(
