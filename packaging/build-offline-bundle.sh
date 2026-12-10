@@ -85,7 +85,7 @@ docker run --rm --platform linux/amd64 \
         # Ubuntu 26.04 GA shipped LibreOffice 26.2.5.2. Its original
         # official Launchpad build is now superseded in the live archive,
         # so fetch only the python3-uno binary from that immutable build record.
-        # Pin the SHA256 published in Launchpad's official buildinfo manifest.
+        # Pin the SHA256 published in the official Launchpad buildinfo manifest.
         (
           cd "$ARCHIVE_DIR"
           curl --fail --location --retry 5 --retry-all-errors --output python3-uno_26.2.5.2-0ubuntu0.26.04.1_amd64.deb https://launchpadlibrarian.net/872684817/python3-uno_26.2.5.2-0ubuntu0.26.04.1_amd64.deb
