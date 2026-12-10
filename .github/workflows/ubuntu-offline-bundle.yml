@@ -139,7 +139,7 @@ jobs:
               command -v simple-scan
             '
 
-      - name: Verify secondary 26.2.6.3 UNO binding metadata
+      - name: Verify supported Ubuntu 26.04 UNO binding metadata
         run: |
           archive="$RUNNER_TEMP/emwat-offline-output/emwat-linux-offline-ubuntu-26.04-amd64.tar.gz"
           mkdir -p "$RUNNER_TEMP/emwat-offline-extract-26.2.6.3"
