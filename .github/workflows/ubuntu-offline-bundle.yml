@@ -150,6 +150,11 @@ jobs:
           dpkg-deb -f "$legacy" Version | grep -Fx "4:26.2.6.3-0ubuntu0.26.04.2"
           dpkg-deb -f "$legacy" Depends | grep -F "libreoffice-core (= 4:26.2.6.3-0ubuntu0.26.04.2)"
           echo "The 26.2.6.3 binding is packaged; runtime ABI installation still requires an existing matching Writer."
+          ga="$bundle/debs/python3-uno_26.2.5.2-0ubuntu0.26.04.1_amd64.deb"
+          test -s "$ga"
+          dpkg-deb -f "$ga" Version | grep -Fx "4:26.2.5.2-0ubuntu0.26.04.1"
+          dpkg-deb -f "$ga" Depends | grep -F "libreoffice-core (= 4:26.2.5.2-0ubuntu0.26.04.1)"
+          echo "The 26.2.5.2 GA binding is packaged and its exact ABI dependency is verified."
       - name: Upload offline installer
         uses: actions/upload-artifact@v4
         with:
