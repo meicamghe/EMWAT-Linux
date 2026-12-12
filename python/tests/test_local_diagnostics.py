@@ -211,6 +211,8 @@ def test_reports_letter_images_parameter_presence_and_length_only(tmp_path):
         "parameter_present": True,
         "value_present": True,
         "length_chars": len(secret_payload),
+        "ampersand_delimiter_count": secret_payload.count("&"),
+        "ampersand_segment_count": secret_payload.count("&") + 1,
     }
     assert report["privacy"]["auxiliary_parameter_values_included"] is False
     assert report["privacy"]["letter_images_parameter_metadata_included"] is True
