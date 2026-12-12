@@ -200,3 +200,23 @@ The `EmbedTextToImage` API boundary is now exact from its direct callsites and t
 This corrects the earlier broad helper grouping: `EmbedTextToImage` specifically loads an image, reads/sets its resolution, and deletes its image handle. It does not directly call `IG_save_file` or `IG_IP_color_promote` in the decoded body. The text/image composition and output-save boundary must be traced separately before selecting Linux equivalents.
 
 The two floating constants at `0x004C4590` and `0x004C459C` are 80-bit x87 values used as divisors in the coordinate conversion branches. Their exact values and unit interpretation remain pending a raw-byte decode. The procedure also emits `Image resolution detected: %d.`, confirming resolution is part of this caption/image geometry path.
+
+
+## Focused caption geometry trace — exact XML keys and unit constants
+
+The focused workflow (`48981474089`, artifact `16619632077`) completed successfully and resolved previously unknown values:
+
+- `AddImagesToDoc` compares the field MIME against the exact literal `image/*`.
+- Its XML-field path emits `twin filling start.` and `twin filling end.`; the missing image path reports `[AddImagesToDoc]. Image file not found.`.
+- `GetCaptionItemFont` reads the exact caption node/key `signText`. This is distinct from the outer request parameter `signData`: `signData` selects the external image-data parameter, while `signText` is a caption-text XML key.
+- The image path validates each file before processing; native messages include `ValidateImage FAILED. ImageFiles[%s]: "%s" not exists.` and `Image[%d] is processing.`.
+- `GetCaptionItems` uses `Tahoma` as its default font and reads `bold`, `italic`, `underline`, and `strikeout` flags. The flag values are `1`, `2`, `4`, and `8`. A separate numeric property defaults to `8`; its XML key and unit are not yet established.
+
+The two 80-bit x87 constants used by `EmbedTextToImage` are now decoded exactly:
+
+- `0x004C4590 = 39.37`; the code divides coordinate values by this constant, equivalent to multiplying by `0.0254`.
+- `0x004C459C = 0.3937`; the code divides coordinate values by this constant, equivalent to multiplying by `2.54`.
+
+These are the inch-to-meter and inch-to-centimeter conversion factors when the incoming values are in inches. The branch selector/caller still needs to establish which unit mode is active in each document. The function also reads image resolution and writes the selected resolution back through `IG_image_resolution_set`; the exact returned geometry is not yet a Writer anchor mapping.
+
+**Implementation consequence:** we can now represent caption style and the two unit conversions explicitly in a future Linux port, but must keep the numeric property name, source unit selector, caption placement, and final Writer insertion anchor unresolved until the remaining caller/field mapping is proven.
