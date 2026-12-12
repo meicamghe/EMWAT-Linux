@@ -33,3 +33,15 @@ The native import table confirms the scanner module uses GEAR32PD functions incl
 ## Linux implementation boundary
 
 The Linux bridge should implement the observed Almas request/response contract and use Linux scanner APIs through a separate adapter. It should not reproduce Windows COM/VCL object layouts, GEAR32PD imports, or Windows-specific temporary path conventions. Real scanner acceptance remains pending until a physical device is available.
+
+
+## Paging and response filename constants
+
+The parallel image/UI artifact also decoded the scanner paging and result-path constants:
+
+- Single-page `TResultImage.GetScanFilePath` uses the exact format `%.3d` and bounds the computed numeric suffix to `0..999`.
+- Multi-page `TSetOfMultiPageImages.GetScanFilePath` uses the `_P` marker; the constructor also contains the default `_P000` token.
+- `TScanCommand.GetNextPage` emits `SCAN: NextPage Requested.`; the new-document branch emits `SCAN: NewDocument.`.
+- Scanner request/response constants include `success`, `error`, and `base64`, plus `<ScanDoc HasError>. ErrorXML: `. Their exact response schema and payload ownership still require the remaining XML/response-helper trace.
+
+These filename rules are documented as native reference only. The Linux adapter should follow the actual Almas response contract rather than blindly reproduce Windows naming or object layout.
