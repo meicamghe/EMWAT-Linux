@@ -4291,3 +4291,11 @@ Procedure-header review corrected helper naming: `0x004C009C=FillMSWFields`, `0x
 - Package inspection confirmed zero LibreOffice packages and zero bundled TTF/OTF fonts. The installer retains optional sibling `fonts/` support and continues if no font files are supplied.
 - The extracted Debian package contains the separate Almas parent-origin allowlist and the `init_origin_not_allowed` protection; this control was not removed to make the origin issue disappear.
 - This is a verified installer artifact, not proof of Almas signature/date/number acceptance. Those remain real-document acceptance tests.
+
+
+## 2026-12-12 — caption style properties decoded; focused geometry lane added
+
+- The latest Word/COM trace artifact `16618649513` decoded `TCaptionItem` style keys: default font `Tahoma`, plus `bold`, `italic`, `underline`, and `strikeout` flags (`0x01`, `0x02`, `0x04`, `0x08`). A numeric setting defaults to `8`; its precise unit/property name is not yet established.
+- `EmbedTextToImage` direct callsites map to GEAR32PD: `IG_load_file`, `IG_image_resolution_get`, `IG_image_resolution_set`, and `IG_image_delete`. It does not directly call `IG_save_file` or `IG_IP_color_promote`; those are separate nearby APIs.
+- The x87 coordinate-conversion constants and full instruction recovery are still pending. A focused workflow was added at `.github/workflows/emwat-caption-geometry-trace.yml`, run `48981474089`, to decode those constants, the remaining XML property names, and complete `GetCaptionItems`/`EmbedTextToImage` procedures.
+- Do not map caption font size, image geometry, or the final output-save path into Writer until this focused trace establishes their exact semantics.
