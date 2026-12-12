@@ -105,3 +105,10 @@ The full `TWordViwer.GetCaptionItemFont` procedure (`0x004C19C0`) confirms that 
 This directly links the `signData` parameter to the native `SetFieldValue` mechanism. It does **not** yet prove that every segment is an image: the exact segment delimiter, field-name source, meaning of the 1,024-byte helper, and output of `0x004C17CC` are pending the next trace.
 
 The Linux implementation currently decodes signData only for metadata and does not apply these segments to Writer. The next parity step is to trace `0x004C17CC` and decode the caption-item constants, then build a fixture-backed mapping from each segment to its exact WordConfig/Writer destination. No field-order or property-order mapping is permitted.
+
+
+## Implication for the missing date/number fields
+
+Because `GetCaptionItemFont` calls `SetFieldValue` with caption-item-derived field names and `signData` segments, this route may populate additional document fields beyond the custom-property update stage. It is therefore a candidate source for the blank date/number fields, including the user-identified `letterId` number target. No direct mapping from a particular segment to `LetterRegistrationDate`, `LetterRegistrationNo`, `ProduceDate`, or `letterId` has yet been proven.
+
+The fresh Linux report must be correlated across three independent records: `native_special_field_metadata`, `external_parameter_decode_metadata`, and `word_config_apply_report`. A segment must not be assigned to a Writer field until its caption-item field name and Writer destination match exactly.
