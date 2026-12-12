@@ -4352,3 +4352,11 @@ Procedure-header review corrected helper naming: `0x004C009C=FillMSWFields`, `0x
 - Linux preserves `letterImages` but does not yet process it. `signData` is separately split/Base64-decoded into temporary JPG candidates for chunks meeting the native 1,024-byte threshold.
 - Native code now proves the `signData` parameter gate, caption key `signText`, style-run layout, and rasterized output path. Exact segment-to-pair and segment-to-Writer-anchor mappings remain open.
 - Date/number source values were not recorded in that JSON analysis; `letterId` remains distinct from `LetterRegistrationNo`. No guessed field map was enabled.
+
+
+## 2026-12-12 — native caption image output format resolved
+
+- PE-level thunk tracing resolved `0x004B0304` as `TIOParamsVals.SetDpi` and `0x004B030C` as `TImageEnIO.SaveToFileJpeg`.
+- Native order: caption layout/bitmap resize → set output DPI → save generated image as JPEG → success log.
+- This is the `signData/signText` caption image output path; the separate TIFF/LZW/GAM printer route must not be conflated with it.
+- Linux parity now has an explicit JPEG + DPI metadata target, but actual rendering/field insertion remains gated on exact caption geometry and signature-pair mapping.
