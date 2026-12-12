@@ -3,7 +3,7 @@
 This is the current continuation point. Older entries below are retained as historical engineering notes; their branch heads, CI states and next steps are not current.
 
 - Repository/branch: `meicamghe/EMWAT-Linux`, `release/offline-test-baseline-20261205`.
-- Current PR head: `850ad872164879e726f399cec74f811e4ac0104d`; latest code/test head: `5101f17c6b4dad1d7392e21cc47e34b188009c46`. The commits after the tested code head are documentation-only.
+- Current PR head: latest release-branch revision; documentation-only updates follow the latest code/test head: `5101f17c6b4dad1d7392e21cc47e34b188009c46`. The commits after the tested code head are documentation-only.
 - All five core CI workflows passed on the tested code head. Python bridge: 404 tests, 4 skipped; UNO, GTK, Debian package and Ubuntu 26.04 offline installer all succeeded.
 - Latest offline artifact: ID `16622865355`, ZIP SHA-256 `27122c303f4c231dc110d521c70447e6d13cf2749599591fcd3af1bb5abe1e4e`. It was downloaded and all 236 inner checksum entries passed. It contains 229 DEBs, three supported UNO ABI variants, no LibreOffice and no bundled fonts; optional sibling `fonts/` is supported.
 - Code hardening: image inventory exposes only allowlisted fixed error codes; unknown exception strings and image bytes remain suppressed. A regression test covers the actual observed WordConfig shape without `mimetype`/`encryption` attributes. The supervisor cleanup-retry test now creates a fresh one-shot server after cleanup.
