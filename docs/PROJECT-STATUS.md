@@ -4308,3 +4308,12 @@ Procedure-header review corrected helper naming: `0x004C009C=FillMSWFields`, `0x
 - Caption defaults/styles: `Tahoma`, `bold`, `italic`, `underline`, `strikeout` with flag values `1/2/4/8`. A separate numeric property defaults to `8`, but its key/unit remain unknown.
 - The x87 constants are exactly `39.37` and `0.3937`; the native branches divide coordinates by these values (effective multipliers `0.0254` and `2.54`). Caller unit selection and Writer placement are still unresolved.
 - Image path includes per-file existence validation before processing. The full trace is documented in [WORD-LETTERIMAGES-AND-SIGNDATA-NATIVE-TRACE-2026-12-12.md](WORD-LETTERIMAGES-AND-SIGNDATA-NATIVE-TRACE-2026-12-12.md).
+
+
+## 2026-12-12 — scanner result-image lane completed
+
+- Parallel image/UI trace run `48980762718` completed successfully; artifacts: word-print `16618649513` and image/UI `16619499300`.
+- Native scanner result-image hierarchy resolved: `TResultImage`, `TSetOfSinglePageImages`, and `TSetOfMultiPageImages`; `TScanCommand` request, validation, and paging methods were traced.
+- Single-page path suffix uses `%.3d` with a 0–999 bound; multi-page path uses `_P` and `_P000`. Paging logs include `SCAN: NextPage Requested.` and `SCAN: NewDocument.`.
+- Scanner response constants include `success`, `error`, and `base64`; exact payload/schema ownership remains under investigation. Physical scanner acceptance is still pending.
+- Detailed notes: [SCANNER-RESULT-IMAGE-NATIVE-TRACE-2026-12-12.md](SCANNER-RESULT-IMAGE-NATIVE-TRACE-2026-12-12.md).
