@@ -90,3 +90,18 @@ The direct call chain is now:
 The `LoadDocument` constant decode also recovered `image/tif` and `base64`, alongside response-status strings for the document-content result. Its field loop compares a WordConfig field MIME against `image/tif`; this is a separate clue from the generic `image/*` descriptor in the supplied report. The native implementation therefore has more than one image representation in its open path.
 
 Do not normalize every image to JPEG based only on the `.jpg` temporary-file suffix in `CreateImageFile`: the WordConfig image-field path explicitly recognizes `image/tif`, and the exact boundary between the letterImages conversion path and field-level image payloads remains under investigation.
+
+
+## GetCaptionItemFont: confirmed SetFieldValue consumer
+
+The full `TWordViwer.GetCaptionItemFont` procedure (`0x004C19C0`) confirms that `signData` is used by a native field-setting path, not merely stored:
+
+- It checks the WordViewer instance field at `+0xF4`.
+- It copies the `signData` string into a local value and iterates over segments.
+- It obtains field-name candidates from the caption-item object and calls `TWordViwer.SetFieldValue` (`0x004BFDB0`) with each segment and its corresponding field name at call sites `0x004C1B8F` and `0x004C1C6B`.
+- It checks the segment length against `0x400` (1,024 bytes). Segments meeting the threshold are passed to helper `0x004C17CC`; shorter segments follow a separate fallback path.
+- A caption-item property is compared against a constant at `0x004C2718` before selecting one of the field-name paths.
+
+This directly links the `signData` parameter to the native `SetFieldValue` mechanism. It does **not** yet prove that every segment is an image: the exact segment delimiter, field-name source, meaning of the 1,024-byte helper, and output of `0x004C17CC` are pending the next trace.
+
+The Linux implementation currently decodes signData only for metadata and does not apply these segments to Writer. The next parity step is to trace `0x004C17CC` and decode the caption-item constants, then build a fixture-backed mapping from each segment to its exact WordConfig/Writer destination. No field-order or property-order mapping is permitted.
