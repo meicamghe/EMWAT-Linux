@@ -1,8 +1,9 @@
 """Resolve and decode WordConfig external parameters using verified native rules.
 
-Binding is metadata-only by default. The explicit image-segment decoder mirrors
-the native signData path: split by separator, URL-decode or Base64-decode each
-segment, and expose the native 1024-byte acceptance threshold.
+The native GetCaptionItemFont path selects paramId=signData, splits its value
+by the caption field separator, decodes each segment, and calls SetFieldValue.
+Segments meeting the 1,024-byte threshold continue to MakeImageList/AddImageToDoc.
+Binding remains metadata-only by default; decoding is an explicit operation.
 """
 from __future__ import annotations
 
@@ -137,9 +138,10 @@ def resolve_external_parameter_bindings(
     distinct outer parameter only once.
 
     Fields are read structurally without decoding unrelated field payloads.
-    The separator, concater, and concator attributes remain independent. No
-    Base64/URL decoding or concatenation is performed because native signData
-    composition has not yet been proven.
+    The separator, concater, and concator attributes remain independent. This
+    resolver only captures bindings; callers explicitly invoke
+    decode_external_parameter_segments for the verified signData decoding path.
+    No concatenation is performed by this resolver.
     """
     if not isinstance(config, WordDocumentConfig):
         raise TypeError("invalid_word_document_config")
