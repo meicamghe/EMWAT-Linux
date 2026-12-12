@@ -4279,3 +4279,15 @@ Procedure-header review corrected helper naming: `0x004C009C=FillMSWFields`, `0x
 - `EmbedTextToImage` (`0x004C436C`) consumes a UnicodeString and the caption-item array, parses text/geometry values, performs unit conversions, validates a geometry bound, and calls image helper routines. The exact units and placement semantics are not yet proven.
 - The next parallel run now includes constants at `0x004C2D3C–0x004C2DDC` and `0x004C4590–0x004C45B4`, plus image helpers `0x004AFE88`, `0x004AFF08`, `0x004AFF10`, and `0x004AFEB8`.
 - Detailed record and insertion boundary: [WORD-LETTERIMAGES-AND-SIGNDATA-NATIVE-TRACE-2026-12-12.md](WORD-LETTERIMAGES-AND-SIGNDATA-NATIVE-TRACE-2026-12-12.md).
+
+
+## 2026-12-12 — offline bundle re-verified after documentation updates
+
+- Ubuntu 26.04 offline installer workflow: run `48980846399`, completed successfully.
+- Artifact ID: `16619680554`; ZIP size: `145,666,745` bytes.
+- ZIP SHA-256: `3cfe68753d60bb98bb5772077f937eaa3039bfc084d4506096cc946550decf81`.
+- Inner TAR.GZ SHA-256: `e84486f8171abe326214a87738d9ec3124a2d43970662f2a43f72d32e66ddbb5`.
+- All 236 `SHA256SUMS` entries verified locally against the downloaded artifact.
+- Package inspection confirmed zero LibreOffice packages and zero bundled TTF/OTF fonts. The installer retains optional sibling `fonts/` support and continues if no font files are supplied.
+- The extracted Debian package contains the separate Almas parent-origin allowlist and the `init_origin_not_allowed` protection; this control was not removed to make the origin issue disappear.
+- This is a verified installer artifact, not proof of Almas signature/date/number acceptance. Those remain real-document acceptance tests.
