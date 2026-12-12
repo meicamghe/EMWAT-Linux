@@ -4230,3 +4230,11 @@ The likely sentinel producer is the GAM printer monitor/driver service associate
 - Open PRs reviewed: #2, #6, #8, #9, #10, #11, and #12. PRs #2 → #6 → #8 → #9 → #12 form a stacked implementation chain; #10 (user-service/root probe) and #11 (service operations documentation) are independent. They are not safe to close as duplicates solely because PR #12's cumulative branch contains related code.
 - PR #12 remains Draft and targets PR #9's branch. No PR was merged or closed while the real Almas/Writer acceptance gates remain open.
 - Open issue #3 was updated with the current decision: libtiff handles Linux TIFF LZW; exact IGLZW32S ABI parity remains research-only and is not a blocker for the current bridge.
+
+
+## 2026-12-12 — signData image pipeline narrowed
+
+- The caption-item property gate is confirmed to compare against the literal `signData`. The native procedure logs an explicit no-sign-data branch that clears the image-field area.
+- For present data, it iterates segments, calls `SetFieldValue` with caption-item-derived field names, checks the 1,024-byte threshold, and enters an image-list/`AddImageToDoc` path. Native strings include `MakeImageList`, `AddImageToDoc succeed.`, and `igLzw32s.Dll unloaded.`
+- `0x004C17CC` is the `PrintWordDoc` helper that adds the segment string to a `TStringList`; it is not the image decoder itself.
+- Next trace targets: `0x004C009C`, `0x004C2EFC`, `0x004C436C`, and `0x004C4DBC`, plus `TCaptionItem` VMT slots to identify the exact field-name and separator properties. The workflow has been extended accordingly.
