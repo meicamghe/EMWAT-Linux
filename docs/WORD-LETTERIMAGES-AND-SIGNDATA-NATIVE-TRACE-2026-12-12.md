@@ -177,3 +177,26 @@ The completed parallel artifacts provide additional procedure-level evidence:
 - The current Linux `image_mapping.py` remains deliberately inventory-only. It can identify exact/case-folded graphic names and known anchor markers, but it does not yet reproduce this native caption-record geometry or insert signData images. That boundary is intentional until the XML property names and record-to-image contract are proven.
 
 The next reverse-engineering pass now decodes the XML property constants referenced by `GetCaptionItems` and traces the image helpers called by `EmbedTextToImage` (`0x004AFE88`, `0x004AFF08`, `0x004AFF10`, `0x004AFEB8`). The expanded workflow was committed as `5c22dd1` and `905682a`; the latter run is still executing.
+
+
+## Caption styling and ImageGear API evidence — decoded 2026-12-12
+
+The `GetCaptionItems` constant decode recovered the caption style contract:
+
+- Default font name: `Tahoma`.
+- Boolean style keys: `bold`, `italic`, `underline`, and `strikeout`.
+- Their associated flag values are respectively `0x01`, `0x02`, `0x04`, and `0x08`.
+- The method reads a numeric setting and defaults it to `8` when absent. Its precise unit/property label is not yet decoded, so it must not yet be named or mapped to Writer point size.
+- These are caption/text-style properties, not signature image field IDs.
+
+The `EmbedTextToImage` API boundary is now exact from its direct callsites and the GEAR32PD import table:
+
+- `0x004AFE88` → `IG_load_file` (loads the source image).
+- `0x004AFF08` → `IG_image_resolution_get`.
+- `0x004AFF10` → `IG_image_resolution_set`.
+- `0x004AFEB8` → `IG_image_delete`.
+- Nearby but not called by this `EmbedTextToImage` body: `0x004AFE90` → `IG_save_file`; `0x004AFEC0` → `IG_image_is_valid`; `0x004AFF18` → `IG_IP_color_promote`.
+
+This corrects the earlier broad helper grouping: `EmbedTextToImage` specifically loads an image, reads/sets its resolution, and deletes its image handle. It does not directly call `IG_save_file` or `IG_IP_color_promote` in the decoded body. The text/image composition and output-save boundary must be traced separately before selecting Linux equivalents.
+
+The two floating constants at `0x004C4590` and `0x004C459C` are 80-bit x87 values used as divisors in the coordinate conversion branches. Their exact values and unit interpretation remain pending a raw-byte decode. The procedure also emits `Image resolution detected: %d.`, confirming resolution is part of this caption/image geometry path.
