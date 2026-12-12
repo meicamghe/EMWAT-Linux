@@ -4267,3 +4267,6 @@ Latest expanded reverse-engineering run: `48978747092` on code head `e67809182b3
 ## 2026-12-12 — TCaptionItem structure resolved
 
 The attempted `TCaptionItem` VMT search produced no class candidate. TD32 symbols show it is used as a dynamic-array element: `GetCaptionItems` returns `TCaptionItem[]`, `EmbedTextToImage` accepts that array, and `AddImagesToDoc` calls `GetCaptionItemFont`. The next reverse-engineering pass now traces `AddImagesToDoc`, `GetCaptionItems`, and `EmbedTextToImage` to recover the record layout and segment-to-field mapping.
+
+
+Procedure-header review corrected helper naming: `0x004C009C=FillMSWFields`, `0x004C2EFC=StrToAlign`, `0x004C4DBC=ProcessWords`, and `0x004C436C=EmbedTextToImage`. `AddImageToDoc` is currently confirmed only as a log string; the named entry point is `TWordViwer.AddImagesToDoc` at `0x004C0410`, which calls `GetCaptionItemFont`. See the detailed trace for the correction.
