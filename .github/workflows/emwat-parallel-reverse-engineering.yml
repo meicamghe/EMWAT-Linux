@@ -42,7 +42,7 @@ jobs:
         shell: bash
         run: |
           mkdir -p parallel-re/word-print
-          targets=(004A0E88 004C009C 004C17CC 004C19C0 004C2EFC 004C436C 004C4DBC 004C5FF8 004309F8 00441E44 00436030 004360F0 004361B0 00445B70 004677B8 00467788 004A5C10 004A5D78 004A5EA8 004D2EC8 004D2F44 00403550 004034E8 00403520 004034D0 00403368 00403480 0042ABA0 00401428 004ADA4C 0043EC28 0043EAB8 0043F308 00440B2C 00403488 0043FF40 0043FFA0 004A8F78 004A8FCC 004A8E58 004A90D4 004A9464 004A9884 004A9A08 0047CAF0 0047CC6C 0047CC94 0047D054 0047D238 0047D448)
+          targets=(004A0E88 004C009C 004C0410 004C17CC 004C19C0 004C2B20 004C2EFC 004C436C 004C4DBC 004C5FF8 004309F8 00441E44 00436030 004360F0 004361B0 00445B70 004677B8 00467788 004A5C10 004A5D78 004A5EA8 004D2EC8 004D2F44 00403550 004034E8 00403520 004034D0 00403368 00403480 0042ABA0 00401428 004ADA4C 0043EC28 0043EAB8 0043F308 00440B2C 00403488 0043FF40 0043FFA0 004A8F78 004A8FCC 004A8E58 004A90D4 004A9464 004A9884 004A9A08 0047CAF0 0047CC6C 0047CC94 0047D054 0047D238 0047D448)
           pids=()
           for target in "${targets[@]}"; do
             (
@@ -249,7 +249,7 @@ jobs:
         run: |
           mkdir -p parallel-re/word-print/printer-api/print-pipeline
           python tools/list_td32_symbols.py analysis-input/EmwatMethods.bpl1 \
-            AddImageToDoc CreateImageFile CreateTiff MakeImageList PrintWordDoc SeparteImages TPrinter \
+            AddImageToDoc AddImagesToDoc CreateImageFile CreateTiff EmbedTextToImage GetCaptionItems MakeImageList PrintWordDoc SeparteImages TPrinter \
             > parallel-re/word-print/printer-api/print-pipeline/selected-symbols.md
           python tools/scan_pe_iat_callers.py analysis-input/EmwatMethods.bpl1 \
             0x0062F9E4 0x0062F9E8 0x0062F9EC 0x0062F9F8 0x0062F9FC \
@@ -271,7 +271,7 @@ jobs:
                   continue
               address = columns[1].strip("`")
               symbol = columns[5].strip("`")
-              if any(token in symbol for token in ("AddImageToDoc", "CreateImageFile", "MakeImageList", "PrintWordDoc", "SeparteImages")):
+              if any(token in symbol for token in ("AddImageToDoc", "AddImagesToDoc", "CreateImageFile", "EmbedTextToImage", "GetCaptionItems", "MakeImageList", "PrintWordDoc", "SeparteImages")):
                   rows.append((address, symbol))
           rows = sorted(set(rows))
           (out / "separte-images-targets.txt").write_text(
