@@ -141,3 +141,15 @@ This materially narrows the Linux work: preserve the `signData` parameter gate, 
 The full `Createtiff.THidePrintingThread.Execute` procedure at `0x004A0E88` confirms that the `SeparteImages` path hands work to a dedicated Windows print worker. It prepares temporary/output paths, checks the GAM virtual-printer installation/state, polls the print-job completion path, and handles timeout/failure before reporting TIFF output status.
 
 This is a Windows printer/spooler implementation detail. The Linux replacement should reproduce the required image/TIFF output contract with the native Linux toolchain (LibreOffice/export and libtiff), not reproduce Windows Spooler restarts or GAM printer internals.
+
+
+## TCaptionItem is a dynamic-array record path, not a standalone VMT class
+
+The TD32 symbol index resolves these related methods:
+
+- `TWordViwer.AddImagesToDoc` at `0x004C0410`
+- `TWordViwer.GetCaptionItemFont` at `0x004C19C0`
+- `TWordViwer.GetCaptionItems` at `0x004C2B20`, returning a dynamic array of `TCaptionItem`
+- `TWordViwer.EmbedTextToImage` at `0x004C436C`, accepting a dynamic array of `TCaptionItem`
+
+The direct caller scan shows `AddImagesToDoc` calls `GetCaptionItemFont` at `0x004C048C`. The VMT resolver found no `TCaptionItem` class candidate; the TD32 signatures instead point to a dynamic-array data structure. The next mapping step is therefore to trace `GetCaptionItems` and `EmbedTextToImage` and recover the `TCaptionItem` record layout and field order, not to infer VMT slot names.
