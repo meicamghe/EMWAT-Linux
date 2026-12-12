@@ -43,3 +43,10 @@ The parallel reverse-engineering workflow has been extended to trace `CreateImag
 ## Acceptance evidence still required
 
 A fresh diagnostic from the target Ubuntu desktop is needed after the wildcard MIME correction. It should show whether `letterImages` and `signData` are present, their character lengths, and the decoded signData segment lengths/threshold status. This evidence must be correlated with the new Writer text-field metadata and `word_config_apply_report` before deciding which field and graphic targets to update.
+
+
+## Additional confirmed data flow
+
+In the same `LoadDocument` trace, the `signData` stack argument is copied into the WordViewer-owned object at offset `+0xF4` (instructions `0x004B7902–0x004B790A`). This confirms it is retained as separate WordViewer state for later field processing; it is not the `letterImages` string passed to `SeparteImages`.
+
+The two `SeparteImages` calls at `0x004B7A9C` and `0x004B7ABD` write a result through the local output slot. The result is then passed at `0x004B7B2F` to an indirect method at offset `+0x68`. The target interface/class for that slot is not yet resolved, so the method is deliberately unnamed.
