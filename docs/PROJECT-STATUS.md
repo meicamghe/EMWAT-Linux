@@ -4404,3 +4404,12 @@ Procedure-header review corrected helper naming: `0x004C009C=FillMSWFields`, `0x
 - Linux `word_config_apply.py` currently excludes native `Field.Result.Text` destinations and only updates custom document properties. Thus a field using the native fallback branch is currently skipped in Linux. This is a concrete implementation gap and likely explanation for blank fields.
 - The next fix must map the exact Writer field by anchor marker and writable property, then update only a unique, unlocked-equivalent field. No blind write or date-format workaround.
 - `letterId` remains distinct and is not one of the three native special field IDs.
+
+
+## 2026-12-12 — native Field.Result.Text candidate diagnostics packaged
+
+- The diagnostic report now inventories unique Writer text-field candidates for native `Field.Result.Text` fallback fields using exact anchor markers/custom-property names. It reports source field ID/index, Writer text-field index, implementation name, marker kind, and whether `Content` exists; it reports unmapped/ambiguous candidates separately. It does not write these fields or include their values.
+- The Python suite passed `402` tests, including exact and ambiguous fallback-candidate cases. All five core workflows passed on source head `e74a3544226f98639c3f41b7c2402db035909b06`: Python `48983914477`, UNO `48983914535`, GTK `48983914481`, Debian package `48983914462`, Ubuntu offline installer `48983914461`.
+- New offline artifact `16620259828`, ZIP SHA-256 `ffff1a723eb1b4179dcb2b8bcdc1692cfcee3de3ebc1c5561d93df41e8911ec8`, inner TAR.GZ SHA-256 `9bb10e8f98e4c605aa6177a3ee9266e8c5fe6258c64b3026e5808a83cf30b58c`. All 236 checksum entries passed local verification.
+- Package inspection confirms signature-pair diagnostics, native result-text candidate reporting, and the Almas parent-origin allowlist are present. No LibreOffice packages or bundled TTF/OTF fonts were added; optional sibling `fonts/` installation remains supported.
+- The fallback is intentionally diagnostic-only until a real Linux report proves a unique, writable Writer target. No potentially incorrect field write has been enabled.
