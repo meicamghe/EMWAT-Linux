@@ -1173,7 +1173,7 @@ See the focused crosswalks: `docs/WORDCONFIG-SIGNDATA-RESOLUTION-2026-11-28.md`,
 
 - کاربر در Firefox درخواست واقعی با Method برابر POST را مشاهده کرد.
 - URL کپی‌شده: `http://127.0.0.1:1984/?invoke=83011`.
-- صفحه caller / Referer گزارش‌شده: `automation.bsi.ir/secretariat/ClientSingleton.do`.
+- صفحه caller / Referer گزارش‌شده: صفحه والد Almas (نشانی عمومی در مستندات نگهداری نمی‌شود).
 - این شاهد runtime تأیید می‌کند که حداقل یک درخواست عملیاتی از صفحه ClientSingleton به endpoint ریشه سرویس محلی روی پورت 1984 ارسال می‌شود.
 - مقدار `83011` فعلاً فقط مقدار مشاهده‌شده پارامتر invoke است؛ نقش آن (شناسه متد، شناسه درخواست یا مقدار دیگر) نامشخص است.
 - هنوز Request Body، Content-Type، پاسخ و معنای عملیات استخراج نشده‌اند؛ بنابراین هیچ wire schema یا dispatch mapping بر اساس این مقدار حدس زده نمی‌شود.
