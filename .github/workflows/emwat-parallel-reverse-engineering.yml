@@ -325,6 +325,9 @@ jobs:
             0x004C25C4 0x004C260C 0x004C2718 0x004C2730 \
             0x004C27BC 0x004C281C 0x004C29F4 0x004C2A50 \
             0x004C2AB4 0x004C2AF0 \
+            0x004C2D3C 0x004C2D4C 0x004C2D68 0x004C2D74 \
+            0x004C2D84 0x004C2D94 0x004C2DA4 0x004C2DB8 \
+            0x004C2DC8 0x004C2DDC 0x004C4590 0x004C459C 0x004C45B4 \
             > parallel-re/word-print/printer-api/print-pipeline/get-caption-item-font-string-constants.md
       - name: Trace WordViewer signData instance-field ownership
         run: |
