@@ -30,6 +30,7 @@ from emwat_linux.recovery_store import RecoverySnapshotStore
 from emwat_linux.writer_fields import refresh_writer_text_fields, set_writer_text_ranges
 from emwat_linux.word_assets import (
     WordAssetInventory,
+    WriterAssetMappingError,
     apply_writer_graphic_updates,
     build_writer_graphic_updates,
     inspect_word_assets,
@@ -64,6 +65,17 @@ from emwat_linux.word_writer_evidence import (
 
 _CFB_SIGNATURE = bytes.fromhex("D0CF11E0A1B11AE1")
 _ZIP_SIGNATURES = (b"PK\x03\x04", b"PK\x05\x06", b"PK\x07\x08")
+_SAFE_ASSET_INVENTORY_ERROR_CODES = frozenset({
+    "unsupported_image_mimetype",
+    "unsupported_image_payload_format",
+    "signer_metadata_must_be_text",
+    "duplicate_signer_metadata_field",
+    "signer_signature_field_not_image",
+    "image_field_requires_base64",
+    "image_field_payload_not_binary",
+    "image_field_size_exceeded",
+    "total_image_payload_size_exceeded",
+})
 
 
 def _file_url(path: Path) -> str:
@@ -648,9 +660,16 @@ class LibreOfficeAdapter:
 
         try:
             handle.word_asset_inventory = inspect_word_assets(config)
+        except WriterAssetMappingError as exc:
+            # These allowlisted codes are fixed by word_assets.py. Never persist
+            # exception text outside this closed set: it could contain payload data.
+            code = str(exc)
+            handle.word_asset_inventory_error = (
+                code if code in _SAFE_ASSET_INVENTORY_ERROR_CODES
+                else "word_asset_inventory_unavailable"
+            )
         except Exception:
-            # Retain only a fixed status code; image bytes and signer metadata
-            # must never leak through diagnostic strings.
+            # Keep unexpected parser/runtime failures value-free and non-blocking.
             handle.word_asset_inventory_error = "word_asset_inventory_unavailable"
 
         try:
