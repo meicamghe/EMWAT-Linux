@@ -36,6 +36,10 @@ jobs:
             0x004C2958 0x004C29B4 0x004C2D3C 0x004C2D4C \
             0x004C2D68 0x004C2D74 0x004C2D84 0x004C2D94 \
             0x004C2DA4 0x004C2DB8 0x004C2DC8 0x004C2DDC \
+            0x004BC6D4 0x004BC710 0x004BC748 0x004BC76C \
+            0x004BC78C 0x004BC7B4 0x004BC7D8 0x004BC7F8 \
+            0x004BC804 0x004BC82C 0x004BC8A8 0x004BC910 \
+            0x004BC938 0x004BC95C \
             0x004CD094 0x004CD0D0 0x004CD0F0 0x004CD12C \
             0x004C57F4 0x004C5830 0x004C5898 0x004C58E4 0x004C5920 \
             0x004C59D0 0x004C5A70 0x004C5AC0 0x004C5AD8 0x004C5AF8 \
@@ -73,12 +77,15 @@ jobs:
           python tools/trace_td32_procedure_skipdata.py analysis-input/EmwatMethods.bpl1 0x004C19C0 caption-geometry/get-caption-item-font-full.md
           python tools/trace_td32_procedure_skipdata.py analysis-input/EmwatMethods.bpl1 0x004C4DBC caption-geometry/process-words-full.md
           python tools/trace_td32_procedure_skipdata.py analysis-input/EmwatMethods.bpl1 0x004BC30C caption-geometry/fill-image-field-full.md
+          python tools/trace_td32_procedure_skipdata.py analysis-input/EmwatMethods.bpl1 0x004BC980 caption-geometry/fill-text-field-full.md
+          python tools/trace_td32_procedure_skipdata.py analysis-input/EmwatMethods.bpl1 0x004D3DF8 caption-geometry/field-image-metadata-helper.md
+          python tools/trace_td32_procedure_skipdata.py analysis-input/EmwatMethods.bpl1 0x004D34B0 caption-geometry/field-image-property-helper.md
           python tools/trace_td32_procedure_skipdata.py analysis-input/EmwatMethods.bpl1 0x004CB1B4 caption-geometry/get-field-index-in-list-full.md
           python tools/trace_td32_procedure_skipdata.py analysis-input/EmwatMethods.bpl1 0x004CCDC8 caption-geometry/fill-image-fields-for-print-full.md
       - name: Trace field routing and image helper callsites
         shell: bash
         run: |
-          targets=(00404504 0040450C 00404514 0040451C 00404524 0040452C 00455108 004B0304 004B030C 004C2DE0 004C468C 004C49EC 004C4D64 004C4DBC 004D2E88 004D2EB4 004BCA88 004C0410 004C009C 004C2EFC 004C4DBC 004AFE88 004AFE90 004AFEC0 004AFEB8 004AFF08 004AFF10 004AFF18)
+          targets=(00404504 0040450C 00404514 0040451C 00404524 0040452C 00455108 004B0304 004B030C 004BC980 004D3DF8 004D34B0 004C2DE0 004C468C 004C49EC 004C4D64 004C4DBC 004D2E88 004D2EB4 004BCA88 004C0410 004C009C 004C2EFC 004C4DBC 004AFE88 004AFE90 004AFEC0 004AFEB8 004AFF08 004AFF10 004AFF18)
           pids=()
           for target in "${targets[@]}"; do
             (
