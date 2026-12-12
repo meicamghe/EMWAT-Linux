@@ -50,3 +50,12 @@ A fresh diagnostic from the target Ubuntu desktop is needed after the wildcard M
 In the same `LoadDocument` trace, the `signData` stack argument is copied into the WordViewer-owned object at offset `+0xF4` (instructions `0x004B7902–0x004B790A`). This confirms it is retained as separate WordViewer state for later field processing; it is not the `letterImages` string passed to `SeparteImages`.
 
 The two `SeparteImages` calls at `0x004B7A9C` and `0x004B7ABD` write a result through the local output slot. The result is then passed at `0x004B7B2F` to an indirect method at offset `+0x68`. The target interface/class for that slot is not yet resolved, so the method is deliberately unnamed.
+
+
+## CreateImageFile caller trace
+
+The native symbol table resolves `CreateImageFile` at `0x004A0BA8` (736 bytes). Its only direct TD32 caller is `SeparteImages` at call site `0x004A02FB`.
+
+The body enumerates a list-like collection, extracts individual string items, calls `PrintWordDoc` at `0x004A0A68` for each item, and handles the printer/worker result. This points to a file-item conversion/print staging path; it is not evidence that `letterImages` is a single base64 image blob. The exact item separator, input path form, output extension, and `PrintWordDoc` behavior are pending the follow-up string-constant and procedure traces.
+
+The Linux implementation must therefore not decode `letterImages` as base64 merely because `signData` uses base64/urlencoded segments. Those are separate native paths.
