@@ -149,3 +149,15 @@ The diagnostic also reports presence/length for `letterId` with role `letter_num
 - whether the native `RtlDate` gate is present before any date transformation is attempted.
 
 No general Writer range-write implementation has been enabled yet. It remains gated on a proven field-to-anchor mapping and an UNO regression test that confirms the field object remains valid after updating its result.
+
+
+## 2026-12-12 — Word COM event identity cross-check
+
+The deep Word event-sink trace confirms separate COM callbacks for:
+
+- `WordAppDocumentBeforeClose` at `0x004CCBBC`
+- `WordAppDocumentBeforeSave` at `0x004CD154`
+- `WordAppDocumentBeforePrint` at `0x004CDC2C`
+- `WordAppDocumentBeforePrintBGPrint` at `0x004CE030`
+
+The event registration code stores these as distinct callback targets. `WordAppDocumentBeforeClose` calls `GetXmlFieldInfo`; it is not the `BeforeSave` handler. `BeforeSave` has its own document-state and save/cancel logic. Keep these paths separate in the Linux bridge and do not move field write-back into a close callback as a shortcut.
