@@ -4338,3 +4338,9 @@ Procedure-header review corrected helper naming: `0x004C009C=FillMSWFields`, `0x
 - PR #2 is still open but GitHub reports `mergeable=false`, `mergeable_state=dirty`; it spans 262 changed files and 1,517 commits. Do not merge it without a deliberate conflict/rebase review.
 - PRs #6, #8, #9, #10, #11, and #12 currently report `mergeable=true`, `mergeable_state=clean`.
 - PR #12 remains Draft and targets the stacked branch chain. No PR was merged or closed: the Almas real-document acceptance gates remain open, and PR #2 has conflicts.
+
+
+## 2026-12-12 — caption alignment divisor resolved
+
+- `0x004C5BA4` is float32 `2.0`; `ProcessWords` uses it in remaining-space calculations that halve available space for alignment.
+- The two output helper callsites `0x004B0304` and `0x004B030C` are outside TD32 procedure ranges. A PE-level thunk trace has been added before naming the actual save API or output format.
