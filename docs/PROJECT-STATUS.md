@@ -4299,3 +4299,12 @@ Procedure-header review corrected helper naming: `0x004C009C=FillMSWFields`, `0x
 - `EmbedTextToImage` direct callsites map to GEAR32PD: `IG_load_file`, `IG_image_resolution_get`, `IG_image_resolution_set`, and `IG_image_delete`. It does not directly call `IG_save_file` or `IG_IP_color_promote`; those are separate nearby APIs.
 - The x87 coordinate-conversion constants and full instruction recovery are still pending. A focused workflow was added at `.github/workflows/emwat-caption-geometry-trace.yml`, run `48981474089`, to decode those constants, the remaining XML property names, and complete `GetCaptionItems`/`EmbedTextToImage` procedures.
 - Do not map caption font size, image geometry, or the final output-save path into Writer until this focused trace establishes their exact semantics.
+
+
+## 2026-12-12 — focused caption geometry trace completed
+
+- Focused run `48981474089` succeeded; artifact `16619632077`.
+- Exact XML keys: `signText` is the caption-text key; `signData` remains the outer image-data parameter ID. `AddImagesToDoc` compares MIME with `image/*` and logs the twin-field start/end operations.
+- Caption defaults/styles: `Tahoma`, `bold`, `italic`, `underline`, `strikeout` with flag values `1/2/4/8`. A separate numeric property defaults to `8`, but its key/unit remain unknown.
+- The x87 constants are exactly `39.37` and `0.3937`; the native branches divide coordinates by these values (effective multipliers `0.0254` and `2.54`). Caller unit selection and Writer placement are still unresolved.
+- Image path includes per-file existence validation before processing. The full trace is documented in [WORD-LETTERIMAGES-AND-SIGNDATA-NATIVE-TRACE-2026-12-12.md](WORD-LETTERIMAGES-AND-SIGNDATA-NATIVE-TRACE-2026-12-12.md).
