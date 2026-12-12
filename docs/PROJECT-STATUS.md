@@ -4374,3 +4374,11 @@ Procedure-header review corrected helper naming: `0x004C009C=FillMSWFields`, `0x
 - Deep scanner result-ownership artifact `16620686734` confirms native `TResultImage` formats `.tif`, `.jpg`, and `.bmp`, and its file/stream/response/paging lifecycle.
 - `ScanRequestXML.NewScanDocument` is called by `TScanCommand.VerifyConstraints` during request validation.
 - The global error table includes `Error on insert sign to word document. Exception:`; its callsite is not yet resolved and it is not assumed to be the `signData` path.
+
+
+## 2026-12-12 — signature-pair diagnostics and offline package CI verified
+
+- Added `signature_field_pair_metadata` to the local diagnostic report. It reports whether the two known start/end pairs exist, their field indexes, and whether both sides contain content; it never includes field values. A privacy-focused regression test covers this behavior.
+- All five core workflows passed on source head `462f510e23111ab379db37b403a30dcd347ccddb`: Python bridge `48982534097`, LibreOffice UNO `48982534064`, GTK `48982534082`, Debian package lifecycle `48982534084`, and Ubuntu 26.04 offline installer `48982534062`.
+- Offline artifact `16620641033`, ZIP SHA-256 `4fc029b8130b2c0fa6821fe97cb7822b21159e3418d3b7acdf3a2632f8c6263e`, inner TAR.GZ SHA-256 `0e46865c5544808148556cad5b61918904dfef169b3226570283812b87817528`. All 236 checksum entries passed local verification.
+- Package inspection confirmed the new signature-pair diagnostic code and the Almas parent-origin allowlist are present. LibreOffice and bundled TTF/OTF fonts remain excluded; optional sibling `fonts/` installation remains supported.
