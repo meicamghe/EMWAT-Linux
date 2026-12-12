@@ -4317,3 +4317,10 @@ Procedure-header review corrected helper naming: `0x004C009C=FillMSWFields`, `0x
 - Single-page path suffix uses `%.3d` with a 0–999 bound; multi-page path uses `_P` and `_P000`. Paging logs include `SCAN: NextPage Requested.` and `SCAN: NewDocument.`.
 - Scanner response constants include `success`, `error`, and `base64`; exact payload/schema ownership remains under investigation. Physical scanner acceptance is still pending.
 - Detailed notes: [SCANNER-RESULT-IMAGE-NATIVE-TRACE-2026-12-12.md](SCANNER-RESULT-IMAGE-NATIVE-TRACE-2026-12-12.md).
+
+
+## 2026-12-12 — ProcessWords DPI-aware caption layout identified
+
+- The full `ProcessWords` trace confirms it calls `GetCaptionItems` while processing `signText`.
+- It reads image resolution and Word PPI and computes a `font-scale`; native diagnostics explicitly log `img res`, `word.ppi`, and `font-scale`.
+- This rules out a fixed-size Writer caption implementation. The exact scale ratio and point conversion remain pending variable-level mapping; details are in the native trace document.
