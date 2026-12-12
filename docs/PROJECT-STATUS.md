@@ -4238,3 +4238,10 @@ The likely sentinel producer is the GAM printer monitor/driver service associate
 - For present data, it iterates segments, calls `SetFieldValue` with caption-item-derived field names, checks the 1,024-byte threshold, and enters an image-list/`AddImageToDoc` path. Native strings include `MakeImageList`, `AddImageToDoc succeed.`, and `igLzw32s.Dll unloaded.`
 - `0x004C17CC` is the `PrintWordDoc` helper that adds the segment string to a `TStringList`; it is not the image decoder itself.
 - Next trace targets: `0x004C009C`, `0x004C2EFC`, `0x004C436C`, and `0x004C4DBC`, plus `TCaptionItem` VMT slots to identify the exact field-name and separator properties. The workflow has been extended accordingly.
+
+
+## 2026-12-12 — Windows TIFF worker boundary
+
+- `THidePrintingThread.Execute` at `0x004A0E88` is confirmed as the Windows worker used by `SeparteImages`: it manages temporary/output paths, GAM printer state, print-job completion polling, and TIFF output failure/timeout handling.
+- Linux must reproduce the image/TIFF output contract with LibreOffice and libtiff, not emulate Windows Spooler restarts or GAM printer internals.
+- Issue #3 received a second update: IGLZW32S is used by the legacy signData `MakeImageList`/`AddImageToDoc` path. Linux should remain on libtiff, with a fixture-based TIFF/LZW round-trip required for signData acceptance; exact Windows ABI emulation stays research-only.
