@@ -281,3 +281,18 @@ The PE-level thunk trace (`48982356868`, artifact `16620605747`) resolved the tw
 The callsite order is explicit: after caption layout and bitmap resize, `ProcessWords` sets the output image DPI, then saves the result as JPEG, then logs `image saved to file. Params.Dpi: %d` and `embedtext method succeed.`.
 
 This closes the output-format question for the native caption rasterization path: the generated captioned image is JPEG, and its DPI is deliberately set before saving. The Linux equivalent must preserve the image dimensions, JPEG output, and DPI metadata; TIFF/LZW is a separate downstream GAM/letterImages route and must not be conflated with this JPEG save operation.
+
+
+## Word image-field insertion and signature field selection
+
+The full `FillImgFldsForPrint` (`0x004CCDC8`) and `FillImageField` (`0x004BC30C`) traces expose the native Word field-selection boundary:
+
+- `AddImagesToDoc` compares the WordConfig MIME to `image/*`.
+- `FillImgFldsForPrint` uses the exact regular expression `^sign.*end[0-2]?[0-9]?$` when selecting sign-end fields. It also has a special `SignsArea` branch and iterates configured Word fields rather than assuming an image enumeration order.
+- `FillImageField` is a Word COM method whose parameters include the Word `_Document`, the target `Field`, a UnicodeString, a `TStringList` of image paths, and two numeric arguments.
+- Direct callsites show `FillImageField` is invoked from `FillTextField` (`0x004BC980`) in two branches. The complete `FillTextField` body is now the next trace target.
+- The `FillImgFldsForPrint` path also calls `GetFieldIndexInList`, which calls `FillImgFldsForPrint` while iterating the document's field list. This is the native field-aware mapping route, not a fixed position/index mapping.
+
+The sample's `SignOfSenderStart/SignOfSenderEnd` and `SignOfSignerStart0/SignOfSignerEnd0` pairs satisfy the native sign-end naming pattern. This is the first concrete link between the sample's active signature fields and the native image-field selection rule. It still does not prove which specific `signData` segment belongs to which pair; that requires the `FillTextField` and caption-list trace.
+
+**Linux implementation consequence:** select signature destinations by the proven field IDs and native end-field rule, then map each image path through the field-aware list. Do not assign images by field index, XML order, or the `Image1` graphic name.
