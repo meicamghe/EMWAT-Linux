@@ -174,6 +174,33 @@ class WordWriterEvidenceReportTests(unittest.TestCase):
         )
         self.assertEqual(report.writer_graphic_object_details[0].name, "SignatureFrame")
 
+    def test_reports_writer_text_field_structure_metadata_without_values(self):
+        import base64
+        from emwat_linux.word_config import parse_word_config
+        from emwat_linux.word_writer_evidence import build_word_writer_evidence_report
+        from emwat_linux.writer_inspector import WriterTextFieldInfo
+
+        config = parse_word_config(base64.b64encode(b"<word-document/>").decode())
+        field = WriterTextFieldInfo(
+            implementation_name="com.sun.star.text.TextField.DocInfo.Custom",
+            property_names=("Name", "CurrentPresentation"),
+            supported_services=("com.sun.star.text.TextField.DocInfo.Custom",),
+            custom_property_name="LetterRegistrationDate",
+            enumeration_index=4,
+            anchor_present=True,
+            anchor_text_length_chars=10,
+            anchor_marker_kind="letter_registration_date",
+        )
+        report = build_word_writer_evidence_report(
+            config, empty_catalog(text_fields=(field,))
+        )
+        self.assertEqual(report.writer_text_field_details, (field,))
+        self.assertEqual(
+            report.writer_text_field_details[0].anchor_marker_kind,
+            "letter_registration_date",
+        )
+        self.assertNotIn("1405/09/30", repr(report))
+
     def test_reports_rtl_date_custom_property_candidates_without_values(self):
         import base64
         from emwat_linux.word_config import parse_word_config
