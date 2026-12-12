@@ -4396,3 +4396,11 @@ Procedure-header review corrected helper naming: `0x004C009C=FillMSWFields`, `0x
 - The event-sink trace confirms separate `BeforeClose`, `BeforeSave`, `BeforePrint`, and `BeforePrintBGPrint` callbacks.
 - `WordAppDocumentBeforeClose` calls `GetXmlFieldInfo`; it is not the `BeforeSave` handler. The save callback has separate document-state/save-cancel logic.
 - The detailed distinction is recorded in `WORD-SETFIELDVALUE-NATIVE-TRACE-2026-12-08.md`; do not regress save-back by moving writes into the close callback.
+
+
+## 2026-12-12 — root-cause candidate for blank date/number fields
+
+- Native `FillImageField` special-cases `LetterRegistrationDate`, `LetterRegistrationNo`, and `ProduceDate`: it writes to `CustomDocumentProperties` when the dictionary entry exists, otherwise to `Field.Result.Text`; it also checks field lock state.
+- Linux `word_config_apply.py` currently excludes native `Field.Result.Text` destinations and only updates custom document properties. Thus a field using the native fallback branch is currently skipped in Linux. This is a concrete implementation gap and likely explanation for blank fields.
+- The next fix must map the exact Writer field by anchor marker and writable property, then update only a unique, unlocked-equivalent field. No blind write or date-format workaround.
+- `letterId` remains distinct and is not one of the three native special field IDs.
