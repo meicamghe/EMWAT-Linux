@@ -249,3 +249,10 @@ The procedure calls `ResizeBitmapCanvas` (`0x004C49EC`) to reshape the bitmap/ca
 The Linux parity target is therefore a real image transformation pipeline: load source image, preserve/normalize its DPI, calculate font scale using image resolution and Word PPI, wrap the caption, resize the bitmap canvas, render the caption styles, and save the generated image file. It is not equivalent to adding an unrelated Writer text box beside the original signature image.
 
 The helper bodies and the `0x004C5BA4` float constant are the next pending trace outputs; do not hardcode a DPI divisor or image-save format until they are decoded.
+
+
+## Caption alignment divisor and save-helper qualification
+
+The focused raw-byte decode resolves `0x004C5BA4` as float32 `2.0`. In `ProcessWords`, the value is used in two remaining-space calculations that divide by two; this is part of the text-alignment/centering geometry, not the DPI conversion factor.
+
+The direct callsite scan confirms `ProcessWords` calls `0x004B0304` and `0x004B030C` immediately before the `image saved to file. Params.Dpi: %d` and `embedtext method succeed.` messages. These addresses are outside TD32 procedure ranges, so their actual thunk/interface targets are not yet named. The next focused pass resolves them with PE-level thunk tracing. Do not assign a specific save API or output format to these calls until that trace is complete.
