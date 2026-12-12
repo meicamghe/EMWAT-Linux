@@ -4185,3 +4185,14 @@ The likely sentinel producer is the GAM printer monitor/driver service associate
 - Latest offline package artifact from run `47526468118`: ID `15935735967`, size 147,748,762 bytes. The clean Ubuntu 26.04 install with networking disabled passed; LibreOffice remains external/preinstalled and is not bundled. The package was built from a docs-only head with the same runtime as the verified optional-font installer commit. No SHA-256 for this newer artifact was independently verified.
 - Latest branch head at this entry: `3425525e76ea33164559a4db6d7999054b807fd6`. Four core PR workflows have started for this docs/workflow head and are not yet all green. PR #12 remains open, Draft, unmerged. No runtime field mapping, scanner backend, or printer backend changed.
 - Latest follow-up commits include `a715086` (printer pointer cross-check), `6fcf4f2` (scanner pointer-context workflow), and `3425525` (RTTI/data pointer-match correction).
+
+
+## 2026-12-12 — wildcard image MIME diagnostic correction
+
+- Latest PR #12 head after the image diagnostic fix: `b745642096ad29b68937b603e06636da5a48f09d`; PR remains Draft/open/unmerged.
+- The 2026-12-10 user diagnostic listed 24 image fields, including `SignsStart†SignsEnd` with external `signData`, but image inventory failed because the native template's generic `image/*` MIME was rejected. This did not prove that the signature payload was missing.
+- `inspect_word_assets` now accepts unresolved external `image/*` descriptors without guessing the concrete format and detects supported inline image formats from their payload signatures. Unknown payload formats still fail closed. No image-to-`Image1` or other Writer mapping was added.
+- Three focused regression tests were added. All five core workflows passed on the exact PR head: Python bridge, GTK, LibreOffice UNO, Debian package lifecycle, and Ubuntu 26.04 offline install.
+- Fresh offline artifact: ID `16616558220`, size 145,666,720 bytes. Downloaded archive and all 236 inner checksums were verified. LibreOffice remains external/preinstalled; three matching `python3-uno` ABI packages are present; no fonts are bundled; optional user-supplied sibling `fonts/` installation remains.
+- Detailed evidence and artifact hashes: [WORD-IMAGE-WILDCARD-MIME-DIAGNOSTIC-FIX-2026-12-12.md](WORD-IMAGE-WILDCARD-MIME-DIAGNOSTIC-FIX-2026-12-12.md).
+- Remaining release gates: fresh diagnostic from the target desktop, exact Almas image/signData and letterImages validation, real date/number field acceptance, parent-page init and save-back roundtrip, and physical printer/scanner acceptance. CI green is not production acceptance.
