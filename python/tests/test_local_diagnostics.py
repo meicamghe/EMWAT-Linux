@@ -256,6 +256,7 @@ def test_reports_presence_and_length_for_native_date_fields_without_values(tmp_p
             for item in metadata] == [
         ("LetterRegistrationDate", "transform_target", True, len("private-date-value")),
         ("LetterRegistrationNo", "transform_target", True, len("private-letter-number")),
+        ("letterId", "letter_number_target", True, len("do-not-conflate")),
         ("RtlDate", "gate_marker_candidate", True, len("private-gate-marker")),
     ]
     assert report["privacy"]["native_special_field_values_included"] is False
