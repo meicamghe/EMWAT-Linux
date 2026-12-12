@@ -61,3 +61,12 @@ Unknown or ambiguous fields must remain unchanged.
 - `WORD-ACTIVE-FIELD-INDEX-AND-DOCPROPERTY-PARSER-2026-12-08.md`
 - `TDOCUMENTCPROPERTY-PRODUCER-AND-GENERIC-METHOD-SEMANTICS-2026-12-08.md`
 - `WORD-DOCUMENT-PROTECTION-FALLBACK-TRACE-2026-12-08.md`
+
+
+## 2026-12-12 — current implementation and regression-test update
+
+The Linux code now contains a rollback-compensated UNO `XTextRange` update primitive in `writer_fields.py`. The UNO integration workflow includes a real Writer bookmark text replacement followed by DOCX/DOC export and reopen verification. This proves the low-level Writer range operation and persistence through the tested Writer conversion path; it does not prove which Almas WordConfig field belongs to which Writer range.
+
+The custom-property update path remains a separate operation. It applies only exact, unique existing Writer custom-property/text-field matches and refreshes the document fields after a successful batch. A new regression test covers `LetterRegistrationDate`, `LetterRegistrationNo`, and the distinct `letterId` using WordConfig fields that omit both `mimetype` and `encryption` attributes. This closes a parser/test-shape gap; it does not resolve the user's real template if its Writer candidates remain ambiguous.
+
+The direct native `Field.Result.Text` branch is still not wired to a guessed Writer target. The current gate remains: identify one exact target from a sanitized paired DOCX + WordConfig fixture, verify writable `Content` support, then test save/export/reopen. Preserve unknown fields and keep ambiguous targets unchanged. Do not globally reverse date components.
