@@ -4331,3 +4331,10 @@ Procedure-header review corrected helper naming: `0x004C009C=FillMSWFields`, `0x
 - The decoded `ProcessWords` strings confirm the actual image pipeline: caption wrapping/calculation, bitmap resize, caption embedding, output image save with DPI, and success.
 - `ProcessWords` calls `ResizeBitmapCanvas` (`0x004C49EC`) and uses separate output-save helpers (`0x004B0304`/`0x004B030C`).
 - The focused workflow has been extended to trace those helpers and decode the remaining float32 DPI/layout constant. No Linux image writer change is made until the helper contract and format are confirmed.
+
+
+## 2026-12-12 — refreshed PR mergeability audit
+
+- PR #2 is still open but GitHub reports `mergeable=false`, `mergeable_state=dirty`; it spans 262 changed files and 1,517 commits. Do not merge it without a deliberate conflict/rebase review.
+- PRs #6, #8, #9, #10, #11, and #12 currently report `mergeable=true`, `mergeable_state=clean`.
+- PR #12 remains Draft and targets the stacked branch chain. No PR was merged or closed: the Almas real-document acceptance gates remain open, and PR #2 has conflicts.
