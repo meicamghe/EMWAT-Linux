@@ -124,6 +124,10 @@ def _known_anchor_marker_kind(text: str) -> str | None:
         ("producedate", "produce_date"),
         ("letterid", "letter_id"),
         ("rtldate", "rtl_date"),
+        ("ccreceiverdeps", "cc_receiver_deps"),
+        ("ccreceivers", "cc_receivers"),
+        ("receiverdeps", "receiver_deps"),
+        ("receivers", "receivers"),
     ):
         if token in compact:
             markers.add(marker_kind)
