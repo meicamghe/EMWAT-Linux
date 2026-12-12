@@ -4344,3 +4344,11 @@ Procedure-header review corrected helper naming: `0x004C009C=FillMSWFields`, `0x
 
 - `0x004C5BA4` is float32 `2.0`; `ProcessWords` uses it in remaining-space calculations that halve available space for alignment.
 - The two output helper callsites `0x004B0304` and `0x004B030C` are outside TD32 procedure ranges. A PE-level thunk trace has been added before naming the actual save API or output format.
+
+
+## 2026-12-12 — sample JSON correlated with native signData route
+
+- The 2026-12-10 sample has two active signature pairs (`SignOfSenderStart/SignOfSenderEnd`, `SignOfSignerStart0/SignOfSignerEnd0`), 24 configured image fields, one `Image1` graphic, and one `Frame1` frame. The graphic's association with a signature pair was not proven.
+- Linux preserves `letterImages` but does not yet process it. `signData` is separately split/Base64-decoded into temporary JPG candidates for chunks meeting the native 1,024-byte threshold.
+- Native code now proves the `signData` parameter gate, caption key `signText`, style-run layout, and rasterized output path. Exact segment-to-pair and segment-to-Writer-anchor mappings remain open.
+- Date/number source values were not recorded in that JSON analysis; `letterId` remains distinct from `LetterRegistrationNo`. No guessed field map was enabled.
