@@ -79,3 +79,38 @@ The CI result and archive verification do not replace:
 6. physical printer and scanner acceptance.
 
 PR #12 remains Draft/open and stacked on its parent branch. This checkpoint does not merge or retarget any PR and does not claim final release acceptance.
+
+
+## Latest diagnostic-hardening checkpoint
+
+The image-inventory diagnostic was previously reduced to the generic status \`word_asset_inventory_unavailable\`. The runtime now exposes only an allowlisted set of fixed \`WriterAssetMappingError\` codes (for example, \`unsupported_image_payload_format\`); unknown exception text still collapses to the generic status. This makes the next image diagnostic actionable without exposing image bytes, field values, or arbitrary exception text.
+
+A regression test covers both the allowlisted error and an untrusted exception message. A second regression test now mirrors the supplied WordConfig metadata shape for \`LetterRegistrationDate\`, \`LetterRegistrationNo\`, and the separate \`letterId\`: no \`mimetype\` or \`encryption\` attributes. It verifies the raw text is treated as text and exact existing custom properties are updated without conflating the registration number and \`letterId\`.
+
+The supervisor cleanup-retry test also had a one-shot server lifecycle defect: after successful cleanup it restarted the same already-stopped fake server, whose stop event remained set. It now creates a fresh server for the subsequent start. This is a test-fixture correction, not a production lifecycle behavior change.
+
+Tested code/test head: \`5101f17c6b4dad1d7392e21cc47e34b188009c46\`.
+All five CI workflows passed on that exact head:
+- Python bridge transport — 404 tests, 4 skipped.
+- LibreOffice UNO integration.
+- GTK desktop smoke test.
+- Linux application Debian package.
+- Ubuntu 26.04 offline installer.
+
+Latest offline artifact:
+- Workflow run: https://github.com/meicamghe/EMWAT-Linux/actions/runs/48987495631
+- Artifact ID: \`16622865355\`
+- Name: \`emwat-linux-offline-ubuntu-26.04-amd64\`
+- ZIP size: 145,669,118 bytes
+- ZIP SHA-256: \`27122c303f4c231dc110d521c70447e6d13cf2749599591fcd3af1bb5abe1e4e\`
+- Inner TAR.GZ SHA-256: \`8963cf81e4c19d6711c1bf6ecffaa70060da82f93c3bee91c759fde9d535d93b\`
+
+The latest artifact was downloaded and independently checked: all 236 entries in \`SHA256SUMS\` passed, with no missing files or mismatches. It contains 229 Debian packages, no LibreOffice packages, no bundled TTF/OTF fonts, the three supported \`python3-uno\` builds, the optional sibling \`fonts/\` installer path, the parent-origin guard, and the sanitized image-inventory error allowlist. The package was built and installed by the CI workflow in a clean container with networking disabled.
+
+The PR branch's latest commit after the tested code head is documentation-only and removes the Almas origin address from the project status document. No automation-site address is included in the user-facing project docs checked in this pass.
+
+## Release integration blocker
+
+PR #12 remains Draft/open and stacked. The root dependency PR #2 is still open, Draft, and not mergeable: its branch is 1,517 commits ahead and 17 commits behind \`main\`, with 262 changed files. PR #6 is based on that branch, and the later offline/package PRs stack above it. A green PR #12 CI and a verified artifact do not make this dependency chain safe to merge. No PR was merged or force-rebased in this checkpoint.
+
+Therefore this is a verified offline test artifact, not a final accepted release. Live Almas validation, a fresh diagnostic JSON from the latest artifact, and a safe PR-stack integration plan remain release gates.
