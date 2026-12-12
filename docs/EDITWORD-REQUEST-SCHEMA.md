@@ -37,9 +37,9 @@ The `fields` element contains 180 `field` entries in this capture.
 
 The base field set includes these identifiers (names only; captured values are omitted):
 
-- Letter relationships and content: `RelatedLetters`, `LetterDescription`, `LetterSubject`, `Appendix`, `HasAppendix`, `Version`, `letterId`.
+- Letter relationships and content: `RelatedLetters`, `LetterDescription`, `LetterSubject`, `Appendix`, `HasAppendix`, `Version`.
 - Producer/sender: `LetterProducerName`, `LetterProducerDep`, `LetterProducerDepPhoneNumber`, `LetterProducerPhoneNumber`, `LetterProducerUnit`, `LetterProducerUnitCode`, `LetterSenderName`, `LetterSenderDep`, `LetterSenderAddress`, `LetterSenderUnit`, `LetterSenderUnitCode`, `LetterSenderIndexUnit`.
-- Registration/classification: `ProduceDate`, `LetterRegistrationNo`, `LetterRegistrationDate`, `LetterRegistrationTime`, `Classification`, `TransferType`, `DocType`, `Priority`.
+- Registration/classification: `letterId` (the letter number), `ProduceDate`, `LetterRegistrationNo`, `LetterRegistrationDate`, `LetterRegistrationTime`, `Classification`, `TransferType`, `DocType`, `Priority`.
 - Recipients: `Receivers`, `ReceiverDeps`, `ReceiverCeremonialUnits`, `ccReceivers`, `ccReceiverDeps`, `ccReceiverCeremonialUnits`.
 - Sender/signature and visual assets: `SenderSignerBehalfName`, `SignNumberOfSender`, `SignOfSenderStart†SignOfSenderEnd`, `ShamsQRcodeStart†ShamsQRcodeEnd`, `shamsBarcode`, `Slogan`.
 

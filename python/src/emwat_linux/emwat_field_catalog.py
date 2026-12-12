@@ -33,7 +33,7 @@ _BASE_FIELD_CATEGORIES: dict[str, str] = {
     "Appendix": "letter_content",
     "HasAppendix": "letter_content",
     "Version": "document_metadata",
-    "letterId": "document_metadata",
+    "letterId": "registration_metadata",
     "LetterProducerName": "producer_metadata",
     "LetterProducerDep": "producer_metadata",
     "LetterProducerDepPhoneNumber": "producer_contact",

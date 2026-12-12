@@ -1,3 +1,57 @@
+# Current engineering status — 2026-12-12
+
+> این بخش، وضعیت جاری شاخه را خلاصه می‌کند. یادداشت‌های پس از جداکننده پایین‌تر، تاریخچه مهندسی‌اند و ممکن است شامل وضعیت‌ها، CIها و تصمیم‌های قدیمی باشند؛ برای تصمیم جاری فقط این بخش و لینک‌های صریحاً به‌روز‌شده را ملاک بگیرید.
+
+- Repository: [meicamghe/EMWAT-Linux](https://github.com/meicamghe/EMWAT-Linux)
+- Branch: `release/offline-test-baseline-20261205`
+- Current PR head: latest release-branch revision; documentation-only updates follow the tested code head below.
+- Latest code/test head: `5101f17c6b4dad1d7392e21cc47e34b188009c46`
+- PR #12 remains open and Draft. Do not merge or rebase the stacked PR chain without a reviewed integration plan.
+
+## Current implementation findings
+
+1. **Native Word setter and Linux primitive:** the Windows trace establishes the direct `Field.Result.Text` setter. Linux has a rollback-compensated UNO `XTextRange` update primitive and a real Writer save/export/reopen regression test. The primitive is not yet connected to a fixture-backed WordConfig field-ID-to-Writer-range registry or the production request path.
+2. **Custom-property path:** Linux applies only exact, unique text-field/custom-property matches already present in Writer. It does not infer targets from property enumeration order. A new regression test covers `LetterRegistrationDate`, `LetterRegistrationNo`, and the separate `letterId` when the source fields have no `mimetype` or `encryption` attributes. This is synthetic unit coverage, not proof that the user's Almas template has a unique writable destination.
+3. **Images and signatures:** image payload inventory, indexed signer metadata, and value-free diagnostics exist. Image insertion is restricted to caller-supplied explicit Writer target names. The actual signature field-to-frame/anchor mapping, `letterImages` staging contract, and `signData` caption/image pipeline are not yet proven end-to-end.
+4. **Diagnostics hardening:** only a closed allowlist of fixed image-inventory error codes is exposed. Unknown exception text and image bytes remain suppressed.
+5. **Offline installer:** the Ubuntu 26.04 amd64 archive contains 229 DEB packages, no LibreOffice packages, and no bundled TTF/OTF fonts. It includes three supported `python3-uno` ABI variants for Writer core 26.2.5.2, 26.2.6.3, and 26.2.7.3. The installer selects the exact matching binding and refuses an unsupported ABI; it does not replace LibreOffice. User-supplied fonts in an optional sibling `fonts/` directory are installed if present, and absence is non-fatal.
+6. **Service/security:** the bridge is a per-user systemd service bound to loopback. The Almas parent-origin guard and `init_origin_not_allowed` rejection remain in place; do not remove or weaken them. A healthy local listener alone does not establish that Almas accepts the init request.
+7. **Scanner/printer:** SANE/CUPS infrastructure and bounded scanner code are packaged. Physical printer/scanner acceptance, device-specific drivers, duplex ADF, and full legacy GAM printer parity remain unverified.
+8. **Release acceptance:** no live Almas request → Writer → returned DOC → Almas persistence test is claimed. The latest artifact is an offline CI-verified test bundle, not a final accepted production release.
+
+## Latest CI and offline artifact
+
+All five application workflows passed on code/test head `5101f17c6b4dad1d7392e21cc47e34b188009c46`:
+
+- [Python bridge transport](https://github.com/meicamghe/EMWAT-Linux/actions/runs/48987495582) — 404 tests, 4 skipped.
+- [LibreOffice UNO integration](https://github.com/meicamghe/EMWAT-Linux/actions/runs/48987495535) — success.
+- [GTK desktop smoke test](https://github.com/meicamghe/EMWAT-Linux/actions/runs/48987495559) — success.
+- [Linux application Debian package](https://github.com/meicamghe/EMWAT-Linux/actions/runs/48987495605) — success.
+- [Ubuntu 26.04 offline installer](https://github.com/meicamghe/EMWAT-Linux/actions/runs/48987495631) — clean-container install with networking disabled, success.
+
+Latest offline artifact:
+- Artifact ID: `16622865355`
+- Name: `emwat-linux-offline-ubuntu-26.04-amd64`
+- ZIP size: 145,669,118 bytes
+- ZIP SHA-256: `27122c303f4c231dc110d521c70447e6d13cf2749599591fcd3af1bb5abe1e4e`
+- Inner TAR.GZ SHA-256: `8963cf81e4c19d6711c1bf6ecffaa70060da82f93c3bee91c759fde9d535d93b`
+- Downloaded and independently inspected; all 236 entries in `SHA256SUMS` passed. This is archive integrity and CI install evidence, not target-machine acceptance.
+
+Detailed artifact and JSON evidence: [offline package and Almas diagnostic re-audit](OFFLINE-PACKAGE-AND-ALMAS-DIAGNOSTIC-REAUDIT-2026-12-12.md).
+
+## Immediate next release gates
+
+1. Install the latest artifact on the target Ubuntu 26.04 desktop and confirm the installed LibreOffice core matches one of the bundled UNO ABIs.
+2. Open the same affected Almas template and capture a fresh value-free diagnostic JSON from this artifact.
+3. Resolve every required date/number field to one exact writable Writer target; preserve `letterId` separately from `LetterRegistrationNo`; do not apply global date reversal.
+4. Resolve the signature/image source, target frame/anchor, dimensions and save/reopen persistence using sanitized fixture evidence.
+5. Validate live Almas init, request, Writer close/save and returned-DOC persistence without weakening Origin/Referer checks.
+6. Test actual printer and scanner models, drivers, and any required ADF workflows.
+7. Review and safely integrate the stacked PR ancestry before changing Draft/merge state.
+
+No PR was merged in this checkpoint. The prior notes below are retained for audit history and must not be interpreted as the current implementation or CI state.
+---
+
 # Latest engineering status — 2026-11-28 (SignData and TIFF follow-up)
 
 **Branch:** `work/parallel-closure-2026-11-28` (observed head `80b6300e` at this checkpoint). **PR #6:** Open, Draft, not merged. Do not merge without explicit instruction.
@@ -1125,7 +1179,7 @@ See the focused crosswalks: `docs/WORDCONFIG-SIGNDATA-RESOLUTION-2026-11-28.md`,
 
 - کاربر در Firefox درخواست واقعی با Method برابر POST را مشاهده کرد.
 - URL کپی‌شده: `http://127.0.0.1:1984/?invoke=83011`.
-- صفحه caller / Referer گزارش‌شده: `automation.bsi.ir/secretariat/ClientSingleton.do`.
+- صفحه caller / Referer گزارش‌شده: صفحه والد Almas (نشانی عمومی در مستندات نگهداری نمی‌شود).
 - این شاهد runtime تأیید می‌کند که حداقل یک درخواست عملیاتی از صفحه ClientSingleton به endpoint ریشه سرویس محلی روی پورت 1984 ارسال می‌شود.
 - مقدار `83011` فعلاً فقط مقدار مشاهده‌شده پارامتر invoke است؛ نقش آن (شناسه متد، شناسه درخواست یا مقدار دیگر) نامشخص است.
 - هنوز Request Body، Content-Type، پاسخ و معنای عملیات استخراج نشده‌اند؛ بنابراین هیچ wire schema یا dispatch mapping بر اساس این مقدار حدس زده نمی‌شود.
@@ -4077,3 +4131,304 @@ The likely sentinel producer is the GAM printer monitor/driver service associate
 - Word BeforeClose/BeforeSave control flow is mapped, but the two mode literals at `0x004BAB28` and `0x004BAB40` remain unresolved. LibreOffice Save/Discard/Cancel tests are not Word/Almas acceptance.
 - No runtime code changed and no Actions workflow was triggered in this checkpoint. No live Almas, physical scanner/printer or byte-for-byte TIFF parity is claimed.
 - Next bounded tasks and exact evidence limits: [parallel closure checkpoint 2](PARALLEL-CLOSURE-UPDATE-2026-11-29-2.md).
+
+
+## 2026-12-05 — verified offline baseline and parallel field audit
+
+- Active release branch: `release/offline-test-baseline-20261205`; PR #12 remains open, Draft, unmerged, and mergeable at the time of this checkpoint.
+- Latest source/code commit with CI evidence: `31b000b6c8383e7203682783fa9b28831cafc183`. All four required workflows passed: Python bridge transport, GTK desktop smoke, Debian package, and Ubuntu 26.04 offline installer.
+- Latest offline artifact: ID `15932569836`, SHA-256 `6dd42e82bff12c7341aca3c95025ac04bf0d7b7c3aed2c11729776f0c106f57c`. The downloaded ZIP hash matched the GitHub digest; all inner archive checksums passed.
+- The artifact includes 229 Debian packages, including CUPS, SANE, `system-config-printer`, `simple-scan`, and `python3-uno`; it excludes LibreOffice itself. The bundled UNO binding requires LibreOffice core `4:26.2.7.3-0ubuntu0.26.04.1`; installer preflight rejects a mismatched core version.
+- Printer/scanner UI boundary: GTK launches the OS `system-config-printer` and `simple-scan` applications. This is not a native in-app printer queue/job manager. SANE has a bounded simplex ADF batch path; duplex and physical-device acceptance remain open.
+- Font boundary: the verified artifact does not contain a 40-font Persian font set. No proprietary font files are bundled. Only fonts with redistributable licenses may be added.
+- Word field audit: native destination rules and the `+0xF0` transform gate are represented by pure, tested helpers, deliberately disconnected from production writes. Historical audit-branch comparison found no automatic WordConfig-to-Writer mapping in that inspected branch either. No real matching DOCX + WordConfig fixture is present, so field population and Almas parity remain unaccepted.
+- Live Almas initialization, real Writer save/roundtrip, exact field mapping, physical printer/scanner operation, and vendor-specific GAM printer parity remain release gates. Keep PR #12 Draft until those gates are either passed or explicitly scoped out.
+
+- Persian fonts: a pinned-source audit now identifies 40 candidate OFL families and defines license, font-file, installation, and Writer-render acceptance gates in [PERSIAN-FONT-BUNDLE-AUDIT-2026-12-05.md](PERSIAN-FONT-BUNDLE-AUDIT-2026-12-05.md). This is a candidate manifest only; no font binaries have been added to the installer.
+
+## 2026-12-05 — offline bundle with optional user fonts and field call-flow crosswalk
+
+- Release branch: `release/offline-test-baseline-20261205`; PR #12 remains Draft/open/unmerged. Latest documentation head at this checkpoint: `c1f8d72c7b35bd7879f2ff23eb194aa4b28fcfc4`.
+- Four core CI workflows completed successfully on installer/code commit `04d4776c2a288351d54a1bf40368c090dfa61329`: Python bridge transport, GTK desktop smoke, Debian package lifecycle, and Ubuntu 26.04 offline installation with networking disabled.
+- Fresh offline artifact: ID `15934622617`, size 147,748,670 bytes, SHA-256 `43c5fbf53bc8f9bba4c3046c189a50013755a5415e93e2bc319b7cb59bc32fcd`. It was built from the commit containing optional sibling-font installation and passed the clean offline install job. LibreOffice remains preinstalled and is not bundled.
+- The installer now accepts user-supplied `fonts/` beside the installer, recursively installs only TTF/OTF files into the system font directory, and refreshes the font cache. Missing/empty folders are non-fatal. No font files are bundled or downloaded.
+- New native Word call-flow report: [WORD-FIELD-INDEX-AND-FILL-CALLFLOW-2026-12-05.md](WORD-FIELD-INDEX-AND-FILL-CALLFLOW-2026-12-05.md). It distinguishes `FillField` (internal string-array append), `FillTextField`, `FillImageField`, `FillMSWFields`, and `GetDocFieldIndex`. This is static Word-side evidence only; no UNO field mapping was added.
+- The date/letter-number transform remains isolated behind its recovered native gate. Real DOCX + matching request fixture, Writer target mapping, live Almas initialization/persistence, and physical printer/scanner acceptance remain release gates.
+
+## 2026-12-05 — printer API cross-check
+
+- Added [PRINTER-COMPATIBILITY-PLAN.md](PRINTER-COMPATIBILITY-PLAN.md) cross-check from the 2026-12-05 Word/printer artifacts: `EnumPrintersA`, `OpenPrinterA/W`, `GetPrinterA`, `EnumJobsW`, and `ClosePrinter` call paths are separated by queue discovery, paused-state inspection, and job/document correlation.
+- Linux parity boundary remains explicit: GTK launches `system-config-printer` and `simple-scan`; this is not a native in-app printer queue/job manager. No GAM TIFF or physical printer acceptance is claimed.
+- The four green core CI workflows validate installer/code commit `04d4776`. Commits after that point update documentation only; they have not been re-run through the four core workflows. No runtime code changed in those documentation commits.
+
+
+## 2026-12-05 — PR-head CI and parallel static-analysis checkpoint
+
+- Current branch head: `b257526bef284a092de8fe5d8ec71d90bb0e9a96`. PR #12 remains open, Draft, unmerged, and mergeable.
+- All four core PR workflows completed successfully on this exact head: Python bridge transport, Linux application Debian package, GTK desktop smoke test, and Ubuntu 26.04 offline installer. The offline job validated the scripts/systemd unit, built the dependency-complete bundle, prepared a clean test image with the existing LibreOffice Writer, and installed with networking disabled.
+- Fresh PR-head offline artifact: ID `15934612543`, size 147,748,843 bytes, expires 2027-01-04. Its SHA-256 has not been independently downloaded/verified; do not reuse the previous artifact's digest.
+- Parallel reverse-engineering run `47523890418` completed successfully: native regression, scanner result-image ownership, Word/printer thread, and ImageEn acquisition jobs. Artifacts: scanner ownership `15935150329`, Word/printer thread `15934981235`, ImageEn acquisition `15934975870`. These are static-analysis/native-regression results, not physical-device acceptance.
+- The offline bundle still excludes LibreOffice and supports optional user-supplied sibling `fonts/`. Real user font installation/rendering, Almas live round-trip, physical printer/scanner acceptance, duplex ADF, and vendor GAM/TIFF parity remain open.
+- No production WordConfig-to-Writer mapping was introduced. Keep `letterId` distinct from `LetterRegistrationNo`; no DOCX fixture-backed mapping is established.
+- This entry is a documentation-only checkpoint. No merge, local-machine operation, or runtime configuration change was performed.
+
+
+## 2026-12-05 — four-lane reverse-engineering run completed
+
+- Parallel workflow run `47526101427` completed successfully in all four independent jobs: Word text-field dispatch, Word COM/print lifecycle, Winspool queue/TIFF correlation, and scanner/ImageEn acquisition. Artifacts: Word field `15935535600`, Word lifecycle `15935535691`, printer `15935376006`, scanner/ImageEn `15935680743`.
+- New direct-call refinement: `FillTextField` has nine direct callsites across `GetXmlFieldInfo`, `GetDocFieldIndex`, and `FillImgFldsForPrint`; it delegates to `FillImageField` in two branches, while the `text/plain` branch remains without a proven setter. `WordAppDocumentBeforeClose` reads the +0xE8/+0xEC association arrays and calls `GetXmlFieldInfo`; this is not proof of a Word/Writer save write. See [field call-flow report](WORD-FIELD-INDEX-AND-FILL-CALLFLOW-2026-12-05.md).
+- New printer call graph: `TCreateTiff.SeparteImages` calls `GetPrinterName` and `Zanprinter.Finalization`; `getPrinterNumJobs` has direct callers in `BGPrintWithGamPrintOptions` and an unresolved `TrimLF` procedure. `ExtractFileNameEX` still has no direct caller despite its internal `EnumJobsW` calls. See [spooler analysis](EMWAT-PRINTER-SPOOLER-ANALYSIS.md).
+- New scanner call graph: `TFaxDocument.PerformMethod` constructs `TScanCommand` and calls `GetNextPage`; `GetNextPage` creates `TResultImage` on three branches. Result scan-path and response-filename methods are used by distinct call chains. See [scanner interface analysis](SCANNER-INTERFACE-ANALYSIS.md).
+- No production field mapping, scanner protocol change, printer backend, or user-machine configuration change was made. These findings are static evidence only; real Almas, Word/Writer parity, physical devices, Duplex ADF and GAM TIFF acceptance remain open.
+- Follow-up documentation commits: `e80f0e7` (Word direct-call graph), `d029e42` (Winspool caller ownership), `6807f3e` (scanner result ownership). Their core CI status must be checked on the current branch head before claiming the docs head is green.
+
+
+## 2026-12-05 — scanner pointer-context refinement and latest package checkpoint
+
+- Four-lane reverse-engineering workflow `47526570832` completed successfully in all jobs. Artifacts: Word text `15935925016`, printer `15935795967`, scanner/ImageEn `15935716550`, Word lifecycle `15935466676`.
+- Printer pointer cross-check: `ExtractFileNameEX` has no direct CALL xrefs and no exact raw 32-bit pointer reference in scanned sections. The only extra `getPrinterNumJobs` match is in `.debug`, not executable code. See [spooler analysis](EMWAT-PRINTER-SPOOLER-ANALYSIS.md).
+- Scanner pointer-context run `47526928429` completed successfully; artifact `15935611106`. The apparent `ScanToFile`, `SetResultImage`, `TScanCommand`, and `TScanDocument.PerformMethod` pointer matches are in Delphi method/RTTI-like metadata or false-positive instruction overlap, not confirmed VMT calls. The connector call edge `TFaxDocument.PerformMethod → TScanCommand.GetNextPage` remains the verified runtime edge. See [scanner interface analysis](SCANNER-INTERFACE-ANALYSIS.md).
+- Latest offline package artifact from run `47526468118`: ID `15935735967`, size 147,748,762 bytes. The clean Ubuntu 26.04 install with networking disabled passed; LibreOffice remains external/preinstalled and is not bundled. The package was built from a docs-only head with the same runtime as the verified optional-font installer commit. No SHA-256 for this newer artifact was independently verified.
+- Latest branch head at this entry: `3425525e76ea33164559a4db6d7999054b807fd6`. Four core PR workflows have started for this docs/workflow head and are not yet all green. PR #12 remains open, Draft, unmerged. No runtime field mapping, scanner backend, or printer backend changed.
+- Latest follow-up commits include `a715086` (printer pointer cross-check), `6fcf4f2` (scanner pointer-context workflow), and `3425525` (RTTI/data pointer-match correction).
+
+
+## 2026-12-12 — wildcard image MIME diagnostic correction
+
+- Latest PR #12 head after the image diagnostic fix: `b745642096ad29b68937b603e06636da5a48f09d`; PR remains Draft/open/unmerged.
+- The 2026-12-10 user diagnostic listed 24 image fields, including `SignsStart†SignsEnd` with external `signData`, but image inventory failed because the native template's generic `image/*` MIME was rejected. This did not prove that the signature payload was missing.
+- `inspect_word_assets` now accepts unresolved external `image/*` descriptors without guessing the concrete format and detects supported inline image formats from their payload signatures. Unknown payload formats still fail closed. No image-to-`Image1` or other Writer mapping was added.
+- Three focused regression tests were added. All five core workflows passed on the exact PR head: Python bridge, GTK, LibreOffice UNO, Debian package lifecycle, and Ubuntu 26.04 offline install.
+- Fresh offline artifact: ID `16616558220`, size 145,666,720 bytes. Downloaded archive and all 236 inner checksums were verified. LibreOffice remains external/preinstalled; three matching `python3-uno` ABI packages are present; no fonts are bundled; optional user-supplied sibling `fonts/` installation remains.
+- Detailed evidence and artifact hashes: [WORD-IMAGE-WILDCARD-MIME-DIAGNOSTIC-FIX-2026-12-12.md](WORD-IMAGE-WILDCARD-MIME-DIAGNOSTIC-FIX-2026-12-12.md).
+- Remaining release gates: fresh diagnostic from the target desktop, exact Almas image/signData and letterImages validation, real date/number field acceptance, parent-page init and save-back roundtrip, and physical printer/scanner acceptance. CI green is not production acceptance.
+
+
+## 2026-12-12 — separate letterImages/signData path and Writer field inventory
+
+- Reverse-engineering confirms that `TScanDocument.PerformMethod` reads `wordConfig`, `wordBody`, `letterImages`, and `signData` as four distinct request values. `TWordViwer.LoadDocument` routes `letterImages` through `SeparteImages` at `0x004A0148`; the `signData` parameter remains a separate field-image input. Detailed trace: [WORD-LETTERIMAGES-AND-SIGNDATA-NATIVE-TRACE-2026-12-12.md](WORD-LETTERIMAGES-AND-SIGNDATA-NATIVE-TRACE-2026-12-12.md).
+- No Linux payload decoder or Writer image insertion was added from this finding. The exact `letterImages` delimiter/staging format and the indirect Writer/Word object method remain unproven. Do not combine the two inputs or map a signature to `Image1` by guess.
+- The diagnostic report now includes metadata-only Writer text-field details (implementation/service names, property names, field enumeration index, anchor presence/length, and safe marker kind), including candidate markers for `LetterRegistrationDate`, `LetterRegistrationNo`, `ProduceDate`, `letterId`, and `RtlDate`. No anchor text or field values are recorded.
+- Regression tests for the Writer metadata and wildcard image MIME fixes passed on code head `6ec9d17306048f32c59c5b48a5417ed048152e2b`. The expanded reverse-engineering workflow now also traces `CreateImageFile` and decodes `SeparteImages`/LoadDocument string constants; latest run is in progress.
+- The release branch/PR head is still Draft and unmerged. CI success is not a substitute for the fresh target-desktop Almas diagnostic and real letter roundtrip.
+
+
+## 2026-12-12 — latest diagnostic package verified
+
+- Code head `61e0863b245fbef54090cd921b055687c8e1541d` passed all five core workflows: Python bridge `48977252915`, LibreOffice UNO `48977252959`, GTK `48977252950`, Debian package lifecycle `48977252924`, and Ubuntu 26.04 offline build/install `48977252917`.
+- Latest offline artifact ID `16618345620`; ZIP SHA-256 `e2f4a93fd6876e5d8ab1d6b538c43510325f5b3798aca598ee5beb34d9d3d24c`; inner TAR.GZ SHA-256 `2874e6c096cf9efbcc876a645513a85260441a613398a998e6ce35de6add1996`. All 236 `SHA256SUMS` entries passed. The package was unpacked and checked to contain the wildcard MIME fix, Writer text-field metadata, `letterId` metadata, and `letterImages` delimiter counts.
+- The package still excludes LibreOffice and bundled font files; it carries three matching `python3-uno` ABI packages and preserves optional sibling `fonts/` installation.
+- The diagnostic now reports `letterId` as `letter_number_target` without its value, Writer text-field metadata without anchor text, and `letterImages` ampersand delimiter/segment counts without the parameter content. This is diagnostic only; it does not yet write `letterId` or insert external images.
+- Issue #3 was reviewed and updated: Linux uses libtiff for TIFF LZW with automated multi-page/read-back and corruption tests; the exact Windows IGLZW32S ABI decoder remains research-only and is not a release blocker for the current Linux path.
+
+
+## 2026-12-12 — native signData setter path identified
+
+- The full `GetCaptionItemFont` trace confirms that the separate `signData` WordViewer input is consumed by a native field-setting path: it iterates segments and calls `TWordViwer.SetFieldValue` with caption-item-derived field names. The native code checks the 1,024-byte threshold and routes qualifying segments to helper `0x004C17CC`.
+- This may be part of the missing date/number population path, but no segment-to-`LetterRegistrationDate`/`LetterRegistrationNo`/`ProduceDate`/`letterId` mapping is proven yet. No Linux writer mapping was guessed or added.
+- The separate `letterImages` route uses `&` and JPG/TIFF staging through `SeparteImages`, `CreateImageFile`, and the GAM TIFF-output worker. It must not be Base64-decoded using the `signData` rules.
+- Follow-up trace now targets `0x004C17CC`, the caption-item constants, and the TIFF worker. Latest reverse-engineering run: `48977962797` (in progress).
+- Detailed trace and boundaries: [WORD-LETTERIMAGES-AND-SIGNDATA-NATIVE-TRACE-2026-12-12.md](WORD-LETTERIMAGES-AND-SIGNDATA-NATIVE-TRACE-2026-12-12.md).
+
+
+## 2026-12-12 — PR and issue disposition
+
+- Open PRs reviewed: #2, #6, #8, #9, #10, #11, and #12. PRs #2 → #6 → #8 → #9 → #12 form a stacked implementation chain; #10 (user-service/root probe) and #11 (service operations documentation) are independent. They are not safe to close as duplicates solely because PR #12's cumulative branch contains related code.
+- PR #12 remains Draft and targets PR #9's branch. No PR was merged or closed while the real Almas/Writer acceptance gates remain open.
+- Open issue #3 was updated with the current decision: libtiff handles Linux TIFF LZW; exact IGLZW32S ABI parity remains research-only and is not a blocker for the current bridge.
+
+
+## 2026-12-12 — signData image pipeline narrowed
+
+- The caption-item property gate is confirmed to compare against the literal `signData`. The native procedure logs an explicit no-sign-data branch that clears the image-field area.
+- For present data, it iterates segments, calls `SetFieldValue` with caption-item-derived field names, checks the 1,024-byte threshold, and enters an image-list/`AddImageToDoc` path. Native strings include `MakeImageList`, `AddImageToDoc succeed.`, and `igLzw32s.Dll unloaded.`
+- `0x004C17CC` is the `PrintWordDoc` helper that adds the segment string to a `TStringList`; it is not the image decoder itself.
+- Next trace targets: `0x004C009C`, `0x004C2EFC`, `0x004C436C`, and `0x004C4DBC`, plus `TCaptionItem` VMT slots to identify the exact field-name and separator properties. The workflow has been extended accordingly.
+
+
+## 2026-12-12 — Windows TIFF worker boundary
+
+- `THidePrintingThread.Execute` at `0x004A0E88` is confirmed as the Windows worker used by `SeparteImages`: it manages temporary/output paths, GAM printer state, print-job completion polling, and TIFF output failure/timeout handling.
+- Linux must reproduce the image/TIFF output contract with LibreOffice and libtiff, not emulate Windows Spooler restarts or GAM printer internals.
+- Issue #3 received a second update: IGLZW32S is used by the legacy signData `MakeImageList`/`AddImageToDoc` path. Linux should remain on libtiff, with a fixture-based TIFF/LZW round-trip required for signData acceptance; exact Windows ABI emulation stays research-only.
+
+
+## 2026-12-12 — refreshed package after signData trace documentation
+
+The latest code head `e67809182b3570e35bc14d21bac4034ec0ceeba0` passed all five core workflows:
+- Python bridge: `48978752988`
+- LibreOffice UNO: `48978752983`
+- GTK: `48978752952`
+- Debian package lifecycle: `48978752955`
+- Ubuntu 26.04 offline installer: `48978752938`
+
+Latest package artifact: `16619360187`, ZIP size `145,666,713` bytes, ZIP SHA-256 `6e9b072b5553d39876d11240ac11aa00c26ee957e06378f575a87f66d54313d9`, inner TAR.GZ SHA-256 `f4b2072898074cf7d53484381fd4604b3a6657bbfdb2d71d07dbc06c9a6f90ca`. All 236 checksum entries passed. The package source was re-inspected and contains the current diagnostics and the Almas parent-origin allowlist.
+
+
+## Current parallel trace run
+
+Latest expanded reverse-engineering run: `48978747092` on code head `e67809182b3570e35bc14d21bac4034ec0ceeba0`. Native regression has passed; the Word/COM and image/VMT lanes are still running. This run includes the signData image-list helpers (`AddImageToDoc`, `MakeImageList`), `TCaptionItem` VMT inspection, `GetCaptionItemFont`/signData field references, and the GAM TIFF worker.
+
+
+## 2026-12-12 — TCaptionItem structure resolved
+
+The attempted `TCaptionItem` VMT search produced no class candidate. TD32 symbols show it is used as a dynamic-array element: `GetCaptionItems` returns `TCaptionItem[]`, `EmbedTextToImage` accepts that array, and `AddImagesToDoc` calls `GetCaptionItemFont`. The next reverse-engineering pass now traces `AddImagesToDoc`, `GetCaptionItems`, and `EmbedTextToImage` to recover the record layout and segment-to-field mapping.
+
+
+Procedure-header review corrected helper naming: `0x004C009C=FillMSWFields`, `0x004C2EFC=StrToAlign`, `0x004C4DBC=ProcessWords`, and `0x004C436C=EmbedTextToImage`. `AddImageToDoc` is currently confirmed only as a log string; the named entry point is `TWordViwer.AddImagesToDoc` at `0x004C0410`, which calls `GetCaptionItemFont`. See the detailed trace for the correction.
+
+
+## 2026-12-12 — caption XML / image embedding trace extended
+
+- New native trace evidence: `GetCaptionItems` (`0x004C2B20`) returns a dynamic array of `TCaptionItem` and reads named values through the WordConfig XML interface. Exact property names are awaiting constant decode.
+- `AddImagesToDoc` (`0x004C0410`) obtains a WordConfig field through its XML interface and conditionally invokes `GetCaptionItemFont` (`0x004C19C0`).
+- `EmbedTextToImage` (`0x004C436C`) consumes a UnicodeString and the caption-item array, parses text/geometry values, performs unit conversions, validates a geometry bound, and calls image helper routines. The exact units and placement semantics are not yet proven.
+- The next parallel run now includes constants at `0x004C2D3C–0x004C2DDC` and `0x004C4590–0x004C45B4`, plus image helpers `0x004AFE88`, `0x004AFF08`, `0x004AFF10`, and `0x004AFEB8`.
+- Detailed record and insertion boundary: [WORD-LETTERIMAGES-AND-SIGNDATA-NATIVE-TRACE-2026-12-12.md](WORD-LETTERIMAGES-AND-SIGNDATA-NATIVE-TRACE-2026-12-12.md).
+
+
+## 2026-12-12 — offline bundle re-verified after documentation updates
+
+- Ubuntu 26.04 offline installer workflow: run `48980846399`, completed successfully.
+- Artifact ID: `16619680554`; ZIP size: `145,666,745` bytes.
+- ZIP SHA-256: `3cfe68753d60bb98bb5772077f937eaa3039bfc084d4506096cc946550decf81`.
+- Inner TAR.GZ SHA-256: `e84486f8171abe326214a87738d9ec3124a2d43970662f2a43f72d32e66ddbb5`.
+- All 236 `SHA256SUMS` entries verified locally against the downloaded artifact.
+- Package inspection confirmed zero LibreOffice packages and zero bundled TTF/OTF fonts. The installer retains optional sibling `fonts/` support and continues if no font files are supplied.
+- The extracted Debian package contains the separate Almas parent-origin allowlist and the `init_origin_not_allowed` protection; this control was not removed to make the origin issue disappear.
+- This is a verified installer artifact, not proof of Almas signature/date/number acceptance. Those remain real-document acceptance tests.
+
+
+## 2026-12-12 — caption style properties decoded; focused geometry lane added
+
+- The latest Word/COM trace artifact `16618649513` decoded `TCaptionItem` style keys: default font `Tahoma`, plus `bold`, `italic`, `underline`, and `strikeout` flags (`0x01`, `0x02`, `0x04`, `0x08`). A numeric setting defaults to `8`; its precise unit/property name is not yet established.
+- `EmbedTextToImage` direct callsites map to GEAR32PD: `IG_load_file`, `IG_image_resolution_get`, `IG_image_resolution_set`, and `IG_image_delete`. It does not directly call `IG_save_file` or `IG_IP_color_promote`; those are separate nearby APIs.
+- The x87 coordinate-conversion constants and full instruction recovery are still pending. A focused workflow was added at `.github/workflows/emwat-caption-geometry-trace.yml`, run `48981474089`, to decode those constants, the remaining XML property names, and complete `GetCaptionItems`/`EmbedTextToImage` procedures.
+- Do not map caption font size, image geometry, or the final output-save path into Writer until this focused trace establishes their exact semantics.
+
+
+## 2026-12-12 — focused caption geometry trace completed
+
+- Focused run `48981474089` succeeded; artifact `16619632077`.
+- Exact XML keys: `signText` is the caption-text key; `signData` remains the outer image-data parameter ID. `AddImagesToDoc` compares MIME with `image/*` and logs the twin-field start/end operations.
+- Caption defaults/styles: `Tahoma`, `bold`, `italic`, `underline`, `strikeout` with flag values `1/2/4/8`. A separate numeric property defaults to `8`, but its key/unit remain unknown.
+- The x87 constants are exactly `39.37` and `0.3937`; the native branches divide coordinates by these values (effective multipliers `0.0254` and `2.54`). Caller unit selection and Writer placement are still unresolved.
+- Image path includes per-file existence validation before processing. The full trace is documented in [WORD-LETTERIMAGES-AND-SIGNDATA-NATIVE-TRACE-2026-12-12.md](WORD-LETTERIMAGES-AND-SIGNDATA-NATIVE-TRACE-2026-12-12.md).
+
+
+## 2026-12-12 — scanner result-image lane completed
+
+- Parallel image/UI trace run `48980762718` completed successfully; artifacts: word-print `16618649513` and image/UI `16619499300`.
+- Native scanner result-image hierarchy resolved: `TResultImage`, `TSetOfSinglePageImages`, and `TSetOfMultiPageImages`; `TScanCommand` request, validation, and paging methods were traced.
+- Single-page path suffix uses `%.3d` with a 0–999 bound; multi-page path uses `_P` and `_P000`. Paging logs include `SCAN: NextPage Requested.` and `SCAN: NewDocument.`.
+- Scanner response constants include `success`, `error`, and `base64`; exact payload/schema ownership remains under investigation. Physical scanner acceptance is still pending.
+- Detailed notes: [SCANNER-RESULT-IMAGE-NATIVE-TRACE-2026-12-12.md](SCANNER-RESULT-IMAGE-NATIVE-TRACE-2026-12-12.md).
+
+
+## 2026-12-12 — ProcessWords DPI-aware caption layout identified
+
+- The full `ProcessWords` trace confirms it calls `GetCaptionItems` while processing `signText`.
+- It reads image resolution and Word PPI and computes a `font-scale`; native diagnostics explicitly log `img res`, `word.ppi`, and `font-scale`.
+- This rules out a fixed-size Writer caption implementation. The exact scale ratio and point conversion remain pending variable-level mapping; details are in the native trace document.
+
+
+## 2026-12-12 — native caption rasterization stage confirmed
+
+- The decoded `ProcessWords` strings confirm the actual image pipeline: caption wrapping/calculation, bitmap resize, caption embedding, output image save with DPI, and success.
+- `ProcessWords` calls `ResizeBitmapCanvas` (`0x004C49EC`) and uses separate output-save helpers (`0x004B0304`/`0x004B030C`).
+- The focused workflow has been extended to trace those helpers and decode the remaining float32 DPI/layout constant. No Linux image writer change is made until the helper contract and format are confirmed.
+
+
+## 2026-12-12 — refreshed PR mergeability audit
+
+- PR #2 is still open but GitHub reports `mergeable=false`, `mergeable_state=dirty`; it spans 262 changed files and 1,517 commits. Do not merge it without a deliberate conflict/rebase review.
+- PRs #6, #8, #9, #10, #11, and #12 currently report `mergeable=true`, `mergeable_state=clean`.
+- PR #12 remains Draft and targets the stacked branch chain. No PR was merged or closed: the Almas real-document acceptance gates remain open, and PR #2 has conflicts.
+
+
+## 2026-12-12 — caption alignment divisor resolved
+
+- `0x004C5BA4` is float32 `2.0`; `ProcessWords` uses it in remaining-space calculations that halve available space for alignment.
+- The two output helper callsites `0x004B0304` and `0x004B030C` are outside TD32 procedure ranges. A PE-level thunk trace has been added before naming the actual save API or output format.
+
+
+## 2026-12-12 — sample JSON correlated with native signData route
+
+- The 2026-12-10 sample has two active signature pairs (`SignOfSenderStart/SignOfSenderEnd`, `SignOfSignerStart0/SignOfSignerEnd0`), 24 configured image fields, one `Image1` graphic, and one `Frame1` frame. The graphic's association with a signature pair was not proven.
+- Linux preserves `letterImages` but does not yet process it. `signData` is separately split/Base64-decoded into temporary JPG candidates for chunks meeting the native 1,024-byte threshold.
+- Native code now proves the `signData` parameter gate, caption key `signText`, style-run layout, and rasterized output path. Exact segment-to-pair and segment-to-Writer-anchor mappings remain open.
+- Date/number source values were not recorded in that JSON analysis; `letterId` remains distinct from `LetterRegistrationNo`. No guessed field map was enabled.
+
+
+## 2026-12-12 — native caption image output format resolved
+
+- PE-level thunk tracing resolved `0x004B0304` as `TIOParamsVals.SetDpi` and `0x004B030C` as `TImageEnIO.SaveToFileJpeg`.
+- Native order: caption layout/bitmap resize → set output DPI → save generated image as JPEG → success log.
+- This is the `signData/signText` caption image output path; the separate TIFF/LZW/GAM printer route must not be conflated with it.
+- Linux parity now has an explicit JPEG + DPI metadata target, but actual rendering/field insertion remains gated on exact caption geometry and signature-pair mapping.
+
+
+## 2026-12-12 — ImageEn acquisition lane completed
+
+- Deep follow-up artifact `16620706344` resolves the Windows scanner UI to `TImageEnMIO.SelectAcquireSource`, `TImageEnMIO.Acquire`, and `TImageEnMIO.PrintImage`.
+- `TfrmImageTools.InsertPicture` performs acquisition and updates the image view; `DoPrintingPanel` uses PrintImage for preview/print; `DoPrinting` validates page/range selection.
+- This is separate from the Almas `TScanCommand` result-image/paging contract. Linux scanner acquisition and bridge response packaging remain separate adapters.
+
+
+## 2026-12-12 — scanner result ownership and format table resolved
+
+- Deep scanner result-ownership artifact `16620686734` confirms native `TResultImage` formats `.tif`, `.jpg`, and `.bmp`, and its file/stream/response/paging lifecycle.
+- `ScanRequestXML.NewScanDocument` is called by `TScanCommand.VerifyConstraints` during request validation.
+- The global error table includes `Error on insert sign to word document. Exception:`; its callsite is not yet resolved and it is not assumed to be the `signData` path.
+
+
+## 2026-12-12 — signature-pair diagnostics and offline package CI verified
+
+- Added `signature_field_pair_metadata` to the local diagnostic report. It reports whether the two known start/end pairs exist, their field indexes, and whether both sides contain content; it never includes field values. A privacy-focused regression test covers this behavior.
+- All five core workflows passed on source head `462f510e23111ab379db37b403a30dcd347ccddb`: Python bridge `48982534097`, LibreOffice UNO `48982534064`, GTK `48982534082`, Debian package lifecycle `48982534084`, and Ubuntu 26.04 offline installer `48982534062`.
+- Offline artifact `16620641033`, ZIP SHA-256 `4fc029b8130b2c0fa6821fe97cb7822b21159e3418d3b7acdf3a2632f8c6263e`, inner TAR.GZ SHA-256 `0e46865c5544808148556cad5b61918904dfef169b3226570283812b87817528`. All 236 checksum entries passed local verification.
+- Package inspection confirmed the new signature-pair diagnostic code and the Almas parent-origin allowlist are present. LibreOffice and bundled TTF/OTF fonts remain excluded; optional sibling `fonts/` installation remains supported.
+
+
+## 2026-12-12 — native sign-end image field selector recovered
+
+- `FillImgFldsForPrint` uses regex `^sign.*end[0-2]?[0-9]?$` and the special field `SignsArea` while iterating WordConfig fields.
+- `FillImageField` is a Word COM insertion method receiving a document, target field, UnicodeString, image-path `TStringList`, and numeric arguments. It is called by `FillTextField` (`0x004BC980`) in two branches.
+- The sample's two signature pairs match the native sign-end naming rule. Segment-to-pair mapping is not yet proven; the next trace targets the full `FillTextField` method and its helper constants.
+
+
+## 2026-12-12 — Word COM save/close callbacks distinguished
+
+- The event-sink trace confirms separate `BeforeClose`, `BeforeSave`, `BeforePrint`, and `BeforePrintBGPrint` callbacks.
+- `WordAppDocumentBeforeClose` calls `GetXmlFieldInfo`; it is not the `BeforeSave` handler. The save callback has separate document-state/save-cancel logic.
+- The detailed distinction is recorded in `WORD-SETFIELDVALUE-NATIVE-TRACE-2026-12-08.md`; do not regress save-back by moving writes into the close callback.
+
+
+## 2026-12-12 — root-cause candidate for blank date/number fields
+
+- Native `FillImageField` special-cases `LetterRegistrationDate`, `LetterRegistrationNo`, and `ProduceDate`: it writes to `CustomDocumentProperties` when the dictionary entry exists, otherwise to `Field.Result.Text`; it also checks field lock state.
+- Linux `word_config_apply.py` currently excludes native `Field.Result.Text` destinations and only updates custom document properties. Thus a field using the native fallback branch is currently skipped in Linux. This is a concrete implementation gap and likely explanation for blank fields.
+- The next fix must map the exact Writer field by anchor marker and writable property, then update only a unique, unlocked-equivalent field. No blind write or date-format workaround.
+- `letterId` remains distinct and is not one of the three native special field IDs.
+
+
+## 2026-12-12 — native Field.Result.Text candidate diagnostics packaged
+
+- The diagnostic report now inventories unique Writer text-field candidates for native `Field.Result.Text` fallback fields using exact anchor markers/custom-property names. It reports source field ID/index, Writer text-field index, implementation name, marker kind, and whether `Content` exists; it reports unmapped/ambiguous candidates separately. It does not write these fields or include their values.
+- The Python suite passed `402` tests, including exact and ambiguous fallback-candidate cases. All five core workflows passed on source head `e74a3544226f98639c3f41b7c2402db035909b06`: Python `48983914477`, UNO `48983914535`, GTK `48983914481`, Debian package `48983914462`, Ubuntu offline installer `48983914461`.
+- New offline artifact `16620259828`, ZIP SHA-256 `ffff1a723eb1b4179dcb2b8bcdc1692cfcee3de3ebc1c5561d93df41e8911ec8`, inner TAR.GZ SHA-256 `9bb10e8f98e4c605aa6177a3ee9266e8c5fe6258c64b3026e5808a83cf30b58c`. All 236 checksum entries passed local verification.
+- Package inspection confirms signature-pair diagnostics, native result-text candidate reporting, and the Almas parent-origin allowlist are present. No LibreOffice packages or bundled TTF/OTF fonts were added; optional sibling `fonts/` installation remains supported.
+- The fallback is intentionally diagnostic-only until a real Linux report proves a unique, writable Writer target. No potentially incorrect field write has been enabled.
+
+
+## 2026-12-12 — Offline package re-audit and diagnostic hardening
+
+- Re-audited and downloaded the Ubuntu 26.04 offline artifact; the latest archive and all 236 entries in \`SHA256SUMS\` passed independent verification. Latest artifact: run [48987495631](https://github.com/meicamghe/EMWAT-Linux/actions/runs/48987495631), artifact ID \`16622865355\`, ZIP SHA-256 \`27122c303f4c231dc110d521c70447e6d13cf2749599591fcd3af1bb5abe1e4e\`.
+- Confirmed 229 DEB packages, no bundled LibreOffice packages, no bundled TTF/OTF fonts, supported \`python3-uno\` builds, optional sibling \`fonts/\` installation, loopback listener and retained parent-origin guard.
+- Added a value-free allowlisted image-inventory error code to diagnostics. Unknown exception text remains suppressed. Added regression coverage for allowlisted and untrusted errors.
+- Added a regression test for the actual observed WordConfig shape where \`LetterRegistrationDate\`, \`LetterRegistrationNo\`, and \`letterId\` have no \`mimetype\` or \`encryption\` attributes. The registration fields remain distinct from \`letterId\`.
+- Corrected the supervisor cleanup-retry test to use a fresh one-shot server after successful cleanup; the previous fixture reused an already-stopped server.
+- Tested code/test head \`5101f17c6b4dad1d7392e21cc47e34b188009c46\`: all five CI workflows passed; Python bridge suite passed 404 tests with 4 skips. The subsequent PR-head updates are documentation-only.
+- Detailed package, diagnostic JSON and release-gate evidence: [OFFLINE-PACKAGE-AND-ALMAS-DIAGNOSTIC-REAUDIT-2026-12-12.md](OFFLINE-PACKAGE-AND-ALMAS-DIAGNOSTIC-REAUDIT-2026-12-12.md).
+- PR #12 remains Draft/open and stacked. Root PR #2 remains Draft/open and not mergeable; its branch is 1,517 commits ahead and 17 behind \`main\`, across 262 changed files. No merge or force-rebase was attempted.
+- This is a verified offline test artifact, not final release acceptance. Live Almas validation, a fresh diagnostic JSON from the latest artifact, and safe integration of the PR stack remain open gates.

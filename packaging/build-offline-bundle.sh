@@ -63,7 +63,8 @@ docker run --rm --platform linux/amd64 \
         # The target already has LibreOffice Writer. Install it only in this
         # disposable resolver so python3-uno dependencies are satisfied and
         # apt downloads UNO plus EMWAT dependencies, not LibreOffice itself.
-        apt-get $APT_NET_OPTS install -y --no-install-recommends libreoffice-writer
+        apt-get $APT_NET_OPTS install -y --no-install-recommends libreoffice-writer curl ca-certificates
+        update-ca-certificates
 
         # APT drops in-progress downloads as the unprivileged _apt user.
         # The bind-mounted archive directory is created by the host user,
@@ -72,12 +73,43 @@ docker run --rm --platform linux/amd64 \
         mkdir -p "$ARCHIVE_DIR/partial"
         chmod 1777 "$ARCHIVE_DIR" "$ARCHIVE_DIR/partial"
 
+        # Keep both supported preinstalled Writer ABIs in the local APT repo.
+        # Ubuntu 26.04 security images may still have 26.2.6.3 while the
+        # updates pocket supplies 26.2.7.3. Never replace the preinstalled Writer.
+        (
+          cd "$ARCHIVE_DIR"
+          apt-get -o APT::Sandbox::User=root download "python3-uno=4:26.2.6.3-0ubuntu0.26.04.2"
+          mv "python3-uno_4%3a26.2.6.3-0ubuntu0.26.04.2_amd64.deb" "python3-uno_26.2.6.3-0ubuntu0.26.04.2_amd64.deb"
+          echo "27e39b7b9d60471046afdb9dbfc05d7156654c434b7cebb1381215c33cda7504  python3-uno_26.2.6.3-0ubuntu0.26.04.2_amd64.deb" | sha256sum -c -
+        )
+
+        # Ubuntu 26.04 GA shipped LibreOffice 26.2.5.2. Its original
+        # official Launchpad build is now superseded in the live archive,
+        # so fetch only the python3-uno binary from that immutable build record.
+        # Pin the SHA256 published in the official Launchpad buildinfo manifest.
+        (
+          cd "$ARCHIVE_DIR"
+          curl --fail --location --retry 5 --retry-all-errors --output python3-uno_26.2.5.2-0ubuntu0.26.04.1_amd64.deb https://launchpadlibrarian.net/872684817/python3-uno_26.2.5.2-0ubuntu0.26.04.1_amd64.deb
+          echo "1444aac9366f765f1775fccbe87c54b41179bc8fdbfcb1b716d54efc7c2dd325  python3-uno_26.2.5.2-0ubuntu0.26.04.1_amd64.deb" | sha256sum -c -
+        )
+
+        # Remove build-only TLS/download tooling before resolving the offline
+        # runtime closure. Otherwise packages pulled in only for curl/CA setup
+        # appear preinstalled here and are omitted from the bundle, even though
+        # they are absent from a clean target that already has Writer.
+        apt-get $APT_NET_OPTS remove -y curl ca-certificates
+        apt-get $APT_NET_OPTS autoremove -y
+
+        # The installer matches python3-uno to the already-installed Writer
+        # core ABI. LibreOffice itself is never bundled, replaced or downgraded.
+        # Supported ABI builds: 26.2.5.2 (Ubuntu GA), 26.2.6.3 (security),
+        # and 26.2.7.3 (updates).
+
         attempt=1
         until apt-get $APT_NET_OPTS \
           -o Dir::Cache::archives="$ARCHIVE_DIR" \
           --download-only --no-install-recommends install -y \
-          "/out/$APP_DEB" \
-          fonts-ir fonts-vazirmatn fonts-irannastaliq; do
+          "/out/$APP_DEB"; do
           if [ "$attempt" -ge 5 ]; then
             echo "Offline dependency download failed after $attempt attempts" >&2
             exit 1
@@ -98,7 +130,7 @@ docker run --rm --platform linux/amd64 \
 (
     cd "$stage/$bundle_name/debs"
     rm -rf partial lock
-    dpkg-scanpackages . /dev/null > Packages
+    dpkg-scanpackages --multiversion . /dev/null > Packages
     gzip -9c Packages > Packages.gz
 )
 

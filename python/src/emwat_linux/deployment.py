@@ -10,6 +10,10 @@ from emwat_linux.sessions import DocumentState
 ALMAS_BRIDGE_HOST = "127.0.0.1"
 ALMAS_BRIDGE_PORT = 1984
 ALMAS_LOOPBACK_ORIGIN = "http://127.0.0.1:1984"
+ALMAS_PARENT_ORIGINS = frozenset({
+    ALMAS_LOOPBACK_ORIGIN,
+    "https://automation.bsi.ir",
+})
 ALMAS_MAX_REQUEST_BYTES = 128 * 1024 * 1024
 ALMAS_MAX_RESPONSE_BYTES = 96 * 1024 * 1024
 
@@ -35,7 +39,7 @@ def create_default_bridge_supervisor() -> BridgeSupervisor:
             host=ALMAS_BRIDGE_HOST,
             port=ALMAS_BRIDGE_PORT,
             allowed_origins=frozenset({ALMAS_LOOPBACK_ORIGIN}),
-            allowed_parent_origins=frozenset({ALMAS_LOOPBACK_ORIGIN}),
+            allowed_parent_origins=ALMAS_PARENT_ORIGINS,
             cancel_response_factory=explicit_discard_response,
             max_request_bytes=ALMAS_MAX_REQUEST_BYTES,
             max_response_bytes=ALMAS_MAX_RESPONSE_BYTES,
@@ -49,6 +53,7 @@ __all__ = [
     "ALMAS_BRIDGE_HOST",
     "ALMAS_BRIDGE_PORT",
     "ALMAS_LOOPBACK_ORIGIN",
+    "ALMAS_PARENT_ORIGINS",
     "ALMAS_MAX_REQUEST_BYTES",
     "ALMAS_MAX_RESPONSE_BYTES",
     "create_default_bridge_supervisor",

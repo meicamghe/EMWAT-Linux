@@ -1,12 +1,17 @@
-"""Resolve WordConfig external-parameter references without guessing wire encoding.
+"""Resolve and decode WordConfig external parameters using verified native rules.
 
-This module binds paramId metadata to exact outer request values. It deliberately
-does not split, decode, join, or apply opaque payloads such as signData.
+The native GetCaptionItemFont path selects paramId=signData, splits its value
+by the caption field separator, decodes each segment, and calls SetFieldValue.
+Segments meeting the 1,024-byte threshold continue to MakeImageList/AddImageToDoc.
+Binding remains metadata-only by default; decoding is an explicit operation.
 """
 from __future__ import annotations
 
+import base64
+import binascii
 from collections.abc import Mapping
 from dataclasses import dataclass, field
+from urllib.parse import unquote_to_bytes
 
 from emwat_linux.word_config import WordDocumentConfig
 
@@ -33,6 +38,91 @@ class ExternalParameterBinding:
         return len(self.raw_value)
 
 
+@dataclass(frozen=True)
+class DecodedExternalParameterSegment:
+    field_index: int
+    field_id: str
+    parameter_id: str
+    segment_index: int
+    payload: bytes = field(repr=False)
+
+    @property
+    def payload_length_bytes(self) -> int:
+        return len(self.payload)
+
+    @property
+    def meets_native_minimum_size(self) -> bool:
+        return len(self.payload) >= 1024
+
+
+def decode_external_parameter_segments(
+    binding: ExternalParameterBinding,
+    *,
+    max_segments: int = 128,
+    max_total_decoded_bytes: int = 64 * 1024 * 1024,
+) -> tuple[DecodedExternalParameterSegment, ...]:
+    """Decode one external image parameter into native-style image segments.
+
+    Static analysis of GetCaptionItemFont and SetFieldValue confirms that the
+    native path splits by the field separator, then applies either
+    urlencoded decoding (including plus-to-space) or base64 decoding to each
+    segment. The native image path rejects decoded segments shorter than 1024
+    bytes before writing JPG files. This helper returns short segments with
+    meets_native_minimum_size=False so callers can skip them without losing
+    diagnostic evidence.
+
+    concater and concator are intentionally not used here; they remain
+    distinct metadata because this verified signData path uses separator.
+    """
+    if not isinstance(binding, ExternalParameterBinding):
+        raise TypeError("invalid_external_parameter_binding")
+    if type(max_segments) is not int or max_segments <= 0:
+        raise ValueError("max_segments_must_be_positive")
+    if type(max_total_decoded_bytes) is not int or max_total_decoded_bytes <= 0:
+        raise ValueError("max_total_decoded_bytes_must_be_positive")
+    if not binding.present or not binding.raw_value:
+        return ()
+    if len(binding.raw_value) > 64 * 1024 * 1024:
+        raise ExternalParameterResolutionError("external_parameter_size_exceeded")
+
+    encryption = (binding.encryption or "").casefold()
+    if encryption not in {"base64", "urlencoded"}:
+        raise ExternalParameterResolutionError(
+            "unsupported_external_parameter_encryption"
+        )
+    separator = binding.separator or ""
+    raw_segments = binding.raw_value.split(separator) if separator else [binding.raw_value]
+    if len(raw_segments) > max_segments:
+        raise ExternalParameterResolutionError("external_parameter_segment_count_exceeded")
+
+    decoded: list[DecodedExternalParameterSegment] = []
+    total_bytes = 0
+    for segment_index, raw_segment in enumerate(raw_segments):
+        try:
+            if encryption == "base64":
+                payload = base64.b64decode(raw_segment, validate=True)
+            else:
+                # Native URL decode converts '+' to a space and decodes %XX.
+                payload = unquote_to_bytes(raw_segment.replace("+", " "))
+        except (ValueError, binascii.Error) as exc:
+            raise ExternalParameterResolutionError(
+                "external_parameter_decode_failed"
+            ) from exc
+        total_bytes += len(payload)
+        if total_bytes > max_total_decoded_bytes:
+            raise ExternalParameterResolutionError(
+                "total_external_parameter_decoded_size_exceeded"
+            )
+        decoded.append(DecodedExternalParameterSegment(
+            field_index=binding.field_index,
+            field_id=binding.field_id,
+            parameter_id=binding.parameter_id,
+            segment_index=segment_index,
+            payload=payload,
+        ))
+    return tuple(decoded)
+
+
 def resolve_external_parameter_bindings(
     config: WordDocumentConfig,
     parameters: Mapping[str, str],
@@ -48,9 +138,10 @@ def resolve_external_parameter_bindings(
     distinct outer parameter only once.
 
     Fields are read structurally without decoding unrelated field payloads.
-    The separator, concater, and concator attributes remain independent. No
-    Base64/URL decoding or concatenation is performed because native signData
-    composition has not yet been proven.
+    The separator, concater, and concator attributes remain independent. This
+    resolver only captures bindings; callers explicitly invoke
+    decode_external_parameter_segments for the verified signData decoding path.
+    No concatenation is performed by this resolver.
     """
     if not isinstance(config, WordDocumentConfig):
         raise TypeError("invalid_word_document_config")
@@ -97,7 +188,9 @@ def resolve_external_parameter_bindings(
 
 
 __all__ = [
+    "DecodedExternalParameterSegment",
     "ExternalParameterBinding",
     "ExternalParameterResolutionError",
+    "decode_external_parameter_segments",
     "resolve_external_parameter_bindings",
 ]

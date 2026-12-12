@@ -1,0 +1,71 @@
+# WordConfig XML field attributes and writer inputs — 2026-12-08
+
+## Recovered XML field interface surface
+
+The TD32 class-procedure inventory contains the generated
+`Wordconfigrequestxml.TXMLFieldType` accessors in the EMWAT BPL. The
+published getter/setter pairs establish these XML field properties:
+
+| XML property | Getter VA | Setter VA | What the interface proves |
+|---|---:|---:|---|
+| `Id` | `0x00478444` | `0x004784B8` | Field identifier |
+| `Mimetype` | `0x00478568` | `0x004785E8` | Content/type descriptor |
+| `Encryption` | `0x004786A4` | `0x00478730` | Encryption/encoding descriptor |
+| `Separator` | `0x004787F0` | `0x00478880` | Separator configuration |
+| `Concator` | `0x0047893C` | `0x004789C8` | Concatenation configuration |
+| `ParamId` | `0x00478A84` | `0x00478B10` | Parameter identifier |
+| `IsNew` | `0x00478BC8` | `0x00478C50` | New-field flag |
+
+The related `GScanPreview.TXMLFieldType` has the first six corresponding
+properties (Id, Mimetype, Encryption, Separator, Concator) in its own
+generated class. The exact property names are TD32 procedure symbols, not
+inferred from arbitrary strings.
+
+## How these attributes relate to the native field pipeline
+
+- `FillTextField` compares the descriptor to `text/plain`; the corrected
+  control-flow report proves the matching descriptor dispatches to
+  `FillImageField`.
+- `SetFieldValue` separately compares the configured encoding marker to
+  `urlencoded` and `base64` and transforms the value conditionally.
+- `GetXmlFieldInfo` has a short overload that resolves configured and twin
+  field entries through separate dictionaries, and a long overload that
+  accepts the generated `IXMLFieldType` interface.
+- Therefore `Id`, `Mimetype`, `Encryption`, `Separator`, and
+  `Concator` are independent inputs to field interpretation. A bridge must
+  not collapse all of them into one generic `type` property.
+
+The XML accessor inventory alone does not establish which exact XML element
+or attribute name is serialized in every template version, nor does it
+prove that every field consumes every attribute. Those relationships must
+be mapped through the long `GetXmlFieldInfo` overload and its callers.
+
+## Writer implementation guidance
+
+Preserve the following values in the intermediate field model even when a
+particular field type does not use all of them:
+
+```text
+id
+mimetype
+encryption
+separator
+concator
+paramId
+isNew
+```
+
+Apply `urlencoded` / `base64` transformations only when the corresponding
+field configuration says so. Apply separator/concator behavior only in the
+specific field aggregation path that consumes it. Keep twin-field aliases
+separate from ordinary fields.
+
+Do not infer that `mimetype=text/plain` bypasses `FillImageField`; it does
+not in the observed dispatcher. Do not infer that reaching
+`FillImageField` means the value has been assigned to Word.
+
+## Evidence boundary
+
+Static TD32 symbol inventory and disassembly only. Runtime XML serialization,
+all template variants, actual Almas field values, and LibreOffice UNO
+equivalence remain untested. No production code or mapping changed.

@@ -8,6 +8,7 @@ implicitly.
 from __future__ import annotations
 
 from collections.abc import Mapping
+import os
 from pathlib import Path
 
 from emwat_linux.bridge import BridgeHTTPServer
@@ -93,9 +94,14 @@ def create_libreoffice_bridge_server(
         from emwat_linux.recovery_key_provider import create_secret_service_encrypted_store
 
         recovery_store = create_secret_service_encrypted_store(recovery_root)
-        office = LibreOfficeAdapter(recovery_store=recovery_store)
+        diagnostics_enabled = os.environ.get("EMWAT_DIAGNOSTICS", "").strip() == "1"
+        office = LibreOfficeAdapter(
+            recovery_store=recovery_store,
+            diagnostics_enabled=diagnostics_enabled,
+        )
     else:
-        office = LibreOfficeAdapter()
+        diagnostics_enabled = os.environ.get("EMWAT_DIAGNOSTICS", "").strip() == "1"
+        office = LibreOfficeAdapter(diagnostics_enabled=diagnostics_enabled)
     service = EditWordDocumentService(office)
     edit_word_handler = create_editword_handler(
         service,

@@ -23,7 +23,7 @@ from emwat_linux.editword_request import EditWordDocumentRequest
 from emwat_linux.libreoffice_adapter import LibreOfficeAdapter, _CFB_SIGNATURE, _OfficeHandle
 from emwat_linux.recovery_store import RecoverySnapshotStore
 from emwat_linux.office_adapter import CloseDisposition
-from emwat_linux.word_config import WordDocumentConfig
+from emwat_linux.word_config import WordDocumentConfig, parse_word_config
 
 
 
@@ -129,6 +129,101 @@ class RecoveryWorkerTests(unittest.TestCase):
     "LibreOffice integration dependencies are not installed",
 )
 class LibreOfficeIntegrationTests(unittest.TestCase):
+    def test_explicit_word_config_text_range_update_on_real_uno_bookmark(self):
+        archive = io.BytesIO()
+        with zipfile.ZipFile(archive, "w", zipfile.ZIP_DEFLATED) as docx:
+            docx.writestr(
+                "[Content_Types].xml",
+                '<?xml version="1.0" encoding="UTF-8"?>'
+                '<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">'
+                '<Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>'
+                '<Default Extension="xml" ContentType="application/xml"/>'
+                '<Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/>'
+                '</Types>',
+            )
+            docx.writestr(
+                "_rels/.rels",
+                '<?xml version="1.0" encoding="UTF-8"?>'
+                '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">'
+                '<Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/>'
+                '</Relationships>',
+            )
+            docx.writestr(
+                "word/document.xml",
+                '<?xml version="1.0" encoding="UTF-8"?>'
+                '<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main">'
+                '<w:body><w:p><w:bookmarkStart w:id="1" w:name="EMWATSubject"/>'
+                '<w:r><w:t>fixture-placeholder</w:t></w:r>'
+                '<w:bookmarkEnd w:id="1"/></w:p><w:sectPr/></w:body></w:document>',
+            )
+
+        config = parse_word_config(base64.b64encode(
+            '<word-document><fields><field id="Subject" mimetype="text/plain">'
+            'موضوع آزمایشی</field></fields></word-document>'.encode("utf-8")
+        ).decode("ascii"))
+        request = EditWordDocumentRequest(
+            config=config,
+            document_bytes=archive.getvalue(),
+            sign_data_text="",
+            extra_parameters={},
+        )
+        adapter = LibreOfficeAdapter(
+            headless=True,
+            connect_timeout_seconds=30,
+            close_timeout_seconds=10,
+        )
+        handle = adapter.open_document(
+            request, on_modified=lambda: 1, on_saved=lambda: None
+        )
+        try:
+            bookmark = handle.document.getBookmarks().getByName("EMWATSubject")
+            target_range = bookmark.getAnchor()
+            self.assertEqual(target_range.getString(), "fixture-placeholder")
+
+            applied = adapter.apply_word_config_text_ranges(
+                handle, config, {0: target_range}
+            )
+
+            self.assertEqual(applied, (0,))
+            self.assertEqual(target_range.getString(), "موضوع آزمایشی")
+            self.assertIn("موضوع آزمایشی", handle.document.getText().getString())
+
+            # Confirm the direct XTextRange replacement survives a real Writer
+            # save/export and a fresh reopen, not merely the in-memory proxy.
+            handle.document.store()
+            handle.document.close(True)
+            adapter.wait_for_close(handle)
+            roundtrip_payload = adapter.export_final_document(handle)
+            self.assertTrue(roundtrip_payload.startswith(_CFB_SIGNATURE))
+
+            roundtrip_request = EditWordDocumentRequest(
+                config=config,
+                document_bytes=roundtrip_payload,
+                sign_data_text="",
+                extra_parameters={},
+            )
+            roundtrip_handle = adapter.open_document(
+                roundtrip_request, on_modified=lambda: 1, on_saved=lambda: None
+            )
+            try:
+                self.assertIn(
+                    "موضوع آزمایشی",
+                    roundtrip_handle.document.getText().getString(),
+                )
+                roundtrip_handle.document.close(True)
+                adapter.wait_for_close(roundtrip_handle)
+                adapter.export_final_document(roundtrip_handle)
+            finally:
+                if roundtrip_handle.process.poll() is None:
+                    adapter._cleanup(roundtrip_handle)
+        finally:
+            if handle.process.poll() is None:
+                try:
+                    handle.document.close(True)
+                    adapter.wait_for_close(handle)
+                except Exception:
+                    adapter._cleanup(handle)
+
     def test_real_uno_document_flows_through_loopback_bridge(self):
         class AutoClosingAdapter(LibreOfficeAdapter):
             def wait_for_close(self, handle):

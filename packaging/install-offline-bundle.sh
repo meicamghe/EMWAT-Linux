@@ -49,6 +49,35 @@ if ! command -v libreoffice >/dev/null 2>&1 && ! command -v soffice >/dev/null 2
     echo "LibreOffice Writer is required but was not found. Install it before running this EMWAT offline bundle." >&2
     exit 1
 fi
+
+# python3-uno is built against an exact LibreOffice core ABI. The bundle
+# carries supported bindings for Ubuntu 26.04 GA 26.2.5.2, security 26.2.6.3,
+# and updates 26.2.7.3. Select by the already-installed Writer version;
+# never replace or downgrade the user's LibreOffice installation.
+installed_core_version=$(dpkg-query -W -f='${Version}' libreoffice-core 2>/dev/null || true)
+installed_nogui_version=$(dpkg-query -W -f='${Version}' libreoffice-core-nogui 2>/dev/null || true)
+matching_uno=0
+matching_uno_version=
+available_uno_versions=
+for uno_package in "$bundle_dir"/debs/python3-uno_*.deb; do
+    [ -f "$uno_package" ] || continue
+    uno_depends=$(dpkg-deb -f "$uno_package" Depends)
+    required_core_version=$(printf '%s\n' "$uno_depends" | sed -n 's/.*libreoffice-core (= \([^)]*\)).*/\1/p')
+    [ -n "$required_core_version" ] || continue
+    available_uno_versions="${available_uno_versions} ${required_core_version}"
+    if [ "$installed_core_version" = "$required_core_version" ] || [ "$installed_nogui_version" = "$required_core_version" ]; then
+        matching_uno=1
+        matching_uno_version=$(dpkg-deb -f "$uno_package" Version)
+    fi
+done
+if [ "$matching_uno" -ne 1 ]; then
+    echo "No bundled python3-uno binding matches the installed LibreOffice core." >&2
+    echo "Installed core: ${installed_core_version:-none} (nogui: ${installed_nogui_version:-none})" >&2
+    echo "Supported core versions:${available_uno_versions:- none}" >&2
+    echo "Install a supported Ubuntu 26.04 LibreOffice version, then retry. LibreOffice is intentionally not bundled." >&2
+    exit 1
+fi
+
 if find "$bundle_dir/debs" -maxdepth 1 -type f -name 'libreoffice*.deb' -print -quit | grep -q .; then
     echo "This bundle must not contain LibreOffice packages; install Writer on Ubuntu first." >&2
     exit 1
@@ -80,18 +109,32 @@ apt_local() {
 }
 
 apt_local update
-apt_local --no-download --no-install-recommends install -y \
-    emwat-linux fonts-ir fonts-vazirmatn fonts-irannastaliq
+apt_local --no-download --no-install-recommends install -y emwat-linux "python3-uno=$matching_uno_version"
 
-for font_package in fonts-ir fonts-vazirmatn fonts-irannastaliq; do
-    dpkg-query -W -f='${Status}\n' "$font_package" 2>/dev/null | grep -Fx 'install ok installed' >/dev/null || {
-        echo "Required Persian font package was not installed: $font_package" >&2
-        exit 1
-    }
-done
-
-if command -v fc-cache >/dev/null 2>&1; then
-    fc-cache -f >/dev/null 2>&1 || true
+# Optional user-supplied fonts live beside this installer in ./fonts/.
+# Preserve subdirectories and install only desktop TTF/OTF files; no fonts
+# are downloaded or bundled by this project.
+font_source="$bundle_dir/fonts"
+font_target="/usr/local/share/fonts/truetype/emwat"
+if [ -d "$font_source" ] && find "$font_source" -type f \( -iname '*.ttf' -o -iname '*.otf' \) -print -quit | grep -q .; then
+    find "$font_source" -type f \( -iname '*.ttf' -o -iname '*.otf' \) \
+        -exec sh -c '
+            source_dir=$1
+            target_dir=$2
+            shift 2
+            for font do
+                relative_path=${font#"$source_dir"/}
+                install -D -m 0644 "$font" "$target_dir/$relative_path"
+            done
+        ' sh "$font_source" "$font_target" {} +
+    if command -v fc-cache >/dev/null 2>&1; then
+        fc-cache -f "$font_target"
+        echo "Installed optional user fonts from $font_source."
+    else
+        echo "Fonts were copied, but fc-cache is unavailable; refresh the font cache manually." >&2
+    fi
+else
+    echo "No optional TTF/OTF files found in $font_source; continuing without extra fonts."
 fi
 
 echo "EMWAT Linux offline package installation completed."
@@ -119,6 +162,11 @@ if [ -n "${SUDO_USER:-}" ] && [ "$SUDO_USER" != root ] && command -v runuser >/d
             ln -sfn emwat-linux-bridge.service "$unit_dir/emwat.service"
             ln -sfn ../emwat-linux-bridge.service "$unit_dir/default.target.wants/emwat-linux-bridge.service"
             [ -e "$config_dir/bridge.env" ] || install -m 0600 "$EMWAT_ENV_SOURCE" "$config_dir/bridge.env"
+            # Enable metadata-only open diagnostics by default, but preserve an explicit user choice.
+            if ! grep -q '^EMWAT_DIAGNOSTICS=' "$config_dir/bridge.env"; then
+                printf '\n# Local metadata-only diagnostics; set to 0 to disable.\nEMWAT_DIAGNOSTICS=1\n' >> "$config_dir/bridge.env"
+                chmod 0600 "$config_dir/bridge.env"
+            fi
             install -m 0755 "$EMWAT_SESSION_SOURCE" "$data_bin/emwat-linux-session-start"
             cat > "$autostart/emwat-linux-bridge.desktop" <<EOF
 [Desktop Entry]
@@ -176,8 +224,9 @@ EOF
     fi
 else
     echo "EMWAT package is installed, but no invoking desktop user could be identified."
-    echo "Log into the Ubuntu desktop and install the sibling emwat.service into ~/.config/systemd/user/, then run:"
-    echo "  systemctl --user daemon-reload && systemctl --user enable --now emwat.service"
+    echo "Log into the Ubuntu desktop, open a terminal as the desktop user (not root), and run:"
+    echo "  emwat-linux-install-user-service"
+    echo "The helper installs and enables emwat-linux-bridge.service for that user."
 fi
 
 echo "Run 'emwat-linux-doctor' from the desktop session to inspect runtime and service status."

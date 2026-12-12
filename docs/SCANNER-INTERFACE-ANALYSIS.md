@@ -864,3 +864,58 @@ The completed VMT/field-table artifact (workflow run 46246499897, artifact 15304
 | +0x38 | FHasConstraints | Constraint-presence flag |
 
 This supersedes any earlier tentative naming of +0x29 as a generic error flag: it is FIsNextPageRequest. The state byte at +0x28 is FCommandState; its values 1–4 are still not fully semantically named. The request and response XML objects are separate fields, not one shared document object. The class's constructor initializes FResponseXML.Status to "error"; the successful GetNextPage path changes it to "success".
+
+
+# 2026-12-05 — scanner result ownership direct-call crosswalk
+
+The new parallel scanner/ImageEn lane adds direct-call relationships for the scan command and result-image objects. This is a static call graph; indirect interface/VMT dispatch remains outside the direct-call scan.
+
+- `TFaxDocument.PerformMethod` at `0x005EEB48` directly constructs `TScanCommand` at `0x005EECA1` and calls `TScanCommand.GetNextPage` at `0x005EECBD`. This confirms the inner scanner request's execution path from the outer connector handler.
+- `TScanCommand.GetNextPage` directly constructs `TResultImage` at three separate branches (`0x004F262F`, `0x004F2683`, `0x004F26A1`). The result object is therefore selected/created inside the page-response state machine, not inferred from a generic image-tools UI object.
+- `TResultImage.ShiftSerial` is directly used by `TResultImage.DeleteImageFile`, `GetFileSize`, `TSetOfMultiPageImages` construction/deletion, and `TScanCommand.HasError`. Its scan-path candidate logic is shared by result ownership and error-state handling; it should not be modeled as a pure page counter.
+- `TResultImage.GetScanFilePath` is called by `GetFileNamePath` and `ShiftSerial`. Keep the scan-path value distinct from the response filename and location fields already identified in the result-image layout.
+- `TResultImage.GetResponseFileName` has direct callers in the `TGearImgProc` constructor and `SaveCPinMultiPageFile`; this is the ImageEn/editor path and should not be conflated with the `TFaxDocument → TScanCommand` connector response path.
+- `TGearImgProc.ScanToFile` has no direct immediate CALL xrefs in TD32-bounded procedures in this scan. This does not rule out VMT/interface dispatch or external invocation, but it does not establish that it is the scanner connector's acquisition entrypoint.
+- `TfrmImageTools.InsertPicture` is directly called by `itToolbarHint`; this is UI/editor evidence, not proof of the scanner connector path.
+
+Evidence: workflow run `47526101427`, artifact `15935680743` (`emwat-parallel-scanner-imageen-acquisition`). The artifact resolves call relationships only; it does not establish physical scanner behavior, ADF/duplex semantics, or a full Linux scanner-management UI.
+
+
+## 2026-12-05 — scanner raw-pointer context correction
+
+A focused follow-up decoded the byte ranges around the raw pointer-reference matches from workflow run `47526570832` (artifact `15935716550`) using workflow run `47526928429` (artifact `15935611106`). This adds an important false-positive boundary:
+
+- The `TGearImgProc.ScanToFile` target-byte match at `0x004EE4D2` sits inside a metadata-like record adjacent to the method name `SaveToFile` and class/type strings. The `SetResultImage` match at `0x004EE634` likewise sits beside `SetJpgQuality` metadata. These are consistent with Delphi method/RTTI tables, not proof of executable calls or VMT slots.
+- The `TScanCommand` constructor/GetNextPage matches around `0x004F20D0–0x004F2160` are embedded among strings and records such as `ScanCommand`, `Create`, `Self`, and `GetRequest`. Capstone decoding this region as instructions is invalid; treat it as metadata/data until its record format is parsed.
+- The `TScanDocument.PerformMethod` raw matches around `0x005ED774`, `0x005ED77C`, and `0x005ED7AE` occur in a connector method-table/RTTI region containing `PerformMethod` and other method names. They support method registration metadata, but do not alone prove a VMT dispatch or identify the active invocation path.
+- The raw match at `0x00601084` is a false positive formed across instruction bytes: it overlaps the displacement in `mov eax, [eax+0x2C]` and the following relative CALL. It is not a pointer to `TScanDocument.PerformMethod`.
+
+Therefore, the earlier raw-reference scan must be interpreted only as a byte-pattern locator. It does not resolve indirect callers. The direct connector call from `TFaxDocument.PerformMethod` to `TScanCommand.GetNextPage` remains the verified runtime call edge. `TGearImgProc.ScanToFile` still has no direct immediate CALL xref; its metadata reference is not sufficient to label it active or inactive. Next step is to parse Delphi method/RTTI record boundaries and cross-check constructor/VMT registrations before assigning any virtual slot.
+
+
+## 2026-12-05 — Linux SANE lifecycle and cancellation ownership cross-check
+
+This section audits the checked-in Linux implementation (`native/src/sane_scanner.cpp`, `native/include/emwat/scanner_detail.hpp`, and `native/tests/test_scanner.cpp`). It is separate from the Windows ImageGear call graph above.
+
+### Resource lifetime and serialization
+
+- All public SANE backend operations acquire the process-wide `sane_mutex()` before calling SANE. This serializes `list_devices`, `get_capabilities`, single-page acquisition, and ADF batch acquisition within this process.
+- `SaneSession` owns one successful `sane_init`/ `sane_exit` pair. `SaneHandle` owns one successful `sane_open`/ `sane_close` pair. In functions that create both, the session is declared first and the device handle second, so C++ reverse destruction closes the device before calling `sane_exit`.
+- The RAII destructors are non-copyable and close/exit only after successful initialization/open. This covers ordinary returns and exceptions after the resource has been acquired.
+
+### Single-page scan cancellation
+
+- `scan_one` validates the device ID and options before taking the SANE mutex, opens the session/device, applies only explicitly requested resolution/mode/source options, and reads DPI metadata before starting acquisition.
+- If `sane_start` fails, it calls `sane_cancel` before throwing. Once started, it calls `sane_cancel` after a successful page read and in the catch-all exception path. Thus every successful start in this path reaches a cancel call.
+- The page reader validates depth, dimensions, stride, frame sequence, EOF/byte counts and a 1 GiB per-page bound. It supports interleaved Gray/RGB and ordered planar R/G/B, including unknown line counts when EOF yields a whole number of rows.
+
+### Simplex ADF batch lifecycle
+
+- Batch mode is entered only when the caller explicitly supplies a source label accepted by `detail::is_adf_source`; flatbed or unspecified sources fall back to exactly one `scan_one` call. Duplex-like labels are rejected first with `duplex_adf_batch_not_supported`.
+- The collector bounds acquisition to 100 pages and 4 GiB total. `SANE_STATUS_NO_DOCS` from the next-page start callback is normal feeder exhaustion. `NO_DOCS` while reading an empty first frame is converted to the private `ScanBatchEnd` signal.
+- `collect_bounded_pages` invokes its cancellation callback exactly once on normal exhaustion, the explicit feeder-end signal, any exception, or page-limit overflow. It does not cancel between successfully read pages; it starts the next page through the SANE multi-page sequence and cancels the device once the batch is finished/aborted.
+- For planar RGB, the page reader itself calls `sane_start` between red, green and blue frames; this is channel sequencing inside one page, not another ADF page. The next ADF page begins only after the full RGB page is assembled.
+
+### Test evidence and remaining limits
+
+The fake SANE API in `native/tests/test_scanner.cpp` checks interleaved RGB preservation, planar RGB channel ordering, unknown-height frames, malformed/incomplete rows, byte-budget rejection, and cancellation calls. The source also explicitly rejects duplex ADF. These tests establish deterministic control-flow and resource-ownership behavior against the fake API; they do **not** prove hardware compatibility, feeder-empty behavior across all vendor backends, duplex scanning, or a full interactive scanner-management UI. Physical scanner acceptance remains open.

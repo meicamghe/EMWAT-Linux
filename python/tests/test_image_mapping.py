@@ -3,7 +3,11 @@ import unittest
 
 from emwat_linux.image_mapping import inspect_word_image_mapping
 from emwat_linux.word_config import parse_word_config
-from emwat_linux.writer_inspector import WriterDocumentCatalog
+from emwat_linux.writer_inspector import (
+    WriterDocumentCatalog,
+    WriterGraphicObjectInfo,
+    WriterTextFieldInfo,
+)
 
 
 def config(*fields):
@@ -12,12 +16,31 @@ def config(*fields):
     return parse_word_config(base64.b64encode(xml.encode()).decode())
 
 
-def catalog(*names):
+def catalog(*names, field_names=(), anchor_markers=None):
+    anchor_markers = anchor_markers or {}
+    text_fields = tuple(
+        WriterTextFieldInfo(
+            implementation_name="DocInfoCustom",
+            property_names=("Name",),
+            supported_services=("com.sun.star.text.TextField.DocInfo.Custom",),
+            custom_property_name=name,
+        )
+        for name in field_names
+    )
+    details = tuple(
+        WriterGraphicObjectInfo(
+            name=name,
+            property_names=("AnchorType",),
+            anchor_marker_kind=anchor_markers.get(name),
+        )
+        for name in names
+    )
     return WriterDocumentCatalog(
         bookmarks=(), named_ranges=(), text_sections=(), text_tables=(),
         text_frames=(), graphic_objects=tuple(names), document_indexes=(),
-        text_fields=(), custom_document_properties=(),
+        text_fields=text_fields, custom_document_properties=(),
         custom_document_properties_in_info_order=(),
+        graphic_object_details=details,
     )
 
 
@@ -37,6 +60,61 @@ class WordImageMappingTests(unittest.TestCase):
             [(0, "Logo", "exact"), (1, "SignatureEnd", "exact")],
         )
         self.assertEqual(report.unmatched_image_field_indices, ())
+        self.assertEqual(report.ambiguous_image_field_indices, ())
+
+    def test_reports_writer_presence_for_twin_markers(self):
+        report = inspect_word_image_mapping(
+            config(
+                "<field id='SignOfSenderStart†SignOfSenderEnd' mimetype='image/png'/>",
+                "<field id='SignOfSignerStart0†SignOfSignerEnd0' mimetype='image/png'/>",
+                "<field id='SignOfSignerStart1†SignOfSignerEnd1' mimetype='image/png'/>",
+            ),
+            catalog(
+                field_names=(
+                    "SignOfSenderStart", "SignOfSenderEnd",
+                    "SignOfSignerStart0", "SignOfSignerEnd0",
+                )
+            ),
+        )
+        self.assertEqual(
+            [(item.field_id, item.pair_present) for item in report.twin_field_presence],
+            [
+                ("SignOfSenderStart†SignOfSenderEnd", True),
+                ("SignOfSignerStart0†SignOfSignerEnd0", True),
+                ("SignOfSignerStart1†SignOfSignerEnd1", False),
+            ],
+        )
+
+    def test_maps_graphic_by_exact_indexed_signer_anchor_marker(self):
+        report = inspect_word_image_mapping(
+            config(
+                "<field id='SignOfSignerStart0†SignOfSignerEnd0' mimetype='image/png'/>",
+                "<field id='SignOfSignerStart1†SignOfSignerEnd1' mimetype='image/png'/>",
+            ),
+            catalog(
+                "Image1",
+                anchor_markers={"Image1": "signer_start_0"},
+                field_names=("SignOfSignerStart0", "SignOfSignerEnd0"),
+            ),
+        )
+        self.assertEqual(
+            [(item.field_index, item.matched_member, item.writer_graphic_name, item.match_kind)
+             for item in report.candidates],
+            [(0, "SignOfSignerStart0", "Image1", "anchor_marker")],
+        )
+        self.assertEqual(report.unmatched_image_field_indices, (1,))
+        self.assertEqual(report.ambiguous_image_field_indices, ())
+
+    def test_generic_anchor_marker_does_not_guess_signer_index(self):
+        report = inspect_word_image_mapping(
+            config(
+                "<field id='SignOfSignerStart0†SignOfSignerEnd0' mimetype='image/png'/>",
+                "<field id='SignOfSignerStart1†SignOfSignerEnd1' mimetype='image/png'/>",
+            ),
+            catalog("Image1", anchor_markers={"Image1": "signer_start"}),
+        )
+        self.assertEqual(report.candidates, ())
+        self.assertEqual(report.unmatched_image_field_indices, (0, 1))
         self.assertEqual(report.ambiguous_image_field_indices, ())
 
     def test_unique_casefold_candidate_is_only_a_review_hint(self):

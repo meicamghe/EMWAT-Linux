@@ -7,6 +7,8 @@ from __future__ import annotations
 
 from collections.abc import Mapping
 
+from emwat_linux.writer_fields import refresh_writer_text_fields
+
 
 class WriterPropertyUpdateError(RuntimeError):
     """Raised when a mapped Writer custom property cannot be updated."""
@@ -78,6 +80,48 @@ def set_custom_document_properties(
         raise WriterPropertyUpdateError("custom_property_batch_update_failed") from exc
 
 
+def set_custom_document_properties_and_refresh(
+    document: object,
+    updates: Mapping[str, str],
+) -> None:
+    """Apply existing custom properties and refresh fields as one compensated batch."""
+    if not isinstance(updates, Mapping):
+        raise TypeError("custom_property_updates_must_be_mapping")
+    items = tuple(updates.items())
+    if not items:
+        return
+    try:
+        properties = document.getDocumentProperties().getUserDefinedProperties()
+        previous = tuple(
+            (name, properties.getPropertyValue(name)) for name, _value in items
+        )
+    except Exception as exc:
+        raise WriterPropertyUpdateError("custom_property_refresh_preflight_failed") from exc
+
+    set_custom_document_properties(document, updates)
+    try:
+        refresh_writer_text_fields(document)
+    except Exception as exc:
+        rollback_failed = False
+        for name, old_value in reversed(previous):
+            try:
+                properties.setPropertyValue(name, old_value)
+            except Exception:
+                rollback_failed = True
+        if not rollback_failed:
+            try:
+                refresh_writer_text_fields(document)
+            except Exception:
+                rollback_failed = True
+        if rollback_failed:
+            raise WriterPropertyUpdateError(
+                "custom_property_refresh_failed_and_rollback_incomplete"
+            ) from exc
+        raise WriterPropertyUpdateError(
+            "custom_property_refresh_failed_and_rolled_back"
+        ) from exc
+
+
 def set_custom_document_property(
     document: object,
     property_name: str,
@@ -92,5 +136,6 @@ def set_custom_document_property(
 __all__ = [
     "WriterPropertyUpdateError",
     "set_custom_document_properties",
+    "set_custom_document_properties_and_refresh",
     "set_custom_document_property",
 ]

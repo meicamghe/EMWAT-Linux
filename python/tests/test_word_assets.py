@@ -54,6 +54,35 @@ class FakeDocument:
 
 
 class WordAssetMappingTests(unittest.TestCase):
+    def test_accepts_generic_image_mime_for_unresolved_external_parameter(self):
+        inventory = inspect_word_assets(config(
+            "<word-document><fields>"
+            "<field id='SignsStart&#8224;SignsEnd' mimetype='image/*' "
+            "paramId='signData' encryption='base64'/>"
+            "</fields></word-document>"
+        ))
+        self.assertEqual(inventory.images[0].mimetype, "image/*")
+        self.assertEqual(inventory.images[0].data, b"")
+        self.assertEqual(inventory.unresolved_external_parameter_fields, ((0, "signData"),))
+
+    def test_resolves_generic_image_mime_from_inline_payload_signature(self):
+        payload = base64.b64encode(b"\\x89PNG\\r\\n\\x1a\\npayload").decode("ascii")
+        inventory = inspect_word_assets(config(
+            "<word-document><fields>"
+            f"<field id='InlineImage' mimetype='image/*' encryption='base64'>{payload}</field>"
+            "</fields></word-document>"
+        ))
+        self.assertEqual(inventory.images[0].mimetype, "image/png")
+        self.assertEqual(inventory.images[0].data, b"\\x89PNG\\r\\n\\x1a\\npayload")
+
+    def test_rejects_unrecognized_generic_image_payload_signature(self):
+        with self.assertRaisesRegex(WriterAssetMappingError, "unsupported_image_payload_format"):
+            inspect_word_assets(config(
+                "<word-document><fields>"
+                "<field id='InlineImage' mimetype='image/*' encryption='base64'>AQID</field>"
+                "</fields></word-document>"
+            ))
+
     def test_extracts_image_bytes_and_all_twenty_signer_slots(self):
         xml = (
             "<word-document><fields>"
@@ -81,6 +110,10 @@ class WordAssetMappingTests(unittest.TestCase):
         self.assertEqual(inventory.signer_slots[1].person, "")
         self.assertEqual(inventory.images[0].data, b"\x01\x02\x03")
         self.assertEqual(inventory.images[0].mimetype, "image/png")
+        self.assertEqual(
+            (inventory.images[0].start_field_id, inventory.images[0].end_field_id),
+            ("SignOfSignerStart19", "SignOfSignerEnd19"),
+        )
         self.assertEqual(inventory.images[1].mimetype, "image/png")
         self.assertEqual(inventory.images[2].mimetype, "image/tif")
         self.assertEqual(inventory.empty_image_field_indices, (8,))
@@ -106,7 +139,13 @@ class WordAssetMappingTests(unittest.TestCase):
         ))
         self.assertEqual(inventory.images[0].data, b"")
         self.assertEqual(inventory.images[0].field_id, "SignsStart†SignsEnd")
+        self.assertEqual(
+            (inventory.images[0].start_field_id, inventory.images[0].end_field_id),
+            ("SignsStart", "SignsEnd"),
+        )
         self.assertEqual(inventory.images[0].external_parameter, "signData")
+        self.assertEqual(inventory.images[1].start_field_id, "SignOfSignerStart0")
+        self.assertEqual(inventory.images[1].end_field_id, "SignOfSignerEnd0")
         self.assertEqual(inventory.images[1].data, b"\x01\x02\x03")
         self.assertEqual(inventory.signer_slots[0].signature_image_field_index, 1)
         self.assertEqual(inventory.unresolved_external_parameter_fields, ((0, "signData"),))
@@ -218,6 +257,27 @@ class WordAssetMappingTests(unittest.TestCase):
             with self.assertRaisesRegex(WriterAssetMappingError, "rollback_incomplete"):
                 apply_writer_graphic_updates(document, (update,), Path(tmp))
 
+
+    def test_only_single_nonempty_twin_marker_pair_is_split(self):
+        inventory = inspect_word_assets(config(
+            "<word-document><fields>"
+            "<field id='SignsStart&#8224;SignsEnd' mimetype='image/png' encryption='base64'>AQID</field>"
+            "<field id='single' mimetype='image/png' encryption='base64'>AQID</field>"
+            "<field id='A&#8224;B&#8224;C' mimetype='image/png' encryption='base64'>AQID</field>"
+            "</fields></word-document>"
+        ))
+        self.assertEqual(
+            (inventory.images[0].start_field_id, inventory.images[0].end_field_id),
+            ("SignsStart", "SignsEnd"),
+        )
+        self.assertEqual(
+            (inventory.images[1].start_field_id, inventory.images[1].end_field_id),
+            (None, None),
+        )
+        self.assertEqual(
+            (inventory.images[2].start_field_id, inventory.images[2].end_field_id),
+            (None, None),
+        )
 
 if __name__ == "__main__":
     unittest.main()

@@ -1,0 +1,331 @@
+import base64
+import json
+import os
+from dataclasses import dataclass
+
+from emwat_linux.local_diagnostics import LocalDiagnosticCollector
+
+
+@dataclass
+class SafeEvidence:
+    field_ids: tuple[str, ...]
+    status: str
+
+
+def test_writes_private_metadata_only_report(tmp_path):
+    collector = LocalDiagnosticCollector(tmp_path)
+    path = collector.write_open_report(
+        session_id="session-123",
+        evidence=SafeEvidence(("LetterSubject", "letterId"), "captured"),
+        evidence_error=None,
+        template_mapping=None,
+        template_mapping_error=None,
+        image_mapping=None,
+        image_mapping_error=None,
+        asset_inventory=None,
+        asset_inventory_error=None,
+        field_catalog=None,
+        field_catalog_error=None,
+    )
+    report = json.loads(path.read_text(encoding="utf-8"))
+    assert report["schema"] == "emwat-linux-open-diagnostic-v1"
+    assert report["capture"]["word_writer_evidence"]["field_ids"] == [
+        "LetterSubject", "letterId"
+    ]
+    assert report["privacy"]["document_text_included"] is False
+    assert report["privacy"]["word_config_values_included"] is False
+    assert path.stat().st_mode & 0o777 == 0o600
+    assert tmp_path.stat().st_mode & 0o777 == 0o700
+
+
+def test_retention_is_bounded(tmp_path):
+    collector = LocalDiagnosticCollector(tmp_path, retain=2)
+    for index in range(3):
+        collector.write_open_report(
+            session_id=f"s-{index}",
+            evidence=SafeEvidence((f"field-{index}",), "ok"),
+            evidence_error=None,
+            template_mapping=None,
+            template_mapping_error=None,
+            image_mapping=None,
+            image_mapping_error=None,
+            asset_inventory=None,
+            asset_inventory_error=None,
+            field_catalog=None,
+            field_catalog_error=None,
+        )
+    assert len(list(tmp_path.glob("open-*.json"))) == 2
+
+
+def test_rejects_non_metadata_objects(tmp_path):
+    collector = LocalDiagnosticCollector(tmp_path)
+    try:
+        collector.write_open_report(
+            session_id="s",
+            evidence=object(),
+            evidence_error=None,
+            template_mapping=None,
+            template_mapping_error=None,
+            image_mapping=None,
+            image_mapping_error=None,
+            asset_inventory=None,
+            asset_inventory_error=None,
+            field_catalog=None,
+            field_catalog_error=None,
+        )
+    except TypeError as exc:
+        assert "unsupported_diagnostic_metadata_type" in str(exc)
+    else:
+        raise AssertionError("unsupported object was serialized")
+
+
+
+@dataclass
+class FakeImageAsset:
+    field_index: int
+    field_id: str
+    mimetype: str
+    data: bytes
+    external_parameter: str | None = None
+
+
+@dataclass
+class FakeAssetInventory:
+    images: tuple[FakeImageAsset, ...]
+    empty_image_field_indices: tuple[int, ...] = ()
+    unresolved_external_parameter_fields: tuple[tuple[int, str], ...] = ()
+
+
+@dataclass
+class FakeExternalParameterBinding:
+    field_index: int
+    field_id: str
+    parameter_id: str
+    present: bool
+    raw_value: str
+    mimetype: str | None = None
+    encryption: str | None = None
+    separator: str | None = None
+    concater: str | None = None
+    concator: str | None = None
+
+
+def test_reports_image_payload_presence_and_lengths_without_serializing_payloads(tmp_path):
+    collector = LocalDiagnosticCollector(tmp_path)
+    inventory = FakeAssetInventory(
+        images=(
+            FakeImageAsset(0, "InlineSignature", "image/png", b"private-image-payload"),
+            FakeImageAsset(1, "SignsStart†SignsEnd", "image/png", b"", "signData"),
+        ),
+        unresolved_external_parameter_fields=((1, "signData"),),
+    )
+    encoded_sign_data = base64.b64encode(b"X" * 1024).decode("ascii")
+    bindings = (
+        FakeExternalParameterBinding(
+            1, "SignsStart†SignsEnd", "signData", True, encoded_sign_data,
+            mimetype="image/jpeg", encryption="base64", separator="|",
+            concater="left-join", concator="right-join",
+        ),
+    )
+    path = collector.write_open_report(
+        session_id="image-session",
+        evidence=None,
+        evidence_error=None,
+        template_mapping=None,
+        template_mapping_error=None,
+        image_mapping=None,
+        image_mapping_error=None,
+        asset_inventory=inventory,
+        asset_inventory_error=None,
+        field_catalog=None,
+        field_catalog_error=None,
+        external_parameter_bindings=bindings,
+    )
+    encoded = path.read_text(encoding="utf-8")
+    report = json.loads(encoded)
+    metadata = report["capture"]["image_asset_metadata"]
+    assert metadata["image_field_count"] == 2
+    assert metadata["images"][0]["payload_present"] is True
+    assert metadata["images"][0]["payload_length_bytes"] == len(b"private-image-payload")
+    assert metadata["images"][1]["payload_present"] is False
+    assert metadata["images"][1]["external_parameter_present"] is True
+    assert metadata["images"][1]["external_parameter_length_chars"] == len(encoded_sign_data)
+    assert metadata["images"][1]["decode_status"] == "decoded"
+    assert metadata["images"][1]["decoded_segment_count"] == 1
+    assert metadata["images"][1]["decoded_segment_lengths_bytes"] == [1024]
+    assert metadata["images"][1]["native_minimum_size_passed"] == [True]
+    assert metadata["images"][1]["external_parameter_mimetype"] == "image/jpeg"
+    assert metadata["images"][1]["external_parameter_encryption"] == "base64"
+    assert metadata["images"][1]["external_parameter_separator"] == "|"
+    assert metadata["images"][1]["external_parameter_concater"] == "left-join"
+    assert metadata["images"][1]["external_parameter_concator"] == "right-join"
+    assert metadata["unresolved_external_parameters"] == [{
+        "field_index": 1,
+        "parameter_id": "signData",
+        "present": True,
+        "value_length_chars": len(encoded_sign_data),
+        "mimetype": "image/jpeg",
+        "encryption": "base64",
+        "separator": "|",
+        "concater": "left-join",
+        "concator": "right-join",
+        "decode_status": "decoded",
+        "decoded_segment_count": 1,
+        "decoded_segment_lengths_bytes": [1024],
+        "native_minimum_size_passed": [True],
+    }]
+    assert report["privacy"]["image_bytes_included"] is False
+    assert report["privacy"]["decoded_external_image_bytes_included"] is False
+    assert report["privacy"]["image_payload_metadata_included"] is True
+    assert "private-image-payload" not in encoded
+    assert encoded_sign_data not in encoded
+
+
+@dataclass
+class FakeWordConfigField:
+    field_id: str
+    text: str
+    attributes: dict[str, str]
+
+
+def test_reports_letter_images_parameter_presence_and_length_only(tmp_path):
+    collector = LocalDiagnosticCollector(tmp_path)
+    secret_payload = '[{"imageName":"private.png","encoding":"base64","base64":"PRIVATE"}]'
+    path = collector.write_open_report(
+        session_id="letter-images-session",
+        evidence=None,
+        evidence_error=None,
+        template_mapping=None,
+        template_mapping_error=None,
+        image_mapping=None,
+        image_mapping_error=None,
+        asset_inventory=None,
+        asset_inventory_error=None,
+        field_catalog=None,
+        field_catalog_error=None,
+        auxiliary_parameters={"letterImages": secret_payload},
+    )
+    encoded = path.read_text(encoding="utf-8")
+    report = json.loads(encoded)
+    assert report["capture"]["letter_images_parameter_metadata"] == {
+        "parameter_present": True,
+        "value_present": True,
+        "length_chars": len(secret_payload),
+        "ampersand_delimiter_count": secret_payload.count("&"),
+        "ampersand_segment_count": secret_payload.count("&") + 1,
+    }
+    assert report["privacy"]["auxiliary_parameter_values_included"] is False
+    assert report["privacy"]["letter_images_parameter_metadata_included"] is True
+    assert secret_payload not in encoded
+    assert "private.png" not in encoded
+    assert "PRIVATE" not in encoded
+
+
+def test_reports_presence_and_length_for_native_date_fields_without_values(tmp_path):
+    collector = LocalDiagnosticCollector(tmp_path)
+    path = collector.write_open_report(
+        session_id="native-date-session",
+        evidence=None,
+        evidence_error=None,
+        template_mapping=None,
+        template_mapping_error=None,
+        image_mapping=None,
+        image_mapping_error=None,
+        asset_inventory=None,
+        asset_inventory_error=None,
+        field_catalog=None,
+        field_catalog_error=None,
+        word_config_fields=(
+            FakeWordConfigField(
+                "LetterRegistrationDate", "private-date-value",
+                {"mimetype": "text/plain", "encryption": "urlencoded"},
+            ),
+            FakeWordConfigField(
+                "LetterRegistrationNo", "private-letter-number",
+                {"mimetype": "text/plain", "encryption": ""},
+            ),
+            FakeWordConfigField("letterId", "do-not-conflate", {}),
+            FakeWordConfigField(
+                "RtlDate", "private-gate-marker",
+                {"mimetype": "text/plain", "encryption": ""},
+            ),
+        ),
+    )
+    encoded = path.read_text(encoding="utf-8")
+    report = json.loads(encoded)
+    metadata = report["capture"]["native_special_field_metadata"]
+    assert [(item["field_id"], item["role"], item["content_present"], item["content_length_chars"])
+            for item in metadata] == [
+        ("LetterRegistrationDate", "transform_target", True, len("private-date-value")),
+        ("LetterRegistrationNo", "transform_target", True, len("private-letter-number")),
+        ("letterId", "letter_number_target", True, len("do-not-conflate")),
+        ("RtlDate", "gate_marker_candidate", True, len("private-gate-marker")),
+    ]
+    assert report["privacy"]["native_special_field_values_included"] is False
+    assert report["privacy"]["native_special_field_metadata_included"] is True
+    assert report["privacy"]["image_payload_metadata_included"] is False
+    assert "private-date-value" not in encoded
+    assert "private-letter-number" not in encoded
+    assert "private-gate-marker" not in encoded
+    assert "do-not-conflate" not in encoded
+
+
+def test_reports_signature_field_pair_presence_without_values(tmp_path):
+    collector = LocalDiagnosticCollector(tmp_path)
+    path = collector.write_open_report(
+        session_id="signature-pairs-session",
+        evidence=None,
+        evidence_error=None,
+        template_mapping=None,
+        template_mapping_error=None,
+        image_mapping=None,
+        image_mapping_error=None,
+        asset_inventory=None,
+        asset_inventory_error=None,
+        field_catalog=None,
+        field_catalog_error=None,
+        word_config_fields=(
+            FakeWordConfigField("SignOfSenderStart", "private-sender-start", {}),
+            FakeWordConfigField("SignOfSenderEnd", "private-sender-end", {}),
+            FakeWordConfigField("SignOfSignerStart0", "private-signer-start", {}),
+            FakeWordConfigField("SignOfSignerEnd0", "", {}),
+        ),
+    )
+    encoded = path.read_text(encoding="utf-8")
+    report = json.loads(encoded)
+    metadata = report["capture"]["signature_field_pair_metadata"]
+    assert metadata == [
+        {
+            "pair_id": "SignOfSender",
+            "start_field_id": "SignOfSenderStart",
+            "start_field_present": True,
+            "start_field_index": 0,
+            "start_content_present": True,
+            "end_field_id": "SignOfSenderEnd",
+            "end_field_present": True,
+            "end_field_index": 1,
+            "end_content_present": True,
+            "field_pair_complete": True,
+            "content_pair_complete": True,
+        },
+        {
+            "pair_id": "SignOfSigner0",
+            "start_field_id": "SignOfSignerStart0",
+            "start_field_present": True,
+            "start_field_index": 2,
+            "start_content_present": True,
+            "end_field_id": "SignOfSignerEnd0",
+            "end_field_present": True,
+            "end_field_index": 3,
+            "end_content_present": False,
+            "field_pair_complete": True,
+            "content_pair_complete": False,
+        },
+    ]
+    assert report["privacy"]["signature_field_pair_metadata_included"] is True
+    assert report["privacy"]["signature_field_pair_values_included"] is False
+    for secret in (
+        "private-sender-start", "private-sender-end",
+        "private-signer-start", "private-signer-end",
+    ):
+        assert secret not in encoded

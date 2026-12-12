@@ -6,8 +6,9 @@ recovery snapshots while it is open, tracks the last confirmed-saved Word
 copy separately, and returns that copy after close. Recovery snapshots use
 the Linux-native owner-only store, not the Windows .easz archive format.
 
-EMWAT-specific field IDs, signData, permissions, and cancellation semantics
-are intentionally not guessed here. Those mappings require verified fixtures.
+Only exact, unique text custom-property mappings are applied after open.
+Direct-range fields, image/signData anchors, permissions, and cancellation
+semantics still require separate verified mappings.
 """
 from __future__ import annotations
 
@@ -20,15 +21,16 @@ import subprocess
 import tempfile
 from threading import Event, Lock, RLock, Thread
 import time
-from typing import Callable
+from typing import Callable, Mapping
 
 from emwat_linux.close_trace import CloseLifecycleEvent, CloseLifecycleTrace
 from emwat_linux.editword_request import EditWordDocumentRequest
 from emwat_linux.office_adapter import CloseDisposition, OfficeCloseEvent
 from emwat_linux.recovery_store import RecoverySnapshotStore
-from emwat_linux.writer_fields import refresh_writer_text_fields
+from emwat_linux.writer_fields import refresh_writer_text_fields, set_writer_text_ranges
 from emwat_linux.word_assets import (
     WordAssetInventory,
+    WriterAssetMappingError,
     apply_writer_graphic_updates,
     build_writer_graphic_updates,
     inspect_word_assets,
@@ -40,9 +42,15 @@ from emwat_linux.template_mapping import (
     inspect_template_mapping,
 )
 from emwat_linux.image_mapping import ImageMappingInventory, inspect_word_image_mapping
+from emwat_linux.local_diagnostics import LocalDiagnosticCollector
 from emwat_linux.word_config import WordDocumentConfig
+from emwat_linux.word_config_apply import (
+    WordConfigApplyReport,
+    apply_exact_word_config_custom_properties,
+)
 from emwat_linux.word_config_updates import (
     as_custom_property_update_mapping,
+    build_word_config_text_range_updates,
     build_word_config_text_updates,
 )
 from emwat_linux.emwat_field_catalog import (
@@ -57,6 +65,17 @@ from emwat_linux.word_writer_evidence import (
 
 _CFB_SIGNATURE = bytes.fromhex("D0CF11E0A1B11AE1")
 _ZIP_SIGNATURES = (b"PK\x03\x04", b"PK\x05\x06", b"PK\x07\x08")
+_SAFE_ASSET_INVENTORY_ERROR_CODES = frozenset({
+    "unsupported_image_mimetype",
+    "unsupported_image_payload_format",
+    "signer_metadata_must_be_text",
+    "duplicate_signer_metadata_field",
+    "signer_signature_field_not_image",
+    "image_field_requires_base64",
+    "image_field_payload_not_binary",
+    "image_field_size_exceeded",
+    "total_image_payload_size_exceeded",
+})
 
 
 def _file_url(path: Path) -> str:
@@ -259,6 +278,8 @@ class _OfficeHandle:
         self.word_asset_inventory_error: str | None = None
         self.word_config_field_catalog: WordConfigFieldCatalog | None = None
         self.word_config_field_catalog_error: str | None = None
+        self.word_config_apply_report: WordConfigApplyReport | None = None
+        self.word_config_apply_error: str | None = None
 
     def mark_closed(self) -> None:
         if not self._closed_once:
@@ -286,6 +307,8 @@ class LibreOfficeAdapter:
         close_timeout_seconds: float | None = None,
         recovery_store: RecoverySnapshotStore | None = None,
         recovery_interval_seconds: float = 10.0,
+        diagnostics_enabled: bool = False,
+        diagnostics_root: str | Path | None = None,
     ) -> None:
         def positive_finite_seconds(value: object) -> bool:
             if isinstance(value, bool) or not isinstance(value, (int, float)):
@@ -311,6 +334,9 @@ class LibreOfficeAdapter:
         self._close_timeout = close_timeout_seconds
         self._recovery_store = recovery_store if recovery_store is not None else RecoverySnapshotStore()
         self._recovery_interval = recovery_interval_seconds
+        if not isinstance(diagnostics_enabled, bool):
+            raise TypeError("diagnostics_enabled_must_be_boolean")
+        self._diagnostics = LocalDiagnosticCollector(diagnostics_root) if diagnostics_enabled else None
 
     def _uno_runtime(self) -> object:
         if self._uno is None:
@@ -352,10 +378,9 @@ class LibreOfficeAdapter:
     ) -> object:
         """Open the captured Word payload and attach isolated UNO listeners.
 
-        The parsed request config is retained on ``request`` but is not applied
-        here: EMWAT field IDs, twin-field rules, image anchors, and print-time
-        substitutions still require verified native mappings. Call the explicit
-        property-update API only with an externally verified property map.
+        Apply only exact, unique text fields whose IDs match existing Writer
+        custom properties and DocInfo.Custom fields. Ambiguous fields, direct
+        Field.Result.Text targets, and all image/signData fields remain untouched.
         """
         work_dir = Path(tempfile.mkdtemp(prefix="emwat-lo-"))
         process: subprocess.Popen[bytes] | None = None
@@ -410,7 +435,19 @@ class LibreOfficeAdapter:
                 self._property(uno, "FilterName", "MS Word 97"),
                 self._property(uno, "Overwrite", True),
             )
-            # Capture a known-good baseline before the user can make edits.
+            word_config_apply_report = None
+            word_config_apply_error = None
+            try:
+                writer_catalog = inspect_writer_document(document)
+                word_config_apply_report = apply_exact_word_config_custom_properties(
+                    document, request.config, writer_catalog
+                )
+            except Exception:
+                # Field application is best-effort; never block opening the letter
+                # or retain UNO exception text that may contain document details.
+                word_config_apply_error = "word_config_custom_property_update_unavailable"
+
+            # The recovery baseline must include the initial native-like field fill.
             document.storeToURL(_file_url(saved_state_path), snapshot_properties)
             if not saved_state_path.is_file():
                 raise RuntimeError("libreoffice_initial_saved_state_missing")
@@ -425,10 +462,23 @@ class LibreOfficeAdapter:
             )
             handle.snapshot_properties = snapshot_properties
             handle.saved_document_path = saved_state_path
+            handle.word_config_apply_report = word_config_apply_report
+            handle.word_config_apply_error = word_config_apply_error
+            set_modified = getattr(document, "setModified", None)
+            if callable(set_modified):
+                try:
+                    set_modified(False)
+                except Exception:
+                    pass
             # Stage-A WordConfig/Writer inventory is read-only. A catalog failure
             # must never prevent opening the user's document; retain only a
             # value-free status code for diagnostics.
-            self._capture_word_writer_evidence(handle, request.config)
+            self._capture_word_writer_evidence(
+                handle,
+                request.config,
+                request.external_parameter_bindings,
+                request.extra_parameters,
+            )
             close_listener = _DocumentCloseListener(
                 document,
                 _file_url(saved_state_path),
@@ -587,6 +637,8 @@ class LibreOfficeAdapter:
         self,
         handle: _OfficeHandle,
         config: WordDocumentConfig,
+        external_parameter_bindings: tuple[object, ...] = (),
+        auxiliary_parameters: Mapping[str, str] | None = None,
     ) -> None:
         """Attach a value-free Stage-A inventory without blocking document open."""
         handle.word_writer_evidence = None
@@ -608,9 +660,16 @@ class LibreOfficeAdapter:
 
         try:
             handle.word_asset_inventory = inspect_word_assets(config)
+        except WriterAssetMappingError as exc:
+            # These allowlisted codes are fixed by word_assets.py. Never persist
+            # exception text outside this closed set: it could contain payload data.
+            code = str(exc)
+            handle.word_asset_inventory_error = (
+                code if code in _SAFE_ASSET_INVENTORY_ERROR_CODES
+                else "word_asset_inventory_unavailable"
+            )
         except Exception:
-            # Retain only a fixed status code; image bytes and signer metadata
-            # must never leak through diagnostic strings.
+            # Keep unexpected parser/runtime failures value-free and non-blocking.
             handle.word_asset_inventory_error = "word_asset_inventory_unavailable"
 
         try:
@@ -643,6 +702,32 @@ class LibreOfficeAdapter:
             )
         except Exception:
             handle.word_image_mapping_inventory_error = "word_image_mapping_inventory_unavailable"
+
+        # Strictly opt-in, local, metadata-only, and best-effort.
+        if self._diagnostics is not None:
+            try:
+                self._diagnostics.write_open_report(
+                    session_id=handle.recovery_session_id,
+                    evidence=handle.word_writer_evidence,
+                    evidence_error=handle.word_writer_evidence_error,
+                    template_mapping=handle.template_mapping_inventory,
+                    template_mapping_error=handle.template_mapping_inventory_error,
+                    image_mapping=handle.word_image_mapping_inventory,
+                    image_mapping_error=handle.word_image_mapping_inventory_error,
+                    asset_inventory=handle.word_asset_inventory,
+                    asset_inventory_error=handle.word_asset_inventory_error,
+                    field_catalog=handle.word_config_field_catalog,
+                    field_catalog_error=handle.word_config_field_catalog_error,
+                    word_config_apply_report=handle.word_config_apply_report,
+                    word_config_apply_error=handle.word_config_apply_error,
+                    external_parameter_bindings=external_parameter_bindings,
+                    word_config_fields=config.fields,
+                    auxiliary_parameters=auxiliary_parameters,
+                )
+            except Exception:
+                handle.word_writer_evidence_error = (
+                    handle.word_writer_evidence_error or "local_diagnostic_write_failed"
+                )
 
     def audit_word_writer_evidence(
         self,
@@ -696,6 +781,30 @@ class LibreOfficeAdapter:
         if mapping:
             self.apply_custom_property_updates(handle, mapping)
         return tuple(mapping)
+
+    def apply_word_config_text_ranges(
+        self,
+        handle: object,
+        config: WordDocumentConfig,
+        target_ranges_by_field_index: object,
+    ) -> tuple[int, ...]:
+        """Apply decoded WordConfig text to explicitly mapped Writer XTextRanges.
+
+        The caller must provide stable, non-overlapping ranges obtained from
+        verified template fixtures. This method performs no field-name,
+        bookmark, positional, or enumeration-order inference. It does not
+        refresh fields afterward because these are direct range replacements.
+        """
+        if not isinstance(handle, _OfficeHandle):
+            raise TypeError("invalid_libreoffice_handle")
+        updates = build_word_config_text_range_updates(
+            config, target_ranges_by_field_index
+        )
+        with handle.snapshot_lock:
+            set_writer_text_ranges(tuple(
+                (item.target_range, item.value) for item in updates
+            ))
+        return tuple(item.field_index for item in updates)
 
     def apply_writer_graphic_updates(
         self,

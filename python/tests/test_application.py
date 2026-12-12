@@ -130,7 +130,10 @@ class ApplicationCompositionTests(unittest.TestCase):
                 port=port,
             )
             try:
-                adapter_type.assert_called_once_with(recovery_store=recovery_store)
+                adapter_type.assert_called_once_with(
+                    recovery_store=recovery_store,
+                    diagnostics_enabled=False,
+                )
             finally:
                 server.server_close()
 

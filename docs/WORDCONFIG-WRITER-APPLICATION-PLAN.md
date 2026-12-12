@@ -10,6 +10,37 @@ Status: implementation boundary and acceptance contract; no guessed field mappin
 - `field_mapping_audit` reports exact-name intersections and unambiguous case-only candidates. It deliberately does not treat enumeration-order similarity as semantic equivalence.
 - `LibreOfficeAdapter.open_document()` currently opens the document payload but does not apply WordConfig to Writer. This is the remaining integration gap.
 
+## Native Word setter and Writer boundary — 2026-12-08
+
+The Office 10 WordXP.pas imported interface declaration resolves the native
+plain-text writer in FillImageField:
+- Wordxp.Field +0x40 = Get_Result;
+- Wordxp.Range +0x20 = Set_Text (the prepared string is passed);
+- Wordxp.Field +0x38 = Set_Locked(True).
+
+FillTextField dispatches empty and text/plain descriptors into this routine.
+The +0x64 TDocumentCProperty lookup that logs CustomDocumentProperties[index]
+returns early and is not a proven custom-property setter. One route calls _Document.Unprotect at +0x2F0 before the text setter and
+_Document.Protect at +0x2EC afterward. Protect.Type comes from TWordViwer+0xFC,
+NoReset from a local OleVariant, and Password from TWordViwer+0x100; the
+NoReset value and field producers remain open.
+
+The Linux adapter now has two explicit low-level operations:
+- existing custom-property updates through exact UNO user-defined property names;
+- a rollback-safe XTextRange batch update, which requires caller-supplied
+  stable, non-overlapping ranges.
+
+No automatic field-name, bookmark, position, or enumeration-order mapping
+is enabled. The production request path does not yet invoke the new range
+helper. A real UNO bookmark-range test now replaces Persian text, saves/exports,
+reopens the returned Word document, and verifies persistence; focused unit tests
+cover preflight, duplicate range identity, MIME/image/external-parameter rejects,
+empty values, and rollback compensation. These tests validate the primitive,
+not the mapping. A fixture-backed DOCX + exact wordConfig mapping is still required.
+
+Detailed native proof:
+[Word XP type-library setter trace](WORDXP-TYPELIB-FIELD-RANGE-SETTER-TRACE-2026-12-08.md).
+
 ## Mapping policy
 
 A mapping candidate is not a mapping decision. Production application must require all of the following:

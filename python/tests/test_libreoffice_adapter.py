@@ -6,6 +6,7 @@ from pathlib import Path
 
 from emwat_linux.word_config import parse_word_config
 from emwat_linux.writer_inspector import WriterDocumentCatalog
+from emwat_linux.word_assets import WriterAssetMappingError
 
 from emwat_linux.libreoffice_adapter import (
     LibreOfficeAdapter,
@@ -169,6 +170,49 @@ class LibreOfficeAdapterUnitTests(unittest.TestCase):
             handle.template_mapping_inventory_error, "writer_inventory_unavailable"
         )
         self.assertNotIn("sensitive UNO diagnostic", repr(handle.word_writer_evidence_error))
+
+    def test_asset_inventory_reports_only_allowlisted_failure_codes(self):
+        handle = _OfficeHandle(
+            process=FakeProcess(), document=object(), close_listener=None,
+            work_dir=Path("."), recovery_session_id="asset-inventory-failure",
+        )
+        config = parse_word_config(
+            __import__("base64").b64encode(b"<word-document/>").decode()
+        )
+        catalog = WriterDocumentCatalog(
+            bookmarks=(), named_ranges=(), text_sections=(), text_tables=(),
+            text_frames=(), graphic_objects=(), document_indexes=(), text_fields=(),
+            custom_document_properties=(),
+            custom_document_properties_in_info_order=(),
+        )
+        with patch(
+            "emwat_linux.libreoffice_adapter.inspect_word_assets",
+            side_effect=WriterAssetMappingError("unsupported_image_payload_format"),
+        ), patch(
+            "emwat_linux.libreoffice_adapter.inspect_writer_document",
+            return_value=catalog,
+        ):
+            LibreOfficeAdapter()._capture_word_writer_evidence(handle, config)
+        self.assertEqual(
+            handle.word_asset_inventory_error, "unsupported_image_payload_format"
+        )
+
+        handle2 = _OfficeHandle(
+            process=FakeProcess(), document=object(), close_listener=None,
+            work_dir=Path("."), recovery_session_id="asset-inventory-unknown-failure",
+        )
+        with patch(
+            "emwat_linux.libreoffice_adapter.inspect_word_assets",
+            side_effect=WriterAssetMappingError("private image bytes must not leak"),
+        ), patch(
+            "emwat_linux.libreoffice_adapter.inspect_writer_document",
+            return_value=catalog,
+        ):
+            LibreOfficeAdapter()._capture_word_writer_evidence(handle2, config)
+        self.assertEqual(
+            handle2.word_asset_inventory_error, "word_asset_inventory_unavailable"
+        )
+        self.assertNotIn("private image bytes", repr(handle2.word_asset_inventory_error))
 
     def test_template_inventory_failure_does_not_discard_writer_evidence(self):
         handle = _OfficeHandle(

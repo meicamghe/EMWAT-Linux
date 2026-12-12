@@ -37,6 +37,11 @@ jobs:
           set -eu
           sh -n packaging/build-offline-bundle.sh
           sh -n packaging/install-offline-bundle.sh
+          grep -F 'emwat-linux-install-user-service' packaging/install-offline-bundle.sh
+          if grep -F 'install the sibling emwat.service' packaging/install-offline-bundle.sh; then
+            echo 'Stale manual service-install guidance found' >&2
+            exit 1
+          fi
           sh -n packaging/build-application-package.sh
           test -s packaging/systemd/emwat-linux-bridge.service
           test -s packaging/systemd/bridge.env.example
@@ -61,9 +66,9 @@ jobs:
           tar -tzf "$archive" | grep -E '/debs/python3-uno_[^/]*\.deb$'
           tar -xOzf "$archive" emwat-linux-offline-ubuntu-26.04-amd64/emwat-linux-bridge.service | grep -F 'python3 -m emwat_linux.service'
 
-      - name: Prepare offline test image with existing LibreOffice Writer
+      - name: Prepare offline test images with existing LibreOffice Writer ABIs
         run: |
-          docker build --platform linux/amd64 -t emwat-offline-test:ubuntu-26.04 - <<'DOCKERFILE'
+          docker build --platform linux/amd64 -t emwat-offline-test:ubuntu-26.04-lo-26.2.7.3 - <<'DOCKERFILE'
           FROM ubuntu:26.04
           RUN apt-get update && DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends libreoffice-writer && rm -rf /var/lib/apt/lists/*
           DOCKERFILE
@@ -75,7 +80,7 @@ jobs:
           tar -xzf "$archive" -C "$RUNNER_TEMP/emwat-offline-extract"
           bundle="$RUNNER_TEMP/emwat-offline-extract/emwat-linux-offline-ubuntu-26.04-amd64"
           docker run --rm --network none --platform linux/amd64 \
-            -v "$bundle:/bundle:ro" emwat-offline-test:ubuntu-26.04 bash -euxc '
+            -v "$bundle:/bundle:ro" emwat-offline-test:ubuntu-26.04-lo-26.2.7.3 bash -euxc '
               sh /bundle/install-offline-bundle.sh
               dpkg-query -W -f="\${Version}" emwat-linux | grep -Fx 0.1.0
               python3 -c "import emwat_linux; import emwat_linux.gtk_desktop; import emwat_linux.service"
@@ -83,9 +88,25 @@ jobs:
               grep -F "\"name\": \"uno\"" /tmp/emwat-doctor.json
               test -x /usr/bin/emwat-linux
               test -x /usr/bin/emwat-linux-doctor
+              test -x /usr/bin/emwat-linux-install-user-service
+              test -s /usr/lib/emwat-linux/packaging/install-user-service.sh
               test -s /usr/lib/emwat-linux/systemd/emwat-linux-bridge.service
               test -s /usr/lib/emwat-linux/systemd/bridge.env.example
               test -s /usr/lib/emwat-linux/packaging/emwat-linux-session-start.sh
+              tmp_service=$(mktemp -d)
+              mkdir -p "$tmp_service/bin" "$tmp_service/home" "$tmp_service/run" "$tmp_service/data"
+              python3 -c "import socket, sys; sock = socket.socket(socket.AF_UNIX); sock.bind(sys.argv[1]); sock.close()" "$tmp_service/run/bus"
+              printf "%s\n" "#!/bin/sh" "printf \"%s\\n\" \"\$*\" >> \"\$SYSTEMCTL_LOG\"" "exit 0" > "$tmp_service/bin/systemctl"
+              printf "%s\n" "#!/bin/sh" "exit 0" > "$tmp_service/bin/ss"
+              chmod +x "$tmp_service/bin/systemctl" "$tmp_service/bin/ss"
+              HOME="$tmp_service/home" XDG_CONFIG_HOME="$tmp_service/home/.config" XDG_DATA_HOME="$tmp_service/data" XDG_RUNTIME_DIR="$tmp_service/run" SYSTEMCTL_LOG="$tmp_service/systemctl.log" PATH="$tmp_service/bin:$PATH" emwat-linux-install-user-service
+              test -s "$tmp_service/home/.config/systemd/user/emwat-linux-bridge.service"
+              test "$(readlink "$tmp_service/home/.config/systemd/user/emwat.service")" = "emwat-linux-bridge.service"
+              test "$(readlink "$tmp_service/home/.config/systemd/user/default.target.wants/emwat-linux-bridge.service")" = "../emwat-linux-bridge.service"
+              test -s "$tmp_service/home/.config/autostart/emwat-linux-bridge.desktop"
+              grep -Fx -- "--user enable emwat-linux-bridge.service" "$tmp_service/systemctl.log"
+              grep -Fx -- "--user start emwat-linux-bridge.service" "$tmp_service/systemctl.log"
+              rm -rf "$tmp_service"
               grep -F "python3 -m emwat_linux.service" /usr/lib/emwat-linux/systemd/emwat-linux-bridge.service
               grep -Fx "WantedBy=default.target" /usr/lib/emwat-linux/systemd/emwat-linux-bridge.service
               grep -Fx "KillMode=process" /usr/lib/emwat-linux/systemd/emwat-linux-bridge.service
@@ -118,6 +139,22 @@ jobs:
               command -v simple-scan
             '
 
+      - name: Verify supported Ubuntu 26.04 UNO binding metadata
+        run: |
+          archive="$RUNNER_TEMP/emwat-offline-output/emwat-linux-offline-ubuntu-26.04-amd64.tar.gz"
+          mkdir -p "$RUNNER_TEMP/emwat-offline-extract-26.2.6.3"
+          tar -xzf "$archive" -C "$RUNNER_TEMP/emwat-offline-extract-26.2.6.3"
+          bundle="$RUNNER_TEMP/emwat-offline-extract-26.2.6.3/emwat-linux-offline-ubuntu-26.04-amd64"
+          legacy="$bundle/debs/python3-uno_26.2.6.3-0ubuntu0.26.04.2_amd64.deb"
+          test -s "$legacy"
+          dpkg-deb -f "$legacy" Version | grep -Fx "4:26.2.6.3-0ubuntu0.26.04.2"
+          dpkg-deb -f "$legacy" Depends | grep -F "libreoffice-core (= 4:26.2.6.3-0ubuntu0.26.04.2)"
+          echo "The 26.2.6.3 binding is packaged; runtime ABI installation still requires an existing matching Writer."
+          ga="$bundle/debs/python3-uno_26.2.5.2-0ubuntu0.26.04.1_amd64.deb"
+          test -s "$ga"
+          dpkg-deb -f "$ga" Version | grep -Fx "4:26.2.5.2-0ubuntu0.26.04.1"
+          dpkg-deb -f "$ga" Depends | grep -F "libreoffice-core (= 4:26.2.5.2-0ubuntu0.26.04.1)"
+          echo "The 26.2.5.2 GA binding is packaged and its exact ABI dependency is verified."
       - name: Upload offline installer
         uses: actions/upload-artifact@v4
         with:

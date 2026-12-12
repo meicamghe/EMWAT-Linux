@@ -1,12 +1,22 @@
 # Ubuntu installation and integration workstreams
 
-Status: implementation scaffolding; not a release-ready installer. Product target and UI toolkit are decided: Linux-only, GTK 4 + PyGObject, LibreOffice Writer via UNO.
-Date: 2026-11-18
+Status: historical engineering/workstream guide; superseded for deployment by the Ubuntu 26.04 offline bundle guide. The offline installer and per-user systemd service are now implemented and CI-tested, but live Almas and target-desktop acceptance remain open.
+Last reconciled: 2026-12-12.
+Product target: Linux-only, GTK 4 + PyGObject, LibreOffice Writer via UNO.
 
 This document separates the components that can already be installed/tested from
 the runtime contracts and product decisions that still block a supported desktop
 release. It intentionally does not claim Almas Gam compatibility, physical
 scanner support, Windows `.easz` compatibility, or a finished GUI.
+
+
+## Current deployment checkpoint — 2026-12-12
+
+The current user-installable test path is the Ubuntu 26.04 amd64 offline bundle documented in [UBUNTU-26.04-OFFLINE-BUNDLE.md](UBUNTU-26.04-OFFLINE-BUNDLE.md), not the manual development commands retained in the historical sections below.
+
+The latest CI artifact (`16622865355`) passed clean-container installation with networking disabled. It includes the EMWAT Python bridge package, per-user systemd unit and helper, runtime dependencies, and three matching `python3-uno` ABI variants. It deliberately excludes LibreOffice and bundled fonts. Optional user-provided `.ttf`/`.otf` files may be placed in a sibling `fonts/` folder.
+
+CI success does not establish live Almas compatibility, target desktop user-bus activation, Word field/signature parity, or physical printer/scanner support. Use [PROJECT-STATUS.md](PROJECT-STATUS.md) and [RELEASE-ACCEPTANCE-MATRIX.md](RELEASE-ACCEPTANCE-MATRIX.md) for current blockers. The manual venv/native build instructions in this file remain useful for development only; they are not the supported end-user installation procedure.
 
 ## 1. Native library installation
 

@@ -1,0 +1,195 @@
+name: Analyze Almas letter fields and signature image path
+
+on:
+  push:
+    branches:
+      - release/offline-test-baseline-20261205
+    paths:
+      - '.github/workflows/analyze-almas-letter-field-image-path.yml'
+      - 'analysis-input/EmwatMethods.bpl1'
+      - 'tools/trace_td32_procedure.py'
+      - 'tools/trace_td32_callers.py'
+      - 'tools/trace_pe_target.py'
+      - 'tools/scan_pe_pointer_refs.py'
+      - 'tools/decode_pe_strings.py'
+      - 'tools/list_td32_symbols.py'
+      - 'tools/scan_td32_class_field_refs.py'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  native-word-field-and-image-traces:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install static-analysis dependencies
+        run: pip install pefile capstone
+      - name: Trace field discovery, text writing, twin fields and image insertion concurrently
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p almas-letter-trace
+          targets=(004B7724 005EE82C 004A0148 004A017E 004A0C08 004D1148 004C0550 004C0410 004C19C0 004C009C 004C02EC 004BC170 004BC278 004BC2C4 004BC30C 004BC980 004BCA88 004BFC18 004BFD38 004BFF1C 004BFDB0 004C2B20 004C2DE0 004C436C 004C4DBC 004C2EFC 004C17CC 004BB81C 004CB638 004CB1B4 004D1808 004D1454 004D1B30 004D281C 0042CA50 0042C770 0042B55C 0042AE94 0043EBCC 0043EB14 00431400 00431454 004314D0 0043EC28 0043E210 00445B70 004A017E)
+          pids=()
+          for target in "${targets[@]}"; do
+            (
+              set -e
+              python tools/trace_td32_procedure.py analysis-input/EmwatMethods.bpl1 0x$target "almas-letter-trace/procedure-$target.md" --skip-data
+              python tools/trace_td32_callers.py analysis-input/EmwatMethods.bpl1 0x$target "almas-letter-trace/callers-$target.md"
+              python tools/scan_pe_pointer_refs.py analysis-input/EmwatMethods.bpl1 0x$target "almas-letter-trace/pointers-$target.md"
+            ) &
+            pids+=("$!")
+          done
+          status=0
+          for pid in "${pids[@]}"; do wait "$pid" || status=1; done
+          exit "$status"
+      - name: Extend critical field and image procedures
+        shell: bash
+        run: |
+          set -euo pipefail
+          specs=("004B7724 6200" "005EE82C 1200" "004A0148 1800" "004A017E 1800" "004A0C08 1800" "004D1148 1100" "004C0550 5200" "004C0410 700" "004C19C0 6200" "004C009C 1000" "004C02EC 900" "004BC170 900" "004BC30C 2200" "004BC980 1400" "004C2B20 1400" "004C436C 1600" "004C4DBC 1800" "004C2EFC 1800" "004C17CC 1200" "004BB81C 2600" "004CB638 5900" "004CB1B4 1400" "004D1808 1100" "004D1454 1300" "004D1B30 2600" "004D281C 600" "004C2DE0 500" "0042CA50 220" "0042C770 180" "0042B55C 180" "0042AE94 180" "0043EBCC 180" "0043EB14 180" "004A017E 1400" "004BCA88 13000" "004BFC18 400" "004BFD38 250" "004BFF1C 500" "004BC278 180" "004BC2C4 220" "004BFDB0 500" "00431400 180" "00431454 240" "004314D0 240" "0043EC28 180" "0043E210 160" "00445B70 240")
+          pids=()
+          for spec in "${specs[@]}"; do
+            (
+              set -e
+              read -r target size <<< "$spec"
+              python tools/trace_pe_target.py analysis-input/EmwatMethods.bpl1 0x$target "almas-letter-trace/extended-$target.md" "$size" ret
+            ) &
+            pids+=("$!")
+          done
+          status=0
+          for pid in "${pids[@]}"; do wait "$pid" || status=1; done
+          exit "$status"
+      - name: Trace late-bound Word COM helper called by ProcessWords
+        shell: bash
+        run: |
+          set -euo pipefail
+          python tools/trace_pe_target.py analysis-input/EmwatMethods.bpl1 0x00445B70 almas-letter-trace/extended-00445B70.md 700 ret
+      - name: Trace separate letterImages input and CreateImageFile pipeline
+        shell: bash
+        run: |
+          set -euo pipefail
+          for target in 0x004A0148 0x004A017E 0x004A0C08; do
+            addr=${target#0x}
+            python tools/trace_td32_procedure.py analysis-input/EmwatMethods.bpl1 "${target}" "almas-letter-trace/procedure-${addr}.md" --skip-data
+            python tools/trace_td32_callers.py analysis-input/EmwatMethods.bpl1 "${target}" "almas-letter-trace/callers-${addr}.md"
+          done
+          python tools/trace_pe_target.py analysis-input/EmwatMethods.bpl1 0x004A0148 almas-letter-trace/extended-004A0148.md 1800 ret
+          python tools/trace_pe_target.py analysis-input/EmwatMethods.bpl1 0x004A017E almas-letter-trace/extended-004A017E.md 1800 ret
+          python tools/trace_pe_target.py analysis-input/EmwatMethods.bpl1 0x004A0C08 almas-letter-trace/extended-004A0C08.md 1800 ret
+          python tools/trace_pe_range.py analysis-input/EmwatMethods.bpl1 0x004A0700 0x004A0760 almas-letter-trace/letterImages-json-key-range.md
+          python tools/trace_pe_range.py analysis-input/EmwatMethods.bpl1 0x004A0A20 0x004A0A70 almas-letter-trace/letterImages-log-string-range.md
+          python tools/trace_pe_range.py analysis-input/EmwatMethods.bpl1 0x004B104C 0x004B1110 almas-letter-trace/wordviewer-vmt-range.md
+          python - <<'PY'
+          from pathlib import Path
+          binary = Path("analysis-input/EmwatMethods.bpl1").read_bytes()
+          ranges = {
+              "letterImages-string-004A06A8": (0x004A06A8, 0x0009FAA8),
+              "letterImages-string-004A071C": (0x004A071C, 0x0009FB1C),
+              "letterImages-string-004A0734": (0x004A0734, 0x0009FB34),
+              "letterImages-string-004A08F4": (0x004A08F4, 0x0009FCF4),
+              "letterImages-string-004A0960": (0x004A0960, 0x0009FD60),
+              "letterImages-string-004A09C0": (0x004A09C0, 0x0009FDC0),
+              "letterImages-log-string": (0x004A0A34, 0x0009FE34),
+          }
+          output = Path("almas-letter-trace")
+          for label, (va, offset) in ranges.items():
+              raw = binary[offset:offset + 160]
+              (output / f"{label}-raw.txt").write_text(
+                  f"VA=0x{va:08X} raw_offset=0x{offset:08X}\\n"
+                  f"hex={raw.hex()}\\n"
+                  f"utf16le={raw.decode('utf-16le', errors='replace')!r}\\n"
+                  f"cp1252={raw.decode('cp1252', errors='replace')!r}\\n",
+                  encoding="utf-8",
+              )
+          PY
+          python tools/scan_pe_pointer_refs.py analysis-input/EmwatMethods.bpl1 0x004B104C almas-letter-trace/wordviewer-vmt-pointer-refs.md
+      - name: Trace WordConfig dictionary population and signData handoff
+        shell: bash
+        run: |
+          set -euo pipefail
+          python tools/trace_td32_procedure.py analysis-input/EmwatMethods.bpl1 0x004D1148 almas-letter-trace/procedure-004D1148.md --skip-data
+          python tools/trace_td32_callers.py analysis-input/EmwatMethods.bpl1 0x004D1148 almas-letter-trace/callers-004D1148.md
+          python tools/trace_pe_target.py analysis-input/EmwatMethods.bpl1 0x004D1148 almas-letter-trace/extended-004D1148.md 1100 ret
+      - name: Trace signData propagation into TWordViwer.LoadDocument and TScanDocument.PerformMethod
+        shell: bash
+        run: |
+          set -euo pipefail
+          python tools/trace_td32_procedure.py analysis-input/EmwatMethods.bpl1 0x004B7724 almas-letter-trace/procedure-004B7724.md --skip-data
+          python tools/trace_td32_callers.py analysis-input/EmwatMethods.bpl1 0x004B7724 almas-letter-trace/callers-004B7724.md
+          python tools/trace_pe_target.py analysis-input/EmwatMethods.bpl1 0x004B7724 almas-letter-trace/extended-004B7724.md 6200 ret
+          python tools/trace_td32_procedure.py analysis-input/EmwatMethods.bpl1 0x005EE82C almas-letter-trace/procedure-005EE82C.md --skip-data
+          python tools/trace_td32_callers.py analysis-input/EmwatMethods.bpl1 0x005EE82C almas-letter-trace/callers-005EE82C.md
+          python tools/trace_pe_target.py analysis-input/EmwatMethods.bpl1 0x005EE82C almas-letter-trace/extended-005EE82C.md 1200 ret
+      - name: Trace exact signData split and decoding helpers
+        shell: bash
+        run: |
+          set -euo pipefail
+          python tools/trace_pe_target.py analysis-input/EmwatMethods.bpl1 0x00401398 almas-letter-trace/helper-00401398-split.md 700 ret
+          python tools/trace_pe_target.py analysis-input/EmwatMethods.bpl1 0x00401390 almas-letter-trace/helper-00401390-next-segment.md 450 ret
+          python tools/trace_pe_target.py analysis-input/EmwatMethods.bpl1 0x00455314 almas-letter-trace/helper-00455314-url-decode.md 900 ret
+          python tools/trace_pe_target.py analysis-input/EmwatMethods.bpl1 0x004735D0 almas-letter-trace/helper-004735D0-base64-decode.md 900 ret
+          python tools/trace_pe_target.py analysis-input/EmwatMethods.bpl1 0x00403248 almas-letter-trace/helper-00403248-field-encryption-lookup.md 500 ret
+          python tools/trace_pe_target.py analysis-input/EmwatMethods.bpl1 0x00403268 almas-letter-trace/helper-00403268-string-copy.md 500 ret
+      - name: Index symbols, class layouts and field/image string constants
+        shell: bash
+        run: |
+          set -euo pipefail
+          python tools/list_td32_symbols.py analysis-input/EmwatMethods.bpl1 TWordViwer TXmlWordConfigField TXmlWordConfigTwinField TCaptionItem TEmwatFieldType TDocumentCProperty TCreateTiff TWordDocument TWordRange TWordInlineShapes TWordInlineShape TWordFields TWordField TWordSelection TWordShapes TWordShape WordXP _Application _Document _Field _Fields _Range _InlineShapes _InlineShape _Shape _Shapes > almas-letter-trace/symbol-index.md
+          python tools/scan_td32_class_field_refs.py analysis-input/EmwatMethods.bpl1 TWordViwer almas-letter-trace/TWordViwer-fields.md --offsets 0x40 0x44 0x48 0x64 0x68 0x6C 0x74 0x8C 0x90 0x94 0x98 0x9C 0xE8 0xEC 0xF0 0xF4 0xFC 0x100 0x104
+          python tools/scan_td32_class_field_refs.py analysis-input/EmwatMethods.bpl1 TDocumentCProperty almas-letter-trace/TDocumentCProperty-fields.md --offsets 0x4 0x8 0xC 0x10 0x14 0x18
+          python tools/scan_td32_class_field_refs.py analysis-input/EmwatMethods.bpl1 TXmlWordConfigField almas-letter-trace/TXmlWordConfigField-fields.md --offsets 0x4 0x8 0xC 0x10 0x14 0x18 0x1C 0x20 0x24 0x28 0x2C
+          python tools/scan_td32_class_field_refs.py analysis-input/EmwatMethods.bpl1 TXmlWordConfigTwinField almas-letter-trace/TXmlWordConfigTwinField-fields.md --offsets 0x4 0x8 0xC 0x10 0x14 0x18 0x1C 0x20 0x24 0x28 0x2C
+          python tools/scan_td32_class_field_refs.py analysis-input/EmwatMethods.bpl1 TCaptionItem almas-letter-trace/TCaptionItem-fields.md --offsets 0x4 0x8 0xC 0x10 0x14 0x18 0x1C 0x20 0x24 0x28 0x2C 0x30 0x34 0x38 0x3C 0x40
+          python tools/decode_pe_strings.py analysis-input/EmwatMethods.bpl1 \
+            0x004C04DC 0x004C0510 0x004C052C 0x004C10A0 0x004C10DC 0x004C1130 0x004C1160 0x004C11C0 \
+            0x004BC6D4 0x004BC710 0x004BC748 0x004BC76C 0x004BC78C 0x004BC7B4 0x004BC7D8 0x004BC7F8 0x004BC804 \
+            0x004C26B8 0x004C26BC 0x004C26C4 0x004C26E0 0x004C2718 0x004C2730 0x004C27BC \
+            0x004BBE9C 0x004BBEB8 0x004BBF1C 0x004BBF6C 0x004BBFA4 0x004BBFE8 0x004BC08C 0x004BC0C0 0x004BC13C \
+            0x004D1704 0x004D1768 0x004D1778 0x004D1A00 0x004D1A58 0x004D1A64 0x004D1A80 0x004D1A8C 0x004D1AA0 0x004BFEE8 0x004BFF0C \
+            0x004C1924 0x004C193C 0x004C1970 0x004C1998 \
+            0x004C281C 0x004C2844 0x004C287C 0x004C289C 0x004C28DC 0x004C2958 \
+            > almas-letter-trace/field-image-string-constants.md
+      - name: Search complete Delphi string table for Word picture insertion APIs
+        shell: bash
+        run: |
+          set -euo pipefail
+          strings -el -t x analysis-input/EmwatMethods.bpl1 \
+            | grep -Ei 'AddPicture|InlineShapes|Shapes|Picture|Image|Tiff|Jpg|Sign|Caption|RtlDate|CustomDocument|Field|Range|Bookmark|TextFrame|Graphic|WrapFormat|Anchor|base64|urlencoded|encrypt|concator|concater|separator|signData' \
+            > almas-letter-trace/relevant-delphi-strings.txt || true
+      - name: Locate native signature insertion and TIFF conversion error handlers
+        shell: bash
+        run: |
+          set -euo pipefail
+          python tools/scan_pe_pointer_refs.py analysis-input/EmwatMethods.bpl1 0x00449BC4 almas-letter-trace/refs-sign-insert-error.md
+          python tools/scan_pe_pointer_refs.py analysis-input/EmwatMethods.bpl1 0x00449C58 almas-letter-trace/refs-twin-fields-missing.md
+          python tools/scan_pe_pointer_refs.py analysis-input/EmwatMethods.bpl1 0x00449E30 almas-letter-trace/refs-image-load-failed.md
+          python tools/scan_pe_pointer_refs.py analysis-input/EmwatMethods.bpl1 0x004A06A8 almas-letter-trace/refs-create-tiff-out.md
+          python tools/scan_pe_pointer_refs.py analysis-input/EmwatMethods.bpl1 0x004A06DC almas-letter-trace/refs-tiffout-called.md
+          python tools/scan_pe_pointer_refs.py analysis-input/EmwatMethods.bpl1 0x004A09C0 almas-letter-trace/refs-word-to-tiff-error.md
+          python tools/scan_pe_pointer_refs.py analysis-input/EmwatMethods.bpl1 0x004A0A34 almas-letter-trace/refs-tiffout-succeed.md
+          python tools/scan_pe_pointer_refs.py analysis-input/EmwatMethods.bpl1 0x00627BD8 almas-letter-trace/refs-sign-error-table-base.md
+          python tools/scan_pe_pointer_refs.py analysis-input/EmwatMethods.bpl1 0x00627BE4 almas-letter-trace/refs-sign-insert-error-slot.md
+          python tools/scan_pe_pointer_refs.py analysis-input/EmwatMethods.bpl1 0x00627BEC almas-letter-trace/refs-twin-fields-missing-slot.md
+          python tools/scan_pe_pointer_refs.py analysis-input/EmwatMethods.bpl1 0x00627C0C almas-letter-trace/refs-image-load-failed-slot.md
+          python tools/scan_pe_pointer_refs.py analysis-input/EmwatMethods.bpl1 0x0042CA50 almas-letter-trace/refs-word-inline-shapes-getter.md
+          python tools/scan_pe_pointer_refs.py analysis-input/EmwatMethods.bpl1 0x0042C770 almas-letter-trace/refs-word-shapes-getter.md
+          python tools/scan_pe_pointer_refs.py analysis-input/EmwatMethods.bpl1 0x0042B55C almas-letter-trace/refs-word-fields-getter.md
+          python tools/scan_pe_pointer_refs.py analysis-input/EmwatMethods.bpl1 0x0043EBCC almas-letter-trace/refs-word-selection-getter.md
+          python tools/scan_pe_pointer_refs.py analysis-input/EmwatMethods.bpl1 0x00431400 almas-letter-trace/refs-word-document-range.md
+          python tools/scan_pe_pointer_refs.py analysis-input/EmwatMethods.bpl1 0x00431454 almas-letter-trace/refs-word-document-range-start-end.md
+          python tools/scan_pe_pointer_refs.py analysis-input/EmwatMethods.bpl1 0x0062B374 almas-letter-trace/refs-tiffout-string-table-base.md
+      - uses: actions/upload-artifact@v4
+        with:
+          name: emwat-almas-letter-field-image-trace
+          path: almas-letter-trace/
+          if-no-files-found: error
+          retention-days: 90
+
+# Supplementary string constants for the CreateTiff.PrintWordDoc call path.
