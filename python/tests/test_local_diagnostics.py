@@ -268,3 +268,64 @@ def test_reports_presence_and_length_for_native_date_fields_without_values(tmp_p
     assert "private-letter-number" not in encoded
     assert "private-gate-marker" not in encoded
     assert "do-not-conflate" not in encoded
+
+
+def test_reports_signature_field_pair_presence_without_values(tmp_path):
+    collector = LocalDiagnosticCollector(tmp_path)
+    path = collector.write_open_report(
+        session_id="signature-pairs-session",
+        evidence=None,
+        evidence_error=None,
+        template_mapping=None,
+        template_mapping_error=None,
+        image_mapping=None,
+        image_mapping_error=None,
+        asset_inventory=None,
+        asset_inventory_error=None,
+        field_catalog=None,
+        field_catalog_error=None,
+        word_config_fields=(
+            FakeWordConfigField("SignOfSenderStart", "private-sender-start", {}),
+            FakeWordConfigField("SignOfSenderEnd", "private-sender-end", {}),
+            FakeWordConfigField("SignOfSignerStart0", "private-signer-start", {}),
+            FakeWordConfigField("SignOfSignerEnd0", "", {}),
+        ),
+    )
+    encoded = path.read_text(encoding="utf-8")
+    report = json.loads(encoded)
+    metadata = report["capture"]["signature_field_pair_metadata"]
+    assert metadata == [
+        {
+            "pair_id": "SignOfSender",
+            "start_field_id": "SignOfSenderStart",
+            "start_field_present": True,
+            "start_field_index": 0,
+            "start_content_present": True,
+            "end_field_id": "SignOfSenderEnd",
+            "end_field_present": True,
+            "end_field_index": 1,
+            "end_content_present": True,
+            "field_pair_complete": True,
+            "content_pair_complete": True,
+        },
+        {
+            "pair_id": "SignOfSigner0",
+            "start_field_id": "SignOfSignerStart0",
+            "start_field_present": True,
+            "start_field_index": 2,
+            "start_content_present": True,
+            "end_field_id": "SignOfSignerEnd0",
+            "end_field_present": True,
+            "end_field_index": 3,
+            "end_content_present": False,
+            "field_pair_complete": True,
+            "content_pair_complete": False,
+        },
+    ]
+    assert report["privacy"]["signature_field_pair_metadata_included"] is True
+    assert report["privacy"]["signature_field_pair_values_included"] is False
+    for secret in (
+        "private-sender-start", "private-sender-end",
+        "private-signer-start", "private-signer-end",
+    ):
+        assert secret not in encoded
