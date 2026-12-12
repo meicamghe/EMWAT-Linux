@@ -57,3 +57,18 @@ The completed deep ImageEn acquisition lane (`48982529774`, artifact `1662070634
 - `TfrmImageTools.DoPrinting` at `0x0050A534` validates the selected page/range before printing; `UpdatePrintPreview` at `0x0050BB90` refreshes the preview object.
 
 This confirms the Windows scanner UI is built on ImageEn's acquisition and print-preview APIs, separate from the Almas bridge's `TScanCommand` result-image/paging contract. Linux should keep scanner acquisition and document-response packaging as separate adapters.
+
+
+## Result-image format and lifecycle follow-up
+
+The scanner result-ownership artifact `16620686734` resolves the static image-format table used by `TResultImage`:
+
+- `.tif`
+- `.jpg`
+- `.bmp`
+
+The pointer table is at `0x00628250`, with the three format strings at entries 1–3. The `TResultImage` constructor receives an image-format selector, initializes the result-file container, and is called by both `TScanCommand.GetNextPage` and the image-processing pipeline. Its API separately tracks file name/path, count, size, stream, image type, response filename, scan path, next file, and serial shifting.
+
+The new-scan-document helper is `ScanRequestXML.NewScanDocument` at `0x004E9D5C`; `TScanCommand.VerifyConstraints` calls it when validating a request. The scanner state machine is therefore split between request validation/new-document creation and result-image file ownership/paging.
+
+The global error table also contains the literal `Error on insert sign to word document. Exception: ` and `Err_20000` through `Err_20008`. Its exact callsite and association with the `signData` caption path are not yet proven; do not treat this string alone as proof that the scanner result-image object inserts the signature.
