@@ -36,6 +36,7 @@ jobs:
             0x004C2958 0x004C29B4 0x004C2D3C 0x004C2D4C \
             0x004C2D68 0x004C2D74 0x004C2D84 0x004C2D94 \
             0x004C2DA4 0x004C2DB8 0x004C2DC8 0x004C2DDC \
+            0x004C57F4 0x004C5830 0x004C5898 \
             0x004C45B4 > caption-xml-properties.md
       - name: Decode x87 geometry conversion constants as raw 80-bit values
         run: |
@@ -62,10 +63,11 @@ jobs:
           python tools/trace_td32_procedure_skipdata.py analysis-input/EmwatMethods.bpl1 0x004C2B20 caption-geometry/get-caption-items-full.md
           python tools/trace_td32_procedure_skipdata.py analysis-input/EmwatMethods.bpl1 0x004C436C caption-geometry/embed-text-to-image-full.md
           python tools/trace_td32_procedure_skipdata.py analysis-input/EmwatMethods.bpl1 0x004C19C0 caption-geometry/get-caption-item-font-full.md
+          python tools/trace_td32_procedure_skipdata.py analysis-input/EmwatMethods.bpl1 0x004C4DBC caption-geometry/process-words-full.md
       - name: Trace field routing and image helper callsites
         shell: bash
         run: |
-          targets=(004BCA88 004C0410 004C009C 004C2EFC 004C4DBC 004AFE88 004AFE90 004AFEC0 004AFEB8 004AFF08 004AFF10 004AFF18)
+          targets=(00404504 0040450C 00404514 0040451C 00404524 0040452C 00455108 004C2DE0 004C4DBC 004BCA88 004C0410 004C009C 004C2EFC 004C4DBC 004AFE88 004AFE90 004AFEC0 004AFEB8 004AFF08 004AFF10 004AFF18)
           pids=()
           for target in "${targets[@]}"; do
             (
