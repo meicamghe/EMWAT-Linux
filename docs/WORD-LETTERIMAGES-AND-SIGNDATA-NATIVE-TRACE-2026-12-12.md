@@ -83,3 +83,10 @@ The direct call chain is now:
 `CreateImageFile` calls `PrintWordDoc` at `0x004A0C96`; `SeparteImages` calls `CreateImageFile` at `0x004A02FB`. The current evidence therefore points to `letterImages` being a delimiter-separated image-file/XML staging input that is converted through the GAM TIFF-output path, not a single base64 payload. The exact item grammar and how the generated TIFFs are attached remain to be confirmed from the remaining thread/consumer trace.
 
 **Implementation consequence:** do not Base64-decode `letterImages`. Treat it as a separate path/staging contract until its item grammar is proven. Keep `signData` separate; its `TWordViwer+0xF4` consumer is still being traced through `GetCaptionItemFont`.
+
+
+## LoadDocument image-field metadata constants
+
+The `LoadDocument` constant decode also recovered `image/tif` and `base64`, alongside response-status strings for the document-content result. Its field loop compares a WordConfig field MIME against `image/tif`; this is a separate clue from the generic `image/*` descriptor in the supplied report. The native implementation therefore has more than one image representation in its open path.
+
+Do not normalize every image to JPEG based only on the `.jpg` temporary-file suffix in `CreateImageFile`: the WordConfig image-field path explicitly recognizes `image/tif`, and the exact boundary between the letterImages conversion path and field-level image payloads remains under investigation.
