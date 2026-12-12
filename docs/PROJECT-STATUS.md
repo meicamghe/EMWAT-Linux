@@ -4214,3 +4214,12 @@ The likely sentinel producer is the GAM printer monitor/driver service associate
 - The package still excludes LibreOffice and bundled font files; it carries three matching `python3-uno` ABI packages and preserves optional sibling `fonts/` installation.
 - The diagnostic now reports `letterId` as `letter_number_target` without its value, Writer text-field metadata without anchor text, and `letterImages` ampersand delimiter/segment counts without the parameter content. This is diagnostic only; it does not yet write `letterId` or insert external images.
 - Issue #3 was reviewed and updated: Linux uses libtiff for TIFF LZW with automated multi-page/read-back and corruption tests; the exact Windows IGLZW32S ABI decoder remains research-only and is not a release blocker for the current Linux path.
+
+
+## 2026-12-12 — native signData setter path identified
+
+- The full `GetCaptionItemFont` trace confirms that the separate `signData` WordViewer input is consumed by a native field-setting path: it iterates segments and calls `TWordViwer.SetFieldValue` with caption-item-derived field names. The native code checks the 1,024-byte threshold and routes qualifying segments to helper `0x004C17CC`.
+- This may be part of the missing date/number population path, but no segment-to-`LetterRegistrationDate`/`LetterRegistrationNo`/`ProduceDate`/`letterId` mapping is proven yet. No Linux writer mapping was guessed or added.
+- The separate `letterImages` route uses `&` and JPG/TIFF staging through `SeparteImages`, `CreateImageFile`, and the GAM TIFF-output worker. It must not be Base64-decoded using the `signData` rules.
+- Follow-up trace now targets `0x004C17CC`, the caption-item constants, and the TIFF worker. Latest reverse-engineering run: `48977962797` (in progress).
+- Detailed trace and boundaries: [WORD-LETTERIMAGES-AND-SIGNDATA-NATIVE-TRACE-2026-12-12.md](WORD-LETTERIMAGES-AND-SIGNDATA-NATIVE-TRACE-2026-12-12.md).
