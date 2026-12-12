@@ -4223,3 +4223,10 @@ The likely sentinel producer is the GAM printer monitor/driver service associate
 - The separate `letterImages` route uses `&` and JPG/TIFF staging through `SeparteImages`, `CreateImageFile`, and the GAM TIFF-output worker. It must not be Base64-decoded using the `signData` rules.
 - Follow-up trace now targets `0x004C17CC`, the caption-item constants, and the TIFF worker. Latest reverse-engineering run: `48977962797` (in progress).
 - Detailed trace and boundaries: [WORD-LETTERIMAGES-AND-SIGNDATA-NATIVE-TRACE-2026-12-12.md](WORD-LETTERIMAGES-AND-SIGNDATA-NATIVE-TRACE-2026-12-12.md).
+
+
+## 2026-12-12 — PR and issue disposition
+
+- Open PRs reviewed: #2, #6, #8, #9, #10, #11, and #12. PRs #2 → #6 → #8 → #9 → #12 form a stacked implementation chain; #10 (user-service/root probe) and #11 (service operations documentation) are independent. They are not safe to close as duplicates solely because PR #12's cumulative branch contains related code.
+- PR #12 remains Draft and targets PR #9's branch. No PR was merged or closed while the real Almas/Writer acceptance gates remain open.
+- Open issue #3 was updated with the current decision: libtiff handles Linux TIFF LZW; exact IGLZW32S ABI parity remains research-only and is not a blocker for the current bridge.
