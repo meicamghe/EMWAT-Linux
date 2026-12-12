@@ -259,9 +259,20 @@ class BridgeSupervisorTests(unittest.TestCase):
                     raise RuntimeError("transient shutdown failure")
                 self.stopped.set()
 
-        server = RetryServer()
+        servers = []
+
+        def factory():
+            server = RetryServer()
+            if servers:
+                # A successfully stopped HTTP server is one-shot. The retry
+                # must prove cleanup permits a fresh server, not reuse the
+                # already-shutdown instance with a stale serving Event.
+                server.fail_first_shutdown = False
+            servers.append(server)
+            return server
+
         supervisor = BridgeSupervisor(
-            lambda: server,
+            factory,
             runtime_factory=lambda item: BridgeRuntime(item, join_timeout_seconds=0.01),
         )
         supervisor.start()
@@ -278,7 +289,10 @@ class BridgeSupervisorTests(unittest.TestCase):
         self.assertEqual(supervisor.state, BridgeSupervisorState.STOPPED)
         self.assertIsNone(supervisor.failure)
         supervisor.start()
+        self.assertEqual(len(servers), 2)
+        self.assertTrue(servers[0].closed)
         supervisor.stop()
+        self.assertTrue(servers[1].closed)
 
     def test_factory_failure_is_reported_and_can_be_retried(self):
         attempts = 0
