@@ -35,6 +35,79 @@ class WordConfigApplyReport:
     skipped_field_indices: tuple[int, ...] = ()
     native_transform_gate_enabled: bool = False
     native_transform_gate_source: str = "not_observed"
+    native_result_text_candidates: tuple[dict[str, object], ...] = ()
+    native_result_text_unmapped_field_indices: tuple[int, ...] = ()
+    native_result_text_ambiguous_field_indices: tuple[int, ...] = ()
+
+
+_NATIVE_RESULT_TEXT_MARKERS = {
+    "LetterRegistrationDate": "letter_registration_date",
+    "LetterRegistrationNo": "letter_registration_no",
+    "ProduceDate": "produce_date",
+    "letterId": "letter_id",
+    "Receivers": "receivers",
+    "ReceiverDeps": "receiver_deps",
+    "ccReceivers": "cc_receivers",
+    "ccReceiverDeps": "cc_receiver_deps",
+}
+
+
+def _native_result_text_candidate_report(
+    decoded_fields: tuple[object, ...],
+    catalog: WriterDocumentCatalog,
+    property_names: tuple[str, ...],
+) -> tuple[tuple[dict[str, object], ...], tuple[int, ...], tuple[int, ...]]:
+    """Inventory exact Writer candidates for native Field.Result.Text branches.
+
+    This is diagnostic-only. It never writes a Writer field or infers a target
+    from enumeration order. A candidate requires an exact field ID marker or
+    exact custom-property name and is reported with Content-property support.
+    """
+    candidates: list[dict[str, object]] = []
+    unmapped: list[int] = []
+    ambiguous: list[int] = []
+    for field_index, source in enumerate(decoded_fields):
+        field_id = getattr(source, "field_id", None)
+        is_image = bool(getattr(source, "is_image", False))
+        external_parameter = getattr(source, "external_parameter", None)
+        if not isinstance(field_id, str) or is_image or external_parameter:
+            continue
+        if native_fill_image_field_destination(field_id, property_names) != "field_result_text":
+            continue
+        marker = _NATIVE_RESULT_TEXT_MARKERS.get(field_id)
+        matches: list[tuple[int, object, str]] = []
+        for writer_index, writer_field in enumerate(catalog.text_fields):
+            marker_match = bool(
+                marker
+                and writer_field.anchor_marker_kind == marker
+            )
+            property_match = writer_field.custom_property_name == field_id
+            if marker_match or property_match:
+                match_kind = (
+                    "anchor_marker_and_custom_property"
+                    if marker_match and property_match
+                    else "anchor_marker"
+                    if marker_match
+                    else "custom_property_name"
+                )
+                matches.append((writer_index, writer_field, match_kind))
+        if len(matches) == 0:
+            unmapped.append(field_index)
+            continue
+        if len(matches) > 1:
+            ambiguous.append(field_index)
+            continue
+        writer_index, writer_field, match_kind = matches[0]
+        candidates.append({
+            "field_id": field_id,
+            "word_config_field_index": field_index,
+            "writer_text_field_index": writer_field.enumeration_index,
+            "writer_implementation_name": writer_field.implementation_name,
+            "anchor_marker_kind": writer_field.anchor_marker_kind,
+            "content_property_available": "Content" in writer_field.property_names,
+            "match_kind": match_kind,
+        })
+    return tuple(candidates), tuple(unmapped), tuple(ambiguous)
 
 
 def apply_exact_word_config_custom_properties(
@@ -59,6 +132,11 @@ def apply_exact_word_config_custom_properties(
     decoded = decode_word_fields(config)
     property_names = tuple(catalog.custom_document_properties_in_info_order)
     property_name_set = set(property_names)
+    (
+        native_result_text_candidates,
+        native_result_text_unmapped,
+        native_result_text_ambiguous,
+    ) = _native_result_text_candidate_report(decoded, catalog, property_names)
     writer_text_field_names = {
         field.custom_property_name
         for field in catalog.text_fields
@@ -128,6 +206,9 @@ def apply_exact_word_config_custom_properties(
             if native_gate
             else "writer_docinfo_custom_field_names_without_marker"
         ),
+        native_result_text_candidates=native_result_text_candidates,
+        native_result_text_unmapped_field_indices=native_result_text_unmapped,
+        native_result_text_ambiguous_field_indices=native_result_text_ambiguous,
     )
 
 
