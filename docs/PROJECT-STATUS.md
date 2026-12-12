@@ -4196,3 +4196,12 @@ The likely sentinel producer is the GAM printer monitor/driver service associate
 - Fresh offline artifact: ID `16616558220`, size 145,666,720 bytes. Downloaded archive and all 236 inner checksums were verified. LibreOffice remains external/preinstalled; three matching `python3-uno` ABI packages are present; no fonts are bundled; optional user-supplied sibling `fonts/` installation remains.
 - Detailed evidence and artifact hashes: [WORD-IMAGE-WILDCARD-MIME-DIAGNOSTIC-FIX-2026-12-12.md](WORD-IMAGE-WILDCARD-MIME-DIAGNOSTIC-FIX-2026-12-12.md).
 - Remaining release gates: fresh diagnostic from the target desktop, exact Almas image/signData and letterImages validation, real date/number field acceptance, parent-page init and save-back roundtrip, and physical printer/scanner acceptance. CI green is not production acceptance.
+
+
+## 2026-12-12 — separate letterImages/signData path and Writer field inventory
+
+- Reverse-engineering confirms that `TScanDocument.PerformMethod` reads `wordConfig`, `wordBody`, `letterImages`, and `signData` as four distinct request values. `TWordViwer.LoadDocument` routes `letterImages` through `SeparteImages` at `0x004A0148`; the `signData` parameter remains a separate field-image input. Detailed trace: [WORD-LETTERIMAGES-AND-SIGNDATA-NATIVE-TRACE-2026-12-12.md](WORD-LETTERIMAGES-AND-SIGNDATA-NATIVE-TRACE-2026-12-12.md).
+- No Linux payload decoder or Writer image insertion was added from this finding. The exact `letterImages` delimiter/staging format and the indirect Writer/Word object method remain unproven. Do not combine the two inputs or map a signature to `Image1` by guess.
+- The diagnostic report now includes metadata-only Writer text-field details (implementation/service names, property names, field enumeration index, anchor presence/length, and safe marker kind), including candidate markers for `LetterRegistrationDate`, `LetterRegistrationNo`, `ProduceDate`, `letterId`, and `RtlDate`. No anchor text or field values are recorded.
+- Regression tests for the Writer metadata and wildcard image MIME fixes passed on code head `6ec9d17306048f32c59c5b48a5417ed048152e2b`. The expanded reverse-engineering workflow now also traces `CreateImageFile` and decodes `SeparteImages`/LoadDocument string constants; latest run is in progress.
+- The release branch/PR head is still Draft and unmerged. CI success is not a substitute for the fresh target-desktop Almas diagnostic and real letter roundtrip.
