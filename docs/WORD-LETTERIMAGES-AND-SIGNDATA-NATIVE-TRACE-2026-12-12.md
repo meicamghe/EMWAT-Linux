@@ -112,3 +112,25 @@ The Linux implementation currently decodes signData only for metadata and does n
 Because `GetCaptionItemFont` calls `SetFieldValue` with caption-item-derived field names and `signData` segments, this route may populate additional document fields beyond the custom-property update stage. It is therefore a candidate source for the blank date/number fields, including the user-identified `letterId` number target. No direct mapping from a particular segment to `LetterRegistrationDate`, `LetterRegistrationNo`, `ProduceDate`, or `letterId` has yet been proven.
 
 The fresh Linux report must be correlated across three independent records: `native_special_field_metadata`, `external_parameter_decode_metadata`, and `word_config_apply_report`. A segment must not be assigned to a Writer field until its caption-item field name and Writer destination match exactly.
+
+
+## signData image-list and AddImageToDoc evidence
+
+The constant decode resolves `0x004C2718` to the literal `signData`. The `GetCaptionItemFont` branch compares a caption-item property with this value before reading the WordViewer `+0xF4` signData string. This is the native parameter-ID gate, not a guessed field-name match.
+
+Additional constants from the same procedure:
+
+- `AddImageToDoc method called.`
+- `No sign data. but calling (FillImageField) for clearing image fields area completed.`
+- `Image files have invalid format, Length of buffer is : %d`
+- `Image files have been created. count: %d`
+- `MakeImageList`
+- `Ready to call method for add images to doc.`
+- `AddImageToDoc succeed.`
+- `igLzw32s.Dll unloaded.`
+
+Together with the 1,024-byte branch, these strings establish that qualifying signData segments enter a native image-list and `AddImageToDoc` path, and that the legacy IGLZW32S codec is loaded/unloaded during that path. When signData is absent, the native path explicitly clears the image-field area.
+
+The helper at `0x004C17CC` is named `PrintWordDoc`; its body creates/uses a `TStringList` and adds the supplied segment string. It is not, by itself, the image decoder. The remaining image-list/attachment helpers called by `GetCaptionItemFont` are `0x004C009C`, `0x004C2EFC`, `0x004C436C`, and `0x004C4DBC`. These are now the next trace targets.
+
+This materially narrows the Linux work: preserve the `signData` parameter gate, segment splitting, per-field `SetFieldValue` mapping, 1,024-byte validity check, image-list creation, and exact target insertion. Use libtiff for the Linux TIFF/LZW operation; do not attempt to load the Windows IGLZW32S DLL.
