@@ -232,3 +232,20 @@ The expanded full-body trace confirms that `TWordViwer.ProcessWords` (`0x004C4DB
 - This proves the native layout is resolution-aware: caption font metrics are scaled against both the image DPI and the Word document PPI. The exact ratio direction and Writer point conversion still need a variable-level trace before implementation.
 
 This strengthens the Linux parity requirement: the caption text/style path must use the source image's effective DPI and the document's page/font scale; simply applying the XML numeric default `8` as a fixed Writer point size would not match the native behavior.
+
+
+## Confirmed caption rasterization and output-save stage
+
+The full `ProcessWords` constant decode now resolves the end-to-end caption-image stage:
+
+- `Caption wrapping and calculation end.`
+- `image resized from %d*%d to %d*%d. (w*h)`
+- `Caption embeded to image.`
+- `image saved to file. Params.Dpi: %d`
+- `embedtext method succeed.`
+
+The procedure calls `ResizeBitmapCanvas` (`0x004C49EC`) to reshape the bitmap/canvas around the caption runs, then reaches the output-image save helper path (`0x004B0304`/`0x004B030C`). This establishes that the actual raster text/caption composition and file output are in `ProcessWords`/its resize and save helpers, not in the small `EmbedTextToImage` routine alone.
+
+The Linux parity target is therefore a real image transformation pipeline: load source image, preserve/normalize its DPI, calculate font scale using image resolution and Word PPI, wrap the caption, resize the bitmap canvas, render the caption styles, and save the generated image file. It is not equivalent to adding an unrelated Writer text box beside the original signature image.
+
+The helper bodies and the `0x004C5BA4` float constant are the next pending trace outputs; do not hardcode a DPI divisor or image-save format until they are decoded.
