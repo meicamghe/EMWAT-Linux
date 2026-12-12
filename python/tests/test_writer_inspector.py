@@ -210,6 +210,38 @@ class FakeDocument:
 
 
 class WriterInspectorTests(unittest.TestCase):
+    def test_classifies_special_date_and_number_anchor_markers_without_exposing_text(self):
+        markers = (
+            ("LetterRegistrationDate", "letter_registration_date"),
+            ("LetterRegistrationNo", "letter_registration_no"),
+            ("ProduceDate", "produce_date"),
+            ("letterId", "letter_id"),
+            ("RtlDate", "rtl_date"),
+        )
+
+        class MarkerField(FakeField):
+            def __init__(self, marker):
+                self.marker = marker
+
+            def getAnchor(self):
+                return FakeAnchor(self.marker)
+
+        class MarkerFields:
+            def createEnumeration(self):
+                return FakeEnumeration([MarkerField(marker) for marker, _kind in markers])
+
+        class MarkerDocument(FakeDocument):
+            def getTextFields(self):
+                return MarkerFields()
+
+        catalog = inspect_writer_document(MarkerDocument())
+        self.assertEqual(
+            tuple(field.anchor_marker_kind for field in catalog.text_fields),
+            tuple(kind for _marker, kind in markers),
+        )
+        for marker, _kind in markers:
+            self.assertNotIn(marker, repr(catalog.text_fields))
+
     def test_classifies_only_known_signature_anchor_markers(self):
         class MarkerGraphic(FakeGraphic):
             def getAnchor(self):
