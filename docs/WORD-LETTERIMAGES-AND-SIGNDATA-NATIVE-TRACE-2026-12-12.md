@@ -1,0 +1,45 @@
+# Word letterImages and signData native trace — 2026-12-12
+
+## Confirmed connector inputs
+
+The TD32 trace of `TScanDocument.PerformMethod` at `0x005EE82C` shows four separate dictionary lookups, in this order:
+
+1. `wordConfig`
+2. `wordBody`
+3. `letterImages`
+4. `signData`
+
+The values are passed onward to the WordViewer document-loading routine. The two image-related values are not interchangeable and must remain separate in the Linux bridge.
+
+## letterImages route
+
+The `TWordViwer.LoadDocument` trace at `0x004B7724` uses its `letterImages` argument at two call sites:
+
+- `0x004B7A9C`
+- `0x004B7ABD`
+
+Both call `Createtiff.SeparteImages` at `0x004A0148`. The routine accepts an ANSI string and writes a result through an output parameter. The returned result is subsequently passed to an indirect object method at vtable offset `+0x68` in the LoadDocument path.
+
+The SeparteImages routine also calls `THidePrintingThread.Execute` at `0x004A0E88` and iterates an image/result collection. The exact payload delimiter, decoding sequence, temporary-file naming, and identity of the indirect `+0x68` method are not yet proven. The current VMT candidate for `TWordViwer` is explicitly unverified and is not sufficient to name that method.
+
+## signData route
+
+`signData` is retrieved separately by `TScanDocument.PerformMethod` and passed as a separate stack argument to the load routine. WordConfig image fields can refer to it through `paramId='signData'`.
+
+The Linux helper `word_external_parameters.py` already preserves the field binding metadata and has a metadata-safe decoder for the verified signData segment rules: split by the field's `separator`, then URL-decode or Base64-decode each segment according to `encryption`. It reports decoded lengths and the native 1,024-byte acceptance threshold without including payload bytes. This helper does not yet stage image files or insert images into Writer.
+
+## What this means for the Linux implementation
+
+- Keep `letterImages` and `signData` as distinct request inputs.
+- Do not concatenate them, apply the signData separator to letterImages, or infer one parameter from the other.
+- The wildcard MIME fix only restores image inventory diagnostics. It does not decode external payloads or insert them.
+- Do not map the existing Writer graphic `Image1` to a signature without an exact native-to-Writer anchor proof.
+- Preserve the existing metadata-only diagnostics boundary; never write request payload bytes or document text into the diagnostic JSON.
+
+## Next trace
+
+The parallel reverse-engineering workflow has been extended to trace `CreateImageFile` and decode the string constants used by `SeparteImages` and `LoadDocument`. That run is still in progress at the time of this note. Its results must establish the exact payload format and staging behavior before any Linux image insertion code is changed.
+
+## Acceptance evidence still required
+
+A fresh diagnostic from the target Ubuntu desktop is needed after the wildcard MIME correction. It should show whether `letterImages` and `signData` are present, their character lengths, and the decoded signData segment lengths/threshold status. This evidence must be correlated with the new Writer text-field metadata and `word_config_apply_report` before deciding which field and graphic targets to update.
