@@ -131,6 +131,34 @@ class WordConfigApplyTests(unittest.TestCase):
         self.assertNotIn("1405", repr(report))
 
 
+    def test_applies_native_fields_without_mimetype_or_encoding_attributes(self):
+        # The supplied Almas diagnostic has these registration fields with no
+        # mimetype/encryption attributes; the native decoder therefore retains
+        # their XML text as strings and the exact custom-property path must apply.
+        parsed = config(
+            "<word-document><fields>"
+            "<field id='LetterRegistrationDate'>1405/09/30</field>"
+            "<field id='LetterRegistrationNo'>01-02-1405</field>"
+            "<field id='letterId'>A/123</field>"
+            "</fields></word-document>"
+        )
+        names = ("LetterRegistrationDate", "LetterRegistrationNo", "letterId")
+        document = FakeDocument({name: "old" for name in names})
+        report = apply_exact_word_config_custom_properties(
+            document, parsed,
+            catalog(names, text_field_names=names),
+        )
+        self.assertEqual(
+            report.updated_field_ids,
+            ("LetterRegistrationDate", "LetterRegistrationNo", "letterId"),
+        )
+        self.assertEqual(document.properties.values["LetterRegistrationDate"], "1405/09/30")
+        self.assertEqual(document.properties.values["LetterRegistrationNo"], "01-02-1405")
+        self.assertEqual(document.properties.values["letterId"], "A/123")
+        self.assertFalse(report.native_transform_gate_enabled)
+        self.assertEqual(document.fields.refresh_count, 1)
+        self.assertNotIn("1405", repr(report))
+
     def test_reports_native_field_result_text_candidates_without_writing_them(self):
         parsed = config(
             "<word-document><fields>"
