@@ -321,6 +321,7 @@ jobs:
       - name: Decode GetCaptionItemFont separator and field constants
         run: |
           python tools/decode_pe_strings.py analysis-input/EmwatMethods.bpl1 \
+            0x004C1924 0x004C193C 0x004C1970 0x004C1998 \
             0x004C25C4 0x004C260C 0x004C2718 0x004C2730 \
             0x004C27BC 0x004C281C 0x004C29F4 0x004C2A50 \
             0x004C2AB4 0x004C2AF0 \
