@@ -54,6 +54,35 @@ class FakeDocument:
 
 
 class WordAssetMappingTests(unittest.TestCase):
+    def test_accepts_generic_image_mime_for_unresolved_external_parameter(self):
+        inventory = inspect_word_assets(config(
+            "<word-document><fields>"
+            "<field id='SignsStart&#8224;SignsEnd' mimetype='image/*' "
+            "paramId='signData' encryption='base64'/>"
+            "</fields></word-document>"
+        ))
+        self.assertEqual(inventory.images[0].mimetype, "image/*")
+        self.assertEqual(inventory.images[0].data, b"")
+        self.assertEqual(inventory.unresolved_external_parameter_fields, ((0, "signData"),))
+
+    def test_resolves_generic_image_mime_from_inline_payload_signature(self):
+        payload = base64.b64encode(b"\\x89PNG\\r\\n\\x1a\\npayload").decode("ascii")
+        inventory = inspect_word_assets(config(
+            "<word-document><fields>"
+            f"<field id='InlineImage' mimetype='image/*' encryption='base64'>{payload}</field>"
+            "</fields></word-document>"
+        ))
+        self.assertEqual(inventory.images[0].mimetype, "image/png")
+        self.assertEqual(inventory.images[0].data, b"\\x89PNG\\r\\n\\x1a\\npayload")
+
+    def test_rejects_unrecognized_generic_image_payload_signature(self):
+        with self.assertRaisesRegex(WriterAssetMappingError, "unsupported_image_payload_format"):
+            inspect_word_assets(config(
+                "<word-document><fields>"
+                "<field id='InlineImage' mimetype='image/*' encryption='base64'>AQID</field>"
+                "</fields></word-document>"
+            ))
+
     def test_extracts_image_bytes_and_all_twenty_signer_slots(self):
         xml = (
             "<word-document><fields>"
