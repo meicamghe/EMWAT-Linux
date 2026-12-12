@@ -45,3 +45,15 @@ The parallel image/UI artifact also decoded the scanner paging and result-path c
 - Scanner request/response constants include `success`, `error`, and `base64`, plus `<ScanDoc HasError>. ErrorXML: `. Their exact response schema and payload ownership still require the remaining XML/response-helper trace.
 
 These filename rules are documented as native reference only. The Linux adapter should follow the actual Almas response contract rather than blindly reproduce Windows naming or object layout.
+
+
+## ImageEn acquisition and print-preview call path
+
+The completed deep ImageEn acquisition lane (`48982529774`, artifact `16620706344`) adds these concrete scanner UI calls:
+
+- `TfrmImageTools.InsertPicture` at `0x0050A29C` selects/configures the active acquisition source, checks the acquisition state, invokes `TImageEnMIO.Acquire` (`0x004B012C`), and then updates the image-tools view.
+- The import table resolves `0x00630D88` to `TImageEnMIO.SelectAcquireSource`.
+- `TfrmImageTools.DoPrintingPanel` at `0x0050A698` calls `TImageEnMIO.PrintImage` (`0x004B0154`) for the current image and uses image-view dimensions/position data for print preview.
+- `TfrmImageTools.DoPrinting` at `0x0050A534` validates the selected page/range before printing; `UpdatePrintPreview` at `0x0050BB90` refreshes the preview object.
+
+This confirms the Windows scanner UI is built on ImageEn's acquisition and print-preview APIs, separate from the Almas bridge's `TScanCommand` result-image/paging contract. Linux should keep scanner acquisition and document-response packaging as separate adapters.
