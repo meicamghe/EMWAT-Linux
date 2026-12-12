@@ -4324,3 +4324,10 @@ Procedure-header review corrected helper naming: `0x004C009C=FillMSWFields`, `0x
 - The full `ProcessWords` trace confirms it calls `GetCaptionItems` while processing `signText`.
 - It reads image resolution and Word PPI and computes a `font-scale`; native diagnostics explicitly log `img res`, `word.ppi`, and `font-scale`.
 - This rules out a fixed-size Writer caption implementation. The exact scale ratio and point conversion remain pending variable-level mapping; details are in the native trace document.
+
+
+## 2026-12-12 — native caption rasterization stage confirmed
+
+- The decoded `ProcessWords` strings confirm the actual image pipeline: caption wrapping/calculation, bitmap resize, caption embedding, output image save with DPI, and success.
+- `ProcessWords` calls `ResizeBitmapCanvas` (`0x004C49EC`) and uses separate output-save helpers (`0x004B0304`/`0x004B030C`).
+- The focused workflow has been extended to trace those helpers and decode the remaining float32 DPI/layout constant. No Linux image writer change is made until the helper contract and format are confirmed.
