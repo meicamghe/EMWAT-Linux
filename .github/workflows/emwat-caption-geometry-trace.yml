@@ -87,6 +87,10 @@ jobs:
           status=0
           for pid in "${pids[@]}"; do wait "$pid" || status=1; done
           exit "$status"
+      - name: Resolve non-TD32 image output helper thunks
+        run: |
+          python tools/trace_pe_target.py analysis-input/EmwatMethods.bpl1 0x004B0304 caption-geometry/helper-004B0304.md 160 ret
+          python tools/trace_pe_target.py analysis-input/EmwatMethods.bpl1 0x004B030C caption-geometry/helper-004B030C.md 160 ret
       - name: Upload focused caption geometry trace
         uses: actions/upload-artifact@v4
         with:
