@@ -29,7 +29,7 @@ Commit `1f44f198cec14efd23d2383dc925899fbe31ef29` updates `python/src/emwat_linu
 - Keep the existing concrete MIME allowlist and explicit Writer-target requirement.
 - Do not decode or attach external `signData` here, do not infer a Writer anchor, and do not assign the first image to `Image1`.
 
-Commit `61e0863b245fbef54090cd921b055687c8e1541d` adds three regression tests for unresolved wildcard external parameters, recognized inline payload signatures, and unknown payload signatures.
+Commit `e67809182b3570e35bc14d21bac4034ec0ceeba0` adds three regression tests for unresolved wildcard external parameters, recognized inline payload signatures, and unknown payload signatures.
 
 ## CI evidence on the resulting PR head
 
@@ -37,13 +37,13 @@ PR #12 remains Draft/open/unmerged. The current head is `b745642096ad29b68937b60
 
 All five core workflows passed on that exact head:
 
-- Python bridge transport — run [48977252915](https://github.com/meicamghe/EMWAT-Linux/actions/runs/48977252915)
-- GTK desktop smoke — run [48977252950](https://github.com/meicamghe/EMWAT-Linux/actions/runs/48977252950)
-- LibreOffice UNO integration — run [48977252959](https://github.com/meicamghe/EMWAT-Linux/actions/runs/48977252959)
-- Linux Debian package lifecycle — run [48977252924](https://github.com/meicamghe/EMWAT-Linux/actions/runs/48977252924)
-- Ubuntu 26.04 offline bundle build and clean offline install — run [48977252917](https://github.com/meicamghe/EMWAT-Linux/actions/runs/48977252917)
+- Python bridge transport — run [48978752988](https://github.com/meicamghe/EMWAT-Linux/actions/runs/48978752988)
+- GTK desktop smoke — run [48978752952](https://github.com/meicamghe/EMWAT-Linux/actions/runs/48978752952)
+- LibreOffice UNO integration — run [48978752983](https://github.com/meicamghe/EMWAT-Linux/actions/runs/48978752983)
+- Linux Debian package lifecycle — run [48978752955](https://github.com/meicamghe/EMWAT-Linux/actions/runs/48978752955)
+- Ubuntu 26.04 offline bundle build and clean offline install — run [48978752938](https://github.com/meicamghe/EMWAT-Linux/actions/runs/48978752938)
 
-The offline artifact is `emwat-linux-offline-ubuntu-26.04-amd64`, artifact ID `16618345620`, size 145,666,651 bytes. The downloaded ZIP SHA-256 is `e2f4a93fd6876e5d8ab1d6b538c43510325f5b3798aca598ee5beb34d9d3d24c`; the inner TAR.GZ SHA-256 is `2874e6c096cf9efbcc876a645513a85260441a613398a998e6ce35de6add1996`. All 236 entries in the inner `SHA256SUMS` manifest passed verification.
+The offline artifact is `emwat-linux-offline-ubuntu-26.04-amd64`, artifact ID `16619360187`, size 145,666,713 bytes. The downloaded ZIP SHA-256 is `6e9b072b5553d39876d11240ac11aa00c26ee957e06378f575a87f66d54313d9`; the inner TAR.GZ SHA-256 is `f4b2072898074cf7d53484381fd4604b3a6657bbfdb2d71d07dbc06c9a6f90ca`. All 236 entries in the inner `SHA256SUMS` manifest passed verification.
 
 The archive contains three exact-version `python3-uno` bindings for supported Ubuntu 26.04 LibreOffice core ABIs, contains no LibreOffice packages, and contains no font binaries. The installer continues to accept an optional sibling `fonts/` folder containing user-supplied TTF/OTF files; an absent or empty folder is non-fatal.
 
