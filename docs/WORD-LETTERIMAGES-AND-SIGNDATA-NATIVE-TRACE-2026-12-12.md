@@ -134,3 +134,10 @@ Together with the 1,024-byte branch, these strings establish that qualifying sig
 The helper at `0x004C17CC` is named `PrintWordDoc`; its body creates/uses a `TStringList` and adds the supplied segment string. It is not, by itself, the image decoder. The remaining image-list/attachment helpers called by `GetCaptionItemFont` are `0x004C009C`, `0x004C2EFC`, `0x004C436C`, and `0x004C4DBC`. These are now the next trace targets.
 
 This materially narrows the Linux work: preserve the `signData` parameter gate, segment splitting, per-field `SetFieldValue` mapping, 1,024-byte validity check, image-list creation, and exact target insertion. Use libtiff for the Linux TIFF/LZW operation; do not attempt to load the Windows IGLZW32S DLL.
+
+
+## TIFF worker boundary
+
+The full `Createtiff.THidePrintingThread.Execute` procedure at `0x004A0E88` confirms that the `SeparteImages` path hands work to a dedicated Windows print worker. It prepares temporary/output paths, checks the GAM virtual-printer installation/state, polls the print-job completion path, and handles timeout/failure before reporting TIFF output status.
+
+This is a Windows printer/spooler implementation detail. The Linux replacement should reproduce the required image/TIFF output contract with the native Linux toolchain (LibreOffice/export and libtiff), not reproduce Windows Spooler restarts or GAM printer internals.
