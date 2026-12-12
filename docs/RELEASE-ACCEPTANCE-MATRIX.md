@@ -1,16 +1,21 @@
-## Latest desktop lifecycle verification — 2026-11-23
+## Latest verified engineering checkpoint — 2026-12-12
 
-- Python workflow [45195106455](https://github.com/meicamghe/EMWAT-Linux/actions/runs/45195106455) on code/test head `4c43ae3c836f845751b4e9d8c462758ab6a1a2c1`: success, 292 tests run, 289 passed and 3 optional skips.
-- GTK workflow [45195106572](https://github.com/meicamghe/EMWAT-Linux/actions/runs/45195106572) on the same head: success, 7/7 runtime tests passed, including deterministic Start-versus-shutdown serialization. Per-user launcher install, desktop-file validation and uninstall passed.
-- Native workflow [45195106435](https://github.com/meicamghe/EMWAT-Linux/actions/runs/45195106435) on the same head: build/CTest 4/4, ASan/UBSan 4/4, staged install and Debian package lifecycle passed.
-- LibreOffice UNO workflow [45194019476](https://github.com/meicamghe/EMWAT-Linux/actions/runs/45194019476): 25 tests passed on parent head `4c521f0de592bf1a9e5fab2fabf85699e70bfa65`; no UNO source changed afterward. A current-head rerun is queued.
-- This evidence does not close the product-level release blockers listed above.
+- Tested code/test head: `5101f17c6b4dad1d7392e21cc47e34b188009c46`; the current PR head `850ad872164879e726f399cec74f811e4ac0104d` adds documentation only.
+- Python bridge [48987495582](https://github.com/meicamghe/EMWAT-Linux/actions/runs/48987495582): **404 tests, 4 skipped**.
+- LibreOffice UNO [48987495535](https://github.com/meicamghe/EMWAT-Linux/actions/runs/48987495535): success.
+- GTK desktop [48987495559](https://github.com/meicamghe/EMWAT-Linux/actions/runs/48987495559): success.
+- Debian application package [48987495605](https://github.com/meicamghe/EMWAT-Linux/actions/runs/48987495605): success.
+- Ubuntu 26.04 offline installer [48987495631](https://github.com/meicamghe/EMWAT-Linux/actions/runs/48987495631): success; clean-container install with networking disabled.
+- Latest offline artifact `16622865355`: 145,669,118-byte ZIP; SHA-256 `27122c303f4c231dc110d521c70447e6d13cf2749599591fcd3af1bb5abe1e4e`. All 236 inner `SHA256SUMS` entries passed independent verification.
+- The package contains the per-user service, 229 DEB files and three supported UNO bindings; it excludes LibreOffice and bundled fonts. Optional user-supplied fonts are supported.
+- Word custom-property matching is exact/unique only. The UNO range-write primitive has a real save/reopen test but is not yet connected to a fixture-backed Almas field registry. Signature placement and live Almas persistence remain open.
+- PR #12 remains Draft/open and stacked. This matrix does not approve merge or production release.
 
 # EMWAT Linux release acceptance matrix
 
 Status: engineering checklist; this document does not declare a release.
-Last reviewed: 2026-11-24
-Current development branch: `feature/recovery-retention-policy`
+Last reviewed: 2026-12-12
+Current development branch: `release/offline-test-baseline-20261205`
 
 This matrix separates automated evidence, manually observed component behavior,
 and product-level acceptance. A green unit/CI run must never be presented as
@@ -31,7 +36,7 @@ proof of live Almas compatibility.
 | Almas end-to-end | Real browser Origin, init, heartbeat, request, Writer lifecycle and returned response | Not yet accepted; requires controlled test account and sanitized complete request/response fixtures | Release blocker |
 | Cancel / discard wire response | Exact response envelope Almas expects for each non-success close decision | Not yet established; factory intentionally remains injected | Release blocker; do not invent the response |
 | Windows `.easz` interoperability | Archive creation/opening and password/error behavior | Static trace only; no validated interoperability fixture | Not implemented/verified |
-| Desktop packaging and supervision | Per-user .desktop install/uninstall scripts with tested Exec-path quoting; GTK controls for explicitly injected supervisor; no complete Python bridge .deb, persistent user service, deployment settings or configured production supervisor | Partial launcher and lifecycle controls only | Release blocker |
+| Desktop packaging and supervision | Python bridge Debian package and Ubuntu 26.04 offline bundle; per-user systemd unit, desktop-login helper and doctor command; CI clean-container install | Package/service installation is CI-verified; target desktop session, live Almas discovery and operational upgrade acceptance remain open | Not final release acceptance |
 
 ## Required Almas acceptance fixture
 
