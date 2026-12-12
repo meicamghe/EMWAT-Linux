@@ -195,6 +195,8 @@ def _letter_images_parameter_metadata(
         "parameter_present": True,
         "value_present": bool(value),
         "length_chars": len(value),
+        "ampersand_delimiter_count": value.count("&"),
+        "ampersand_segment_count": value.count("&") + 1 if value else 0,
     }
 
 
