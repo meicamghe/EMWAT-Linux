@@ -269,3 +269,15 @@ The previously analyzed Almas JSON sample provides a useful fixture boundary for
 - `LetterRegistrationDate` and `LetterRegistrationNo` exist in the Writer document, but the sample analysis did not record their actual values or prove their source mapping. `letterId` remains a distinct letter-number target and must not be conflated with `LetterRegistrationNo`.
 
 **Fixture rule:** use the two active signature pairs and the 24 image-field inventory as test expectations, but do not hardcode `Image1` as a signature or attach any decoded segment to a field by enumeration order. The next Linux acceptance report must show exact source segment identity, native field pair, Writer target/anchor, generated image filename, and inserted graphic relationship without exposing the image payload itself.
+
+
+## Image output helpers resolved — JPEG and DPI contract
+
+The PE-level thunk trace (`48982356868`, artifact `16620605747`) resolved the two non-TD32 calls in `ProcessWords`:
+
+- `0x004B0304` → `PKIECtrl23.bpl!TIOParamsVals.SetDpi`.
+- `0x004B030C` → `PKIECtrl23.bpl!TImageEnIO.SaveToFileJpeg`.
+
+The callsite order is explicit: after caption layout and bitmap resize, `ProcessWords` sets the output image DPI, then saves the result as JPEG, then logs `image saved to file. Params.Dpi: %d` and `embedtext method succeed.`.
+
+This closes the output-format question for the native caption rasterization path: the generated captioned image is JPEG, and its DPI is deliberately set before saving. The Linux equivalent must preserve the image dimensions, JPEG output, and DPI metadata; TIFF/LZW is a separate downstream GAM/letterImages route and must not be conflated with this JPEG save operation.
