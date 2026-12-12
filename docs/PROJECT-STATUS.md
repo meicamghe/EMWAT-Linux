@@ -4367,3 +4367,10 @@ Procedure-header review corrected helper naming: `0x004C009C=FillMSWFields`, `0x
 - Deep follow-up artifact `16620706344` resolves the Windows scanner UI to `TImageEnMIO.SelectAcquireSource`, `TImageEnMIO.Acquire`, and `TImageEnMIO.PrintImage`.
 - `TfrmImageTools.InsertPicture` performs acquisition and updates the image view; `DoPrintingPanel` uses PrintImage for preview/print; `DoPrinting` validates page/range selection.
 - This is separate from the Almas `TScanCommand` result-image/paging contract. Linux scanner acquisition and bridge response packaging remain separate adapters.
+
+
+## 2026-12-12 — scanner result ownership and format table resolved
+
+- Deep scanner result-ownership artifact `16620686734` confirms native `TResultImage` formats `.tif`, `.jpg`, and `.bmp`, and its file/stream/response/paging lifecycle.
+- `ScanRequestXML.NewScanDocument` is called by `TScanCommand.VerifyConstraints` during request validation.
+- The global error table includes `Error on insert sign to word document. Exception:`; its callsite is not yet resolved and it is not assumed to be the `signData` path.
