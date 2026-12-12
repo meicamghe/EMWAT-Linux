@@ -1,6 +1,6 @@
 ## Latest verified engineering checkpoint — 2026-12-12
 
-- Tested code/test head: `5101f17c6b4dad1d7392e21cc47e34b188009c46`; the current PR head `850ad872164879e726f399cec74f811e4ac0104d` adds documentation only.
+- Tested code/test head: `5101f17c6b4dad1d7392e21cc47e34b188009c46`; documentation-only updates follow the tested code head.
 - Python bridge [48987495582](https://github.com/meicamghe/EMWAT-Linux/actions/runs/48987495582): **404 tests, 4 skipped**.
 - LibreOffice UNO [48987495535](https://github.com/meicamghe/EMWAT-Linux/actions/runs/48987495535): success.
 - GTK desktop [48987495559](https://github.com/meicamghe/EMWAT-Linux/actions/runs/48987495559): success.
