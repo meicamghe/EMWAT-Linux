@@ -310,7 +310,6 @@ jobs:
         run: |
           python tools/decode_pe_strings.py analysis-input/EmwatMethods.bpl1 \
             0x004A0DD8 0x004A0DE8 0x004A0E00 0x004A0E38 \
-            0x004A0A90 0x004A0AA8 0x004A0AC0 0x004A0AE0 \
             > parallel-re/word-print/printer-api/print-pipeline/create-image-file-string-constants.md
       - name: Decode WordViewer LoadDocument field and image-dispatch constants
         run: |
