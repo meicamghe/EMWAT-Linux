@@ -59,3 +59,10 @@ The native symbol table resolves `CreateImageFile` at `0x004A0BA8` (736 bytes). 
 The body enumerates a list-like collection, extracts individual string items, calls `PrintWordDoc` at `0x004A0A68` for each item, and handles the printer/worker result. This points to a file-item conversion/print staging path; it is not evidence that `letterImages` is a single base64 image blob. The exact item separator, input path form, output extension, and `PrintWordDoc` behavior are pending the follow-up string-constant and procedure traces.
 
 The Linux implementation must therefore not decode `letterImages` as base64 merely because `signData` uses base64/urlencoded segments. Those are separate native paths.
+
+
+## signData consumer boundary
+
+A TD32 class-field reference scan for `TWordViwer+0xF4` found two reads, both inside `TWordViwer.GetCaptionItemFont` at `0x004C1A18` and `0x004C1B0B`. No other consumer was found by this class-field scan. This proves that the stored value is read by the caption-font routine; it does not yet prove that this field is the byte source used by the image-insertion path.
+
+The native trace of `GetCaptionItemFont` is now an explicit follow-up target. Until that procedure is reviewed, keep the statement narrow: `signData` is a separate WordViewer input and a field value used by caption-font processing; its exact role in the image field's final insertion remains unproven.
