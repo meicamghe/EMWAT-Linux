@@ -1,0 +1,89 @@
+name: EMWAT caption geometry and signData trace
+
+on:
+  push:
+    paths:
+      - '.github/workflows/emwat-caption-geometry-trace.yml'
+      - 'analysis-input/EmwatMethods.bpl1'
+      - 'tools/trace_td32_procedure_skipdata.py'
+      - 'tools/trace_pe_target.py'
+      - 'tools/trace_td32_callers.py'
+      - 'tools/decode_pe_strings.py'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: emwat-caption-geometry-${{ github.ref }}-${{ github.sha }}
+  cancel-in-progress: false
+
+jobs:
+  caption-geometry:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pip install pefile capstone
+      - name: Decode caption XML properties and image dispatch strings
+        run: |
+          python tools/decode_pe_strings.py analysis-input/EmwatMethods.bpl1 \
+            0x004C04DC 0x004C0510 0x004C052C \
+            0x004C2844 0x004C287C 0x004C289C 0x004C28DC \
+            0x004C2958 0x004C29B4 0x004C2D3C 0x004C2D4C \
+            0x004C2D68 0x004C2D74 0x004C2D84 0x004C2D94 \
+            0x004C2DA4 0x004C2DB8 0x004C2DC8 0x004C2DDC \
+            0x004C45B4 > caption-xml-properties.md
+      - name: Decode x87 geometry conversion constants as raw 80-bit values
+        run: |
+          python - <<'PY' > caption-geometry-float80.md
+          from pathlib import Path
+          import pefile
+          pe = pefile.PE("analysis-input/EmwatMethods.bpl1", fast_load=False)
+          blob = Path("analysis-input/EmwatMethods.bpl1").read_bytes()
+          print("# EmbedTextToImage x87 constants")
+          for va in (0x004C4590, 0x004C459C):
+              rva = va - pe.OPTIONAL_HEADER.ImageBase
+              off = pe.get_offset_from_rva(rva)
+              raw = blob[off:off+10]
+              significand = int.from_bytes(raw[:8], "little")
+              sign_exp = int.from_bytes(raw[8:10], "little")
+              sign = -1 if sign_exp & 0x8000 else 1
+              exponent = sign_exp & 0x7fff
+              value = sign * (significand / (1 << 63)) * (2 ** (exponent - 16383))
+              print(f"- VA 0x{va:08X}; file offset 0x{off:08X}; raw={raw.hex()}; value={value:.15g}")
+          PY
+      - name: Decode complete caption item and image embedding procedures
+        run: |
+          mkdir -p caption-geometry
+          python tools/trace_td32_procedure_skipdata.py analysis-input/EmwatMethods.bpl1 0x004C2B20 caption-geometry/get-caption-items-full.md
+          python tools/trace_td32_procedure_skipdata.py analysis-input/EmwatMethods.bpl1 0x004C436C caption-geometry/embed-text-to-image-full.md
+          python tools/trace_td32_procedure_skipdata.py analysis-input/EmwatMethods.bpl1 0x004C19C0 caption-geometry/get-caption-item-font-full.md
+      - name: Trace field routing and image helper callsites
+        shell: bash
+        run: |
+          targets=(004BCA88 004C0410 004C009C 004C2EFC 004C4DBC 004AFE88 004AFE90 004AFEC0 004AFEB8 004AFF08 004AFF10 004AFF18)
+          pids=()
+          for target in "${targets[@]}"; do
+            (
+              set -e
+              python tools/trace_td32_procedure.py analysis-input/EmwatMethods.bpl1 0x$target caption-geometry/procedure-$target.md
+              python tools/trace_td32_callers.py analysis-input/EmwatMethods.bpl1 0x$target caption-geometry/callers-$target.md
+            ) &
+            pids+=("$!")
+          done
+          status=0
+          for pid in "${pids[@]}"; do wait "$pid" || status=1; done
+          exit "$status"
+      - name: Upload focused caption geometry trace
+        uses: actions/upload-artifact@v4
+        with:
+          name: emwat-caption-geometry-trace
+          path: |
+            caption-xml-properties.md
+            caption-geometry-float80.md
+            caption-geometry/
+          if-no-files-found: error
