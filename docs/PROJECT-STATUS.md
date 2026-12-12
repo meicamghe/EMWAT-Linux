@@ -4382,3 +4382,10 @@ Procedure-header review corrected helper naming: `0x004C009C=FillMSWFields`, `0x
 - All five core workflows passed on source head `462f510e23111ab379db37b403a30dcd347ccddb`: Python bridge `48982534097`, LibreOffice UNO `48982534064`, GTK `48982534082`, Debian package lifecycle `48982534084`, and Ubuntu 26.04 offline installer `48982534062`.
 - Offline artifact `16620641033`, ZIP SHA-256 `4fc029b8130b2c0fa6821fe97cb7822b21159e3418d3b7acdf3a2632f8c6263e`, inner TAR.GZ SHA-256 `0e46865c5544808148556cad5b61918904dfef169b3226570283812b87817528`. All 236 checksum entries passed local verification.
 - Package inspection confirmed the new signature-pair diagnostic code and the Almas parent-origin allowlist are present. LibreOffice and bundled TTF/OTF fonts remain excluded; optional sibling `fonts/` installation remains supported.
+
+
+## 2026-12-12 — native sign-end image field selector recovered
+
+- `FillImgFldsForPrint` uses regex `^sign.*end[0-2]?[0-9]?$` and the special field `SignsArea` while iterating WordConfig fields.
+- `FillImageField` is a Word COM insertion method receiving a document, target field, UnicodeString, image-path `TStringList`, and numeric arguments. It is called by `FillTextField` (`0x004BC980`) in two branches.
+- The sample's two signature pairs match the native sign-end naming rule. Segment-to-pair mapping is not yet proven; the next trace targets the full `FillTextField` method and its helper constants.
