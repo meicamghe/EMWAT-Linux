@@ -88,56 +88,30 @@ EMWAT واسط محلی بین اتوماسیون تحت وب الماس گام 
 6. هیچ موتور دیتابیسی تا زمان شناسایی شواهد واقعی به‌عنوان انتخاب نهایی تثبیت نشود.
 7. فایل‌های اجرایی، داده‌های مشتریان، کلیدها و اطلاعات محرمانه نباید در مخزن عمومی قرار بگیرند. گزارش‌های خام نیز پیش از commit باید از نظر اطلاعات حساس بازبینی شوند.
 
-## نقطه ادامه پروژه
+## نقطه ادامه پروژه — وضعیت 2026-12-12
 
-با توجه به کاربرد واقعی که از کاربر تأیید شده، اولویت بعدی دیگر صرفاً توسعه موتور اسکن نیست. ابتدا باید قرارداد ارتباطی bridge مرورگر و سرویس Windows، dispatch متدها و انتقال فایل را از روی BPL و یک سناریوی runtime استخراج کنیم. سپس یک نمونه انتها‌به‌انتها برای نامه متنی با LibreOffice بسازیم. موتور تصویر و اسکن حفظ می‌شود و پس از روشن‌شدن گردش‌کار نامه‌های تصویری تکمیل خواهد شد.
+اولویت فعلی، پذیرش بسته آفلاین روی Ubuntu 26.04 واقعی و بستن موانع یکپارچه‌سازی است؛ نه بازگشت به مرحله تحلیل اولیه bridge. بسته آفلاین آزمایشی ساخته شده و نصب آن در CI بدون شبکه تأیید شده است. جزئیات نسخه و checksum در [راهنمای بسته آفلاین](docs/UBUNTU-26.04-OFFLINE-BUNDLE.md) آمده است.
 
-برای ترتیب دقیق کارها و مواردی که هنوز نیازمند آزمایش هستند، [تحلیل گردش‌کار واقعی EMWAT](docs/PRODUCT-WORKFLOW-ANALYSIS.md) و [گزارش وضعیت پروژه](docs/PROJECT-STATUS.md) را ببینید.
+گام‌های باز:
+- نصب بسته روی دسکتاپ Ubuntu 26.04 و تأیید تطابق نسخه LibreOffice Writer با UNO binding بسته.
+- اجرای همان قالب مشکل‌دار در Almas و دریافت JSON تشخیصی تازه.
+- اثبات نگاشت یکتای فیلدهای تاریخ/شماره و جدا نگه‌داشتن `letterId` از `LetterRegistrationNo`.
+- تکمیل نگاشت مقصد تصویر امضا و `letterImages`/`signData` با fixture معتبر و آزمون save/reopen.
+- پذیرش زنده مسیر Almas → bridge → Writer → پاسخ برگشتی Almas و آزمون چاپگر/اسکنر فیزیکی.
+- بازبینی زنجیره PRهای stacked پیش از هر ادغام.
 
-## Session continuity
-
-For the current project decisions, implementation boundaries, and next-session checklist, see [docs/SESSION-HANDOFF.md](docs/SESSION-HANDOFF.md).
+برای وضعیت دقیق CI، شواهد و موانع انتشار به [گزارش وضعیت پروژه](docs/PROJECT-STATUS.md)، [ماتریس پذیرش انتشار](docs/RELEASE-ACCEPTANCE-MATRIX.md) و [گزارش ممیزی بسته و تشخیص Almas](docs/OFFLINE-PACKAGE-AND-ALMAS-DIAGNOSTIC-REAUDIT-2026-12-12.md) مراجعه کنید.
 
 ## وضعیت پیاده‌سازی هسته Linux
 
-در شاخه توسعه فعلی، اجزای زیر پیاده‌سازی شده‌اند:
+- **HTTP bridge و امنیت:** سرویس per-user با systemd و listener محدود به loopback؛ کنترل Origin/Host و guard مبدأ والد حفظ شده است.
+- **نصب آفلاین:** بسته Ubuntu 26.04 amd64 با dependency closure، سه گزینه ABI برای `python3-uno`، بدون باندل LibreOffice و با پشتیبانی از فونت‌های اختیاری کاربر.
+- **Writer:** بازکردن سند، recovery و save/export در UNO؛ به‌روزرسانی exact custom-propertyها و primitive مستقل `XTextRange` موجود است. primitive محدوده‌ای هنوز به mapping قطعی WordConfig-to-Writer در مسیر درخواست تولیدی متصل نشده است.
+- **تصاویر و امضا:** inventory و diagnostics متادیتا موجود است؛ درج فقط با مقصد صریح انجام می‌شود و نگاشت واقعی فیلد امضا به frame/anchor هنوز نیازمند fixture است.
+- **Scanner/Printer:** زیرساخت CUPS/SANE و مسیر پایه اسکن وجود دارد؛ پذیرش دستگاه فیزیکی، duplex ADF و parity با GAM هنوز تأیید نشده است.
+- **تأیید خودکار:** پنج workflow اصلی روی آخرین code/test head موفق شده‌اند؛ این نتیجه جایگزین پذیرش زنده Almas نیست.
 
-- **HTTP bridge:** listener محدود به IPv4 loopback، heartbeat و init route، کنترل Origin/Host و framing، سقف درخواست/پاسخ و timeout.
-- **Protocol:** parser محافظه‌کارانه XML و dispatcher با allowlist؛ کلاس متد هرگز به‌صورت پویا import نمی‌شود.
-- **EditWordDocument:** decode کردن Base64 تأییدشده‌ی `wordConfig` و `wordBody`، اعتبارسنجی حدود اندازه و نگه‌داشتن `signData` به‌صورت opaque text تا زمان اثبات encoding کامل آن.
-- **Writer:** اجرای close-driven با LibreOffice UNO، snapshot نهایی DOC و بازگرداندن پاسخ موفق با envelope مشاهده‌شده‌ی `response-word`.
-- **Recovery:** snapshot دوره‌ای محلی، catalog و restore صریح؛ retention و AES-256-GCM رمزگذاری‌شده opt-in هستند و کلید رمزگذاری از Secret Service گرفته می‌شود.
-- **Scanner:** backend مبتنی بر SANE با اعتبارسنجی گزینه‌ها، ترکیب planar RGB و batch محدود ADF simplex؛ سخت‌افزار واقعی هنوز آزمایش نشده و duplex عمداً فعال نشده است.
-
-تست‌ها شامل Python unit/transport، build و ASan/UBSan برای native core و roundtrip واقعی LibreOffice UNO هستند. آخرین ترکیب کد تأییدشده در 2026-11-18:
-
-- Python bridge: [run 44305529480](https://github.com/meicamghe/EMWAT-Linux/actions/runs/44304965568) — 198 تست، 196 موفق و 2 تست اختیاری UNO skip شدند.
-- Native build + ASan/UBSan: [run 44305529408](https://github.com/meicamghe/EMWAT-Linux/actions/runs/44304965055) — هر دو job موفق.
-- LibreOffice UNO: [run 44305529564](https://github.com/meicamghe/EMWAT-Linux/actions/runs/44304965075) — runtime و roundtrip واقعی Writer موفق.
-
-
-### آخرین تأییدهای اجرایی — 2026-11-23
-
-- Python bridge در head `4c43ae3c836f845751b4e9d8c462758ab6a1a2c1`: [workflow 45195106455](https://github.com/meicamghe/EMWAT-Linux/actions/runs/45195106455)، 292 تست اجرا شد؛ 289 موفق و 3 مورد اختیاری skip.
-- GTK 4 در همان head: [workflow 45195106572](https://github.com/meicamghe/EMWAT-Linux/actions/runs/45195106572)، هر 7 تست runtime موفق؛ تست رقابت Start/Shutdown نیز موفق شد. نصب/اعتبارسنجی/حذف لانچر per-user با مسیر دارای فاصله نیز موفق بود.
-- Native در همان head: [workflow 45195106435](https://github.com/meicamghe/EMWAT-Linux/actions/runs/45195106435)، build/CTest برابر 4/4، ASan/UBSan برابر 4/4، staged install و چرخه نصب/ارتقای بسته توسعه Debian موفق.
-- LibreOffice UNO: [workflow 45194019476](https://github.com/meicamghe/EMWAT-Linux/actions/runs/45194019476)، 25 تست موفق روی والد کد معادل؛ تغییرات بعدی فقط GTK و مستندات بوده‌اند و کد UNO تغییر نکرده است.
-- این نتایج پذیرش end-to-end الماس گام یا آمادگی انتشار را ثابت نمی‌کنند؛ موانع انتشار در [ماتریس پذیرش](docs/RELEASE-ACCEPTANCE-MATRIX.md) آمده‌اند.
-
-### مواردی که هنوز تکمیل نشده‌اند
-
-- اجرای end-to-end از صفحه واقعی الماس گام و بررسی دقیق Origin، پیام‌ها و پاسخ‌ها.
-- mapping معنایی همه فیلدهای Word به Writer و آزمون با fixture بی‌خطر و واقعی.
-- encoding و association کامل `signData`، تصویر/امضا و فیلدهای سفارشی.
-- قرارداد wire response برای Cancel و Discard؛ این سیاست هنوز تزریق‌شدنی است و حدس زده نشده.
-- تکمیل GUI یکپارچه برای تنظیمات، مدیریت اسکن و پیکربندی/مدیریت سرویس؛ پوسته GTK4 و Recovery picker اولیه موجودند.
-- بسته‌بندی کامل برنامه (Python bridge + UNO + GTK + سرویس و سیاست ارتقا/مهاجرت)؛ entrypoint و اسکریپت نصب/حذف لانچر per-user موجودند.
-- آزمون سخت‌افزار اسکنر، ADF/duplex و سازگاری Windows `.easz`.
-
-**وضعیت انتشار:** تغییرات روی PR شماره ۲ در حالت Draft نگه داشته شده‌اند و هنوز به main ادغام نشده‌اند. این مخزن یک هسته‌ی در حال توسعه است، نه محصول آماده‌ی نصب و استفاده‌ی روزمره.
-
-
-## آخرین پذیرش دستی Writer — 2026-11-23
+## پذیرش دستی Writer (گزارش تاریخی — 2026-11-23)
 
 رفتار قابل مشاهده‌ی LibreOffice Writer برای سه حالت Save، Don't Save و
 Cancel-سپس-بستن دوباره، روی Ubuntu آزمایش شده و موفق بوده است. نسخه برگشتی
@@ -150,7 +124,7 @@ Cancel-سپس-بستن دوباره، روی Ubuntu آزمایش شده و مو�
 رابط کامل دسکتاپ و بسته نصب نهایی هنوز تکمیل نشده‌اند. پروژه هنوز آماده انتشار
 یا استفاده عملیاتی نیست.
 
-## Latest component verification — 2026-11-29
+## Historical component verification — 2026-11-29
 
 - Python bridge run [#1657](https://github.com/meicamghe/EMWAT-Linux/actions/runs/46257554716) passed **346 tests, 3 skipped**.
 - GTK desktop smoke run [#722](https://github.com/meicamghe/EMWAT-Linux/actions/runs/46257554732) passed.
