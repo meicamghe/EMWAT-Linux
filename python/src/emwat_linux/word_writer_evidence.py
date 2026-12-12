@@ -13,6 +13,7 @@ from emwat_linux.word_fields import parse_word_field_identifier
 from emwat_linux.writer_inspector import (
     WriterDocumentCatalog,
     WriterGraphicObjectInfo,
+    WriterTextFieldInfo,
     WriterTextFrameInfo,
 )
 
@@ -62,6 +63,7 @@ class WordWriterEvidenceReport:
     writer_inventory_warnings: tuple[str, ...] = ()
     writer_graphic_object_properties: tuple[tuple[str, tuple[str, ...]], ...] = ()
     writer_graphic_object_details: tuple[WriterGraphicObjectInfo, ...] = ()
+    writer_text_field_details: tuple[WriterTextFieldInfo, ...] = ()
     writer_text_frame_details: tuple[WriterTextFrameInfo, ...] = ()
     native_rtl_date_custom_property_candidate_present: bool = False
     native_rtl_date_docinfo_custom_field_candidate_present: bool = False
@@ -160,6 +162,7 @@ def build_word_writer_evidence_report(
             for item in writer_catalog.graphic_object_details
         ),
         writer_graphic_object_details=writer_catalog.graphic_object_details,
+        writer_text_field_details=writer_catalog.text_fields,
         writer_text_frame_details=writer_catalog.text_frame_details,
         native_rtl_date_custom_property_candidate_present=any(
             name.casefold() == "rtldate" for name in custom_names
