@@ -161,3 +161,24 @@ The deep Word event-sink trace confirms separate COM callbacks for:
 - `WordAppDocumentBeforePrintBGPrint` at `0x004CE030`
 
 The event registration code stores these as distinct callback targets. `WordAppDocumentBeforeClose` calls `GetXmlFieldInfo`; it is not the `BeforeSave` handler. `BeforeSave` has its own document-state and save/cancel logic. Keep these paths separate in the Linux bridge and do not move field write-back into a close callback as a shortcut.
+
+
+## 2026-12-12 — native FillImageField date/number write paths decoded
+
+The expanded `TWordViwer.FillImageField` trace (`0x004BC30C`) recovers the exact special field IDs:
+
+- `LetterRegistrationDate`
+- `LetterRegistrationNo`
+- `ProduceDate`
+
+For these IDs, native code checks the `TDocumentCProperty` custom-document-property dictionary. When the property exists, it stores the field value there and logs `"%s" field value stored in CustomDocumentProperties[%d]`. Otherwise it writes to the Word `Field.Result.Text` area and logs `field value stored on Field.Result.Text area.`. It also detects a locked field and logs `field locked.`.
+
+The same routine handles the recipient/CC text fields `Receivers`, `ReceiverDeps`, `ccReceivers`, and `ccReceiverDeps` through the `Field.Result.Text` route.
+
+### Linux parity gap identified
+
+The current Linux `word_config_apply.py` explicitly documents that Word fields whose native destination is `Field.Result.Text` remain untouched. Its eligible update set requires `native_fill_image_field_destination(...) == "custom_document_properties"`. Therefore, when any of the three date/number fields follows the native fallback branch, Linux currently skips that field rather than writing its Writer text-field result. This is a concrete, code-backed explanation for why those fields can remain blank even when the XML value was decoded correctly.
+
+Do not fix this by blindly setting every field or by changing date separators. The next step is to use the Writer catalog's exact anchor markers and writable field properties to identify a unique `Field.Result.Text` equivalent, report whether the native custom-property or fallback branch applies, and only then enable a narrowly scoped Writer update. Locked/ambiguous/unmapped fields must remain skipped and visible in diagnostics.
+
+`letterId` is not one of these three native special IDs and remains a separate letter-number target.
