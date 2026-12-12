@@ -1,0 +1,35 @@
+# EMWAT scanner result-image native trace — 2026-12-12
+
+## Scope
+
+This document records the scanner/result-image lane from the parallel reverse-engineering artifact `16619499300`. It is reference evidence only; it does not change the Linux scanner implementation or claim physical-device acceptance.
+
+## Native result-image object model
+
+TD32 symbols resolve the result-image hierarchy in module `GearErrors`:
+
+- `TResultImage` at `0x004EC8B4`, with file deletion, file-name/path, file-count, file-size, stream, image-type, location, response-name, next-file, and serial-shift methods.
+- `TSetOfSinglePageImages` constructor at `0x004ED168`.
+- `TSetOfMultiPageImages` constructor at `0x004ED298`.
+- Both subclasses override response-file-name and scan-file-path methods.
+
+The `TResultImage.GetScanFilePath` implementation (`0x004ED03C`) parses a numeric page suffix, bounds the resulting page number to `0..999`, and formats the suffix through the `%.3d` format constant. This is consistent with the separate `_P000`-style filename strings found in the scanner module. Do not copy this naming convention into Linux until it is compared with the actual Almas response contract.
+
+## TScanCommand request lifecycle
+
+The field-reference scan identifies `TScanCommand` methods and instance offsets used by its constructor, request, paging, and XML-validation paths:
+
+- `DoRequest` at `0x004F22E4` calls `LoadRequestXML` and uses the result-image response name and image location.
+- `GetNextPage` at `0x004F2558` invokes request-constraint verification and request XML loading, then creates/updates a `TResultImage` object for the next page.
+- `LoadRequestXML` at `0x004F2B18` reads the request XML and sets the request state.
+- `VerifyConstraints` at `0x004F2C4C` validates request properties and sets state flags consumed by `DoRequest` and `GetNextPage`.
+
+The class has separate state bytes and references for its result image, request XML, paging, and error state. The offset scan lists the accessed fields; no Linux field-offset emulation is intended.
+
+## Image acquisition API boundary
+
+The native import table confirms the scanner module uses GEAR32PD functions including `IG_scan_pages`, `IG_scan_source_select`, `IG_image_is_valid`, image rotation/flip, image resolution, and save/load operations. The exact acquisition sequence and the response XML/file ownership are being traced in the remaining scanner lane.
+
+## Linux implementation boundary
+
+The Linux bridge should implement the observed Almas request/response contract and use Linux scanner APIs through a separate adapter. It should not reproduce Windows COM/VCL object layouts, GEAR32PD imports, or Windows-specific temporary path conventions. Real scanner acceptance remains pending until a physical device is available.
