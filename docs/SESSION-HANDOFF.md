@@ -1,3 +1,21 @@
+# Latest session handoff — 2026-12-12
+
+This is the current continuation point. Older entries below are retained as historical engineering notes; their branch heads, CI states and next steps are not current.
+
+- Repository/branch: `meicamghe/EMWAT-Linux`, `release/offline-test-baseline-20261205`.
+- Current PR head: `850ad872164879e726f399cec74f811e4ac0104d`; latest code/test head: `5101f17c6b4dad1d7392e21cc47e34b188009c46`. The commits after the tested code head are documentation-only.
+- All five core CI workflows passed on the tested code head. Python bridge: 404 tests, 4 skipped; UNO, GTK, Debian package and Ubuntu 26.04 offline installer all succeeded.
+- Latest offline artifact: ID `16622865355`, ZIP SHA-256 `27122c303f4c231dc110d521c70447e6d13cf2749599591fcd3af1bb5abe1e4e`. It was downloaded and all 236 inner checksum entries passed. It contains 229 DEBs, three supported UNO ABI variants, no LibreOffice and no bundled fonts; optional sibling `fonts/` is supported.
+- Code hardening: image inventory exposes only allowlisted fixed error codes; unknown exception strings and image bytes remain suppressed. A regression test covers the actual observed WordConfig shape without `mimetype`/`encryption` attributes. The supervisor cleanup-retry test now creates a fresh one-shot server after cleanup.
+- Writer: exact custom-property updates remain conservative. The rollback-compensated UNO `XTextRange` primitive and real save/reopen test exist, but no fixture-backed WordConfig field-to-Writer-range mapping is connected to the production request path.
+- Signatures/images: metadata inventory and explicit-target image operations exist; actual Almas signature/image field-to-anchor mapping remains unresolved.
+- Security: preserve the parent-origin allowlist and loopback-only listener. Do not weaken `init_origin_not_allowed`.
+- PR #12 remains Draft/open and stacked; no merge or force-rebase was done. Review the dependency ancestry before any integration.
+- Immediate external acceptance needed: install the latest artifact on Ubuntu 26.04, open the affected Almas template, and provide a fresh value-free diagnostic JSON. Then validate field targets and signature placement. Physical printer/scanner acceptance also remains open.
+- Authoritative current status: [PROJECT-STATUS.md](PROJECT-STATUS.md); latest artifact detail: [UBUNTU-26.04-OFFLINE-BUNDLE.md](UBUNTU-26.04-OFFLINE-BUNDLE.md); release gates: [RELEASE-ACCEPTANCE-MATRIX.md](RELEASE-ACCEPTANCE-MATRIX.md).
+
+---
+
 # 2026-11-29 — current user test and native-product boundary
 
 - User reports that launching Windows EMWAT under Wine removes the UI message “EMWAT service is not running”, but LibreOffice does not open. This is a Wine-only observation; no logs or request trace were supplied, so the mechanism is unknown.
