@@ -1,49 +1,55 @@
-# Current engineering status — 2026-12-08
+# Current engineering status — 2026-12-12
 
-> This is the current handoff. The older notes below are retained as historical evidence. The current findings and CI snapshot at the top supersede older statements later in this file that say the native text setter was unresolved or that the Writer range update API did not exist.
+> این بخش، وضعیت جاری شاخه را خلاصه می‌کند. یادداشت‌های پس از جداکننده پایین‌تر، تاریخچه مهندسی‌اند و ممکن است شامل وضعیت‌ها، CIها و تصمیم‌های قدیمی باشند؛ برای تصمیم جاری فقط این بخش و لینک‌های صریحاً به‌روز‌شده را ملاک بگیرید.
 
 - Repository: [meicamghe/EMWAT-Linux](https://github.com/meicamghe/EMWAT-Linux)
-- Current branch: `release/offline-test-baseline-20261205`
-- For the exact current commit, use the [release branch](https://github.com/meicamghe/EMWAT-Linux/tree/release/offline-test-baseline-20261205); this status note is a rolling handoff, not a pinned SHA snapshot.
-- Current executable changes are on the release branch; the latest implementation change is `6e34e06` (the installer pins the exact `python3-uno` version matching the installed Writer core). The latest trace-workflow expansion is `74855da`/`9dd5f25`: it resynchronizes disassembly across embedded data and scans the `FillPrintDocFields` code tail for Delphi UnicodeString headers. Run `48046037731` is pending. The implementation commit adding explicit Writer `XTextRange` updates is `12d9c1f`; focused range-update unit tests are in `dfaec52`; the real UNO bookmark save/reopen test is `b179a68`.
-- [PR #12](https://github.com/meicamghe/EMWAT-Linux/pull/12): open, Draft, not merged. Do not merge without explicit instruction.
+- Branch: `release/offline-test-baseline-20261205`
+- Current PR head (documentation-only after tested code): `850ad872164879e726f399cec74f811e4ac0104d`
+- Latest code/test head: `5101f17c6b4dad1d7392e21cc47e34b188009c46`
+- PR #12 remains open and Draft. Do not merge or rebase the stacked PR chain without a reviewed integration plan.
 
-## Current findings
+## Current implementation findings
 
-1. **Native +0x64 producer resolved.** `FillPrintOptionForm` and `FillPrintDocFields` both insert `TDocumentCProperty` objects into `TWordViwer+0x64`. The TD32 names for several generic dictionary methods are misleading: `0x004D3B78` behaves as Add, `0x004D3DF8` as ContainsKey, and `0x004D34B0` as GetItem. See [the full disassembly correction](TDOCUMENTCPROPERTY-PRODUCER-AND-GENERIC-METHOD-SEMANTICS-2026-12-08.md).
-2. **Native Word plain-text setter proven.** The Office 10 WordXP.pas interface crosswalk resolves Field +0x40 as Get_Result, returned Range +0x20 as Set_Text (with the prepared string argument), and Field +0x38 as Set_Locked(True). FillTextField dispatches empty and text/plain descriptors to FillImageField. The +0x64 TDocumentCProperty lookup path logs CustomDocumentProperties[index] and returns early; it is not a custom-property setter. In the alternate route, +0x2F0 is _Document.Unprotect before the text write and +0x2EC is _Document.Protect afterward; both routes then call Field.Set_Locked(True). Protect.Type is TWordViwer+0xFC, Protect.NoReset is `EmptyParam` (the omitted optional-argument sentinel), and Protect.Password is TWordViwer+0x100. `RollBackOriginalOptions` reads `_Document.Get_ProtectionType` at slot `+0x13C` into `+0xFC`; `+0x100` is the hard-coded password OleVariant: `gamsign` is tried first and `Gam7.5.` is the fallback. `RollBackOriginalOptions` logs separate first/second unprotect successes. A later branch calls `Protect(3, EmptyParam, Password)` and logs read-only protection; Word maps type `3` to `wdAllowOnlyReading`. See [the protection fallback trace](WORD-DOCUMENT-PROTECTION-FALLBACK-TRACE-2026-12-08.md). The Linux adapter now exposes a rollback-compensated explicit UNO `XTextRange` update primitive. A real UNO test replaced Persian text inside a DOCX bookmark, saved/exported the document, reopened the returned `.doc`, and verified the text persisted; run `48037082073` passed. This proves the low-level range helper, not the Almas field mapping. No fixture-backed WordConfig-field-to-Writer-range registry or production request integration is enabled yet. See [the Word XP setter crosswalk](WORDXP-TYPELIB-FIELD-RANGE-SETTER-TRACE-2026-12-08.md).
-3. **Active-field parser resolved.** `+0x60` is a separate dynamic array; `FillField` appends to it, `AddFieldInActivefields` checks membership, and `FindFieldInActivefields` extracts the name from `DOCPROPERTY` field code. `FillPrintDocFields` uses that token as the `+0x64` key. See [active-field parser trace](WORD-ACTIVE-FIELD-INDEX-AND-DOCPROPERTY-PARSER-2026-12-08.md).
-4. **WordConfig and TwinField map semantics mapped.** `AddCustomDocPropertiesToDic` inserts into `+0x68` and `+0x6C`; their body-confirmed lookup helpers are ContainsKey/GetItem, despite misleading TD32 labels. `GetXmlFieldInfo` reads the `+0x68` object's `Index` and compares the `+0x6C` object's `Prop` with the field name. `SetFieldValue` decodes `urlencoded`/`base64`; `StoreFieldValuesForPrint` processes those field objects. This is not a Word COM text setter. See [dictionary helper semantics](WORDCONFIG-DICTIONARY-HELPER-SEMANTICS-2026-12-08.md) and [field-value/print-record trace](WORDCONFIG-FIELD-VALUE-STORE-AND-PRINT-RECORD-TRACE-2026-12-08.md).
-5. **Offline installer supports two explicit UNO ABI package choices.** The inspected bundle contains matching `python3-uno` packages for LibreOffice core `4:26.2.6.3-0ubuntu0.26.04.2` and `4:26.2.7.3-0ubuntu0.26.04.1`; it does not contain LibreOffice `.deb` files. The installer checks the installed core and selects only a matching binding. CI has fully installed and smoke-tested the 26.2.7.3 path offline. The 26.2.6.3 package's metadata and exact dependency are verified, but a real 26.2.6.3 Writer image can no longer be rebuilt from the live Ubuntu archive; target-side runtime validation is still required. Never bypass the ABI guard. See [offline bundle compatibility](UBUNTU-26.04-OFFLINE-BUNDLE.md#libreoffice--python3-uno-abi-compatibility).
-6. **Printer/scanner scope remains bounded.** The native path now confirms `TfrmImageTools.InsertPicture` → `TIEWia.GetRoot` → `TImageEnMIO.SelectAcquireSource` → `TImageEnMIO.Acquire`, and ImageEn's `PrintImage` / multi-image selection path; see [ImageEn WIA acquisition and printing trace](IMAGEEN-WIA-ACQUISITION-AND-PRINTING-TRACE-2026-12-08.md). The separate Winspool import trace identifies `OpenPrinterA/W`, `GetPrinterA`, `EnumPrintersA/W`, `EnumJobsW`, and `ClosePrinter` wrappers, but not their application callsites; see [Win32 printer import trace](WIN32-PRINTER-IMPORT-TRACE-2026-12-08.md). The package's CUPS/SANE support is not yet proven to reproduce these Windows behaviors or physical device acceptance.
-7. **No live Almas acceptance is claimed.** Real Almas requests/templates, actual desktop user-session activation, and physical printer/scanner hardware still require target-side validation.
+1. **Native Word setter and Linux primitive:** the Windows trace establishes the direct `Field.Result.Text` setter. Linux has a rollback-compensated UNO `XTextRange` update primitive and a real Writer save/export/reopen regression test. The primitive is not yet connected to a fixture-backed WordConfig field-ID-to-Writer-range registry or the production request path.
+2. **Custom-property path:** Linux applies only exact, unique text-field/custom-property matches already present in Writer. It does not infer targets from property enumeration order. A new regression test covers `LetterRegistrationDate`, `LetterRegistrationNo`, and the separate `letterId` when the source fields have no `mimetype` or `encryption` attributes. This is synthetic unit coverage, not proof that the user's Almas template has a unique writable destination.
+3. **Images and signatures:** image payload inventory, indexed signer metadata, and value-free diagnostics exist. Image insertion is restricted to caller-supplied explicit Writer target names. The actual signature field-to-frame/anchor mapping, `letterImages` staging contract, and `signData` caption/image pipeline are not yet proven end-to-end.
+4. **Diagnostics hardening:** only a closed allowlist of fixed image-inventory error codes is exposed. Unknown exception text and image bytes remain suppressed.
+5. **Offline installer:** the Ubuntu 26.04 amd64 archive contains 229 DEB packages, no LibreOffice packages, and no bundled TTF/OTF fonts. It includes three supported `python3-uno` ABI variants for Writer core 26.2.5.2, 26.2.6.3, and 26.2.7.3. The installer selects the exact matching binding and refuses an unsupported ABI; it does not replace LibreOffice. User-supplied fonts in an optional sibling `fonts/` directory are installed if present, and absence is non-fatal.
+6. **Service/security:** the bridge is a per-user systemd service bound to loopback. The Almas parent-origin guard and `init_origin_not_allowed` rejection remain in place; do not remove or weaken them. A healthy local listener alone does not establish that Almas accepts the init request.
+7. **Scanner/printer:** SANE/CUPS infrastructure and bounded scanner code are packaged. Physical printer/scanner acceptance, device-specific drivers, duplex ADF, and full legacy GAM printer parity remain unverified.
+8. **Release acceptance:** no live Almas request → Writer → returned DOC → Almas persistence test is claimed. The latest artifact is an offline CI-verified test bundle, not a final accepted production release.
 
-## CI and artifacts
+## Latest CI and offline artifact
 
-All five application workflows completed successfully for implementation head `6e34e06`: Python bridge, GTK desktop smoke test, Debian package, Ubuntu 26.04 offline installer, and LibreOffice UNO integration. The offline workflow installed in a clean Ubuntu 26.04 container with `--network none`. The installer now explicitly pins the exact `python3-uno` package version selected from the detected Writer core. The 26.2.7.3 path is runtime-tested; the 26.2.6.3 package is included and metadata-verified but still needs a target already running that Writer version. The expanded protection trace [48044264334](https://github.com/meicamghe/EMWAT-Linux/actions/runs/48044264334), artifact `16160593415`, completed successfully. It resolved both password literals and the read-only protection diagnostic. The new bounded Delphi string scan is pending in [run 48046037731](https://github.com/meicamghe/EMWAT-Linux/actions/runs/48046037731); it targets the embedded `FillPrintDocFields` string region. Docs-only commits after the tested implementation head do not alter executable behavior.
+All five application workflows passed on code/test head `5101f17c6b4dad1d7392e21cc47e34b188009c46`:
 
-- [Python bridge transport](https://github.com/meicamghe/EMWAT-Linux/actions/runs/48044884008) — success.
-- [GTK desktop smoke test](https://github.com/meicamghe/EMWAT-Linux/actions/runs/48044884234) — success.
-- [Debian package lifecycle](https://github.com/meicamghe/EMWAT-Linux/actions/runs/48044883833) — success.
-- [Ubuntu 26.04 offline installer](https://github.com/meicamghe/EMWAT-Linux/actions/runs/48044883866) — success; clean container install with networking disabled and the secondary 26.2.6.3 package metadata check.
-- [LibreOffice UNO integration / Persian text range save-reopen](https://github.com/meicamghe/EMWAT-Linux/actions/runs/48044883947) — success.
-- Latest inspected offline artifact: run `48043001302`, artifact ID `16159479033`. It contains 230 Debian packages, zero `libreoffice*.deb` packages, and both matching UNO binding packages. Outer ZIP SHA-256: `6f87d6e8993c764b5ecfc93f77d6ddab029a433b852633b6a6968c8d2b5c7d05`; inner tar.gz SHA-256: `3fd68e01c4f8426083826d1b4c2b4cec8762667c426591a1ccb757977c304c26`. All 237 entries in the inner `SHA256SUMS` passed verification. The latest artifact has not been installed on the user's actual VM.
-- [WordViewer field-index / protection helper trace](https://github.com/meicamghe/EMWAT-Linux/actions/runs/48037372161) — success; artifact ID `16158190551`. The expanded import-table artifact from [run 48042989421](https://github.com/meicamghe/EMWAT-Linux/actions/runs/48042989421), artifact `16157899993`, resolves `0x00403550` → IAT `0x0062F380` → `@System@Variants@EmptyParam$qqrv`, and `0x00403520` → IAT `0x0062F398` → `OleVarFromUStr`.
-- [Protection and fallback-password trace](https://github.com/meicamghe/EMWAT-Linux/actions/runs/48044264334) — success; artifact `16160593415`. String targets: `gamsign` first attempt, `Gam7.5.` fallback; `Document Protected in read only mode.` follows `Protect(3, EmptyParam, Password)`.
-- [Follow-up protection producer / Variant helper trace](https://github.com/meicamghe/EMWAT-Linux/actions/runs/48042989421) — success; artifact `16157899993`. `RollBackOriginalOptions` reads `_Document.Get_ProtectionType` at slot `+0x13C` into `TWordViwer+0xFC`; `TWordViwer+0x100` is the Password OleVariant initialized from a UnicodeString constant. The exact password literal remains pending.
-- The previous offline workflow run `48039639229` failed only while building a disposable test image pinned to the now-unavailable LibreOffice 26.2.6.3 package version; the current-version offline install path itself was not the cause. The workflow was corrected to verify the retained 26.2.6.3 UNO package's exact version/dependency metadata instead of trying to install a retired Writer package. The corrected offline run `48043001302` passed; the later ABI-pinned installer run `48044883866` also passed.
+- [Python bridge transport](https://github.com/github.com/meicamghe/EMWAT-Linux/actions/runs/48987495582) — 404 tests, 4 skipped.
+- [LibreOffice UNO integration](https://github.com/meicamghe/EMWAT-Linux/actions/runs/48987495535) — success.
+- [GTK desktop smoke test](https://github.com/meicamghe/EMWAT-Linux/actions/runs/48987495559) — success.
+- [Linux application Debian package](https://github.com/meicamghe/EMWAT-Linux/actions/runs/48987495605) — success.
+- [Ubuntu 26.04 offline installer](https://github.com/meicamghe/EMWAT-Linux/actions/runs/48987495631) — clean-container install with networking disabled, success.
 
-PR #12 remains open, Draft, and unmerged. The current head includes no live Almas/template roundtrip or physical printer/scanner acceptance.
- 
-## Immediate next work
+Latest offline artifact:
+- Artifact ID: `16622865355`
+- Name: `emwat-linux-offline-ubuntu-26.04-amd64`
+- ZIP size: 145,669,118 bytes
+- ZIP SHA-256: `27122c303f4c231dc110d521c70447e6d13cf2749599591fcd3af1bb5abe1e4e`
+- Inner TAR.GZ SHA-256: `8963cf81e4c19d6711c1bf6ecffaa70060da82f93c3bee91c759fde9d535d93b`
+- Downloaded and independently inspected; all 236 entries in `SHA256SUMS` passed. This is archive integrity and CI install evidence, not target-machine acceptance.
 
-1. Trace the exact gating conditions involving `Doc is protected?`, `Has Gam Protection`, `Doc must be protected`, `hidden`, and `Hidden_Customizable`; do not port the read-only protection branch without reproducing its guard.
-2. Revisit `TDocumentCProperty.Index`/`Prop` format strings with the new bounded UnicodeString-header scan; the earlier `0x004CCB38`–`0x004CCBA0` targets were not valid string starts and must not be treated as format constants.
-3. Build the fixture-backed XML field ID/value → Wordxp.Field association and map each target to a Writer XTextRange or appropriate Writer field object.
-4. Match the offline bundle's `python3-uno` ABI to the actual installed Writer version without bundling LibreOffice.
-5. Build a fixture-backed DOCX + exact WordConfig table before connecting explicit Writer updates to the service request path.
-6. Run actual Almas document roundtrips and real printer/scanner acceptance before declaring release readiness.
+Detailed artifact and JSON evidence: [offline package and Almas diagnostic re-audit](OFFLINE-PACKAGE-AND-ALMAS-DIAGNOSTIC-REAUDIT-2026-12-12.md).
 
+## Immediate next release gates
+
+1. Install the latest artifact on the target Ubuntu 26.04 desktop and confirm the installed LibreOffice core matches one of the bundled UNO ABIs.
+2. Open the same affected Almas template and capture a fresh value-free diagnostic JSON from this artifact.
+3. Resolve every required date/number field to one exact writable Writer target; preserve `letterId` separately from `LetterRegistrationNo`; do not apply global date reversal.
+4. Resolve the signature/image source, target frame/anchor, dimensions and save/reopen persistence using sanitized fixture evidence.
+5. Validate live Almas init, request, Writer close/save and returned-DOC persistence without weakening Origin/Referer checks.
+6. Test actual printer and scanner models, drivers, and any required ADF workflows.
+7. Review and safely integrate the stacked PR ancestry before changing Draft/merge state.
+
+No PR was merged in this checkpoint. The prior notes below are retained for audit history and must not be interpreted as the current implementation or CI state.
 ---
 
 # Latest engineering status — 2026-11-28 (SignData and TIFF follow-up)
