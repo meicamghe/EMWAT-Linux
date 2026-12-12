@@ -4413,3 +4413,16 @@ Procedure-header review corrected helper naming: `0x004C009C=FillMSWFields`, `0x
 - New offline artifact `16620259828`, ZIP SHA-256 `ffff1a723eb1b4179dcb2b8bcdc1692cfcee3de3ebc1c5561d93df41e8911ec8`, inner TAR.GZ SHA-256 `9bb10e8f98e4c605aa6177a3ee9266e8c5fe6258c64b3026e5808a83cf30b58c`. All 236 checksum entries passed local verification.
 - Package inspection confirms signature-pair diagnostics, native result-text candidate reporting, and the Almas parent-origin allowlist are present. No LibreOffice packages or bundled TTF/OTF fonts were added; optional sibling `fonts/` installation remains supported.
 - The fallback is intentionally diagnostic-only until a real Linux report proves a unique, writable Writer target. No potentially incorrect field write has been enabled.
+
+
+## 2026-12-12 — Offline package re-audit and diagnostic hardening
+
+- Re-audited and downloaded the Ubuntu 26.04 offline artifact; the latest archive and all 236 entries in \`SHA256SUMS\` passed independent verification. Latest artifact: run [48987495631](https://github.com/meicamghe/EMWAT-Linux/actions/runs/48987495631), artifact ID \`16622865355\`, ZIP SHA-256 \`27122c303f4c231dc110d521c70447e6d13cf2749599591fcd3af1bb5abe1e4e\`.
+- Confirmed 229 DEB packages, no bundled LibreOffice packages, no bundled TTF/OTF fonts, supported \`python3-uno\` builds, optional sibling \`fonts/\` installation, loopback listener and retained parent-origin guard.
+- Added a value-free allowlisted image-inventory error code to diagnostics. Unknown exception text remains suppressed. Added regression coverage for allowlisted and untrusted errors.
+- Added a regression test for the actual observed WordConfig shape where \`LetterRegistrationDate\`, \`LetterRegistrationNo\`, and \`letterId\` have no \`mimetype\` or \`encryption\` attributes. The registration fields remain distinct from \`letterId\`.
+- Corrected the supervisor cleanup-retry test to use a fresh one-shot server after successful cleanup; the previous fixture reused an already-stopped server.
+- Tested code/test head \`5101f17c6b4dad1d7392e21cc47e34b188009c46\`: all five CI workflows passed; Python bridge suite passed 404 tests with 4 skips. The subsequent PR-head updates are documentation-only.
+- Detailed package, diagnostic JSON and release-gate evidence: [OFFLINE-PACKAGE-AND-ALMAS-DIAGNOSTIC-REAUDIT-2026-12-12.md](OFFLINE-PACKAGE-AND-ALMAS-DIAGNOSTIC-REAUDIT-2026-12-12.md).
+- PR #12 remains Draft/open and stacked. Root PR #2 remains Draft/open and not mergeable; its branch is 1,517 commits ahead and 17 behind \`main\`, across 262 changed files. No merge or force-rebase was attempted.
+- This is a verified offline test artifact, not final release acceptance. Live Almas validation, a fresh diagnostic JSON from the latest artifact, and safe integration of the PR stack remain open gates.
