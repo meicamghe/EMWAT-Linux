@@ -58,6 +58,11 @@ jobs:
               exponent = sign_exp & 0x7fff
               value = sign * (significand / (1 << 63)) * (2 ** (exponent - 16383))
               print(f"- VA 0x{va:08X}; file offset 0x{off:08X}; raw={raw.hex()}; value={value:.15g}")
+          va = 0x004C5BA4
+          off = pe.get_offset_from_rva(va - pe.OPTIONAL_HEADER.ImageBase)
+          import struct
+          raw = blob[off:off+4]
+          print(f"- VA 0x{va:08X}; file offset 0x{off:08X}; raw={raw.hex()}; float32={struct.unpack('<f', raw)[0]:.15g}")
           PY
       - name: Decode complete caption item and image embedding procedures
         run: |
@@ -69,7 +74,7 @@ jobs:
       - name: Trace field routing and image helper callsites
         shell: bash
         run: |
-          targets=(00404504 0040450C 00404514 0040451C 00404524 0040452C 00455108 004C2DE0 004C49EC 004C4DBC 004D2EB4 004BCA88 004C0410 004C009C 004C2EFC 004C4DBC 004AFE88 004AFE90 004AFEC0 004AFEB8 004AFF08 004AFF10 004AFF18)
+          targets=(00404504 0040450C 00404514 0040451C 00404524 0040452C 00455108 004B0304 004B030C 004C2DE0 004C468C 004C49EC 004C4D64 004C4DBC 004D2E88 004D2EB4 004BCA88 004C0410 004C009C 004C2EFC 004C4DBC 004AFE88 004AFE90 004AFEC0 004AFEB8 004AFF08 004AFF10 004AFF18)
           pids=()
           for target in "${targets[@]}"; do
             (
