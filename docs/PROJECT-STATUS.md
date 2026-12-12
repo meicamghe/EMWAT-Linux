@@ -4360,3 +4360,10 @@ Procedure-header review corrected helper naming: `0x004C009C=FillMSWFields`, `0x
 - Native order: caption layout/bitmap resize → set output DPI → save generated image as JPEG → success log.
 - This is the `signData/signText` caption image output path; the separate TIFF/LZW/GAM printer route must not be conflated with it.
 - Linux parity now has an explicit JPEG + DPI metadata target, but actual rendering/field insertion remains gated on exact caption geometry and signature-pair mapping.
+
+
+## 2026-12-12 — ImageEn acquisition lane completed
+
+- Deep follow-up artifact `16620706344` resolves the Windows scanner UI to `TImageEnMIO.SelectAcquireSource`, `TImageEnMIO.Acquire`, and `TImageEnMIO.PrintImage`.
+- `TfrmImageTools.InsertPicture` performs acquisition and updates the image view; `DoPrintingPanel` uses PrintImage for preview/print; `DoPrinting` validates page/range selection.
+- This is separate from the Almas `TScanCommand` result-image/paging contract. Linux scanner acquisition and bridge response packaging remain separate adapters.
