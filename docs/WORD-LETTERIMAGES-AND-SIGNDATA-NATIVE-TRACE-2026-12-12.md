@@ -66,3 +66,20 @@ The Linux implementation must therefore not decode `letterImages` as base64 mere
 A TD32 class-field reference scan for `TWordViwer+0xF4` found two reads, both inside `TWordViwer.GetCaptionItemFont` at `0x004C1A18` and `0x004C1B0B`. No other consumer was found by this class-field scan. This proves that the stored value is read by the caption-font routine; it does not yet prove that this field is the byte source used by the image-insertion path.
 
 The native trace of `GetCaptionItemFont` is now an explicit follow-up target. Until that procedure is reviewed, keep the statement narrow: `signData` is a separate WordViewer input and a field value used by caption-font processing; its exact role in the image field's final insertion remains unproven.
+
+
+## Decoded image-staging constants
+
+The follow-up string decode resolved the native image-staging constants:
+
+- `CreateImageFile` uses the delimiter `&` and the extension `.jpg`.
+- Its error strings identify the stages `[GetImagesFromXML]` and `[AddImagesToDoc]`, including an explicit "Image file not found" failure.
+- `SeparteImages` identifies itself as `CreateTiff.TiffOut`, uses the `.tif` extension, and reports GAM virtual-printer installation/paused-state errors and TIFF conversion success/failure.
+
+The direct call chain is now:
+
+`TWordViwer.LoadDocument` → `SeparteImages` (`0x004A0148`) → `CreateImageFile` (`0x004A0BA8`) → `PrintWordDoc` (`0x004A0A68`).
+
+`CreateImageFile` calls `PrintWordDoc` at `0x004A0C96`; `SeparteImages` calls `CreateImageFile` at `0x004A02FB`. The current evidence therefore points to `letterImages` being a delimiter-separated image-file/XML staging input that is converted through the GAM TIFF-output path, not a single base64 payload. The exact item grammar and how the generated TIFFs are attached remain to be confirmed from the remaining thread/consumer trace.
+
+**Implementation consequence:** do not Base64-decode `letterImages`. Treat it as a separate path/staging contract until its item grammar is proven. Keep `signData` separate; its `TWordViwer+0xF4` consumer is still being traced through `GetCaptionItemFont`.
