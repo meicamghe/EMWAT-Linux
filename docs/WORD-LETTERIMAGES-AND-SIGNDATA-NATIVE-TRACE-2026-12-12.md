@@ -165,3 +165,15 @@ The procedure-header trace corrected several earlier address guesses based on lo
 - `0x004C436C` is `EmbedTextToImage`.
 
 The `AddImageToDoc` text is a log message, not a proven TD32 procedure name. The actual named entry point found is `TWordViwer.AddImagesToDoc` at `0x004C0410`; it directly calls `GetCaptionItemFont` at `0x004C048C`. The expanded workflow now traces `AddImagesToDoc` and `GetCaptionItems` to identify the real insertion routine and caption-record layout. Earlier address-to-name guesses are superseded by these TD32 headers.
+
+
+## 2026-12-12 follow-up — caption records and image embedding boundary
+
+The completed parallel artifacts provide additional procedure-level evidence:
+
+- `TWordViwer.GetCaptionItems` (`0x004C2B20`) is an XML-driven method returning a dynamic array of `TCaptionItem`. It obtains an XML node/interface, reads a set of named values through the XML-node vtable, checks optional values, and converts a numeric value before returning. The exact XML property literals are being decoded from the constants referenced at `0x004C2D68`, `0x004C2D84`, `0x004C2DA4`, and `0x004C2DC8`; do not invent record member names before that decode completes.
+- `TWordViwer.AddImagesToDoc` (`0x004C0410`) obtains a WordConfig field through the XML field interface and conditionally calls `GetCaptionItemFont` (`0x004C19C0`). This confirms the field/record pipeline is driven by the WordConfig XML interface, rather than a fixed Writer object order.
+- `TWordViwer.EmbedTextToImage` (`0x004C436C`) consumes a UnicodeString and the `TCaptionItem[]` array. Its body parses a text value and numeric geometry, handles at least two unit-conversion branches, validates a geometry bound, and passes the resulting values to image helper routines. The conversion constants and exact geometry semantics remain pending; do not map them to Writer page coordinates yet.
+- The current Linux `image_mapping.py` remains deliberately inventory-only. It can identify exact/case-folded graphic names and known anchor markers, but it does not yet reproduce this native caption-record geometry or insert signData images. That boundary is intentional until the XML property names and record-to-image contract are proven.
+
+The next reverse-engineering pass now decodes the XML property constants referenced by `GetCaptionItems` and traces the image helpers called by `EmbedTextToImage` (`0x004AFE88`, `0x004AFF08`, `0x004AFF10`, `0x004AFEB8`). The expanded workflow was committed as `5c22dd1` and `905682a`; the latter run is still executing.
