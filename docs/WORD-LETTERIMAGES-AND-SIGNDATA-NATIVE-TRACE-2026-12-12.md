@@ -256,3 +256,16 @@ The helper bodies and the `0x004C5BA4` float constant are the next pending trace
 The focused raw-byte decode resolves `0x004C5BA4` as float32 `2.0`. In `ProcessWords`, the value is used in two remaining-space calculations that divide by two; this is part of the text-alignment/centering geometry, not the DPI conversion factor.
 
 The direct callsite scan confirms `ProcessWords` calls `0x004B0304` and `0x004B030C` immediately before the `image saved to file. Params.Dpi: %d` and `embedtext method succeed.` messages. These addresses are outside TD32 procedure ranges, so their actual thunk/interface targets are not yet named. The next focused pass resolves them with PE-level thunk tracing. Do not assign a specific save API or output format to these calls until that trace is complete.
+
+
+## Correlation with the 2026-12-10 Linux sample JSON
+
+The previously analyzed Almas JSON sample provides a useful fixture boundary for the native trace:
+
+- It contained two active signature field pairs: `SignOfSenderStart/SignOfSenderEnd` and `SignOfSignerStart0/SignOfSignerEnd0`.
+- It described 24 configured image fields and one graphic object (`Image1`) plus one frame (`Frame1`). The sample did not prove that `Image1` was the signature image or that it was attached to either active signature pair.
+- The Linux report preserved `letterImages` under `extra_parameters` but did not process it. `signData` was separately split/Base64-decoded into temporary JPG candidates for chunks meeting the 1,024-byte native threshold.
+- The native trace now confirms that `signData` is the outer parameter gate, qualifying segments enter the image-list/WordConfig field route, and `signText` supplies caption text/style data used by the rasterization pipeline. The exact segment-to-signature-pair and segment-to-Writer-anchor mappings remain unproven.
+- `LetterRegistrationDate` and `LetterRegistrationNo` exist in the Writer document, but the sample analysis did not record their actual values or prove their source mapping. `letterId` remains a distinct letter-number target and must not be conflated with `LetterRegistrationNo`.
+
+**Fixture rule:** use the two active signature pairs and the 24 image-field inventory as test expectations, but do not hardcode `Image1` as a signature or attach any decoded segment to a field by enumeration order. The next Linux acceptance report must show exact source segment identity, native field pair, Writer target/anchor, generated image filename, and inserted graphic relationship without exposing the image payload itself.
