@@ -153,3 +153,15 @@ The TD32 symbol index resolves these related methods:
 - `TWordViwer.EmbedTextToImage` at `0x004C436C`, accepting a dynamic array of `TCaptionItem`
 
 The direct caller scan shows `AddImagesToDoc` calls `GetCaptionItemFont` at `0x004C048C`. The VMT resolver found no `TCaptionItem` class candidate; the TD32 signatures instead point to a dynamic-array data structure. The next mapping step is therefore to trace `GetCaptionItems` and `EmbedTextToImage` and recover the `TCaptionItem` record layout and field order, not to infer VMT slot names.
+
+
+## Helper-name correction from TD32 procedure headers
+
+The procedure-header trace corrected several earlier address guesses based on log strings:
+
+- `0x004C009C` is `TWordViwer.FillMSWFields`, not `AddImageToDoc`.
+- `0x004C2EFC` is `StrToAlign`, not `MakeImageList`.
+- `0x004C4DBC` is `ProcessWords`.
+- `0x004C436C` is `EmbedTextToImage`.
+
+The `AddImageToDoc` text is a log message, not a proven TD32 procedure name. The actual named entry point found is `TWordViwer.AddImagesToDoc` at `0x004C0410`; it directly calls `GetCaptionItemFont` at `0x004C048C`. The expanded workflow now traces `AddImagesToDoc` and `GetCaptionItems` to identify the real insertion routine and caption-record layout. Earlier address-to-name guesses are superseded by these TD32 headers.
