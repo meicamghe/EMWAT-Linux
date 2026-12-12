@@ -4389,3 +4389,10 @@ Procedure-header review corrected helper naming: `0x004C009C=FillMSWFields`, `0x
 - `FillImgFldsForPrint` uses regex `^sign.*end[0-2]?[0-9]?$` and the special field `SignsArea` while iterating WordConfig fields.
 - `FillImageField` is a Word COM insertion method receiving a document, target field, UnicodeString, image-path `TStringList`, and numeric arguments. It is called by `FillTextField` (`0x004BC980`) in two branches.
 - The sample's two signature pairs match the native sign-end naming rule. Segment-to-pair mapping is not yet proven; the next trace targets the full `FillTextField` method and its helper constants.
+
+
+## 2026-12-12 — Word COM save/close callbacks distinguished
+
+- The event-sink trace confirms separate `BeforeClose`, `BeforeSave`, `BeforePrint`, and `BeforePrintBGPrint` callbacks.
+- `WordAppDocumentBeforeClose` calls `GetXmlFieldInfo`; it is not the `BeforeSave` handler. The save callback has separate document-state/save-cancel logic.
+- The detailed distinction is recorded in `WORD-SETFIELDVALUE-NATIVE-TRACE-2026-12-08.md`; do not regress save-back by moving writes into the close callback.
