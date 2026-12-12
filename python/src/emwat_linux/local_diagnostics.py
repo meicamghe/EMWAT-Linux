@@ -236,6 +236,42 @@ def _native_special_field_metadata(word_config_fields: object | None) -> list[di
     return result
 
 
+def _signature_field_pair_metadata(word_config_fields: object | None) -> list[dict[str, object]] | None:
+    """Expose configured signature start/end pair presence without recording field values."""
+    if word_config_fields is None:
+        return None
+    configured: dict[str, tuple[int, bool]] = {}
+    for field_index, field in enumerate(word_config_fields):
+        field_id = getattr(field, "field_id", None)
+        text = getattr(field, "text", None)
+        if not isinstance(field_id, str) or not isinstance(text, str):
+            raise TypeError("invalid_signature_field_pair_metadata")
+        configured[field_id] = (field_index, bool(text))
+
+    pairs = (
+        ("SignOfSender", "SignOfSenderStart", "SignOfSenderEnd"),
+        ("SignOfSigner0", "SignOfSignerStart0", "SignOfSignerEnd0"),
+    )
+    result: list[dict[str, object]] = []
+    for pair_id, start_id, end_id in pairs:
+        start = configured.get(start_id)
+        end = configured.get(end_id)
+        result.append({
+            "pair_id": pair_id,
+            "start_field_id": start_id,
+            "start_field_present": start is not None,
+            "start_field_index": start[0] if start is not None else None,
+            "start_content_present": start[1] if start is not None else False,
+            "end_field_id": end_id,
+            "end_field_present": end is not None,
+            "end_field_index": end[0] if end is not None else None,
+            "end_content_present": end[1] if end is not None else False,
+            "field_pair_complete": start is not None and end is not None,
+            "content_pair_complete": bool(start and end and start[1] and end[1]),
+        })
+    return result
+
+
 class LocalDiagnosticCollector:
     """Persist bounded metadata-only reports under an owner-private directory."""
 
@@ -288,6 +324,8 @@ class LocalDiagnosticCollector:
                 "image_payload_metadata_included": asset_inventory is not None,
                 "native_special_field_values_included": False,
                 "native_special_field_metadata_included": word_config_fields is not None,
+                "signature_field_pair_metadata_included": word_config_fields is not None,
+                "signature_field_pair_values_included": False,
                 "word_config_values_included": False,
                 "auxiliary_parameter_values_included": False,
                 "letter_images_parameter_metadata_included": auxiliary_parameters is not None,
@@ -302,6 +340,7 @@ class LocalDiagnosticCollector:
                 "asset_inventory_available": asset_inventory is not None,
                 "image_asset_metadata": _image_asset_metadata(asset_inventory, external_parameter_bindings),
                 "native_special_field_metadata": _native_special_field_metadata(word_config_fields),
+                "signature_field_pair_metadata": _signature_field_pair_metadata(word_config_fields),
                 "word_config_apply_report": _metadata(word_config_apply_report) if word_config_apply_report is not None else None,
                 "word_config_apply_error": word_config_apply_error,
                 "letter_images_parameter_metadata": _letter_images_parameter_metadata(
