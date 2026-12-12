@@ -62,16 +62,17 @@ class FakeDocument:
         return self.fields
 
 
-def catalog(property_names, *, text_field_names=None):
+def catalog(property_names, *, text_field_names=None, text_field_details=None):
     text_field_names = tuple(text_field_names if text_field_names is not None else property_names)
-    fields = tuple(
+    fields = tuple(text_field_details) if text_field_details is not None else tuple(
         WriterTextFieldInfo(
             implementation_name="DocInfoCustom",
             property_names=("Name",),
             supported_services=("com.sun.star.text.TextField.DocInfo.Custom",),
             custom_property_name=name,
+            enumeration_index=index,
         )
-        for name in text_field_names
+        for index, name in enumerate(text_field_names)
     )
     return WriterDocumentCatalog(
         bookmarks=(),
@@ -129,6 +130,94 @@ class WordConfigApplyTests(unittest.TestCase):
         self.assertEqual(document.fields.refresh_count, 1)
         self.assertNotIn("1405", repr(report))
 
+
+    def test_reports_native_field_result_text_candidates_without_writing_them(self):
+        parsed = config(
+            "<word-document><fields>"
+            "<field id='LetterRegistrationDate' mimetype='text/plain'>1405/09/30</field>"
+            "<field id='LetterRegistrationNo' mimetype='text/plain'>1405/123</field>"
+            "<field id='ProduceDate' mimetype='text/plain'>1405/09/29</field>"
+            "<field id='Receivers' mimetype='text/plain'>receiver-list</field>"
+            "</fields></word-document>"
+        )
+        writer_fields = (
+            WriterTextFieldInfo(
+                implementation_name="Input",
+                property_names=("Content", "Anchor"),
+                supported_services=("com.sun.star.text.TextField.Input",),
+                enumeration_index=7,
+                anchor_present=True,
+                anchor_text_length_chars=22,
+                anchor_marker_kind="letter_registration_date",
+            ),
+            WriterTextFieldInfo(
+                implementation_name="Input",
+                property_names=("Content", "Anchor"),
+                supported_services=("com.sun.star.text.TextField.Input",),
+                enumeration_index=8,
+                anchor_present=True,
+                anchor_text_length_chars=20,
+                anchor_marker_kind="letter_registration_no",
+            ),
+            WriterTextFieldInfo(
+                implementation_name="Input",
+                property_names=("Content", "Anchor"),
+                supported_services=("com.sun.star.text.TextField.Input",),
+                enumeration_index=9,
+                anchor_present=True,
+                anchor_text_length_chars=10,
+                anchor_marker_kind="receivers",
+            ),
+        )
+        document = FakeDocument({"RtlDate": "old"})
+        report = apply_exact_word_config_custom_properties(
+            document, parsed, catalog(("RtlDate",), text_field_details=writer_fields)
+        )
+        self.assertEqual(report.updated_field_ids, ())
+        self.assertEqual(
+            [item["field_id"] for item in report.native_result_text_candidates],
+            ["LetterRegistrationDate", "LetterRegistrationNo", "Receivers"],
+        )
+        self.assertEqual(
+            [item["writer_text_field_index"] for item in report.native_result_text_candidates],
+            [7, 8, 9],
+        )
+        self.assertTrue(all(
+            item["content_property_available"]
+            for item in report.native_result_text_candidates
+        ))
+        self.assertEqual(report.native_result_text_unmapped_field_indices, (2,))
+        self.assertEqual(report.native_result_text_ambiguous_field_indices, ())
+        self.assertEqual(document.properties.values["RtlDate"], "old")
+
+    def test_reports_ambiguous_native_result_text_anchor_without_guessing(self):
+        parsed = config(
+            "<word-document><fields>"
+            "<field id='LetterRegistrationNo' mimetype='text/plain'>1405/123</field>"
+            "</fields></word-document>"
+        )
+        writer_fields = (
+            WriterTextFieldInfo(
+                implementation_name="InputA",
+                property_names=("Content",),
+                enumeration_index=1,
+                anchor_marker_kind="letter_registration_no",
+            ),
+            WriterTextFieldInfo(
+                implementation_name="InputB",
+                property_names=("Content",),
+                enumeration_index=2,
+                anchor_marker_kind="letter_registration_no",
+            ),
+        )
+        report = apply_exact_word_config_custom_properties(
+            FakeDocument({"RtlDate": "old"}),
+            parsed,
+            catalog(("RtlDate",), text_field_details=writer_fields),
+        )
+        self.assertEqual(report.native_result_text_candidates, ())
+        self.assertEqual(report.native_result_text_unmapped_field_indices, ())
+        self.assertEqual(report.native_result_text_ambiguous_field_indices, (0,))
     def test_docinfo_custom_field_marker_enables_native_transform(self):
         parsed = config(
             "<word-document><fields>"
