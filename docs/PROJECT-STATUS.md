@@ -4205,3 +4205,12 @@ The likely sentinel producer is the GAM printer monitor/driver service associate
 - The diagnostic report now includes metadata-only Writer text-field details (implementation/service names, property names, field enumeration index, anchor presence/length, and safe marker kind), including candidate markers for `LetterRegistrationDate`, `LetterRegistrationNo`, `ProduceDate`, `letterId`, and `RtlDate`. No anchor text or field values are recorded.
 - Regression tests for the Writer metadata and wildcard image MIME fixes passed on code head `6ec9d17306048f32c59c5b48a5417ed048152e2b`. The expanded reverse-engineering workflow now also traces `CreateImageFile` and decodes `SeparteImages`/LoadDocument string constants; latest run is in progress.
 - The release branch/PR head is still Draft and unmerged. CI success is not a substitute for the fresh target-desktop Almas diagnostic and real letter roundtrip.
+
+
+## 2026-12-12 — latest diagnostic package verified
+
+- Code head `61e0863b245fbef54090cd921b055687c8e1541d` passed all five core workflows: Python bridge `48977252915`, LibreOffice UNO `48977252959`, GTK `48977252950`, Debian package lifecycle `48977252924`, and Ubuntu 26.04 offline build/install `48977252917`.
+- Latest offline artifact ID `16618345620`; ZIP SHA-256 `e2f4a93fd6876e5d8ab1d6b538c43510325f5b3798aca598ee5beb34d9d3d24c`; inner TAR.GZ SHA-256 `2874e6c096cf9efbcc876a645513a85260441a613398a998e6ce35de6add1996`. All 236 `SHA256SUMS` entries passed. The package was unpacked and checked to contain the wildcard MIME fix, Writer text-field metadata, `letterId` metadata, and `letterImages` delimiter counts.
+- The package still excludes LibreOffice and bundled font files; it carries three matching `python3-uno` ABI packages and preserves optional sibling `fonts/` installation.
+- The diagnostic now reports `letterId` as `letter_number_target` without its value, Writer text-field metadata without anchor text, and `letterImages` ampersand delimiter/segment counts without the parameter content. This is diagnostic only; it does not yet write `letterId` or insert external images.
+- Issue #3 was reviewed and updated: Linux uses libtiff for TIFF LZW with automated multi-page/read-back and corruption tests; the exact Windows IGLZW32S ABI decoder remains research-only and is not a release blocker for the current Linux path.
