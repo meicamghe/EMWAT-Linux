@@ -220,3 +220,15 @@ The two 80-bit x87 constants used by `EmbedTextToImage` are now decoded exactly:
 These are the inch-to-meter and inch-to-centimeter conversion factors when the incoming values are in inches. The branch selector/caller still needs to establish which unit mode is active in each document. The function also reads image resolution and writes the selected resolution back through `IG_image_resolution_set`; the exact returned geometry is not yet a Writer anchor mapping.
 
 **Implementation consequence:** we can now represent caption style and the two unit conversions explicitly in a future Linux port, but must keep the numeric property name, source unit selector, caption placement, and final Writer insertion anchor unresolved until the remaining caller/field mapping is proven.
+
+
+## ProcessWords: Word/image DPI and caption style-run path
+
+The expanded full-body trace confirms that `TWordViwer.ProcessWords` (`0x004C4DBC`) is the text-layout stage called after `EmbedTextToImage` and `StrToAlign`:
+
+- It calls `GetCaptionItems` (`0x004C2B20`) while processing the `signText` caption content.
+- It reads image resolution and Word PPI and computes a `font-scale` value. The native diagnostic string is `<i> img res: %d, word.ppi: %d, font-scale: %f`.
+- Related messages include `embedtext method called` and `image file loaded. Params.Dpi: `.
+- This proves the native layout is resolution-aware: caption font metrics are scaled against both the image DPI and the Word document PPI. The exact ratio direction and Writer point conversion still need a variable-level trace before implementation.
+
+This strengthens the Linux parity requirement: the caption text/style path must use the source image's effective DPI and the document's page/font scale; simply applying the XML numeric default `8` as a fixed Writer point size would not match the native behavior.
