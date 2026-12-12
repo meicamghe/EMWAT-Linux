@@ -4257,3 +4257,8 @@ The latest code head `e67809182b3570e35bc14d21bac4034ec0ceeba0` passed all five 
 - Ubuntu 26.04 offline installer: `48978752938`
 
 Latest package artifact: `16619360187`, ZIP size `145,666,713` bytes, ZIP SHA-256 `6e9b072b5553d39876d11240ac11aa00c26ee957e06378f575a87f66d54313d9`, inner TAR.GZ SHA-256 `f4b2072898074cf7d53484381fd4604b3a6657bbfdb2d71d07dbc06c9a6f90ca`. All 236 checksum entries passed. The package source was re-inspected and contains the current diagnostics and the Almas parent-origin allowlist.
+
+
+## Current parallel trace run
+
+Latest expanded reverse-engineering run: `48978747092` on code head `e67809182b3570e35bc14d21bac4034ec0ceeba0`. Native regression has passed; the Word/COM and image/VMT lanes are still running. This run includes the signData image-list helpers (`AddImageToDoc`, `MakeImageList`), `TCaptionItem` VMT inspection, `GetCaptionItemFont`/signData field references, and the GAM TIFF worker.
