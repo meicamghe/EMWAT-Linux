@@ -97,6 +97,34 @@ _SIGNER_FAMILIES = (
 _MAX_SIGNER_SLOT = 19
 
 
+def _resolve_image_mimetype(mimetype: str, data: bytes) -> str:
+    """Resolve a native image/* descriptor from payload bytes when available.
+
+    EMWAT templates use the generic image/* MIME value for image fields. An
+    external parameter may have no inline bytes at open time, so preserve the
+    wildcard in that case rather than failing the whole metadata inventory or
+    guessing a concrete format. Inline payloads must have a recognized image
+    signature before a concrete Writer update can be constructed.
+    """
+    if mimetype in _IMAGE_EXTENSIONS:
+        return mimetype
+    if mimetype != "image/*":
+        raise WriterAssetMappingError("unsupported_image_mimetype")
+    if not data:
+        return mimetype
+    if data.startswith(b"\\x89PNG\\r\\n\\x1a\\n"):
+        return "image/png"
+    if data.startswith(b"\\xff\\xd8\\xff"):
+        return "image/jpeg"
+    if data.startswith((b"GIF87a", b"GIF89a")):
+        return "image/gif"
+    if data.startswith((b"II*\\x00", b"MM\\x00*")):
+        return "image/tiff"
+    if data.startswith(b"BM"):
+        return "image/bmp"
+    raise WriterAssetMappingError("unsupported_image_payload_format")
+
+
 def _split_image_field_pair(field_id: str) -> tuple[str | None, str | None]:
     """Return exact start/end marker names only for a single non-empty twin pair."""
     parts = field_id.split("†")
@@ -154,8 +182,6 @@ def inspect_word_assets(
 
         if field.is_image:
             mimetype = (field.mimetype or "").casefold()
-            if mimetype not in _IMAGE_EXTENSIONS:
-                raise WriterAssetMappingError("unsupported_image_mimetype")
             # A native image field may carry no inline bytes and instead refer
             # to an outer EditWord parameter (for example signData). Keep that
             # binding unresolved; its concatenation/encoding contract is not
@@ -191,6 +217,7 @@ def inspect_word_assets(
                     raise WriterAssetMappingError("total_image_payload_size_exceeded")
                 if not data:
                     empty_indices.append(index)
+            mimetype = _resolve_image_mimetype(mimetype, data)
             start_field_id, end_field_id = _split_image_field_pair(field.field_id)
             images.append(
                 WordImageAsset(
