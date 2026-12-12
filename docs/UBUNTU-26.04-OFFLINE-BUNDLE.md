@@ -1,5 +1,25 @@
 # Ubuntu 26.04 amd64 offline bundle
 
+## Latest verified artifact — 2026-12-12 (supersedes earlier artifact IDs below)
+
+The latest branch artifact was built and installed by [workflow run 48987495631](https://github.com/meicamghe/EMWAT-Linux/actions/runs/48987495631) on tested code head `5101f17c6b4dad1d7392e21cc47e34b188009c46`.
+
+- Artifact: `emwat-linux-offline-ubuntu-26.04-amd64`
+- Artifact ID: `16622865355`
+- ZIP size: 145,669,118 bytes
+- ZIP SHA-256: `27122c303f4c231dc110d521c70447e6d13cf2749599591fcd3af1bb5abe1e4e`
+- Inner TAR.GZ SHA-256: `8963cf81e4c19d6711c1bf6ecffaa70060da82f93c3bee91c759fde9d535d93b`
+- 229 Debian packages; no `libreoffice*.deb` packages; no bundled TTF/OTF fonts.
+- Three `python3-uno` ABI variants are included for Ubuntu 26.04 Writer core 26.2.5.2, 26.2.6.3 and 26.2.7.3. The installer selects the exact matching package and refuses unsupported core versions; it does not replace or downgrade LibreOffice.
+- The installer supports an optional sibling `fonts/` directory containing user-supplied `.ttf`/`.otf` files. Fonts are not downloaded or bundled; if no supported files are present, installation continues.
+- The package retains the loopback-only listener, per-user systemd service, parent-origin security guard and value-free diagnostics.
+- The ZIP was downloaded and inspected independently; all 236 entries in the inner `SHA256SUMS` passed with no missing files or mismatches.
+- CI installed the bundle in a clean Ubuntu 26.04 container with networking disabled.
+
+This verifies the artifact and the CI test image only. It does not prove installation on every updated Ubuntu desktop, live Almas request acceptance, Word field/signature parity, or physical printer/scanner support. Confirm the installed Writer core version on the target before installation.
+
+---
+
 Target: a clean Ubuntu 26.04 LTS amd64 installation with LibreOffice Writer already installed.
 
 The bundle is intended to contain the EMWAT application and the dependency closure needed for its Linux desktop runtime, Writer UNO integration, and base printer/scanner services. LibreOffice Writer itself is deliberately excluded.
