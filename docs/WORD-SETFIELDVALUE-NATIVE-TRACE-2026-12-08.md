@@ -132,3 +132,20 @@ decoder; it is not the COM setter.
 The +0x64 map diagnostic labelled CustomDocumentProperties[index] returns
 early and does not itself write a custom property. Full evidence:
 [WORDXP-TYPELIB-FIELD-RANGE-SETTER-TRACE](WORDXP-TYPELIB-FIELD-RANGE-SETTER-TRACE-2026-12-08.md).
+
+
+## Linux parity checkpoint — 2026-12-12
+
+The native Word text path is now documented as writing the field result range (`Field.Result.Text` via `Range.Set_Text`) and then locking the field. This is distinct from merely updating a document custom property.
+
+The current Linux compatibility stage deliberately handles only exact WordConfig-ID matches to existing Writer custom-property text fields, then refreshes Writer fields. It does not yet claim a general equivalent for every native `Field.Result.Text` destination. In particular, fields without a proven Writer target must not be written by enumeration order or guessed anchor.
+
+To close that gap safely, the open diagnostic now records metadata-only `writer_text_field_details`: implementation/service names, property names, custom-property name when applicable, enumeration index, anchor presence/length, and safe marker kind. Marker classification covers `LetterRegistrationDate`, `LetterRegistrationNo`, `ProduceDate`, `letterId`, and `RtlDate`, without recording anchor text or values.
+
+The diagnostic also reports presence/length for `letterId` with role `letter_number_target`; this preserves the known semantic distinction between the letter number and `LetterRegistrationNo` without assuming that either input is the other's source. The next fresh target-desktop report must be checked for:
+- whether each source field is actually present and non-empty;
+- whether a matching Writer text field/anchor exists;
+- whether `word_config_apply_report` records the intended exact field as updated or skipped;
+- whether the native `RtlDate` gate is present before any date transformation is attempted.
+
+No general Writer range-write implementation has been enabled yet. It remains gated on a proven field-to-anchor mapping and an UNO regression test that confirms the field object remains valid after updating its result.
