@@ -36,6 +36,7 @@ jobs:
             0x004C2958 0x004C29B4 0x004C2D3C 0x004C2D4C \
             0x004C2D68 0x004C2D74 0x004C2D84 0x004C2D94 \
             0x004C2DA4 0x004C2DB8 0x004C2DC8 0x004C2DDC \
+            0x004CD094 0x004CD0D0 0x004CD0F0 0x004CD12C \
             0x004C57F4 0x004C5830 0x004C5898 0x004C58E4 0x004C5920 \
             0x004C59D0 0x004C5A70 0x004C5AC0 0x004C5AD8 0x004C5AF8 \
             0x004C5B50 0x004C5BB4 0x004C5BF4 0x004C5C48 0x004C5CB0 \
@@ -71,6 +72,9 @@ jobs:
           python tools/trace_td32_procedure_skipdata.py analysis-input/EmwatMethods.bpl1 0x004C436C caption-geometry/embed-text-to-image-full.md
           python tools/trace_td32_procedure_skipdata.py analysis-input/EmwatMethods.bpl1 0x004C19C0 caption-geometry/get-caption-item-font-full.md
           python tools/trace_td32_procedure_skipdata.py analysis-input/EmwatMethods.bpl1 0x004C4DBC caption-geometry/process-words-full.md
+          python tools/trace_td32_procedure_skipdata.py analysis-input/EmwatMethods.bpl1 0x004BC30C caption-geometry/fill-image-field-full.md
+          python tools/trace_td32_procedure_skipdata.py analysis-input/EmwatMethods.bpl1 0x004CB1B4 caption-geometry/get-field-index-in-list-full.md
+          python tools/trace_td32_procedure_skipdata.py analysis-input/EmwatMethods.bpl1 0x004CCDC8 caption-geometry/fill-image-fields-for-print-full.md
       - name: Trace field routing and image helper callsites
         shell: bash
         run: |
@@ -87,6 +91,22 @@ jobs:
           status=0
           for pid in "${pids[@]}"; do wait "$pid" || status=1; done
           exit "$status"
+      - name: Trace native Word image-field insertion and error routing
+        shell: bash
+        run: |
+          targets=(004BC30C 004CB1B4 004CCDC8)
+          pids=()
+          for target in "${targets[@]}"; do
+            ( python tools/trace_td32_callers.py analysis-input/EmwatMethods.bpl1 0x$target caption-geometry/callers-$target.md ) &
+            pids+=("$!")
+          done
+          status=0
+          for pid in "${pids[@]}"; do wait "$pid" || status=1; done
+          exit "$status"
+      - name: Locate native sign insertion error references
+        run: |
+          python tools/scan_pe_pointer_refs.py analysis-input/EmwatMethods.bpl1 0x00449BC4 caption-geometry/sign-insert-error-refs.md
+          python tools/scan_pe_pointer_refs.py analysis-input/EmwatMethods.bpl1 0x00449D14 caption-geometry/sign-insert-err20008-refs.md
       - name: Resolve non-TD32 image output helper thunks
         run: |
           python tools/trace_pe_target.py analysis-input/EmwatMethods.bpl1 0x004B0304 caption-geometry/helper-004B0304.md 160 ret
