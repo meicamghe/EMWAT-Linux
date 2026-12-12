@@ -4270,3 +4270,12 @@ The attempted `TCaptionItem` VMT search produced no class candidate. TD32 symbol
 
 
 Procedure-header review corrected helper naming: `0x004C009C=FillMSWFields`, `0x004C2EFC=StrToAlign`, `0x004C4DBC=ProcessWords`, and `0x004C436C=EmbedTextToImage`. `AddImageToDoc` is currently confirmed only as a log string; the named entry point is `TWordViwer.AddImagesToDoc` at `0x004C0410`, which calls `GetCaptionItemFont`. See the detailed trace for the correction.
+
+
+## 2026-12-12 — caption XML / image embedding trace extended
+
+- New native trace evidence: `GetCaptionItems` (`0x004C2B20`) returns a dynamic array of `TCaptionItem` and reads named values through the WordConfig XML interface. Exact property names are awaiting constant decode.
+- `AddImagesToDoc` (`0x004C0410`) obtains a WordConfig field through its XML interface and conditionally invokes `GetCaptionItemFont` (`0x004C19C0`).
+- `EmbedTextToImage` (`0x004C436C`) consumes a UnicodeString and the caption-item array, parses text/geometry values, performs unit conversions, validates a geometry bound, and calls image helper routines. The exact units and placement semantics are not yet proven.
+- The next parallel run now includes constants at `0x004C2D3C–0x004C2DDC` and `0x004C4590–0x004C45B4`, plus image helpers `0x004AFE88`, `0x004AFF08`, `0x004AFF10`, and `0x004AFEB8`.
+- Detailed record and insertion boundary: [WORD-LETTERIMAGES-AND-SIGNDATA-NATIVE-TRACE-2026-12-12.md](WORD-LETTERIMAGES-AND-SIGNDATA-NATIVE-TRACE-2026-12-12.md).
