@@ -4245,3 +4245,15 @@ The likely sentinel producer is the GAM printer monitor/driver service associate
 - `THidePrintingThread.Execute` at `0x004A0E88` is confirmed as the Windows worker used by `SeparteImages`: it manages temporary/output paths, GAM printer state, print-job completion polling, and TIFF output failure/timeout handling.
 - Linux must reproduce the image/TIFF output contract with LibreOffice and libtiff, not emulate Windows Spooler restarts or GAM printer internals.
 - Issue #3 received a second update: IGLZW32S is used by the legacy signData `MakeImageList`/`AddImageToDoc` path. Linux should remain on libtiff, with a fixture-based TIFF/LZW round-trip required for signData acceptance; exact Windows ABI emulation stays research-only.
+
+
+## 2026-12-12 — refreshed package after signData trace documentation
+
+The latest code head `e67809182b3570e35bc14d21bac4034ec0ceeba0` passed all five core workflows:
+- Python bridge: `48978752988`
+- LibreOffice UNO: `48978752983`
+- GTK: `48978752952`
+- Debian package lifecycle: `48978752955`
+- Ubuntu 26.04 offline installer: `48978752938`
+
+Latest package artifact: `16619360187`, ZIP size `145,666,713` bytes, ZIP SHA-256 `6e9b072b5553d39876d11240ac11aa00c26ee957e06378f575a87f66d54313d9`, inner TAR.GZ SHA-256 `f4b2072898074cf7d53484381fd4604b3a6657bbfdb2d71d07dbc06c9a6f90ca`. All 236 checksum entries passed. The package source was re-inspected and contains the current diagnostics and the Almas parent-origin allowlist.
