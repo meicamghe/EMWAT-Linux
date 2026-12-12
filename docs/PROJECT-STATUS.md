@@ -4262,3 +4262,8 @@ Latest package artifact: `16619360187`, ZIP size `145,666,713` bytes, ZIP SHA-25
 ## Current parallel trace run
 
 Latest expanded reverse-engineering run: `48978747092` on code head `e67809182b3570e35bc14d21bac4034ec0ceeba0`. Native regression has passed; the Word/COM and image/VMT lanes are still running. This run includes the signData image-list helpers (`AddImageToDoc`, `MakeImageList`), `TCaptionItem` VMT inspection, `GetCaptionItemFont`/signData field references, and the GAM TIFF worker.
+
+
+## 2026-12-12 — TCaptionItem structure resolved
+
+The attempted `TCaptionItem` VMT search produced no class candidate. TD32 symbols show it is used as a dynamic-array element: `GetCaptionItems` returns `TCaptionItem[]`, `EmbedTextToImage` accepts that array, and `AddImagesToDoc` calls `GetCaptionItemFont`. The next reverse-engineering pass now traces `AddImagesToDoc`, `GetCaptionItems`, and `EmbedTextToImage` to recover the record layout and segment-to-field mapping.
