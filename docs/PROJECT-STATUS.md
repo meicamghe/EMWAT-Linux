@@ -4,7 +4,7 @@
 
 - Repository: [meicamghe/EMWAT-Linux](https://github.com/meicamghe/EMWAT-Linux)
 - Branch: `release/offline-test-baseline-20261205`
-- Current PR head (documentation-only after tested code): `850ad872164879e726f399cec74f811e4ac0104d`
+- Current PR head: latest release-branch revision; documentation-only updates follow the tested code head below.
 - Latest code/test head: `5101f17c6b4dad1d7392e21cc47e34b188009c46`
 - PR #12 remains open and Draft. Do not merge or rebase the stacked PR chain without a reviewed integration plan.
 
@@ -23,7 +23,7 @@
 
 All five application workflows passed on code/test head `5101f17c6b4dad1d7392e21cc47e34b188009c46`:
 
-- [Python bridge transport](https://github.com/github.com/meicamghe/EMWAT-Linux/actions/runs/48987495582) — 404 tests, 4 skipped.
+- [Python bridge transport](https://github.com/meicamghe/EMWAT-Linux/actions/runs/48987495582) — 404 tests, 4 skipped.
 - [LibreOffice UNO integration](https://github.com/meicamghe/EMWAT-Linux/actions/runs/48987495535) — success.
 - [GTK desktop smoke test](https://github.com/meicamghe/EMWAT-Linux/actions/runs/48987495559) — success.
 - [Linux application Debian package](https://github.com/meicamghe/EMWAT-Linux/actions/runs/48987495605) — success.
