@@ -119,6 +119,11 @@ def _known_anchor_marker_kind(text: str) -> str | None:
         ("signofsenderend", "sender_end"),
         ("signsstart", "signs_start"),
         ("signsend", "signs_end"),
+        ("letterregistrationdate", "letter_registration_date"),
+        ("letterregistrationno", "letter_registration_no"),
+        ("producedate", "produce_date"),
+        ("letterid", "letter_id"),
+        ("rtldate", "rtl_date"),
     ):
         if token in compact:
             markers.add(marker_kind)
