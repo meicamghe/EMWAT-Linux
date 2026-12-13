@@ -27,6 +27,7 @@ class EditWordDocumentRequest:
     sign_data_text: str = field(repr=False)
     extra_parameters: Mapping[str, str] = field(repr=False)
     external_parameter_bindings: tuple[ExternalParameterBinding, ...] = field(default=(), repr=False)
+    word_config_encoded: str = field(default="", repr=False)
 
 
 def parse_editword_request(
@@ -127,4 +128,5 @@ def parse_editword_request(
         sign_data_text=sign_data,
         extra_parameters=MappingProxyType(extras),
         external_parameter_bindings=external_bindings,
+        word_config_encoded=encoded_config,
     )
