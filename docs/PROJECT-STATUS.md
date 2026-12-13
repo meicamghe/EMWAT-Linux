@@ -14,7 +14,8 @@
 - Branch: `fix/native-field-result-text-20261213`; Draft/open, stacked on PR #13. No merge or release integration has been performed.
 - Adds exact `Field.Result.Text` updates for matching Writer `DocInfo.Custom` anchors. The update verifies exact field identity, Writer enumeration index, implementation name, custom-field Name, and anchor length; ambiguous/missing/image/external targets are left untouched.
 - Keeps `LetterRegistrationNo` and `letterId` separate. Custom-property updates and result-text updates are reported separately.
-- A real LibreOffice round-trip test covers the `Receivers` field. On the initial PR #14 code head `161e3d62a09e2b24375e9a0cae09a29b85280fb6`, Python bridge, LibreOffice UNO integration, and Debian package workflows passed. Paragraph-layout diagnostics and documentation were added after that head; the newest head requires its own CI result before this combined branch is considered green.
+- The latest integration fixture creates real `DocInfo.Custom` Writer fields through UNO rather than assuming that a `docProps/custom.xml` entry alone imports a matching DOCX field. It covers `Receivers`, `ccReceivers`, `LetterRegistrationDate`, `LetterRegistrationNo`, the separate custom-property path for `ProduceDate`, `LetterProducerName`, and `letterId`, plus save/export/reopen persistence. This validates the Writer range-update mechanism; it does not prove that the user's Almas-generated DOCX imports every field into Writer.
+- On code/test head `ae5f5ae88e99b29a16292a07af6547832c943d47`, Python bridge, LibreOffice UNO integration, and Debian package workflows passed. Ubuntu 26.04 offline-installer workflow is still running at this documentation checkpoint; do not claim the full four-workflow set green until it completes.
 
 ## Findings from the supplied full/half diagnostics
 
