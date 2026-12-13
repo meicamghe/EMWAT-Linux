@@ -66,6 +66,10 @@ class EditWordDocumentServiceTests(unittest.TestCase):
         class Capture:
             def capture(self, request, *, session_id):
                 events.append(("capture", session_id, request.word_config_encoded))
+                return "/private/capture/session"
+
+            def complete_capture(self, capture_directory, payload):
+                events.append(("complete", capture_directory, payload))
 
         class OrderedOffice(FakeOffice):
             def open_document(self, request, *, on_modified, on_saved):
@@ -82,6 +86,7 @@ class EditWordDocumentServiceTests(unittest.TestCase):
         self.assertEqual(events[0][0:2], ("capture", "capture-session"))
         self.assertEqual(events[1][0], "open")
         self.assertTrue(events[0][2])
+        self.assertEqual(events[2], ("complete", "/private/capture/session", b"synthetic-final-doc"))
 
     def test_payload_capture_failure_prevents_opening_document(self):
         class FailingCapture:
