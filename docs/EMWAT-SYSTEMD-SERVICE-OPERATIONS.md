@@ -101,3 +101,11 @@ The current bridge writes a metadata-only JSON report whenever an EditWordDocume
 Collection is enabled by default when EMWAT_DIAGNOSTICS is unset; set EMWAT_DIAGNOSTICS=0 in ~/.config/emwat-linux/bridge.env to disable it, then restart the user service. Reports are owner-only (directory 0700, files 0600) and retention is limited to the newest 20 files. They exclude document text, field values, request payloads, and image bytes.
 
 See [LOCAL-DIAGNOSTICS.md](LOCAL-DIAGNOSTICS.md) for report contents, privacy boundaries, and commands to locate/copy the newest JSON file.
+
+## Latest user-reported boot readiness issue — 2026-12-13
+
+The user reports that after installation and a full system restart the service appears to be running, but the bridge does not function correctly until manually restarting the unit. This is not adequately diagnosed by `systemctl is-active`. Acceptance must include successful heartbeat/health and a real Almas-facing request after boot/login, without manual restart. Investigate desktop DBus/session environment import, XDG autostart ordering, systemd user-manager activation and startup races. Do not enable lingering or run the bridge as root as a workaround.
+
+The reported installer output also included `Local: 13: Syntax error: end of file unexpected (expecting "fi")`. Its source and relationship to service readiness or the missing management window remain unverified; reproduce it before attributing cause.
+
+See [consolidated user issue register](USER-ACCEPTANCE-AND-OPEN-ISSUES-2026-12-13.md).
