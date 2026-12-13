@@ -210,3 +210,8 @@ Classify every item as implemented, automated-test verified, CI verified on an e
 - PR #18 head `86ca87b91ad858d00c8d2c895c91e5a8c228bb`: all four workflows passed, including LibreOffice UNO integration.
 - PR #19 code head `976f3e256be42c61e01f5744ab0373659222295f`: all four workflows passed, including the offline installer with the extracted user-session helper.
 - Both remain Draft. CI success is not a target Ubuntu GUI/reboot/Almas acceptance result.
+
+
+## Installer manager readiness — PR #22
+
+The installer must wait for the user systemd manager to respond, then enable/start and poll the unit. It must not abort before launching the management window merely because startup is temporarily delayed. Target acceptance still requires active state, health, heartbeat and a real Almas request after a clean install and reboot.
