@@ -48,3 +48,14 @@ This test is gated by EMWAT_RUN_LIBREOFFICE_INTEGRATION=1 and requires the dedic
 ## Release status
 
 No runtime field-mapping or save-event behavior is changed by this investigation checkpoint. The new test must pass before any implementation change is considered. Real Almas parity remains unverified for role refresh, final registration number assignment, and the post-save line break.
+
+
+## Confirmed field-loss mechanism and corrective implementation
+
+The first repeated-update UNO regression run failed on the second request simulation: after the first result-text update, save, and reopen, the next application reported no updated result-text fields (the expected four exact targets were absent). This is direct evidence that the old anchor replacement path did not preserve the result-text targets across the document round trip.
+
+The corrective implementation replaces direct XTextRange.setString writes for verified DocInfo.Custom fields with updates to the user-defined document property whose name exactly matches the verified Writer field Name, followed by one Writer field refresh. If that exact property is absent, it is created only after the caller has verified the corresponding DocInfo.Custom field, exact Name, UNO implementation, and anchor snapshot. The code then re-enumerates Writer text fields and confirms that the exact names and implementations remain present. Existing property values and newly created properties are compensated if refresh fails.
+
+The LibreOffice UNO integration workflow passed on commit ec4b7bc49b4ce76ebb0b13bc44c4455237719273 (run 49101670579), including the repeated save/reopen and changed-WordConfig scenario. Follow-up commits tightened the live UNO re-enumeration check and revised unit coverage to assert that anchors are preserved rather than rewritten. CI for the latest branch head is pending; do not treat the earlier passing run as the final branch-wide CI result.
+
+This change covers only exact DocInfo.Custom mappings proven by the existing fixture. It does not yet map sender, actioner, or indexed signer families, and it does not prove that Almas sends an updated WordConfig during an already-open Writer session.
