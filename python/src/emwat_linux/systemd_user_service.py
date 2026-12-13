@@ -98,8 +98,15 @@ class SystemdUserServiceController:
         return UserServiceState("stopped")
 
     def start(self) -> None:
+        current_state = self.state.value
+        if current_state == "running":
+            self._failure = None
+            return
         self._failure = None
-        self._systemctl("start")
+        # A unit may be ActiveState=active while its HTTP bridge is unhealthy.
+        # In that case "start" is a no-op in systemd; restart it explicitly.
+        operation = "restart" if current_state == "failed" else "start"
+        self._systemctl(operation)
         for _attempt in range(30):
             if self.state.value == "running":
                 self._failure = None
