@@ -175,6 +175,30 @@ class ApplicationCompositionTests(unittest.TestCase):
                 port=self.free_port(),
             )
 
+    def test_libreoffice_factory_injects_opt_in_local_payload_capture(self):
+        capture = object()
+        office = object()
+        with (
+            patch(
+                "emwat_linux.local_payload_capture.create_default_local_payload_capture",
+                return_value=capture,
+            ),
+            patch("emwat_linux.editword_service.EditWordDocumentService") as service_type,
+        ):
+            server = create_libreoffice_bridge_server(
+                allowed_origins=frozenset({"http://127.0.0.1"}),
+                office_adapter=office,
+                cancel_response_factory=lambda _result, _request: BridgeResponse(b"cancelled"),
+                port=self.free_port(),
+            )
+            try:
+                service_type.assert_called_once_with(
+                    office,
+                    payload_capture=capture,
+                )
+            finally:
+                server.server_close()
+
     def test_libreoffice_factory_connects_editword_handler_and_fake_office(self):
         class FakeOffice:
             def __init__(self):
