@@ -285,7 +285,9 @@ def apply_exact_word_config_fields(
     refreshes Writer fields once. The Field.Result.Text path requires an exact
     DocInfo.Custom field name, matching Writer enumeration index and
     implementation, an unchanged anchor-length snapshot, and proven-disjoint
-    text ranges. No fuzzy or position-based target selection is used.
+    text ranges. When custom properties are refreshed first, the Writer catalog
+    is rebuilt before result-text writes so anchor checks use the post-refresh
+    document state. No fuzzy or position-based target selection is used.
     Image and external-parameter fields remain untouched.
     """
     if not isinstance(config, WordDocumentConfig):
