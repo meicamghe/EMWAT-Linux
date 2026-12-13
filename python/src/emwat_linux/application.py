@@ -102,7 +102,13 @@ def create_libreoffice_bridge_server(
     else:
         diagnostics_enabled = os.environ.get("EMWAT_DIAGNOSTICS", "1").strip() != "0"
         office = LibreOfficeAdapter(diagnostics_enabled=diagnostics_enabled)
-    service = EditWordDocumentService(office)
+    from emwat_linux.local_payload_capture import create_default_local_payload_capture
+
+    payload_capture = create_default_local_payload_capture()
+    service = EditWordDocumentService(
+        office,
+        payload_capture=payload_capture,
+    )
     edit_word_handler = create_editword_handler(
         service,
         cancel_response_factory=cancel_response_factory,
