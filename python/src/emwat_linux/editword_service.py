@@ -27,6 +27,7 @@ class EditWordDocumentService:
         max_encoded_document_chars: int = 90 * 1024 * 1024,
         max_config_bytes: int = 16 * 1024 * 1024,
         max_encoded_config_chars: int = 24 * 1024 * 1024,
+        payload_capture: object | None = None,
     ) -> None:
         limits = {
             "max_document_bytes": max_document_bytes,
@@ -37,12 +38,21 @@ class EditWordDocumentService:
         for name, value in limits.items():
             if type(value) is not int or value <= 0:
                 raise ValueError(f"{name} must be a positive integer")
+        if payload_capture is not None and not callable(getattr(payload_capture, "capture", None)):
+            raise ValueError("payload_capture_invalid")
         self._coordinator = DocumentCoordinator(office)
         self._session_id_factory = session_id_factory or (lambda: secrets.token_urlsafe(24))
         self._request_limits = limits
+        self._payload_capture = payload_capture
 
     def process(self, call: MethodCall) -> DocumentRunResult:
         """Process one EditWordDocument call; never reuse its HTTP invoke nonce."""
         request = parse_editword_request(call, **self._request_limits)
         session_id = self._session_id_factory()
+        if self._payload_capture is not None:
+            try:
+                self._payload_capture.capture(request, session_id=session_id)
+            except Exception as exc:
+                # Explicit capture mode must never silently claim a capture was made.
+                raise RuntimeError("local_payload_capture_failed") from exc
         return self._coordinator.run(session_id=session_id, request=request)
