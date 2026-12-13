@@ -101,3 +101,17 @@ At this documentation update, PR #15 is Draft/open and stacked on PR #14; PR #14
 - [PR #18 — Recovery baseline/save capture](https://github.com/meicamghe/EMWAT-Linux/pull/18)
 - [PR #17 — GTK/systemd management controls](https://github.com/meicamghe/EMWAT-Linux/pull/17)
 - [PR #16 — health-verified startup helper](https://github.com/meicamghe/EMWAT-Linux/pull/16)
+
+## New evidence recovered from the user's 2026-12-13 Library captures
+
+### Installer/startup failure
+- The captured terminal log shows package installation completing, followed immediately by `Local: 13: Syntax error: end of file unexpected (expecting "fi")`.
+- The same log shows `emwat-linux-doctor` reporting the unit installed but not active; the user then manually ran `systemctl --user restart emwat-linux-bridge.service`, after which systemd reported the unit running.
+- The captured user journal shows the installer invocation at 17:27 and the bridge start only later at 17:32, consistent with the service not being started by the installer path.
+- This narrows the failure to the post-package user-service setup/start phase. It does **not** identify the exact shell source of the `Local: 13` message. The outer installer passes a nested `sh -c` program, which is not checked by a simple `sh -n install-offline-bundle.sh`; isolate/refactor that script and add direct syntax/integration tests before claiming the parse error fixed.
+
+### Signature and letter-field evidence
+- `open-20261210T114934-f10c07954644.json` reports sender-signature and sign-image field pairs as image fields with Base64 encoding, but the signature payload metadata reports `payload_length_bytes=0` and `payload_present=false`. Field markers alone do not prove an actual signature image was supplied.
+- `open-20261201T140549-21efc58fc77f.json` reports no `letterImages` parameter, an 8-character `letterId` target value, and empty `LetterRegistrationNo` and `LetterRegistrationDate` targets.
+- These two diagnostics omit actual WordConfig values and image bytes. They are useful structural evidence but do not yet establish a definitive full-letter/half-letter visual comparison or exact signature payload mapping. Keep signature rendering open until a capture proves non-empty payload bytes and the corresponding Writer target.
+- Keep the user's field distinction: `letterId` is the upper-left final letter number; `LetterRegistrationNo` is the separate bottom-left field and currently appears correct, so it remains a regression check only.
