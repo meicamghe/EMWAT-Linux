@@ -4578,3 +4578,13 @@ No final package is approved. Continue to require real target-machine acceptance
 - The helper installs the per-user unit, compatibility symlinks, bridge environment, metadata-only diagnostics default (preserving an explicit user choice), and XDG autostart entry.
 - After the unit is enabled and verified active, the installer reads the user systemd session environment and requests launch of `/usr/bin/emwat-linux` when DISPLAY or WAYLAND_DISPLAY is available. The process writes to the user's `management-window.log`. If no graphical session is available, the Applications-menu launcher remains installed and the installer reports that automatic launch was skipped.
 - This is a candidate correction for the user's reported post-install shell error and missing management window. It does not prove the exact origin of the prior `Local: 13` message; CI must validate the extracted helper, then the same offline bundle must be tested on a clean Ubuntu 26.04 desktop.
+
+
+## 2026-12-13 — opt-in local payload capture candidate (PR #20)
+
+- Normal `EMWAT_DIAGNOSTICS=1` remains metadata-only and value-free.
+- Draft PR #20 adds a separate `EMWAT_CAPTURE_PAYLOADS=1` opt-in path. It captures exact encoded WordConfig, decoded WordBody bytes, raw signData and auxiliary parameters, decoded signData segments, and the final returned Word document.
+- Capture is disabled by default, stored locally as plaintext with owner-only directory/file permissions, retains at most 10 sessions, and does not include HTTP headers, cookies or Almas origin.
+- `letterImages` is preserved raw and is not decoded using signData rules.
+- Capture failure before Writer open is fail-closed in explicit capture mode. Failure to attach the final returned file does not suppress a valid Almas response.
+- Target acceptance requires enabling capture for the two real letters and comparing field IDs/values, actual non-empty signature segments and final Writer output. Do not leave payload capture enabled during normal production use.
