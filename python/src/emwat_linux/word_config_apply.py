@@ -279,13 +279,14 @@ def apply_exact_word_config_fields(
     config: WordDocumentConfig,
     catalog: WriterDocumentCatalog,
 ) -> WordConfigApplyReport:
-    """Apply exact, unique text-property candidates and refresh Writer fields.
+    """Apply exact native WordConfig text fields to verified Writer targets.
 
-    The native RtlDate gate is checked against TDocumentCProperty (+0x64)
-    after FillPrintDocFields has enumerated Word Fields. The positive-only
-    Writer equivalent is the set of actual DocInfo.Custom text-field names.
-    A custom document property by itself is insufficient: it can exist
-    without a corresponding document field.
+    The custom-property path updates exact existing document properties and
+    refreshes Writer fields once. The Field.Result.Text path requires an exact
+    DocInfo.Custom field name, matching Writer enumeration index and
+    implementation, an unchanged anchor-length snapshot, and proven-disjoint
+    text ranges. No fuzzy or position-based target selection is used.
+    Image and external-parameter fields remain untouched.
     """
     if not isinstance(config, WordDocumentConfig):
         raise TypeError("invalid_word_document_config")
