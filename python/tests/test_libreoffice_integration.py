@@ -195,6 +195,10 @@ class LibreOfficeIntegrationTests(unittest.TestCase):
             adapter.wait_for_close(handle)
             roundtrip_payload = adapter.export_final_document(handle)
             self.assertTrue(roundtrip_payload.startswith(_CFB_SIGNATURE))
+            self.assertIsNotNone(
+                handle.process.poll(),
+                "libreoffice_process_not_stopped_after_final_export",
+            )
 
             roundtrip_request = EditWordDocumentRequest(
                 config=config,
@@ -213,6 +217,10 @@ class LibreOfficeIntegrationTests(unittest.TestCase):
                 roundtrip_handle.document.close(True)
                 adapter.wait_for_close(roundtrip_handle)
                 adapter.export_final_document(roundtrip_handle)
+                self.assertIsNotNone(
+                    roundtrip_handle.process.poll(),
+                    "libreoffice_process_not_stopped_after_roundtrip_export",
+                )
             finally:
                 if roundtrip_handle.process.poll() is None:
                     adapter._cleanup(roundtrip_handle)
