@@ -27,4 +27,4 @@ The candidate is Draft and stacked on the GTK/systemd management branch. No fina
 
 ## CI update — 2026-12-13
 
-PR #18 latest head `86ca87b91ad858d00c8d2c895c91e5a8c228bb` has the Ubuntu 26.04 offline-installer workflow passing. Debian package is in progress, Python bridge transport is queued, and the LibreOffice UNO integration workflow is pending. Do not treat the Recovery baseline/save capture as CI-accepted until all relevant tests complete; target VM recovery/restore acceptance remains open.
+PR #18 head `86ca87b91ad858d00c8d2c895c91e5a8c228bb` passed all four CI workflows, including the LibreOffice UNO integration test. Do not treat the Recovery baseline/save capture as CI-accepted until all relevant tests complete; target VM recovery/restore acceptance remains open.
