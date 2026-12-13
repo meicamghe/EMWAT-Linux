@@ -164,7 +164,6 @@ def _image_payload_kind(data: bytes) -> str:
         return "unknown_binary"
     if any(ord(char) < 32 and char not in "\r\n\t" for char in text):
         return "text_with_control_characters"
-    lowered = text.strip().lower()
     if "/" in text or chr(92) in text or ":" in text[:3]:
         return "text_path_candidate"
     return "text_payload"
@@ -272,7 +271,7 @@ def inspect_word_assets(
                         error_code=str(exc),
                         payload_length_bytes=(
                             len(data) if data else
-                            len(field.value.encode("utf-8"))
+                            len(field.value.encode("utf-8", errors="replace"))
                             if isinstance(field.value, str) else 0
                         ),
                         payload_kind=_image_payload_kind(
