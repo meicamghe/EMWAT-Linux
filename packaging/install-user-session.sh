@@ -41,6 +41,12 @@ if ! grep -q '^EMWAT_DIAGNOSTICS=' "$config_dir/bridge.env"; then
     chmod 0600 "$config_dir/bridge.env"
 fi
 
+# Raw request capture contains complete letters and signature data; keep it off by default.
+if ! grep -q '^EMWAT_CAPTURE_PAYLOADS=' "$config_dir/bridge.env"; then
+    printf '\n# Opt-in local capture of full Word/signature payloads; sensitive data, disabled by default.\nEMWAT_CAPTURE_PAYLOADS=0\n' >> "$config_dir/bridge.env"
+    chmod 0600 "$config_dir/bridge.env"
+fi
+
 install -m 0755 "$EMWAT_SESSION_SOURCE" "$data_bin/emwat-linux-session-start"
 
 cat > "$autostart/emwat-linux-bridge.desktop" <<EOF
