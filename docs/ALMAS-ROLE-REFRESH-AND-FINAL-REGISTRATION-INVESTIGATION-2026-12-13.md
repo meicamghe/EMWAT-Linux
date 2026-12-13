@@ -35,7 +35,7 @@ python/tests/test_libreoffice_integration.py now extends the real UNO fixture to
 4. Assert that result-text targets are still discoverable and both result-text and custom-property paths update the new values.
 5. Save/reopen a second time and assert the changed values persist.
 
-This test is gated by EMWAT_RUN_LIBREOFFICE_INTEGRATION=1 and requires the dedicated LibreOffice CI environment. It has not yet been reported as passing. It does not include verified sender/actioner/indexed-signer mappings or prove live-session updates.
+This test is gated by EMWAT_RUN_LIBREOFFICE_INTEGRATION=1 and passed in the LibreOffice UNO integration workflow on PR #15 head `b609626e7c201337deb26b5277a08485d6884e8b` (run [49107714001](https://github.com/meicamghe/EMWAT-Linux/actions/runs/49107714001)). This proves repeated update/save/reopen behavior for the fixture-backed recipient, CC, date, registration number, producer, and `letterId` fields. It does not include verified sender/actioner/indexed-signer mappings or prove live-session updates or real Almas persistence.
 
 ## Safe next steps
 
