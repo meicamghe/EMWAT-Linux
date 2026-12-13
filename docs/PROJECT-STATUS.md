@@ -4477,3 +4477,12 @@ Procedure-header review corrected helper naming: `0x004C009C=FillMSWFields`, `0x
 - Product behavior is explicit: read-only letters must open without a password; a password is requested only when the user attempts to edit, and without that password the letter remains uneditable. This behavior must not be bypassed or reclassified as a bug.
 - Before accepting the new automatic field writes for production, test a real read-only Almas letter and a user-created editable letter. Verify that opening the read-only letter neither requests a password nor changes its content, that an edit attempt still requests the password, and that no programmatic result-text write or save-back circumvents protection. Separately verify that user-created editable letters still receive the intended field updates.
 - Until this test passes, read-only/password parity is an explicit release blocker for the new open-time field-application path. Do not claim that PR #14 has completed this behavior.
+
+
+## 2026-12-13 — offline installer executable-mode fix and fresh artifact
+
+- Fixed the offline bundle builder to set `install-offline-bundle.sh` to mode `0755` after copying it into the bundle. This makes the documented direct invocation work after extraction instead of requiring a manual `sh` prefix.
+- Added a CI regression check that extracts the installer from the generated TAR.GZ and asserts `test -x` before proceeding with the offline installation.
+- All five workflows passed on code/test head `9bde5eacf92ecd59045f313be7ffa0ae59fe2a06`: Python bridge transport, LibreOffice UNO integration, GTK desktop smoke test, Linux application Debian package, and Ubuntu 26.04 offline installer. The offline workflow also completed the clean-container installation with networking disabled.
+- Fresh artifact: ID `16667865354`, ZIP size `145677665` bytes, ZIP SHA-256 `0c379be2b44c72dba36be7fb52eb4eb289b2ee0e5b6d5d04a73d5b3d9bf6036b`; inner TAR.GZ size `145633563` bytes, SHA-256 `3419c37aa53c2fc4ac921b9dd8ace7bab83c56c4d2c5d2e2b5ce3cb7ed4a6f15`. Independent inspection confirmed installer mode `0755`, all 236 checksums valid, 229 DEB packages, no LibreOffice packages, and no bundled fonts.
+- This is a refreshed CI-verified test candidate, not final production acceptance. The Almas real-document, signature, read-only/password, physical printer/scanner, and safe integration gates remain open.
