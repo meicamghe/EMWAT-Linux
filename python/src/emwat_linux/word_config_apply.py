@@ -297,9 +297,11 @@ def apply_exact_word_config_fields(
     decoded = decode_word_fields(config)
     property_names = tuple(catalog.custom_document_properties_in_info_order)
     property_name_set = set(property_names)
-    native_result_text_candidates: tuple[dict[str, object], ...] = ()
-    native_result_text_unmapped: tuple[int, ...] = ()
-    native_result_text_ambiguous: tuple[int, ...] = ()
+    (
+        native_result_text_candidates,
+        native_result_text_unmapped,
+        native_result_text_ambiguous,
+    ) = _native_result_text_candidate_report(decoded, catalog, property_names)
     writer_text_field_names = {
         field.custom_property_name
         for field in catalog.text_fields
