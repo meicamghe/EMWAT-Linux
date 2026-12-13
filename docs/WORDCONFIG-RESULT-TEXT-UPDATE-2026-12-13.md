@@ -58,3 +58,10 @@ The default `inspect_word_assets` path remains strict for any future image appli
 - PR #14 is Draft/open and stacked on PR #13. Neither PR has been merged.
 - No new offline package has been declared final from this branch.
 - Live Almas open/edit/save/return persistence, signature rendering and physical printer/scanner acceptance remain release gates.
+
+
+## Additional release gate — read-only/password semantics
+
+The adapter currently loads Writer with `ReadOnly=false` and applies WordConfig fields unconditionally during document opening. The Writer catalog does not yet prove the incoming document's password/protection state or a native-equivalent per-field lock state. This is not accepted as proof that the new range writes preserve Almas read-only semantics.
+
+The required behavior remains: read-only letters open without a password; the password is requested only on an edit attempt; without it, the document remains uneditable. Before production acceptance, test one real read-only Almas letter and one user-created editable letter. Confirm that opening the read-only letter does not alter it or bypass protection, and that the editable letter still receives the intended field updates. No password bypass or forced unlocking is allowed.
