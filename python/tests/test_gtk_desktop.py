@@ -52,8 +52,13 @@ class GtkDesktopEntryTests(unittest.TestCase):
 
         application = type("Application", (), {"run": lambda self, _args: 7})()
         controller = object()
+        service_controller = object()
         with (
             patch.object(gtk_desktop, "create_default_recovery_controller", return_value=controller),
+            patch(
+                "emwat_linux.systemd_user_service.create_default_systemd_user_service_controller",
+                return_value=service_controller,
+            ),
             patch("emwat_linux.deployment.create_default_bridge_supervisor") as create_supervisor,
             patch.object(gtk_desktop, "create_desktop_application", return_value=application) as create_app,
         ):
@@ -61,8 +66,9 @@ class GtkDesktopEntryTests(unittest.TestCase):
         create_supervisor.assert_not_called()
         create_app.assert_called_once_with(
             recovery_controller=controller,
-            bridge_supervisor=None,
+            bridge_supervisor=service_controller,
             auto_start_bridge=False,
+            stop_bridge_on_shutdown=False,
         )
 
     def test_auto_start_requires_an_explicit_supervisor(self):
