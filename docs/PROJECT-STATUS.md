@@ -4552,3 +4552,13 @@ Classify every item as implemented, automated-test verified, CI verified on an e
 
 ### Current release boundary
 No final package is approved. Continue to require real target-machine acceptance for boot readiness, installed management/Recovery, read-only/password behavior, Writer layout and signature/image behavior, and Almas round-trip. Do not count CI-only progress toward the user's 50% live-issue package gate.
+
+
+## 2026-12-13 — GTK/systemd management integration candidate (PR #17)
+
+- The normal GTK entry point previously passed `bridge_supervisor=None`; the service status could only show a generic systemd-managed note and Start/Stop controls remained disabled.
+- A dedicated `SystemdUserServiceController` now reads the canonical per-user unit and requires a healthy `/healthz` response before reporting `running`. It starts/stops the existing systemd unit rather than creating another bridge listener.
+- The GTK window no longer stops the systemd-owned bridge when the window or application closes.
+- New tests cover systemd state versus HTTP readiness, Start/Stop operations, normal-entry-point injection, enabled management controls and non-stopping window close.
+- Draft PR #17 is stacked on PR #16. CI is running; target Ubuntu acceptance remains mandatory.
+- The launcher/automatic window appearance is still not proven, and Recovery capture/restore remains unaccepted. Do not mark the management-window issue closed yet.
