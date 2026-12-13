@@ -136,3 +136,20 @@ PR #2 remains open, Draft and unmerged.
 - These clues establish a printer-management path worth implementing, but the exact BPL/EXE versions, callsites, structure levels, index semantics, installer custom actions, and runtime sequence have not yet been independently validated against the binaries in this repository.
 - Linux printer discovery, stable identity selection, default-printer persistence, and print-job submission must be separate capabilities. A Windows-style index may be translated only against a single captured enumeration snapshot; it must not be persisted as the printer identity.
 - Printer compatibility is not implemented or accepted yet. See [PRINTER-COMPATIBILITY-PLAN.md](PRINTER-COMPATIBILITY-PLAN.md) for the evidence boundary, Linux mapping strategy, and required tests.
+
+
+## Current release acceptance checkpoint — 2026-12-13
+
+The latest tested code/test head is `9bde5eacf92ecd59045f313be7ffa0ae59fe2a06`. All five GitHub Actions workflows passed on that exact head: Python bridge transport, LibreOffice UNO integration, GTK desktop smoke test, Debian package lifecycle, and Ubuntu 26.04 offline installer. The offline workflow validated the extracted installer's executable mode, installed the bundle in a clean container with networking disabled, and verified the supported UNO ABI metadata.
+
+The fresh offline test artifact is `emwat-linux-offline-ubuntu-26.04-amd64`, artifact ID `16667865354`, ZIP SHA-256 `0c379be2b44c72dba36be7fb52eb4eb289b2ee0e5b6d5d04a73d5b3d9bf6036b`, inner TAR.GZ SHA-256 `3419c37aa53c2fc4ac921b9dd8ace7bab83c56c4d2c5d2e2b5ce3cb7ed4a6f15`. Independent inspection verified all 236 checksums, 229 DEB packages, no LibreOffice packages, no bundled fonts, and installer mode `0755`.
+
+### Additional blockers — do not waive
+
+- **Read-only/password behavior:** the current adapter loads Writer with `ReadOnly=false` and applies WordConfig fields unconditionally during open. The Writer inventory does not yet establish document password/protection state or a native-equivalent field lock state. A real read-only Almas letter must open without a password, remain unchanged and uneditable, and request a password only on an edit attempt. A user-created editable letter must still receive intended field updates. No password bypass or forced unlocking is allowed.
+- **Real Almas documents:** validate the supplied full/half letter cases through import, display, editable/read-only handling, save, close, reopen, and return-to-Almas persistence.
+- **Signature rendering:** obtain a non-empty sanitized `signData` fixture and prove segment-to-native-field-pair-to-Writer-target mapping, staging, caption rasterization, and save/reopen persistence. `Image1` is not a proven signature target.
+- **Physical devices:** validate a physical printer and scanner. CUPS/SANE packages and print-to-PDF do not constitute physical-device acceptance; duplex ADF remains unsupported.
+- **Safe integration:** PR #14 remains Draft and stacked on PR #13 and earlier PRs. Do not merge the chain directly into `main`; build and test a clean integration branch from current `main` first.
+
+The artifact and CI results are candidate engineering evidence only. They do not constitute production acceptance.
