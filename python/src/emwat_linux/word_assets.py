@@ -122,13 +122,13 @@ def _resolve_image_mimetype(mimetype: str, data: bytes) -> str:
         raise WriterAssetMappingError("unsupported_image_mimetype")
     if not data:
         return mimetype
-    if data.startswith(b"\\x89PNG\\r\\n\\x1a\\n"):
+    if data.startswith(b"\x89PNG\r\n\x1a\n"):
         return "image/png"
-    if data.startswith(b"\\xff\\xd8\\xff"):
+    if data.startswith(b"\xff\xd8\xff"):
         return "image/jpeg"
     if data.startswith((b"GIF87a", b"GIF89a")):
         return "image/gif"
-    if data.startswith((b"II*\\x00", b"MM\\x00*")):
+    if data.startswith((b"II*\x00", b"MM\x00*")):
         return "image/tiff"
     if data.startswith(b"BM"):
         return "image/bmp"
@@ -140,13 +140,13 @@ def _image_payload_kind(data: bytes) -> str:
     """Classify a payload without retaining or exposing any payload bytes."""
     if not data:
         return "empty"
-    if data.startswith(b"\\x89PNG\\r\\n\\x1a\\n"):
+    if data.startswith(b"\x89PNG\r\n\x1a\n"):
         return "png"
-    if data.startswith(b"\\xff\\xd8\\xff"):
+    if data.startswith(b"\xff\xd8\xff"):
         return "jpeg"
     if data.startswith((b"GIF87a", b"GIF89a")):
         return "gif"
-    if data.startswith((b"II*\\x00", b"MM\\x00*")):
+    if data.startswith((b"II*\x00", b"MM\x00*")):
         return "tiff"
     if data.startswith(b"BM"):
         return "bmp"
@@ -154,15 +154,15 @@ def _image_payload_kind(data: bytes) -> str:
         return "webp"
     if len(data) >= 44 and data[40:44] == b" EMF":
         return "emf"
-    if data.startswith(b"\\xd7\\xcd\\xc6\\x9a"):
+    if data.startswith(b"\xd7\xcd\xc6\x9a"):
         return "wmf_placeable"
-    if data.startswith(b"\\x01\\x00\\x09\\x00\\x00\\x03"):
+    if data.startswith(b"\x01\x00\\x09\x00\x00\x03"):
         return "wmf"
     try:
         text = data.decode("utf-8")
     except UnicodeDecodeError:
         return "unknown_binary"
-    if any(ord(char) < 32 and char not in "\\r\\n\\t" for char in text):
+    if any(ord(char) < 32 and char not in "\r\n\\t" for char in text):
         return "text_with_control_characters"
     lowered = text.strip().lower()
     if "/" in text or chr(92) in text or ":" in text[:3]:
