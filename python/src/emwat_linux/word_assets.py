@@ -156,13 +156,13 @@ def _image_payload_kind(data: bytes) -> str:
         return "emf"
     if data.startswith(b"\xd7\xcd\xc6\x9a"):
         return "wmf_placeable"
-    if data.startswith(b"\x01\x00\\x09\x00\x00\x03"):
+    if data.startswith(b"\x01\x00\x09\x00\x00\x03"):
         return "wmf"
     try:
         text = data.decode("utf-8")
     except UnicodeDecodeError:
         return "unknown_binary"
-    if any(ord(char) < 32 and char not in "\r\n\\t" for char in text):
+    if any(ord(char) < 32 and char not in "\r\n\t" for char in text):
         return "text_with_control_characters"
     lowered = text.strip().lower()
     if "/" in text or chr(92) in text or ":" in text[:3]:
