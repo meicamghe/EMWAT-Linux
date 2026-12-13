@@ -110,6 +110,53 @@ class GtkDesktopRuntimeTests(unittest.TestCase):
             yield from GtkDesktopRuntimeTests._walk_widgets(child)
             child = child.get_next_sibling()
 
+    def test_management_window_opens_recovery_picker(self):
+        from types import SimpleNamespace
+        import emwat_linux.gtk_desktop as gtk_desktop
+
+        entry = SimpleNamespace(
+            session_id="recoverable-session",
+            document_name="letter.doc",
+            size_bytes=256,
+            updated_at=1_800_000_000.0,
+        )
+        state = SimpleNamespace(
+            entries=(entry,),
+            selected_session_id=entry.session_id,
+            selected_entry=entry,
+            is_empty=False,
+        )
+        controller = SimpleNamespace(state=lambda _selected=None: state)
+        original_application_id = gtk_desktop.APPLICATION_ID
+        gtk_desktop.APPLICATION_ID = "org.emwat.Linux.RecoveryLaunchTest"
+        try:
+            application = gtk_desktop.create_desktop_application(
+                recovery_controller=controller,
+                bridge_supervisor=None,
+            )
+        finally:
+            gtk_desktop.APPLICATION_ID = original_application_id
+
+        application.register(None)
+        application.activate()
+        window = application.get_active_window()
+        self.extra_windows.append(window)
+        self.addCleanup(application.quit)
+
+        widgets = tuple(self._walk_widgets(window.get_child()))
+        recovery_button = next(
+            widget for widget in widgets
+            if isinstance(widget, self.Gtk.Button)
+            and widget.get_label() == "بازیابی اسناد…"
+        )
+        recovery_button.emit("clicked")
+        recovery_windows = [
+            item for item in application.get_windows()
+            if item.get_title() == "EMWAT — Recovery"
+        ]
+        self.assertEqual(len(recovery_windows), 1)
+        self.extra_windows.extend(recovery_windows)
+
     def test_bridge_controls_are_visible_but_disabled_without_supervisor(self):
         widgets = tuple(self._walk_widgets(self.main_window.get_child()))
         buttons = {
