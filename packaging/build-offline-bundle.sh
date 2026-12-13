@@ -141,6 +141,7 @@ chmod 0755 "$bundle/install-offline-bundle.sh"
 cp "$repo_root/packaging/systemd/emwat-linux-bridge.service" "$bundle/emwat-linux-bridge.service"
 cp "$repo_root/packaging/systemd/bridge.env.example" "$bundle/bridge.env.example"
 cp "$repo_root/packaging/emwat-linux-session-start.sh" "$bundle/emwat-linux-session-start.sh"
+cp "$repo_root/packaging/install-user-session.sh" "$bundle/install-user-session.sh"
 cat > "$bundle/TARGET" <<EOF
 TARGET_UBUNTU=26.04
 TARGET_CODENAME=resolute

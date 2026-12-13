@@ -5,6 +5,7 @@ bundle_dir=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
 unit_source="$bundle_dir/emwat-linux-bridge.service"
 env_source="$bundle_dir/bridge.env.example"
 session_source="$bundle_dir/emwat-linux-session-start.sh"
+user_session_source="$bundle_dir/install-user-session.sh"
 
 if [ "$(id -u)" -ne 0 ]; then
     if command -v sudo >/dev/null 2>&1; then
@@ -34,7 +35,7 @@ grep -Fx 'TARGET_UBUNTU=26.04' "$bundle_dir/TARGET" >/dev/null
 grep -Fx 'TARGET_CODENAME=resolute' "$bundle_dir/TARGET" >/dev/null
 grep -Fx 'TARGET_ARCH=amd64' "$bundle_dir/TARGET" >/dev/null
 
-for f in "$unit_source" "$env_source" "$session_source"; do
+for f in "$unit_source" "$env_source" "$session_source" "$user_session_source"; do
     [ -s "$f" ] || { echo "Required service component missing: $f" >&2; exit 1; }
 done
 
@@ -151,34 +152,11 @@ if [ -n "${SUDO_USER:-}" ] && [ "$SUDO_USER" != root ] && command -v runuser >/d
     fi
 
     runuser -u "$SUDO_USER" -- env \
-        HOME="$user_home" EMWAT_UNIT_SOURCE="$unit_source" EMWAT_ENV_SOURCE="$env_source" EMWAT_SESSION_SOURCE="$session_source" \
-        sh -eu -c '
-            unit_dir="$HOME/.config/systemd/user"; config_dir="$HOME/.config/emwat-linux"
-            data_bin="$HOME/.local/share/emwat-linux/bin"; autostart="$HOME/.config/autostart"
-            mkdir -p "$unit_dir/default.target.wants" "$config_dir" "$data_bin" "$autostart"
-            systemctl --user disable --now emwat.service 2>/dev/null || true
-            install -m 0644 "$EMWAT_UNIT_SOURCE" "$unit_dir/emwat-linux-bridge.service"
-            rm -f "$unit_dir/emwat.service" "$unit_dir/default.target.wants/emwat.service"
-            ln -sfn emwat-linux-bridge.service "$unit_dir/emwat.service"
-            ln -sfn ../emwat-linux-bridge.service "$unit_dir/default.target.wants/emwat-linux-bridge.service"
-            [ -e "$config_dir/bridge.env" ] || install -m 0600 "$EMWAT_ENV_SOURCE" "$config_dir/bridge.env"
-            # Enable metadata-only open diagnostics by default, but preserve an explicit user choice.
-            if ! grep -q '^EMWAT_DIAGNOSTICS=' "$config_dir/bridge.env"; then
-                printf '\n# Local metadata-only diagnostics; set to 0 to disable.\nEMWAT_DIAGNOSTICS=1\n' >> "$config_dir/bridge.env"
-                chmod 0600 "$config_dir/bridge.env"
-            fi
-            install -m 0755 "$EMWAT_SESSION_SOURCE" "$data_bin/emwat-linux-session-start"
-            cat > "$autostart/emwat-linux-bridge.desktop" <<EOF
-[Desktop Entry]
-Type=Application
-Name=EMWAT Linux Bridge
-Exec="$data_bin/emwat-linux-session-start"
-Terminal=false
-NoDisplay=true
-X-GNOME-Autostart-enabled=true
-EOF
-            chmod 0644 "$autostart/emwat-linux-bridge.desktop"
-        '
+        HOME="$user_home" \
+        EMWAT_UNIT_SOURCE="$unit_source" \
+        EMWAT_ENV_SOURCE="$env_source" \
+        EMWAT_SESSION_SOURCE="$session_source" \
+        sh "$user_session_source"
 
     # Install the GTK management window in the invoking user's Applications
     # menu. This is independent of the background systemd user service.
@@ -218,6 +196,34 @@ EOF
             DBUS_SESSION_BUS_ADDRESS="unix:path=$user_bus" \
             systemctl --user --no-pager --full status emwat-linux-bridge.service
         echo "EMWAT user service is active for $SUDO_USER."
+
+        # Launch the management window after a successful install when the
+        # user's graphical session is available. Keep a per-user log so a
+        # failed GTK launch is diagnosable instead of disappearing silently.
+        session_environment=$(runuser -u "$SUDO_USER" -- env \
+            HOME="$user_home" \
+            XDG_RUNTIME_DIR="/run/user/$user_uid" \
+            DBUS_SESSION_BUS_ADDRESS="unix:path=$user_bus" \
+            systemctl --user show-environment 2>/dev/null || true)
+        session_display=$(printf '%s\\n' "$session_environment" | sed -n 's/^DISPLAY=//p' | tail -n 1)
+        session_wayland=$(printf '%s\\n' "$session_environment" | sed -n 's/^WAYLAND_DISPLAY=//p' | tail -n 1)
+        session_xauthority=$(printf '%s\\n' "$session_environment" | sed -n 's/^XAUTHORITY=//p' | tail -n 1)
+        session_display=${session_display:-${DISPLAY:-}}
+        session_wayland=${session_wayland:-${WAYLAND_DISPLAY:-}}
+        session_xauthority=${session_xauthority:-${XAUTHORITY:-}}
+        if [ -n "$session_display" ] || [ -n "$session_wayland" ]; then
+            runuser -u "$SUDO_USER" -- env \
+                HOME="$user_home" \
+                XDG_RUNTIME_DIR="/run/user/$user_uid" \
+                DBUS_SESSION_BUS_ADDRESS="unix:path=$user_bus" \
+                DISPLAY="$session_display" \
+                WAYLAND_DISPLAY="$session_wayland" \
+                XAUTHORITY="$session_xauthority" \
+                sh -c 'exec /usr/bin/emwat-linux >> "$HOME/.local/share/emwat-linux/management-window.log" 2>&1 </dev/null' &
+            echo "EMWAT management window launch requested for $SUDO_USER."
+        else
+            echo "EMWAT management window is installed in Applications; no graphical display was available to open it automatically."
+        fi
     else
         echo "EMWAT service unit was installed for $SUDO_USER but is not active: no user session bus was found."
         echo "Log into the Ubuntu desktop, then run: systemctl --user daemon-reload && systemctl --user enable --now emwat-linux-bridge.service"

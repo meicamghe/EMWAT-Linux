@@ -25,3 +25,8 @@ The packaged desktop application launched GTK with `bridge_supervisor=None`. Thi
 This code does not itself prove the application launcher is installed/visible or that the management window automatically appears after installation. Verify the actual Applications-menu launcher and open the window on Ubuntu 26.04. Then test Start, Stop, status refresh, close/reopen without service interruption, and the Recovery button against real retained snapshots.
 
 The candidate branch is Draft and stacked on PR #16. CI and target Ubuntu acceptance are required; no production readiness is claimed.
+
+
+## CI update — 2026-12-13
+
+PR #17 head `c8ff1ca8607e20e0e551b66059d7d05fbe42bd18` passed the GTK smoke test, Python bridge transport, Linux application Debian package, and Ubuntu 26.04 offline installer workflows. This verifies the candidate controller wiring and package build in CI only; installed launcher and real systemd Start/Stop behavior still require target Ubuntu testing.
