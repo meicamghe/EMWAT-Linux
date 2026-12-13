@@ -4593,3 +4593,11 @@ No final package is approved. Continue to require real target-machine acceptance
 ## CI update — installer helper and management launch (PR #19)
 
 PR #19 code head `976f3e256be42c61e01f5744ab0373659222295f` passed all four CI workflows: Python bridge transport, GTK desktop smoke, Linux Debian package lifecycle, and Ubuntu 26.04 offline installer. The offline workflow validated installer scripts, built the new helper into the bundle, and completed clean offline-container installation. This still does not replace a real clean Ubuntu desktop install and GUI launch test.
+
+
+## 2026-12-13 — installer user-manager readiness candidate (PR #22)
+
+- The offline installer now waits up to 30 seconds for the per-user systemd manager to answer `show-environment` before daemon-reload/enable/start.
+- Service start failure is reported as a warning rather than aborting before the GTK management window can launch; the XDG session helper retries and checks `/healthz` at desktop login.
+- The installer polls `is-active` and reports the observed state rather than treating an installed unit as active.
+- Draft PR #22 is stacked on PR #21. CI and clean Ubuntu target-machine install/reboot/Almas acceptance are pending.
