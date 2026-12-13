@@ -1,8 +1,10 @@
 """Apply exact WordConfig text values to verified Writer field destinations.
 
-CustomDocumentProperties and native Field.Result.Text anchors are handled as
-separate destination types. Image payloads, external parameters, ambiguous
-fields, and unverified Writer anchors remain untouched.
+CustomDocumentProperties and native Field.Result.Text destinations are
+handled separately. Verified DocInfo.Custom fields are refreshed through their
+exactly named user properties so the field objects survive later requests.
+Image payloads, external parameters, ambiguous fields, and unverified targets
+remain untouched.
 """
 from __future__ import annotations
 
@@ -23,8 +25,10 @@ from emwat_linux.word_config_updates import (
 )
 from emwat_linux.word_fields import decode_word_fields
 from emwat_linux.writer_inspector import WriterDocumentCatalog, inspect_writer_document
-from emwat_linux.writer_properties import set_custom_document_properties_and_refresh
-from emwat_linux.writer_fields import set_writer_text_ranges
+from emwat_linux.writer_properties import (
+    set_custom_document_properties_and_refresh,
+    set_verified_docinfo_custom_fields_and_refresh,
+)
 
 
 @dataclass(frozen=True)
@@ -114,22 +118,20 @@ def _native_result_text_candidate_report(
 
 
 
-def _apply_native_result_text_ranges(
+def _apply_native_docinfo_custom_fields(
     document: object,
     decoded_fields: tuple[object, ...],
     catalog: WriterDocumentCatalog,
     candidates: tuple[dict[str, object], ...],
     *,
     native_compatibility_enabled: bool,
-) -> tuple[tuple[str, ...], tuple[int, ...], tuple[int, ...]]:
-    """Apply exact DocInfo.Custom result ranges for native Field.Result.Text IDs.
+) -> tuple[tuple[str, ...], tuple[int, ...]]:
+    """Refresh exact verified DocInfo.Custom fields without replacing anchors.
 
-    Writer's imported DocInfo.Custom fields expose no writable Content property
-    in the supplied fixtures. Their exact XTextRange anchor is the available
-    result-text target. A range is eligible only when its custom-property Name,
-    enumeration index, implementation name, and captured anchor length all
-    match the read-only catalog. No document position is used to select a target; range positions are compared
-    only to prove that multiple verified anchors are disjoint before batching.
+    A DocInfo.Custom field is bound to a user-defined document property by its
+    exact Name. Updating that property and refreshing Writer retains the field
+    object and its code for subsequent Almas requests. Replacing the anchor via
+    XTextRange.setString would flatten the field and prevent later refreshes.
     """
     eligible_candidates = tuple(
         candidate for candidate in candidates
@@ -139,7 +141,7 @@ def _apply_native_result_text_ranges(
         }
     )
     if not eligible_candidates:
-        return (), (), ()
+        return (), ()
 
     fields = document.getTextFields()
     enumeration = fields.createEnumeration()
@@ -150,8 +152,9 @@ def _apply_native_result_text_ranges(
     metadata_by_index = {
         item.enumeration_index: item for item in catalog.text_fields
     }
-    prepared: list[tuple[int, int, str, object, str]] = []
+    prepared: list[tuple[int, int, str, str]] = []
     seen_indices: set[int] = set()
+    seen_names: set[str] = set()
 
     for candidate in eligible_candidates:
         field_index = candidate.get("word_config_field_index")
@@ -164,6 +167,7 @@ def _apply_native_result_text_ranges(
             or not 0 <= field_index < len(decoded_fields)
             or not 0 <= writer_index < len(writer_objects)
             or writer_index in seen_indices
+            or field_id.casefold() in seen_names
         ):
             continue
 
@@ -176,10 +180,6 @@ def _apply_native_result_text_ranges(
             or "Name" not in metadata.property_names
             or not metadata.anchor_present
             or metadata.anchor_text_length_chars is None
-            or candidate.get("match_kind") not in {
-                "custom_property_name",
-                "anchor_marker_and_custom_property",
-            }
             or getattr(source, "field_id", None) != field_id
             or bool(getattr(source, "is_image", False))
             or getattr(source, "external_parameter", None)
@@ -196,8 +196,7 @@ def _apply_native_result_text_ranges(
 
         writer_field = writer_objects[writer_index]
         try:
-            implementation = str(writer_field.getImplementationName())
-            if implementation != metadata.implementation_name:
+            if str(writer_field.getImplementationName()) != metadata.implementation_name:
                 continue
             if str(writer_field.getPropertyValue("Name")) != field_id:
                 continue
@@ -208,7 +207,6 @@ def _apply_native_result_text_ranges(
             if (
                 not isinstance(current, str)
                 or len(current) != metadata.anchor_text_length_chars
-                or not callable(getattr(anchor, "setString", None))
             ):
                 continue
         except Exception:
@@ -219,63 +217,40 @@ def _apply_native_result_text_ranges(
             source.value,
             native_compatibility_enabled=native_compatibility_enabled,
         )
-        prepared.append((writer_index, field_index, field_id, anchor, value))
+        prepared.append((writer_index, field_index, field_id, value))
         seen_indices.add(writer_index)
+        seen_names.add(field_id.casefold())
 
-    overlapping_positions: set[int] = set()
-    for left_index, left in enumerate(prepared):
-        for right_index in range(left_index + 1, len(prepared)):
-            right = prepared[right_index]
-            left_anchor = left[3]
-            right_anchor = right[3]
-            try:
-                left_text = left_anchor.getText()
-                right_text = right_anchor.getText()
-                compare_starts = getattr(left_text, "compareRegionStarts", None)
-                if not callable(compare_starts):
-                    compare_starts = getattr(right_text, "compareRegionStarts", None)
-                if not callable(compare_starts):
-                    overlapping_positions.update((left_index, right_index))
-                    continue
-                left_start = left_anchor.getStart()
-                left_end = left_anchor.getEnd()
-                right_start = right_anchor.getStart()
-                right_end = right_anchor.getEnd()
-                same_empty_region = (
-                    compare_starts(left_start, right_start) == 0
-                    and compare_starts(left_end, right_end) == 0
-                    and left_anchor.getString() == ""
-                    and right_anchor.getString() == ""
-                )
-                # UNO compareRegionStarts returns 1 when its first range
-                # starts before the second. A pair is disjoint only when one
-                # complete anchor is proven to end before the other begins.
-                left_before_right = compare_starts(left_end, right_start) > 0
-                right_before_left = compare_starts(right_end, left_start) > 0
-                if (
-                    same_empty_region
-                    or not (left_before_right or right_before_left)
-                ):
-                    # Includes actual overlap and touching/uncertain boundaries:
-                    # only strictly proven-disjoint ranges may be batched.
-                    overlapping_positions.update((left_index, right_index))
-            except Exception:
-                # If the range relationship cannot be proven, do not risk
-                # writing either anchor in this pair.
-                overlapping_positions.update((left_index, right_index))
+    if not prepared:
+        return (), ()
 
-    safe_prepared = tuple(
-        item for position, item in enumerate(prepared)
-        if position not in overlapping_positions
+    updates = {item[2]: item[3] for item in prepared}
+    set_verified_docinfo_custom_fields_and_refresh(document, updates)
+
+    # Refresh must not flatten or remove the exact fields. Re-enumerate the
+    # live UNO field collection and verify each exact Name and implementation.
+    refreshed_enumeration = document.getTextFields().createEnumeration()
+    refreshed_names: dict[str, str] = {}
+    while refreshed_enumeration.hasMoreElements():
+        refreshed_field = refreshed_enumeration.nextElement()
+        try:
+            name = str(refreshed_field.getPropertyValue("Name"))
+            implementation = str(refreshed_field.getImplementationName())
+        except Exception:
+            continue
+        if name in {item[2] for item in prepared}:
+            refreshed_names[name] = implementation
+    if any(
+        refreshed_names.get(field_id) != metadata_by_index[writer_index].implementation_name
+        for writer_index, _field_index, field_id, _value in prepared
+    ):
+        raise RuntimeError("verified_docinfo_field_missing_after_refresh")
+
+    return (
+        tuple(item[2] for item in prepared),
+        tuple(item[1] for item in prepared),
     )
-    if safe_prepared:
-        set_writer_text_ranges(tuple((item[3], item[4]) for item in safe_prepared))
-    updated_ids = tuple(item[2] for item in safe_prepared)
-    updated_indices = tuple(item[1] for item in safe_prepared)
-    unsafe_range_field_indices = tuple(sorted({
-        prepared[position][1] for position in overlapping_positions
-    }))
-    return updated_ids, updated_indices, unsafe_range_field_indices
+
 
 def apply_exact_word_config_fields(
     document: object,
@@ -287,10 +262,12 @@ def apply_exact_word_config_fields(
     The custom-property path updates exact existing document properties and
     refreshes Writer fields once. The Field.Result.Text path requires an exact
     DocInfo.Custom field name, matching Writer enumeration index and
-    implementation, an unchanged anchor-length snapshot, and proven-disjoint
-    text ranges. When custom properties are refreshed first, the Writer catalog
-    is rebuilt before result-text writes so anchor checks use the post-refresh
-    document state. No fuzzy or position-based target selection is used.
+    implementation, and an unchanged anchor-length snapshot. It updates the
+    exact named user property and refreshes Writer instead of replacing the
+    anchor range, preserving the field object for later requests. When the
+    custom-property path runs first, the Writer catalog is rebuilt before the
+    result-text candidates are applied. No fuzzy or position-based target
+    selection is used.
     Image and external-parameter fields remain untouched.
     """
     if not isinstance(config, WordDocumentConfig):
@@ -394,14 +371,12 @@ def apply_exact_word_config_fields(
 
     updated_result_text_ids: tuple[str, ...] = ()
     updated_result_text_indices: tuple[int, ...] = ()
-    overlapping_result_text_indices: tuple[int, ...] = ()
     if result_catalog is not None and result_text_update_error is None:
         try:
             (
                 updated_result_text_ids,
                 updated_result_text_indices,
-                overlapping_result_text_indices,
-            ) = _apply_native_result_text_ranges(
+            ) = _apply_native_docinfo_custom_fields(
                 document,
                 decoded,
                 result_catalog,
@@ -409,9 +384,8 @@ def apply_exact_word_config_fields(
                 native_compatibility_enabled=native_gate,
             )
         except Exception:
-            # Keep document opening best-effort. The range helper compensates
-            # any partial batch; retain only a fixed diagnostic code.
-            result_text_update_error = "native_result_text_range_update_failed"
+            # Keep document opening best-effort; retain only a fixed diagnostic code.
+            result_text_update_error = "native_docinfo_custom_field_update_failed"
 
     return WordConfigApplyReport(
         updated_field_ids=tuple(item.field_id for item in transformed),
@@ -425,7 +399,7 @@ def apply_exact_word_config_fields(
         updated_result_text_field_ids=updated_result_text_ids,
         updated_result_text_field_indices=updated_result_text_indices,
         native_result_text_update_error=result_text_update_error,
-        native_result_text_unsafe_range_field_indices=overlapping_result_text_indices,
+        native_result_text_unsafe_range_field_indices=(),
     )
 
 

@@ -1,0 +1,95 @@
+# EMWAT Linux — consolidated progress, user acceptance and open issues
+
+**Updated:** 2026-12-13  
+**Repository:** `meicamghe/EMWAT-Linux`  
+**Documentation branch:** `fix/almas-role-refresh-and-registration-20261213`  
+**Status:** engineering candidate; not a production release.
+
+## Purpose and evidence labels
+
+This is the consolidated current reference for implementation progress, automated evidence, user-reported live behavior and remaining release blockers. Historical investigation notes remain in their focused documents. Do not interpret old branch heads or CI snapshots as current.
+
+- **Implemented:** code exists; no implication of acceptance.
+- **Automated-test verified:** a named test passed.
+- **CI verified:** a workflow passed on an exact commit SHA.
+- **User-observed:** reported from a real target-system/Almas test; retain the exact scope.
+- **Open/unverified:** evidence is insufficient.
+
+## Project goal and architecture
+- Native Linux implementation; Wine is not part of the final product.
+- Ubuntu 26.04 LTS amd64 offline installation target.
+- LibreOffice Writer is the document editor through UNO; it is not bundled in the offline package.
+- GTK 4 + Python/PyGObject is the intended lightweight control/management UI; it is not the document editor.
+- Local per-user bridge listens on loopback at `127.0.0.1:1984`; do not expose it to the LAN.
+- User-supplied optional fonts may be installed from a sibling `fonts/` folder; do not download or bundle fonts.
+- Read-only Almas letters must remain protected; only user-created editable letters may be edited.
+
+## Progress and evidence to date
+
+### Bridge, protocol and service
+- **Implemented / CI-covered:** local HTTP bridge, heartbeat and health routes, request validation, XML dispatch, bounded request/response sizes, parent-origin validation, user-level systemd unit, doctor diagnostics and private metadata-only Writer diagnostics.
+- **Security invariant:** retain the explicit parent-origin allowlist and loopback-only listener. Do not weaken origin validation to hide initialization failures.
+- **User-observed, readiness still failing:** after install and full restart, service appears to run but bridge does not work correctly until manual restart of `emwat-linux-bridge.service`.
+- **Open:** reproduce startup race/environment/session ordering and make the bridge ready automatically after boot/login without manual restart.
+
+### Offline packaging
+- **CI verified on recorded historical exact heads:** archive construction, checksum verification, clean-container installation without network, UNO ABI metadata checks and executable installer mode.
+- LibreOffice and fonts are intentionally excluded; optional user fonts are supported.
+- Historical artifact IDs/checksums are candidates only, not current release approval.
+- **Open:** reproduce target desktop install and investigate `Local: 13: Syntax error: end of file unexpected (expecting "fi")` and its possible relation to missing UI/startup integration.
+
+### GTK management window and Recovery
+- **Architecture/design:** GTK 4 control UI and Recovery picker contracts are documented; recovery catalog/store/controller work has separate implementation notes and automated tests.
+- **User-observed:** expected management window is missing after installation.
+- **Open:** verify installed desktop entry/launcher, application files, startup path and actual GTK runtime. Design docs/headless controller tests do not prove the installed window works.
+- **Required Recovery behavior:** preserve recoverable snapshots of latest edited letters; list them in the management window; allow explicit restore; never silently overwrite the original; retain snapshots until successful final save is established or user chooses deletion.
+- **Open:** prove automatic snapshot capture during real Writer/Almas editing and end-user restore from installed window.
+
+### Word / LibreOffice Writer / Almas
+- **Implemented / automated-test evidence:** UNO document open/save/export lifecycle, confirmed-saved-state handling, conservative custom-property updates, exact Writer `Field.Result.Text` update primitive for verified `DocInfo.Custom` anchors, and save/reopen fixtures for the mappings included in those fixtures.
+- **CI verified on recorded exact commits:** Python bridge, LibreOffice UNO, GTK desktop, Debian package and Ubuntu offline installer workflows passed on named historical heads in status/acceptance documents. This is not live Almas acceptance.
+- **User-observed positives:** recipient display was reported correct in a tested candidate; editing a user-created letter and registering/saving its changes was reported to persist correctly. Do not generalize beyond those cases.
+- **Field distinction:** `letterId` is the upper-left letter number shown after final signing/registration; `LetterRegistrationNo` is the separate bottom-left identifier. The user currently says the bottom-left field appears correct; retain as a regression check, not a confirmed defect.
+- **Open:** date and upper-left number placement/order after save; unexpected line break/spacing after date/number; recipient wrapping/layout across different letters; refresh of producer/recipient/signer/actioner/sender selections; LibreOffice close/exit behavior; preservation of Word fields/formatting over repeated edits/saves; complete real Almas return/reopen persistence.
+- **Read-only invariant:** read-only letters open without password, remain uneditable, and request password only on edit attempt. Never bypass protection or apply writes that circumvent it. Only user-created editable letters are eligible for editing.
+- **Images/signatures:** prior diagnostics did not establish a verified non-empty payload and exact signer-image target. Do not assume `Image1` or a generic image object is a signature. Keep signature rendering independently gated until paired sanitized payload/DOCX evidence and save/reopen tests exist.
+
+### Printer and scanner
+- Reverse-engineering, protocol analysis and some native Linux component work are documented; print-to-PDF was previously observed working.
+- **Lower priority:** physical printer/scanner discovery, driver behavior and device-specific acceptance remain open. Do not let this displace Word/Writer, service readiness, management UI or Recovery.
+
+## Current user-reported issue register
+
+| ID | Issue | Current status | Acceptance evidence required |
+|---|---|---|---|
+| U-01 | Bridge not ready after install/reboot until manual restart | Open; user-observed | Clean boot/login, no manual command, health + heartbeat + successful real Almas request |
+| U-02 | EMWAT management window absent after install | Open; user-observed | Installed launcher opens GTK window on target Ubuntu |
+| U-03 | Recovery of latest edited letters from management UI | Required capability; end-to-end acceptance open | Snapshot during edit/failure, visible list, restore, original preserved |
+| U-04 | Word/Writer post-save date and upper-left number layout/order | Open | Real Almas before/after render and saved/reopened DOCX comparison |
+| U-05 | Unexpected line break/spacing after date and number | Open | Anchor/paragraph/run evidence across write, save/export and Almas reopen |
+| U-06 | Role changes not reflected after save/subsequent selection | Open; protocol timing unresolved | Paired Almas requests; determine second request vs live-session event |
+| U-07 | LibreOffice does not always close/exit correctly | Open; separate from role refresh | Repeated real sessions; Save, Don't Save and Cancel process lifecycle |
+| U-08 | Recipient wrapping/layout varies between letters | Open pending reproducible case | Same sanitized DOCX and before/after render |
+| U-09 | Signature/image display | Open pending exact payload/target proof | Non-empty sanitized payload, signer mapping, staging, render, save/reopen |
+| U-10 | Bottom-left `LetterRegistrationNo` | Appears correct per latest user clarification; regression check only | Verify after final save, close and reopen |
+| U-11 | Read-only/password behavior | Required invariant; acceptance open | Read-only opens without password; edit prompts; remains protected; user-created letter editable |
+| U-12 | Installer shell parse error and possible missing UI/startup impact | Open; root cause unconfirmed | Reproduce exact installer script and shell line on clean target |
+
+## Release and package gate
+
+The user explicitly requires that no new Linux package be provided until at least 50% of the user-listed issues are fixed and verified by actual tests. Count only issues with meaningful acceptance evidence; docs, static analysis and CI-only results do not count as live issue fixes. Keep artifacts labelled candidate/test-only. Do not merge the stacked PR chain or declare production readiness as a shortcut.
+
+## Branch and PR caution
+
+At this documentation update, PR #15 is Draft/open and stacked on PR #14; PR #14 is Draft/open. Keep dependency ancestry intact. This documentation update does not merge either PR, alter runtime code, or validate the current target machine.
+
+## Focused references
+- [Engineering status](PROJECT-STATUS.md)
+- [Release acceptance matrix](RELEASE-ACCEPTANCE-MATRIX.md)
+- [Latest live Almas test report](REAL-ALMAS-USER-TEST-2026-12-13.md)
+- [Almas end-to-end acceptance gate](ALMAS-LIVE-END-TO-END-ACCEPTANCE.md)
+- [Systemd service operations](EMWAT-SYSTEMD-SERVICE-OPERATIONS.md)
+- [Recovery picker UX](RECOVERY-PICKER-UX.md)
+- [Recovery retention contract](RECOVERY-RETENTION.md)
+- [Writer result-text implementation](WORDCONFIG-RESULT-TEXT-UPDATE-2026-12-13.md)
+- [Role refresh and final registration investigation](ALMAS-ROLE-REFRESH-AND-FINAL-REGISTRATION-INVESTIGATION-2026-12-13.md)

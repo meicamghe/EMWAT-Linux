@@ -4498,3 +4498,39 @@ Procedure-header review corrected helper naming: `0x004C009C=FillMSWFields`, `0x
 - Signature images still do not display. Exact non-empty payload and signer-image mapping remain unresolved.
 - Detailed manual evidence and regression requirements: [REAL-ALMAS-USER-TEST-2026-12-13.md](REAL-ALMAS-USER-TEST-2026-12-13.md).
 - This manual report does not replace automated CI or remaining release gates; no final release is declared.
+
+## User-reported acceptance update — 2026-12-13 (latest clarification)
+
+This section records the user's latest clarifications after earlier live-test notes. It supersedes conflicting interpretations above without deleting historical observations.
+
+### Service startup and readiness — OPEN
+- After installation and a full system restart, the service appears to run, but the EMWAT/Almas bridge is not operational/ready immediately.
+- Manually running `systemctl --user restart emwat-linux-bridge.service` makes it work correctly.
+- This is not simply an inactive-unit issue. Acceptance must verify actual bridge readiness and a successful Almas-facing request after boot/login, not just `Active (running)` or an open port.
+- Investigate user-session/DBus environment import, XDG autostart ordering, systemd user-manager activation and startup races. Do not enable lingering or run the bridge as root as a shortcut.
+
+### Management window and recovery — OPEN / NOT ACCEPTED
+- The user expects the Linux EMWAT management window, but reports it is absent after installation. The user suspects an installer error; causation is not confirmed.
+- A supplied installation log showed `Local: 13: Syntax error: end of file unexpected (expecting "fi")`. Reproduce the exact script/helper and correlate it with the missing launcher/window before attributing cause.
+- The management window must expose service status/operations and a recovery list for recent edited letters.
+- Recovery must preserve copies of recent edited letters when final save fails, list recoveries, allow explicit restore, avoid silently overwriting the original, and retain snapshots until successful final save is established or the user explicitly discards them.
+- Existing recovery store/controller and picker UX documents do not prove the installed window or end-user recovery flow is present.
+
+### Word/Writer field clarification
+- `letterId` is the upper-left letter number, shown after final signing/registration according to the user's workflow.
+- `LetterRegistrationNo` is a different identifier displayed at the bottom-left. Never treat it as an alias for `letterId`.
+- The user now says bottom-left `LetterRegistrationNo` currently appears correct, subject to final save/reopen verification. Do not list it as a confirmed defect; retain it as a regression check.
+- Other concerns remain open unless individually confirmed: date and upper-left number placement/order after save; unexpected line break/spacing after date/number; recipient wrapping/layout; refresh of producer/recipient/signer/actioner/sender selections; LibreOffice close/exit behavior; preservation of Word field anchors and formatting.
+- Keep role-refresh and LibreOffice-not-closing symptoms separate. The latest role-refresh run was described as a test of role refresh; it does not resolve or explain the separate close/exit report.
+- Read-only letters must open without a password, remain uneditable, and request a password only when the user attempts an edit. Do not bypass protection or make read-only letters editable.
+- Signature/image behavior remains separate. Earlier diagnostics did not prove a non-empty image payload or exact signer-to-image mapping; do not infer a signature from a generic Writer image object.
+
+### Product priority and delivery gate
+1. Word/Writer correctness and real Almas round-trip are highest priority.
+2. Service readiness after boot/login and the management/recovery window are release-critical.
+3. Printer/scanner work is lower priority.
+4. Do not provide another Linux package until at least half of the user-listed issues are fixed and verified by actual tests. CI-only, docs-only or static-analysis progress does not count.
+5. Keep candidate packages and stacked PRs non-production; do not merge/publish as a substitute for manual acceptance.
+
+### Evidence discipline
+Classify every item as implemented, automated-test verified, CI verified on an exact commit, user-observed in a live Almas session, or open/unverified. A synthetic Writer test is not live Almas acceptance. `Active` is not bridge readiness. A designed picker is not an installed management window.

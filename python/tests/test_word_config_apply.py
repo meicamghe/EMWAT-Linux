@@ -34,6 +34,16 @@ class FakeUserProperties:
             raise KeyError(name)
         self.values[name] = value
 
+    def addProperty(self, name, _attributes, value):
+        if name in self.values:
+            raise KeyError(name)
+        self.values[name] = value
+        self.info.names.add(name)
+
+    def removeProperty(self, name):
+        self.values.pop(name)
+        self.info.names.discard(name)
+
 
 class FakeTextFields:
     def __init__(self, fail=False):
@@ -449,7 +459,7 @@ class WordConfigApplyTests(unittest.TestCase):
         self.assertEqual(document.fields.refresh_count, 2)
 
 
-    def test_applies_exact_native_result_text_to_matching_writer_anchor(self):
+    def test_updates_exact_native_result_text_property_without_replacing_anchor(self):
         parsed = config(
             "<word-document><fields>"
             "<field id='Receivers' mimetype='text/plain'>نام گیرنده</field>"
@@ -476,14 +486,14 @@ class WordConfigApplyTests(unittest.TestCase):
             catalog(("Receivers",), text_field_details=(writer_info,)),
         )
 
-        self.assertEqual(anchor.getString(), "نام گیرنده")
+        self.assertEqual(anchor.getString(), "old")
         self.assertEqual(report.updated_result_text_field_ids, ("Receivers",))
         self.assertEqual(report.updated_result_text_field_indices, (0,))
         self.assertEqual(report.updated_field_ids, ())
         self.assertIsNone(report.native_result_text_update_error)
         self.assertEqual(
             document.properties.values["Receivers"],
-            "property-must-not-change",
+            "نام گیرنده",
         )
 
     def test_skips_result_text_when_anchor_no_longer_matches_catalog_snapshot(self):
@@ -519,7 +529,7 @@ class WordConfigApplyTests(unittest.TestCase):
         self.assertIsNone(report.native_result_text_update_error)
 
 
-    def test_skips_overlapping_native_result_text_ranges(self):
+    def test_updates_overlapping_docinfo_anchors_without_replacing_ranges(self):
         parsed = config(
             "<word-document><fields>"
             "<field id='Receivers' mimetype='text/plain'>new recipient</field>"
@@ -565,12 +575,14 @@ class WordConfigApplyTests(unittest.TestCase):
 
         self.assertEqual(receiver_anchor.getString(), "old")
         self.assertEqual(cc_anchor.getString(), "oldcc")
-        self.assertEqual(report.updated_result_text_field_ids, ())
-        self.assertEqual(report.native_result_text_unsafe_range_field_indices, (0, 1))
+        self.assertEqual(report.updated_result_text_field_ids, ("Receivers", "ccReceivers"))
+        self.assertEqual(document.properties.values["Receivers"], "new recipient")
+        self.assertEqual(document.properties.values["ccReceivers"], "new copy")
+        self.assertEqual(report.native_result_text_unsafe_range_field_indices, ())
         self.assertIsNone(report.native_result_text_update_error)
 
 
-    def test_applies_multiple_native_result_text_ranges_when_proven_disjoint(self):
+    def test_updates_multiple_docinfo_fields_and_preserves_anchors(self):
         parsed = config(
             "<word-document><fields>"
             "<field id='Receivers' mimetype='text/plain'>new recipient</field>"
@@ -616,8 +628,10 @@ class WordConfigApplyTests(unittest.TestCase):
             catalog(("Receivers", "ccReceivers"), text_field_details=writer_info),
         )
 
-        self.assertEqual(receiver_anchor.getString(), "new recipient")
-        self.assertEqual(cc_anchor.getString(), "new copy")
+        self.assertEqual(receiver_anchor.getString(), "old")
+        self.assertEqual(cc_anchor.getString(), "oldcc")
+        self.assertEqual(document.properties.values["Receivers"], "new recipient")
+        self.assertEqual(document.properties.values["ccReceivers"], "new copy")
         self.assertEqual(
             report.updated_result_text_field_ids,
             ("Receivers", "ccReceivers"),
@@ -625,7 +639,7 @@ class WordConfigApplyTests(unittest.TestCase):
         self.assertEqual(report.native_result_text_unsafe_range_field_indices, ())
 
 
-    def test_skips_identical_empty_native_result_text_anchors(self):
+    def test_updates_identical_empty_docinfo_anchors_without_replacing_them(self):
         parsed = config(
             "<word-document><fields>"
             "<field id='Receivers' mimetype='text/plain'>recipient</field>"
@@ -671,8 +685,10 @@ class WordConfigApplyTests(unittest.TestCase):
 
         self.assertEqual(receiver_anchor.getString(), "")
         self.assertEqual(cc_anchor.getString(), "")
-        self.assertEqual(report.updated_result_text_field_ids, ())
-        self.assertEqual(report.native_result_text_unsafe_range_field_indices, (0, 1))
+        self.assertEqual(report.updated_result_text_field_ids, ("Receivers", "ccReceivers"))
+        self.assertEqual(document.properties.values["Receivers"], "recipient")
+        self.assertEqual(document.properties.values["ccReceivers"], "copy")
+        self.assertEqual(report.native_result_text_unsafe_range_field_indices, ())
 
 
 if __name__ == "__main__":

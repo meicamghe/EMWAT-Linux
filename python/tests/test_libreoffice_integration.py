@@ -397,9 +397,69 @@ class LibreOfficeIntegrationTests(unittest.TestCase):
                     "A/123",
                 ):
                     self.assertIn(expected, reopened_text)
+                # A later Almas invocation may carry changed role selections
+                # and the newly assigned final letter number. Re-apply a second
+                # WordConfig to the returned document and prove the imported
+                # Writer fields remain addressable after the first write/save.
+                second_config = parse_word_config(base64.b64encode(
+                    '<word-document><fields><field id="Receivers" mimetype="text/plain">'
+                    'گیرنده دوم</field><field id="ccReceivers" mimetype="text/plain">'
+                    'رونوشت دوم</field><field id="LetterRegistrationDate" mimetype="text/plain">'
+                    '1405/10/01</field><field id="LetterRegistrationNo" mimetype="text/plain">'
+                    '02-03-1405</field><field id="ProduceDate" mimetype="text/plain">'
+                    '1405/10/01</field><field id="LetterProducerName" mimetype="text/plain">'
+                    'تهیه‌کننده دوم</field><field id="letterId" mimetype="text/plain">'
+                    'B/456</field></fields></word-document>'.encode("utf-8")
+                ).decode("ascii"))
+                second_catalog = inspect_writer_document(reopened.document)
+                second_report = apply_exact_word_config_fields(
+                    reopened.document, second_config, second_catalog
+                )
+                self.assertEqual(
+                    second_report.updated_result_text_field_ids,
+                    ("Receivers", "ccReceivers"),
+                )
+                self.assertEqual(
+                    second_report.updated_field_ids,
+                    ("LetterRegistrationDate", "LetterRegistrationNo", "ProduceDate", "LetterProducerName", "letterId"),
+                )
+                second_rendered = reopened.document.getText().getString()
+                for expected in (
+                    "گیرنده دوم", "رونوشت دوم", "1405/10/01",
+                    "02-03-1405", "تهیه‌کننده دوم", "B/456",
+                ):
+                    self.assertIn(expected, second_rendered)
+                for stale in ("نام گیرنده", "نام تولیدکننده", "A/123"):
+                    self.assertNotIn(stale, second_rendered)
+
+                reopened.document.store()
                 reopened.document.close(True)
                 adapter.wait_for_close(reopened)
-                adapter.export_final_document(reopened)
+                returned_after_second_update = adapter.export_final_document(reopened)
+
+                third_open = adapter.open_document(
+                    EditWordDocumentRequest(
+                        config=empty_config,
+                        document_bytes=returned_after_second_update,
+                        sign_data_text="",
+                        extra_parameters={},
+                    ),
+                    on_modified=lambda: 1,
+                    on_saved=lambda: None,
+                )
+                try:
+                    final_text = third_open.document.getText().getString()
+                    for expected in (
+                        "گیرنده دوم", "رونوشت دوم", "1405/10/01",
+                        "02-03-1405", "تهیه‌کننده دوم", "B/456",
+                    ):
+                        self.assertIn(expected, final_text)
+                    third_open.document.close(True)
+                    adapter.wait_for_close(third_open)
+                    adapter.export_final_document(third_open)
+                finally:
+                    if third_open.process.poll() is None:
+                        adapter._cleanup(third_open)
             finally:
                 if reopened.process.poll() is None:
                     adapter._cleanup(reopened)
