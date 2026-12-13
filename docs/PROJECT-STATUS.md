@@ -4486,3 +4486,15 @@ Procedure-header review corrected helper naming: `0x004C009C=FillMSWFields`, `0x
 - All five workflows passed on code/test head `9bde5eacf92ecd59045f313be7ffa0ae59fe2a06`: Python bridge transport, LibreOffice UNO integration, GTK desktop smoke test, Linux application Debian package, and Ubuntu 26.04 offline installer. The offline workflow also completed the clean-container installation with networking disabled.
 - Fresh artifact: ID `16667865354`, ZIP size `145677665` bytes, ZIP SHA-256 `0c379be2b44c72dba36be7fb52eb4eb289b2ee0e5b6d5d04a73d5b3d9bf6036b`; inner TAR.GZ size `145633563` bytes, SHA-256 `3419c37aa53c2fc4ac921b9dd8ace7bab83c56c4d2c5d2e2b5ce3cb7ed4a6f15`. Independent inspection confirmed installer mode `0755`, all 236 checksums valid, 229 DEB packages, no LibreOffice packages, and no bundled fonts.
 - This is a refreshed CI-verified test candidate, not final production acceptance. The Almas real-document, signature, read-only/password, physical printer/scanner, and safe integration gates remain open.
+
+
+## Live user test — 2026-12-13 (Ubuntu 26.04 candidate bundle)
+
+- User reports initial installation/service and Almas checks as OK.
+- Recipient display is now correct in the tested letter.
+- Editing a user-created letter and registering/saving now persists the changed information correctly; this is a positive live-environment result compared with the previous test.
+- One or two other earlier issues were reportedly resolved but have not yet been individually identified; do not claim specific fixes for them.
+- New regression after editing and save: date and letter number appear on a line below their intended position and their visual direction/order changes to RTL. Root cause is not yet established. Inspect anchor text, paragraph metadata, bidi controls, and the exact save/reopen boundary before changing formatting.
+- Signature images still do not display. Exact non-empty payload and signer-image mapping remain unresolved.
+- Detailed manual evidence and regression requirements: [REAL-ALMAS-USER-TEST-2026-12-13.md](REAL-ALMAS-USER-TEST-2026-12-13.md).
+- This manual report does not replace automated CI or remaining release gates; no final release is declared.
