@@ -34,15 +34,37 @@ class SystemdUserServiceControllerTests(unittest.TestCase):
         from emwat_linux.systemd_user_service import SystemdUserServiceController
 
         controller = SystemdUserServiceController()
+        inactive = subprocess.CompletedProcess(args=[], returncode=0, stdout="inactive\n", stderr="")
+        success = subprocess.CompletedProcess(args=[], returncode=0, stdout="", stderr="")
         active = subprocess.CompletedProcess(args=[], returncode=0, stdout="active\n", stderr="")
         with (
-            patch("emwat_linux.systemd_user_service.subprocess.run", return_value=active) as run,
+            patch("emwat_linux.systemd_user_service.subprocess.run", side_effect=[inactive, success, active, active]) as run,
             patch("emwat_linux.systemd_user_service.urllib.request.urlopen", return_value=_Response()),
             patch("emwat_linux.systemd_user_service.time.sleep"),
         ):
             controller.start()
             self.assertEqual(controller.state.value, "running")
-        self.assertEqual(run.call_args_list[0].args[0][:4], ["systemctl", "--user", "start", "emwat-linux-bridge.service"])
+        commands = [call.args[0] for call in run.call_args_list]
+        self.assertIn(["systemctl", "--user", "start", "emwat-linux-bridge.service"], commands)
+
+    def test_start_restarts_unit_that_is_active_but_unhealthy(self):
+        from emwat_linux.systemd_user_service import SystemdUserServiceController
+
+        controller = SystemdUserServiceController()
+        active = subprocess.CompletedProcess(args=[], returncode=0, stdout="active\n", stderr="")
+        success = subprocess.CompletedProcess(args=[], returncode=0, stdout="", stderr="")
+        with (
+            patch("emwat_linux.systemd_user_service.subprocess.run", side_effect=[active, success, active]) as run,
+            patch(
+                "emwat_linux.systemd_user_service.urllib.request.urlopen",
+                side_effect=[OSError("unhealthy"), _Response()],
+            ),
+            patch("emwat_linux.systemd_user_service.time.sleep"),
+        ):
+            controller.start()
+        commands = [call.args[0] for call in run.call_args_list]
+        self.assertIn(["systemctl", "--user", "restart", "emwat-linux-bridge.service"], commands)
+        self.assertIsNone(controller.failure)
 
     def test_stop_controls_only_the_user_unit(self):
         from emwat_linux.systemd_user_service import SystemdUserServiceController
