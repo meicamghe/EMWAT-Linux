@@ -247,3 +247,14 @@ The current Ubuntu package installs CUPS/SANE components and the GTK device sect
 The next Linux printer increment should keep four operations distinct: destination discovery, destination metadata/state, job enumeration/correlation, and actual document submission. Use stable CUPS/IPP destination and job identifiers; never persist a transient list index. Do not treat successful queue discovery as proof that a document was submitted or that a GAM-compatible TIFF was produced.
 
 Evidence source: the 2026-12-05 `emwat-parallel-word-print` artifact (workflow run `47523890422`, artifact `15934607414`) and `emwat-deep-word-printer-thread` artifact (workflow run `47523890418`, artifact `15934981235`). This is static analysis; physical printer acceptance remains open.
+
+
+## 2026-12-13 — current release-branch acceptance status
+
+The Ubuntu 26.04 bundle includes the base CUPS/IPP and SANE runtime/tooling, and the desktop exposes the system printer/scanner configuration applications. This is operating-system infrastructure, not a completed EMWAT printer backend.
+
+The current release branch still has no accepted Linux implementation of the recovered Windows printer-selection contract (`GetPrinterIndex`/`SetPrinterIndex`), durable EMWAT printer selection, or verified print-job submission/response path. Discovery, metadata, selection and submission must remain separate; no implicit fallback to the OS default printer is permitted.
+
+The Linux SANE scanner backend is a separate subsystem. It supports flatbed/single-page acquisition and an explicitly identified simplex ADF batch path with bounded page/byte handling. Duplex ADF is deliberately rejected; the native Almas scan-result response/file-paging contract and physical scanner acceptance remain open. See [SANE scanner and ADF capability status](SANE-SCANNER-ADF-CAPABILITY-STATUS.md) and [scanner result-image native trace](SCANNER-RESULT-IMAGE-NATIVE-TRACE-2026-12-12.md).
+
+Therefore, a successful offline installation, presence of `system-config-printer`/`simple-scan`, or print-to-PDF test must not be described as complete printer/scanner support. Production acceptance still requires a real printer and scanner, including driver discovery, operation, error handling, and the Almas response contract.
