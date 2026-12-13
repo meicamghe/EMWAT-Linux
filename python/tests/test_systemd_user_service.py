@@ -41,8 +41,8 @@ class SystemdUserServiceControllerTests(unittest.TestCase):
             patch("emwat_linux.systemd_user_service.time.sleep"),
         ):
             controller.start()
-        self.assertEqual(run.call_args.args[0][:4], ["systemctl", "--user", "start", "emwat-linux-bridge.service"])
-        self.assertEqual(controller.state.value, "running")
+            self.assertEqual(controller.state.value, "running")
+        self.assertEqual(run.call_args_list[0].args[0][:4], ["systemctl", "--user", "start", "emwat-linux-bridge.service"])
 
     def test_stop_controls_only_the_user_unit(self):
         from emwat_linux.systemd_user_service import SystemdUserServiceController
@@ -54,8 +54,8 @@ class SystemdUserServiceControllerTests(unittest.TestCase):
             patch("emwat_linux.systemd_user_service.time.sleep"),
         ):
             controller.stop()
-        self.assertEqual(run.call_args.args[0][:4], ["systemctl", "--user", "stop", "emwat-linux-bridge.service"])
-        self.assertEqual(controller.state.value, "stopped")
+            self.assertEqual(controller.state.value, "stopped")
+        self.assertEqual(run.call_args_list[0].args[0][:4], ["systemctl", "--user", "stop", "emwat-linux-bridge.service"])
 
     def test_rejects_invalid_unit_name(self):
         from emwat_linux.systemd_user_service import SystemdUserServiceController
