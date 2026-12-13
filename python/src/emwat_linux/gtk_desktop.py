@@ -241,7 +241,7 @@ def create_desktop_application(
                 )
                 busy = state.value in ("starting", "stopping")
                 bridge_start.set_sensitive(
-                    not busy and state.value in ("idle", "stopped")
+                    not busy and state.value in ("idle", "stopped", "failed")
                 )
                 bridge_stop.set_sensitive(
                     not busy and state.value in ("running", "failed")
