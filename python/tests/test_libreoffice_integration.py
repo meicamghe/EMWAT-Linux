@@ -297,6 +297,15 @@ class LibreOfficeIntegrationTests(unittest.TestCase):
             )
             self.assertIn("نام گیرنده", handle.document.getText().getString())
             self.assertNotIn("old", handle.document.getText().getString())
+            text_fields = handle.document.getTextFields().createEnumeration()
+            writer_field_names = []
+            while text_fields.hasMoreElements():
+                text_field = text_fields.nextElement()
+                try:
+                    writer_field_names.append(str(text_field.getPropertyValue("Name")))
+                except Exception:
+                    continue
+            self.assertIn("Receivers", writer_field_names)
 
             handle.document.close(True)
             adapter.wait_for_close(handle)
