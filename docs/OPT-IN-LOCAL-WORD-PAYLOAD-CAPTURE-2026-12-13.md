@@ -9,7 +9,7 @@ The normal `EMWAT_DIAGNOSTICS=1` mode is intentionally value-free: it records fi
 - Disabled by default: `EMWAT_CAPTURE_PAYLOADS=0`.
 - Enable only for a controlled test; the capture contains complete letter content, recipient/number/date values and potentially signature images.
 - Files are stored as plaintext locally, not encrypted. The capture root and session folders are mode 0700; files are mode 0600.
-- Nothing is uploaded. No HTTP headers, cookies, browser credentials or Almas origin are stored.
+- Nothing is uploaded. The capture receives only parsed EditWordDocument parameters; it does not receive HTTP request headers, cookies or the HTTP Origin header.
 - Keep the capture directory private and delete it when the investigation is complete.
 - The store retains the newest 10 capture sessions by default.
 
