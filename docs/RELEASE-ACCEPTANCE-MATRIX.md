@@ -196,3 +196,10 @@ Classify every item as implemented, automated-test verified, CI verified on an e
 - Draft PR #16 adds manager-bus retries, session environment import, health-checked service recovery and a readiness failure log to the XDG session helper. CI is running on its updated branch head.
 - PR #16 does not yet resolve the missing installed management window or prove Recovery. The installer parse-error report remains untriaged pending exact reproduction.
 - Do not mark U-01/U-02/U-03 accepted until the clean reboot/login, installed GTK window, Recovery restore and real Almas workflow are verified on the target Ubuntu VM.
+
+
+## Opt-in payload capture — PR #20
+
+- Full request/final Word capture is separate from metadata-only diagnostics and disabled by default.
+- Controlled capture must prove the actual differences between the user's two letter samples, including `letterId`, bottom-left `LetterRegistrationNo`, date fields, and non-empty decoded signature image segments.
+- Do not accept signature mapping based solely on field markers, Base64 encoding labels, or a generic Writer graphic object.
