@@ -276,7 +276,7 @@ def inspect_word_assets(
                         ),
                         payload_kind=_image_payload_kind(
                             data if data else
-                            field.value.encode("utf-8")
+                            field.value.encode("utf-8", errors="replace")
                             if isinstance(field.value, str) else b""
                         ),
                     )
