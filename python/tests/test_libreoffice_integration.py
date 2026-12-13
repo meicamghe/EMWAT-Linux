@@ -309,9 +309,14 @@ class LibreOfficeIntegrationTests(unittest.TestCase):
                 handle.word_config_apply_report.updated_field_ids,
                 ("LetterProducerName",),
             )
-            layout = handle.word_writer_evidence.writer_text_field_details[0]
-            self.assertIsNotNone(layout.paragraph_adjustment)
-            self.assertIsNotNone(layout.paragraph_writing_mode)
+            layouts_by_name = {
+                item.custom_property_name: item
+                for item in handle.word_writer_evidence.writer_text_field_details
+            }
+            for field_name in ("Receivers", "ccReceivers"):
+                self.assertIn(field_name, layouts_by_name)
+                self.assertIsNotNone(layouts_by_name[field_name].paragraph_adjustment)
+                self.assertIsNotNone(layouts_by_name[field_name].paragraph_writing_mode)
             self.assertIsNone(
                 handle.word_config_apply_report.native_result_text_update_error
             )
