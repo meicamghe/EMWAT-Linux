@@ -62,12 +62,12 @@ This is the consolidated current reference for implementation progress, automate
 
 | ID | Issue | Current status | Acceptance evidence required |
 |---|---|---|---|
-| U-01 | Bridge not ready after install/reboot until manual restart | Open; user-observed | Clean boot/login, no manual command, health + heartbeat + successful real Almas request |
+| U-01 | Bridge not ready after install/reboot until manual restart | Candidate mitigation in Draft PR #16; CI and target reboot acceptance pending | Clean boot/login, no manual command, health + heartbeat + successful real Almas request |
 | U-02 | EMWAT management window absent after install | Open; user-observed | Installed launcher opens GTK window on target Ubuntu |
 | U-03 | Recovery of latest edited letters from management UI | Required capability; end-to-end acceptance open | Snapshot during edit/failure, visible list, restore, original preserved |
 | U-04 | Word/Writer post-save date and upper-left number layout/order | Open | Real Almas before/after render and saved/reopened DOCX comparison |
 | U-05 | Unexpected line break/spacing after date and number | Open | Anchor/paragraph/run evidence across write, save/export and Almas reopen |
-| U-06 | Role changes not reflected after save/subsequent selection | Open; protocol timing unresolved | Paired Almas requests; determine second request vs live-session event |
+| U-06 | Role changes not reflected after save/subsequent selection | Partial automated evidence: PR #15 UNO fixture passes a second changed WordConfig after save/reopen for mapped recipient/CC/date/registration/producer/letterId fields; real Almas and live-session role events remain open | Paired Almas requests; determine second request vs live-session event and verify sender/actioner/signer mappings |
 | U-07 | LibreOffice does not always close/exit correctly | Open; separate from role refresh | Repeated real sessions; Save, Don't Save and Cancel process lifecycle |
 | U-08 | Recipient wrapping/layout varies between letters | Open pending reproducible case | Same sanitized DOCX and before/after render |
 | U-09 | Signature/image display | Open pending exact payload/target proof | Non-empty sanitized payload, signer mapping, staging, render, save/reopen |
@@ -93,3 +93,5 @@ At this documentation update, PR #15 is Draft/open and stacked on PR #14; PR #14
 - [Recovery retention contract](RECOVERY-RETENTION.md)
 - [Writer result-text implementation](WORDCONFIG-RESULT-TEXT-UPDATE-2026-12-13.md)
 - [Role refresh and final registration investigation](ALMAS-ROLE-REFRESH-AND-FINAL-REGISTRATION-INVESTIGATION-2026-12-13.md)
+- [Desktop session startup readiness candidate](DESKTOP-SESSION-STARTUP-READINESS-2026-12-13.md)
+- [PR #16 — health-verified startup helper](https://github.com/meicamghe/EMWAT-Linux/pull/16)
