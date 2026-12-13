@@ -69,7 +69,7 @@ class LocalPayloadCapture:
 
             payload_files: dict[str, bytes] = {
                 "wordBody.bin": bytes(request.document_bytes),
-                "wordConfig.b64": request.word_config_encoded.encode("ascii"),
+                "wordConfig.b64": request.word_config_encoded.encode("utf-8"),
                 "signData.txt": request.sign_data_text.encode("utf-8"),
                 "extraParameters.json": json.dumps(
                     dict(request.extra_parameters),
