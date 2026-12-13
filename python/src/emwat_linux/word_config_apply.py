@@ -297,11 +297,9 @@ def apply_exact_word_config_fields(
     decoded = decode_word_fields(config)
     property_names = tuple(catalog.custom_document_properties_in_info_order)
     property_name_set = set(property_names)
-    (
-        native_result_text_candidates,
-        native_result_text_unmapped,
-        native_result_text_ambiguous,
-    ) = _native_result_text_candidate_report(decoded, catalog, property_names)
+    native_result_text_candidates: tuple[dict[str, object], ...] = ()
+    native_result_text_unmapped: tuple[int, ...] = ()
+    native_result_text_ambiguous: tuple[int, ...] = ()
     writer_text_field_names = {
         field.custom_property_name
         for field in catalog.text_fields
@@ -356,31 +354,51 @@ def apply_exact_word_config_fields(
         )
         for item in updates
     )
+    result_catalog = catalog
+    result_text_update_error: str | None = None
     if transformed:
         set_custom_document_properties_and_refresh(
             document, as_custom_property_update_mapping(transformed)
+        )
+        # Refresh may change field-result lengths. Re-inventory before using
+        # the anchor snapshot so result-text writes cannot target stale ranges.
+        try:
+            result_catalog = inspect_writer_document(document)
+        except Exception:
+            result_catalog = None
+            result_text_update_error = "native_result_text_catalog_refresh_failed"
+
+    if result_catalog is not None:
+        (
+            native_result_text_candidates,
+            native_result_text_unmapped,
+            native_result_text_ambiguous,
+        ) = _native_result_text_candidate_report(
+            decoded,
+            result_catalog,
+            tuple(result_catalog.custom_document_properties_in_info_order),
         )
 
     updated_result_text_ids: tuple[str, ...] = ()
     updated_result_text_indices: tuple[int, ...] = ()
     overlapping_result_text_indices: tuple[int, ...] = ()
-    result_text_update_error: str | None = None
-    try:
-        (
-            updated_result_text_ids,
-            updated_result_text_indices,
-            overlapping_result_text_indices,
-        ) = _apply_native_result_text_ranges(
-            document,
-            decoded,
-            catalog,
-            native_result_text_candidates,
-            native_compatibility_enabled=native_gate,
-        )
-    except Exception:
-        # Keep document opening best-effort. The range helper compensates any
-        # partial batch; retain only a fixed diagnostic code, never UNO text.
-        result_text_update_error = "native_result_text_range_update_failed"
+    if result_catalog is not None and result_text_update_error is None:
+        try:
+            (
+                updated_result_text_ids,
+                updated_result_text_indices,
+                overlapping_result_text_indices,
+            ) = _apply_native_result_text_ranges(
+                document,
+                decoded,
+                result_catalog,
+                native_result_text_candidates,
+                native_compatibility_enabled=native_gate,
+            )
+        except Exception:
+            # Keep document opening best-effort. The range helper compensates
+            # any partial batch; retain only a fixed diagnostic code.
+            result_text_update_error = "native_result_text_range_update_failed"
 
     return WordConfigApplyReport(
         updated_field_ids=tuple(item.field_id for item in transformed),
