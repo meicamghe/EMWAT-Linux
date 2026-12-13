@@ -18,12 +18,12 @@ PR #14, branch `fix/native-field-result-text-20261213`, adds a result-text path 
 - accepts only exact custom-property-name matches from the read-only Writer catalog;
 - verifies the WordConfig field index, Writer enumeration index, UNO implementation name, exact Writer field `Name`, and anchor length before writing;
 - uses the existing rollback-compensated `XTextRange` batch helper;
-- compares Writer text ranges before batching; only proven-disjoint ranges are written, while overlapping or unprovable ranges are skipped and reported;
+- compares Writer text ranges before batching in both document orders; only proven-disjoint ranges are written, while overlapping or unprovable ranges are skipped and reported;
 - re-inspects the Writer catalog after any custom-property refresh, so result-text writes validate against the current anchor snapshot rather than stale pre-refresh lengths;
 - keeps image fields, external parameters, ambiguous candidates, marker-only candidates, and missing targets untouched;
 - reports result-text updates separately from custom-property updates.
 
-A real LibreOffice integration test exercises a `Receivers` DOCX field, updates its exact anchor, exports to legacy DOC, and reopens the result. On the initial PR #14 code head, Python bridge, LibreOffice UNO integration, and Debian package workflows passed. Paragraph-layout diagnostics were added afterward, so the latest head must complete a fresh CI cycle before this combined change is considered green.
+A real LibreOffice integration test exercises `Receivers` and `ccReceivers` DOCX fields, a separate `LetterProducerName` custom-property update, the post-refresh Writer reinspection, export to legacy DOC, and reopen verification. Unit coverage includes overlapping ranges, identical empty anchors, and disjoint anchors whose WordConfig order is opposite to their document order. A review caught and corrected the range comparator's direction predicate and a missing `inspect_writer_document` import before final validation. The latest PR head's Python bridge, LibreOffice UNO, Debian package, and Ubuntu offline-installer workflows have been queued; none is green yet.
 
 ## Recipient layout diagnostics
 
