@@ -122,6 +122,107 @@ def set_custom_document_properties_and_refresh(
         ) from exc
 
 
+
+def set_verified_docinfo_custom_fields_and_refresh(
+    document: object,
+    updates: Mapping[str, str],
+) -> None:
+    """Update exact properties referenced by verified DocInfo.Custom fields.
+
+    The caller must derive every name from a uniquely matched Writer
+    com.sun.star.text.TextField.DocInfo.Custom field. Missing user-defined
+    properties may be created because the exact field's Name proves the
+    property binding. Updating the property and refreshing Writer preserves
+    the field object; replacing its anchor text with XTextRange.setString
+    destroys the field target needed by later Almas requests.
+    """
+    if not isinstance(updates, Mapping):
+        raise TypeError("verified_docinfo_updates_must_be_mapping")
+    items = tuple(updates.items())
+    if not items:
+        return
+    for name, value in items:
+        if not isinstance(name, str) or not name or name.strip() != name:
+            raise ValueError("verified_docinfo_property_name_invalid")
+        if not isinstance(value, str):
+            raise TypeError("verified_docinfo_property_value_must_be_text")
+    if len({name.casefold() for name, _ in items}) != len(items):
+        raise ValueError("verified_docinfo_property_names_ambiguous")
+
+    try:
+        properties = document.getDocumentProperties().getUserDefinedProperties()
+        info = properties.getPropertySetInfo()
+        missing = tuple(
+            name for name, _value in items if not info.hasPropertyByName(name)
+        )
+        previous: dict[str, str] = {}
+        for name, _value in items:
+            if name in missing:
+                continue
+            old_value = properties.getPropertyValue(name)
+            if not isinstance(old_value, str):
+                raise WriterPropertyUpdateError(
+                    "verified_docinfo_property_type_mismatch"
+                )
+            previous[name] = old_value
+    except WriterPropertyUpdateError:
+        raise
+    except Exception as exc:
+        raise WriterPropertyUpdateError(
+            "verified_docinfo_property_preflight_failed"
+        ) from exc
+
+    add_property = getattr(properties, "addProperty", None)
+    remove_property = getattr(properties, "removeProperty", None)
+    if missing and (not callable(add_property) or not callable(remove_property)):
+        raise WriterPropertyUpdateError(
+            "verified_docinfo_property_creation_unsupported"
+        )
+
+    attempted_existing: list[str] = []
+    attempted_new: list[str] = []
+    try:
+        for name, value in items:
+            if name in missing:
+                attempted_new.append(name)
+                add_property(name, 0, value)
+            else:
+                attempted_existing.append(name)
+                properties.setPropertyValue(name, value)
+        refresh_writer_text_fields(document)
+        for name, value in items:
+            if properties.getPropertyValue(name) != value:
+                raise WriterPropertyUpdateError(
+                    "verified_docinfo_property_value_not_applied"
+                )
+    except Exception as exc:
+        rollback_failed = False
+        for name in reversed(attempted_existing):
+            try:
+                properties.setPropertyValue(name, previous[name])
+            except Exception:
+                rollback_failed = True
+        for name in reversed(attempted_new):
+            try:
+                if properties.getPropertySetInfo().hasPropertyByName(name):
+                    remove_property(name)
+            except Exception:
+                rollback_failed = True
+        try:
+            refresh_writer_text_fields(document)
+        except Exception:
+            rollback_failed = True
+        if rollback_failed:
+            raise WriterPropertyUpdateError(
+                "verified_docinfo_update_failed_and_rollback_incomplete"
+            ) from exc
+        if isinstance(exc, WriterPropertyUpdateError):
+            raise
+        raise WriterPropertyUpdateError(
+            "verified_docinfo_update_failed_and_rolled_back"
+        ) from exc
+
+
 def set_custom_document_property(
     document: object,
     property_name: str,
@@ -138,4 +239,5 @@ __all__ = [
     "set_custom_document_properties",
     "set_custom_document_properties_and_refresh",
     "set_custom_document_property",
+    "set_verified_docinfo_custom_fields_and_refresh",
 ]
