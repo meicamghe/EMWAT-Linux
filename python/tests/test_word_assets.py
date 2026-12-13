@@ -66,14 +66,14 @@ class WordAssetMappingTests(unittest.TestCase):
         self.assertEqual(inventory.unresolved_external_parameter_fields, ((0, "signData"),))
 
     def test_resolves_generic_image_mime_from_inline_payload_signature(self):
-        payload = base64.b64encode(b"\\x89PNG\\r\\n\\x1a\\npayload").decode("ascii")
+        payload = base64.b64encode(b"\x89PNG\r\n\x1a\npayload").decode("ascii")
         inventory = inspect_word_assets(config(
             "<word-document><fields>"
             f"<field id='InlineImage' mimetype='image/*' encryption='base64'>{payload}</field>"
             "</fields></word-document>"
         ))
         self.assertEqual(inventory.images[0].mimetype, "image/png")
-        self.assertEqual(inventory.images[0].data, b"\\x89PNG\\r\\n\\x1a\\npayload")
+        self.assertEqual(inventory.images[0].data, b"\x89PNG\r\n\x1a\npayload")
 
     def test_rejects_unrecognized_generic_image_payload_signature(self):
         with self.assertRaisesRegex(WriterAssetMappingError, "unsupported_image_payload_format"):
@@ -132,7 +132,7 @@ class WordAssetMappingTests(unittest.TestCase):
             "<word-document><fields>"
             "<field id='SignsStart&#8224;SignsEnd' "
             "mimetype='image/png' paramId='signData' separator='&amp;' "
-            "concater='\\n' concator='\\r' encryption='base64'/>"
+            "concater='\n' concator='\r' encryption='base64'/>"
             "<field id='SignOfSignerStart0&#8224;SignOfSignerEnd0' "
             "mimetype='image/png' encryption='base64'>AQID</field>"
             "</fields></word-document>"
@@ -153,8 +153,8 @@ class WordAssetMappingTests(unittest.TestCase):
         reference = inventory.external_image_parameters[0]
         self.assertEqual(reference.parameter_id, "signData")
         self.assertEqual(reference.separator, "&")
-        self.assertEqual(reference.concater, "\\n")
-        self.assertEqual(reference.concator, "\\r")
+        self.assertEqual(reference.concater, "\n")
+        self.assertEqual(reference.concator, "\r")
         self.assertEqual(reference.encryption, "base64")
 
     def test_rejects_signature_twin_field_without_image_mime(self):
@@ -280,7 +280,7 @@ class WordAssetMappingTests(unittest.TestCase):
         )
 
     def test_tolerant_inventory_reports_bad_image_field_and_continues(self):
-        valid_png = base64.b64encode(b"\\x89PNG\\r\\n\\x1a\\npayload").decode("ascii")
+        valid_png = base64.b64encode(b"\x89PNG\r\n\x1a\npayload").decode("ascii")
         inventory = inspect_word_assets(config(
             "<word-document><fields>"
             "<field id='UnsupportedInline' mimetype='image/*' encryption='base64'>AQID</field>"
