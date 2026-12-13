@@ -88,6 +88,70 @@ def catalog(property_names, *, text_field_names=None, text_field_details=None):
     )
 
 
+class FakeTextRange:
+    def __init__(self, value):
+        self.value = value
+
+    def getString(self):
+        return self.value
+
+    def setString(self, value):
+        self.value = value
+
+
+class FakeNativeTextField:
+    def __init__(self, name, anchor):
+        self.name = name
+        self.anchor = anchor
+
+    def getImplementationName(self):
+        return "SwXTextField"
+
+    def getPropertyValue(self, name):
+        if name != "Name":
+            raise AssertionError("only exact custom field names may be read")
+        return self.name
+
+    def getAnchor(self):
+        return self.anchor
+
+
+class FakeTextFieldEnumeration:
+    def __init__(self, values):
+        self.values = iter(values)
+        self.next_value = None
+        self.has_next = False
+
+    def hasMoreElements(self):
+        if not self.has_next:
+            self.next_value = next(self.values, None)
+            self.has_next = self.next_value is not None
+        return self.has_next
+
+    def nextElement(self):
+        if not self.hasMoreElements():
+            raise StopIteration
+        value = self.next_value
+        self.next_value = None
+        self.has_next = False
+        return value
+
+
+class FakeNativeTextFields(FakeTextFields):
+    def __init__(self, values):
+        super().__init__()
+        self.values = tuple(values)
+
+    def createEnumeration(self):
+        return FakeTextFieldEnumeration(self.values)
+
+
+class FakeResultTextDocument(FakeDocument):
+    def __init__(self, values, writer_fields):
+        super().__init__(values)
+        self.fields = FakeNativeTextFields(writer_fields)
+
+
 class WordConfigApplyTests(unittest.TestCase):
     def test_applies_exact_properties_and_native_gate_without_conflating_letter_id(self):
         parsed = config(
@@ -330,6 +394,76 @@ class WordConfigApplyTests(unittest.TestCase):
             )
         self.assertEqual(document.properties.values["letterId"], "old")
         self.assertEqual(document.fields.refresh_count, 2)
+
+
+    def test_applies_exact_native_result_text_to_matching_writer_anchor(self):
+        parsed = config(
+            "<word-document><fields>"
+            "<field id='Receivers' mimetype='text/plain'>نام گیرنده</field>"
+            "</fields></word-document>"
+        )
+        anchor = FakeTextRange("old")
+        writer_field = FakeNativeTextField("Receivers", anchor)
+        writer_info = WriterTextFieldInfo(
+            implementation_name="SwXTextField",
+            property_names=("Name", "CurrentPresentation"),
+            supported_services=("com.sun.star.text.TextField.DocInfo.Custom",),
+            custom_property_name="Receivers",
+            enumeration_index=0,
+            anchor_present=True,
+            anchor_text_length_chars=3,
+        )
+        document = FakeResultTextDocument(
+            {"Receivers": "property-must-not-change"},
+            (writer_field,),
+        )
+        report = apply_exact_word_config_custom_properties(
+            document,
+            parsed,
+            catalog(("Receivers",), text_field_details=(writer_info,)),
+        )
+
+        self.assertEqual(anchor.getString(), "نام گیرنده")
+        self.assertEqual(report.updated_result_text_field_ids, ("Receivers",))
+        self.assertEqual(report.updated_result_text_field_indices, (0,))
+        self.assertEqual(report.updated_field_ids, ())
+        self.assertIsNone(report.native_result_text_update_error)
+        self.assertEqual(
+            document.properties.values["Receivers"],
+            "property-must-not-change",
+        )
+
+    def test_skips_result_text_when_anchor_no_longer_matches_catalog_snapshot(self):
+        parsed = config(
+            "<word-document><fields>"
+            "<field id='Receivers' mimetype='text/plain'>نام گیرنده</field>"
+            "</fields></word-document>"
+        )
+        anchor = FakeTextRange("changed-anchor")
+        writer_field = FakeNativeTextField("Receivers", anchor)
+        writer_info = WriterTextFieldInfo(
+            implementation_name="SwXTextField",
+            property_names=("Name", "CurrentPresentation"),
+            supported_services=("com.sun.star.text.TextField.DocInfo.Custom",),
+            custom_property_name="Receivers",
+            enumeration_index=0,
+            anchor_present=True,
+            anchor_text_length_chars=3,
+        )
+        document = FakeResultTextDocument(
+            {"Receivers": "property-must-not-change"},
+            (writer_field,),
+        )
+        report = apply_exact_word_config_custom_properties(
+            document,
+            parsed,
+            catalog(("Receivers",), text_field_details=(writer_info,)),
+        )
+
+        self.assertEqual(anchor.getString(), "changed-anchor")
+        self.assertEqual(report.updated_result_text_field_ids, ())
+        self.assertEqual(report.updated_result_text_field_indices, ())
+        self.assertIsNone(report.native_result_text_update_error)
 
 
 if __name__ == "__main__":
