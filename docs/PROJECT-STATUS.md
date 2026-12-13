@@ -4571,3 +4571,10 @@ No final package is approved. Continue to require real target-machine acceptance
 - Diagnostic `open-20261210T114934-f10c07954644.json` contains signature field markers marked as Base64 image fields, but payload length is zero and payload is absent. This is not proof of an actual signature image.
 - Diagnostic `open-20261201T140549-21efc58fc77f.json` reports no `letterImages` parameter, an 8-character `letterId` target, and empty `LetterRegistrationNo`/`LetterRegistrationDate` targets.
 - Both diagnostics omit sensitive values and image bytes; they cannot establish the visual result or prove that the two captures are the exact complete/incomplete letters described. Preserve the upper-left `letterId` vs bottom-left `LetterRegistrationNo` distinction; the latter remains a regression check only.
+
+## Installer helper isolation and management-window launch — Draft PR #19
+
+- The previous offline installer embedded the entire per-user service/autostart setup in a long nested `sh -c` string. The candidate extracts this into the standalone `packaging/install-user-session.sh`, includes it in the offline archive, and syntax-checks it independently.
+- The helper installs the per-user unit, compatibility symlinks, bridge environment, metadata-only diagnostics default (preserving an explicit user choice), and XDG autostart entry.
+- After the unit is enabled and verified active, the installer reads the user systemd session environment and requests launch of `/usr/bin/emwat-linux` when DISPLAY or WAYLAND_DISPLAY is available. The process writes to the user's `management-window.log`. If no graphical session is available, the Applications-menu launcher remains installed and the installer reports that automatic launch was skipped.
+- This is a candidate correction for the user's reported post-install shell error and missing management window. It does not prove the exact origin of the prior `Local: 13` message; CI must validate the extracted helper, then the same offline bundle must be tested on a clean Ubuntu 26.04 desktop.
