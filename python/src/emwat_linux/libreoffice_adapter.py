@@ -659,7 +659,7 @@ class LibreOfficeAdapter:
             handle.word_config_field_catalog_error = "word_config_field_catalog_unavailable"
 
         try:
-            handle.word_asset_inventory = inspect_word_assets(config)
+            handle.word_asset_inventory = inspect_word_assets(config, strict=False)
         except WriterAssetMappingError as exc:
             # These allowlisted codes are fixed by word_assets.py. Never persist
             # exception text outside this closed set: it could contain payload data.
