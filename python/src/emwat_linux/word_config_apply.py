@@ -244,8 +244,8 @@ def _apply_native_result_text_ranges(
                 same_empty_region = (
                     compare_starts(left_start, right_start) == 0
                     and compare_starts(left_end, right_end) == 0
-                    and left_start.getString() == ""
-                    and right_start.getString() == ""
+                    and left_anchor.getString() == ""
+                    and right_anchor.getString() == ""
                 )
                 if (
                     same_empty_region
