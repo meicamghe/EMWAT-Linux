@@ -1,23 +1,22 @@
 # Ubuntu 26.04 amd64 offline bundle
 
-## Latest verified artifact — 2026-12-12 (supersedes earlier artifact IDs below)
+## Latest verified artifact — 2026-12-13
 
-The latest branch artifact was built and installed by [workflow run 48987495631](https://github.com/meicamghe/EMWAT-Linux/actions/runs/48987495631) on tested code head `5101f17c6b4dad1d7392e21cc47e34b188009c46`.
+The latest branch artifact was built and installed by [workflow run 49093243709](https://github.com/meicamghe/EMWAT-Linux/actions/runs/49093243709) on tested code head `9bde5eacf92ecd59045f313be7ffa0ae59fe2a06`.
 
 - Artifact: `emwat-linux-offline-ubuntu-26.04-amd64`
-- Artifact ID: `16622865355`
-- ZIP size: 145,669,118 bytes
-- ZIP SHA-256: `27122c303f4c231dc110d521c70447e6d13cf2749599591fcd3af1bb5abe1e4e`
-- Inner TAR.GZ SHA-256: `8963cf81e4c19d6711c1bf6ecffaa70060da82f93c3bee91c759fde9d535d93b`
+- Artifact ID: `16667865354`
+- ZIP size: 145,677,665 bytes
+- ZIP SHA-256: `0c379be2b44c72dba36be7fb52eb4eb289b2ee0e5b6d5d04a73d5b3d9bf6036b`
+- Inner TAR.GZ size: 145,633,563 bytes
+- Inner TAR.GZ SHA-256: `3419c37aa53c2fc4ac921b9dd8ace7bab83c56c4d2c5d2e2b5ce3cb7ed4a6f15`
+- All 236 internal `SHA256SUMS` entries passed independent verification.
 - 229 Debian packages; no `libreoffice*.deb` packages; no bundled TTF/OTF fonts.
-- Three `python3-uno` ABI variants are included for Ubuntu 26.04 Writer core 26.2.5.2, 26.2.6.3 and 26.2.7.3. The installer selects the exact matching package and refuses unsupported core versions; it does not replace or downgrade LibreOffice.
-- The installer supports an optional sibling `fonts/` directory containing user-supplied `.ttf`/`.otf` files. Fonts are not downloaded or bundled; if no supported files are present, installation continues.
-- The package retains the loopback-only listener, per-user systemd service, parent-origin security guard and value-free diagnostics.
-- The ZIP was downloaded and inspected independently; all 236 entries in the inner `SHA256SUMS` passed with no missing files or mismatches.
-- CI installed the bundle in a clean Ubuntu 26.04 container with networking disabled.
+- The extracted `install-offline-bundle.sh` now has mode `0755`; the workflow explicitly extracts the archive and asserts that the installer is executable.
+- The offline workflow installed the bundle in a clean Ubuntu 26.04 container with networking disabled. Python bridge, LibreOffice UNO, GTK desktop smoke test, Debian package lifecycle, and offline installer workflows all passed on this exact code head.
+- The installer continues to support an optional sibling `fonts/` directory containing user-supplied `.ttf`/`.otf` files. Fonts are not downloaded or bundled; if no supported files are present, installation continues.
 
 This verifies the artifact and the CI test image only. It does not prove installation on every updated Ubuntu desktop, live Almas request acceptance, Word field/signature parity, or physical printer/scanner support. Confirm the installed Writer core version on the target before installation.
-
 ---
 
 Target: a clean Ubuntu 26.04 LTS amd64 installation with LibreOffice Writer already installed.
@@ -32,7 +31,7 @@ The bundle is intended to contain the EMWAT application and the dependency closu
 - SANE runtime and command-line scanner tools.
 - Python recovery support packages where recommended by the package.
 
-The offline builder resolves the package closure inside a clean Ubuntu 26.04 amd64 container. It must not rely on packages preinstalled on the build runner. Installation uses the local APT repository and --no-download.
+The offline builder resolves the package closure inside a clean Ubuntu 26.04 amd64 container. It must not rely on packages preinstalled on the build runner. Installation uses the local APT repository and --no-download. The archive builder sets the extracted `install-offline-bundle.sh` executable so the documented `sudo ./install-offline-bundle.sh` command works directly.
 
 ## LibreOffice / python3-uno ABI compatibility
 

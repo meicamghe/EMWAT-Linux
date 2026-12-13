@@ -19,6 +19,10 @@ class WriterTextFieldInfo:
     anchor_present: bool = False
     anchor_text_length_chars: int | None = None
     anchor_marker_kind: str | None = None
+    paragraph_adjustment: str | None = None
+    paragraph_writing_mode: str | None = None
+    paragraph_last_line_adjustment: str | None = None
+    paragraph_expand_single_word: bool | None = None
 
 
 @dataclass(frozen=True)
@@ -30,6 +34,7 @@ class WriterGraphicObjectInfo:
     height: int | None = None
     visible: bool | None = None
     graphic_url_kind: str | None = None
+    graphic_data_available: bool | None = None
     anchor_present: bool = False
     anchor_text_length_chars: int | None = None
     anchor_marker_kind: str | None = None
@@ -172,12 +177,52 @@ def _anchor_metadata(
     return True, len(anchor_text), _known_anchor_marker_kind(anchor_text)
 
 
+
+def _paragraph_layout(
+    content: object,
+) -> tuple[str | None, str | None, str | None, bool | None]:
+    """Read only paragraph layout enums from a text-content anchor."""
+    try:
+        anchor = content.getAnchor()
+        if anchor is None:
+            return None, None, None, None
+        text = anchor.getText()
+        create_cursor = getattr(text, "createTextCursorByRange", None)
+        if not callable(create_cursor):
+            return None, None, None, None
+        cursor = create_cursor(anchor)
+        collapse = getattr(cursor, "collapseToStart", None)
+        if callable(collapse):
+            collapse()
+    except Exception:
+        return None, None, None, None
+
+    values: dict[str, object | None] = {}
+    for name in (
+        "ParaAdjust",
+        "WritingMode",
+        "ParaLastLineAdjust",
+        "ParaExpandSingleWord",
+    ):
+        try:
+            values[name] = cursor.getPropertyValue(name)
+        except Exception:
+            values[name] = None
+
+    expand = values["ParaExpandSingleWord"]
+    return (
+        _safe_enum_name(values["ParaAdjust"]),
+        _safe_enum_name(values["WritingMode"]),
+        _safe_enum_name(values["ParaLastLineAdjust"]),
+        expand if isinstance(expand, bool) else None,
+    )
+
 def _shape_metadata(
     content: object,
     property_names: tuple[str, ...],
     warning_prefix: str,
     warnings: list[str],
-) -> tuple[str | None, int | None, int | None, bool | None, str | None, bool, int | None, str | None]:
+) -> tuple[str | None, int | None, int | None, bool | None, str | None, bool | None, bool, int | None, str | None]:
     def read(name: str) -> object | None:
         if name not in property_names:
             return None
@@ -196,6 +241,10 @@ def _shape_metadata(
     height = height if type(height) is int else None
     visible_value = read("Visible")
     visible = visible_value if isinstance(visible_value, bool) else None
+    graphic_value = read("Graphic")
+    graphic_data_available = (
+        graphic_value is not None if "Graphic" in property_names else None
+    )
     graphic_url = read("GraphicURL")
     graphic_url_kind = None
     if isinstance(graphic_url, str):
@@ -217,7 +266,7 @@ def _shape_metadata(
     )
     return (
         anchor_type, width, height, visible, graphic_url_kind,
-        anchor_present, anchor_text_length, anchor_marker_kind,
+        graphic_data_available, anchor_present, anchor_text_length, anchor_marker_kind,
     )
 
 
@@ -267,6 +316,12 @@ def _text_fields(document: object, warnings: list[str]) -> tuple[WriterTextField
         anchor_present, anchor_text_length, anchor_marker_kind = _anchor_metadata(
             field, "text_field", warnings
         )
+        (
+            paragraph_adjustment,
+            paragraph_writing_mode,
+            paragraph_last_line_adjustment,
+            paragraph_expand_single_word,
+        ) = _paragraph_layout(field)
         result.append(
             WriterTextFieldInfo(
                 implementation_name=implementation,
@@ -277,6 +332,10 @@ def _text_fields(document: object, warnings: list[str]) -> tuple[WriterTextField
                 anchor_present=anchor_present,
                 anchor_text_length_chars=anchor_text_length,
                 anchor_marker_kind=anchor_marker_kind,
+                paragraph_adjustment=paragraph_adjustment,
+                paragraph_writing_mode=paragraph_writing_mode,
+                paragraph_last_line_adjustment=paragraph_last_line_adjustment,
+                paragraph_expand_single_word=paragraph_expand_single_word,
             )
         )
         enumeration_index += 1
@@ -304,7 +363,7 @@ def _graphic_object_details(
             ))
             (
                 anchor_type, width, height, visible, graphic_url_kind,
-                anchor_present, anchor_text_length, anchor_marker_kind,
+                graphic_data_available, anchor_present, anchor_text_length, anchor_marker_kind,
             ) = _shape_metadata(graphic, properties, "graphic_object", warnings)
             details.append(WriterGraphicObjectInfo(
                 name=name,
@@ -314,6 +373,7 @@ def _graphic_object_details(
                 height=height,
                 visible=visible,
                 graphic_url_kind=graphic_url_kind,
+                graphic_data_available=graphic_data_available,
                 anchor_present=anchor_present,
                 anchor_text_length_chars=anchor_text_length,
                 anchor_marker_kind=anchor_marker_kind,
@@ -343,7 +403,7 @@ def _text_frame_details(
             ))
             (
                 anchor_type, width, height, visible, _url_kind,
-                anchor_present, anchor_length, anchor_marker_kind,
+                _graphic_data_available, anchor_present, anchor_length, anchor_marker_kind,
             ) = _shape_metadata(frame, properties, "text_frame", warnings)
             text_length = None
             get_text = getattr(frame, "getText", None)

@@ -90,10 +90,20 @@ class FakeImageAsset:
 
 
 @dataclass
+class FakeImageAssetError:
+    field_index: int
+    field_id: str
+    error_code: str
+    payload_length_bytes: int
+    payload_kind: str
+
+
+@dataclass
 class FakeAssetInventory:
     images: tuple[FakeImageAsset, ...]
     empty_image_field_indices: tuple[int, ...] = ()
     unresolved_external_parameter_fields: tuple[tuple[int, str], ...] = ()
+    image_errors: tuple[FakeImageAssetError, ...] = ()
 
 
 @dataclass
@@ -179,6 +189,62 @@ def test_reports_image_payload_presence_and_lengths_without_serializing_payloads
     assert report["privacy"]["image_payload_metadata_included"] is True
     assert "private-image-payload" not in encoded
     assert encoded_sign_data not in encoded
+
+
+def test_reports_per_field_image_format_errors_without_payload_bytes(tmp_path):
+    collector = LocalDiagnosticCollector(tmp_path)
+    inventory = FakeAssetInventory(
+        images=(FakeImageAsset(1, "ValidImage", "image/png", b"private-image"),),
+        image_errors=(
+            FakeImageAssetError(
+                0, "UnsupportedImage", "unsupported_image_payload_format",
+                3, "unknown_binary",
+            ),
+            FakeImageAssetError(
+                2, "PathLikeImage", "unsupported_image_payload_format",
+                27, "text_path_candidate",
+            ),
+        ),
+    )
+    path = collector.write_open_report(
+        session_id="image-error-session",
+        evidence=None,
+        evidence_error=None,
+        template_mapping=None,
+        template_mapping_error=None,
+        image_mapping=None,
+        image_mapping_error=None,
+        asset_inventory=inventory,
+        asset_inventory_error=None,
+        field_catalog=None,
+        field_catalog_error=None,
+    )
+    encoded = path.read_text(encoding="utf-8")
+    report = json.loads(encoded)
+    metadata = report["capture"]["image_asset_metadata"]
+    assert metadata["image_field_count"] == 3
+    assert metadata["image_error_count"] == 2
+    assert metadata["image_errors"] == [
+        {
+            "field_index": 0,
+            "field_id": "UnsupportedImage",
+            "error_code": "unsupported_image_payload_format",
+            "payload_length_bytes": 3,
+            "payload_kind": "unknown_binary",
+        },
+        {
+            "field_index": 2,
+            "field_id": "PathLikeImage",
+            "error_code": "unsupported_image_payload_format",
+            "payload_length_bytes": 27,
+            "payload_kind": "text_path_candidate",
+        },
+    ]
+    assert "private-image" not in encoded
+    assert "C:\\Private\\signature.png" not in encoded
+    assert report["privacy"]["image_bytes_included"] is False
+    assert report["privacy"]["image_payload_format_diagnostics_included"] is True
+
 
 
 @dataclass

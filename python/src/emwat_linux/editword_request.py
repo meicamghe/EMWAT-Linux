@@ -38,13 +38,16 @@ def parse_editword_request(
     max_encoded_config_chars: int = 24 * 1024 * 1024,
     max_auxiliary_parameter_chars: int = 64 * 1024 * 1024,
 ) -> EditWordDocumentRequest:
-    """Decode confirmed Base64 parameters and bind opaque external parameters.
+    """Decode document inputs and bind auxiliary parameters without side effects.
 
     The captured request confirms Base64 wordConfig and wordBody. signData and
-    letterImages/other auxiliary parameters remain opaque text because the
-    native external-parameter concatenation and per-field encoding contract is
-    not fully resolved. Their lengths are bounded; payload-bearing fields and
-    the resulting bindings are excluded from repr to prevent accidental leaks.
+    other auxiliary values are retained as bounded text and bound to exact
+    WordConfig paramId fields. The separate decode_external_parameter_segments
+    helper implements the verified per-field signData split/decoding rules when
+    explicitly called; this request parser does not invoke it, stage image
+    files, or insert graphics. letterImages remains opaque and separate because
+    its native file-list/TIFF grammar is not the signData encoding contract.
+    Payload-bearing fields and bindings are excluded from repr to prevent leaks.
     """
     if not isinstance(call, MethodCall):
         raise EditWordDocumentRequestError("method_call_invalid")

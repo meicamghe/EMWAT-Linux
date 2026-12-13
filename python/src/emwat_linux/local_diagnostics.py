@@ -95,6 +95,22 @@ def _external_parameter_decode_metadata(binding: object | None) -> dict[str, obj
     }
 
 
+
+_SAFE_IMAGE_ERROR_CODES = frozenset({
+    "unsupported_image_payload_format",
+    "unsupported_image_mimetype",
+    "image_field_requires_base64",
+    "image_field_payload_not_binary",
+    "image_field_size_exceeded",
+    "total_image_payload_size_exceeded",
+})
+_SAFE_IMAGE_PAYLOAD_KINDS = frozenset({
+    "empty", "png", "jpeg", "gif", "tiff", "bmp", "webp", "emf",
+    "wmf_placeable", "wmf", "text_path_candidate",
+    "text_with_control_characters", "unknown_binary", "text_payload",
+})
+
+
 def _image_asset_metadata(
     asset_inventory: object | None,
     external_parameter_bindings: object | None,
@@ -166,9 +182,35 @@ def _image_asset_metadata(
             **_external_parameter_decode_metadata(binding),
         })
 
+    image_errors: list[dict[str, object]] = []
+    for item in getattr(asset_inventory, "image_errors", ()):
+        field_index = getattr(item, "field_index", None)
+        field_id = getattr(item, "field_id", None)
+        error_code = getattr(item, "error_code", None)
+        payload_length = getattr(item, "payload_length_bytes", None)
+        payload_kind = getattr(item, "payload_kind", None)
+        if (
+            type(field_index) is not int
+            or not isinstance(field_id, str)
+            or error_code not in _SAFE_IMAGE_ERROR_CODES
+            or type(payload_length) is not int
+            or payload_length < 0
+            or payload_kind not in _SAFE_IMAGE_PAYLOAD_KINDS
+        ):
+            raise TypeError("invalid_image_payload_error_metadata")
+        image_errors.append({
+            "field_index": field_index,
+            "field_id": field_id,
+            "error_code": error_code,
+            "payload_length_bytes": payload_length,
+            "payload_kind": payload_kind,
+        })
+
     return {
-        "image_field_count": len(images),
+        "image_field_count": len(images) + len(image_errors),
         "images": images,
+        "image_error_count": len(image_errors),
+        "image_errors": image_errors,
         "empty_image_field_indices": list(empty_indices),
         "unresolved_external_parameters": unresolved_metadata,
     }
@@ -322,6 +364,7 @@ class LocalDiagnosticCollector:
                 "graphic_urls_included": False,
                 "writer_anchor_text_included": False,
                 "image_payload_metadata_included": asset_inventory is not None,
+                "image_payload_format_diagnostics_included": asset_inventory is not None,
                 "native_special_field_values_included": False,
                 "native_special_field_metadata_included": word_config_fields is not None,
                 "signature_field_pair_metadata_included": word_config_fields is not None,

@@ -224,6 +224,193 @@ class LibreOfficeIntegrationTests(unittest.TestCase):
                 except Exception:
                     adapter._cleanup(handle)
 
+
+    def test_native_receivers_result_text_is_written_to_exact_docinfo_anchor(self):
+        from emwat_linux.word_config_apply import apply_exact_word_config_fields
+        from emwat_linux.writer_inspector import inspect_writer_document
+
+        # Start from a minimal DOCX, then create real Writer DocInfo.Custom
+        # fields through UNO. A docProps/custom.xml property by itself does not
+        # guarantee that Writer imports a corresponding DOCPROPERTY field.
+        archive = io.BytesIO()
+        with zipfile.ZipFile(archive, "w", zipfile.ZIP_DEFLATED) as docx:
+            docx.writestr(
+                "[Content_Types].xml",
+                '<?xml version="1.0" encoding="UTF-8"?>'
+                '<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">'
+                '<Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>'
+                '<Default Extension="xml" ContentType="application/xml"/>'
+                '<Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/>'
+                '</Types>',
+            )
+            docx.writestr(
+                "_rels/.rels",
+                '<?xml version="1.0" encoding="UTF-8"?>'
+                '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">'
+                '<Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/>'
+                '</Relationships>',
+            )
+            docx.writestr(
+                "word/document.xml",
+                '<?xml version="1.0" encoding="UTF-8"?>'
+                '<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main">'
+                '<w:body><w:p><w:r><w:t>Writer field fixture</w:t></w:r></w:p>'
+                '<w:sectPr/></w:body></w:document>',
+            )
+
+        config = parse_word_config(base64.b64encode(
+            '<word-document><fields><field id="Receivers" mimetype="text/plain">'
+            'نام گیرنده</field><field id="ccReceivers" mimetype="text/plain">'
+            'رونوشت</field><field id="LetterRegistrationDate" mimetype="text/plain">'
+            '1405/09/30</field><field id="LetterRegistrationNo" mimetype="text/plain">'
+            '01-02-1405</field><field id="ProduceDate" mimetype="text/plain">'
+            '1405/09/29</field><field id="LetterProducerName" mimetype="text/plain">'
+            'نام تولیدکننده</field><field id="letterId" mimetype="text/plain">'
+            'A/123</field></fields></word-document>'.encode("utf-8")
+        ).decode("ascii"))
+        empty_config = parse_word_config(base64.b64encode(
+            b"<word-document><fields></fields></word-document>"
+        ).decode("ascii"))
+        adapter = LibreOfficeAdapter(
+            headless=True,
+            connect_timeout_seconds=30,
+            close_timeout_seconds=10,
+        )
+        handle = adapter.open_document(
+            EditWordDocumentRequest(
+                config=empty_config,
+                document_bytes=archive.getvalue(),
+                sign_data_text="",
+                extra_parameters={},
+            ),
+            on_modified=lambda: 1,
+            on_saved=lambda: None,
+        )
+        try:
+            user_properties = (
+                handle.document.getDocumentProperties().getUserDefinedProperties()
+            )
+            for name, value in (
+                ("Receivers", "old"),
+                ("ccReceivers", "oldcc"),
+                ("ProduceDate", "oldproducedate"),
+                ("LetterProducerName", "oldproducer"),
+                ("letterId", "oldletterid"),
+                ("rtldate", "1"),
+            ):
+                user_properties.addProperty(name, 0, value)
+
+            text = handle.document.getText()
+            for name in (
+                "Receivers",
+                "ccReceivers",
+                "LetterRegistrationDate",
+                "LetterRegistrationNo",
+                "ProduceDate",
+                "LetterProducerName",
+                "letterId",
+            ):
+                field = handle.document.createInstance(
+                    "com.sun.star.text.TextField.DocInfo.Custom"
+                )
+                field.setPropertyValue("Name", name)
+                cursor = text.createTextCursor()
+                cursor.gotoEnd(False)
+                text.insertTextContent(cursor, field, False)
+                text.insertString(cursor, " ", False)
+
+            initial_catalog = inspect_writer_document(handle.document)
+            names_by_property = {
+                item.custom_property_name: item
+                for item in initial_catalog.text_fields
+                if item.custom_property_name is not None
+            }
+            for field_name in (
+                "Receivers",
+                "ccReceivers",
+                "LetterRegistrationDate",
+                "LetterRegistrationNo",
+                "ProduceDate",
+                "LetterProducerName",
+                "letterId",
+            ):
+                self.assertIn(field_name, names_by_property)
+
+            report = apply_exact_word_config_fields(
+                handle.document, config, initial_catalog
+            )
+            self.assertEqual(
+                report.updated_result_text_field_ids,
+                ("Receivers", "ccReceivers", "LetterRegistrationDate", "LetterRegistrationNo"),
+            )
+            self.assertEqual(
+                report.updated_field_ids,
+                ("ProduceDate", "LetterProducerName", "letterId"),
+            )
+            self.assertIsNone(report.native_result_text_update_error)
+            for field_name in ("Receivers", "ccReceivers"):
+                self.assertIsNotNone(
+                    names_by_property[field_name].paragraph_adjustment
+                )
+                self.assertIsNotNone(
+                    names_by_property[field_name].paragraph_writing_mode
+                )
+
+            rendered = handle.document.getText().getString()
+            self.assertIn("نام گیرنده", rendered)
+            self.assertIn("رونوشت", rendered)
+            # The Writer fixture does not establish the native Windows
+            # RtlDate runtime gate; date and number components must remain
+            # exactly as supplied by Almas.
+            self.assertIn("1405/09/30", rendered)
+            self.assertIn("01-02-1405", rendered)
+            self.assertIn("1405/09/29", rendered)
+            self.assertIn("نام تولیدکننده", rendered)
+            self.assertIn("A/123", rendered)
+            self.assertNotIn("old", rendered)
+
+            # Save through Writer and verify that the returned legacy DOC
+            # preserves the inserted result text across a fresh open.
+            handle.document.store()
+            handle.document.close(True)
+            adapter.wait_for_close(handle)
+            returned = adapter.export_final_document(handle)
+            reopened = adapter.open_document(
+                EditWordDocumentRequest(
+                    config=empty_config,
+                    document_bytes=returned,
+                    sign_data_text="",
+                    extra_parameters={},
+                ),
+                on_modified=lambda: 1,
+                on_saved=lambda: None,
+            )
+            try:
+                reopened_text = reopened.document.getText().getString()
+                for expected in (
+                    "نام گیرنده",
+                    "رونوشت",
+                    "1405/09/30",
+                    "01-02-1405",
+                    "1405/09/29",
+                    "نام تولیدکننده",
+                    "A/123",
+                ):
+                    self.assertIn(expected, reopened_text)
+                reopened.document.close(True)
+                adapter.wait_for_close(reopened)
+                adapter.export_final_document(reopened)
+            finally:
+                if reopened.process.poll() is None:
+                    adapter._cleanup(reopened)
+        finally:
+            if handle.process.poll() is None:
+                try:
+                    handle.document.close(True)
+                    adapter.wait_for_close(handle)
+                except Exception:
+                    adapter._cleanup(handle)
+
     def test_real_uno_document_flows_through_loopback_bridge(self):
         class AutoClosingAdapter(LibreOfficeAdapter):
             def wait_for_close(self, handle):

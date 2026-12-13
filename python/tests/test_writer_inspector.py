@@ -33,6 +33,7 @@ class FakeGraphic:
             "getProperties": lambda _self: [
                 type("Property", (), {"Name": "AnchorType"})(),
                 type("Property", (), {"Name": "GraphicURL"})(),
+                type("Property", (), {"Name": "Graphic"})(),
                 type("Property", (), {"Name": "Size"})(),
                 type("Property", (), {"Name": "Visible"})(),
             ]
@@ -42,6 +43,7 @@ class FakeGraphic:
         values = {
             "AnchorType": "AT_PARAGRAPH",
             "GraphicURL": "vnd.sun.star.GraphicObject:secret-image-id",
+            "Graphic": object(),
             "Size": FakeSize(),
             "Visible": True,
         }
@@ -209,6 +211,29 @@ class FakeDocument:
         return FakeDocumentProperties()
 
 
+class FakeParagraphCursor:
+    def collapseToStart(self):
+        return None
+
+    def getPropertyValue(self, name):
+        return {
+            "ParaAdjust": "BLOCK",
+            "WritingMode": "RL_TB",
+            "ParaLastLineAdjust": "START",
+            "ParaExpandSingleWord": True,
+        }[name]
+
+
+class FakeParagraphText:
+    def createTextCursorByRange(self, _anchor):
+        return FakeParagraphCursor()
+
+
+class FakeParagraphAnchor(FakeAnchor):
+    def getText(self):
+        return FakeParagraphText()
+
+
 class WriterInspectorTests(unittest.TestCase):
     def test_classifies_special_date_and_number_anchor_markers_without_exposing_text(self):
         markers = (
@@ -331,13 +356,14 @@ class WriterInspectorTests(unittest.TestCase):
         self.assertEqual(catalog.graphic_object_details[0].name, "Image1")
         self.assertEqual(
             catalog.graphic_object_details[0].property_names,
-            ("AnchorType", "GraphicURL", "Size", "Visible"),
+            ("AnchorType", "Graphic", "GraphicURL", "Size", "Visible"),
         )
         graphic = catalog.graphic_object_details[0]
         self.assertEqual(graphic.anchor_type, "AT_PARAGRAPH")
         self.assertEqual((graphic.width, graphic.height), (2540, 1270))
         self.assertTrue(graphic.visible)
         self.assertEqual(graphic.graphic_url_kind, "embedded")
+        self.assertTrue(graphic.graphic_data_available)
         self.assertTrue(graphic.anchor_present)
         self.assertEqual(graphic.anchor_text_length_chars, len("signature"))
         self.assertIsNone(graphic.anchor_marker_kind)
@@ -376,6 +402,28 @@ class WriterInspectorTests(unittest.TestCase):
             catalog.custom_document_properties_in_info_order,
             ("EMWATSubject", "EMWATLetterNumber"),
         )
+
+
+    def test_captures_paragraph_alignment_and_direction_without_text(self):
+        class LayoutField(FakeField):
+            def getAnchor(self):
+                return FakeParagraphAnchor("recipient-private-text")
+
+        class LayoutFields:
+            def createEnumeration(self):
+                return FakeEnumeration([LayoutField()])
+
+        class LayoutDocument(FakeDocument):
+            def getTextFields(self):
+                return LayoutFields()
+
+        catalog = inspect_writer_document(LayoutDocument())
+        field = catalog.text_fields[0]
+        self.assertEqual(field.paragraph_adjustment, "BLOCK")
+        self.assertEqual(field.paragraph_writing_mode, "RL_TB")
+        self.assertEqual(field.paragraph_last_line_adjustment, "START")
+        self.assertTrue(field.paragraph_expand_single_word)
+        self.assertNotIn("recipient-private-text", repr(field))
 
 
 if __name__ == "__main__":

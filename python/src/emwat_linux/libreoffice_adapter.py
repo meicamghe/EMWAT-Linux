@@ -46,7 +46,7 @@ from emwat_linux.local_diagnostics import LocalDiagnosticCollector
 from emwat_linux.word_config import WordDocumentConfig
 from emwat_linux.word_config_apply import (
     WordConfigApplyReport,
-    apply_exact_word_config_custom_properties,
+    apply_exact_word_config_fields,
 )
 from emwat_linux.word_config_updates import (
     as_custom_property_update_mapping,
@@ -379,8 +379,8 @@ class LibreOfficeAdapter:
         """Open the captured Word payload and attach isolated UNO listeners.
 
         Apply only exact, unique text fields whose IDs match existing Writer
-        custom properties and DocInfo.Custom fields. Ambiguous fields, direct
-        Field.Result.Text targets, and all image/signData fields remain untouched.
+        custom properties or verified DocInfo.Custom result-text anchors.
+        Ambiguous/unmapped fields and all image/signData fields remain untouched.
         """
         work_dir = Path(tempfile.mkdtemp(prefix="emwat-lo-"))
         process: subprocess.Popen[bytes] | None = None
@@ -439,13 +439,13 @@ class LibreOfficeAdapter:
             word_config_apply_error = None
             try:
                 writer_catalog = inspect_writer_document(document)
-                word_config_apply_report = apply_exact_word_config_custom_properties(
+                word_config_apply_report = apply_exact_word_config_fields(
                     document, request.config, writer_catalog
                 )
             except Exception:
                 # Field application is best-effort; never block opening the letter
                 # or retain UNO exception text that may contain document details.
-                word_config_apply_error = "word_config_custom_property_update_unavailable"
+                word_config_apply_error = "word_config_field_update_unavailable"
 
             # The recovery baseline must include the initial native-like field fill.
             document.storeToURL(_file_url(saved_state_path), snapshot_properties)
@@ -659,7 +659,7 @@ class LibreOfficeAdapter:
             handle.word_config_field_catalog_error = "word_config_field_catalog_unavailable"
 
         try:
-            handle.word_asset_inventory = inspect_word_assets(config)
+            handle.word_asset_inventory = inspect_word_assets(config, strict=False)
         except WriterAssetMappingError as exc:
             # These allowlisted codes are fixed by word_assets.py. Never persist
             # exception text outside this closed set: it could contain payload data.

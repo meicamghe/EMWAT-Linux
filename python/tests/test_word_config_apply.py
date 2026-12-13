@@ -2,7 +2,7 @@ import base64
 import unittest
 
 from emwat_linux.word_config import parse_word_config
-from emwat_linux.word_config_apply import apply_exact_word_config_custom_properties
+from emwat_linux.word_config_apply import apply_exact_word_config_fields
 from emwat_linux.writer_inspector import WriterDocumentCatalog, WriterTextFieldInfo
 
 
@@ -88,8 +88,100 @@ def catalog(property_names, *, text_field_names=None, text_field_details=None):
     )
 
 
+class FakeTextRange:
+    def __init__(self, value):
+        self.value = value
+
+    def getString(self):
+        return self.value
+
+    def setString(self, value):
+        self.value = value
+
+
+class FakeRangePosition:
+    def __init__(self, position):
+        self.position = position
+
+
+class FakeCompareText:
+    def compareRegionStarts(self, left, right):
+        # UNO returns 1 when the left range is before the right range.
+        return (left.position < right.position) - (left.position > right.position)
+
+
+class FakePositionedRange(FakeTextRange):
+    def __init__(self, value, start, end, text):
+        super().__init__(value)
+        self.start = start
+        self.end = end
+        self.text = text
+
+    def getText(self):
+        return self.text
+
+    def getStart(self):
+        return FakeRangePosition(self.start)
+
+    def getEnd(self):
+        return FakeRangePosition(self.end)
+
+
+class FakeNativeTextField:
+    def __init__(self, name, anchor):
+        self.name = name
+        self.anchor = anchor
+
+    def getImplementationName(self):
+        return "SwXTextField"
+
+    def getPropertyValue(self, name):
+        if name != "Name":
+            raise AssertionError("only exact custom field names may be read")
+        return self.name
+
+    def getAnchor(self):
+        return self.anchor
+
+
+class FakeTextFieldEnumeration:
+    def __init__(self, values):
+        self.values = iter(values)
+        self.next_value = None
+        self.has_next = False
+
+    def hasMoreElements(self):
+        if not self.has_next:
+            self.next_value = next(self.values, None)
+            self.has_next = self.next_value is not None
+        return self.has_next
+
+    def nextElement(self):
+        if not self.hasMoreElements():
+            raise StopIteration
+        value = self.next_value
+        self.next_value = None
+        self.has_next = False
+        return value
+
+
+class FakeNativeTextFields(FakeTextFields):
+    def __init__(self, values):
+        super().__init__()
+        self.values = tuple(values)
+
+    def createEnumeration(self):
+        return FakeTextFieldEnumeration(self.values)
+
+
+class FakeResultTextDocument(FakeDocument):
+    def __init__(self, values, writer_fields):
+        super().__init__(values)
+        self.fields = FakeNativeTextFields(writer_fields)
+
+
 class WordConfigApplyTests(unittest.TestCase):
-    def test_applies_exact_properties_and_native_gate_without_conflating_letter_id(self):
+    def test_applies_exact_properties_without_unproven_native_gate_or_conflating_letter_id(self):
         parsed = config(
             "<word-document><fields>"
             "<field id='LetterRegistrationDate' mimetype='text/plain' encryption='urlencoded'>1405%2F09%2F30</field>"
@@ -104,7 +196,7 @@ class WordConfigApplyTests(unittest.TestCase):
             "Receivers", "RtlDate",
         )
         document = FakeDocument({name: "old" for name in names})
-        report = apply_exact_word_config_custom_properties(
+        report = apply_exact_word_config_fields(
             document, parsed,
             catalog(names, text_field_names=(
                 "LetterRegistrationDate", "LetterRegistrationNo",
@@ -117,11 +209,12 @@ class WordConfigApplyTests(unittest.TestCase):
             ("LetterRegistrationDate", "LetterRegistrationNo", "letterId"),
         )
         self.assertEqual(report.updated_field_indices, (0, 1, 2))
-        # A custom property alone is not a native Word field in +0x64.
+        # Writer's imported custom-property inventory does not prove the
+        # native Windows RtlDate runtime gate. Preserve the supplied strings.
         self.assertFalse(report.native_transform_gate_enabled)
         self.assertEqual(
             report.native_transform_gate_source,
-            "writer_docinfo_custom_field_names_without_marker",
+            "native_runtime_gate_not_proven",
         )
         self.assertEqual(document.properties.values["LetterRegistrationDate"], "1405/09/30")
         self.assertEqual(document.properties.values["LetterRegistrationNo"], "01-02-1405")
@@ -144,7 +237,7 @@ class WordConfigApplyTests(unittest.TestCase):
         )
         names = ("LetterRegistrationDate", "LetterRegistrationNo", "letterId")
         document = FakeDocument({name: "old" for name in names})
-        report = apply_exact_word_config_custom_properties(
+        report = apply_exact_word_config_fields(
             document, parsed,
             catalog(names, text_field_names=names),
         )
@@ -198,7 +291,7 @@ class WordConfigApplyTests(unittest.TestCase):
             ),
         )
         document = FakeDocument({"RtlDate": "old"})
-        report = apply_exact_word_config_custom_properties(
+        report = apply_exact_word_config_fields(
             document, parsed, catalog(("RtlDate",), text_field_details=writer_fields)
         )
         self.assertEqual(report.updated_field_ids, ())
@@ -238,7 +331,7 @@ class WordConfigApplyTests(unittest.TestCase):
                 anchor_marker_kind="letter_registration_no",
             ),
         )
-        report = apply_exact_word_config_custom_properties(
+        report = apply_exact_word_config_fields(
             FakeDocument({"RtlDate": "old"}),
             parsed,
             catalog(("RtlDate",), text_field_details=writer_fields),
@@ -246,7 +339,7 @@ class WordConfigApplyTests(unittest.TestCase):
         self.assertEqual(report.native_result_text_candidates, ())
         self.assertEqual(report.native_result_text_unmapped_field_indices, ())
         self.assertEqual(report.native_result_text_ambiguous_field_indices, (0,))
-    def test_docinfo_custom_field_marker_enables_native_transform(self):
+    def test_writer_rtl_date_property_does_not_prove_native_runtime_gate(self):
         parsed = config(
             "<word-document><fields>"
             "<field id='LetterRegistrationDate' mimetype='text/plain'>1405/09/30</field>"
@@ -254,15 +347,39 @@ class WordConfigApplyTests(unittest.TestCase):
         )
         names = ("LetterRegistrationDate", "RtlDate")
         document = FakeDocument({name: "old" for name in names})
-        report = apply_exact_word_config_custom_properties(
+        report = apply_exact_word_config_fields(
             document, parsed,
-            catalog(names, text_field_names=("LetterRegistrationDate", "RtlDate")),
+            catalog(names, text_field_names=("LetterRegistrationDate",)),
         )
-        self.assertTrue(report.native_transform_gate_enabled)
+        self.assertFalse(report.native_transform_gate_enabled)
+        self.assertEqual(report.native_transform_gate_source, "native_runtime_gate_not_proven")
+        self.assertEqual(document.properties.values["LetterRegistrationDate"], "1405/09/30")
+
+
+    def test_docinfo_rtl_date_field_without_custom_property_does_not_enable_transform(self):
+        parsed = config(
+            "<word-document><fields>"
+            "<field id='LetterRegistrationDate' mimetype='text/plain'>1405/09/30</field>"
+            "</fields></word-document>"
+        )
+        document = FakeDocument({"LetterRegistrationDate": "old"})
+        report = apply_exact_word_config_fields(
+            document,
+            parsed,
+            catalog(
+                ("LetterRegistrationDate",),
+                text_field_names=("LetterRegistrationDate", "RtlDate"),
+            ),
+        )
+        self.assertFalse(report.native_transform_gate_enabled)
         self.assertEqual(
-            report.native_transform_gate_source, "writer_docinfo_custom_field_names"
+            report.native_transform_gate_source,
+            "native_runtime_gate_not_proven",
         )
-        self.assertEqual(document.properties.values["LetterRegistrationDate"], "30/09/1405")
+        self.assertEqual(
+            document.properties.values["LetterRegistrationDate"],
+            "1405/09/30",
+        )
 
     def test_keeps_special_values_unchanged_when_rtl_date_is_not_observed(self):
         parsed = config(
@@ -272,7 +389,7 @@ class WordConfigApplyTests(unittest.TestCase):
         )
         names = ("LetterRegistrationDate",)
         document = FakeDocument({"LetterRegistrationDate": "old"})
-        report = apply_exact_word_config_custom_properties(
+        report = apply_exact_word_config_fields(
             document, parsed, catalog(names)
         )
         self.assertFalse(report.native_transform_gate_enabled)
@@ -290,7 +407,7 @@ class WordConfigApplyTests(unittest.TestCase):
             "LetterRegistrationDate": "old",
             "letterregistrationdate": "other",
         })
-        report = apply_exact_word_config_custom_properties(
+        report = apply_exact_word_config_fields(
             document,
             parsed,
             catalog(
@@ -309,7 +426,7 @@ class WordConfigApplyTests(unittest.TestCase):
             "</fields></word-document>"
         )
         document = FakeDocument({"LetterRegistrationDate": "old"})
-        report = apply_exact_word_config_custom_properties(
+        report = apply_exact_word_config_fields(
             document, parsed, catalog(("LetterRegistrationDate",), text_field_names=())
         )
         self.assertEqual(report.updated_field_ids, ())
@@ -325,11 +442,237 @@ class WordConfigApplyTests(unittest.TestCase):
         with self.assertRaisesRegex(
             Exception, "custom_property_refresh_failed_and_rollback_incomplete"
         ):
-            apply_exact_word_config_custom_properties(
+            apply_exact_word_config_fields(
                 document, parsed, catalog(("letterId",))
             )
         self.assertEqual(document.properties.values["letterId"], "old")
         self.assertEqual(document.fields.refresh_count, 2)
+
+
+    def test_applies_exact_native_result_text_to_matching_writer_anchor(self):
+        parsed = config(
+            "<word-document><fields>"
+            "<field id='Receivers' mimetype='text/plain'>نام گیرنده</field>"
+            "</fields></word-document>"
+        )
+        anchor = FakeTextRange("old")
+        writer_field = FakeNativeTextField("Receivers", anchor)
+        writer_info = WriterTextFieldInfo(
+            implementation_name="SwXTextField",
+            property_names=("Name", "CurrentPresentation"),
+            supported_services=("com.sun.star.text.TextField.DocInfo.Custom",),
+            custom_property_name="Receivers",
+            enumeration_index=0,
+            anchor_present=True,
+            anchor_text_length_chars=3,
+        )
+        document = FakeResultTextDocument(
+            {"Receivers": "property-must-not-change"},
+            (writer_field,),
+        )
+        report = apply_exact_word_config_fields(
+            document,
+            parsed,
+            catalog(("Receivers",), text_field_details=(writer_info,)),
+        )
+
+        self.assertEqual(anchor.getString(), "نام گیرنده")
+        self.assertEqual(report.updated_result_text_field_ids, ("Receivers",))
+        self.assertEqual(report.updated_result_text_field_indices, (0,))
+        self.assertEqual(report.updated_field_ids, ())
+        self.assertIsNone(report.native_result_text_update_error)
+        self.assertEqual(
+            document.properties.values["Receivers"],
+            "property-must-not-change",
+        )
+
+    def test_skips_result_text_when_anchor_no_longer_matches_catalog_snapshot(self):
+        parsed = config(
+            "<word-document><fields>"
+            "<field id='Receivers' mimetype='text/plain'>نام گیرنده</field>"
+            "</fields></word-document>"
+        )
+        anchor = FakeTextRange("changed-anchor")
+        writer_field = FakeNativeTextField("Receivers", anchor)
+        writer_info = WriterTextFieldInfo(
+            implementation_name="SwXTextField",
+            property_names=("Name", "CurrentPresentation"),
+            supported_services=("com.sun.star.text.TextField.DocInfo.Custom",),
+            custom_property_name="Receivers",
+            enumeration_index=0,
+            anchor_present=True,
+            anchor_text_length_chars=3,
+        )
+        document = FakeResultTextDocument(
+            {"Receivers": "property-must-not-change"},
+            (writer_field,),
+        )
+        report = apply_exact_word_config_fields(
+            document,
+            parsed,
+            catalog(("Receivers",), text_field_details=(writer_info,)),
+        )
+
+        self.assertEqual(anchor.getString(), "changed-anchor")
+        self.assertEqual(report.updated_result_text_field_ids, ())
+        self.assertEqual(report.updated_result_text_field_indices, ())
+        self.assertIsNone(report.native_result_text_update_error)
+
+
+    def test_skips_overlapping_native_result_text_ranges(self):
+        parsed = config(
+            "<word-document><fields>"
+            "<field id='Receivers' mimetype='text/plain'>new recipient</field>"
+            "<field id='ccReceivers' mimetype='text/plain'>new copy</field>"
+            "</fields></word-document>"
+        )
+        text = FakeCompareText()
+        receiver_anchor = FakePositionedRange("old", 0, 5, text)
+        cc_anchor = FakePositionedRange("oldcc", 4, 9, text)
+        writer_fields = (
+            FakeNativeTextField("Receivers", receiver_anchor),
+            FakeNativeTextField("ccReceivers", cc_anchor),
+        )
+        writer_info = (
+            WriterTextFieldInfo(
+                implementation_name="SwXTextField",
+                property_names=("Name", "CurrentPresentation"),
+                supported_services=("com.sun.star.text.TextField.DocInfo.Custom",),
+                custom_property_name="Receivers",
+                enumeration_index=0,
+                anchor_present=True,
+                anchor_text_length_chars=3,
+            ),
+            WriterTextFieldInfo(
+                implementation_name="SwXTextField",
+                property_names=("Name", "CurrentPresentation"),
+                supported_services=("com.sun.star.text.TextField.DocInfo.Custom",),
+                custom_property_name="ccReceivers",
+                enumeration_index=1,
+                anchor_present=True,
+                anchor_text_length_chars=5,
+            ),
+        )
+        document = FakeResultTextDocument(
+            {"Receivers": "old-property", "ccReceivers": "old-copy-property"},
+            writer_fields,
+        )
+        report = apply_exact_word_config_fields(
+            document,
+            parsed,
+            catalog(("Receivers", "ccReceivers"), text_field_details=writer_info),
+        )
+
+        self.assertEqual(receiver_anchor.getString(), "old")
+        self.assertEqual(cc_anchor.getString(), "oldcc")
+        self.assertEqual(report.updated_result_text_field_ids, ())
+        self.assertEqual(report.native_result_text_unsafe_range_field_indices, (0, 1))
+        self.assertIsNone(report.native_result_text_update_error)
+
+
+    def test_applies_multiple_native_result_text_ranges_when_proven_disjoint(self):
+        parsed = config(
+            "<word-document><fields>"
+            "<field id='Receivers' mimetype='text/plain'>new recipient</field>"
+            "<field id='ccReceivers' mimetype='text/plain'>new copy</field>"
+            "</fields></word-document>"
+        )
+        text = FakeCompareText()
+        # WordConfig enumeration order is intentionally opposite to the
+        # document range order; both directions must be recognized as disjoint.
+        receiver_anchor = FakePositionedRange("old", 4, 9, text)
+        cc_anchor = FakePositionedRange("oldcc", 0, 3, text)
+        writer_fields = (
+            FakeNativeTextField("Receivers", receiver_anchor),
+            FakeNativeTextField("ccReceivers", cc_anchor),
+        )
+        writer_info = (
+            WriterTextFieldInfo(
+                implementation_name="SwXTextField",
+                property_names=("Name", "CurrentPresentation"),
+                supported_services=("com.sun.star.text.TextField.DocInfo.Custom",),
+                custom_property_name="Receivers",
+                enumeration_index=0,
+                anchor_present=True,
+                anchor_text_length_chars=3,
+            ),
+            WriterTextFieldInfo(
+                implementation_name="SwXTextField",
+                property_names=("Name", "CurrentPresentation"),
+                supported_services=("com.sun.star.text.TextField.DocInfo.Custom",),
+                custom_property_name="ccReceivers",
+                enumeration_index=1,
+                anchor_present=True,
+                anchor_text_length_chars=5,
+            ),
+        )
+        document = FakeResultTextDocument(
+            {"Receivers": "old-property", "ccReceivers": "old-copy-property"},
+            writer_fields,
+        )
+        report = apply_exact_word_config_fields(
+            document,
+            parsed,
+            catalog(("Receivers", "ccReceivers"), text_field_details=writer_info),
+        )
+
+        self.assertEqual(receiver_anchor.getString(), "new recipient")
+        self.assertEqual(cc_anchor.getString(), "new copy")
+        self.assertEqual(
+            report.updated_result_text_field_ids,
+            ("Receivers", "ccReceivers"),
+        )
+        self.assertEqual(report.native_result_text_unsafe_range_field_indices, ())
+
+
+    def test_skips_identical_empty_native_result_text_anchors(self):
+        parsed = config(
+            "<word-document><fields>"
+            "<field id='Receivers' mimetype='text/plain'>recipient</field>"
+            "<field id='ccReceivers' mimetype='text/plain'>copy</field>"
+            "</fields></word-document>"
+        )
+        text = FakeCompareText()
+        receiver_anchor = FakePositionedRange("", 4, 4, text)
+        cc_anchor = FakePositionedRange("", 4, 4, text)
+        writer_fields = (
+            FakeNativeTextField("Receivers", receiver_anchor),
+            FakeNativeTextField("ccReceivers", cc_anchor),
+        )
+        writer_info = (
+            WriterTextFieldInfo(
+                implementation_name="SwXTextField",
+                property_names=("Name", "CurrentPresentation"),
+                supported_services=("com.sun.star.text.TextField.DocInfo.Custom",),
+                custom_property_name="Receivers",
+                enumeration_index=0,
+                anchor_present=True,
+                anchor_text_length_chars=0,
+            ),
+            WriterTextFieldInfo(
+                implementation_name="SwXTextField",
+                property_names=("Name", "CurrentPresentation"),
+                supported_services=("com.sun.star.text.TextField.DocInfo.Custom",),
+                custom_property_name="ccReceivers",
+                enumeration_index=1,
+                anchor_present=True,
+                anchor_text_length_chars=0,
+            ),
+        )
+        document = FakeResultTextDocument(
+            {"Receivers": "old-property", "ccReceivers": "old-copy-property"},
+            writer_fields,
+        )
+        report = apply_exact_word_config_fields(
+            document,
+            parsed,
+            catalog(("Receivers", "ccReceivers"), text_field_details=writer_info),
+        )
+
+        self.assertEqual(receiver_anchor.getString(), "")
+        self.assertEqual(cc_anchor.getString(), "")
+        self.assertEqual(report.updated_result_text_field_ids, ())
+        self.assertEqual(report.native_result_text_unsafe_range_field_indices, (0, 1))
 
 
 if __name__ == "__main__":

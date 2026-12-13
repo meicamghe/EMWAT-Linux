@@ -63,6 +63,15 @@ class SignerMetadataSlot:
 
 
 @dataclass(frozen=True)
+class WordImageAssetError:
+    field_index: int
+    field_id: str
+    error_code: str
+    payload_length_bytes: int
+    payload_kind: str
+
+
+@dataclass(frozen=True)
 class WordAssetInventory:
     images: tuple[WordImageAsset, ...]
     signer_slots: tuple[SignerMetadataSlot, ...]
@@ -70,6 +79,7 @@ class WordAssetInventory:
     empty_image_field_indices: tuple[int, ...]
     unresolved_external_parameter_fields: tuple[tuple[int, str], ...]
     external_image_parameters: tuple[ExternalImageParameterReference, ...] = ()
+    image_errors: tuple[WordImageAssetError, ...] = ()
 
 
 @dataclass(frozen=True)
@@ -112,18 +122,53 @@ def _resolve_image_mimetype(mimetype: str, data: bytes) -> str:
         raise WriterAssetMappingError("unsupported_image_mimetype")
     if not data:
         return mimetype
-    if data.startswith(b"\\x89PNG\\r\\n\\x1a\\n"):
+    if data.startswith(b"\x89PNG\r\n\x1a\n"):
         return "image/png"
-    if data.startswith(b"\\xff\\xd8\\xff"):
+    if data.startswith(b"\xff\xd8\xff"):
         return "image/jpeg"
     if data.startswith((b"GIF87a", b"GIF89a")):
         return "image/gif"
-    if data.startswith((b"II*\\x00", b"MM\\x00*")):
+    if data.startswith((b"II*\x00", b"MM\x00*")):
         return "image/tiff"
     if data.startswith(b"BM"):
         return "image/bmp"
     raise WriterAssetMappingError("unsupported_image_payload_format")
 
+
+
+def _image_payload_kind(data: bytes) -> str:
+    """Classify a payload without retaining or exposing any payload bytes."""
+    if not data:
+        return "empty"
+    if data.startswith(b"\x89PNG\r\n\x1a\n"):
+        return "png"
+    if data.startswith(b"\xff\xd8\xff"):
+        return "jpeg"
+    if data.startswith((b"GIF87a", b"GIF89a")):
+        return "gif"
+    if data.startswith((b"II*\x00", b"MM\x00*")):
+        return "tiff"
+    if data.startswith(b"BM"):
+        return "bmp"
+    if len(data) >= 12 and data.startswith(b"RIFF") and data[8:12] == b"WEBP":
+        return "webp"
+    if len(data) >= 44 and data[40:44] == b" EMF":
+        return "emf"
+    if data.startswith(b"\xd7\xcd\xc6\x9a"):
+        return "wmf_placeable"
+    if data.startswith(b"\x01\x00\x09\x00\x00\x03"):
+        return "wmf"
+    try:
+        text = data.decode("utf-8")
+    except UnicodeDecodeError:
+        return "unknown_binary"
+    if any(ord(char) < 32 and char not in "\r\n\t" for char in text):
+        # UTF-8 can decode arbitrary binary control bytes; do not misclassify
+        # such payloads as text merely because decoding did not raise.
+        return "unknown_binary"
+    if "/" in text or chr(92) in text or ":" in text[:3]:
+        return "text_path_candidate"
+    return "text_payload"
 
 def _split_image_field_pair(field_id: str) -> tuple[str | None, str | None]:
     """Return exact start/end marker names only for a single non-empty twin pair."""
@@ -144,6 +189,7 @@ def inspect_word_assets(
     *,
     max_image_bytes: int = 20 * 1024 * 1024,
     max_total_image_bytes: int = 64 * 1024 * 1024,
+    strict: bool = True,
 ) -> WordAssetInventory:
     """Decode image fields and preserve all observed signer slots 0..19.
 
@@ -157,12 +203,15 @@ def inspect_word_assets(
         raise ValueError("max_image_bytes_must_be_positive")
     if type(max_total_image_bytes) is not int or max_total_image_bytes <= 0:
         raise ValueError("max_total_image_bytes_must_be_positive")
+    if not isinstance(strict, bool):
+        raise TypeError("strict_must_be_boolean")
 
     decoded = decode_word_fields(config)
     images: list[WordImageAsset] = []
     empty_indices: list[int] = []
     unresolved_external: list[tuple[int, str]] = []
     external_references: list[ExternalImageParameterReference] = []
+    image_errors: list[WordImageAssetError] = []
     total_bytes = 0
     slots: dict[int, dict[str, str]] = {}
 
@@ -182,42 +231,60 @@ def inspect_word_assets(
 
         if field.is_image:
             mimetype = (field.mimetype or "").casefold()
-            # A native image field may carry no inline bytes and instead refer
-            # to an outer EditWord parameter (for example signData). Keep that
-            # binding unresolved; its concatenation/encoding contract is not
-            # inferred here.
-            if field.external_parameter and not field.value:
-                data = b""
-                unresolved_external.append((index, field.external_parameter))
-                external_references.append(
-                    ExternalImageParameterReference(
+            data = b""
+            try:
+                # A native image field may carry no inline bytes and instead
+                # refer to an outer EditWord parameter (for example signData).
+                if field.external_parameter and not field.value:
+                    unresolved_external.append((index, field.external_parameter))
+                    external_references.append(
+                        ExternalImageParameterReference(
+                            field_index=index,
+                            field_id=field.field_id,
+                            parameter_id=field.external_parameter,
+                            separator=field.attributes.get("separator"),
+                            concater=field.attributes.get("concater"),
+                            concator=field.attributes.get("concator"),
+                            encryption=field.encoding,
+                            mimetype=field.mimetype,
+                        )
+                    )
+                else:
+                    if (field.encoding or "").casefold() != "base64":
+                        raise WriterAssetMappingError("image_field_requires_base64")
+                    if not isinstance(field.value, bytes):
+                        raise WriterAssetMappingError("image_field_payload_not_binary")
+                    data = field.value
+                    if len(data) > max_image_bytes:
+                        raise WriterAssetMappingError("image_field_size_exceeded")
+                    total_bytes += len(data)
+                    if total_bytes > max_total_image_bytes:
+                        raise WriterAssetMappingError("total_image_payload_size_exceeded")
+                    if not data:
+                        empty_indices.append(index)
+                mimetype = _resolve_image_mimetype(mimetype, data)
+            except WriterAssetMappingError as exc:
+                if strict:
+                    raise
+                image_errors.append(
+                    WordImageAssetError(
                         field_index=index,
                         field_id=field.field_id,
-                        parameter_id=field.external_parameter,
-                        separator=field.attributes.get("separator"),
-                        # Keep both spellings: static analysis found the
-                        # request capture spelling "concater", while the
-                        # native setter reads "concator". Neither is aliased.
-                        concater=field.attributes.get("concater"),
-                        concator=field.attributes.get("concator"),
-                        encryption=field.encoding,
-                        mimetype=field.mimetype,
+                        error_code=str(exc),
+                        payload_length_bytes=(
+                            len(data) if data else
+                            len(field.value.encode("utf-8", errors="replace"))
+                            if isinstance(field.value, str) else 0
+                        ),
+                        payload_kind=_image_payload_kind(
+                            data if data else
+                            field.value.encode("utf-8", errors="replace")
+                            if isinstance(field.value, str) else b""
+                        ),
                     )
                 )
-            else:
-                if (field.encoding or "").casefold() != "base64":
-                    raise WriterAssetMappingError("image_field_requires_base64")
-                if not isinstance(field.value, bytes):
-                    raise WriterAssetMappingError("image_field_payload_not_binary")
-                data = field.value
-                if len(data) > max_image_bytes:
-                    raise WriterAssetMappingError("image_field_size_exceeded")
-                total_bytes += len(data)
-                if total_bytes > max_total_image_bytes:
-                    raise WriterAssetMappingError("total_image_payload_size_exceeded")
-                if not data:
-                    empty_indices.append(index)
-            mimetype = _resolve_image_mimetype(mimetype, data)
+                continue
+
             start_field_id, end_field_id = _split_image_field_pair(field.field_id)
             images.append(
                 WordImageAsset(
@@ -262,6 +329,7 @@ def inspect_word_assets(
         empty_image_field_indices=tuple(empty_indices),
         unresolved_external_parameter_fields=tuple(unresolved_external),
         external_image_parameters=tuple(external_references),
+        image_errors=tuple(image_errors),
     )
 
 
@@ -387,6 +455,7 @@ __all__ = [
     "SignerMetadataSlot",
     "WordAssetInventory",
     "WordImageAsset",
+    "WordImageAssetError",
     "WriterAssetMappingError",
     "WriterGraphicUpdate",
     "apply_writer_graphic_updates",

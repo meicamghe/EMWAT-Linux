@@ -66,14 +66,14 @@ class WordAssetMappingTests(unittest.TestCase):
         self.assertEqual(inventory.unresolved_external_parameter_fields, ((0, "signData"),))
 
     def test_resolves_generic_image_mime_from_inline_payload_signature(self):
-        payload = base64.b64encode(b"\\x89PNG\\r\\n\\x1a\\npayload").decode("ascii")
+        payload = base64.b64encode(b"\x89PNG\r\n\x1a\npayload").decode("ascii")
         inventory = inspect_word_assets(config(
             "<word-document><fields>"
             f"<field id='InlineImage' mimetype='image/*' encryption='base64'>{payload}</field>"
             "</fields></word-document>"
         ))
         self.assertEqual(inventory.images[0].mimetype, "image/png")
-        self.assertEqual(inventory.images[0].data, b"\\x89PNG\\r\\n\\x1a\\npayload")
+        self.assertEqual(inventory.images[0].data, b"\x89PNG\r\n\x1a\npayload")
 
     def test_rejects_unrecognized_generic_image_payload_signature(self):
         with self.assertRaisesRegex(WriterAssetMappingError, "unsupported_image_payload_format"):
@@ -278,6 +278,42 @@ class WordAssetMappingTests(unittest.TestCase):
             (inventory.images[2].start_field_id, inventory.images[2].end_field_id),
             (None, None),
         )
+
+    def test_tolerant_inventory_reports_bad_image_field_and_continues(self):
+        valid_png = base64.b64encode(b"\x89PNG\r\n\x1a\npayload").decode("ascii")
+        inventory = inspect_word_assets(config(
+            "<word-document><fields>"
+            "<field id='UnsupportedInline' mimetype='image/*' encryption='base64'>AQID</field>"
+            f"<field id='ValidInline' mimetype='image/png' encryption='base64'>{valid_png}</field>"
+            "</fields></word-document>"
+        ), strict=False)
+
+        self.assertEqual([item.field_index for item in inventory.images], [1])
+        self.assertEqual(inventory.images[0].field_id, "ValidInline")
+        self.assertEqual(len(inventory.image_errors), 1)
+        error = inventory.image_errors[0]
+        self.assertEqual(error.field_index, 0)
+        self.assertEqual(error.field_id, "UnsupportedInline")
+        self.assertEqual(error.error_code, "unsupported_image_payload_format")
+        self.assertEqual(error.payload_length_bytes, 3)
+        self.assertEqual(error.payload_kind, "unknown_binary")
+
+
+    def test_tolerant_inventory_classifies_encoded_image_path_without_exposing_it(self):
+        image_path = b"C:" + bytes([92]) + b"Temp" + bytes([92]) + b"signature.png"
+        encoded_path = base64.b64encode(image_path).decode("ascii")
+        inventory = inspect_word_assets(config(
+            "<word-document><fields>"
+            f"<field id='PathLikeImage' mimetype='image/*' encryption='base64'>{encoded_path}</field>"
+            "</fields></word-document>"
+        ), strict=False)
+
+        self.assertEqual(len(inventory.images), 0)
+        self.assertEqual(len(inventory.image_errors), 1)
+        self.assertEqual(inventory.image_errors[0].error_code, "unsupported_image_payload_format")
+        self.assertEqual(inventory.image_errors[0].payload_kind, "text_path_candidate")
+        self.assertNotIn(image_path.decode("utf-8"), repr(inventory))
+
 
 if __name__ == "__main__":
     unittest.main()
