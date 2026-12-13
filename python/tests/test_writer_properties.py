@@ -5,6 +5,7 @@ from emwat_linux.writer_properties import (
     set_custom_document_properties,
     set_custom_document_properties_and_refresh,
     set_custom_document_property,
+    set_verified_docinfo_custom_fields_and_refresh,
 )
 
 
@@ -31,6 +32,16 @@ class FakeUserProperties:
 
     def getPropertyValue(self, name):
         return self.values[name]
+
+    def addProperty(self, name, _attributes, value):
+        if name in self.values:
+            raise KeyError(name)
+        self.values[name] = value
+        self.info.names.add(name)
+
+    def removeProperty(self, name):
+        self.values.pop(name)
+        self.info.names.discard(name)
 
 
 class FakeDocument:
@@ -194,6 +205,57 @@ class WriterPropertyUpdateTests(unittest.TestCase):
         self.assertEqual(document.properties.getPropertyValue("LetterSubject"), "old")
         self.assertEqual(document.fields.calls, 2)
         self.assertNotIn("private refresh detail", str(caught.exception))
+
+    def test_verified_docinfo_update_creates_exact_missing_property_and_refreshes(self):
+        class RefreshFields:
+            def __init__(self):
+                self.calls = 0
+
+            def refresh(self):
+                self.calls += 1
+
+        class DocumentWithFields(FakeDocument):
+            def __init__(self):
+                super().__init__()
+                self.fields = RefreshFields()
+
+            def getTextFields(self):
+                return self.fields
+
+        document = DocumentWithFields()
+        set_verified_docinfo_custom_fields_and_refresh(
+            document,
+            {"LetterSubject": "new subject", "Receivers": "Alice"},
+        )
+        self.assertEqual(document.properties.values["LetterSubject"], "new subject")
+        self.assertEqual(document.properties.values["Receivers"], "Alice")
+        self.assertEqual(document.fields.calls, 1)
+
+    def test_verified_docinfo_refresh_failure_rolls_back_existing_and_created_properties(self):
+        class RefreshFields:
+            def refresh(self):
+                raise RuntimeError("private UNO detail")
+
+        class DocumentWithFields(FakeDocument):
+            def __init__(self):
+                super().__init__()
+                self.fields = RefreshFields()
+
+            def getTextFields(self):
+                return self.fields
+
+        document = DocumentWithFields()
+        with self.assertRaisesRegex(
+            WriterPropertyUpdateError,
+            "verified_docinfo_update_failed_and_rollback_incomplete",
+        ) as caught:
+            set_verified_docinfo_custom_fields_and_refresh(
+                document,
+                {"LetterSubject": "new subject", "Receivers": "Alice"},
+            )
+        self.assertEqual(document.properties.values, {"LetterSubject": "old"})
+        self.assertNotIn("private UNO detail", str(caught.exception))
+        self.assertNotIn("Alice", str(caught.exception))
 
     def test_batch_rejects_non_text_values(self):
         with self.assertRaisesRegex(TypeError, "custom_property_value_must_be_text"):
