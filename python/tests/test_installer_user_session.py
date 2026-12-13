@@ -77,7 +77,9 @@ class OfflineUserSessionInstallerTests(unittest.TestCase):
             self.assertTrue((unit_dir / "default.target.wants/emwat-linux-bridge.service").is_symlink())
             self.assertTrue(session_target.is_file())
             self.assertTrue(desktop.is_file())
-            self.assertIn("EMWAT_DIAGNOSTICS=1", config.read_text(encoding="utf-8"))
+            configured = config.read_text(encoding="utf-8")
+            self.assertIn("EMWAT_DIAGNOSTICS=1", configured)
+            self.assertIn("EMWAT_CAPTURE_PAYLOADS=0", configured)
             self.assertIn(str(session_target), desktop.read_text(encoding="utf-8"))
 
     def test_offline_bundle_uses_isolated_helper_and_launches_management_window(self):
@@ -131,6 +133,7 @@ class OfflineUserSessionInstallerTests(unittest.TestCase):
             values = (home / ".config/emwat-linux/bridge.env").read_text(encoding="utf-8")
             self.assertEqual(values.count("EMWAT_DIAGNOSTICS="), 1)
             self.assertIn("EMWAT_DIAGNOSTICS=0", values)
+            self.assertIn("EMWAT_CAPTURE_PAYLOADS=1", values)
 
 
 if __name__ == "__main__":
