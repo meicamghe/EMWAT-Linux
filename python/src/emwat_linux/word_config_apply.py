@@ -315,7 +315,11 @@ def apply_exact_word_config_fields(
         for field in catalog.text_fields
         if field.custom_property_name is not None
     }
-    native_gate = should_enable_native_special_field_transform(writer_text_field_names)
+    # The native +0x64 gate is the document's custom-property dictionary,
+    # not the set of imported Writer DocInfo.Custom text fields.
+    native_gate = should_enable_native_special_field_transform(
+        catalog.custom_document_properties_in_info_order
+    )
 
     eligible = tuple(
         candidate
@@ -416,9 +420,9 @@ def apply_exact_word_config_fields(
         skipped_field_indices=tuple(sorted(skipped)),
         native_transform_gate_enabled=native_gate,
         native_transform_gate_source=(
-            "writer_docinfo_custom_field_names"
+            "writer_custom_document_properties"
             if native_gate
-            else "writer_docinfo_custom_field_names_without_marker"
+            else "writer_custom_document_properties_without_marker"
         ),
         native_result_text_candidates=native_result_text_candidates,
         native_result_text_unmapped_field_indices=native_result_text_unmapped,
