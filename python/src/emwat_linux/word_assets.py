@@ -163,7 +163,9 @@ def _image_payload_kind(data: bytes) -> str:
     except UnicodeDecodeError:
         return "unknown_binary"
     if any(ord(char) < 32 and char not in "\r\n\t" for char in text):
-        return "text_with_control_characters"
+        # UTF-8 can decode arbitrary binary control bytes; do not misclassify
+        # such payloads as text merely because decoding did not raise.
+        return "unknown_binary"
     if "/" in text or chr(92) in text or ":" in text[:3]:
         return "text_path_candidate"
     return "text_payload"
