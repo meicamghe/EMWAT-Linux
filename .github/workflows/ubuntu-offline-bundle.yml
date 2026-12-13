@@ -56,6 +56,10 @@ jobs:
           sh packaging/build-offline-bundle.sh 0.1.0 "$RUNNER_TEMP/emwat-offline-output"
           archive="$RUNNER_TEMP/emwat-offline-output/emwat-linux-offline-ubuntu-26.04-amd64.tar.gz"
           test -s "$archive"
+          mode_check="$RUNNER_TEMP/emwat-offline-mode-check"
+          mkdir -p "$mode_check"
+          tar -xzf "$archive" -C "$mode_check" emwat-linux-offline-ubuntu-26.04-amd64/install-offline-bundle.sh
+          test -x "$mode_check/emwat-linux-offline-ubuntu-26.04-amd64/install-offline-bundle.sh"
           tar -tzf "$archive" | grep -Fx "emwat-linux-offline-ubuntu-26.04-amd64/emwat-linux-bridge.service"
           tar -tzf "$archive" | grep -Fx "emwat-linux-offline-ubuntu-26.04-amd64/bridge.env.example"
           tar -tzf "$archive" | grep -Fx "emwat-linux-offline-ubuntu-26.04-amd64/emwat-linux-session-start.sh"
