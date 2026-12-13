@@ -66,3 +66,15 @@ This change covers only exact DocInfo.Custom mappings proven by the existing fix
 The tightened implementation and unit tests at source/test commit 759ac311f3b332d6496eb25f37232c95e83e2309 passed the dedicated LibreOffice UNO integration workflow, run 49101791939. This includes the repeated second-WordConfig update after save/reopen and the second save/reopen persistence check. The Debian package workflow also passed on the same source/test head (run 49101791959). The Python bridge transport and Ubuntu 26.04 offline installer workflows were still pending at the time of this note.
 
 The Python bridge transport workflow also passed on the same source/test head 759ac311f3b332d6496eb25f37232c95e83e2309 (run 49101791944). The Ubuntu 26.04 offline-installer workflow was still building/preparing its offline test images at the time of this update (run 49101791949); no artifact is declared ready until its network-disabled install and UNO ABI checks complete.
+
+
+## Offline candidate package verification
+
+The Ubuntu 26.04 offline-installer workflow passed on the same source/test head 759ac311f3b332d6496eb25f37232c95e83e2309 (run 49101791949). It completed the dependency-complete bundle build, prepared offline test images, installed in a clean container with networking disabled, verified supported UNO ABI metadata, and uploaded the candidate artifact:
+
+- Artifact: emwat-linux-offline-ubuntu-26.04-amd64
+- Artifact ID: 16671061626
+- ZIP size: 145,678,441 bytes
+- SHA-256: f7254d96590b00eb69be059fbd841e2309f18ceb077e19465626df172c83665d
+
+All four PR workflows passed on that source/test head: Python bridge transport, LibreOffice UNO integration, Debian package lifecycle, and Ubuntu 26.04 offline installer. The artifact is a candidate for the user's next manual Almas test, not a final production release. It was built from source/test commit 759ac311f3b332d6496eb25f37232c95e83e2309; subsequent commits on the branch only updated investigation documentation and PR metadata.
