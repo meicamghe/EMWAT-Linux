@@ -4560,7 +4560,7 @@ No final package is approved. Continue to require real target-machine acceptance
 - A dedicated `SystemdUserServiceController` now reads the canonical per-user unit and requires a healthy `/healthz` response before reporting `running`. It starts/stops the existing systemd unit rather than creating another bridge listener.
 - The GTK window no longer stops the systemd-owned bridge when the window or application closes.
 - New tests cover systemd state versus HTTP readiness, Start/Stop operations, normal-entry-point injection, enabled management controls and non-stopping window close.
-- Draft PR #17 is stacked on PR #16. CI is running; target Ubuntu acceptance remains mandatory.
+- Draft PR #17 is stacked on PR #16. All four PR #17 CI workflows passed on head `c8ff1ca8607e20e0e551b66059d7d05fbe42bd18` (GTK smoke, Python bridge transport, Debian package, Ubuntu 26.04 offline installer). Target Ubuntu acceptance remains mandatory.
 - The launcher/automatic window appearance is still not proven, and Recovery capture/restore remains unaccepted. Do not mark the management-window issue closed yet.
 
 
