@@ -34,6 +34,7 @@ class WriterGraphicObjectInfo:
     height: int | None = None
     visible: bool | None = None
     graphic_url_kind: str | None = None
+    graphic_data_available: bool | None = None
     anchor_present: bool = False
     anchor_text_length_chars: int | None = None
     anchor_marker_kind: str | None = None
@@ -221,7 +222,7 @@ def _shape_metadata(
     property_names: tuple[str, ...],
     warning_prefix: str,
     warnings: list[str],
-) -> tuple[str | None, int | None, int | None, bool | None, str | None, bool, int | None, str | None]:
+) -> tuple[str | None, int | None, int | None, bool | None, str | None, bool | None, bool, int | None, str | None]:
     def read(name: str) -> object | None:
         if name not in property_names:
             return None
@@ -240,6 +241,10 @@ def _shape_metadata(
     height = height if type(height) is int else None
     visible_value = read("Visible")
     visible = visible_value if isinstance(visible_value, bool) else None
+    graphic_value = read("Graphic")
+    graphic_data_available = (
+        graphic_value is not None if "Graphic" in property_names else None
+    )
     graphic_url = read("GraphicURL")
     graphic_url_kind = None
     if isinstance(graphic_url, str):
@@ -261,7 +266,7 @@ def _shape_metadata(
     )
     return (
         anchor_type, width, height, visible, graphic_url_kind,
-        anchor_present, anchor_text_length, anchor_marker_kind,
+        graphic_data_available, anchor_present, anchor_text_length, anchor_marker_kind,
     )
 
 
@@ -358,7 +363,7 @@ def _graphic_object_details(
             ))
             (
                 anchor_type, width, height, visible, graphic_url_kind,
-                anchor_present, anchor_text_length, anchor_marker_kind,
+                graphic_data_available, anchor_present, anchor_text_length, anchor_marker_kind,
             ) = _shape_metadata(graphic, properties, "graphic_object", warnings)
             details.append(WriterGraphicObjectInfo(
                 name=name,
@@ -368,6 +373,7 @@ def _graphic_object_details(
                 height=height,
                 visible=visible,
                 graphic_url_kind=graphic_url_kind,
+                graphic_data_available=graphic_data_available,
                 anchor_present=anchor_present,
                 anchor_text_length_chars=anchor_text_length,
                 anchor_marker_kind=anchor_marker_kind,
@@ -397,7 +403,7 @@ def _text_frame_details(
             ))
             (
                 anchor_type, width, height, visible, _url_kind,
-                anchor_present, anchor_length, anchor_marker_kind,
+                _graphic_data_available, anchor_present, anchor_length, anchor_marker_kind,
             ) = _shape_metadata(frame, properties, "text_frame", warnings)
             text_length = None
             get_text = getattr(frame, "getText", None)
