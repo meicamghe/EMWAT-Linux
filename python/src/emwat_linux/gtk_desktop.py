@@ -408,15 +408,15 @@ def create_desktop_application(
 
 
 def main(argv: Sequence[str] | None = None) -> int:
-    """Launch GTK and auto-start the evidence-configured loopback bridge."""
+    """Launch GTK management for the installed per-user systemd bridge."""
     parser = argparse.ArgumentParser(
         prog="emwat-linux",
         description="Open EMWAT Linux diagnostics and recovery controls.",
     )
     parser.parse_args(argv)
-    # The headless bridge is owned by emwat.service. The GTK process must
-    # never create a second listener on 127.0.0.1:1984 or stop the systemd
-    # service when its window closes.
+    # The headless bridge is owned by emwat-linux-bridge.service. The GTK process
+    # controls that unit but must never create a second listener or stop it
+    # merely because the management window closes.
     from emwat_linux.systemd_user_service import (
         create_default_systemd_user_service_controller,
     )
