@@ -255,6 +255,11 @@ class LibreOfficeIntegrationTests(unittest.TestCase):
                 '<w:r><w:fldChar w:fldCharType="separate"/></w:r>'
                 '<w:r><w:t>old</w:t></w:r>'
                 '<w:r><w:fldChar w:fldCharType="end"/></w:r></w:p>'
+                '<w:p><w:r><w:fldChar w:fldCharType="begin"/></w:r>'
+                '<w:r><w:instrText xml:space="preserve"> DOCPROPERTY  ccReceivers  \\* MERGEFORMAT </w:instrText></w:r>'
+                '<w:r><w:fldChar w:fldCharType="separate"/></w:r>'
+                '<w:r><w:t>oldcc</w:t></w:r>'
+                '<w:r><w:fldChar w:fldCharType="end"/></w:r></w:p>'
                 '<w:sectPr/></w:body></w:document>',
             )
             docx.writestr(
@@ -263,12 +268,15 @@ class LibreOfficeIntegrationTests(unittest.TestCase):
                 '<Properties xmlns="http://schemas.openxmlformats.org/officeDocument/2006/custom-properties" '
                 'xmlns:vt="http://schemas.openxmlformats.org/officeDocument/2006/docPropsVTypes">'
                 '<property fmtid="{D5CDD505-2E9C-101B-9397-08002B2CF9AE}" pid="2" name="Receivers">'
-                '<vt:lpwstr>old</vt:lpwstr></property></Properties>',
+                '<vt:lpwstr>old</vt:lpwstr></property>'
+                '<property fmtid="{D5CDD505-2E9C-101B-9397-08002B2CF9AE}" pid="3" name="ccReceivers">'
+                '<vt:lpwstr>oldcc</vt:lpwstr></property></Properties>',
             )
 
         config = parse_word_config(base64.b64encode(
             '<word-document><fields><field id="Receivers" mimetype="text/plain">'
-            'نام گیرنده</field></fields></word-document>'.encode("utf-8")
+            'نام گیرنده</field><field id="ccReceivers" mimetype="text/plain">'
+            'رونوشت</field></fields></word-document>'.encode("utf-8")
         ).decode("ascii"))
         request = EditWordDocumentRequest(
             config=config,
@@ -287,7 +295,7 @@ class LibreOfficeIntegrationTests(unittest.TestCase):
         try:
             self.assertEqual(
                 handle.word_config_apply_report.updated_result_text_field_ids,
-                ("Receivers",),
+                ("Receivers", "ccReceivers"),
             )
             layout = handle.word_writer_evidence.writer_text_field_details[0]
             self.assertIsNotNone(layout.paragraph_adjustment)
@@ -296,6 +304,7 @@ class LibreOfficeIntegrationTests(unittest.TestCase):
                 handle.word_config_apply_report.native_result_text_update_error
             )
             self.assertIn("نام گیرنده", handle.document.getText().getString())
+            self.assertIn("رونوشت", handle.document.getText().getString())
             self.assertNotIn("old", handle.document.getText().getString())
             text_fields = handle.document.getTextFields().createEnumeration()
             writer_field_names = []
@@ -306,6 +315,7 @@ class LibreOfficeIntegrationTests(unittest.TestCase):
                 except Exception:
                     continue
             self.assertIn("Receivers", writer_field_names)
+            self.assertIn("ccReceivers", writer_field_names)
 
             handle.document.close(True)
             adapter.wait_for_close(handle)
@@ -322,6 +332,7 @@ class LibreOfficeIntegrationTests(unittest.TestCase):
             )
             try:
                 self.assertIn("نام گیرنده", reopened.document.getText().getString())
+                self.assertIn("رونوشت", reopened.document.getText().getString())
                 reopened.document.close(True)
                 adapter.wait_for_close(reopened)
                 adapter.export_final_document(reopened)
