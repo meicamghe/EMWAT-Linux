@@ -154,7 +154,7 @@ class LocalPayloadCapture:
                 ],
                 "decoded_sign_data_segments": segment_metadata,
                 "notes": [
-                    "Payloads are stored locally only; no HTTP headers, cookies, or Almas origin are captured.",
+                    "The capture receives only parsed EditWordDocument params; HTTP request headers, cookies and the HTTP Origin header are not available to it.",
                     "letterImages remains opaque and is preserved only in extraParameters.json.",
                     "Decoded signData segments use the verified signData separator/encryption rules.",
                 ],
