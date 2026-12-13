@@ -261,10 +261,25 @@ class LibreOfficeIntegrationTests(unittest.TestCase):
                 '<w:r><w:t>oldcc</w:t></w:r>'
                 '<w:r><w:fldChar w:fldCharType="end"/></w:r></w:p>'
                 '<w:p><w:r><w:fldChar w:fldCharType="begin"/></w:r>'
+                '<w:r><w:instrText xml:space="preserve"> DOCPROPERTY  LetterRegistrationDate  \\* MERGEFORMAT </w:instrText></w:r>'
+                '<w:r><w:fldChar w:fldCharType="separate"/></w:r>'
+                '<w:r><w:t>olddate</w:t></w:r>'
+                '<w:r><w:fldChar w:fldCharType="end"/></w:r></w:p>'
+                '<w:p><w:r><w:fldChar w:fldCharType="begin"/></w:r>'
+                '<w:r><w:instrText xml:space="preserve"> DOCPROPERTY  LetterRegistrationNo  \\* MERGEFORMAT </w:instrText></w:r>'
+                '<w:r><w:fldChar w:fldCharType="separate"/></w:r>'
+                '<w:r><w:t>oldnumber</w:t></w:r>'
+                '<w:r><w:fldChar w:fldCharType="end"/></w:p>'
+                '<w:p><w:r><w:fldChar w:fldCharType="begin"/></w:r>'
                 '<w:r><w:instrText xml:space="preserve"> DOCPROPERTY  LetterProducerName  \\* MERGEFORMAT </w:instrText></w:r>'
                 '<w:r><w:fldChar w:fldCharType="separate"/></w:r>'
                 '<w:r><w:t>oldproducer</w:t></w:r>'
-                '<w:r><w:fldChar w:fldCharType="end"/></w:r></w:p>'
+                '<w:r><w:fldChar w:fldCharType="end"/></w:p>'
+                '<w:p><w:r><w:fldChar w:fldCharType="begin"/></w:r>'
+                '<w:r><w:instrText xml:space="preserve"> DOCPROPERTY  letterId  \\* MERGEFORMAT </w:instrText></w:r>'
+                '<w:r><w:fldChar w:fldCharType="separate"/></w:r>'
+                '<w:r><w:t>oldletterid</w:t></w:r>'
+                '<w:r><w:fldChar w:fldCharType="end"/></w:p>'
                 '<w:sectPr/></w:body></w:document>',
             )
             docx.writestr(
@@ -277,14 +292,19 @@ class LibreOfficeIntegrationTests(unittest.TestCase):
                 '<property fmtid="{D5CDD505-2E9C-101B-9397-08002B2CF9AE}" pid="3" name="ccReceivers">'
                 '<vt:lpwstr>oldcc</vt:lpwstr></property>'
                 '<property fmtid="{D5CDD505-2E9C-101B-9397-08002B2CF9AE}" pid="4" name="LetterProducerName">'
-                '<vt:lpwstr>oldproducer</vt:lpwstr></property></Properties>',
+                '<vt:lpwstr>oldproducer</vt:lpwstr></property>'
+                '<property fmtid="{D5CDD505-2E9C-101B-9397-08002B2CF9AE}" pid="5" name="letterId">'
+                '<vt:lpwstr>oldletterid</vt:lpwstr></property></Properties>',
             )
 
         config = parse_word_config(base64.b64encode(
             '<word-document><fields><field id="Receivers" mimetype="text/plain">'
             'نام گیرنده</field><field id="ccReceivers" mimetype="text/plain">'
-            'رونوشت</field><field id="LetterProducerName" mimetype="text/plain">'
-            'نام تولیدکننده</field></fields></word-document>'.encode("utf-8")
+            'رونوشت</field><field id="LetterRegistrationDate" mimetype="text/plain">'
+            '1405/09/30</field><field id="LetterRegistrationNo" mimetype="text/plain">'
+            '1405/123</field><field id="LetterProducerName" mimetype="text/plain">'
+            'نام تولیدکننده</field><field id="letterId" mimetype="text/plain">'
+            'A/123</field></fields></word-document>'.encode("utf-8")
         ).decode("ascii"))
         request = EditWordDocumentRequest(
             config=config,
@@ -303,11 +323,11 @@ class LibreOfficeIntegrationTests(unittest.TestCase):
         try:
             self.assertEqual(
                 handle.word_config_apply_report.updated_result_text_field_ids,
-                ("Receivers", "ccReceivers"),
+                ("Receivers", "ccReceivers", "LetterRegistrationDate", "LetterRegistrationNo"),
             )
             self.assertEqual(
                 handle.word_config_apply_report.updated_field_ids,
-                ("LetterProducerName",),
+                ("LetterProducerName", "letterId"),
             )
             layouts_by_name = {
                 item.custom_property_name: item
@@ -322,7 +342,10 @@ class LibreOfficeIntegrationTests(unittest.TestCase):
             )
             self.assertIn("نام گیرنده", handle.document.getText().getString())
             self.assertIn("رونوشت", handle.document.getText().getString())
+            self.assertIn("1405/09/30", handle.document.getText().getString())
+            self.assertIn("1405/123", handle.document.getText().getString())
             self.assertIn("نام تولیدکننده", handle.document.getText().getString())
+            self.assertIn("A/123", handle.document.getText().getString())
             self.assertNotIn("old", handle.document.getText().getString())
             text_fields = handle.document.getTextFields().createEnumeration()
             writer_field_names = []
@@ -335,6 +358,9 @@ class LibreOfficeIntegrationTests(unittest.TestCase):
             self.assertIn("Receivers", writer_field_names)
             self.assertIn("ccReceivers", writer_field_names)
             self.assertIn("LetterProducerName", writer_field_names)
+            self.assertIn("LetterRegistrationDate", writer_field_names)
+            self.assertIn("LetterRegistrationNo", writer_field_names)
+            self.assertIn("letterId", writer_field_names)
 
             handle.document.close(True)
             adapter.wait_for_close(handle)
@@ -352,7 +378,10 @@ class LibreOfficeIntegrationTests(unittest.TestCase):
             try:
                 self.assertIn("نام گیرنده", reopened.document.getText().getString())
                 self.assertIn("رونوشت", reopened.document.getText().getString())
+                self.assertIn("1405/09/30", reopened.document.getText().getString())
+                self.assertIn("1405/123", reopened.document.getText().getString())
                 self.assertIn("نام تولیدکننده", reopened.document.getText().getString())
+                self.assertIn("A/123", reopened.document.getText().getString())
                 reopened.document.close(True)
                 adapter.wait_for_close(reopened)
                 adapter.export_final_document(reopened)
