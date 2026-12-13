@@ -4601,3 +4601,10 @@ PR #19 code head `976f3e256be42c61e01f5744ab0373659222295f` passed all four CI w
 - Service start failure is reported as a warning rather than aborting before the GTK management window can launch; the XDG session helper retries and checks `/healthz` at desktop login.
 - The installer polls `is-active` and reports the observed state rather than treating an installed unit as active.
 - Draft PR #22 is stacked on PR #21. CI and clean Ubuntu target-machine install/reboot/Almas acceptance are pending.
+
+
+## 2026-12-13 — LibreOffice process-exit regression evidence (PR #21)
+
+- The dedicated LibreOffice UNO integration workflow passed on PR #21 head `6e411e9acee539ed202708ba8c64958021dc002e`.
+- The repeated field-text test now asserts the isolated LibreOffice process has exited after `export_final_document`, both for the initial session and a fresh reopen/round-trip.
+- This verifies the adapter's final-export cleanup path in CI. It does not prove that the interactive desktop window closes after a real Almas role-refresh event; that target test remains open.
