@@ -274,7 +274,7 @@ def _apply_native_result_text_ranges(
     }))
     return updated_ids, updated_indices, unsafe_range_field_indices
 
-def apply_exact_word_config_custom_properties(
+def apply_exact_word_config_fields(
     document: object,
     config: WordDocumentConfig,
     catalog: WriterDocumentCatalog,
@@ -401,4 +401,11 @@ def apply_exact_word_config_custom_properties(
     )
 
 
-__all__ = ["WordConfigApplyReport", "apply_exact_word_config_custom_properties"]
+# Backward-compatible name retained for callers from earlier bridge versions.
+apply_exact_word_config_custom_properties = apply_exact_word_config_fields
+
+__all__ = [
+    "WordConfigApplyReport",
+    "apply_exact_word_config_fields",
+    "apply_exact_word_config_custom_properties",
+]
