@@ -18,6 +18,7 @@ PR #14, branch `fix/native-field-result-text-20261213`, adds a result-text path 
 - accepts only exact custom-property-name matches from the read-only Writer catalog;
 - verifies the WordConfig field index, Writer enumeration index, UNO implementation name, exact Writer field `Name`, and anchor length before writing;
 - uses the existing rollback-compensated `XTextRange` batch helper;
+- compares Writer text ranges before batching; only proven-disjoint ranges are written, while overlapping or unprovable ranges are skipped and reported;
 - keeps image fields, external parameters, ambiguous candidates, marker-only candidates, and missing targets untouched;
 - reports result-text updates separately from custom-property updates.
 
