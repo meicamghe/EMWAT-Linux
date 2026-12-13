@@ -46,3 +46,9 @@ Signature rendering remains unresolved. Do not bind Image1 or any other image fi
 - Date/letter-number post-save layout and direction: newly reported regression; open.
 - Signature image rendering: still open.
 - This candidate is not a final release until these regressions and the other existing release gates pass.
+
+## Code-path hypothesis found during follow-up audit
+
+The current implementation contains an explicit component-reversal transform for exactly these field IDs: LetterRegistrationDate, LetterRegistrationNo, and ProduceDate. When its native-compatibility gate is enabled, slash- or hyphen-separated components are reversed (for example, 1405/09/30 becomes 30/09/1405). The gate is currently approximated from Writer custom-property names by looking for RtlDate; it is not a byte-for-byte reconstruction of the native Windows runtime dictionary. This makes the transform/gate a concrete candidate to inspect for the newly reported date/number order change, but does not prove it was enabled in the user's tested document. Inspect the new open diagnostics for gate state/source and exact sanitized input/output values before changing the transform. Do not remove the Windows-compatibility behavior globally or assume a visual bidi issue is the same as component reversal.
+
+The line-wrap/line-break symptom is separate until evidence shows otherwise. The range writer uses XTextRange.setString on verified anchors; inspect whether this changes run-level formatting, paragraph boundaries, or adjacent text in the actual imported letter. The current metadata-only inspector records paragraph adjustment and writing mode but not character-level bidi controls or a rendered before/after comparison.
