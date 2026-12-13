@@ -672,38 +672,40 @@ class LibreOfficeAdapter:
             # Keep unexpected parser/runtime failures value-free and non-blocking.
             handle.word_asset_inventory_error = "word_asset_inventory_unavailable"
 
+        catalog = None
         try:
             with handle.snapshot_lock:
                 catalog = inspect_writer_document(handle.document)
         except Exception:
             # Do not retain UNO exception text: it can contain document details.
+            # Still persist the partial request/asset metadata report below.
             handle.word_writer_evidence_error = "writer_inventory_unavailable"
             handle.template_mapping_inventory_error = "writer_inventory_unavailable"
-            return
 
-        try:
-            handle.word_writer_evidence = build_word_writer_evidence_report(
-                config, catalog
-            )
-        except Exception:
-            handle.word_writer_evidence_error = "writer_evidence_unavailable"
+        if catalog is not None:
+            try:
+                handle.word_writer_evidence = build_word_writer_evidence_report(
+                    config, catalog
+                )
+            except Exception:
+                handle.word_writer_evidence_error = "writer_evidence_unavailable"
 
-        try:
-            handle.template_mapping_inventory = inspect_template_mapping(
-                config, catalog
-            )
-        except Exception:
-            # Keep diagnostic status value-free; never retain document content.
-            handle.template_mapping_inventory_error = "template_mapping_inventory_unavailable"
+            try:
+                handle.template_mapping_inventory = inspect_template_mapping(
+                    config, catalog
+                )
+            except Exception:
+                # Keep diagnostic status value-free; never retain document content.
+                handle.template_mapping_inventory_error = "template_mapping_inventory_unavailable"
 
-        try:
-            handle.word_image_mapping_inventory = inspect_word_image_mapping(
-                config, catalog
-            )
-        except Exception:
-            handle.word_image_mapping_inventory_error = "word_image_mapping_inventory_unavailable"
+            try:
+                handle.word_image_mapping_inventory = inspect_word_image_mapping(
+                    config, catalog
+                )
+            except Exception:
+                handle.word_image_mapping_inventory_error = "word_image_mapping_inventory_unavailable"
 
-        # Strictly opt-in, local, metadata-only, and best-effort.
+        # Local, metadata-only, and best-effort; report even when Writer inspection fails.
         if self._diagnostics is not None:
             try:
                 self._diagnostics.write_open_report(
