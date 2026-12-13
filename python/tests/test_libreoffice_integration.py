@@ -269,17 +269,17 @@ class LibreOfficeIntegrationTests(unittest.TestCase):
                 '<w:r><w:instrText xml:space="preserve"> DOCPROPERTY  LetterRegistrationNo  \\* MERGEFORMAT </w:instrText></w:r>'
                 '<w:r><w:fldChar w:fldCharType="separate"/></w:r>'
                 '<w:r><w:t>oldnumber</w:t></w:r>'
-                '<w:r><w:fldChar w:fldCharType="end"/></w:p>'
+                '<w:r><w:fldChar w:fldCharType="end"/></w:r></w:p>'
                 '<w:p><w:r><w:fldChar w:fldCharType="begin"/></w:r>'
                 '<w:r><w:instrText xml:space="preserve"> DOCPROPERTY  LetterProducerName  \\* MERGEFORMAT </w:instrText></w:r>'
                 '<w:r><w:fldChar w:fldCharType="separate"/></w:r>'
                 '<w:r><w:t>oldproducer</w:t></w:r>'
-                '<w:r><w:fldChar w:fldCharType="end"/></w:p>'
+                '<w:r><w:fldChar w:fldCharType="end"/></w:r></w:p>'
                 '<w:p><w:r><w:fldChar w:fldCharType="begin"/></w:r>'
                 '<w:r><w:instrText xml:space="preserve"> DOCPROPERTY  letterId  \\* MERGEFORMAT </w:instrText></w:r>'
                 '<w:r><w:fldChar w:fldCharType="separate"/></w:r>'
                 '<w:r><w:t>oldletterid</w:t></w:r>'
-                '<w:r><w:fldChar w:fldCharType="end"/></w:p>'
+                '<w:r><w:fldChar w:fldCharType="end"/></w:r></w:p>'
                 '<w:sectPr/></w:body></w:document>',
             )
             docx.writestr(
