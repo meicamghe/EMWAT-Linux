@@ -43,10 +43,13 @@ def create_desktop_application(
     recovery_controller: Any | None = None,
     bridge_supervisor: Any | None = None,
     auto_start_bridge: bool = False,
+    stop_bridge_on_shutdown: bool = True,
 ) -> Any:
-    """Create GTK with optional, explicitly configured bridge auto-start."""
+    """Create GTK with optional bridge control and explicit shutdown ownership."""
     if type(auto_start_bridge) is not bool:
         raise ValueError("auto_start_bridge must be a boolean")
+    if type(stop_bridge_on_shutdown) is not bool:
+        raise ValueError("stop_bridge_on_shutdown must be a boolean")
     if auto_start_bridge and bridge_supervisor is None:
         raise ValueError("auto_start_bridge_requires_bridge_supervisor")
     try:
@@ -72,7 +75,7 @@ def create_desktop_application(
 
     def shutdown_bridge(_app: Any) -> None:
         nonlocal shutting_down
-        if bridge_supervisor is None:
+        if bridge_supervisor is None or not stop_bridge_on_shutdown:
             return
         # Serialize shutdown with button-triggered start/stop workers. Mark
         # shutdown first so a worker not yet scheduled cannot start afterward.
@@ -238,7 +241,7 @@ def create_desktop_application(
                 )
                 busy = state.value in ("starting", "stopping")
                 bridge_start.set_sensitive(
-                    not busy and state.value in ("idle", "stopped")
+                    not busy and state.value in ("idle", "stopped", "failed")
                 )
                 bridge_stop.set_sensitive(
                     not busy and state.value in ("running", "failed")
@@ -348,7 +351,13 @@ def create_desktop_application(
                 ).start()
                 return True
 
-            window.connect("close-request", request_window_close)
+            if stop_bridge_on_shutdown:
+                window.connect("close-request", request_window_close)
+            else:
+                window.connect(
+                    "close-request",
+                    lambda *_args: windows.__setitem__("main", None) or False,
+                )
         else:
             window.connect(
                 "close-request",
@@ -382,7 +391,7 @@ def create_desktop_application(
                 "Bridge فقط روی 127.0.0.1:1984 و با Origin ثبت‌شده الماس گام اجرا می‌شود. "
                 "Discard صریح تا زمان بازیابی پاسخ ویندوز با خطای محلی 409 متوقف می‌شود."
                 if bridge_supervisor is not None
-                else "بدون Supervisor پیکربندی‌شده، سرویس غیرفعال است."
+                else "سرویس پس‌زمینه توسط systemd مدیریت می‌شود؛ بستن این پنجره سرویس را متوقف نمی‌کند."
             )
         )
         note.set_xalign(0)
@@ -399,19 +408,24 @@ def create_desktop_application(
 
 
 def main(argv: Sequence[str] | None = None) -> int:
-    """Launch GTK and auto-start the evidence-configured loopback bridge."""
+    """Launch GTK management for the installed per-user systemd bridge."""
     parser = argparse.ArgumentParser(
         prog="emwat-linux",
         description="Open EMWAT Linux diagnostics and recovery controls.",
     )
     parser.parse_args(argv)
-    # The headless bridge is owned by emwat.service. The GTK process must
-    # never create a second listener on 127.0.0.1:1984 or stop the systemd
-    # service when its window closes.
+    # The headless bridge is owned by emwat-linux-bridge.service. The GTK process
+    # controls that unit but must never create a second listener or stop it
+    # merely because the management window closes.
+    from emwat_linux.systemd_user_service import (
+        create_default_systemd_user_service_controller,
+    )
+
     application = create_desktop_application(
         recovery_controller=create_default_recovery_controller(),
-        bridge_supervisor=None,
+        bridge_supervisor=create_default_systemd_user_service_controller(),
         auto_start_bridge=False,
+        stop_bridge_on_shutdown=False,
     )
     return int(application.run([]))
 
