@@ -65,7 +65,7 @@ This is the consolidated current reference for implementation progress, automate
 | ID | Issue | Current status | Acceptance evidence required |
 |---|---|---|---|
 | U-01 | Bridge not ready after install/reboot until manual restart | Draft PR #16 boot-readiness helper passed all four CI workflows on `52c8f1b`; target reboot acceptance remains open | Clean boot/login, no manual command, health + heartbeat + successful real Almas request |
-| U-02 | EMWAT management window absent after install | Draft PR #19 adds post-install launch when the graphical session is available; target verification pending | Installed launcher opens GTK window on target Ubuntu; Start/Stop/status work and window close leaves service running |
+| U-02 | EMWAT management window absent after install | Draft PR #19 adds post-install launch; Draft PR #22 retries user-systemd manager readiness and waits for active state before reporting success; target verification pending | Installed launcher opens GTK window on target Ubuntu; Start/Stop/status work and window close leaves service running |
 | U-03 | Recovery of latest edited letters from management UI | PR #18 adds immediate baseline and confirmed-save capture; PR #18 head `86ca87b` passed all four CI workflows (UNO integration, Python transport, Debian package, Ubuntu 26.04 offline installer). Installed UI and failure/restore acceptance remain open | Snapshot during edit/failure, visible list, restore, original preserved |
 | U-04 | Word/Writer post-save date and upper-left number layout/order | Open | Real Almas before/after render and saved/reopened DOCX comparison |
 | U-05 | Unexpected line break/spacing after date and number | Open | Anchor/paragraph/run evidence across write, save/export and Almas reopen |
@@ -101,6 +101,7 @@ At this documentation update, PR #15 is Draft/open and stacked on PR #14; PR #14
 - [PR #18 — Recovery baseline/save capture](https://github.com/meicamghe/EMWAT-Linux/pull/18)
 - [PR #19 — isolate installer helper and launch management UI](https://github.com/meicamghe/EMWAT-Linux/pull/19)
 - [PR #20 — opt-in local Word/signature payload capture](https://github.com/meicamghe/EMWAT-Linux/pull/20)
+- [PR #22 — installer user-manager readiness](https://github.com/meicamghe/EMWAT-Linux/pull/22)
 - [PR #17 — GTK/systemd management controls](https://github.com/meicamghe/EMWAT-Linux/pull/17)
 - [PR #16 — health-verified startup helper](https://github.com/meicamghe/EMWAT-Linux/pull/16)
 
