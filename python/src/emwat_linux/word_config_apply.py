@@ -26,6 +26,7 @@ from emwat_linux.word_config_updates import (
 from emwat_linux.word_fields import decode_word_fields
 from emwat_linux.writer_inspector import WriterDocumentCatalog
 from emwat_linux.writer_properties import set_custom_document_properties_and_refresh
+from emwat_linux.writer_fields import set_writer_text_ranges
 
 
 @dataclass(frozen=True)
@@ -38,6 +39,9 @@ class WordConfigApplyReport:
     native_result_text_candidates: tuple[dict[str, object], ...] = ()
     native_result_text_unmapped_field_indices: tuple[int, ...] = ()
     native_result_text_ambiguous_field_indices: tuple[int, ...] = ()
+    updated_result_text_field_ids: tuple[str, ...] = ()
+    updated_result_text_field_indices: tuple[int, ...] = ()
+    native_result_text_update_error: str | None = None
 
 
 _NATIVE_RESULT_TEXT_MARKERS = {
@@ -109,6 +113,110 @@ def _native_result_text_candidate_report(
         })
     return tuple(candidates), tuple(unmapped), tuple(ambiguous)
 
+
+
+def _apply_native_result_text_ranges(
+    document: object,
+    decoded_fields: tuple[object, ...],
+    catalog: WriterDocumentCatalog,
+    candidates: tuple[dict[str, object], ...],
+    *,
+    native_compatibility_enabled: bool,
+) -> tuple[tuple[str, ...], tuple[int, ...]]:
+    """Apply exact DocInfo.Custom result ranges for native Field.Result.Text IDs.
+
+    Writer's imported DocInfo.Custom fields expose no writable Content property
+    in the supplied fixtures. Their exact XTextRange anchor is the available
+    result-text target. A range is eligible only when its custom-property Name,
+    enumeration index, implementation name, and captured anchor length all
+    match the read-only catalog. No paragraph, bookmark, position, or fuzzy
+    matching is used.
+    """
+    if not candidates:
+        return (), ()
+
+    fields = document.getTextFields()
+    enumeration = fields.createEnumeration()
+    writer_objects: list[object] = []
+    while enumeration.hasMoreElements():
+        writer_objects.append(enumeration.nextElement())
+
+    metadata_by_index = {
+        item.enumeration_index: item for item in catalog.text_fields
+    }
+    prepared: list[tuple[object, str]] = []
+    prepared_ids: list[str] = []
+    prepared_indices: list[int] = []
+    seen_indices: set[int] = set()
+
+    for candidate in candidates:
+        field_index = candidate.get("word_config_field_index")
+        writer_index = candidate.get("writer_text_field_index")
+        field_id = candidate.get("field_id")
+        if (
+            type(field_index) is not int
+            or type(writer_index) is not int
+            or not isinstance(field_id, str)
+            or not 0 <= field_index < len(decoded_fields)
+            or not 0 <= writer_index < len(writer_objects)
+            or writer_index in seen_indices
+        ):
+            continue
+
+        source = decoded_fields[field_index]
+        metadata = metadata_by_index.get(writer_index)
+        if (
+            metadata is None
+            or metadata.custom_property_name != field_id
+            or not metadata.anchor_present
+            or metadata.anchor_text_length_chars is None
+            or candidate.get("match_kind") not in {
+                "custom_property_name",
+                "anchor_marker_and_custom_property",
+            }
+            or getattr(source, "field_id", None) != field_id
+            or bool(getattr(source, "is_image", False))
+            or getattr(source, "external_parameter", None)
+            or not isinstance(getattr(source, "value", None), str)
+            or native_fill_image_field_destination(
+                field_id, catalog.custom_document_properties_in_info_order
+            ) != "field_result_text"
+        ):
+            continue
+
+        writer_field = writer_objects[writer_index]
+        try:
+            implementation = str(writer_field.getImplementationName())
+            if implementation != metadata.implementation_name:
+                continue
+            if str(writer_field.getPropertyValue("Name")) != field_id:
+                continue
+            anchor = writer_field.getAnchor()
+            if anchor is None:
+                continue
+            current = anchor.getString()
+            if (
+                not isinstance(current, str)
+                or len(current) != metadata.anchor_text_length_chars
+                or not callable(getattr(anchor, "setString", None))
+            ):
+                continue
+        except Exception:
+            continue
+
+        value = apply_native_special_field_transform(
+            field_id,
+            source.value,
+            native_compatibility_enabled=native_compatibility_enabled,
+        )
+        prepared.append((anchor, value))
+        prepared_ids.append(field_id)
+        prepared_indices.append(field_index)
+        seen_indices.add(writer_index)
+
+    if prepared:
+        set_writer_text_ranges(tuple(prepared))
+    return tuple(prepared_ids), tuple(prepared_indices)
 
 def apply_exact_word_config_custom_properties(
     document: object,
@@ -196,6 +304,25 @@ def apply_exact_word_config_custom_properties(
             document, as_custom_property_update_mapping(transformed)
         )
 
+    updated_result_text_ids: tuple[str, ...] = ()
+    updated_result_text_indices: tuple[int, ...] = ()
+    result_text_update_error: str | None = None
+    try:
+        (
+            updated_result_text_ids,
+            updated_result_text_indices,
+        ) = _apply_native_result_text_ranges(
+            document,
+            decoded,
+            catalog,
+            native_result_text_candidates,
+            native_compatibility_enabled=native_gate,
+        )
+    except Exception:
+        # Keep document opening best-effort. The range helper compensates any
+        # partial batch; retain only a fixed diagnostic code, never UNO text.
+        result_text_update_error = "native_result_text_range_update_failed"
+
     return WordConfigApplyReport(
         updated_field_ids=tuple(item.field_id for item in transformed),
         updated_field_indices=tuple(item.field_index for item in transformed),
@@ -209,6 +336,9 @@ def apply_exact_word_config_custom_properties(
         native_result_text_candidates=native_result_text_candidates,
         native_result_text_unmapped_field_indices=native_result_text_unmapped,
         native_result_text_ambiguous_field_indices=native_result_text_ambiguous,
+        updated_result_text_field_ids=updated_result_text_ids,
+        updated_result_text_field_indices=updated_result_text_indices,
+        native_result_text_update_error=result_text_update_error,
     )
 
 
