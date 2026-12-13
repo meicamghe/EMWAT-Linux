@@ -250,8 +250,8 @@ def _apply_native_result_text_ranges(
                 if (
                     same_empty_region
                     or (
-                        compare_starts(left_end, right_start) > 0
-                        and compare_starts(right_end, left_start) > 0
+                        compare_starts(left_end, right_start) < 0
+                        and compare_starts(right_end, left_start) < 0
                     )
                 ):
                     overlapping_positions.update((left_index, right_index))
