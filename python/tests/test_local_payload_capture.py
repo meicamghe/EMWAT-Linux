@@ -77,6 +77,18 @@ class LocalPayloadCaptureTests(unittest.TestCase):
             for path in capture_dir.iterdir():
                 self.assertEqual(stat.S_IMODE(path.stat().st_mode), 0o600, path.name)
 
+            final_document = bytes.fromhex("d0cf11e0a1b11ae1") + b"returned-to-almas"
+            LocalPayloadCapture(root).complete_capture(capture_dir, final_document)
+            self.assertEqual((capture_dir / "finalWordBody.bin").read_bytes(), final_document)
+            completed_manifest = json.loads(
+                (capture_dir / "manifest.json").read_text(encoding="utf-8")
+            )
+            self.assertTrue(completed_manifest["final_document_returned"])
+            self.assertEqual(
+                completed_manifest["files"]["finalWordBody.bin"]["size_bytes"],
+                len(final_document),
+            )
+
     def test_capture_retention_keeps_only_the_newest_configured_count(self):
         request, *_ = make_request()
         with tempfile.TemporaryDirectory() as temporary:
