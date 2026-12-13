@@ -106,7 +106,8 @@ class FakeRangePosition:
 
 class FakeCompareText:
     def compareRegionStarts(self, left, right):
-        return (left.position > right.position) - (left.position < right.position)
+        # UNO returns 1 when the left range is before the right range.
+        return (left.position < right.position) - (left.position > right.position)
 
 
 class FakePositionedRange(FakeTextRange):
