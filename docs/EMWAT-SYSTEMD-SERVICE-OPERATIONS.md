@@ -109,3 +109,11 @@ The user reports that after installation and a full system restart the service a
 The reported installer output also included `Local: 13: Syntax error: end of file unexpected (expecting "fi")`. Its source and relationship to service readiness or the missing management window remain unverified; reproduce it before attributing cause.
 
 See [consolidated user issue register](USER-ACCEPTANCE-AND-OPEN-ISSUES-2026-12-13.md).
+
+## Candidate startup readiness hardening — PR #16
+
+The candidate session helper now retries access to the per-user systemd manager, waits for the graphical session, imports the live environment, avoids restarting an already healthy bridge, and polls the loopback `/healthz` endpoint after recovery. A running unit without a successful health response is not considered ready.
+
+This is still a Draft change. It must pass CI and be tested after a full reboot on the target Ubuntu desktop without manually restarting the unit. A successful health response is necessary but does not replace a real Almas request/response test.
+
+See [desktop session startup readiness](DESKTOP-SESSION-STARTUP-READINESS-2026-12-13.md) for exact acceptance steps and limitations.
