@@ -19,6 +19,10 @@ class WriterTextFieldInfo:
     anchor_present: bool = False
     anchor_text_length_chars: int | None = None
     anchor_marker_kind: str | None = None
+    paragraph_adjustment: str | None = None
+    paragraph_writing_mode: str | None = None
+    paragraph_last_line_adjustment: str | None = None
+    paragraph_expand_single_word: bool | None = None
 
 
 @dataclass(frozen=True)
@@ -172,6 +176,46 @@ def _anchor_metadata(
     return True, len(anchor_text), _known_anchor_marker_kind(anchor_text)
 
 
+
+def _paragraph_layout(
+    content: object,
+) -> tuple[str | None, str | None, str | None, bool | None]:
+    """Read only paragraph layout enums from a text-content anchor."""
+    try:
+        anchor = content.getAnchor()
+        if anchor is None:
+            return None, None, None, None
+        text = anchor.getText()
+        create_cursor = getattr(text, "createTextCursorByRange", None)
+        if not callable(create_cursor):
+            return None, None, None, None
+        cursor = create_cursor(anchor)
+        collapse = getattr(cursor, "collapseToStart", None)
+        if callable(collapse):
+            collapse()
+    except Exception:
+        return None, None, None, None
+
+    values: dict[str, object | None] = {}
+    for name in (
+        "ParaAdjust",
+        "WritingMode",
+        "ParaLastLineAdjust",
+        "ParaExpandSingleWord",
+    ):
+        try:
+            values[name] = cursor.getPropertyValue(name)
+        except Exception:
+            values[name] = None
+
+    expand = values["ParaExpandSingleWord"]
+    return (
+        _safe_enum_name(values["ParaAdjust"]),
+        _safe_enum_name(values["WritingMode"]),
+        _safe_enum_name(values["ParaLastLineAdjust"]),
+        expand if isinstance(expand, bool) else None,
+    )
+
 def _shape_metadata(
     content: object,
     property_names: tuple[str, ...],
@@ -267,6 +311,12 @@ def _text_fields(document: object, warnings: list[str]) -> tuple[WriterTextField
         anchor_present, anchor_text_length, anchor_marker_kind = _anchor_metadata(
             field, "text_field", warnings
         )
+        (
+            paragraph_adjustment,
+            paragraph_writing_mode,
+            paragraph_last_line_adjustment,
+            paragraph_expand_single_word,
+        ) = _paragraph_layout(field)
         result.append(
             WriterTextFieldInfo(
                 implementation_name=implementation,
@@ -277,6 +327,10 @@ def _text_fields(document: object, warnings: list[str]) -> tuple[WriterTextField
                 anchor_present=anchor_present,
                 anchor_text_length_chars=anchor_text_length,
                 anchor_marker_kind=anchor_marker_kind,
+                paragraph_adjustment=paragraph_adjustment,
+                paragraph_writing_mode=paragraph_writing_mode,
+                paragraph_last_line_adjustment=paragraph_last_line_adjustment,
+                paragraph_expand_single_word=paragraph_expand_single_word,
             )
         )
         enumeration_index += 1
