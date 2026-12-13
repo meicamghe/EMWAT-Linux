@@ -22,7 +22,7 @@
 2. The two letters use different destinations: in `half`, `LetterRegistrationDate` and `LetterRegistrationNo` are result-text candidates; in `full`, they use the existing custom-property path.
 3. `letterId` is a distinct target and remains independent from `LetterRegistrationNo`.
 4. `ReceiverDeps` and `ReceiverCeremonialUnits` remain unmapped in the supplied `half` report.
-5. The supplied full report has `unsupported_image_payload_format`; the half report records an empty `signData` payload and missing optional image bindings. `letterImages` is absent in both reports. PR #14 now adds diagnostic-only per-field image error capture (index, fixed error code, payload length and coarse kind) while preserving strict image application behavior.
+5. The supplied full report has `unsupported_image_payload_format`; the half report records an empty `signData` payload and missing optional image bindings. `letterImages` is absent in both reports. PR #14 now adds diagnostic-only per-field image error capture (index, fixed error code, payload length and coarse kind) plus a value-free check for non-null Writer `Graphic` data, while preserving strict image application behavior.
 6. `Image1` is not identified as a specific signer image. No arbitrary image-to-signature mapping is made.
 
 ## Recipient layout diagnostics
