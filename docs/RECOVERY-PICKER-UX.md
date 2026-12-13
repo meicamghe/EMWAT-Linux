@@ -130,3 +130,11 @@ Keep this view thin: all catalog, restore, discard, and validation behavior stay
 ## Accepted project decision
 
 The project owner selected GTK 4 + Python/PyGObject for the Linux-only control UI and LibreOffice Writer via UNO for document editing. This picker is a GTK view, not an editor. The authoritative scope and cost/licensing requirements are in [LINUX-PRODUCT-DECISIONS.md](LINUX-PRODUCT-DECISIONS.md).
+
+## Installed product acceptance gap — 2026-12-13
+
+The user reports that the expected EMWAT management window is absent after installation and expects that window to expose recovery of the latest edited letters when final save fails. This UX contract and the recovery store/controller are not sufficient evidence that the packaged launcher, GTK window, automatic snapshot capture and restore workflow are integrated and usable.
+
+Release acceptance must demonstrate automatic recoverable snapshot creation during real letter editing; preservation after failed/aborted final save; listing in the installed management window; explicit restore without silently overwriting the original; and retention until successful final save is established or the user explicitly discards the snapshot.
+
+See [consolidated user issue register](USER-ACCEPTANCE-AND-OPEN-ISSUES-2026-12-13.md).
