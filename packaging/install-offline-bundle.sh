@@ -196,6 +196,34 @@ if [ -n "${SUDO_USER:-}" ] && [ "$SUDO_USER" != root ] && command -v runuser >/d
             DBUS_SESSION_BUS_ADDRESS="unix:path=$user_bus" \
             systemctl --user --no-pager --full status emwat-linux-bridge.service
         echo "EMWAT user service is active for $SUDO_USER."
+
+        # Launch the management window after a successful install when the
+        # user's graphical session is available. Keep a per-user log so a
+        # failed GTK launch is diagnosable instead of disappearing silently.
+        session_environment=$(runuser -u "$SUDO_USER" -- env \
+            HOME="$user_home" \
+            XDG_RUNTIME_DIR="/run/user/$user_uid" \
+            DBUS_SESSION_BUS_ADDRESS="unix:path=$user_bus" \
+            systemctl --user show-environment 2>/dev/null || true)
+        session_display=$(printf '%s\\n' "$session_environment" | sed -n 's/^DISPLAY=//p' | tail -n 1)
+        session_wayland=$(printf '%s\\n' "$session_environment" | sed -n 's/^WAYLAND_DISPLAY=//p' | tail -n 1)
+        session_xauthority=$(printf '%s\\n' "$session_environment" | sed -n 's/^XAUTHORITY=//p' | tail -n 1)
+        session_display=${session_display:-${DISPLAY:-}}
+        session_wayland=${session_wayland:-${WAYLAND_DISPLAY:-}}
+        session_xauthority=${session_xauthority:-${XAUTHORITY:-}}
+        if [ -n "$session_display" ] || [ -n "$session_wayland" ]; then
+            runuser -u "$SUDO_USER" -- env \
+                HOME="$user_home" \
+                XDG_RUNTIME_DIR="/run/user/$user_uid" \
+                DBUS_SESSION_BUS_ADDRESS="unix:path=$user_bus" \
+                DISPLAY="$session_display" \
+                WAYLAND_DISPLAY="$session_wayland" \
+                XAUTHORITY="$session_xauthority" \
+                sh -c 'exec /usr/bin/emwat-linux >> "$HOME/.local/share/emwat-linux/management-window.log" 2>&1 </dev/null' &
+            echo "EMWAT management window launch requested for $SUDO_USER."
+        else
+            echo "EMWAT management window is installed in Applications; no graphical display was available to open it automatically."
+        fi
     else
         echo "EMWAT service unit was installed for $SUDO_USER but is not active: no user session bus was found."
         echo "Log into the Ubuntu desktop, then run: systemctl --user daemon-reload && systemctl --user enable --now emwat-linux-bridge.service"
