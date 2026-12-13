@@ -132,7 +132,7 @@ class WordAssetMappingTests(unittest.TestCase):
             "<word-document><fields>"
             "<field id='SignsStart&#8224;SignsEnd' "
             "mimetype='image/png' paramId='signData' separator='&amp;' "
-            "concater='\n' concator='\r' encryption='base64'/>"
+            "concater='\\n' concator='\\r' encryption='base64'/>"
             "<field id='SignOfSignerStart0&#8224;SignOfSignerEnd0' "
             "mimetype='image/png' encryption='base64'>AQID</field>"
             "</fields></word-document>"
@@ -153,8 +153,8 @@ class WordAssetMappingTests(unittest.TestCase):
         reference = inventory.external_image_parameters[0]
         self.assertEqual(reference.parameter_id, "signData")
         self.assertEqual(reference.separator, "&")
-        self.assertEqual(reference.concater, "\n")
-        self.assertEqual(reference.concator, "\r")
+        self.assertEqual(reference.concater, "\\n")
+        self.assertEqual(reference.concator, "\\r")
         self.assertEqual(reference.encryption, "base64")
 
     def test_rejects_signature_twin_field_without_image_mime(self):
