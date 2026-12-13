@@ -314,9 +314,11 @@ def apply_exact_word_config_fields(
     }
     # The native +0x64 gate is the document's custom-property dictionary,
     # not the set of imported Writer DocInfo.Custom text fields.
-    native_gate = should_enable_native_special_field_transform(
-        catalog.custom_document_properties_in_info_order
-    )
+    # Do not infer the native Windows RtlDate runtime gate from Writer's
+    # imported custom-property list. Live Almas testing showed that this proxy
+    # can reverse an already-correct date/number value. Keep the compatibility
+    # transform dormant until the exact native gate can be observed reliably.
+    native_gate = False
 
     eligible = tuple(
         candidate
@@ -416,11 +418,7 @@ def apply_exact_word_config_fields(
         updated_field_indices=tuple(item.field_index for item in transformed),
         skipped_field_indices=tuple(sorted(skipped)),
         native_transform_gate_enabled=native_gate,
-        native_transform_gate_source=(
-            "writer_custom_document_properties"
-            if native_gate
-            else "writer_custom_document_properties_without_marker"
-        ),
+        native_transform_gate_source="native_runtime_gate_not_proven",
         native_result_text_candidates=native_result_text_candidates,
         native_result_text_unmapped_field_indices=native_result_text_unmapped,
         native_result_text_ambiguous_field_indices=native_result_text_ambiguous,
