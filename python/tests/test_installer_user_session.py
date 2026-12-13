@@ -80,6 +80,17 @@ class OfflineUserSessionInstallerTests(unittest.TestCase):
             self.assertIn("EMWAT_DIAGNOSTICS=1", config.read_text(encoding="utf-8"))
             self.assertIn(str(session_target), desktop.read_text(encoding="utf-8"))
 
+    def test_offline_bundle_uses_isolated_helper_and_launches_management_window(self):
+        installer = (PACKAGING / "install-offline-bundle.sh").read_text(encoding="utf-8")
+        builder = (PACKAGING / "build-offline-bundle.sh").read_text(encoding="utf-8")
+        self.assertIn('user_session_source="$bundle_dir/install-user-session.sh"', installer)
+        self.assertIn('sh "$user_session_source"', installer)
+        self.assertNotIn('sh -eu -c', installer)
+        self.assertIn('install-user-session.sh" "$bundle/install-user-session.sh"', builder)
+        self.assertIn('/usr/bin/emwat-linux', installer)
+        self.assertIn('management-window.log', installer)
+        self.assertIn('no graphical display was available', installer)
+
     def test_helper_preserves_explicit_diagnostics_opt_out(self):
         with tempfile.TemporaryDirectory() as temporary:
             root = Path(temporary)
