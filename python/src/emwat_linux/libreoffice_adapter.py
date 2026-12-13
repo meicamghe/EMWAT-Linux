@@ -451,8 +451,14 @@ class LibreOfficeAdapter:
             document.storeToURL(_file_url(saved_state_path), snapshot_properties)
             if not saved_state_path.is_file():
                 raise RuntimeError("libreoffice_initial_saved_state_missing")
-            if not saved_state_path.read_bytes().startswith(_CFB_SIGNATURE):
+            initial_saved_payload = saved_state_path.read_bytes()
+            if not initial_saved_payload.startswith(_CFB_SIGNATURE):
                 raise RuntimeError("libreoffice_initial_saved_state_invalid")
+            # Publish a recovery baseline immediately. Waiting for the first
+            # periodic interval leaves short sessions with no recoverable copy.
+            self._recovery_store.save_snapshot(
+                recovery_session_id, initial_saved_payload
+            )
             handle = _OfficeHandle(
                 process=process,
                 document=document,
@@ -572,6 +578,15 @@ class LibreOfficeAdapter:
                         raise RuntimeError("confirmed_saved_state_export_invalid")
                     temporary.replace(destination)
                     handle.saved_snapshot_error = None
+                    try:
+                        self._recovery_store.save_snapshot(
+                            handle.recovery_session_id, destination.read_bytes()
+                        )
+                        handle.recovery_error = None
+                    except Exception as recovery_exc:
+                        # The Word save is confirmed even if the separate
+                        # recovery store is temporarily unavailable.
+                        handle.recovery_error = recovery_exc
                 finally:
                     handle.saved_snapshot_in_progress = False
             handle.close_trace.record("saved_state_succeeded")

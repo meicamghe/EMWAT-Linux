@@ -651,6 +651,15 @@ class LibreOfficeIntegrationTests(unittest.TestCase):
             on_saved=lambda: saved_events.append("saved"),
         )
         try:
+            # Recovery must exist immediately after open, before the first
+            # periodic timer tick, so a short-lived failed session is recoverable.
+            immediate_snapshots = recovery_store.list_snapshots()
+            self.assertTrue(immediate_snapshots, "initial_recovery_baseline_missing")
+            self.assertEqual(immediate_snapshots[0].session_id, handle.recovery_session_id)
+            self.assertEqual(
+                recovery_store.load_snapshot(handle.recovery_session_id),
+                handle.saved_document_path.read_bytes(),
+            )
             self.assertIsNotNone(handle.word_writer_evidence)
             self.assertIsNone(handle.word_writer_evidence_error)
             self.assertEqual(handle.word_writer_evidence.fields, ())
@@ -720,6 +729,10 @@ class LibreOfficeIntegrationTests(unittest.TestCase):
             # this confirmed state before the later close handoff.
             handle.document.store()
             self.assertEqual(saved_events, ["saved"])
+            self.assertEqual(
+                recovery_store.load_snapshot(handle.recovery_session_id),
+                handle.saved_document_path.read_bytes(),
+            )
             handle.document.close(True)
             close_event = adapter.wait_for_close(handle)
             self.assertEqual(close_event.disposition, CloseDisposition.CLOSED)

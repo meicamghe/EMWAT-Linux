@@ -76,3 +76,10 @@ or oversized payload fails closed before decryption or document parsing.
 
 Regression tests cover the bounded read and simulate a path-check race in
 which a regular snapshot is replaced by a symlink before the descriptor open.
+
+
+## Immediate baseline and confirmed-save Recovery snapshots — candidate PR #18
+
+The Writer adapter now publishes its initial post-field-fill baseline into the Recovery store immediately after validating the first saved Word copy. A confirmed Writer save also refreshes the Recovery store, while periodic snapshots continue to cover dirty edits between saves. This removes the prior gap where a short session could end before the first periodic snapshot existed.
+
+See [Recovery immediate baseline and save capture](RECOVERY-IMMEDIATE-BASELINE-AND-SAVE-CAPTURE-2026-12-13.md). The installed GTK picker, interrupted-save recovery, explicit restore, and target-VM crash behavior remain open acceptance requirements.

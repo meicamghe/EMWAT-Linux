@@ -48,6 +48,7 @@ EMWAT واسط محلی بین اتوماسیون تحت وب الماس گام 
 - [گزارش‌گیری خودکار و محلی Word/Writer](docs/LOCAL-DIAGNOSTICS.md)
 - [آماده‌سازی سرویس پس از ورود به نشست دسکتاپ](docs/DESKTOP-SESSION-STARTUP-READINESS-2026-12-13.md)
 - [اتصال پنجره GTK به مدیریت سرویس systemd](docs/GTK-MANAGEMENT-WINDOW-AND-SYSTEMD-CONTROL-2026-12-13.md)
+- [ثبت فوری نسخه پایه و ذخیره پس از Save در Recovery](docs/RECOVERY-IMMEDIATE-BASELINE-AND-SAVE-CAPTURE-2026-12-13.md)
 - [نگاشت Field.Result.Text و تشخیص چیدمان گیرنده](docs/WORDCONFIG-RESULT-TEXT-UPDATE-2026-12-13.md)
 - [نصب و حذف per-user لانچر دسکتاپ](packaging/README.md)
 - [اعتبارسنجی runtime نسخه Windows با Winux/Wine](docs/WINUX-RUNTIME-VALIDATION.md)
