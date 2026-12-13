@@ -260,6 +260,11 @@ class LibreOfficeIntegrationTests(unittest.TestCase):
                 '<w:r><w:fldChar w:fldCharType="separate"/></w:r>'
                 '<w:r><w:t>oldcc</w:t></w:r>'
                 '<w:r><w:fldChar w:fldCharType="end"/></w:r></w:p>'
+                '<w:p><w:r><w:fldChar w:fldCharType="begin"/></w:r>'
+                '<w:r><w:instrText xml:space="preserve"> DOCPROPERTY  LetterProducerName  \\* MERGEFORMAT </w:instrText></w:r>'
+                '<w:r><w:fldChar w:fldCharType="separate"/></w:r>'
+                '<w:r><w:t>oldproducer</w:t></w:r>'
+                '<w:r><w:fldChar w:fldCharType="end"/></w:r></w:p>'
                 '<w:sectPr/></w:body></w:document>',
             )
             docx.writestr(
@@ -270,13 +275,16 @@ class LibreOfficeIntegrationTests(unittest.TestCase):
                 '<property fmtid="{D5CDD505-2E9C-101B-9397-08002B2CF9AE}" pid="2" name="Receivers">'
                 '<vt:lpwstr>old</vt:lpwstr></property>'
                 '<property fmtid="{D5CDD505-2E9C-101B-9397-08002B2CF9AE}" pid="3" name="ccReceivers">'
-                '<vt:lpwstr>oldcc</vt:lpwstr></property></Properties>',
+                '<vt:lpwstr>oldcc</vt:lpwstr></property>'
+                '<property fmtid="{D5CDD505-2E9C-101B-9397-08002B2CF9AE}" pid="4" name="LetterProducerName">'
+                '<vt:lpwstr>oldproducer</vt:lpwstr></property></Properties>',
             )
 
         config = parse_word_config(base64.b64encode(
             '<word-document><fields><field id="Receivers" mimetype="text/plain">'
             'نام گیرنده</field><field id="ccReceivers" mimetype="text/plain">'
-            'رونوشت</field></fields></word-document>'.encode("utf-8")
+            'رونوشت</field><field id="LetterProducerName" mimetype="text/plain">'
+            'نام تولیدکننده</field></fields></word-document>'.encode("utf-8")
         ).decode("ascii"))
         request = EditWordDocumentRequest(
             config=config,
@@ -297,6 +305,10 @@ class LibreOfficeIntegrationTests(unittest.TestCase):
                 handle.word_config_apply_report.updated_result_text_field_ids,
                 ("Receivers", "ccReceivers"),
             )
+            self.assertEqual(
+                handle.word_config_apply_report.updated_field_ids,
+                ("LetterProducerName",),
+            )
             layout = handle.word_writer_evidence.writer_text_field_details[0]
             self.assertIsNotNone(layout.paragraph_adjustment)
             self.assertIsNotNone(layout.paragraph_writing_mode)
@@ -305,6 +317,7 @@ class LibreOfficeIntegrationTests(unittest.TestCase):
             )
             self.assertIn("نام گیرنده", handle.document.getText().getString())
             self.assertIn("رونوشت", handle.document.getText().getString())
+            self.assertIn("نام تولیدکننده", handle.document.getText().getString())
             self.assertNotIn("old", handle.document.getText().getString())
             text_fields = handle.document.getTextFields().createEnumeration()
             writer_field_names = []
@@ -316,6 +329,7 @@ class LibreOfficeIntegrationTests(unittest.TestCase):
                     continue
             self.assertIn("Receivers", writer_field_names)
             self.assertIn("ccReceivers", writer_field_names)
+            self.assertIn("LetterProducerName", writer_field_names)
 
             handle.document.close(True)
             adapter.wait_for_close(handle)
@@ -333,6 +347,7 @@ class LibreOfficeIntegrationTests(unittest.TestCase):
             try:
                 self.assertIn("نام گیرنده", reopened.document.getText().getString())
                 self.assertIn("رونوشت", reopened.document.getText().getString())
+                self.assertIn("نام تولیدکننده", reopened.document.getText().getString())
                 reopened.document.close(True)
                 adapter.wait_for_close(reopened)
                 adapter.export_final_document(reopened)
