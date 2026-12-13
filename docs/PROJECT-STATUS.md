@@ -4588,3 +4588,8 @@ No final package is approved. Continue to require real target-machine acceptance
 - `letterImages` is preserved raw and is not decoded using signData rules.
 - Capture failure before Writer open is fail-closed in explicit capture mode. Failure to attach the final returned file does not suppress a valid Almas response.
 - Target acceptance requires enabling capture for the two real letters and comparing field IDs/values, actual non-empty signature segments and final Writer output. Do not leave payload capture enabled during normal production use.
+
+
+## CI update — installer helper and management launch (PR #19)
+
+PR #19 code head `976f3e256be42c61e01f5744ab0373659222295f` passed all four CI workflows: Python bridge transport, GTK desktop smoke, Linux Debian package lifecycle, and Ubuntu 26.04 offline installer. The offline workflow validated installer scripts, built the new helper into the bundle, and completed clean offline-container installation. This still does not replace a real clean Ubuntu desktop install and GUI launch test.
