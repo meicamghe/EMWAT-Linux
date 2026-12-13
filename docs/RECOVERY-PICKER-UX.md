@@ -138,3 +138,9 @@ The user reports that the expected EMWAT management window is absent after insta
 Release acceptance must demonstrate automatic recoverable snapshot creation during real letter editing; preservation after failed/aborted final save; listing in the installed management window; explicit restore without silently overwriting the original; and retention until successful final save is established or the user explicitly discards the snapshot.
 
 See [consolidated user issue register](USER-ACCEPTANCE-AND-OPEN-ISSUES-2026-12-13.md).
+
+## Systemd-owned service control — candidate integration
+
+The normal desktop entry point must control the already-installed `emwat-linux-bridge.service` through a per-user systemd client. It must not create a second listener or stop the service merely because the GTK window closes. The systemd controller must treat a healthy loopback `/healthz` response as part of readiness, not rely on `ActiveState=active` alone.
+
+The GTK/systemd control integration and its remaining target-machine acceptance are documented in [GTK management window and systemd service controls](GTK-MANAGEMENT-WINDOW-AND-SYSTEMD-CONTROL-2026-12-13.md). Recovery capture/restore remains independently gated.
