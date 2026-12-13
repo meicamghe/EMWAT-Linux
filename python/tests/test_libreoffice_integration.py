@@ -226,6 +226,12 @@ class LibreOfficeIntegrationTests(unittest.TestCase):
 
 
     def test_native_receivers_result_text_is_written_to_exact_docinfo_anchor(self):
+        from emwat_linux.word_config_apply import apply_exact_word_config_fields
+        from emwat_linux.writer_inspector import inspect_writer_document
+
+        # Start from a minimal DOCX, then create real Writer DocInfo.Custom
+        # fields through UNO. A docProps/custom.xml property by itself does not
+        # guarantee that Writer imports a corresponding DOCPROPERTY field.
         archive = io.BytesIO()
         with zipfile.ZipFile(archive, "w", zipfile.ZIP_DEFLATED) as docx:
             docx.writestr(
@@ -235,7 +241,6 @@ class LibreOfficeIntegrationTests(unittest.TestCase):
                 '<Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>'
                 '<Default Extension="xml" ContentType="application/xml"/>'
                 '<Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/>'
-                '<Override PartName="/docProps/custom.xml" ContentType="application/vnd.openxmlformats-officedocument.custom-properties+xml"/>'
                 '</Types>',
             )
             docx.writestr(
@@ -243,67 +248,14 @@ class LibreOfficeIntegrationTests(unittest.TestCase):
                 '<?xml version="1.0" encoding="UTF-8"?>'
                 '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">'
                 '<Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/>'
-                '<Relationship Id="rId2" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/custom-properties" Target="docProps/custom.xml"/>'
                 '</Relationships>',
             )
             docx.writestr(
                 "word/document.xml",
                 '<?xml version="1.0" encoding="UTF-8"?>'
                 '<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main">'
-                '<w:body><w:p><w:pPr><w:jc w:val="both"/></w:pPr><w:r><w:fldChar w:fldCharType="begin"/></w:r>'
-                '<w:r><w:instrText xml:space="preserve"> DOCPROPERTY  Receivers  \\* MERGEFORMAT </w:instrText></w:r>'
-                '<w:r><w:fldChar w:fldCharType="separate"/></w:r>'
-                '<w:r><w:t>old</w:t></w:r>'
-                '<w:r><w:fldChar w:fldCharType="end"/></w:r></w:p>'
-                '<w:p><w:r><w:fldChar w:fldCharType="begin"/></w:r>'
-                '<w:r><w:instrText xml:space="preserve"> DOCPROPERTY  ccReceivers  \\* MERGEFORMAT </w:instrText></w:r>'
-                '<w:r><w:fldChar w:fldCharType="separate"/></w:r>'
-                '<w:r><w:t>oldcc</w:t></w:r>'
-                '<w:r><w:fldChar w:fldCharType="end"/></w:r></w:p>'
-                '<w:p><w:r><w:fldChar w:fldCharType="begin"/></w:r>'
-                '<w:r><w:instrText xml:space="preserve"> DOCPROPERTY  LetterRegistrationDate  \\* MERGEFORMAT </w:instrText></w:r>'
-                '<w:r><w:fldChar w:fldCharType="separate"/></w:r>'
-                '<w:r><w:t>olddate</w:t></w:r>'
-                '<w:r><w:fldChar w:fldCharType="end"/></w:r></w:p>'
-                '<w:p><w:r><w:fldChar w:fldCharType="begin"/></w:r>'
-                '<w:r><w:instrText xml:space="preserve"> DOCPROPERTY  LetterRegistrationNo  \\* MERGEFORMAT </w:instrText></w:r>'
-                '<w:r><w:fldChar w:fldCharType="separate"/></w:r>'
-                '<w:r><w:t>oldnumber</w:t></w:r>'
-                '<w:r><w:fldChar w:fldCharType="end"/></w:r></w:p>'
-                '<w:p><w:r><w:fldChar w:fldCharType="begin"/></w:r>'
-                '<w:r><w:instrText xml:space="preserve"> DOCPROPERTY  ProduceDate  \\* MERGEFORMAT </w:instrText></w:r>'
-                '<w:r><w:fldChar w:fldCharType="separate"/></w:r>'
-                '<w:r><w:t>oldproducedate</w:t></w:r>'
-                '<w:r><w:fldChar w:fldCharType="end"/></w:r></w:p>'
-                '<w:p><w:r><w:fldChar w:fldCharType="begin"/></w:r>'
-                '<w:r><w:instrText xml:space="preserve"> DOCPROPERTY  LetterProducerName  \\* MERGEFORMAT </w:instrText></w:r>'
-                '<w:r><w:fldChar w:fldCharType="separate"/></w:r>'
-                '<w:r><w:t>oldproducer</w:t></w:r>'
-                '<w:r><w:fldChar w:fldCharType="end"/></w:r></w:p>'
-                '<w:p><w:r><w:fldChar w:fldCharType="begin"/></w:r>'
-                '<w:r><w:instrText xml:space="preserve"> DOCPROPERTY  letterId  \\* MERGEFORMAT </w:instrText></w:r>'
-                '<w:r><w:fldChar w:fldCharType="separate"/></w:r>'
-                '<w:r><w:t>oldletterid</w:t></w:r>'
-                '<w:r><w:fldChar w:fldCharType="end"/></w:r></w:p>'
+                '<w:body><w:p><w:r><w:t>Writer field fixture</w:t></w:r></w:p>'
                 '<w:sectPr/></w:body></w:document>',
-            )
-            docx.writestr(
-                "docProps/custom.xml",
-                '<?xml version="1.0" encoding="UTF-8"?>'
-                '<Properties xmlns="http://schemas.openxmlformats.org/officeDocument/2006/custom-properties" '
-                'xmlns:vt="http://schemas.openxmlformats.org/officeDocument/2006/docPropsVTypes">'
-                '<property fmtid="{D5CDD505-2E9C-101B-9397-08002B2CF9AE}" pid="2" name="Receivers">'
-                '<vt:lpwstr>old</vt:lpwstr></property>'
-                '<property fmtid="{D5CDD505-2E9C-101B-9397-08002B2CF9AE}" pid="3" name="ccReceivers">'
-                '<vt:lpwstr>oldcc</vt:lpwstr></property>'
-                '<property fmtid="{D5CDD505-2E9C-101B-9397-08002B2CF9AE}" pid="4" name="LetterProducerName">'
-                '<vt:lpwstr>oldproducer</vt:lpwstr></property>'
-                '<property fmtid="{D5CDD505-2E9C-101B-9397-08002B2CF9AE}" pid="5" name="letterId">'
-                '<vt:lpwstr>oldletterid</vt:lpwstr></property>'
-                '<property fmtid="{D5CDD505-2E9C-101B-9397-08002B2CF9AE}" pid="6" name="ProduceDate">'
-                '<vt:lpwstr>oldproducedate</vt:lpwstr></property>'
-                '<property fmtid="{D5CDD505-2E9C-101B-9397-08002B2CF9AE}" pid="7" name="rtldate">'
-                '<vt:lpwstr>1</vt:lpwstr></property></Properties>',
             )
 
         config = parse_word_config(base64.b64encode(
@@ -316,85 +268,132 @@ class LibreOfficeIntegrationTests(unittest.TestCase):
             'نام تولیدکننده</field><field id="letterId" mimetype="text/plain">'
             'A/123</field></fields></word-document>'.encode("utf-8")
         ).decode("ascii"))
-        request = EditWordDocumentRequest(
-            config=config,
-            document_bytes=archive.getvalue(),
-            sign_data_text="",
-            extra_parameters={},
-        )
+        empty_config = parse_word_config(base64.b64encode(
+            b"<word-document><fields></fields></word-document>"
+        ).decode("ascii"))
         adapter = LibreOfficeAdapter(
             headless=True,
             connect_timeout_seconds=30,
             close_timeout_seconds=10,
         )
         handle = adapter.open_document(
-            request, on_modified=lambda: 1, on_saved=lambda: None
+            EditWordDocumentRequest(
+                config=empty_config,
+                document_bytes=archive.getvalue(),
+                sign_data_text="",
+                extra_parameters={},
+            ),
+            on_modified=lambda: 1,
+            on_saved=lambda: None,
         )
         try:
+            user_properties = (
+                handle.document.getDocumentProperties().getUserDefinedProperties()
+            )
+            for name, value in (
+                ("Receivers", "old"),
+                ("ccReceivers", "oldcc"),
+                ("ProduceDate", "oldproducedate"),
+                ("LetterProducerName", "oldproducer"),
+                ("letterId", "oldletterid"),
+                ("rtldate", "1"),
+            ):
+                user_properties.addProperty(name, 0, value)
+
+            text = handle.document.getText()
+            for name in (
+                "Receivers",
+                "ccReceivers",
+                "LetterRegistrationDate",
+                "LetterRegistrationNo",
+                "ProduceDate",
+                "LetterProducerName",
+                "letterId",
+            ):
+                field = handle.document.createInstance(
+                    "com.sun.star.text.TextField.DocInfo.Custom"
+                )
+                field.setPropertyValue("Name", name)
+                cursor = text.createTextCursor()
+                cursor.gotoEnd(False)
+                text.insertTextContent(cursor, field, False)
+                text.insertString(cursor, " ", False)
+
+            initial_catalog = inspect_writer_document(handle.document)
+            names_by_property = {
+                item.custom_property_name: item
+                for item in initial_catalog.text_fields
+                if item.custom_property_name is not None
+            }
+            for field_name in (
+                "Receivers",
+                "ccReceivers",
+                "LetterRegistrationDate",
+                "LetterRegistrationNo",
+                "ProduceDate",
+                "LetterProducerName",
+                "letterId",
+            ):
+                self.assertIn(field_name, names_by_property)
+
+            report = apply_exact_word_config_fields(
+                handle.document, config, initial_catalog
+            )
             self.assertEqual(
-                handle.word_config_apply_report.updated_result_text_field_ids,
+                report.updated_result_text_field_ids,
                 ("Receivers", "ccReceivers", "LetterRegistrationDate", "LetterRegistrationNo"),
             )
             self.assertEqual(
-                handle.word_config_apply_report.updated_field_ids,
+                report.updated_field_ids,
                 ("ProduceDate", "LetterProducerName", "letterId"),
             )
-            layouts_by_name = {
-                item.custom_property_name: item
-                for item in handle.word_writer_evidence.writer_text_field_details
-            }
+            self.assertIsNone(report.native_result_text_update_error)
             for field_name in ("Receivers", "ccReceivers"):
-                self.assertIn(field_name, layouts_by_name)
-                self.assertIsNotNone(layouts_by_name[field_name].paragraph_adjustment)
-                self.assertIsNotNone(layouts_by_name[field_name].paragraph_writing_mode)
-            self.assertIsNone(
-                handle.word_config_apply_report.native_result_text_update_error
-            )
-            self.assertIn("نام گیرنده", handle.document.getText().getString())
-            self.assertIn("رونوشت", handle.document.getText().getString())
-            self.assertIn("30/09/1405", handle.document.getText().getString())
-            self.assertIn("1405-02-01", handle.document.getText().getString())
-            self.assertIn("29/09/1405", handle.document.getText().getString())
-            self.assertIn("نام تولیدکننده", handle.document.getText().getString())
-            self.assertIn("A/123", handle.document.getText().getString())
-            self.assertNotIn("old", handle.document.getText().getString())
-            text_fields = handle.document.getTextFields().createEnumeration()
-            writer_field_names = []
-            while text_fields.hasMoreElements():
-                text_field = text_fields.nextElement()
-                try:
-                    writer_field_names.append(str(text_field.getPropertyValue("Name")))
-                except Exception:
-                    continue
-            self.assertIn("Receivers", writer_field_names)
-            self.assertIn("ccReceivers", writer_field_names)
-            self.assertIn("LetterProducerName", writer_field_names)
-            self.assertIn("LetterRegistrationDate", writer_field_names)
-            self.assertIn("LetterRegistrationNo", writer_field_names)
-            self.assertIn("ProduceDate", writer_field_names)
-            self.assertIn("letterId", writer_field_names)
+                self.assertIsNotNone(
+                    names_by_property[field_name].paragraph_adjustment
+                )
+                self.assertIsNotNone(
+                    names_by_property[field_name].paragraph_writing_mode
+                )
 
+            rendered = handle.document.getText().getString()
+            self.assertIn("نام گیرنده", rendered)
+            self.assertIn("رونوشت", rendered)
+            self.assertIn("30/09/1405", rendered)
+            self.assertIn("1405-02-01", rendered)
+            self.assertIn("29/09/1405", rendered)
+            self.assertIn("نام تولیدکننده", rendered)
+            self.assertIn("A/123", rendered)
+            self.assertNotIn("old", rendered)
+
+            # Save through Writer and verify that the returned legacy DOC
+            # preserves the inserted result text across a fresh open.
+            handle.document.store()
             handle.document.close(True)
             adapter.wait_for_close(handle)
             returned = adapter.export_final_document(handle)
-
-            reopened_request = EditWordDocumentRequest(
-                config=config,
-                document_bytes=returned,
-                sign_data_text="",
-                extra_parameters={},
-            )
             reopened = adapter.open_document(
-                reopened_request, on_modified=lambda: 1, on_saved=lambda: None
+                EditWordDocumentRequest(
+                    config=empty_config,
+                    document_bytes=returned,
+                    sign_data_text="",
+                    extra_parameters={},
+                ),
+                on_modified=lambda: 1,
+                on_saved=lambda: None,
             )
             try:
-                self.assertIn("نام گیرنده", reopened.document.getText().getString())
-                self.assertIn("رونوشت", reopened.document.getText().getString())
-                self.assertIn("30/09/1405", reopened.document.getText().getString())
-                self.assertIn("1405-02-01", reopened.document.getText().getString())
-                self.assertIn("29/09/1405", reopened.document.getText().getString())
-                self.assertIn("نام تولیدکننده", reopened.document.getText().getString())
-                self.assertIn("A/123", reopened.document.getText().getString())
+                reopened_text = reopened.document.getText().getString()
+                for expected in (
+                    "نام گیرنده",
+                    "رونوشت",
+                    "30/09/1405",
+                    "1405-02-01",
+                    "29/09/1405",
+                    "نام تولیدکننده",
+                    "A/123",
+                ):
+                    self.assertIn(expected, reopened_text)
                 reopened.document.close(True)
                 adapter.wait_for_close(reopened)
                 adapter.export_final_document(reopened)
