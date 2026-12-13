@@ -132,7 +132,14 @@ def _apply_native_result_text_ranges(
     match the read-only catalog. No paragraph, bookmark, position, or fuzzy
     matching is used.
     """
-    if not candidates:
+    eligible_candidates = tuple(
+        candidate for candidate in candidates
+        if candidate.get("match_kind") in {
+            "custom_property_name",
+            "anchor_marker_and_custom_property",
+        }
+    )
+    if not eligible_candidates:
         return (), ()
 
     fields = document.getTextFields()
@@ -149,7 +156,7 @@ def _apply_native_result_text_ranges(
     prepared_indices: list[int] = []
     seen_indices: set[int] = set()
 
-    for candidate in candidates:
+    for candidate in eligible_candidates:
         field_index = candidate.get("word_config_field_index")
         writer_index = candidate.get("writer_text_field_index")
         field_id = candidate.get("field_id")
