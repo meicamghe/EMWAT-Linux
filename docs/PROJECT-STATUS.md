@@ -4534,3 +4534,21 @@ This section records the user's latest clarifications after earlier live-test no
 
 ### Evidence discipline
 Classify every item as implemented, automated-test verified, CI verified on an exact commit, user-observed in a live Almas session, or open/unverified. A synthetic Writer test is not live Almas acceptance. `Active` is not bridge readiness. A designed picker is not an installed management window.
+
+## 2026-12-13 — latest parallel engineering increment (PR #16)
+
+### Writer repeated-update regression
+- PR #15 head `b609626e7c201337deb26b5277a08485d6884e8b` passed the dedicated LibreOffice UNO integration workflow [49107714001](https://github.com/meicamghe/EMWAT-Linux/actions/runs/49107714001).
+- The fixture applies an initial WordConfig, saves/reopens the document, applies a second WordConfig with changed values, and verifies that the mapped fields remain addressable and persist after another save/reopen.
+- The passing fixture covers the mapped recipient, CC, date, registration number, producer and `letterId` cases. It does not prove sender/actioner/indexed-signer mapping, live-session event delivery, or real Almas return persistence.
+- `letterId` remains distinct from bottom-left `LetterRegistrationNo`; the latter is currently only a regression check per the user's latest clarification.
+
+### Boot/session readiness candidate — PR #16
+- Branch: `fix/boot-readiness-verified-session-start-20261213`; Draft PR #16, stacked on PR #15.
+- The session helper now retries user-manager readiness, waits for the graphical session, imports the session environment, avoids restarting an already healthy bridge, preserves the port ownership guard, and verifies the actual loopback `/healthz` endpoint after restart.
+- CI has been triggered for PR #16. A passing CI result will verify build/package/smoke behavior only; a full Ubuntu reboot/login test without manual restart and a real Almas request are still required.
+- The separate management-window issue remains open: the presence of the GTK module and a menu launcher does not prove the installed window opens or that Recovery is usable. PR #16 does not yet claim to fix this.
+- The reported `Local: 13: Syntax error: end of file unexpected (expecting "fi")` has not been reproduced or attributed to a specific script.
+
+### Current release boundary
+No final package is approved. Continue to require real target-machine acceptance for boot readiness, installed management/Recovery, read-only/password behavior, Writer layout and signature/image behavior, and Almas round-trip. Do not count CI-only progress toward the user's 50% live-issue package gate.

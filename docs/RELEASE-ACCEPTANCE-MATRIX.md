@@ -189,3 +189,10 @@ This section records the user's latest clarifications after earlier live-test no
 
 ### Evidence discipline
 Classify every item as implemented, automated-test verified, CI verified on an exact commit, user-observed in a live Almas session, or open/unverified. A synthetic Writer test is not live Almas acceptance. `Active` is not bridge readiness. A designed picker is not an installed management window.
+
+## PR #16 startup-readiness candidate and repeated Writer fixture — 2026-12-13
+
+- PR #15's repeated WordConfig update/save/reopen LibreOffice fixture passed on commit `b609626e7c201337deb26b5277a08485d6884e8b` ([UNO workflow](https://github.com/meicamghe/EMWAT-Linux/actions/runs/49107714001)). Scope is limited to the exact mapped fixture fields; live Almas requests, sender/actioner/signer mapping and live-session role changes remain unverified.
+- Draft PR #16 adds manager-bus retries, session environment import, health-checked service recovery and a readiness failure log to the XDG session helper. CI is running on its updated branch head.
+- PR #16 does not yet resolve the missing installed management window or prove Recovery. The installer parse-error report remains untriaged pending exact reproduction.
+- Do not mark U-01/U-02/U-03 accepted until the clean reboot/login, installed GTK window, Recovery restore and real Almas workflow are verified on the target Ubuntu VM.
