@@ -1,3 +1,22 @@
+# Latest session handoff — 2026-12-13 (user issue inventory)
+
+Read [USER-ACCEPTANCE-AND-OPEN-ISSUES-2026-12-13.md](USER-ACCEPTANCE-AND-OPEN-ISSUES-2026-12-13.md) first. It is the current consolidated record and supersedes older current-status summaries below where they conflict.
+
+- User is still listing issues. Do not start implementation or claim fixes until the inventory is complete.
+- Do not provide another Linux package until at least half of the user's listed issues are fixed and verified by actual tests. CI/docs/static analysis do not count.
+- Main priority: Word/Writer and live Almas workflow. Service readiness, GTK management window and Recovery are also release-critical. Printer/scanner are lower priority.
+- Service appears to run after install/reboot, but bridge functionality is not ready until manual restart of `emwat-linux-bridge.service`. Test real readiness, not just systemd Active state.
+- User reports expected management window missing. An install log showed a shell parse error at Local:13; relationship to missing window is not yet proven.
+- Management window must include recovery of recent edited letters when final save fails. Existing recovery design/store docs do not prove installed end-user flow.
+- `letterId` = upper-left letter number after final signing/registration; `LetterRegistrationNo` = separate bottom-left identifier. The latter currently appears correct per latest clarification; regression check, not confirmed defect.
+- Keep role-refresh and LibreOffice-not-closing symptoms separate. Read-only letters must remain protected and must not be unlocked or edited programmatically.
+- PR #15 is Draft/open, stacked on PR #14. No merge or release action is authorized by this documentation update.
+- Documentation is being updated on PR #15 branch; runtime code and package artifacts are not changed.
+
+Authoritative references: [PROJECT-STATUS.md](PROJECT-STATUS.md), [RELEASE-ACCEPTANCE-MATRIX.md](RELEASE-ACCEPTANCE-MATRIX.md), [REAL-ALMAS-USER-TEST-2026-12-13.md](REAL-ALMAS-USER-TEST-2026-12-13.md), [EMWAT-SYSTEMD-SERVICE-OPERATIONS.md](EMWAT-SYSTEMD-SERVICE-OPERATIONS.md), [RECOVERY-PICKER-UX.md](RECOVERY-PICKER-UX.md).
+
+---
+
 # Latest session handoff — 2026-12-12
 
 This is the current continuation point. Older entries below are retained as historical engineering notes; their branch heads, CI states and next steps are not current.
