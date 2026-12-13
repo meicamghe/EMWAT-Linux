@@ -42,6 +42,7 @@ class WordConfigApplyReport:
     updated_result_text_field_ids: tuple[str, ...] = ()
     updated_result_text_field_indices: tuple[int, ...] = ()
     native_result_text_update_error: str | None = None
+    native_result_text_overlapping_field_indices: tuple[int, ...] = ()
 
 
 _NATIVE_RESULT_TEXT_MARKERS = {
@@ -122,7 +123,7 @@ def _apply_native_result_text_ranges(
     candidates: tuple[dict[str, object], ...],
     *,
     native_compatibility_enabled: bool,
-) -> tuple[tuple[str, ...], tuple[int, ...]]:
+) -> tuple[tuple[str, ...], tuple[int, ...], tuple[int, ...]]:
     """Apply exact DocInfo.Custom result ranges for native Field.Result.Text IDs.
 
     Writer's imported DocInfo.Custom fields expose no writable Content property
@@ -140,7 +141,7 @@ def _apply_native_result_text_ranges(
         }
     )
     if not eligible_candidates:
-        return (), ()
+        return (), (), ()
 
     fields = document.getTextFields()
     enumeration = fields.createEnumeration()
@@ -151,9 +152,7 @@ def _apply_native_result_text_ranges(
     metadata_by_index = {
         item.enumeration_index: item for item in catalog.text_fields
     }
-    prepared: list[tuple[object, str]] = []
-    prepared_ids: list[str] = []
-    prepared_indices: list[int] = []
+    prepared: list[tuple[int, int, str, object, str]] = []
     seen_indices: set[int] = set()
 
     for candidate in eligible_candidates:
@@ -216,14 +215,50 @@ def _apply_native_result_text_ranges(
             source.value,
             native_compatibility_enabled=native_compatibility_enabled,
         )
-        prepared.append((anchor, value))
-        prepared_ids.append(field_id)
-        prepared_indices.append(field_index)
+        prepared.append((writer_index, field_index, field_id, anchor, value))
         seen_indices.add(writer_index)
 
-    if prepared:
-        set_writer_text_ranges(tuple(prepared))
-    return tuple(prepared_ids), tuple(prepared_indices)
+    overlapping_positions: set[int] = set()
+    for left_index, left in enumerate(prepared):
+        for right_index in range(left_index + 1, len(prepared)):
+            right = prepared[right_index]
+            left_anchor = left[3]
+            right_anchor = right[3]
+            try:
+                left_text = left_anchor.getText()
+                right_text = right_anchor.getText()
+                if left_text != right_text:
+                    continue
+                compare_starts = getattr(left_text, "compareRegionStarts", None)
+                if not callable(compare_starts):
+                    overlapping_positions.update((left_index, right_index))
+                    continue
+                left_start = left_anchor.getStart()
+                left_end = left_anchor.getEnd()
+                right_start = right_anchor.getStart()
+                right_end = right_anchor.getEnd()
+                if (
+                    compare_starts(left_end, right_start) > 0
+                    and compare_starts(right_end, left_start) > 0
+                ):
+                    overlapping_positions.update((left_index, right_index))
+            except Exception:
+                # If two anchors share a text object but the range comparator
+                # is unavailable, do not risk an overlapping write.
+                overlapping_positions.update((left_index, right_index))
+
+    safe_prepared = tuple(
+        item for position, item in enumerate(prepared)
+        if position not in overlapping_positions
+    )
+    if safe_prepared:
+        set_writer_text_ranges(tuple((item[3], item[4]) for item in safe_prepared))
+    updated_ids = tuple(item[2] for item in safe_prepared)
+    updated_indices = tuple(item[1] for item in safe_prepared)
+    overlapping_field_indices = tuple(sorted({
+        prepared[position][1] for position in overlapping_positions
+    }))
+    return updated_ids, updated_indices, overlapping_field_indices
 
 def apply_exact_word_config_custom_properties(
     document: object,
@@ -313,11 +348,13 @@ def apply_exact_word_config_custom_properties(
 
     updated_result_text_ids: tuple[str, ...] = ()
     updated_result_text_indices: tuple[int, ...] = ()
+    overlapping_result_text_indices: tuple[int, ...] = ()
     result_text_update_error: str | None = None
     try:
         (
             updated_result_text_ids,
             updated_result_text_indices,
+            overlapping_result_text_indices,
         ) = _apply_native_result_text_ranges(
             document,
             decoded,
@@ -346,6 +383,7 @@ def apply_exact_word_config_custom_properties(
         updated_result_text_field_ids=updated_result_text_ids,
         updated_result_text_field_indices=updated_result_text_indices,
         native_result_text_update_error=result_text_update_error,
+        native_result_text_overlapping_field_indices=overlapping_result_text_indices,
     )
 
 
