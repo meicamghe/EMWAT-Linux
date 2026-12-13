@@ -362,12 +362,10 @@ def apply_exact_word_config_fields(
 
     updated_result_text_ids: tuple[str, ...] = ()
     updated_result_text_indices: tuple[int, ...] = ()
-    overlapping_result_text_indices: tuple[int, ...] = ()
     if result_catalog is not None and result_text_update_error is None:
         try:
             (
                 updated_result_text_ids,
-                updated_result_text_indices,
                 updated_result_text_indices,
             ) = _apply_native_docinfo_custom_fields(
                 document,
@@ -377,9 +375,8 @@ def apply_exact_word_config_fields(
                 native_compatibility_enabled=native_gate,
             )
         except Exception:
-            # Keep document opening best-effort. The range helper compensates
-            # any partial batch; retain only a fixed diagnostic code.
-            result_text_update_error = "native_result_text_range_update_failed"
+            # Keep document opening best-effort; retain only a fixed diagnostic code.
+            result_text_update_error = "native_docinfo_custom_field_update_failed"
 
     return WordConfigApplyReport(
         updated_field_ids=tuple(item.field_id for item in transformed),
