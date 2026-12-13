@@ -1,10 +1,8 @@
-"""Apply only exact, unambiguous WordConfig fields to existing Writer custom fields.
+"""Apply exact WordConfig text values to verified Writer field destinations.
 
-This is the first native-like post-open fill stage. It never uses property order,
-fuzzy matching, or guessed image anchors. Only exact WordConfig IDs that match
-one existing Writer custom property and at least one DocInfo.Custom field are
-eligible. Image fields, external parameters, ambiguous fields, and Word fields
-whose native destination is Field.Result.Text remain untouched.
+CustomDocumentProperties and native Field.Result.Text anchors are handled as
+separate destination types. Image payloads, external parameters, ambiguous
+fields, and unverified Writer anchors remain untouched.
 """
 from __future__ import annotations
 
@@ -24,7 +22,7 @@ from emwat_linux.word_config_updates import (
     build_word_config_text_updates,
 )
 from emwat_linux.word_fields import decode_word_fields
-from emwat_linux.writer_inspector import WriterDocumentCatalog
+from emwat_linux.writer_inspector import WriterDocumentCatalog, inspect_writer_document
 from emwat_linux.writer_properties import set_custom_document_properties_and_refresh
 from emwat_linux.writer_fields import set_writer_text_ranges
 
