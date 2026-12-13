@@ -4468,3 +4468,12 @@ Procedure-header review corrected helper naming: `0x004C009C=FillMSWFields`, `0x
 3. Validate at least one physical printer and scanner, including driver discovery and actual device operation; print-to-PDF is not physical-device acceptance.
 4. Build and validate the clean integration branch based on current `main`, then run the full CI matrix and regenerate the offline artifact from that exact integrated commit.
 5. Keep the final version/release claim blocked until the above acceptance gates pass.
+
+
+### Additional safety finding — read-only letter behavior must be acceptance-tested
+
+- The current LibreOffice adapter opens the incoming document with the UNO `ReadOnly` load property set to `false`, then calls `apply_exact_word_config_fields` unconditionally during `open_document`. The new result-text path can therefore modify in-memory Writer anchors during the open/initialization phase, before any separate user edit action is observed by this adapter.
+- The current Writer catalog records field property names but does not establish a reliable document-protection/password state or a native-equivalent per-field lock state. The new result-text writer does not currently prove that a target is unlocked in the same sense as the Windows `Field.Locked` check.
+- Product behavior is explicit: read-only letters must open without a password; a password is requested only when the user attempts to edit, and without that password the letter remains uneditable. This behavior must not be bypassed or reclassified as a bug.
+- Before accepting the new automatic field writes for production, test a real read-only Almas letter and a user-created editable letter. Verify that opening the read-only letter neither requests a password nor changes its content, that an edit attempt still requests the password, and that no programmatic result-text write or save-back circumvents protection. Separately verify that user-created editable letters still receive the intended field updates.
+- Until this test passes, read-only/password parity is an explicit release blocker for the new open-time field-application path. Do not claim that PR #14 has completed this behavior.
