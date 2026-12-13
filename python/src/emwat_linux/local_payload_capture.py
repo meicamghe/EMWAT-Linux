@@ -192,6 +192,12 @@ class LocalPayloadCapture:
             manifest_path = directory / "manifest.json"
             manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
             if payload is not None:
+                existing_total = sum(
+                    int(item.get("size_bytes", 0))
+                    for item in manifest.get("files", {}).values()
+                )
+                if existing_total + len(payload) > 288 * 1024 * 1024:
+                    raise LocalPayloadCaptureError("payload_capture_total_size_exceeded")
                 self._write_private(directory / "finalWordBody.bin", payload)
                 manifest.setdefault("files", {})["finalWordBody.bin"] = {
                     "size_bytes": len(payload),
