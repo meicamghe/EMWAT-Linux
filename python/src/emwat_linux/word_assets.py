@@ -165,13 +165,7 @@ def _image_payload_kind(data: bytes) -> str:
     if any(ord(char) < 32 and char not in "\\r\\n\\t" for char in text):
         return "text_with_control_characters"
     lowered = text.strip().lower()
-    if (
-        lowered.startswith(("/", "\\\\\\\\"))
-        or ":\\\\\\" in lowered
-        or any(lowered.endswith(suffix) for suffix in (
-            ".png", ".jpg", ".jpeg", ".gif", ".bmp", ".tif", ".tiff", ".emf", ".wmf"
-        ))
-    ):
+    if "/" in text or chr(92) in text or ":" in text[:3]:
         return "text_path_candidate"
     return "text_payload"
 
@@ -276,8 +270,16 @@ def inspect_word_assets(
                         field_index=index,
                         field_id=field.field_id,
                         error_code=str(exc),
-                        payload_length_bytes=len(data),
-                        payload_kind=_image_payload_kind(data),
+                        payload_length_bytes=(
+                            len(data) if data else
+                            len(field.value.encode("utf-8"))
+                            if isinstance(field.value, str) else 0
+                        ),
+                        payload_kind=_image_payload_kind(
+                            data if data else
+                            field.value.encode("utf-8")
+                            if isinstance(field.value, str) else b""
+                        ),
                     )
                 )
                 continue
