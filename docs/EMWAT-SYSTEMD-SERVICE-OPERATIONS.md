@@ -90,3 +90,14 @@ This removes the installed unit, compatibility symlink, session helper and autos
 ## Acceptance boundary
 
 CI can validate unit syntax, package contents, offline dependency installation, imports, and a loopback service smoke test in a container. A container does not provide a real graphical login session, a user's DBus activation path, actual Almas discovery, Writer GUI interactions, or physical printer/scanner hardware. Those require acceptance testing on the target Ubuntu desktop. Printer/scanner command availability is not proof of device-specific driver support or a complete management interface.
+
+
+## Automatic private Word/Writer diagnostics
+
+The current bridge writes a metadata-only JSON report whenever an EditWordDocument request successfully opens in Writer. Reports are stored under:
+
+    ~/.local/share/emwat-linux/diagnostics/
+
+Collection is enabled by default when EMWAT_DIAGNOSTICS is unset; set EMWAT_DIAGNOSTICS=0 in ~/.config/emwat-linux/bridge.env to disable it, then restart the user service. Reports are owner-only (directory 0700, files 0600) and retention is limited to the newest 20 files. They exclude document text, field values, request payloads, and image bytes.
+
+See [LOCAL-DIAGNOSTICS.md](LOCAL-DIAGNOSTICS.md) for report contents, privacy boundaries, and commands to locate/copy the newest JSON file.

@@ -171,6 +171,32 @@ class LibreOfficeAdapterUnitTests(unittest.TestCase):
         )
         self.assertNotIn("sensitive UNO diagnostic", repr(handle.word_writer_evidence_error))
 
+    def test_partial_open_diagnostic_is_written_when_writer_inventory_fails(self):
+        import tempfile
+
+        with tempfile.TemporaryDirectory() as directory:
+            handle = _OfficeHandle(
+                process=FakeProcess(), document=object(), close_listener=None,
+                work_dir=Path("."), recovery_session_id="partial-diagnostic",
+            )
+            config = parse_word_config(
+                __import__("base64").b64encode(b"<word-document/>").decode()
+            )
+            adapter = LibreOfficeAdapter(
+                diagnostics_enabled=True, diagnostics_root=directory
+            )
+            with patch(
+                "emwat_linux.libreoffice_adapter.inspect_writer_document",
+                side_effect=RuntimeError("private UNO details"),
+            ):
+                adapter._capture_word_writer_evidence(handle, config)
+            reports = tuple(Path(directory).glob("open-*.json"))
+            self.assertEqual(len(reports), 1)
+            report_text = reports[0].read_text(encoding="utf-8")
+            self.assertIn('"writer_inventory_unavailable"', report_text)
+            self.assertNotIn("private UNO details", report_text)
+            self.assertIn('"asset_inventory_available": true', report_text)
+
     def test_asset_inventory_reports_only_allowlisted_failure_codes(self):
         handle = _OfficeHandle(
             process=FakeProcess(), document=object(), close_listener=None,

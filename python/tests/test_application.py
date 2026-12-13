@@ -132,8 +132,36 @@ class ApplicationCompositionTests(unittest.TestCase):
             try:
                 adapter_type.assert_called_once_with(
                     recovery_store=recovery_store,
-                    diagnostics_enabled=False,
+                    diagnostics_enabled=True,
                 )
+            finally:
+                server.server_close()
+
+    def test_libreoffice_factory_enables_private_diagnostics_by_default(self):
+        with patch.dict("os.environ", {}, clear=True), patch(
+            "emwat_linux.libreoffice_adapter.LibreOfficeAdapter"
+        ) as adapter_type:
+            server = create_libreoffice_bridge_server(
+                allowed_origins=frozenset({"http://127.0.0.1"}),
+                cancel_response_factory=lambda _result, _request: BridgeResponse(b"cancelled"),
+                port=self.free_port(),
+            )
+            try:
+                adapter_type.assert_called_once_with(diagnostics_enabled=True)
+            finally:
+                server.server_close()
+
+    def test_libreoffice_factory_allows_explicit_diagnostics_opt_out(self):
+        with patch.dict("os.environ", {"EMWAT_DIAGNOSTICS": "0"}), patch(
+            "emwat_linux.libreoffice_adapter.LibreOfficeAdapter"
+        ) as adapter_type:
+            server = create_libreoffice_bridge_server(
+                allowed_origins=frozenset({"http://127.0.0.1"}),
+                cancel_response_factory=lambda _result, _request: BridgeResponse(b"cancelled"),
+                port=self.free_port(),
+            )
+            try:
+                adapter_type.assert_called_once_with(diagnostics_enabled=False)
             finally:
                 server.server_close()
 
