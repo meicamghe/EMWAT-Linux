@@ -130,8 +130,8 @@ def _apply_native_result_text_ranges(
     in the supplied fixtures. Their exact XTextRange anchor is the available
     result-text target. A range is eligible only when its custom-property Name,
     enumeration index, implementation name, and captured anchor length all
-    match the read-only catalog. No paragraph, bookmark, position, or fuzzy
-    matching is used.
+    match the read-only catalog. No document position is used to select a target; range positions are compared
+    only to prove that multiple verified anchors are disjoint before batching.
     """
     eligible_candidates = tuple(
         candidate for candidate in candidates
