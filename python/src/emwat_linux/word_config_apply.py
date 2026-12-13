@@ -1,8 +1,10 @@
 """Apply exact WordConfig text values to verified Writer field destinations.
 
-CustomDocumentProperties and native Field.Result.Text anchors are handled as
-separate destination types. Image payloads, external parameters, ambiguous
-fields, and unverified Writer anchors remain untouched.
+CustomDocumentProperties and native Field.Result.Text destinations are
+handled separately. Verified DocInfo.Custom fields are refreshed through their
+exactly named user properties so the field objects survive later requests.
+Image payloads, external parameters, ambiguous fields, and unverified targets
+remain untouched.
 """
 from __future__ import annotations
 
@@ -255,10 +257,12 @@ def apply_exact_word_config_fields(
     The custom-property path updates exact existing document properties and
     refreshes Writer fields once. The Field.Result.Text path requires an exact
     DocInfo.Custom field name, matching Writer enumeration index and
-    implementation, an unchanged anchor-length snapshot, and proven-disjoint
-    text ranges. When custom properties are refreshed first, the Writer catalog
-    is rebuilt before result-text writes so anchor checks use the post-refresh
-    document state. No fuzzy or position-based target selection is used.
+    implementation, and an unchanged anchor-length snapshot. It updates the
+    exact named user property and refreshes Writer instead of replacing the
+    anchor range, preserving the field object for later requests. When the
+    custom-property path runs first, the Writer catalog is rebuilt before the
+    result-text candidates are applied. No fuzzy or position-based target
+    selection is used.
     Image and external-parameter fields remain untouched.
     """
     if not isinstance(config, WordDocumentConfig):
