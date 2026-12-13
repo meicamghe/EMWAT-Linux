@@ -57,3 +57,37 @@ The line-wrap/line-break symptom is separate until evidence shows otherwise. The
 ## Confirmed value-order regression and conservative code correction
 
 The user confirmed that the numeric components themselves are reversed (for example, 1405/09/30 becomes 30/09/1405), not merely displayed in a different visual direction. The code audit found the exact transform that performs this reversal. Its production gate was inferred from the presence of RtlDate in LibreOffice Writer's imported custom-property list, which is not proven equivalent to the native Windows runtime dictionary. The conservative correction is to stop enabling this transform from that unverified proxy and leave the source value unchanged until the exact native gate is observable. The standalone transform helper and its unit coverage remain available for future evidence-backed compatibility work. This change does not address the separate line-wrap/layout symptom or signature rendering.
+
+
+## Follow-up live test report — role selections, final registration, and save spacing
+
+After the preceding candidate package test, the user completed the report with these additional observations:
+
+- Almas provides selectable values for the letter producer, recipient, signer, actioner, and sender.
+- When the letter is first opened in EMWAT Linux, the role information is displayed in the letter.
+- After saving, the letter text no longer reflects subsequent changes to those selected roles; the displayed text remains fixed at the earlier values.
+- A letter that already has a registration number displays that existing number. For a letter that should receive its number at final registration, the new number is not inserted.
+- Saving also inserts an unexpected line break/spacing immediately after the letter number and date (the user described it as resembling an Enter key press).
+
+These are user-observed behaviors. No paired request captures, matching DOCX files, field-code snapshots, or before/after screenshots were supplied in this report, so the exact cause and affected field IDs are not yet proven.
+
+## Required distinction for role and registration updates
+
+The current bridge parses one immutable wordConfig per EditWordDocument request. The LibreOffice session applies that request's fields during document opening. Its save listener currently captures the confirmed saved document; it does not receive a new Almas role selection or a new registration number and does not rerun the WordConfig field application with changed values.
+
+Therefore, two scenarios must be distinguished before changing runtime behavior:
+
+1. Almas sends a second EditWordDocument request with updated role/registration values after the previous save. The returned document must retain the field targets so the next request can update them.
+2. Almas expects the already-open Writer session to receive role/registration changes while it remains open. The current request/session contract has no demonstrated update event carrying those new values; a live-update protocol must be evidenced before implementing one.
+
+The absence of a newly assigned number may similarly mean that the final letterId value is only available in a later request. Keep letterId (the displayed letter number) distinct from the separate bottom-left letter identifier and from LetterRegistrationNo.
+
+## Regression test added
+
+The LibreOffice integration fixture now exercises a second wordConfig application against the saved-and-reopened document, with changed recipient/CC, producer, date, registration number, and letterId values. It checks that the result-text targets remain discoverable, that the changed values replace the earlier values, and that a second save/reopen preserves them. This is a targeted Writer regression test; it does not yet include verified sender, actioner, or indexed signer field IDs and does not establish Almas live-session event semantics.
+
+The test is CI-gated on the dedicated LibreOffice integration environment. Until that workflow passes and a real paired Almas request/DOCX capture is available, this is a test addition and investigation checkpoint—not a claimed runtime fix.
+
+## Save-time spacing regression
+
+The unexpected line break after date/number is tracked separately from numeric component order and from role refresh. Capture the exact anchor range boundaries and paragraph/run properties before the write, immediately after the write, after Writer save/export, and after the next Almas reopen. Do not trim or normalize whitespace globally, delete paragraph breaks heuristically, or alter the RTL paragraph layout without a reproducible fixture.
