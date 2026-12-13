@@ -209,14 +209,15 @@ class WordConfigApplyTests(unittest.TestCase):
             ("LetterRegistrationDate", "LetterRegistrationNo", "letterId"),
         )
         self.assertEqual(report.updated_field_indices, (0, 1, 2))
-        # A custom property alone is not a native Word field in +0x64.
-        self.assertFalse(report.native_transform_gate_enabled)
+        # The native +0x64 gate is the custom-property dictionary, even when
+        # RtlDate is not itself imported as a Writer DocInfo.Custom field.
+        self.assertTrue(report.native_transform_gate_enabled)
         self.assertEqual(
             report.native_transform_gate_source,
-            "writer_docinfo_custom_field_names_without_marker",
+            "writer_custom_document_properties",
         )
-        self.assertEqual(document.properties.values["LetterRegistrationDate"], "1405/09/30")
-        self.assertEqual(document.properties.values["LetterRegistrationNo"], "01-02-1405")
+        self.assertEqual(document.properties.values["LetterRegistrationDate"], "30/09/1405")
+        self.assertEqual(document.properties.values["LetterRegistrationNo"], "1405-02-01")
         self.assertEqual(document.properties.values["letterId"], "A/123")
         self.assertEqual(document.properties.values["Receivers"], "old")
         self.assertEqual(document.fields.refresh_count, 1)
@@ -338,7 +339,7 @@ class WordConfigApplyTests(unittest.TestCase):
         self.assertEqual(report.native_result_text_candidates, ())
         self.assertEqual(report.native_result_text_unmapped_field_indices, ())
         self.assertEqual(report.native_result_text_ambiguous_field_indices, (0,))
-    def test_docinfo_custom_field_marker_enables_native_transform(self):
+    def test_custom_property_rtl_date_enables_native_transform_without_docinfo_field(self):
         parsed = config(
             "<word-document><fields>"
             "<field id='LetterRegistrationDate' mimetype='text/plain'>1405/09/30</field>"
@@ -348,13 +349,39 @@ class WordConfigApplyTests(unittest.TestCase):
         document = FakeDocument({name: "old" for name in names})
         report = apply_exact_word_config_fields(
             document, parsed,
-            catalog(names, text_field_names=("LetterRegistrationDate", "RtlDate")),
+            catalog(names, text_field_names=("LetterRegistrationDate",)),
         )
         self.assertTrue(report.native_transform_gate_enabled)
         self.assertEqual(
-            report.native_transform_gate_source, "writer_docinfo_custom_field_names"
+            report.native_transform_gate_source, "writer_custom_document_properties"
         )
         self.assertEqual(document.properties.values["LetterRegistrationDate"], "30/09/1405")
+
+
+    def test_docinfo_rtl_date_field_without_custom_property_does_not_enable_transform(self):
+        parsed = config(
+            "<word-document><fields>"
+            "<field id='LetterRegistrationDate' mimetype='text/plain'>1405/09/30</field>"
+            "</fields></word-document>"
+        )
+        document = FakeDocument({"LetterRegistrationDate": "old"})
+        report = apply_exact_word_config_fields(
+            document,
+            parsed,
+            catalog(
+                ("LetterRegistrationDate",),
+                text_field_names=("LetterRegistrationDate", "RtlDate"),
+            ),
+        )
+        self.assertFalse(report.native_transform_gate_enabled)
+        self.assertEqual(
+            report.native_transform_gate_source,
+            "writer_custom_document_properties_without_marker",
+        )
+        self.assertEqual(
+            document.properties.values["LetterRegistrationDate"],
+            "1405/09/30",
+        )
 
     def test_keeps_special_values_unchanged_when_rtl_date_is_not_observed(self):
         parsed = config(
