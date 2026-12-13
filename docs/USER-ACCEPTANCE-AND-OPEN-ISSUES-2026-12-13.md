@@ -44,7 +44,8 @@ This is the consolidated current reference for implementation progress, automate
 - **Candidate code in Draft PR #17:** the normal GTK entry point now receives a dedicated per-user systemd controller, so Start/Stop/status can operate on the existing unit without starting a second bridge or stopping it when the window closes. Unit and GTK runtime tests were added; CI is pending.
 - **Open:** verify installed desktop entry/launcher, actual window visibility and the real GTK/systemd control behavior on Ubuntu. PR #17 does not yet auto-open the window after install or prove the end-user installed launcher.
 - **Required Recovery behavior:** preserve recoverable snapshots of latest edited letters; list them in the management window; allow explicit restore; never silently overwrite the original; retain snapshots until successful final save is established or user chooses deletion.
-- **Open:** prove automatic snapshot capture during real Writer/Almas editing and end-user restore from installed window.
+- **Candidate implementation in Draft PR #18:** the adapter now publishes the post-field-fill baseline immediately and refreshes the Recovery store after confirmed Writer saves; periodic dirty-state snapshots remain. Unit and real-UNO integration assertions were added.
+- **Open:** prove automatic snapshot capture during real Writer/Almas editing and end-user restore from installed window. CI/UNO fixtures do not prove crash recovery or the installed GTK picker on the target VM.
 
 ### Word / LibreOffice Writer / Almas
 - **Implemented / automated-test evidence:** UNO document open/save/export lifecycle, confirmed-saved-state handling, conservative custom-property updates, exact Writer `Field.Result.Text` update primitive for verified `DocInfo.Custom` anchors, and save/reopen fixtures for the mappings included in those fixtures.
@@ -65,7 +66,7 @@ This is the consolidated current reference for implementation progress, automate
 |---|---|---|---|
 | U-01 | Bridge not ready after install/reboot until manual restart | Draft PR #16 boot-readiness helper passed all four CI workflows on `52c8f1b`; target reboot acceptance remains open | Clean boot/login, no manual command, health + heartbeat + successful real Almas request |
 | U-02 | EMWAT management window absent after install | PR #17 wires GTK controls to systemd; launcher visibility/automatic opening still open | Installed launcher opens GTK window on target Ubuntu; Start/Stop/status work and window close leaves service running |
-| U-03 | Recovery of latest edited letters from management UI | Required capability; end-to-end acceptance open | Snapshot during edit/failure, visible list, restore, original preserved |
+| U-03 | Recovery of latest edited letters from management UI | PR #18 adds immediate baseline and confirmed-save capture; CI/real-UNO checks pending; installed UI and failure/restore acceptance open | Snapshot during edit/failure, visible list, restore, original preserved |
 | U-04 | Word/Writer post-save date and upper-left number layout/order | Open | Real Almas before/after render and saved/reopened DOCX comparison |
 | U-05 | Unexpected line break/spacing after date and number | Open | Anchor/paragraph/run evidence across write, save/export and Almas reopen |
 | U-06 | Role changes not reflected after save/subsequent selection | Partial automated evidence: PR #15 UNO fixture passes a second changed WordConfig after save/reopen for mapped recipient/CC/date/registration/producer/letterId fields; real Almas and live-session role events remain open | Paired Almas requests; determine second request vs live-session event and verify sender/actioner/signer mappings |
@@ -96,5 +97,7 @@ At this documentation update, PR #15 is Draft/open and stacked on PR #14; PR #14
 - [Role refresh and final registration investigation](ALMAS-ROLE-REFRESH-AND-FINAL-REGISTRATION-INVESTIGATION-2026-12-13.md)
 - [Desktop session startup readiness candidate](DESKTOP-SESSION-STARTUP-READINESS-2026-12-13.md)
 - [GTK management window and systemd control candidate](GTK-MANAGEMENT-WINDOW-AND-SYSTEMD-CONTROL-2026-12-13.md)
+- [Immediate Recovery baseline and confirmed-save capture](RECOVERY-IMMEDIATE-BASELINE-AND-SAVE-CAPTURE-2026-12-13.md)
+- [PR #18 — Recovery baseline/save capture](https://github.com/meicamghe/EMWAT-Linux/pull/18)
 - [PR #17 — GTK/systemd management controls](https://github.com/meicamghe/EMWAT-Linux/pull/17)
 - [PR #16 — health-verified startup helper](https://github.com/meicamghe/EMWAT-Linux/pull/16)
