@@ -69,7 +69,7 @@ This is the consolidated current reference for implementation progress, automate
 | U-03 | Recovery of latest edited letters from management UI | PR #18 adds immediate baseline and confirmed-save capture; PR #18 head `86ca87b` has offline-installer CI success; Debian package is in progress, Python transport queued and LibreOffice UNO integration pending. Installed UI and failure/restore acceptance remain open | Snapshot during edit/failure, visible list, restore, original preserved |
 | U-04 | Word/Writer post-save date and upper-left number layout/order | Open | Real Almas before/after render and saved/reopened DOCX comparison |
 | U-05 | Unexpected line break/spacing after date and number | Open | Anchor/paragraph/run evidence across write, save/export and Almas reopen |
-| U-06 | Role changes not reflected after save/subsequent selection | Partial automated evidence: PR #15 UNO fixture passes a second changed WordConfig after save/reopen for mapped recipient/CC/date/registration/producer/letterId fields; real Almas and live-session role events remain open | Paired Almas requests; determine second request vs live-session event and verify sender/actioner/signer mappings |
+| U-06 | Role changes not reflected after save/subsequent selection | Partial automated evidence: PR #15 UNO fixture passes a second changed WordConfig after save/reopen for mapped recipient/CC/date/registration/producer/letterId fields; PR #20 adds controlled capture of real Almas requests; live-session role events remain open | Paired Almas requests; determine second request vs live-session event and verify sender/actioner/signer mappings |
 | U-07 | LibreOffice does not always close/exit correctly | Open; separate from role refresh | Repeated real sessions; Save, Don't Save and Cancel process lifecycle |
 | U-08 | Recipient wrapping/layout varies between letters | Open pending reproducible case | Same sanitized DOCX and before/after render |
 | U-09 | Signature/image display | Open pending exact payload/target proof | Non-empty sanitized payload, signer mapping, staging, render, save/reopen |
@@ -100,6 +100,7 @@ At this documentation update, PR #15 is Draft/open and stacked on PR #14; PR #14
 - [Immediate Recovery baseline and confirmed-save capture](RECOVERY-IMMEDIATE-BASELINE-AND-SAVE-CAPTURE-2026-12-13.md)
 - [PR #18 — Recovery baseline/save capture](https://github.com/meicamghe/EMWAT-Linux/pull/18)
 - [PR #19 — isolate installer helper and launch management UI](https://github.com/meicamghe/EMWAT-Linux/pull/19)
+- [PR #20 — opt-in local Word/signature payload capture](https://github.com/meicamghe/EMWAT-Linux/pull/20)
 - [PR #17 — GTK/systemd management controls](https://github.com/meicamghe/EMWAT-Linux/pull/17)
 - [PR #16 — health-verified startup helper](https://github.com/meicamghe/EMWAT-Linux/pull/16)
 
