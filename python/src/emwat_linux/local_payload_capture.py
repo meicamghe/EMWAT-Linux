@@ -80,10 +80,6 @@ class LocalPayloadCapture:
             }
 
             segment_metadata: list[dict[str, object]] = []
-            bindings_by_index = {
-                binding.field_index: binding
-                for binding in request.external_parameter_bindings
-            }
             for binding in request.external_parameter_bindings:
                 if binding.parameter_id != "signData" or not binding.present:
                     continue
@@ -186,7 +182,7 @@ class LocalPayloadCapture:
                 path for path in self.root.iterdir()
                 if path.is_dir() and _CAPTURE_NAME.fullmatch(path.name)
             ),
-            key=lambda path: path.name,
+            key=lambda path: path.stat().st_mtime_ns,
         )
         for old_capture in captures[:-self.max_captures]:
             shutil.rmtree(old_capture, ignore_errors=True)
