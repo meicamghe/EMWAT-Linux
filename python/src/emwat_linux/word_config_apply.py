@@ -247,20 +247,17 @@ def _apply_native_result_text_ranges(
                     and left_anchor.getString() == ""
                     and right_anchor.getString() == ""
                 )
-                # UNO compareRegionStarts returns 1 for "before" and -1 for "after".
+                # UNO compareRegionStarts returns 1 when its first range
+                # starts before the second. A pair is disjoint only when one
+                # complete anchor is proven to end before the other begins.
+                left_before_right = compare_starts(left_end, right_start) > 0
+                right_before_left = compare_starts(right_end, left_start) > 0
                 if (
                     same_empty_region
-                    or (
-                        (
-                            compare_starts(left_end, right_start) > 0
-                            and compare_starts(right_end, left_start) < 0
-                        )
-                        or (
-                            compare_starts(right_end, left_start) > 0
-                            and compare_starts(left_end, right_start) < 0
-                        )
-                    )
+                    or not (left_before_right or right_before_left)
                 ):
+                    # Includes actual overlap and touching/uncertain boundaries:
+                    # only strictly proven-disjoint ranges may be batched.
                     overlapping_positions.update((left_index, right_index))
             except Exception:
                 # If the range relationship cannot be proven, do not risk
