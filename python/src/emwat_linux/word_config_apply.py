@@ -174,6 +174,8 @@ def _apply_native_result_text_ranges(
         if (
             metadata is None
             or metadata.custom_property_name != field_id
+            or "com.sun.star.text.TextField.DocInfo.Custom" not in metadata.supported_services
+            or "Name" not in metadata.property_names
             or not metadata.anchor_present
             or metadata.anchor_text_length_chars is None
             or candidate.get("match_kind") not in {
