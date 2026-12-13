@@ -247,6 +247,7 @@ def _apply_native_result_text_ranges(
                     and left_anchor.getString() == ""
                     and right_anchor.getString() == ""
                 )
+                # UNO compareRegionStarts returns 1 for "before" and -1 for "after".
                 if (
                     same_empty_region
                     or (
