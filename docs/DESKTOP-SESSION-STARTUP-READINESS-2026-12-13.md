@@ -42,3 +42,8 @@ PR #16 is Draft and stacked on PR #15. Do not treat it as merged or production-a
 - The helper installs the per-user unit, compatibility symlinks, bridge environment, metadata-only diagnostics default (preserving an explicit user choice), and XDG autostart entry.
 - After the unit is enabled and verified active, the installer reads the user systemd session environment and requests launch of `/usr/bin/emwat-linux` when DISPLAY or WAYLAND_DISPLAY is available. The process writes to the user's `management-window.log`. If no graphical session is available, the Applications-menu launcher remains installed and the installer reports that automatic launch was skipped.
 - This is a candidate correction for the user's reported post-install shell error and missing management window. It does not prove the exact origin of the prior `Local: 13` message; CI must validate the extracted helper, then the same offline bundle must be tested on a clean Ubuntu 26.04 desktop.
+
+
+## CI update — PR #19
+
+The extracted user-session installer helper and management-window launch path passed all four CI workflows on code head `976f3e256be42c61e01f5744ab0373659222295f`, including shell validation and clean offline-container install. The actual user desktop session and GTK window still require target-machine acceptance.
