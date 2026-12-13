@@ -64,3 +64,5 @@ This change covers only exact DocInfo.Custom mappings proven by the existing fix
 ## Latest regression verification — 2026-12-13
 
 The tightened implementation and unit tests at source/test commit 759ac311f3b332d6496eb25f37232c95e83e2309 passed the dedicated LibreOffice UNO integration workflow, run 49101791939. This includes the repeated second-WordConfig update after save/reopen and the second save/reopen persistence check. The Debian package workflow also passed on the same source/test head (run 49101791959). The Python bridge transport and Ubuntu 26.04 offline installer workflows were still pending at the time of this note.
+
+The Python bridge transport workflow also passed on the same source/test head 759ac311f3b332d6496eb25f37232c95e83e2309 (run 49101791944). The Ubuntu 26.04 offline-installer workflow was still building/preparing its offline test images at the time of this update (run 49101791949); no artifact is declared ready until its network-disabled install and UNO ABI checks complete.
