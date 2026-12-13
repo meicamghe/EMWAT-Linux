@@ -1,0 +1,50 @@
+# Native Writer result-text mapping and recipient layout — 2026-12-13
+
+## Scope
+
+This checkpoint records the next compatibility layer after the two supplied diagnostics, `full.json` and `half.json`. It is deliberately separate from the existing custom-document-property path.
+
+## Confirmed mapping facts
+
+- The Windows compatibility classifier identifies `Receivers`, `ReceiverDeps`, `ccReceivers`, and `ccReceiverDeps` as `Field.Result.Text` destinations.
+- In both supplied reports, `Receivers` has one exact Writer `DocInfo.Custom` field with the same `Name`. Its implementation is `SwXTextField`; its property list has no writable `Content` property.
+- The reports show different Writer destination structures between the two letters. The `half` report also has exact `LetterRegistrationDate` and `LetterRegistrationNo` result-text candidates. The `full` report updates those two through its existing custom-property path.
+- `letterId` remains a separate field and is not aliased to `LetterRegistrationNo`.
+- `ReceiverDeps` and `ReceiverCeremonialUnits` remain unmapped in the supplied `half` report. No positional or fuzzy target is inferred.
+
+## Implemented on the stacked Draft PR
+
+PR #14, branch `fix/native-field-result-text-20261213`, adds a result-text path that:
+- accepts only exact custom-property-name matches from the read-only Writer catalog;
+- verifies the WordConfig field index, Writer enumeration index, UNO implementation name, exact Writer field `Name`, and anchor length before writing;
+- uses the existing rollback-compensated `XTextRange` batch helper;
+- keeps image fields, external parameters, ambiguous candidates, marker-only candidates, and missing targets untouched;
+- reports result-text updates separately from custom-property updates.
+
+A real LibreOffice integration test exercises a `Receivers` DOCX field, updates its exact anchor, exports to legacy DOC, and reopens the result. On the initial PR #14 code head, Python bridge, LibreOffice UNO integration, and Debian package workflows passed. Paragraph-layout diagnostics were added afterward, so the latest head must complete a fresh CI cycle before this combined change is considered green.
+
+## Recipient layout diagnostics
+
+Writer inspection now records only safe paragraph metadata from a text-field anchor:
+- `ParaAdjust`
+- `WritingMode`
+- `ParaLastLineAdjust`
+- `ParaExpandSingleWord`
+
+No alignment or writing direction is changed automatically. In particular, right alignment is not forced until the actual paragraph properties and a real letter fixture establish that it is the correct repair. The current two reports do not contain these paragraph properties.
+
+## Signature/image boundary
+
+- The supplied reports do not provide a usable non-empty `signData` payload or `letterImages` value.
+- The native Windows SignData path splits the external string by caption-item metadata, decodes each segment according to its encoding, and passes the resulting value into the ImageGear image-path consumer. It must not be treated as one raw PNG byte array.
+- `Image1` is present in the full Writer inventory, but its URL/anchor metadata does not identify it as a particular signer image. It is not automatically bound to a signature field.
+- The full report's image-asset inventory fails with `unsupported_image_payload_format`; the half report records an empty external image payload and missing bindings for optional image fields. Neither report proves that every signer should have an image.
+
+No signature image insertion or Windows image-path staging is claimed by PR #14.
+
+## Release boundary
+
+- PR #13 remains Draft/open/unmerged and its four workflows passed on its own head.
+- PR #14 is Draft/open and stacked on PR #13. Neither PR has been merged.
+- No new offline package has been declared final from this branch.
+- Live Almas open/edit/save/return persistence, signature rendering and physical printer/scanner acceptance remain release gates.
