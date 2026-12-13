@@ -33,6 +33,7 @@ class FakeGraphic:
             "getProperties": lambda _self: [
                 type("Property", (), {"Name": "AnchorType"})(),
                 type("Property", (), {"Name": "GraphicURL"})(),
+                type("Property", (), {"Name": "Graphic"})(),
                 type("Property", (), {"Name": "Size"})(),
                 type("Property", (), {"Name": "Visible"})(),
             ]
@@ -42,6 +43,7 @@ class FakeGraphic:
         values = {
             "AnchorType": "AT_PARAGRAPH",
             "GraphicURL": "vnd.sun.star.GraphicObject:secret-image-id",
+            "Graphic": object(),
             "Size": FakeSize(),
             "Visible": True,
         }
@@ -361,6 +363,7 @@ class WriterInspectorTests(unittest.TestCase):
         self.assertEqual((graphic.width, graphic.height), (2540, 1270))
         self.assertTrue(graphic.visible)
         self.assertEqual(graphic.graphic_url_kind, "embedded")
+        self.assertTrue(graphic.graphic_data_available)
         self.assertTrue(graphic.anchor_present)
         self.assertEqual(graphic.anchor_text_length_chars, len("signature"))
         self.assertIsNone(graphic.anchor_marker_kind)
