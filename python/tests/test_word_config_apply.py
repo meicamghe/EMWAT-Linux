@@ -597,5 +597,55 @@ class WordConfigApplyTests(unittest.TestCase):
         self.assertEqual(report.native_result_text_unsafe_range_field_indices, ())
 
 
+    def test_skips_identical_empty_native_result_text_anchors(self):
+        parsed = config(
+            "<word-document><fields>"
+            "<field id='Receivers' mimetype='text/plain'>recipient</field>"
+            "<field id='ccReceivers' mimetype='text/plain'>copy</field>"
+            "</fields></word-document>"
+        )
+        text = FakeCompareText()
+        receiver_anchor = FakePositionedRange("", 4, 4, text)
+        cc_anchor = FakePositionedRange("", 4, 4, text)
+        writer_fields = (
+            FakeNativeTextField("Receivers", receiver_anchor),
+            FakeNativeTextField("ccReceivers", cc_anchor),
+        )
+        writer_info = (
+            WriterTextFieldInfo(
+                implementation_name="SwXTextField",
+                property_names=("Name", "CurrentPresentation"),
+                supported_services=("com.sun.star.text.TextField.DocInfo.Custom",),
+                custom_property_name="Receivers",
+                enumeration_index=0,
+                anchor_present=True,
+                anchor_text_length_chars=0,
+            ),
+            WriterTextFieldInfo(
+                implementation_name="SwXTextField",
+                property_names=("Name", "CurrentPresentation"),
+                supported_services=("com.sun.star.text.TextField.DocInfo.Custom",),
+                custom_property_name="ccReceivers",
+                enumeration_index=1,
+                anchor_present=True,
+                anchor_text_length_chars=0,
+            ),
+        )
+        document = FakeResultTextDocument(
+            {"Receivers": "old-property", "ccReceivers": "old-copy-property"},
+            writer_fields,
+        )
+        report = apply_exact_word_config_custom_properties(
+            document,
+            parsed,
+            catalog(("Receivers", "ccReceivers"), text_field_details=writer_info),
+        )
+
+        self.assertEqual(receiver_anchor.getString(), "")
+        self.assertEqual(cc_anchor.getString(), "")
+        self.assertEqual(report.updated_result_text_field_ids, ())
+        self.assertEqual(report.native_result_text_unsafe_range_field_indices, (0, 1))
+
+
 if __name__ == "__main__":
     unittest.main()
