@@ -181,7 +181,7 @@ class FakeResultTextDocument(FakeDocument):
 
 
 class WordConfigApplyTests(unittest.TestCase):
-    def test_applies_exact_properties_and_native_gate_without_conflating_letter_id(self):
+    def test_applies_exact_properties_without_unproven_native_gate_or_conflating_letter_id(self):
         parsed = config(
             "<word-document><fields>"
             "<field id='LetterRegistrationDate' mimetype='text/plain' encryption='urlencoded'>1405%2F09%2F30</field>"
@@ -209,15 +209,15 @@ class WordConfigApplyTests(unittest.TestCase):
             ("LetterRegistrationDate", "LetterRegistrationNo", "letterId"),
         )
         self.assertEqual(report.updated_field_indices, (0, 1, 2))
-        # The native +0x64 gate is the custom-property dictionary, even when
-        # RtlDate is not itself imported as a Writer DocInfo.Custom field.
-        self.assertTrue(report.native_transform_gate_enabled)
+        # Writer's imported custom-property inventory does not prove the
+        # native Windows RtlDate runtime gate. Preserve the supplied strings.
+        self.assertFalse(report.native_transform_gate_enabled)
         self.assertEqual(
             report.native_transform_gate_source,
-            "writer_custom_document_properties",
+            "native_runtime_gate_not_proven",
         )
-        self.assertEqual(document.properties.values["LetterRegistrationDate"], "30/09/1405")
-        self.assertEqual(document.properties.values["LetterRegistrationNo"], "1405-02-01")
+        self.assertEqual(document.properties.values["LetterRegistrationDate"], "1405/09/30")
+        self.assertEqual(document.properties.values["LetterRegistrationNo"], "01-02-1405")
         self.assertEqual(document.properties.values["letterId"], "A/123")
         self.assertEqual(document.properties.values["Receivers"], "old")
         self.assertEqual(document.fields.refresh_count, 1)
