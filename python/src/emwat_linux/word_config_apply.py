@@ -183,6 +183,10 @@ def _apply_native_result_text_ranges(
             or getattr(source, "field_id", None) != field_id
             or bool(getattr(source, "is_image", False))
             or getattr(source, "external_parameter", None)
+            or (
+                getattr(source, "mimetype", None)
+                and str(getattr(source, "mimetype")).casefold() != "text/plain"
+            )
             or not isinstance(getattr(source, "value", None), str)
             or native_fill_image_field_destination(
                 field_id, catalog.custom_document_properties_in_info_order
