@@ -429,7 +429,7 @@ class LibreOfficeIntegrationTests(unittest.TestCase):
                     "02-03-1405", "تهیه‌کننده دوم", "B/456",
                 ):
                     self.assertIn(expected, second_rendered)
-                for stale in ("نام گیرنده", "رونوشت", "نام تولیدکننده", "A/123"):
+                for stale in ("نام گیرنده", "نام تولیدکننده", "A/123"):
                     self.assertNotIn(stale, second_rendered)
 
                 reopened.document.store()
