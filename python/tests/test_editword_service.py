@@ -60,6 +60,44 @@ class EditWordDocumentServiceTests(unittest.TestCase):
         self.assertEqual(result.payload, b"synthetic-final-doc")
         self.assertEqual(office.export_count, 1)
 
+    def test_opt_in_payload_capture_runs_before_office_document_open(self):
+        events = []
+
+        class Capture:
+            def capture(self, request, *, session_id):
+                events.append(("capture", session_id, request.word_config_encoded))
+
+        class OrderedOffice(FakeOffice):
+            def open_document(self, request, *, on_modified, on_saved):
+                events.append(("open", None, None))
+                return super().open_document(request, on_modified=on_modified, on_saved=on_saved)
+
+        service = EditWordDocumentService(
+            OrderedOffice(),
+            session_id_factory=lambda: "capture-session",
+            payload_capture=Capture(),
+        )
+        result = service.process(make_call())
+        self.assertEqual(result.session.state, DocumentState.RETURNED)
+        self.assertEqual(events[0][0:2], ("capture", "capture-session"))
+        self.assertEqual(events[1][0], "open")
+        self.assertTrue(events[0][2])
+
+    def test_payload_capture_failure_prevents_opening_document(self):
+        class FailingCapture:
+            def capture(self, _request, *, session_id):
+                raise OSError("private capture directory unavailable")
+
+        office = FakeOffice()
+        service = EditWordDocumentService(
+            office,
+            session_id_factory=lambda: "capture-failure-session",
+            payload_capture=FailingCapture(),
+        )
+        with self.assertRaisesRegex(RuntimeError, "local_payload_capture_failed"):
+            service.process(make_call())
+        self.assertIsNone(office.opened_bytes)
+
     def test_discarded_session_has_no_success_payload(self):
         office = FakeOffice(CloseDisposition.DISCARDED)
         service = EditWordDocumentService(
