@@ -2,6 +2,12 @@
 
 > این بخش، وضعیت جاری شاخه را خلاصه می‌کند. یادداشت‌های پس از جداکننده پایین‌تر، تاریخچه مهندسی‌اند و ممکن است شامل وضعیت‌ها، CIها و تصمیم‌های قدیمی باشند؛ برای تصمیم جاری فقط این بخش و لینک‌های صریحاً به‌روز‌شده را ملاک بگیرید.
 
+## Automatic local diagnostics — 2026-12-13
+
+A focused implementation branch, fix/automatic-private-open-diagnostics-20261213, enables the existing metadata-only Word/Writer open-report collector by default when EMWAT_DIAGNOSTICS is unset. Explicit EMWAT_DIAGNOSTICS=0 remains an opt-out. The report is written under ~/.local/share/emwat-linux/diagnostics/ with owner-only directory/file permissions and bounded retention. A Writer inventory failure no longer suppresses the partial request/asset metadata report. Unit tests and CI are pending; this branch is not yet included in the user's installed bundle.
+
+The report is not a signature implementation: it records safe evidence about signData, letterImages, configured signature pairs, image payload lengths/status and Writer structure, but does not insert an image or prove native signature parity. See [LOCAL-DIAGNOSTICS.md](LOCAL-DIAGNOSTICS.md).
+
 - Repository: [meicamghe/EMWAT-Linux](https://github.com/meicamghe/EMWAT-Linux)
 - Branch: `release/offline-test-baseline-20261205`
 - Current PR head: latest release-branch revision; documentation-only updates follow the tested code head below.
