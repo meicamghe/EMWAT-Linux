@@ -27,6 +27,7 @@ class EditWordDocumentRequestTests(unittest.TestCase):
             signData="one%26two&three", customFlag="opaque",
         ))
         self.assertEqual(request.config.root_attributes["status"], "edit")
+        self.assertEqual(request.word_config_encoded, b64(config_xml))
         self.assertEqual(request.config.fields[0].text, "A%20B")
         self.assertEqual(request.document_bytes, doc_bytes)
         self.assertEqual(request.sign_data_text, "one%26two&three")
