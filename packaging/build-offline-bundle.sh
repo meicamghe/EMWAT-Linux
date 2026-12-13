@@ -136,6 +136,8 @@ docker run --rm --platform linux/amd64 \
 
 bundle="$stage/$bundle_name"
 cp "$repo_root/packaging/install-offline-bundle.sh" "$bundle/"
+# Preserve direct-execution behavior in the extracted offline archive.
+chmod 0755 "$bundle/install-offline-bundle.sh"
 cp "$repo_root/packaging/systemd/emwat-linux-bridge.service" "$bundle/emwat-linux-bridge.service"
 cp "$repo_root/packaging/systemd/bridge.env.example" "$bundle/bridge.env.example"
 cp "$repo_root/packaging/emwat-linux-session-start.sh" "$bundle/emwat-linux-session-start.sh"
