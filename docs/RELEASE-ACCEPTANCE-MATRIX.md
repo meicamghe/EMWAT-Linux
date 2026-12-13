@@ -203,3 +203,10 @@ Classify every item as implemented, automated-test verified, CI verified on an e
 - Full request/final Word capture is separate from metadata-only diagnostics and disabled by default.
 - Controlled capture must prove the actual differences between the user's two letter samples, including `letterId`, bottom-left `LetterRegistrationNo`, date fields, and non-empty decoded signature image segments.
 - Do not accept signature mapping based solely on field markers, Base64 encoding labels, or a generic Writer graphic object.
+
+
+## CI update — PR #18/#19
+
+- PR #18 head `86ca87b91ad858d00c8d2c895c91e5a8c228bb`: all four workflows passed, including LibreOffice UNO integration.
+- PR #19 code head `976f3e256be42c61e01f5744ab0373659222295f`: all four workflows passed, including the offline installer with the extracted user-session helper.
+- Both remain Draft. CI success is not a target Ubuntu GUI/reboot/Almas acceptance result.
