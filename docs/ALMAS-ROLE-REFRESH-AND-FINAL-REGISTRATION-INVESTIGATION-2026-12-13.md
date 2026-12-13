@@ -59,3 +59,8 @@ The corrective implementation replaces direct XTextRange.setString writes for ve
 The LibreOffice UNO integration workflow passed on commit ec4b7bc49b4ce76ebb0b13bc44c4455237719273 (run 49101670579), including the repeated save/reopen and changed-WordConfig scenario. Follow-up commits tightened the live UNO re-enumeration check and revised unit coverage to assert that anchors are preserved rather than rewritten. CI for the latest branch head is pending; do not treat the earlier passing run as the final branch-wide CI result.
 
 This change covers only exact DocInfo.Custom mappings proven by the existing fixture. It does not yet map sender, actioner, or indexed signer families, and it does not prove that Almas sends an updated WordConfig during an already-open Writer session.
+
+
+## Latest regression verification — 2026-12-13
+
+The tightened implementation and unit tests at source/test commit 759ac311f3b332d6496eb25f37232c95e83e2309 passed the dedicated LibreOffice UNO integration workflow, run 49101791939. This includes the repeated second-WordConfig update after save/reopen and the second save/reopen persistence check. The Debian package workflow also passed on the same source/test head (run 49101791959). The Python bridge transport and Ubuntu 26.04 offline installer workflows were still pending at the time of this note.
