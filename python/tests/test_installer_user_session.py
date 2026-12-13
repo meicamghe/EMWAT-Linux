@@ -19,8 +19,9 @@ class OfflineUserSessionInstallerTests(unittest.TestCase):
             "emwat-linux-session-start.sh",
         ):
             with self.subTest(name=name):
+                shell = "bash" if name == "emwat-linux-session-start.sh" else "sh"
                 result = subprocess.run(
-                    ["sh", "-n", str(PACKAGING / name)],
+                    [shell, "-n", str(PACKAGING / name)],
                     check=False,
                     capture_output=True,
                     text=True,
