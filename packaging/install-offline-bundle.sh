@@ -168,46 +168,64 @@ if [ -n "${SUDO_USER:-}" ] && [ "$SUDO_USER" != root ] && command -v runuser >/d
 
     user_bus="/run/user/$user_uid/bus"
     if [ -S "$user_bus" ]; then
-        runuser -u "$SUDO_USER" -- env \
-            HOME="$user_home" \
-            XDG_RUNTIME_DIR="/run/user/$user_uid" \
-            DBUS_SESSION_BUS_ADDRESS="unix:path=$user_bus" \
-            systemctl --user daemon-reload
-        runuser -u "$SUDO_USER" -- env \
-            HOME="$user_home" \
-            XDG_RUNTIME_DIR="/run/user/$user_uid" \
-            DBUS_SESSION_BUS_ADDRESS="unix:path=$user_bus" \
-            systemctl --user enable emwat-linux-bridge.service
-        if ! ss -ltnH 2>/dev/null | awk '$4 ~ /:1984$/ { found=1 } END { exit !found }'; then
+        user_systemctl() {
             runuser -u "$SUDO_USER" -- env \
                 HOME="$user_home" \
                 XDG_RUNTIME_DIR="/run/user/$user_uid" \
                 DBUS_SESSION_BUS_ADDRESS="unix:path=$user_bus" \
-                systemctl --user start emwat-linux-bridge.service
-        fi
-        runuser -u "$SUDO_USER" -- env \
-            HOME="$user_home" \
-            XDG_RUNTIME_DIR="/run/user/$user_uid" \
-            DBUS_SESSION_BUS_ADDRESS="unix:path=$user_bus" \
-            systemctl --user is-active --quiet emwat-linux-bridge.service
-        runuser -u "$SUDO_USER" -- env \
-            HOME="$user_home" \
-            XDG_RUNTIME_DIR="/run/user/$user_uid" \
-            DBUS_SESSION_BUS_ADDRESS="unix:path=$user_bus" \
-            systemctl --user --no-pager --full status emwat-linux-bridge.service
-        echo "EMWAT user service is active for $SUDO_USER."
+                systemctl --user "$@"
+        }
 
-        # Launch the management window after a successful install when the
-        # user's graphical session is available. Keep a per-user log so a
-        # failed GTK launch is diagnosable instead of disappearing silently.
-        session_environment=$(runuser -u "$SUDO_USER" -- env \
-            HOME="$user_home" \
-            XDG_RUNTIME_DIR="/run/user/$user_uid" \
-            DBUS_SESSION_BUS_ADDRESS="unix:path=$user_bus" \
-            systemctl --user show-environment 2>/dev/null || true)
-        session_display=$(printf '%s\\n' "$session_environment" | sed -n 's/^DISPLAY=//p' | tail -n 1)
-        session_wayland=$(printf '%s\\n' "$session_environment" | sed -n 's/^WAYLAND_DISPLAY=//p' | tail -n 1)
-        session_xauthority=$(printf '%s\\n' "$session_environment" | sed -n 's/^XAUTHORITY=//p' | tail -n 1)
+        # The user bus socket can appear before the systemd user manager is
+        # ready to answer requests. Retry rather than aborting the installer.
+        manager_ready=0
+        attempt=0
+        while [ "$attempt" -lt 30 ]; do
+            if user_systemctl show-environment >/dev/null 2>&1; then
+                manager_ready=1
+                break
+            fi
+            attempt=$((attempt + 1))
+            sleep 1
+        done
+
+        if [ "$manager_ready" -eq 1 ]; then
+            if user_systemctl daemon-reload && user_systemctl enable emwat-linux-bridge.service; then
+                if ! ss -ltnH 2>/dev/null | awk '$4 ~ /:1984$/ { found=1 } END { exit !found }'; then
+                    user_systemctl start emwat-linux-bridge.service || true
+                fi
+                service_active=0
+                attempt=0
+                while [ "$attempt" -lt 30 ]; do
+                    if user_systemctl is-active --quiet emwat-linux-bridge.service; then
+                        service_active=1
+                        break
+                    fi
+                    attempt=$((attempt + 1))
+                    sleep 1
+                done
+                if [ "$service_active" -eq 1 ]; then
+                    echo "EMWAT user service is active for $SUDO_USER."
+                    user_systemctl --no-pager --full status emwat-linux-bridge.service || true
+                else
+                    echo "EMWAT unit is installed and enabled, but did not become active during installer wait."
+                    echo "The desktop session helper will retry after login; inspect with emwat-linux-doctor."
+                fi
+            else
+                echo "EMWAT unit files are installed, but systemd could not reload/enable the user unit."
+                echo "The desktop session helper will retry after login; inspect with emwat-linux-doctor."
+            fi
+        else
+            echo "EMWAT unit files are installed, but the user systemd manager did not become ready within 30 seconds."
+            echo "The desktop session helper will retry after login; inspect with emwat-linux-doctor."
+        fi
+
+        # Launch the management window after install when the user's graphical
+        # session is available. Keep a per-user log for GTK startup failures.
+        session_environment=$(user_systemctl show-environment 2>/dev/null || true)
+        session_display=$(printf '%s\n' "$session_environment" | sed -n 's/^DISPLAY=//p' | tail -n 1)
+        session_wayland=$(printf '%s\n' "$session_environment" | sed -n 's/^WAYLAND_DISPLAY=//p' | tail -n 1)
+        session_xauthority=$(printf '%s\n' "$session_environment" | sed -n 's/^XAUTHORITY=//p' | tail -n 1)
         session_display=${session_display:-${DISPLAY:-}}
         session_wayland=${session_wayland:-${WAYLAND_DISPLAY:-}}
         session_xauthority=${session_xauthority:-${XAUTHORITY:-}}
