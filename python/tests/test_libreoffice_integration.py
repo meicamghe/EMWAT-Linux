@@ -224,6 +224,106 @@ class LibreOfficeIntegrationTests(unittest.TestCase):
                 except Exception:
                     adapter._cleanup(handle)
 
+
+    def test_native_receivers_result_text_is_written_to_exact_docinfo_anchor(self):
+        archive = io.BytesIO()
+        with zipfile.ZipFile(archive, "w", zipfile.ZIP_DEFLATED) as docx:
+            docx.writestr(
+                "[Content_Types].xml",
+                '<?xml version="1.0" encoding="UTF-8"?>'
+                '<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">'
+                '<Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>'
+                '<Default Extension="xml" ContentType="application/xml"/>'
+                '<Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/>'
+                '<Override PartName="/docProps/custom.xml" ContentType="application/vnd.openxmlformats-officedocument.custom-properties+xml"/>'
+                '</Types>',
+            )
+            docx.writestr(
+                "_rels/.rels",
+                '<?xml version="1.0" encoding="UTF-8"?>'
+                '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">'
+                '<Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/>'
+                '<Relationship Id="rId2" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/custom-properties" Target="docProps/custom.xml"/>'
+                '</Relationships>',
+            )
+            docx.writestr(
+                "word/document.xml",
+                '<?xml version="1.0" encoding="UTF-8"?>'
+                '<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main">'
+                '<w:body><w:p><w:r><w:fldChar w:fldCharType="begin"/></w:r>'
+                '<w:r><w:instrText xml:space="preserve"> DOCPROPERTY  Receivers  \\* MERGEFORMAT </w:instrText></w:r>'
+                '<w:r><w:fldChar w:fldCharType="separate"/></w:r>'
+                '<w:r><w:t>old</w:t></w:r>'
+                '<w:r><w:fldChar w:fldCharType="end"/></w:r></w:p>'
+                '<w:sectPr/></w:body></w:document>',
+            )
+            docx.writestr(
+                "docProps/custom.xml",
+                '<?xml version="1.0" encoding="UTF-8"?>'
+                '<Properties xmlns="http://schemas.openxmlformats.org/officeDocument/2006/custom-properties" '
+                'xmlns:vt="http://schemas.openxmlformats.org/officeDocument/2006/docPropsVTypes">'
+                '<property fmtid="{D5CDD505-2E9C-101B-9397-08002B2CF9AE}" pid="2" name="Receivers">'
+                '<vt:lpwstr>old</vt:lpwstr></property></Properties>',
+            )
+
+        config = parse_word_config(base64.b64encode(
+            '<word-document><fields><field id="Receivers" mimetype="text/plain">'
+            'نام گیرنده</field></fields></word-document>'.encode("utf-8")
+        ).decode("ascii"))
+        request = EditWordDocumentRequest(
+            config=config,
+            document_bytes=archive.getvalue(),
+            sign_data_text="",
+            extra_parameters={},
+        )
+        adapter = LibreOfficeAdapter(
+            headless=True,
+            connect_timeout_seconds=30,
+            close_timeout_seconds=10,
+        )
+        handle = adapter.open_document(
+            request, on_modified=lambda: 1, on_saved=lambda: None
+        )
+        try:
+            self.assertEqual(
+                handle.word_config_apply_report.updated_result_text_field_ids,
+                ("Receivers",),
+            )
+            self.assertIsNone(
+                handle.word_config_apply_report.native_result_text_update_error
+            )
+            self.assertIn("نام گیرنده", handle.document.getText().getString())
+            self.assertNotIn("old", handle.document.getText().getString())
+
+            handle.document.close(True)
+            adapter.wait_for_close(handle)
+            returned = adapter.export_final_document(handle)
+
+            reopened_request = EditWordDocumentRequest(
+                config=config,
+                document_bytes=returned,
+                sign_data_text="",
+                extra_parameters={},
+            )
+            reopened = adapter.open_document(
+                reopened_request, on_modified=lambda: 1, on_saved=lambda: None
+            )
+            try:
+                self.assertIn("نام گیرنده", reopened.document.getText().getString())
+                reopened.document.close(True)
+                adapter.wait_for_close(reopened)
+                adapter.export_final_document(reopened)
+            finally:
+                if reopened.process.poll() is None:
+                    adapter._cleanup(reopened)
+        finally:
+            if handle.process.poll() is None:
+                try:
+                    handle.document.close(True)
+                    adapter.wait_for_close(handle)
+                except Exception:
+                    adapter._cleanup(handle)
+
     def test_real_uno_document_flows_through_loopback_bridge(self):
         class AutoClosingAdapter(LibreOfficeAdapter):
             def wait_for_close(self, handle):
