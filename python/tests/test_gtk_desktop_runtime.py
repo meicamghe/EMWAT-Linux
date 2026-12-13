@@ -433,5 +433,55 @@ class GtkDesktopRuntimeTests(unittest.TestCase):
         self.assertEqual(supervisor.state.value, "stopped")
 
 
+    def test_systemd_managed_bridge_controls_are_enabled_and_window_close_keeps_service_running(self):
+        from types import SimpleNamespace
+        import emwat_linux.gtk_desktop as gtk_desktop
+
+        class ExternalServiceController:
+            def __init__(self):
+                self.state = SimpleNamespace(value="running")
+                self.failure = None
+                self.stop_calls = 0
+
+            def start(self):
+                self.state = SimpleNamespace(value="running")
+
+            def stop(self):
+                self.stop_calls += 1
+                self.state = SimpleNamespace(value="stopped")
+
+        controller = ExternalServiceController()
+        original_application_id = gtk_desktop.APPLICATION_ID
+        gtk_desktop.APPLICATION_ID = "org.emwat.Linux.SystemdControlTest"
+        try:
+            application = gtk_desktop.create_desktop_application(
+                bridge_supervisor=controller,
+                stop_bridge_on_shutdown=False,
+            )
+        finally:
+            gtk_desktop.APPLICATION_ID = original_application_id
+
+        application.register(None)
+        application.activate()
+        window = application.get_active_window()
+        self.extra_windows.append(window)
+        self.addCleanup(application.quit)
+
+        widgets = tuple(self._walk_widgets(window.get_child()))
+        buttons = {
+            widget.get_label(): widget
+            for widget in widgets
+            if isinstance(widget, self.Gtk.Button)
+        }
+        self.assertTrue(buttons["شروع سرویس"].get_sensitive())
+        self.assertTrue(buttons["توقف سرویس"].get_sensitive())
+
+        window.close()
+        application.emit("shutdown")
+        self.assertEqual(controller.stop_calls, 0)
+        self.assertEqual(controller.state.value, "running")
+
+
+
 if __name__ == "__main__":
     unittest.main()
