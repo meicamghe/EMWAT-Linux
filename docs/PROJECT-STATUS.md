@@ -4442,3 +4442,29 @@ Procedure-header review corrected helper naming: `0x004C009C=FillMSWFields`, `0x
 - The latest code head at this checkpoint is `f6f3789b846e30cca3bb0d615681b8d52b31056f`; Python bridge, LibreOffice UNO, Debian package, and Ubuntu offline-installer workflows are queued/pending, not green. The current branch head must be checked in Actions before any green claim.
 - Signature insertion remains unimplemented: supplied `full.json` and `half.json` do not establish a non-empty signature payload or a safe field-to-graphic target mapping. `Image1` is not assumed to be a signature.
 - `letterId` remains distinct from `LetterRegistrationNo`; read-only letter/password behavior remains unchanged. Live Almas persistence and printer/scanner acceptance are not claimed.
+
+
+## 2026-12-13 — latest verified branch, CI, and integration audit
+
+- Current PR #14 branch head: `3434a89cfea4c92166c6f1f8ff72ece9378189fe`.
+- Last code/test head: `ae5f5ae88e99b29a16292a07af6547832c943d47`. Comparing the code/test head with the current branch head confirms the later commits change documentation only; no runtime or test code changed after the validated code head.
+- GitHub Actions was re-queried for both the current branch head and the code/test head. The four workflows completed successfully on both: Python bridge transport, LibreOffice UNO integration, Linux application Debian package, and Ubuntu 26.04 offline installer.
+- Candidate offline artifact: `emwat-linux-offline-ubuntu-26.04-amd64`, artifact ID `16667086234`, ZIP size `145677303` bytes, ZIP SHA-256 `54088f24adc1df1d1cf17f1032c15800d0d95db5b9205dc0a740b9ce32ff0e2f`, inner TAR.GZ SHA-256 `878b1f45c51284753c27e336d2989fdb62541950ca3178892e1e1e7331bbf58c`. Independent inspection verified all 236 internal checksum entries, 229 DEB packages, no LibreOffice packages, and no bundled fonts. It remains a test candidate, not a production release.
+- The latest Writer integration fixture creates real `com.sun.star.text.TextField.DocInfo.Custom` fields through UNO and checks the result-text path, the separate custom-property path, and save/export/reopen persistence. It still does not establish that the actual Almas-generated DOCX files import those fields in the same way or that Almas accepts the returned document.
+- The earlier checkpoint below that names code head `f6f3789b846e30cca3bb0d615681b8d52b31056f` is historical and superseded by the validated code/test head above.
+
+### Integration safety audit
+
+- PR #14 targets PR #13; PR #13 targets PR #12; PR #12 targets PR #9; PR #9 targets PR #8; PR #8 targets PR #6; PR #6 targets PR #2's `feature/recovery-retention-policy` branch.
+- PR #2 remains Draft/open and GitHub reports it not mergeable. Its head has 1,517 commits and 262 changed files relative to its base.
+- Comparing the current PR #14 head directly with `main` reports a diverged history (2,682 commits ahead, 21 behind; comparison capped at 300 file entries). The release baseline branch is also diverged from `main` (2,596 ahead, 21 behind).
+- These counts are ancestry/comparison metadata, not a claim that every commit or file is a required runtime change. Do not merge the stacked PRs directly into `main`, force-update their refs, or retarget PR #14 to `main` as a shortcut. A clean integration branch must be built from `main` by selecting and validating the required changes in dependency order.
+- No PR merge, force-push, or release publication was performed in this audit.
+
+### Remaining production acceptance gates
+
+1. Open the two actual Almas-generated letters represented by the supplied `full.json` and `half.json` in the candidate build; verify import structure, values, editable/read-only behavior, save, close, reopen, and return-to-Almas persistence.
+2. Obtain a non-empty, sanitized signature payload and prove the exact signer-pair-to-image-target mapping, staging behavior, rendering, and save/reopen persistence. Do not infer a signature destination from `Image1`.
+3. Validate at least one physical printer and scanner, including driver discovery and actual device operation; print-to-PDF is not physical-device acceptance.
+4. Build and validate the clean integration branch based on current `main`, then run the full CI matrix and regenerate the offline artifact from that exact integrated commit.
+5. Keep the final version/release claim blocked until the above acceptance gates pass.
