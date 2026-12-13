@@ -241,9 +241,18 @@ def _apply_native_result_text_ranges(
                 left_end = left_anchor.getEnd()
                 right_start = right_anchor.getStart()
                 right_end = right_anchor.getEnd()
+                same_empty_region = (
+                    compare_starts(left_start, right_start) == 0
+                    and compare_starts(left_end, right_end) == 0
+                    and left_start.getString() == ""
+                    and right_start.getString() == ""
+                )
                 if (
-                    compare_starts(left_end, right_start) > 0
-                    and compare_starts(right_end, left_start) > 0
+                    same_empty_region
+                    or (
+                        compare_starts(left_end, right_start) > 0
+                        and compare_starts(right_end, left_start) > 0
+                    )
                 ):
                     overlapping_positions.update((left_index, right_index))
             except Exception:
