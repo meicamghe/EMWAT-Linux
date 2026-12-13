@@ -339,7 +339,7 @@ class WordConfigApplyTests(unittest.TestCase):
         self.assertEqual(report.native_result_text_candidates, ())
         self.assertEqual(report.native_result_text_unmapped_field_indices, ())
         self.assertEqual(report.native_result_text_ambiguous_field_indices, (0,))
-    def test_custom_property_rtl_date_enables_native_transform_without_docinfo_field(self):
+    def test_writer_rtl_date_property_does_not_prove_native_runtime_gate(self):
         parsed = config(
             "<word-document><fields>"
             "<field id='LetterRegistrationDate' mimetype='text/plain'>1405/09/30</field>"
@@ -351,11 +351,9 @@ class WordConfigApplyTests(unittest.TestCase):
             document, parsed,
             catalog(names, text_field_names=("LetterRegistrationDate",)),
         )
-        self.assertTrue(report.native_transform_gate_enabled)
-        self.assertEqual(
-            report.native_transform_gate_source, "writer_custom_document_properties"
-        )
-        self.assertEqual(document.properties.values["LetterRegistrationDate"], "30/09/1405")
+        self.assertFalse(report.native_transform_gate_enabled)
+        self.assertEqual(report.native_transform_gate_source, "native_runtime_gate_not_proven")
+        self.assertEqual(document.properties.values["LetterRegistrationDate"], "1405/09/30")
 
 
     def test_docinfo_rtl_date_field_without_custom_property_does_not_enable_transform(self):
@@ -376,7 +374,7 @@ class WordConfigApplyTests(unittest.TestCase):
         self.assertFalse(report.native_transform_gate_enabled)
         self.assertEqual(
             report.native_transform_gate_source,
-            "writer_custom_document_properties_without_marker",
+            "native_runtime_gate_not_proven",
         )
         self.assertEqual(
             document.properties.values["LetterRegistrationDate"],
