@@ -553,8 +553,10 @@ class WordConfigApplyTests(unittest.TestCase):
             "</fields></word-document>"
         )
         text = FakeCompareText()
-        receiver_anchor = FakePositionedRange("old", 0, 3, text)
-        cc_anchor = FakePositionedRange("oldcc", 4, 9, text)
+        # WordConfig enumeration order is intentionally opposite to the
+        # document range order; both directions must be recognized as disjoint.
+        receiver_anchor = FakePositionedRange("old", 4, 9, text)
+        cc_anchor = FakePositionedRange("oldcc", 0, 3, text)
         writer_fields = (
             FakeNativeTextField("Receivers", receiver_anchor),
             FakeNativeTextField("ccReceivers", cc_anchor),
