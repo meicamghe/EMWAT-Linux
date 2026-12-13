@@ -32,7 +32,7 @@ The bundle is intended to contain the EMWAT application and the dependency closu
 - SANE runtime and command-line scanner tools.
 - Python recovery support packages where recommended by the package.
 
-The offline builder resolves the package closure inside a clean Ubuntu 26.04 amd64 container. It must not rely on packages preinstalled on the build runner. Installation uses the local APT repository and --no-download.
+The offline builder resolves the package closure inside a clean Ubuntu 26.04 amd64 container. It must not rely on packages preinstalled on the build runner. Installation uses the local APT repository and --no-download. The archive builder sets the extracted `install-offline-bundle.sh` executable so the documented `sudo ./install-offline-bundle.sh` command works directly.
 
 ## LibreOffice / python3-uno ABI compatibility
 
