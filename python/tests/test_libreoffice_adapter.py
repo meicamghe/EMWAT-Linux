@@ -446,7 +446,12 @@ class LibreOfficeAdapterUnitTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
             destination = root / "last-saved.doc"
-            destination.write_bytes(_CFB_SIGNATURE + b"baseline")
+            baseline = _CFB_SIGNATURE + b"baseline"
+            destination.write_bytes(baseline)
+            from emwat_linux.recovery_store import RecoverySnapshotStore
+            store = RecoverySnapshotStore(root / "recovery")
+            session_id = store.create_session()
+            store.save_snapshot(session_id, baseline)
 
             class ExportDocument:
                 def storeToURL(self, url, _properties):
@@ -455,13 +460,18 @@ class LibreOfficeAdapterUnitTests(unittest.TestCase):
 
             handle = _OfficeHandle(
                 process=FakeProcess(), document=ExportDocument(), close_listener=None,
-                work_dir=root, recovery_session_id="saved-state-session",
+                work_dir=root, recovery_session_id=session_id,
             )
             handle.saved_document_path = destination
             handle.snapshot_properties = fake_snapshot_properties()
             saved = []
-            LibreOfficeAdapter()._capture_confirmed_saved_state(handle, lambda: saved.append(True))
+            LibreOfficeAdapter(recovery_store=store)._capture_confirmed_saved_state(
+                handle, lambda: saved.append(True)
+            )
             self.assertEqual(destination.read_bytes(), _CFB_SIGNATURE + b"newly-saved")
+            self.assertEqual(
+                store.load_snapshot(session_id), _CFB_SIGNATURE + b"newly-saved"
+            )
             self.assertEqual(saved, [True])
             self.assertIsNone(handle.saved_snapshot_error)
             self.assertFalse((root / "last-saved.pending.doc").exists())
@@ -472,15 +482,22 @@ class LibreOfficeAdapterUnitTests(unittest.TestCase):
             destination = root / "last-saved.doc"
             baseline = _CFB_SIGNATURE + b"baseline"
             destination.write_bytes(baseline)
+            from emwat_linux.recovery_store import RecoverySnapshotStore
+            store = RecoverySnapshotStore(root / "recovery")
+            session_id = store.create_session()
+            store.save_snapshot(session_id, baseline)
             handle = _OfficeHandle(
                 process=FakeProcess(), document=FakeDocument(fail=True), close_listener=None,
-                work_dir=root, recovery_session_id="saved-state-failure",
+                work_dir=root, recovery_session_id=session_id,
             )
             handle.saved_document_path = destination
             handle.snapshot_properties = fake_snapshot_properties()
             saved = []
-            LibreOfficeAdapter()._capture_confirmed_saved_state(handle, lambda: saved.append(True))
+            LibreOfficeAdapter(recovery_store=store)._capture_confirmed_saved_state(
+                handle, lambda: saved.append(True)
+            )
             self.assertEqual(destination.read_bytes(), baseline)
+            self.assertEqual(store.load_snapshot(session_id), baseline)
             self.assertEqual(saved, [])
             self.assertIsInstance(handle.saved_snapshot_error, RuntimeError)
 
