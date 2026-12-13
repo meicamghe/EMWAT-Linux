@@ -2,7 +2,7 @@ import base64
 import unittest
 
 from emwat_linux.word_config import parse_word_config
-from emwat_linux.word_config_apply import apply_exact_word_config_custom_properties
+from emwat_linux.word_config_apply import apply_exact_word_config_fields
 from emwat_linux.writer_inspector import WriterDocumentCatalog, WriterTextFieldInfo
 
 
@@ -196,7 +196,7 @@ class WordConfigApplyTests(unittest.TestCase):
             "Receivers", "RtlDate",
         )
         document = FakeDocument({name: "old" for name in names})
-        report = apply_exact_word_config_custom_properties(
+        report = apply_exact_word_config_fields(
             document, parsed,
             catalog(names, text_field_names=(
                 "LetterRegistrationDate", "LetterRegistrationNo",
@@ -236,7 +236,7 @@ class WordConfigApplyTests(unittest.TestCase):
         )
         names = ("LetterRegistrationDate", "LetterRegistrationNo", "letterId")
         document = FakeDocument({name: "old" for name in names})
-        report = apply_exact_word_config_custom_properties(
+        report = apply_exact_word_config_fields(
             document, parsed,
             catalog(names, text_field_names=names),
         )
@@ -290,7 +290,7 @@ class WordConfigApplyTests(unittest.TestCase):
             ),
         )
         document = FakeDocument({"RtlDate": "old"})
-        report = apply_exact_word_config_custom_properties(
+        report = apply_exact_word_config_fields(
             document, parsed, catalog(("RtlDate",), text_field_details=writer_fields)
         )
         self.assertEqual(report.updated_field_ids, ())
@@ -330,7 +330,7 @@ class WordConfigApplyTests(unittest.TestCase):
                 anchor_marker_kind="letter_registration_no",
             ),
         )
-        report = apply_exact_word_config_custom_properties(
+        report = apply_exact_word_config_fields(
             FakeDocument({"RtlDate": "old"}),
             parsed,
             catalog(("RtlDate",), text_field_details=writer_fields),
@@ -346,7 +346,7 @@ class WordConfigApplyTests(unittest.TestCase):
         )
         names = ("LetterRegistrationDate", "RtlDate")
         document = FakeDocument({name: "old" for name in names})
-        report = apply_exact_word_config_custom_properties(
+        report = apply_exact_word_config_fields(
             document, parsed,
             catalog(names, text_field_names=("LetterRegistrationDate", "RtlDate")),
         )
@@ -364,7 +364,7 @@ class WordConfigApplyTests(unittest.TestCase):
         )
         names = ("LetterRegistrationDate",)
         document = FakeDocument({"LetterRegistrationDate": "old"})
-        report = apply_exact_word_config_custom_properties(
+        report = apply_exact_word_config_fields(
             document, parsed, catalog(names)
         )
         self.assertFalse(report.native_transform_gate_enabled)
@@ -382,7 +382,7 @@ class WordConfigApplyTests(unittest.TestCase):
             "LetterRegistrationDate": "old",
             "letterregistrationdate": "other",
         })
-        report = apply_exact_word_config_custom_properties(
+        report = apply_exact_word_config_fields(
             document,
             parsed,
             catalog(
@@ -401,7 +401,7 @@ class WordConfigApplyTests(unittest.TestCase):
             "</fields></word-document>"
         )
         document = FakeDocument({"LetterRegistrationDate": "old"})
-        report = apply_exact_word_config_custom_properties(
+        report = apply_exact_word_config_fields(
             document, parsed, catalog(("LetterRegistrationDate",), text_field_names=())
         )
         self.assertEqual(report.updated_field_ids, ())
@@ -417,7 +417,7 @@ class WordConfigApplyTests(unittest.TestCase):
         with self.assertRaisesRegex(
             Exception, "custom_property_refresh_failed_and_rollback_incomplete"
         ):
-            apply_exact_word_config_custom_properties(
+            apply_exact_word_config_fields(
                 document, parsed, catalog(("letterId",))
             )
         self.assertEqual(document.properties.values["letterId"], "old")
@@ -445,7 +445,7 @@ class WordConfigApplyTests(unittest.TestCase):
             {"Receivers": "property-must-not-change"},
             (writer_field,),
         )
-        report = apply_exact_word_config_custom_properties(
+        report = apply_exact_word_config_fields(
             document,
             parsed,
             catalog(("Receivers",), text_field_details=(writer_info,)),
@@ -482,7 +482,7 @@ class WordConfigApplyTests(unittest.TestCase):
             {"Receivers": "property-must-not-change"},
             (writer_field,),
         )
-        report = apply_exact_word_config_custom_properties(
+        report = apply_exact_word_config_fields(
             document,
             parsed,
             catalog(("Receivers",), text_field_details=(writer_info,)),
@@ -532,7 +532,7 @@ class WordConfigApplyTests(unittest.TestCase):
             {"Receivers": "old-property", "ccReceivers": "old-copy-property"},
             writer_fields,
         )
-        report = apply_exact_word_config_custom_properties(
+        report = apply_exact_word_config_fields(
             document,
             parsed,
             catalog(("Receivers", "ccReceivers"), text_field_details=writer_info),
@@ -583,7 +583,7 @@ class WordConfigApplyTests(unittest.TestCase):
             {"Receivers": "old-property", "ccReceivers": "old-copy-property"},
             writer_fields,
         )
-        report = apply_exact_word_config_custom_properties(
+        report = apply_exact_word_config_fields(
             document,
             parsed,
             catalog(("Receivers", "ccReceivers"), text_field_details=writer_info),
@@ -636,7 +636,7 @@ class WordConfigApplyTests(unittest.TestCase):
             {"Receivers": "old-property", "ccReceivers": "old-copy-property"},
             writer_fields,
         )
-        report = apply_exact_word_config_custom_properties(
+        report = apply_exact_word_config_fields(
             document,
             parsed,
             catalog(("Receivers", "ccReceivers"), text_field_details=writer_info),
