@@ -1,61 +1,49 @@
-# Current engineering status — 2026-12-12
+# Current engineering status — 2026-12-13
 
-> این بخش، وضعیت جاری شاخه را خلاصه می‌کند. یادداشت‌های پس از جداکننده پایین‌تر، تاریخچه مهندسی‌اند و ممکن است شامل وضعیت‌ها، CIها و تصمیم‌های قدیمی باشند؛ برای تصمیم جاری فقط این بخش و لینک‌های صریحاً به‌روز‌شده را ملاک بگیرید.
+> این بخش وضعیت جاری را ثبت می‌کند. یادداشت‌های پس از جداکننده تاریخچه‌اند و نباید به‌عنوان وضعیت فعلی تفسیر شوند.
 
-## Automatic local diagnostics — 2026-12-13
+## PR #13 — automatic private diagnostics
 
-A focused implementation branch, fix/automatic-private-open-diagnostics-20261213, enables the existing metadata-only Word/Writer open-report collector by default when EMWAT_DIAGNOSTICS is unset. Explicit EMWAT_DIAGNOSTICS=0 remains an opt-out. The report is written under ~/.local/share/emwat-linux/diagnostics/ with owner-only directory/file permissions and bounded retention. A Writer inventory failure no longer suppresses the partial request/asset metadata report. Unit tests and CI are pending; this branch is not yet included in the user's installed bundle.
+- Branch: `fix/automatic-private-open-diagnostics-20261213`; Draft/open/unmerged.
+- Its head `14a5c0ec0229a404870122c56e457fbdfc7bdb6d` completed all four workflows successfully: Python bridge, LibreOffice UNO integration, Debian package, and Ubuntu 26.04 offline installer.
+- It enables metadata-only local diagnostics by default, preserves `EMWAT_DIAGNOSTICS=0` opt-out, and writes partial reports when Writer inventory fails.
+- This PR does not implement signature insertion or the result-text path.
 
-The report is not a signature implementation: it records safe evidence about signData, letterImages, configured signature pairs, image payload lengths/status and Writer structure, but does not insert an image or prove native signature parity. See [LOCAL-DIAGNOSTICS.md](LOCAL-DIAGNOSTICS.md).
+## PR #14 — exact Writer result-text updates
 
-- Repository: [meicamghe/EMWAT-Linux](https://github.com/meicamghe/EMWAT-Linux)
-- Branch: `release/offline-test-baseline-20261205`
-- Current PR head: latest release-branch revision; documentation-only updates follow the tested code head below.
-- Latest code/test head: `5101f17c6b4dad1d7392e21cc47e34b188009c46`
-- PR #12 remains open and Draft. Do not merge or rebase the stacked PR chain without a reviewed integration plan.
+- Branch: `fix/native-field-result-text-20261213`; Draft/open, stacked on PR #13. No merge or release integration has been performed.
+- Adds exact `Field.Result.Text` updates for matching Writer `DocInfo.Custom` anchors. The update verifies exact field identity, Writer enumeration index, implementation name, custom-field Name, and anchor length; ambiguous/missing/image/external targets are left untouched.
+- Keeps `LetterRegistrationNo` and `letterId` separate. Custom-property updates and result-text updates are reported separately.
+- A real LibreOffice round-trip test covers the `Receivers` field. On the initial PR #14 code head `161e3d62a09e2b24375e9a0cae09a29b85280fb6`, Python bridge, LibreOffice UNO integration, and Debian package workflows passed. Paragraph-layout diagnostics and documentation were added after that head; the newest head requires its own CI result before this combined branch is considered green.
 
-## Current implementation findings
+## Findings from the supplied full/half diagnostics
 
-1. **Native Word setter and Linux primitive:** the Windows trace establishes the direct `Field.Result.Text` setter. Linux has a rollback-compensated UNO `XTextRange` update primitive and a real Writer save/export/reopen regression test. The primitive is not yet connected to a fixture-backed WordConfig field-ID-to-Writer-range registry or the production request path.
-2. **Custom-property path:** Linux applies only exact, unique text-field/custom-property matches already present in Writer. It does not infer targets from property enumeration order. A new regression test covers `LetterRegistrationDate`, `LetterRegistrationNo`, and the separate `letterId` when the source fields have no `mimetype` or `encryption` attributes. This is synthetic unit coverage, not proof that the user's Almas template has a unique writable destination.
-3. **Images and signatures:** image payload inventory, indexed signer metadata, and value-free diagnostics exist. Image insertion is restricted to caller-supplied explicit Writer target names. The actual signature field-to-frame/anchor mapping, `letterImages` staging contract, and `signData` caption/image pipeline are not yet proven end-to-end.
-4. **Diagnostics hardening:** only a closed allowlist of fixed image-inventory error codes is exposed. Unknown exception text and image bytes remain suppressed.
-5. **Offline installer:** the Ubuntu 26.04 amd64 archive contains 229 DEB packages, no LibreOffice packages, and no bundled TTF/OTF fonts. It includes three supported `python3-uno` ABI variants for Writer core 26.2.5.2, 26.2.6.3, and 26.2.7.3. The installer selects the exact matching binding and refuses an unsupported ABI; it does not replace LibreOffice. User-supplied fonts in an optional sibling `fonts/` directory are installed if present, and absence is non-fatal.
-6. **Service/security:** the bridge is a per-user systemd service bound to loopback. The Almas parent-origin guard and `init_origin_not_allowed` rejection remain in place; do not remove or weaken them. A healthy local listener alone does not establish that Almas accepts the init request.
-7. **Scanner/printer:** SANE/CUPS infrastructure and bounded scanner code are packaged. Physical printer/scanner acceptance, device-specific drivers, duplex ADF, and full legacy GAM printer parity remain unverified.
-8. **Release acceptance:** no live Almas request → Writer → returned DOC → Almas persistence test is claimed. The latest artifact is an offline CI-verified test bundle, not a final accepted production release.
+1. `Receivers` is an exact Writer custom text-field match in both letters, but the imported `SwXTextField` has no writable `Content` property. The new path writes only its verified anchor range.
+2. The two letters use different destinations: in `half`, `LetterRegistrationDate` and `LetterRegistrationNo` are result-text candidates; in `full`, they use the existing custom-property path.
+3. `letterId` is a distinct target and remains independent from `LetterRegistrationNo`.
+4. `ReceiverDeps` and `ReceiverCeremonialUnits` remain unmapped in the supplied `half` report.
+5. The full report has an image inventory error `unsupported_image_payload_format`; the half report records an empty `signData` payload and missing optional image bindings. `letterImages` is absent in both reports.
+6. `Image1` is not identified as a specific signer image. No arbitrary image-to-signature mapping is made.
 
-## Latest CI and offline artifact
+## Recipient layout diagnostics
 
-All five application workflows passed on code/test head `5101f17c6b4dad1d7392e21cc47e34b188009c46`:
+Writer inspection now records safe paragraph metadata from a field anchor: `ParaAdjust`, `WritingMode`, `ParaLastLineAdjust`, and `ParaExpandSingleWord`. No paragraph alignment or writing direction is modified automatically. The two supplied reports do not contain these properties, so forcing right alignment or disabling justification without a new verified layout result would be a guess.
 
-- [Python bridge transport](https://github.com/meicamghe/EMWAT-Linux/actions/runs/48987495582) — 404 tests, 4 skipped.
-- [LibreOffice UNO integration](https://github.com/meicamghe/EMWAT-Linux/actions/runs/48987495535) — success.
-- [GTK desktop smoke test](https://github.com/meicamghe/EMWAT-Linux/actions/runs/48987495559) — success.
-- [Linux application Debian package](https://github.com/meicamghe/EMWAT-Linux/actions/runs/48987495605) — success.
-- [Ubuntu 26.04 offline installer](https://github.com/meicamghe/EMWAT-Linux/actions/runs/48987495631) — clean-container install with networking disabled, success.
+## Signature implementation boundary
 
-Latest offline artifact:
-- Artifact ID: `16622865355`
-- Name: `emwat-linux-offline-ubuntu-26.04-amd64`
-- ZIP size: 145,669,118 bytes
-- ZIP SHA-256: `27122c303f4c231dc110d521c70447e6d13cf2749599591fcd3af1bb5abe1e4e`
-- Inner TAR.GZ SHA-256: `8963cf81e4c19d6711c1bf6ecffaa70060da82f93c3bee91c759fde9d535d93b`
-- Downloaded and independently inspected; all 236 entries in `SHA256SUMS` passed. This is archive integrity and CI install evidence, not target-machine acceptance.
+The native Windows `signData` path splits the external string by caption-item metadata, decodes each segment by its encoding selector, and passes the result into an ImageGear image-path consumer. It is not a single raw PNG byte array. The decoded path producer/staging/lifetime and a matching non-empty fixture remain unclosed. PR #14 does not claim signature insertion or Windows image-path parity.
 
-Detailed artifact and JSON evidence: [offline package and Almas diagnostic re-audit](OFFLINE-PACKAGE-AND-ALMAS-DIAGNOSTIC-REAUDIT-2026-12-12.md).
+## Release gates
 
-## Immediate next release gates
+- Complete and inspect CI on the latest PR #14 head.
+- Build a fresh Ubuntu 26.04 offline artifact from the verified integrated code only after CI passes.
+- Verify recipient paragraph alignment using the new layout metadata; do not apply blanket right-align/RTL changes.
+- Resolve real image source, target frame/anchor, staging and save/reopen persistence using a sanitized fixture.
+- Validate live Almas open/edit/save/return persistence.
+- Validate physical printer/scanner devices and drivers.
 
-1. Install the latest artifact on the target Ubuntu 26.04 desktop and confirm the installed LibreOffice core matches one of the bundled UNO ABIs.
-2. Open the same affected Almas template and capture a fresh value-free diagnostic JSON from this artifact.
-3. Resolve every required date/number field to one exact writable Writer target; preserve `letterId` separately from `LetterRegistrationNo`; do not apply global date reversal.
-4. Resolve the signature/image source, target frame/anchor, dimensions and save/reopen persistence using sanitized fixture evidence.
-5. Validate live Almas init, request, Writer close/save and returned-DOC persistence without weakening Origin/Referer checks.
-6. Test actual printer and scanner models, drivers, and any required ADF workflows.
-7. Review and safely integrate the stacked PR ancestry before changing Draft/merge state.
+The previous offline artifact remains a CI-verified test bundle, not a final accepted production release. No PR was merged and no final package is claimed.
 
-No PR was merged in this checkpoint. The prior notes below are retained for audit history and must not be interpreted as the current implementation or CI state.
 ---
 
 # Latest engineering status — 2026-11-28 (SignData and TIFF follow-up)
