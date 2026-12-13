@@ -41,7 +41,8 @@ This is the consolidated current reference for implementation progress, automate
 ### GTK management window and Recovery
 - **Architecture/design:** GTK 4 control UI and Recovery picker contracts are documented; recovery catalog/store/controller work has separate implementation notes and automated tests.
 - **User-observed:** expected management window is missing after installation.
-- **Open:** verify installed desktop entry/launcher, application files, startup path and actual GTK runtime. Design docs/headless controller tests do not prove the installed window works.
+- **Candidate code in Draft PR #17:** the normal GTK entry point now receives a dedicated per-user systemd controller, so Start/Stop/status can operate on the existing unit without starting a second bridge or stopping it when the window closes. Unit and GTK runtime tests were added; CI is pending.
+- **Open:** verify installed desktop entry/launcher, actual window visibility and the real GTK/systemd control behavior on Ubuntu. PR #17 does not yet auto-open the window after install or prove the end-user installed launcher.
 - **Required Recovery behavior:** preserve recoverable snapshots of latest edited letters; list them in the management window; allow explicit restore; never silently overwrite the original; retain snapshots until successful final save is established or user chooses deletion.
 - **Open:** prove automatic snapshot capture during real Writer/Almas editing and end-user restore from installed window.
 
@@ -62,8 +63,8 @@ This is the consolidated current reference for implementation progress, automate
 
 | ID | Issue | Current status | Acceptance evidence required |
 |---|---|---|---|
-| U-01 | Bridge not ready after install/reboot until manual restart | Candidate mitigation in Draft PR #16; CI and target reboot acceptance pending | Clean boot/login, no manual command, health + heartbeat + successful real Almas request |
-| U-02 | EMWAT management window absent after install | Open; user-observed | Installed launcher opens GTK window on target Ubuntu |
+| U-01 | Bridge not ready after install/reboot until manual restart | Draft PR #16 boot-readiness helper passed all four CI workflows on `52c8f1b`; target reboot acceptance remains open | Clean boot/login, no manual command, health + heartbeat + successful real Almas request |
+| U-02 | EMWAT management window absent after install | PR #17 wires GTK controls to systemd; launcher visibility/automatic opening still open | Installed launcher opens GTK window on target Ubuntu; Start/Stop/status work and window close leaves service running |
 | U-03 | Recovery of latest edited letters from management UI | Required capability; end-to-end acceptance open | Snapshot during edit/failure, visible list, restore, original preserved |
 | U-04 | Word/Writer post-save date and upper-left number layout/order | Open | Real Almas before/after render and saved/reopened DOCX comparison |
 | U-05 | Unexpected line break/spacing after date and number | Open | Anchor/paragraph/run evidence across write, save/export and Almas reopen |
@@ -94,4 +95,6 @@ At this documentation update, PR #15 is Draft/open and stacked on PR #14; PR #14
 - [Writer result-text implementation](WORDCONFIG-RESULT-TEXT-UPDATE-2026-12-13.md)
 - [Role refresh and final registration investigation](ALMAS-ROLE-REFRESH-AND-FINAL-REGISTRATION-INVESTIGATION-2026-12-13.md)
 - [Desktop session startup readiness candidate](DESKTOP-SESSION-STARTUP-READINESS-2026-12-13.md)
+- [GTK management window and systemd control candidate](GTK-MANAGEMENT-WINDOW-AND-SYSTEMD-CONTROL-2026-12-13.md)
+- [PR #17 — GTK/systemd management controls](https://github.com/meicamghe/EMWAT-Linux/pull/17)
 - [PR #16 — health-verified startup helper](https://github.com/meicamghe/EMWAT-Linux/pull/16)
