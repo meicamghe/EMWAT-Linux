@@ -359,9 +359,12 @@ class LibreOfficeIntegrationTests(unittest.TestCase):
             rendered = handle.document.getText().getString()
             self.assertIn("نام گیرنده", rendered)
             self.assertIn("رونوشت", rendered)
-            self.assertIn("30/09/1405", rendered)
-            self.assertIn("1405-02-01", rendered)
-            self.assertIn("29/09/1405", rendered)
+            # The Writer fixture does not establish the native Windows
+            # RtlDate runtime gate; date and number components must remain
+            # exactly as supplied by Almas.
+            self.assertIn("1405/09/30", rendered)
+            self.assertIn("01-02-1405", rendered)
+            self.assertIn("1405/09/29", rendered)
             self.assertIn("نام تولیدکننده", rendered)
             self.assertIn("A/123", rendered)
             self.assertNotIn("old", rendered)
