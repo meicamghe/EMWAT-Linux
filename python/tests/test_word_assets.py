@@ -279,5 +279,25 @@ class WordAssetMappingTests(unittest.TestCase):
             (None, None),
         )
 
+    def test_tolerant_inventory_reports_bad_image_field_and_continues(self):
+        valid_png = base64.b64encode(b"\\x89PNG\\r\\n\\x1a\\npayload").decode("ascii")
+        inventory = inspect_word_assets(config(
+            "<word-document><fields>"
+            "<field id='UnsupportedInline' mimetype='image/*' encryption='base64'>AQID</field>"
+            f"<field id='ValidInline' mimetype='image/png' encryption='base64'>{valid_png}</field>"
+            "</fields></word-document>"
+        ), strict=False)
+
+        self.assertEqual([item.field_index for item in inventory.images], [1])
+        self.assertEqual(inventory.images[0].field_id, "ValidInline")
+        self.assertEqual(len(inventory.image_errors), 1)
+        error = inventory.image_errors[0]
+        self.assertEqual(error.field_index, 0)
+        self.assertEqual(error.field_id, "UnsupportedInline")
+        self.assertEqual(error.error_code, "unsupported_image_payload_format")
+        self.assertEqual(error.payload_length_bytes, 3)
+        self.assertEqual(error.payload_kind, "unknown_binary")
+
+
 if __name__ == "__main__":
     unittest.main()
