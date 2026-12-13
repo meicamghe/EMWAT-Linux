@@ -104,7 +104,7 @@ class OfflineUserSessionInstallerTests(unittest.TestCase):
             env = source / "bridge.env"
             session = source / "session.sh"
             unit.write_text("[Unit]\n", encoding="utf-8")
-            env.write_text("EMWAT_DIAGNOSTICS=0\n", encoding="utf-8")
+            env.write_text("EMWAT_DIAGNOSTICS=0\nEMWAT_CAPTURE_PAYLOADS=1\n", encoding="utf-8")
             session.write_text("#!/bin/sh\n", encoding="utf-8")
             fake_bin = root / "bin"
             fake_bin.mkdir()
