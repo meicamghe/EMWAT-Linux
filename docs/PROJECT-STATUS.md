@@ -4426,3 +4426,16 @@ Procedure-header review corrected helper naming: `0x004C009C=FillMSWFields`, `0x
 - Detailed package, diagnostic JSON and release-gate evidence: [OFFLINE-PACKAGE-AND-ALMAS-DIAGNOSTIC-REAUDIT-2026-12-12.md](OFFLINE-PACKAGE-AND-ALMAS-DIAGNOSTIC-REAUDIT-2026-12-12.md).
 - PR #12 remains Draft/open and stacked. Root PR #2 remains Draft/open and not mergeable; its branch is 1,517 commits ahead and 17 behind \`main\`, across 262 changed files. No merge or force-rebase was attempted.
 - This is a verified offline test artifact, not final release acceptance. Live Almas validation, a fresh diagnostic JSON from the latest artifact, and safe integration of the PR stack remain open gates.
+
+## 2026-12-13 — Writer result-text implementation and safety checkpoint
+
+- PR #14 remains a stacked Draft on PR #13; no merge or release action was taken.
+- Added an integrated `Field.Result.Text` update path for exact, uniquely matched `DocInfo.Custom` Writer fields. It validates field identity, enumeration index, UNO service/implementation, exact `Name`, and the current anchor-length snapshot.
+- When custom properties are updated first, Writer fields are refreshed and the document catalog is re-inspected before result-text anchors are considered.
+- Range safety compares both possible document orders. Only ranges proven disjoint are batched; overlaps, identical empty anchors, and uncertain comparisons are skipped. A reverse-order unit fixture was added.
+- Added a real LibreOffice DOCX → Writer → DOC round-trip test covering `Receivers`, `ccReceivers`, and a separate `LetterProducerName` custom-property update.
+- Recipient paragraph diagnostics now include `ParaAdjust`, `WritingMode`, `ParaLastLineAdjust`, and `ParaExpandSingleWord`; no alignment mutation is enabled without fixture evidence.
+- Diagnostic-only image inventory now retains per-field error metadata when one payload is unsupported and records whether Writer's `Graphic` property is populated. It does not expose image bytes or path text.
+- The latest code head at this checkpoint is `f6f3789b846e30cca3bb0d615681b8d52b31056f`; Python bridge, LibreOffice UNO, Debian package, and Ubuntu offline-installer workflows are queued/pending, not green. The current branch head must be checked in Actions before any green claim.
+- Signature insertion remains unimplemented: supplied `full.json` and `half.json` do not establish a non-empty signature payload or a safe field-to-graphic target mapping. `Image1` is not assumed to be a signature.
+- `letterId` remains distinct from `LetterRegistrationNo`; read-only letter/password behavior remains unchanged. Live Almas persistence and printer/scanner acceptance are not claimed.
