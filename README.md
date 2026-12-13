@@ -46,6 +46,7 @@ EMWAT واسط محلی بین اتوماسیون تحت وب الماس گام 
 - [نقشه پیاده‌سازی بومی لینوکس و مسیرهای موازی](docs/LINUX-NATIVE-IMPLEMENTATION-PLAN.md)
 - [راهنمای نصب Ubuntu و مرزهای پذیرش یکپارچه‌سازی](docs/UBUNTU-INSTALLATION-AND-INTEGRATION.md)
 - [گزارش‌گیری خودکار و محلی Word/Writer](docs/LOCAL-DIAGNOSTICS.md)
+- [نگاشت Field.Result.Text و تشخیص چیدمان گیرنده](docs/WORDCONFIG-RESULT-TEXT-UPDATE-2026-12-13.md)
 - [نصب و حذف per-user لانچر دسکتاپ](packaging/README.md)
 - [اعتبارسنجی runtime نسخه Windows با Winux/Wine](docs/WINUX-RUNTIME-VALIDATION.md)
 - [تحلیل گردش‌کار واقعی EMWAT در الماس گام](docs/PRODUCT-WORKFLOW-ANALYSIS.md)
