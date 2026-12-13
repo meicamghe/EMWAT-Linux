@@ -220,3 +220,8 @@ The installer must wait for the user systemd manager to respond, then enable/sta
 ## LibreOffice process exit — PR #21
 
 The real-UNO integration workflow passed with explicit process-exit assertions after final export and after a fresh reopen/round-trip. Keep the user-observed interactive role-refresh close behavior open until reproduced on the target Ubuntu desktop.
+
+
+## Opt-in payload capture — PR #20 CI
+
+All four CI workflows passed on head `cd4504568454228411ff9f04b51e5ae3c4bc1430`. Target acceptance remains required: enable capture for the two real letters, verify non-empty signature payload segments and compare final returned Word documents.
