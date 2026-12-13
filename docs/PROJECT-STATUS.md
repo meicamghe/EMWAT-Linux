@@ -4562,3 +4562,12 @@ No final package is approved. Continue to require real target-machine acceptance
 - New tests cover systemd state versus HTTP readiness, Start/Stop operations, normal-entry-point injection, enabled management controls and non-stopping window close.
 - Draft PR #17 is stacked on PR #16. CI is running; target Ubuntu acceptance remains mandatory.
 - The launcher/automatic window appearance is still not proven, and Recovery capture/restore remains unaccepted. Do not mark the management-window issue closed yet.
+
+
+## 2026-12-13 — recovered target-machine evidence
+
+- The user's captured installer terminal log records package setup finishing, then `Local: 13: Syntax error: end of file unexpected (expecting "fi")`. Immediately afterward, `emwat-linux-doctor` reports the service unit installed but inactive; a manual `systemctl --user restart` starts it. The journal shows the installer invocation before the later bridge start. Exact source of the shell error remains unconfirmed.
+- The outer installer uses a nested `sh -c` program. Existing outer-file syntax validation does not parse that nested string. Refactor it into a standalone, directly testable script or add an explicit extraction/syntax test before closing U-12.
+- Diagnostic `open-20261210T114934-f10c07954644.json` contains signature field markers marked as Base64 image fields, but payload length is zero and payload is absent. This is not proof of an actual signature image.
+- Diagnostic `open-20261201T140549-21efc58fc77f.json` reports no `letterImages` parameter, an 8-character `letterId` target, and empty `LetterRegistrationNo`/`LetterRegistrationDate` targets.
+- Both diagnostics omit sensitive values and image bytes; they cannot establish the visual result or prove that the two captures are the exact complete/incomplete letters described. Preserve the upper-left `letterId` vs bottom-left `LetterRegistrationNo` distinction; the latter remains a regression check only.
