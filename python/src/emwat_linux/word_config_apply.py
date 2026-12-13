@@ -227,18 +227,23 @@ def _apply_native_docinfo_custom_fields(
     updates = {item[2]: item[3] for item in prepared}
     set_verified_docinfo_custom_fields_and_refresh(document, updates)
 
-    # Refresh must not flatten or remove the exact fields. Verify the same
-    # semantic names are still present before reporting a successful update.
-    refreshed_catalog = inspect_writer_document(document)
-    refreshed_names = {
-        item.custom_property_name
-        for item in refreshed_catalog.text_fields
-        if (
-            item.custom_property_name is not None
-            and "com.sun.star.text.TextField.DocInfo.Custom" in item.supported_services
-        )
-    }
-    if any(field_id not in refreshed_names for _wi, _fi, field_id, _value in prepared):
+    # Refresh must not flatten or remove the exact fields. Re-enumerate the
+    # live UNO field collection and verify each exact Name and implementation.
+    refreshed_enumeration = document.getTextFields().createEnumeration()
+    refreshed_names: dict[str, str] = {}
+    while refreshed_enumeration.hasMoreElements():
+        refreshed_field = refreshed_enumeration.nextElement()
+        try:
+            name = str(refreshed_field.getPropertyValue("Name"))
+            implementation = str(refreshed_field.getImplementationName())
+        except Exception:
+            continue
+        if name in {item[2] for item in prepared}:
+            refreshed_names[name] = implementation
+    if any(
+        refreshed_names.get(field_id) != metadata_by_index[writer_index].implementation_name
+        for writer_index, _field_index, field_id, _value in prepared
+    ):
         raise RuntimeError("verified_docinfo_field_missing_after_refresh")
 
     return (
