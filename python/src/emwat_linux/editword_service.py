@@ -6,6 +6,7 @@ semantics are not yet fully recovered.
 """
 from __future__ import annotations
 
+import logging
 import secrets
 from collections.abc import Callable
 
@@ -49,10 +50,26 @@ class EditWordDocumentService:
         """Process one EditWordDocument call; never reuse its HTTP invoke nonce."""
         request = parse_editword_request(call, **self._request_limits)
         session_id = self._session_id_factory()
+        capture_directory = None
         if self._payload_capture is not None:
             try:
-                self._payload_capture.capture(request, session_id=session_id)
+                capture_directory = self._payload_capture.capture(
+                    request, session_id=session_id
+                )
             except Exception as exc:
                 # Explicit capture mode must never silently claim a capture was made.
                 raise RuntimeError("local_payload_capture_failed") from exc
-        return self._coordinator.run(session_id=session_id, request=request)
+
+        result = self._coordinator.run(session_id=session_id, request=request)
+        if capture_directory is not None:
+            complete_capture = getattr(self._payload_capture, "complete_capture", None)
+            if callable(complete_capture):
+                try:
+                    complete_capture(capture_directory, result.payload)
+                except Exception:
+                    # Do not suppress a valid Almas response because an optional
+                    # post-session copy could not be attached.
+                    logging.getLogger(__name__).warning(
+                        "local_payload_capture_completion_failed"
+                    )
+        return result
