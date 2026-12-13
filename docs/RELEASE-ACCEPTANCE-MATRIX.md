@@ -215,3 +215,8 @@ Classify every item as implemented, automated-test verified, CI verified on an e
 ## Installer manager readiness — PR #22
 
 The installer must wait for the user systemd manager to respond, then enable/start and poll the unit. It must not abort before launching the management window merely because startup is temporarily delayed. Target acceptance still requires active state, health, heartbeat and a real Almas request after a clean install and reboot.
+
+
+## LibreOffice process exit — PR #21
+
+The real-UNO integration workflow passed with explicit process-exit assertions after final export and after a fresh reopen/round-trip. Keep the user-observed interactive role-refresh close behavior open until reproduced on the target Ubuntu desktop.
