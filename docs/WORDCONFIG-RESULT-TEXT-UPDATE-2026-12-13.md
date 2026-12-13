@@ -44,7 +44,7 @@ No signature image insertion or Windows image-path staging is claimed by PR #14.
 
 ## Image payload diagnostics
 
-The default `inspect_word_assets` path remains strict for any future image application. The open-report collector now calls its diagnostic-only tolerant mode: one unsupported inline image no longer erases metadata for every other image field. The report records only the field index/ID, fixed error code, byte length, and a coarse payload-kind classification (for example, recognized raster format, text/path candidate, or unknown binary). It never records image bytes or path text. This is diagnostic evidence only; it does not convert an unknown payload or stage a signature image.
+The default `inspect_word_assets` path remains strict for any future image application. The open-report collector now calls its diagnostic-only tolerant mode: one unsupported inline image no longer erases metadata for every other image field. The report records only the field index/ID, fixed error code, byte length, and a coarse payload-kind classification (for example, recognized raster format, text/path candidate, or unknown binary). Writer graphic inventory also records whether the UNO `Graphic` property is non-null, without reading or storing graphic bytes. It never records image bytes or path text. This is diagnostic evidence only; it does not convert an unknown payload or stage a signature image.
 
 ## Release boundary
 
