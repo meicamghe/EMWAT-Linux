@@ -250,7 +250,7 @@ class LibreOfficeIntegrationTests(unittest.TestCase):
                 "word/document.xml",
                 '<?xml version="1.0" encoding="UTF-8"?>'
                 '<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main">'
-                '<w:body><w:p><w:r><w:fldChar w:fldCharType="begin"/></w:r>'
+                '<w:body><w:p><w:pPr><w:jc w:val="both"/></w:pPr><w:r><w:fldChar w:fldCharType="begin"/></w:r>'
                 '<w:r><w:instrText xml:space="preserve"> DOCPROPERTY  Receivers  \\* MERGEFORMAT </w:instrText></w:r>'
                 '<w:r><w:fldChar w:fldCharType="separate"/></w:r>'
                 '<w:r><w:t>old</w:t></w:r>'
@@ -289,6 +289,9 @@ class LibreOfficeIntegrationTests(unittest.TestCase):
                 handle.word_config_apply_report.updated_result_text_field_ids,
                 ("Receivers",),
             )
+            layout = handle.word_writer_evidence.writer_text_field_details[0]
+            self.assertIsNotNone(layout.paragraph_adjustment)
+            self.assertIsNotNone(layout.paragraph_writing_mode)
             self.assertIsNone(
                 handle.word_config_apply_report.native_result_text_update_error
             )
