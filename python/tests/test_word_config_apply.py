@@ -540,7 +540,7 @@ class WordConfigApplyTests(unittest.TestCase):
         self.assertEqual(receiver_anchor.getString(), "old")
         self.assertEqual(cc_anchor.getString(), "oldcc")
         self.assertEqual(report.updated_result_text_field_ids, ())
-        self.assertEqual(report.native_result_text_overlapping_field_indices, (0, 1))
+        self.assertEqual(report.native_result_text_unsafe_range_field_indices, (0, 1))
         self.assertIsNone(report.native_result_text_update_error)
 
 
