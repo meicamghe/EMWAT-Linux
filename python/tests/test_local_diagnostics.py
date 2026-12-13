@@ -200,6 +200,10 @@ def test_reports_per_field_image_format_errors_without_payload_bytes(tmp_path):
                 0, "UnsupportedImage", "unsupported_image_payload_format",
                 3, "unknown_binary",
             ),
+            FakeImageAssetError(
+                2, "PathLikeImage", "unsupported_image_payload_format",
+                27, "text_path_candidate",
+            ),
         ),
     )
     path = collector.write_open_report(
@@ -218,16 +222,26 @@ def test_reports_per_field_image_format_errors_without_payload_bytes(tmp_path):
     encoded = path.read_text(encoding="utf-8")
     report = json.loads(encoded)
     metadata = report["capture"]["image_asset_metadata"]
-    assert metadata["image_field_count"] == 2
-    assert metadata["image_error_count"] == 1
-    assert metadata["image_errors"] == [{
-        "field_index": 0,
-        "field_id": "UnsupportedImage",
-        "error_code": "unsupported_image_payload_format",
-        "payload_length_bytes": 3,
-        "payload_kind": "unknown_binary",
-    }]
+    assert metadata["image_field_count"] == 3
+    assert metadata["image_error_count"] == 2
+    assert metadata["image_errors"] == [
+        {
+            "field_index": 0,
+            "field_id": "UnsupportedImage",
+            "error_code": "unsupported_image_payload_format",
+            "payload_length_bytes": 3,
+            "payload_kind": "unknown_binary",
+        },
+        {
+            "field_index": 2,
+            "field_id": "PathLikeImage",
+            "error_code": "unsupported_image_payload_format",
+            "payload_length_bytes": 27,
+            "payload_kind": "text_path_candidate",
+        },
+    ]
     assert "private-image" not in encoded
+    assert "C:\\Private\\signature.png" not in encoded
     assert report["privacy"]["image_bytes_included"] is False
     assert report["privacy"]["image_payload_format_diagnostics_included"] is True
 
