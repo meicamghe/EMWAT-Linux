@@ -417,11 +417,11 @@ class LibreOfficeIntegrationTests(unittest.TestCase):
                 )
                 self.assertEqual(
                     second_report.updated_result_text_field_ids,
-                    ("Receivers", "ccReceivers", "LetterRegistrationDate", "LetterRegistrationNo"),
+                    ("Receivers", "ccReceivers"),
                 )
                 self.assertEqual(
                     second_report.updated_field_ids,
-                    ("ProduceDate", "LetterProducerName", "letterId"),
+                    ("LetterRegistrationDate", "LetterRegistrationNo", "ProduceDate", "LetterProducerName", "letterId"),
                 )
                 second_rendered = reopened.document.getText().getString()
                 for expected in (
