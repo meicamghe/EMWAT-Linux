@@ -176,6 +176,41 @@ class LocalPayloadCapture:
                 shutil.rmtree(temporary_dir, ignore_errors=True)
             raise LocalPayloadCaptureError("payload_capture_write_failed") from exc
 
+    def complete_capture(self, capture_dir: str | Path, payload: bytes | None) -> None:
+        """Attach the final Word document returned to Almas, or mark discard."""
+        directory = Path(capture_dir)
+        if directory.is_symlink() or not directory.is_dir():
+            raise LocalPayloadCaptureError("payload_capture_directory_invalid")
+        try:
+            if directory.resolve().parent != self.root.resolve():
+                raise LocalPayloadCaptureError("payload_capture_directory_outside_root")
+            if not _CAPTURE_NAME.fullmatch(directory.name):
+                raise LocalPayloadCaptureError("payload_capture_directory_invalid")
+            if payload is not None and not isinstance(payload, bytes):
+                raise TypeError("final_document_payload_invalid")
+
+            manifest_path = directory / "manifest.json"
+            manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+            if payload is not None:
+                self._write_private(directory / "finalWordBody.bin", payload)
+                manifest.setdefault("files", {})["finalWordBody.bin"] = {
+                    "size_bytes": len(payload),
+                    "sha256": hashlib.sha256(payload).hexdigest(),
+                }
+            manifest["final_document_returned"] = payload is not None
+            manifest["completed_at_utc"] = datetime.now(timezone.utc).isoformat()
+            manifest_bytes = json.dumps(
+                manifest, ensure_ascii=False, sort_keys=True, indent=2
+            ).encode("utf-8")
+            temporary_manifest = directory / f".manifest-{uuid4().hex}.tmp"
+            self._write_private(temporary_manifest, manifest_bytes)
+            os.replace(temporary_manifest, manifest_path)
+            os.chmod(manifest_path, 0o600)
+        except LocalPayloadCaptureError:
+            raise
+        except Exception as exc:
+            raise LocalPayloadCaptureError("payload_capture_completion_failed") from exc
+
     def _apply_retention(self) -> None:
         captures = sorted(
             (
