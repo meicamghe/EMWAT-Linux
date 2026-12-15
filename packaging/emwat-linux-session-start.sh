@@ -4,7 +4,7 @@ set -euo pipefail
 
 SERVICE=emwat-linux-bridge.service
 LOG_TAG=emwat-linux-session-start
-HEALTH_URL=http://127.0.0.1:1984/healthz
+HEALTH_URL="${EMWAT_HEALTH_URL:-http://127.0.0.1:1984/healthz}"
 
 log() {
   logger -t "$LOG_TAG" "$*" 2>/dev/null || true
@@ -13,14 +13,15 @@ log() {
 bridge_ready() {
   python3 -c '
 import json
+import sys
 import urllib.request
 try:
-    with urllib.request.urlopen("http://127.0.0.1:1984/healthz", timeout=1.5) as response:
+    with urllib.request.urlopen(sys.argv[1], timeout=1.5) as response:
         payload = json.loads(response.read().decode("utf-8"))
     raise SystemExit(0 if response.status == 200 and payload.get("status") == "ok" else 1)
 except Exception:
     raise SystemExit(1)
-' >/dev/null 2>&1
+' "$HEALTH_URL" >/dev/null 2>&1
 }
 
 # systemd services inherit the manager environment only when they start.
