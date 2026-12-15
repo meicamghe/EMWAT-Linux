@@ -402,7 +402,10 @@ def test_reports_signature_field_pair_presence_without_values(tmp_path):
 def test_office_lifecycle_trace_is_private_bounded_and_value_free(tmp_path):
     collector = LocalDiagnosticCollector(tmp_path)
     path = collector.write_office_lifecycle_event(
-        session_id="office-session-123", event="process_started"
+        session_id="office-session-123",
+        event="process_started",
+        process_pid=4314,
+        process_group_id=4293,
     )
     collector.write_office_lifecycle_event(
         session_id="office-session-123", event="uno_connected"
@@ -416,9 +419,18 @@ def test_office_lifecycle_trace_is_private_bounded_and_value_free(tmp_path):
     ]
     assert all(item["schema"] == "emwat-linux-office-lifecycle-v1" for item in records)
     assert all(item["session_id"] == "office-session-123" for item in records)
+    assert records[0]["process_pid"] == 4314
+    assert records[0]["process_group_id"] == 4293
+    assert set(records[0]) == {
+        "schema", "created_utc", "session_id", "event",
+        "process_pid", "process_group_id",
+    }
+    assert all(
+        set(item) == {"schema", "created_utc", "session_id", "event"}
+        for item in records[1:]
+    )
     assert path.stat().st_mode & 0o777 == 0o600
     assert tmp_path.stat().st_mode & 0o777 == 0o700
-    assert all(set(item) == {"schema", "created_utc", "session_id", "event"} for item in records)
 
 
 def test_office_lifecycle_trace_rejects_untrusted_event_and_session_values(tmp_path):
@@ -441,6 +453,20 @@ def test_office_lifecycle_trace_rejects_untrusted_event_and_session_values(tmp_p
             assert "invalid_office_lifecycle_event" in str(exc)
         else:
             raise AssertionError("unapproved lifecycle event was accepted")
+    for fields in (
+        {"process_pid": 0},
+        {"process_pid": -1},
+        {"process_pid": True},
+        {"process_group_id": "4293"},
+    ):
+        try:
+            collector.write_office_lifecycle_event(
+                session_id="safe-session", event="process_started", **fields
+            )
+        except ValueError as exc:
+            assert "invalid_office_lifecycle_process_id" in str(exc)
+        else:
+            raise AssertionError("invalid process identity was accepted")
     assert not list(tmp_path.glob("office-lifecycle-*.jsonl"))
 
 
@@ -457,6 +483,7 @@ def test_office_lifecycle_trace_concurrent_appends_remain_valid_jsonl(tmp_path):
         "export_completed",
         "cleanup_started",
         "cleanup_completed",
+        "cleanup_failed",
         "open_failed",
     ] * 4
     with ThreadPoolExecutor(max_workers=8) as executor:

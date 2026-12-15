@@ -96,6 +96,33 @@ def _pid_is_live(pid: int) -> bool:
 
 
 class LibreOfficeAdapterUnitTests(unittest.TestCase):
+    def test_lifecycle_trace_correlates_process_and_private_group_ids(self):
+        class DiagnosticSink:
+            def __init__(self):
+                self.events = []
+
+            def write_office_lifecycle_event(self, **kwargs):
+                self.events.append(kwargs)
+
+        class OwnedProcess:
+            pid = 4321
+
+        adapter = LibreOfficeAdapter(diagnostics_enabled=True)
+        sink = DiagnosticSink()
+        adapter._diagnostics = sink
+        adapter._record_lifecycle(
+            "lifecycle-correlation", "process_started", process=OwnedProcess()
+        )
+        self.assertEqual(
+            sink.events,
+            [{
+                "session_id": "lifecycle-correlation",
+                "event": "process_started",
+                "process_pid": 4321,
+                "process_group_id": 4321,
+            }],
+        )
+
     def test_adapter_exposes_read_only_word_writer_evidence_audit(self):
         handle = _OfficeHandle(
             process=FakeProcess(),

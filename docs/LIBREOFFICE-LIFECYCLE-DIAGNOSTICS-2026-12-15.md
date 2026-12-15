@@ -12,6 +12,12 @@ When `EMWAT_DIAGNOSTICS=1` (the installed default unless the user explicitly dis
 
 The directory is owner-only (`0700`) and each trace is owner-only (`0600`). Traces are bounded to 256 KiB per session and retained using the existing diagnostics retention limit.
 
+Process-related events also include `process_pid` and `process_group_id`.
+Production LibreOffice launches use a dedicated session, so both identify the
+private process group. This allows a local trace to be correlated with
+`ps`, `/proc`, and the service cgroup without recording command lines,
+environment variables, profile paths, or UNO ports.
+
 ## Event sequence
 
 A successful open normally records:
@@ -26,7 +32,7 @@ A successful open normally records:
 8. `cleanup_started`
 9. `cleanup_completed`
 
-Failure paths can record `open_failed`, `process_exited`, or `close_timeout`, followed by cleanup events when cleanup runs.
+Failure paths can record `open_failed`, `process_exited`, or `close_timeout`, followed by cleanup events when cleanup runs. A failed process-group teardown records `cleanup_failed`; a successful teardown records `cleanup_completed`. When cleanup fails, the adapter preserves the temporary profile rather than deleting it while a live office process may still be using it.
 
 The last recorded event helps distinguish:
 - service/HTTP is alive but office process never started;
