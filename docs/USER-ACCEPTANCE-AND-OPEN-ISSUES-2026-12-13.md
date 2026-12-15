@@ -1,8 +1,8 @@
 # EMWAT Linux — consolidated progress, user acceptance and open issues
 
-**Updated:** 2026-12-13  
+**Updated:** 2026-12-15  
 **Repository:** `meicamghe/EMWAT-Linux`  
-**Documentation branch:** `fix/almas-role-refresh-and-registration-20261213`  
+**Documentation branch:** `docs/repository-wide-audit-20261215`  
 **Status:** engineering candidate; not a production release.
 
 ## Purpose and evidence labels
@@ -62,42 +62,44 @@ This is the consolidated current reference for implementation progress, automate
 
 ## User acceptance update — 2026-12-15
 
-- **Bridge heartbeat:** user reports `/?heartbeat` returned HTTP `200` with `TickTack`. Together with `enabled`/`active` and `/healthz` HTTP `200` (`{"status":"ok"}`), both bridge probes pass in the current session. Clean reboot/login readiness and a successful real Almas request remain open; U-01 stays open.
+The following observations were reported by the user on the target Ubuntu desktop. They are intentionally limited to the exact tests performed.
 
-- **Bridge HTTP health:** user reports `/healthz` returned HTTP `200` with `{"status":"ok"}`. Together with `enabled` and `active`, this verifies service health in the current session only. Heartbeat, real Almas request and clean reboot/login readiness remain open; U-01 stays open.
-
-- **Bridge service:** user reports `systemctl --user is-active emwat-linux-bridge.service` returned `active` and `systemctl --user is-enabled emwat-linux-bridge.service` returned `enabled`. This confirms the unit is enabled and active at check time. HTTP health/heartbeat, clean reboot/login readiness and successful Almas request remain unverified; U-01 stays open.
-
-
-- **Letter workflow:** user reports opening a letter, saving it and closing LibreOffice are OK. Count this as one successful real-workflow smoke test only; do not close U-07 until repeated sessions and Save/Don't Save/Cancel plus Almas return/reopen persistence are verified.
-
-- **Management window:** user reports “پنجره مدیریت ok”. This confirms the window itself is visible/working in the user's test. It does not by itself confirm service-state accuracy, Start/Stop controls, post-reboot auto-start, or Almas/Writer integration. U-02 is therefore partially verified, not fully closed.
-- No merge or release approval follows from this single observation.
+- **Management window:** visible and opens successfully. U-02 is partially verified; accurate live service state, Start/Stop behavior, stop while Writer is open, and close-with-service-running still need acceptance.
+- **One letter session:** a real letter opened, saved, and LibreOffice closed successfully once. U-07 is partially verified; repeated sessions, Save/Don't Save/Cancel, and Almas return/reopen persistence remain open.
+- **Service state:** `systemctl --user is-active emwat-linux-bridge.service` returned `active`, and `is-enabled` returned `enabled` in the checked session.
+- **HTTP probes:** `/healthz` returned HTTP 200 with `{"status":"ok"}`; `/?heartbeat` returned HTTP 200 with `TickTack` in that session.
+- **Post-reboot Almas/Writer behavior:** on one full reboot/login, service state and HTTP probes were healthy, but the first Almas request did not reliably open Writer. A manual service restart restored operation in that occurrence. This remains open under Issue #24; no root cause is claimed.
+- **LibreOffice first-run UI:** the interface/menu-mode selection dialog reappears on EMWAT launches because each letter currently receives a fresh temporary LibreOffice profile. Reusing the real primary profile safely remains open under Issue #23.
+- **No release approval:** these observations do not satisfy the full Almas end-to-end, profile coexistence, protected-letter, signature or physical-device gates.
 
 ## Current user-reported issue register
 
 | ID | Issue | Current status | Acceptance evidence required |
 |---|---|---|---|
-| U-01 | Bridge not ready after install/reboot until manual restart | **Partially user-verified (2026-12-15):** unit reports `enabled` and `active`; `/healthz` returns HTTP `200` with `{"status":"ok"}`; `/?heartbeat` returns HTTP `200` with `TickTack` in the current session. Clean reboot/login readiness and a successful real Almas request remain open. PR #16 and #22 CI evidence is supporting automation only. | Clean boot/login, no manual command, health + heartbeat + successful real Almas request |
-| U-02 | EMWAT management window absent after install | **Partially user-verified (2026-12-15):** user reports management window is OK; count only window launch/visibility as passed. Accurate live service status, Start/Stop behavior and close-with-service-running remain open. | Verify displayed status against systemd; test Start/Stop and confirm closing the window leaves the service running |
+| U-01 | Bridge not ready after install/reboot until manual restart | **Open:** enabled/active and HTTP probes were observed in one session, but after a full reboot the first Almas request did not reliably open Writer; one manual service restart restored operation. Issues #24 and #33; PR #27 adds session-environment refresh, PR #34 adds runtime-failure exit supervision. | Two clean reboots, first Almas request opens Writer without manual intervention, repeated requests remain healthy |
+| U-02 | EMWAT management window absent after install | **Partially user-verified:** user confirmed the window is visible. Accurate status, Start/Stop, stop while Writer is open and close-with-service-running remain open. PR #36 removes the controller's short stop/restart timeout. | Verify displayed status against systemd; stop with a real Writer letter open and confirm UI remains responsive; close window without stopping service |
 | U-03 | Recovery of latest edited letters from management UI | PR #18 adds immediate baseline and confirmed-save capture; PR #18 head `86ca87b` passed all four CI workflows (UNO integration, Python transport, Debian package, Ubuntu 26.04 offline installer). Installed UI and failure/restore acceptance remain open | Snapshot during edit/failure, visible list, restore, original preserved |
 | U-04 | Word/Writer post-save date and upper-left number layout/order | Open | Real Almas before/after render and saved/reopened DOCX comparison |
 | U-05 | Unexpected line break/spacing after date and number | Open | Anchor/paragraph/run evidence across write, save/export and Almas reopen |
 | U-06 | Role changes not reflected after save/subsequent selection | Partial automated evidence: PR #15 UNO fixture passes a second changed WordConfig after save/reopen for mapped recipient/CC/date/registration/producer/letterId fields; PR #20 adds controlled capture of real Almas requests; live-session role events remain open | Paired Almas requests; determine second request vs live-session event and verify sender/actioner/signer mappings |
 | U-07 | LibreOffice does not always close/exit correctly | **Partially user-verified (2026-12-15):** user reports letter open, save and LibreOffice close are OK in the tested workflow. PR #21 also has CI process-exit assertions. Repeated-session stability, Save/Don't Save/Cancel paths and role-refresh-triggered close remain open. | Repeat real Almas sessions; test Save, Don't Save and Cancel; verify final returned document and process exit |
 | U-08 | Recipient wrapping/layout varies between letters | Open pending reproducible case | Same sanitized DOCX and before/after render |
-| U-09 | Signature/image display | Open pending exact payload/target proof | Non-empty sanitized payload, signer mapping, staging, render, save/reopen |
+| U-09 | Signature/image display | **Open / release blocker:** Issue #31; PR #32 adds a metadata-only local comparison report, but normal open path still does not automatically decode/apply signature images. | Two distinct real letters captured locally; evidence-backed mapping; signed and unsigned save/reopen with no cross-document leakage |
 | U-10 | Bottom-left `LetterRegistrationNo` | Appears correct per latest user clarification; regression check only | Verify after final save, close and reopen |
-| U-11 | Read-only/password behavior | Required invariant; acceptance open | Read-only opens without password; edit prompts; remains protected; user-created letter editable |
+| U-11 | Read-only/password behavior | **Open / release blocker:** Issue #37. Current adapter opens with `ReadOnly=False` and applies fields without classifying the parsed status/permission/settings metadata. | Paired read-only and user-created editable samples; password-free read-only view, protected edit attempt, no open-time mutation, editable user-created letter |
 | U-12 | Installer shell parse error and possible missing UI/startup impact | PR #19 extracted nested setup into a standalone shell helper; PR #22 passed all four CI workflows on `0df252c`. Exact historical `Local: 13` root cause and clean-VM reproduction remain unverified | Reproduce exact installer script and shell line on clean target |
 
 ## Release and package gate
 
 The user explicitly requires that no new Linux package be provided until at least 50% of the user-listed issues are fixed and verified by actual tests. Count only issues with meaningful acceptance evidence; docs, static analysis and CI-only results do not count as live issue fixes. Keep artifacts labelled candidate/test-only. Do not merge the stacked PR chain or declare production readiness as a shortcut.
 
-## Branch and PR caution
+## Branch and PR caution — 2026-12-15
 
-At this documentation update, PR #15 is Draft/open and stacked on PR #14; PR #14 is Draft/open. Keep dependency ancestry intact. This documentation update does not merge either PR, alter runtime code, or validate the current target machine.
+- The current development chain remains unmerged into `main`; the active release candidate is stacked through PR #2 and later PRs.
+- All 23 open PRs were Draft at audit time. PR #26/#27/#29/#32 have green hosted CI on exact heads, but target Ubuntu/Almas acceptance remains open.
+- PR #34 tracks service exit on runtime-thread failure; PR #36 tracks stop/restart waiting for active Writer drain. Their CI must be checked on the latest heads.
+- The root PR #2 is 1,517 commits ahead and 21 behind `main`, reports `mergeable=false` / `dirty`; the current PR #26 chain compares as 2,866 commits ahead and 21 behind `main`. Do not merge this stack directly. Build a clean integration branch from current `main` and select/reconcile the required changes.
+- This document update does not merge any PR or constitute target-machine acceptance.
 
 ## Focused references
 - [Engineering status](PROJECT-STATUS.md)
