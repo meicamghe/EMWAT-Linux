@@ -4,6 +4,8 @@
 
 The latest branch artifact was built and installed by [workflow run 49093243709](https://github.com/meicamghe/EMWAT-Linux/actions/runs/49093243709) on tested code head `9bde5eacf92ecd59045f313be7ffa0ae59fe2a06`.
 
+The application package now uses the driverless CUPS dependency set (`cups-daemon`, `cups-client`, `cups-core-drivers`, `cups-filters-core-drivers`, `cups-ipp-utils`, `python3-cups`, and `system-config-printer`) rather than the full `cups` metapackage. This retains IPP/PDF/PostScript/PWG-Raster/Apple-Raster/PCL driverless printing while avoiding Ghostscript's mandatory `fonts-urw-base35` dependency. Traditional vendor PPD/legacy filters are not included in this minimal offline base and may require separate, device-specific installation. The current user's optional Persian `fonts/` directory remains unbundled and is installed only if supplied.
+
 - Artifact: `emwat-linux-offline-ubuntu-26.04-amd64`
 - Artifact ID: `16667865354`
 - ZIP size: 145,677,665 bytes
@@ -27,7 +29,7 @@ The bundle is intended to contain the EMWAT application and the dependency closu
 
 - Python UNO bindings (python3-uno) for the installed LibreOffice.
 - GTK 4 and PyGObject (gir1.2-gtk-4.0, python3-gi).
-- CUPS client and print service packages.
+- CUPS daemon/client, driverless core filters, IPP utilities, and GTK printer configuration packages. The dependency set intentionally avoids the full `cups` metapackage / Ghostscript filter chain so the offline archive does not pull the Ubuntu URW PostScript font package.
 - SANE runtime and command-line scanner tools.
 - Python recovery support packages where recommended by the package.
 
