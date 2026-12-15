@@ -93,6 +93,17 @@ class PayloadCaptureReportTests(unittest.TestCase):
             self.assertEqual(len(second_summary["image_fields"]), 0)
             self.assertEqual(len(first_summary["decoded_sign_data_segments"]), 1)
             self.assertEqual(len(second_summary["decoded_sign_data_segments"]), 0)
+            self.assertEqual(
+                first_summary["external_parameter_bindings"][0]["parameter_id"],
+                "signData",
+            )
+            self.assertTrue(
+                first_summary["external_parameter_bindings"][0]["present"]
+            )
+            self.assertEqual(
+                first_summary["important_fields"]["LetterRegistrationNo"]["occurrence_count"],
+                1,
+            )
             self.assertTrue(first_summary["signer_slots"][0]["signature_image_field_present"])
             self.assertEqual(second_summary["signer_slots"], [])
             self.assertTrue(
