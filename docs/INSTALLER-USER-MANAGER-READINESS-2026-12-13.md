@@ -14,9 +14,13 @@ The offline installer now:
 4. Polls `is-active` for up to 30 seconds and reports the actual outcome; it does not claim success merely because the unit file exists.
 5. Still installs the XDG session helper, which independently retries and verifies `/healthz` at desktop login.
 
+## CI result — 2026-12-15
+
+All four PR #22 workflows passed on head `0df252ca8d6c6d28441c928ff8e8b192bc216caa`: GTK desktop smoke, Ubuntu 26.04 offline installer, Python bridge transport and Debian package. This is CI evidence only; it does not simulate a graphical Ubuntu desktop login/reboot or a real Almas request.
+
 ## Acceptance
 
-- CI shell validation and clean offline-container installation must pass.
+- CI shell validation and clean offline-container installation: passed on the exact head above.
 - On a clean Ubuntu 26.04 VM, run the installer from a graphical desktop terminal and confirm the unit becomes active without a manual command.
 - Confirm the management window opens and shows accurate status.
 - Reboot, log in, and verify service health/heartbeat and a real Almas request without manual restart.
