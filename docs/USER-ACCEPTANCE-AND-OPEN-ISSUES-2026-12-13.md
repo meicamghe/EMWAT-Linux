@@ -62,7 +62,7 @@ This is the consolidated current reference for implementation progress, automate
 
 ## User acceptance update — 2026-12-15
 
-- **Bridge service:** user reports `systemctl --user is-active emwat-linux-bridge.service` returned `active`. Record only that the service was active at check time; HTTP health/heartbeat, enabled-at-boot and clean reboot/login readiness remain unverified. U-01 stays open.
+- **Bridge service:** user reports `systemctl --user is-active emwat-linux-bridge.service` returned `active` and `systemctl --user is-enabled emwat-linux-bridge.service` returned `enabled`. This confirms the unit is enabled and active at check time. HTTP health/heartbeat, clean reboot/login readiness and successful Almas request remain unverified; U-01 stays open.
 
 
 - **Letter workflow:** user reports opening a letter, saving it and closing LibreOffice are OK. Count this as one successful real-workflow smoke test only; do not close U-07 until repeated sessions and Save/Don't Save/Cancel plus Almas return/reopen persistence are verified.
@@ -74,7 +74,7 @@ This is the consolidated current reference for implementation progress, automate
 
 | ID | Issue | Current status | Acceptance evidence required |
 |---|---|---|---|
-| U-01 | Bridge not ready after install/reboot until manual restart | PR #16 boot-readiness helper passed its four CI workflows; PR #22 additionally passed all four workflows on `0df252c` with installer manager-readiness retries. Real clean-install/reboot acceptance remains open | Clean boot/login, no manual command, health + heartbeat + successful real Almas request |
+| U-01 | Bridge not ready after install/reboot until manual restart | **Partially user-verified (2026-12-15):** unit reports `enabled` and `active` in the current session. Clean reboot/login readiness and HTTP/Almas checks remain open. PR #16 and #22 CI evidence is supporting automation only. | Clean boot/login, no manual command, health + heartbeat + successful real Almas request |
 | U-02 | EMWAT management window absent after install | **Partially user-verified (2026-12-15):** user reports management window is OK; count only window launch/visibility as passed. Accurate live service status, Start/Stop behavior and close-with-service-running remain open. | Verify displayed status against systemd; test Start/Stop and confirm closing the window leaves the service running |
 | U-03 | Recovery of latest edited letters from management UI | PR #18 adds immediate baseline and confirmed-save capture; PR #18 head `86ca87b` passed all four CI workflows (UNO integration, Python transport, Debian package, Ubuntu 26.04 offline installer). Installed UI and failure/restore acceptance remain open | Snapshot during edit/failure, visible list, restore, original preserved |
 | U-04 | Word/Writer post-save date and upper-left number layout/order | Open | Real Almas before/after render and saved/reopened DOCX comparison |
