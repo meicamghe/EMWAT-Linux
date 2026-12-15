@@ -186,14 +186,16 @@ This is partial Linux device tooling, not full GAM/GEAR/ImageEn parity. Keep the
 
 ## 6. Workflow and artifact maintenance
 
-At audit time the repository reported 9,924 workflow runs and 4,117 Actions artifacts. The two parallel reverse-engineering workflows have broad `push.paths` filters that include `python/**` and `native/**`, so ordinary application changes trigger static binary-analysis lanes and upload more artifacts. Their concurrency group includes the commit SHA and intentionally does not cancel previous runs.
+At the first audit snapshot the repository reported 9,924 workflow runs and 4,117 Actions artifacts; the latest snapshot after follow-up PRs reported 9,988 runs and 4,154 artifacts. The two parallel reverse-engineering workflows had broad `push.paths` filters that included `python/**` and `native/**`, so ordinary application changes triggered static binary-analysis lanes and uploaded more artifacts. Their concurrency group includes the commit SHA and intentionally does not cancel previous runs.
 
-Recommended maintenance:
-1. Restrict static reverse-engineering triggers to analysis inputs, scripts and the relevant workflow files; do not trigger them on every application Python/C++ change.
+Issue #45 / Draft PR #46 is the candidate correction:
+1. Restrict static reverse-engineering triggers to `analysis-input/**`, the exact scripts used by the workflows, and their workflow definitions.
 2. Keep application CI on PR/push paths that affect the product.
-3. Set a clear artifact retention policy by artifact type and avoid uploading duplicate full artifacts for every small code change.
+3. Set explicit 30-day retention on the deep-analysis artifacts; existing artifacts are not deleted.
 4. Keep manual `workflow_dispatch` available for intentional deep-analysis reruns.
 5. Periodically review artifact storage and remove only expired/redundant artifacts under a documented policy.
+
+PR #46's Python trigger/retention contract test and the two push-triggered analysis runs are still being validated on its exact head.
 
 ## 7. Documentation, licensing and repository hygiene
 
