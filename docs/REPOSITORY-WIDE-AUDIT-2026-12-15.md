@@ -33,7 +33,7 @@ This audit checks repository structure, branch/PR integration, issues, code path
 
 ### 2.1 Default branch versus development branch
 
-The GitHub API reported these tree sizes at audit time:
+The GitHub API reported these tree sizes at audit time. The latest commit on `main` was dated 2026-12-13; newer pushes were to development branches:
 
 | Metric | `main` | Active development reference |
 |---|---:|---:|
@@ -49,7 +49,9 @@ A normal clone of `main` therefore does not contain much of the current applicat
 
 - Initial inventory: 74 branches and 23 open PRs, all Draft.
 - During the audit, five follow-up PRs were opened to track concrete findings (#34, #36, #38, #40, #42).
-- Latest snapshot: 79 branches, 28 open PRs (all 28 Draft), and 51 branch refs that are not the head of an open PR. These include stale/intermediate work and need ancestry/last-use review before cleanup.
+- Latest snapshot: 79 branches, 28 open PRs (all 28 Draft), and 51 branch refs that are not the head of an open PR (including `main`). These include stale/intermediate work and need ancestry/last-use review before cleanup.
+- Only PR #7 is merged. PRs #1, #4, #5 and #25 are closed without merge; PR #25 was superseded by PR #26.
+- The branch API reports no protected branch refs. Add protection/required checks to the eventual clean integration branch and `main` after the integration strategy is approved.
 - Root PR #2 (`feature/recovery-retention-policy`) is 1,517 commits ahead and 21 behind `main`, changes 262 files, and GitHub reports `mergeable=false` / `mergeable_state=dirty`.
 - The current PR #26 chain compares as 2,866 commits ahead and 21 behind `main`.
 - The 21 main-only commits add/modify `service/emwat-linux-bridge.service`, `service/install-user-service.sh`, `service/emwat-linux-session-start.sh`, README/status docs and the sanitized `full.json`/`half.json` metadata reports. These changes must be reviewed, not discarded.
@@ -59,7 +61,11 @@ A normal clone of `main` therefore does not contain much of the current applicat
 
 **Decision:** do not merge the current stack directly into `main`. Create a clean integration branch from current `main`, cherry-pick or port only the required feature commits in dependency order, then run the full package/test matrix on that integration head. Preserve original branches until the integration result is reviewed.
 
-### 2.3 Historical CI failures
+### 2.3 Independent legacy codec research — Issue #3
+
+Issue #3 tracks static reverse engineering of the Windows ImageGear LZW export and a possible native Linux codec. It is not automatically a product release blocker: first determine whether the confirmed Linux TIFF/image workflow actually requires this decoder. The issue description was updated during this audit to state explicitly that Wine is not part of the final product; any existing Wine 11 prefix is only a legacy comparison resource. No proprietary DLL or raw extracted asset should be added to Git. The issue also records that existing tracked analysis assets need separate provenance/permission review.
+
+### 2.4 Historical CI failures
 
 Older PR #20/#21 native-regression runs failed because a test expected the old diagnostics-install path. The diagnostics installer had been extracted into a session helper. The shared later base updates the test contract; current PR #26 and subsequent core workflows pass. Treat the old failures as historical, not current-head failures, but retain them in the regression history.
 
