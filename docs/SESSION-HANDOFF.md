@@ -8,7 +8,7 @@ Read [repository-wide audit](REPOSITORY-WIDE-AUDIT-2026-12-15.md), [user accepta
 - Critical product gates: safe primary LibreOffice profile reuse (#23), protected/read-only letters (#37), signature/image mapping (#31), actual post-boot Almas readiness (#24).
 - Lifecycle follow-ups: service exits on supervisor failure (#33 / PR #34), stop/restart waits for Writer drain (#35 / PR #36), GTK status polling off main thread (#39 / PR #40), full per-letter LibreOffice process-group cleanup (#41 / PR #42).
 - CI is evidence only. PR #26/#27/#29/#32 passed their recorded exact-head workflows; PR #34/#36 passed three core workflows; PR #40 passed four core workflows plus GTK activation (441 tests, 5 skipped; one deep lane still running); PR #42 passed four core workflows including UNO/offline/package (443 tests, 5 skipped; four deep lanes still running).
-- The open PR stack is not ready for direct merge: root PR #2 is dirty, and the current chain is thousands of commits ahead of `main`. Build a clean integration branch before release (Issue #43).
+- A clean integration candidate has been created from current `main`: branch `integration/reconcile-main-20261215`, Draft PR #47. It includes the core stack through PR #36 plus selected follow-ups #10, #27–#30, #38, #40, #42 and #46; PR #29 diagnostics were combined with PR #42's overlapping adapter changes. Combined-head CI is pending. `main` remains unchanged; do not close old PRs or delete branches until this candidate passes validation (Issue #43).
 - Do not merge, delete branches/assets, publish a release or claim target-machine acceptance without user approval and actual Ubuntu/Almas tests.
 
 Historical handoff entries follow.
