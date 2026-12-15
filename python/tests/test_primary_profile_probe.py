@@ -42,7 +42,9 @@ class PrimaryProfileProbeTests(unittest.TestCase):
     def test_reports_available_only_for_initialized_unlocked_profile(self):
         with tempfile.TemporaryDirectory() as temporary:
             root = self._profile(Path(temporary) / "libreoffice" / "4")
-            result = probe_primary_profile(root, proc_root=Path(temporary) / "proc")
+            proc = Path(temporary) / "proc"
+            proc.mkdir()
+            result = probe_primary_profile(root, proc_root=proc)
             self.assertEqual(result.status, "available")
             self.assertTrue(result.available)
             self.assertTrue(result.registry_present)
@@ -65,6 +67,13 @@ class PrimaryProfileProbeTests(unittest.TestCase):
             alias.symlink_to(actual, target_is_directory=True)
             result = probe_primary_profile(alias, proc_root=base / "proc")
             self.assertEqual(result.status, "unsafe")
+
+    def test_unavailable_proc_inspection_fails_closed(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = self._profile(Path(temporary) / "libreoffice" / "4")
+            result = probe_primary_profile(root, proc_root=Path(temporary) / "missing-proc")
+            self.assertEqual(result.status, "inspection_unavailable")
+            self.assertFalse(result.available)
 
     def test_detects_running_office_process_with_explicit_primary_profile(self):
         with tempfile.TemporaryDirectory() as temporary:
