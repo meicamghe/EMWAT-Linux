@@ -28,11 +28,16 @@ or guessed Cancel/Discard responses.
   retried with `stop()` before a new start is allowed. The supervisor
   never hides a potentially live serving thread by silently replacing it.
 - An unexpected serving-loop exit is reflected as `FAILED` when the
-  supervisor's `state` or `failure` property is next read; callers do not
-  need to issue a second `start()` merely to discover the failure.
-  Once `stop()` confirms cleanup, the supervisor may start a fresh server;
-  the previous runtime failure remains available diagnostically until that
-  next start clears it.
+  supervisor's `state` or `failure` property is next read.
+- The headless systemd entry point polls the supervisor state while waiting
+  for SIGTERM/SIGINT. If the runtime becomes `FAILED`, the service attempts
+  orderly cleanup and exits non-zero. This allows systemd's existing
+  `Restart=on-failure` policy to recover a dead serving loop instead of
+  leaving a live Python process waiting indefinitely behind a failed bridge.
+- Once `stop()` confirms cleanup, an in-process caller may start a fresh
+  server; the previous runtime failure remains available diagnostically until
+  that next start clears it. The systemd service deliberately exits instead
+  of restarting the listener inside the same process.
 - `stop()` before the first start is safe and idempotent.
 
 ## GTK control boundary
