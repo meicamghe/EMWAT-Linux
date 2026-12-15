@@ -12,8 +12,11 @@ ExecStartPre=/usr/bin/python3 -c "import uno, unohelper"
 ExecStart=/usr/bin/python3 -m emwat_linux.service
 Restart=on-failure
 RestartSec=15
-TimeoutStopSec=10
-KillMode=process
+# Give the bridge time to stop its active document session cleanly.
+TimeoutStopSec=30
+# LibreOffice may spawn oosplash and soffice.bin descendants. Keep them in
+# the unit cgroup so a bridge restart/shutdown cannot leave stale UNO servers.
+KillMode=control-group
 KillSignal=SIGTERM
 NoNewPrivileges=true
 PrivateTmp=true
