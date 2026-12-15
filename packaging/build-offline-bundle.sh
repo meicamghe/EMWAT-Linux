@@ -124,6 +124,20 @@ docker run --rm --platform linux/amd64 \
           echo "APT left incomplete files in $ARCHIVE_DIR/partial" >&2
           exit 1
         fi
+
+        # User-supplied fonts are optional siblings of the extracted installer.
+        # Never download or bundle a distro font package (including Ghostscript
+        # URW PostScript base fonts) into the EMWAT offline archive.
+        for package_file in "$ARCHIVE_DIR"/*.deb; do
+          [ -f "$package_file" ] || continue
+          package_name=$(dpkg-deb -f "$package_file" Package)
+          case "$package_name" in
+            fonts-*|ttf-*|otf-*|xfonts-base|xfonts-100dpi|xfonts-75dpi|xfonts-scalable|xfonts-cyrillic|gsfonts|gsfonts-*|ghostscript|ghostscript-*|libgs[0-9]*|libgs-dev|libgs-common)
+              echo "Unexpected bundled font/ghostscript package: $package_name" >&2
+              exit 1
+              ;;
+          esac
+        done
         cp "/out/$APP_DEB" "$ARCHIVE_DIR/"
     '
 

@@ -127,6 +127,25 @@ At this documentation update, PR #15 is Draft/open and stacked on PR #14; PR #14
 - The captured user journal shows the installer invocation at 17:27 and the bridge start only later at 17:32, consistent with the service not being started by the installer path.
 - This narrows the failure to the post-package user-service setup/start phase. It does **not** identify the exact shell source of the `Local: 13` message. The outer installer passes a nested `sh -c` program, which is not checked by a simple `sh -n install-offline-bundle.sh`; isolate/refactor that script and add direct syntax/integration tests before claiming the parse error fixed.
 
+### Distinct-letter comparison clarification — user report 2026-12-13
+
+The user clarified that the two Almas letters under comparison are **different letters**, not two versions of the same letter:
+- one sample is complete and includes signature image(s) and its upper-left final letter number;
+- the other sample does not include signature image(s) or the upper-left letter number.
+
+Do not use the first letter's signature payload or `letterId` as the expected value for the second letter. Do not copy missing fields from one request/document to another. Treat each letter's WordConfig and image payload independently.
+
+This clarification means the absence of a signature or upper-left `letterId` in the second sample is not, by itself, evidence of a Linux rendering bug. The actual expected state of that second letter (e.g. whether it is unsigned/not finally registered) must be established from its own Almas request and DOCX. The bottom-left `LetterRegistrationNo` remains a separate field and must be checked independently.
+
+For paired acceptance evidence, record both documents as separate cases with their own request/session IDs, field values, signature payload presence/length, and before/after Writer output. Only require a signature to render when that same letter's request contains a non-empty signature payload and a verified target mapping.
+
+### Signature image pipeline status — Issue #31
+
+Static analysis has confirmed the native `signData` split/decode rules and the 1,024-byte minimum image-segment threshold. The Linux code can bind `paramId` references and decode segments explicitly, inventory signer slots 0..19, and inspect conservative Writer graphic candidates. However, the normal request path does **not yet** invoke the signData decoder and image insertion automatically; the target map is still explicit/evidence-backed. The separate `letterImages` parameter has a confirmed JSON-array/list staging route through `LoadDocument` → `SeparteImages` → `CreateImageFile` → `PrintWordDoc`; the staging path uses `&`, `.jpg`, and TIFF output. The exact JSON item schema, nested delimiter semantics, byte encoding, temporary-file ownership, and final attachment/anchor operation remain unresolved. It is not safe to treat it as a base64 blob or apply the `signData` decoder.
+
+Therefore signature image parity remains open. Do not claim that a complete letter's signature is supported merely because a synthetic fixture or static trace passes. Issue #31 tracks local-only capture of both distinct letters, metadata-only comparison, verified anchor mapping, per-request image insertion, and signed/unsigned cross-session isolation tests. Capture stays opt-in and raw payloads must never be committed or sent to CI.
+
+
 ### Signature and letter-field evidence
 - `open-20261210T114934-f10c07954644.json` reports sender-signature and sign-image field pairs as image fields with Base64 encoding, but the signature payload metadata reports `payload_length_bytes=0` and `payload_present=false`. Field markers alone do not prove an actual signature image was supplied.
 - `open-20261201T140549-21efc58fc77f.json` reports no `letterImages` parameter, an 8-character `letterId` target value, and empty `LetterRegistrationNo` and `LetterRegistrationDate` targets.

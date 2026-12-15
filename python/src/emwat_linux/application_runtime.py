@@ -33,9 +33,9 @@ class BridgeRuntime:
     The runtime is intentionally one-shot: a closed HTTPServer cannot safely
     be restarted. A successful close joins the serving thread. If shutdown
     fails, the caller receives a failure instead of waiting forever. Active
-    request workers are drained with a separate bounded timeout before
-    server_close(); a timed-out drain leaves cleanup retryable and never
-    silently abandons the pending request.
+    request workers are drained before server_close(). Deployments may use a
+    finite timeout or wait without a deadline so an open Writer document is
+    never force-killed during an orderly service stop.
     """
 
     def __init__(
@@ -44,7 +44,7 @@ class BridgeRuntime:
         *,
         thread_name: str = "emwat-bridge",
         join_timeout_seconds: float = 5.0,
-        request_drain_timeout_seconds: float = 5.0,
+        request_drain_timeout_seconds: float | None = 5.0,
     ) -> None:
         if not all(callable(getattr(server, name, None)) for name in (
             "serve_forever", "wait_until_serving", "shutdown", "server_close"
@@ -64,26 +64,29 @@ class BridgeRuntime:
             ) from exc
         if not math.isfinite(timeout_value) or timeout_value < 0:
             raise ValueError("join_timeout_seconds must be a finite non-negative number")
-        if isinstance(request_drain_timeout_seconds, bool) or not isinstance(
-            request_drain_timeout_seconds, (int, float)
-        ):
-            raise ValueError(
-                "request_drain_timeout_seconds must be a finite non-negative number"
-            )
-        try:
-            drain_timeout_value = float(request_drain_timeout_seconds)
-        except OverflowError as exc:
-            raise ValueError(
-                "request_drain_timeout_seconds must be a finite non-negative number"
-            ) from exc
-        if not math.isfinite(drain_timeout_value) or drain_timeout_value < 0:
-            raise ValueError(
-                "request_drain_timeout_seconds must be a finite non-negative number"
-            )
+        if request_drain_timeout_seconds is None:
+            drain_timeout_value = None
+        else:
+            if isinstance(request_drain_timeout_seconds, bool) or not isinstance(
+                request_drain_timeout_seconds, (int, float)
+            ):
+                raise ValueError(
+                    "request_drain_timeout_seconds must be a finite non-negative number"
+                )
+            try:
+                drain_timeout_value = float(request_drain_timeout_seconds)
+            except OverflowError as exc:
+                raise ValueError(
+                    "request_drain_timeout_seconds must be a finite non-negative number"
+                ) from exc
+            if not math.isfinite(drain_timeout_value) or drain_timeout_value < 0:
+                raise ValueError(
+                    "request_drain_timeout_seconds must be a finite non-negative number"
+                )
         self._server = server
         self._thread_name = thread_name
         self._join_timeout_seconds = timeout_value
-        self._request_drain_timeout_seconds = drain_timeout_value
+        self._request_drain_timeout_seconds: float | None = drain_timeout_value
         self._lock = threading.RLock()
         self._close_lock = threading.Lock()
         self._state = BridgeRuntimeState.CREATED
