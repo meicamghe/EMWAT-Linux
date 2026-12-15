@@ -219,7 +219,18 @@ Recommended maintenance:
 9. **Confirm device scope:** decide whether launching system-config-printer/simple-scan is sufficient or whether integrated scanner/print handlers are required; test physical devices.
 10. **Release only after the user's actual-test gate is met.**
 
-## 9. Changes made during this audit
+## 9. User issue gate calculation
+
+The user acceptance register contains 13 items (U-01 through U-13). At this audit checkpoint:
+- **0 items are fully closed with complete target-system acceptance.**
+- U-02 (management window visible) and U-07 (one real letter open/save/close) are partially user-verified only.
+- U-03, U-06 and U-12 have useful automated/CI evidence but still lack complete installed-target acceptance.
+- U-10 (`LetterRegistrationNo`) appears correct per user clarification and remains a regression check; final save/reopen acceptance is still required.
+- The remaining items are open, including post-boot readiness, date/upper-left letter number, layout, roles, signature images, read-only/password behavior and process cleanup.
+
+The release gate requires at least half of the user-listed items to be fixed **and verified by actual tests**. Seven of thirteen is the minimum whole-number threshold; the current evidence does not meet it. Do not treat PR CI, static reverse engineering or partial smoke tests as closed user issues.
+
+## 10. Changes made during this audit
 
 This audit documentation branch:
 - corrects `AGENTS.md` to the native Linux / no-Wine final-product scope;
