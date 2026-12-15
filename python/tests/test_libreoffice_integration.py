@@ -920,16 +920,14 @@ class LibreOfficeIntegrationTests(unittest.TestCase):
                     field for field in inspect_writer_document(reopened.document).text_fields
                     if "com.sun.star.text.TextField.Input" in field.supported_services
                 )
-                self.assertEqual(len(reopened_inputs), 1)
-                enumeration = reopened.document.getTextFields().createEnumeration()
-                persisted_content = []
-                while enumeration.hasMoreElements():
-                    candidate = enumeration.nextElement()
-                    if "com.sun.star.text.TextField.Input" in tuple(
-                        candidate.getSupportedServiceNames()
-                    ):
-                        persisted_content.append(candidate.getPropertyValue("Content"))
-                self.assertEqual(persisted_content, ["1405/09/30"])
+                # LibreOffice's legacy Word export does not preserve this
+                # Input-field service. The visible value survives as document
+                # text, but the field object is flattened; this is not a safe
+                # production mapping for repeated Almas updates.
+                self.assertEqual(reopened_inputs, ())
+                reopened_text = reopened.document.getText().getString()
+                self.assertIn("1405/09/30", reopened_text)
+                self.assertNotIn("LetterRegistrationDate", reopened_text)
                 reopened.document.close(True)
                 adapter.wait_for_close(reopened)
                 adapter.export_final_document(reopened)
