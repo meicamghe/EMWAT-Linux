@@ -128,3 +128,34 @@ Do not simply share one `process` field among current `_OfficeHandle` objects. T
 ## Release gate
 
 Issue #23 remains open until the user can configure LibreOffice once, then use EMWAT repeatedly with the same profile and no recurring first-run dialog, while ordinary LibreOffice remains uncorrupted and the service can restart without losing active user work.
+
+## 2026-12-15 implementation checkpoint — read-only ownership probe
+
+Stage 1 now has a read-only implementation in
+`python/src/emwat_linux/primary_profile_probe.py`, exposed by
+`emwat-linux-doctor` as the optional `libreoffice_primary_profile` check.
+
+The probe:
+- derives the standard profile root from `XDG_CONFIG_HOME` (or
+  `~/.config`) without creating directories;
+- checks for the profile's `user/registrymodifications.xcu` and lock file;
+- inspects only this user's `/proc` entries for LibreOffice processes and
+  compares an explicit `-env:UserInstallation` argument to the expected
+  profile root; a process without an explicit profile is conservatively
+  treated as a possible default-profile owner;
+- reports only a fixed state code, not process IDs, command lines, document
+  paths, or profile contents;
+- fails closed when profile paths/lock metadata are symlinked or ownership
+  inspection is unavailable.
+
+It never starts LibreOffice, connects to UNO, edits settings, removes locks,
+or changes the active adapter. A `locked_or_stale` result is intentionally
+ambiguous: a lock is not deleted or assumed stale. A `process_detected`
+result is not proof of a usable UNO listener and does not authorize attaching.
+
+Unit coverage includes missing/uninitialized/available profiles, lock and
+symlink safety, default and explicit profile process ownership, a different
+temporary profile, and unavailable `/proc` inspection. This completes a
+non-destructive discovery prerequisite only; the persistent UNO process,
+separate office-session ownership, coexistence, and preference-persistence
+stages remain unimplemented and release-blocking.
