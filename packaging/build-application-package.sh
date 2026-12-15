@@ -59,7 +59,7 @@ Section: office
 Priority: optional
 Architecture: all
 Maintainer: EMWAT Linux contributors
-Depends: python3 (>= 3.10), python3-uno, python3-gi, gir1.2-gtk-4.0, cups, cups-client, system-config-printer, libsane1, sane-utils, simple-scan, sane-airscan, ipp-usb
+Depends: python3 (>= 3.10), python3-uno, python3-gi, gir1.2-gtk-4.0, cups-daemon, cups-client, cups-core-drivers, cups-filters-core-drivers, cups-ipp-utils, cups-common, cups-server-common, python3-cups, system-config-printer, libsane1, sane-utils, simple-scan, sane-airscan, ipp-usb
 Description: EMWAT Linux desktop control shell and Writer bridge
  Native Linux control shell, recovery interface, diagnostics, and LibreOffice
  Writer integration components. LibreOffice Writer is provided by the target
