@@ -101,9 +101,40 @@ def _process_group_exists(process_group_id: int) -> bool:
     return True
 
 
+def _process_group_has_live_members(process_group_id: int) -> bool:
+    """Check /proc for non-zombie members; zombies cannot use the profile."""
+    proc_root = Path("/proc")
+    try:
+        process_entries = tuple(proc_root.iterdir())
+    except OSError:
+        return _process_group_exists(process_group_id)
+
+    for entry in process_entries:
+        if not entry.name.isdecimal():
+            continue
+        try:
+            stat = (entry / "stat").read_text(encoding="utf-8")
+        except (FileNotFoundError, ProcessLookupError, PermissionError, OSError):
+            continue
+        closing_paren = stat.rfind(")")
+        if closing_paren < 0:
+            continue
+        fields = stat[closing_paren + 2 :].split()
+        if len(fields) < 3:
+            continue
+        state = fields[0]
+        try:
+            member_group_id = int(fields[2])
+        except ValueError:
+            continue
+        if member_group_id == process_group_id and state not in ("Z", "X"):
+            return True
+    return False
+
+
 def _wait_for_process_group_exit(process_group_id: int, timeout: float) -> bool:
     deadline = time.monotonic() + timeout
-    while _process_group_exists(process_group_id):
+    while _process_group_has_live_members(process_group_id):
         remaining = deadline - time.monotonic()
         if remaining <= 0:
             return False
@@ -203,7 +234,8 @@ def _stop_process(
         # Keep the existing bounded shutdown contract even if the OS does not
         # reap the launcher promptly.
         pass
-    _wait_for_process_group_exit(process_group_id, kill_timeout)
+    if not _wait_for_process_group_exit(process_group_id, kill_timeout):
+        raise RuntimeError("libreoffice_process_group_cleanup_timeout")
 
 
 def _source_extension(data: bytes) -> str:
