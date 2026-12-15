@@ -3,21 +3,21 @@ on:
   push:
     paths:
       - '.github/workflows/emwat-parallel-reverse-engineering.yml'
-      - 'analysis-input/EmwatMethods.bpl1'
-      - 'analysis-input/RCDATA_TFRMGSCANPREVIEW_13.bin'
-      - 'analysis-input/RCDATA_TFRMIMAGETOOLS_14.bin'
-      - 'analysis-input/RCDATA_TFRMSIMPLEIMAGEEDITOR_18.bin'
-      - 'tools/trace_td32_procedure.py'
-      - 'tools/trace_td32_callers.py'
+      - 'analysis-input/**'
+      - 'tools/decode_pe_strings.py'
+      - 'tools/inspect_delphi_vmt_address.py'
+      - 'tools/list_pe_imports.py'
       - 'tools/list_td32_symbols.py'
       - 'tools/resolve_delphi_vmt_slots.py'
-      - 'tools/scan_pe_pointer_refs.py'
       - 'tools/scan_pe_iat_callers.py'
-      - 'tools/decode_pe_strings.py'
+      - 'tools/scan_pe_import_thunks.py'
+      - 'tools/scan_pe_pointer_refs.py'
+      - 'tools/scan_td32_class_field_refs.py'
+      - 'tools/trace_import_and_callers.py'
       - 'tools/trace_pe_target.py'
-      - 'native/**'
-      - 'python/**'
-      - '.github/workflows/native-core.yml'
+      - 'tools/trace_td32_callers.py'
+      - 'tools/trace_td32_procedure.py'
+      - 'tools/trace_td32_procedure_skipdata.py'
   workflow_dispatch:
 
 permissions:
@@ -379,6 +379,7 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with:
+          retention-days: 30
           name: emwat-parallel-word-print
           path: parallel-re/word-print/
           if-no-files-found: error
@@ -846,6 +847,7 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with:
+          retention-days: 30
           name: emwat-parallel-image-ui
           path: parallel-re/
           if-no-files-found: error
