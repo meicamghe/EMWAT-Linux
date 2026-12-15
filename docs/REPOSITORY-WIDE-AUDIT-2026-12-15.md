@@ -3,7 +3,7 @@
 **Audit date:** 2026-12-15  
 **Audited repository:** `meicamghe/EMWAT-Linux`  
 **Default branch:** `main`  
-**Development reference:** `fix/systemd-office-child-cleanup-20261215` and the stacked PR chain through PR #32; follow-up fixes are tracked in PRs #34 and #36.  
+**Development reference:** `fix/systemd-office-child-cleanup-20261215` and the stacked PR chain through PR #32; follow-up fixes are tracked in PRs #34, #36, #40 and #42.  
 **Result:** engineering candidate; not approved for release.
 
 This audit checks repository structure, branch/PR integration, issues, code paths, tests/CI, packaging, operational behavior, documentation, privacy and release readiness. It records source-level findings separately from user-observed acceptance. It does not merge PRs, delete branches/assets or claim target-machine verification.
@@ -16,7 +16,8 @@ This audit checks repository structure, branch/PR integration, issues, code path
 | Critical | Development is not integrated into `main`; the root PR is dirty and the current stack is thousands of commits ahead | Integration blocker; build a clean integration branch |
 | High | The service process waited only for SIGTERM/SIGINT and did not observe a post-start bridge-thread failure | Corrected in candidate **PR #34**; 3/3 core CI workflows passed, VM validation pending |
 | High | GTK systemd stop/restart commands timed out after 15 seconds while the service intentionally waits for open Writer documents | Corrected in candidate **PR #36**; 3/3 core CI workflows passed, VM validation pending |
-| High | GTK status polling called synchronous systemd/HTTP health queries on the main context and could freeze the management window | Candidate correction **PR #40**; 4 workflows queued at audit update, VM validation pending |
+| High | GTK status polling called synchronous systemd/HTTP health queries on the main context and could freeze the management window | Candidate correction **PR #40**; latest head CI still being verified, VM validation pending |
+| High | Per-letter cleanup signaled only the Popen/oosplash PID and could leave a soffice.bin descendant after its launcher exited | Candidate correction **PR #42**; CI queued, VM validation pending |
 | High | Post-reboot HTTP health does not prove UNO/Writer readiness; one real reboot incident needed a manual service restart | **Issue #24**, PRs #27/#29/#34 are partial hardening |
 | High | Per-letter temporary LibreOffice profiles cause repeated first-run interface selection and do not preserve normal desktop preferences | **Issue #23**, architecture documented; implementation not done |
 | High | Signature image data is not automatically decoded/staged/mapped in the normal Linux open path; `letterImages` grammar and Writer anchors remain incomplete | **Issue #31**, metadata-only tool in PR #32 |
@@ -45,9 +46,9 @@ A normal clone of `main` therefore does not contain much of the current applicat
 
 ### 2.2 Branches and pull requests
 
-- 74 branches were present.
-- 23 PRs were open; all 23 were Draft.
-- 49 branches were not the head of an open PR. These include stale/intermediate work and need ancestry/last-use review before cleanup.
+- Initial inventory: 74 branches and 23 open PRs, all Draft.
+- During the audit, five follow-up PRs were opened to track concrete findings (#34, #36, #38, #40, #42).
+- Latest snapshot: 79 branches, 28 open PRs (all 28 Draft), and 51 branch refs that are not the head of an open PR. These include stale/intermediate work and need ancestry/last-use review before cleanup.
 - Root PR #2 (`feature/recovery-retention-policy`) is 1,517 commits ahead and 21 behind `main`, changes 262 files, and GitHub reports `mergeable=false` / `mergeable_state=dirty`.
 - The current PR #26 chain compares as 2,866 commits ahead and 21 behind `main`.
 - PRs #26–#32 are stacked on earlier branches; PRs #34 and #36 continue the stack.
@@ -137,6 +138,14 @@ PR #32 adds a local metadata-only comparison command. It does not capture real s
 
 The exact Windows/Almas response for an explicit operation-level discard is not yet recovered. The default deployment uses a documented local fail-closed 409 text response, not claimed as Windows parity. A close-prompt Cancel is a vetoed close attempt that leaves Writer open and the request pending; it is not the same as an explicit discard. Live Almas response acceptance remains open.
 
+
+
+### 3.11 Per-letter LibreOffice process-group cleanup — Issue #41 / PR #42
+
+**Confirmed gap:** the adapter starts LibreOffice with `start_new_session=True`, but its prior `_stop_process()` terminated only the Popen PID and returned immediately if that parent had exited. The private process group could still contain a `soffice.bin` descendant. Systemd `KillMode=control-group` protects whole-unit shutdown, not per-letter close while the bridge remains active.
+
+**Candidate correction:** PR #42 sends SIGTERM to the dedicated EMWAT-owned process group, waits for the grace period, escalates to SIGKILL only for that same group, and does not early-return merely because the launcher exited. A Linux parent-exits/child-survives regression test was added. Latest-head CI is queued; verify repeated real open/close cycles on Ubuntu and prove the user's normal desktop LibreOffice is untouched.
+
 ### 3.10 Recovery and data protection
 
 The default Recovery store uses owner-only local files and atomic snapshots, but the default deployment does not enable AES-GCM encryption. Encryption requires explicit Secret Service key setup and is not the production default. The release/security decision must explicitly accept or change this behavior.
@@ -185,7 +194,7 @@ Recommended maintenance:
 ## 8. Recommended execution order
 
 1. **Integrate safely:** create a clean integration branch from current `main`; compare all selected PR diffs, remove duplicated changes, resolve the 21 commits on main missing from the stack, then run CI on the integrated result.
-2. **Finish PR #34/#36/#40:** verify latest-head CI and run controlled Ubuntu tests for runtime failure/restart, stop while a real Writer letter is open, and delayed status queries without UI freezing.
+2. **Finish PR #34/#36/#40/#42:** verify latest-head CI and run controlled Ubuntu tests for runtime failure/restart, stop while a real Writer letter is open, delayed status queries without UI freezing, and per-letter process-group cleanup.
 3. **Close the read-only safety gap:** capture one read-only and one user-created editable letter; map native `view/readonly/protected` behavior; prevent all open-time mutation on protected documents.
 4. **Fix profile architecture:** implement a persistent, safely owned UNO office session using the real primary LibreOffice profile.
 5. **Complete the actual letter path:** use two separate local captures; prove `letterId`, `LetterRegistrationNo`, dates, signData segments, letterImages item grammar and evidence-backed Writer image anchors.
