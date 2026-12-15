@@ -81,3 +81,28 @@ Consequently, PR #14's current metadata (property names, field service, implemen
 A real Ubuntu 26.04 installation test was reported by the user: the recipient now displays correctly, and editing a user-created letter followed by register/save now persists the changed information correctly. The user also reports one or two other previously seen issues resolved, but those were not individually identified and are not counted as separate verified fixes. See [REAL-ALMAS-USER-TEST-2026-12-13.md](REAL-ALMAS-USER-TEST-2026-12-13.md) for the complete observation and regression procedure.
 
 A new post-save regression was reported: the date and letter number appear to move to a line below their intended header position, and their visual direction/order changes to RTL compared with the previously correct display. Treat this as a layout/bidi regression pending evidence, not as a confirmed root cause. Capture pre-save/post-save anchor strings, paragraph properties, character direction controls, and rendered output; do not force paragraph alignment or reverse date strings globally. Signature images remain absent and unresolved; no guessed Image1 mapping is permitted.
+
+## 2026-12-15 — Writer Input-field persistence probe
+
+A real LibreOffice UNO integration probe was added for a synthetic
+`com.sun.star.text.TextField.Input` whose anchor contains the exact
+`LetterRegistrationDate` marker. The diagnostic candidate report recognizes
+the unique marker and confirms that the field exposes a `Content` property.
+Changing that property updates the visible value in the live Writer session.
+
+However, after saving/exporting through the production legacy Word `.doc`
+path and reopening the returned document, LibreOffice no longer exposes the
+object as `com.sun.star.text.TextField.Input`; the visible replacement text
+survives, but the Input-field service has been flattened. Therefore setting
+`Content` is **not** a safe repeated-request mapping by itself. Do not enable
+this route in production or infer that the supplied Almas documents use this
+service. A durable, evidence-backed destination must survive the actual
+Word/Writer save/reopen lifecycle.
+
+The regression is covered by
+`test_native_input_field_content_update_preserves_field_object` (the test
+name is retained as a historical probe label; its asserted contract is that
+the value survives but the Input object does not). LibreOffice UNO workflow
+`49633462089` passed on code/test head
+`796a13200be4ce19a00f1c056640f960d43a56ac` with 36 tests. This is a
+synthetic UNO compatibility finding, not live Almas importer acceptance.
