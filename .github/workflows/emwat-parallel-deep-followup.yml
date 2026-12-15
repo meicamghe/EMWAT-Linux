@@ -2,18 +2,19 @@ name: EMWAT parallel deep follow-up lanes
 on:
   push:
     paths:
-      - 'analysis-input/EmwatMethods.bpl1'
+      - '.github/workflows/emwat-parallel-deep-followup.yml'
+      - 'analysis-input/**'
+      - 'tools/decode_pe_strings.py'
+      - 'tools/dump_pe_delphi_pointer_table.py'
+      - 'tools/inspect_pe_va.py'
       - 'tools/list_td32_symbols.py'
-      - 'tools/trace_td32_procedure.py'
-      - 'tools/trace_td32_callers.py'
+      - 'tools/scan_bpl_package_imports.py'
       - 'tools/scan_pe_pointer_refs.py'
-      - 'tools/trace_td32_procedure_skipdata.py'
       - 'tools/trace_pe_range.py'
       - 'tools/trace_pe_target.py'
-      - 'tools/dump_pe_delphi_pointer_table.py'
-      - '.github/workflows/emwat-parallel-deep-followup.yml'
-      - 'native/**'
-      - 'python/**'
+      - 'tools/trace_td32_callers.py'
+      - 'tools/trace_td32_procedure.py'
+      - 'tools/trace_td32_procedure_skipdata.py'
   workflow_dispatch:
 
 permissions:
@@ -413,6 +414,7 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with:
+          retention-days: 30
           name: emwat-deep-scanner-result-ownership
           path: deep-followup/scanner-result/
           if-no-files-found: error
@@ -572,6 +574,7 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with:
+          retention-days: 30
           name: emwat-deep-imageen-acquisition
           path: deep-followup/imageen/
           if-no-files-found: error
@@ -850,6 +853,7 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with:
+          retention-days: 30
           name: emwat-deep-word-printer-thread
           path: deep-followup/word-printer/
           if-no-files-found: error
