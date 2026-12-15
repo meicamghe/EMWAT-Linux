@@ -150,7 +150,10 @@ def summarize_capture(capture_dir: str | Path) -> dict[str, Any]:
             if slot.present_families
         ]
         image_inventory = {
-            "image_field_count": len(asset_inventory.images),
+            "image_field_count": sum(
+                1 for field in config.fields
+                if (field.attributes.get("mimetype") or "").casefold().startswith("image/")
+            ),
             "empty_image_field_indices": list(asset_inventory.empty_image_field_indices),
             "unresolved_external_parameter_fields": [
                 {"field_index": index, "parameter_id": parameter_id}
@@ -263,6 +266,9 @@ def summarize_capture(capture_dir: str | Path) -> dict[str, Any]:
         },
         "privacy": {
             "contains_raw_values": False,
+            "contains_word_config_values": False,
+            "contains_external_parameter_values": False,
+            "contains_sign_data_value": False,
             "contains_document_bytes": False,
             "contains_signature_bytes": False,
             "contains_letterImages_value": False,
