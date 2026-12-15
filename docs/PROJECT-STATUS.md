@@ -1,3 +1,9 @@
+## User acceptance update — 2026-12-15 (bridge HTTP health)
+
+- **User-observed:** `curl -i --max-time 5 http://127.0.0.1:1984/healthz` returned HTTP `200` with body `{"status":"ok"}`.
+- Combined with the user's earlier `is-active=active` and `is-enabled=enabled` results, this confirms the user service was enabled/active and its health endpoint responded successfully in the current session.
+- Heartbeat (`/?heartbeat`), successful real Almas request, and clean reboot/login readiness remain unverified. U-01 stays open; no PR merge or release approval follows.
+
 # Current engineering status — 2026-12-13
 
 > این بخش وضعیت جاری را ثبت می‌کند. یادداشت‌های پس از جداکننده تاریخچه‌اند و نباید به‌عنوان وضعیت فعلی تفسیر شوند.
