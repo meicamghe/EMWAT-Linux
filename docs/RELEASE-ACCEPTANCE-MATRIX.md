@@ -225,3 +225,10 @@ The real-UNO integration workflow passed with explicit process-exit assertions a
 ## Opt-in payload capture — PR #20 CI
 
 All four CI workflows passed on head `cd4504568454228411ff9f04b51e5ae3c4bc1430`. Target acceptance remains required: enable capture for the two real letters, verify non-empty signature payload segments and compare final returned Word documents.
+
+
+## PR #21/#22 CI refresh — 2026-12-15
+
+- PR #21 head `6e411e9acee539ed202708ba8c64958021dc002e`: LibreOffice UNO integration, Python bridge transport and Ubuntu 26.04 offline-installer workflows all passed. The test asserts the isolated LibreOffice process exits after final export and after a fresh reopen/round-trip. Interactive desktop close during a real Almas role-refresh remains unverified.
+- PR #22 current head `0df252ca8d6c6d28441c928ff8e8b192bc216caa`: GTK desktop smoke, Ubuntu 26.04 offline installer, Python bridge transport and Debian package workflows all passed. The installer retries user-systemd manager readiness and polls the service active state. A clean Ubuntu 26.04 desktop install, automatic management-window launch/status, full reboot without manual restart, and successful real Almas request remain required.
+- PR #19's extracted user-session helper passed all four workflows on code head `976f3e256be42c61e01f5744ab0373659222295f`; the historical `Local: 13` failure has not yet been reproduced against the exact old installer or proven absent on a clean target VM.
