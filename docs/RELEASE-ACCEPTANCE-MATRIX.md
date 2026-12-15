@@ -36,7 +36,7 @@ The latest PR #32 offline artifact is a CI candidate, not a release. The Ubuntu 
 - **Issue #39:** GTK must not synchronously query systemd/HTTP health on the main context; PR #40 adds a single background status worker.
 - **Issue #41:** per-letter cleanup must terminate the full EMWAT-owned LibreOffice process group, not just the Popen launcher; PR #42 adds group signaling and regression coverage.
 - **Issue #37:** read-only/protected letters must open without a password, remain unmodified/uneditable, and prompt only on an explicit edit attempt; user-created letters must remain editable.
-- **Issue #43:** the stacked development history and legacy/default-main installer path must be reconciled into a clean integration branch before any merge.
+- **Issue #43:** a clean integration branch now exists as Draft PR #47 (`integration/reconcile-main-20261215`). Its combined-head CI and Ubuntu 26.04 acceptance must pass before merging; old stacked PRs remain open until then.
 - **Issue #44:** confirm public/private intent, provenance and publication rights for tracked proprietary analysis assets; decide license/security policy and ensure documentation exports exclude user-supplied raw assets.
 - **Issue #3:** legacy LZW reverse-engineering remains a separate research backlog item; determine whether the Linux image workflow actually needs it before treating it as a release blocker.
 
