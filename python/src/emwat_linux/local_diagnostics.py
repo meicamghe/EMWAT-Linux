@@ -429,10 +429,18 @@ class LocalDiagnosticCollector:
         return destination
 
 
-    def write_office_lifecycle_event(self, *, session_id: str, event: str) -> Path:
+    def write_office_lifecycle_event(
+        self,
+        *,
+        session_id: str,
+        event: str,
+        process_pid: int | None = None,
+        process_group_id: int | None = None,
+    ) -> Path:
         """Append a value-free LibreOffice lifecycle event to an owner-only trace.
 
-        The event vocabulary is intentionally fixed. No process arguments,
+        The event vocabulary is intentionally fixed. Optional PID/PGID values
+        correlate a request with its owned OS process group; no process arguments,
         document paths, UNO exception text, document content, or profile values
         are accepted by this API.
         """
@@ -449,11 +457,15 @@ class LocalDiagnosticCollector:
             "export_completed",
             "cleanup_started",
             "cleanup_completed",
+            "cleanup_failed",
         })
         if not isinstance(session_id, str) or not re.fullmatch(r"[A-Za-z0-9_-]{1,128}", session_id):
             raise ValueError("invalid_lifecycle_session_id")
         if not isinstance(event, str) or event not in allowed_events:
             raise ValueError("invalid_office_lifecycle_event")
+        for value in (process_pid, process_group_id):
+            if value is not None and (type(value) is not int or value <= 0):
+                raise ValueError("invalid_office_lifecycle_process_id")
 
         self.root.mkdir(mode=0o700, parents=True, exist_ok=True)
         try:
@@ -467,6 +479,10 @@ class LocalDiagnosticCollector:
             "session_id": session_id,
             "event": event,
         }
+        if process_pid is not None:
+            record["process_pid"] = process_pid
+        if process_group_id is not None:
+            record["process_group_id"] = process_group_id
         encoded = (json.dumps(record, sort_keys=True) + "\n").encode("utf-8")
         with self._lifecycle_lock:
             flags = os.O_WRONLY | os.O_CREAT | os.O_APPEND

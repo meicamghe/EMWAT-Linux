@@ -96,6 +96,81 @@ def _pid_is_live(pid: int) -> bool:
 
 
 class LibreOfficeAdapterUnitTests(unittest.TestCase):
+    def test_lifecycle_trace_correlates_process_and_private_group_ids(self):
+        class DiagnosticSink:
+            def __init__(self):
+                self.events = []
+
+            def write_office_lifecycle_event(self, **kwargs):
+                self.events.append(kwargs)
+
+        class OwnedProcess:
+            pid = 4321
+
+        adapter = LibreOfficeAdapter(diagnostics_enabled=True)
+        sink = DiagnosticSink()
+        adapter._diagnostics = sink
+        adapter._record_lifecycle(
+            "lifecycle-correlation", "process_started", process=OwnedProcess()
+        )
+        self.assertEqual(
+            sink.events,
+            [{
+                "session_id": "lifecycle-correlation",
+                "event": "process_started",
+                "process_pid": 4321,
+                "process_group_id": 4321,
+            }],
+        )
+
+    def test_cleanup_failure_is_recorded_and_preserves_profile(self):
+        with tempfile.TemporaryDirectory(prefix="emwat-cleanup-failure-") as directory:
+            work_dir = Path(directory) / "office-session"
+            work_dir.mkdir()
+
+            class OwnedProcess:
+                pid = 4322
+
+            class DiagnosticSink:
+                def __init__(self):
+                    self.events = []
+
+                def write_office_lifecycle_event(self, **kwargs):
+                    self.events.append(kwargs)
+
+            process = OwnedProcess()
+            handle = _OfficeHandle(
+                process=process,
+                document=object(),
+                close_listener=None,
+                work_dir=work_dir,
+                recovery_session_id="cleanup-failure",
+            )
+            adapter = LibreOfficeAdapter(diagnostics_enabled=True)
+            sink = DiagnosticSink()
+            adapter._diagnostics = sink
+            with patch(
+                "emwat_linux.libreoffice_adapter._stop_process",
+                side_effect=RuntimeError("libreoffice_process_group_cleanup_timeout"),
+            ):
+                with self.assertRaisesRegex(
+                    RuntimeError, "libreoffice_process_group_cleanup_timeout"
+                ):
+                    adapter._cleanup(handle)
+
+            self.assertTrue(work_dir.is_dir())
+            self.assertEqual(
+                [item["event"] for item in sink.events],
+                ["cleanup_started", "cleanup_failed"],
+            )
+            self.assertTrue(
+                all(
+                    item["process_pid"] == 4322
+                    and item["process_group_id"] == 4322
+                    for item in sink.events
+                )
+            )
+
     def test_adapter_exposes_read_only_word_writer_evidence_audit(self):
         handle = _OfficeHandle(
             process=FakeProcess(),

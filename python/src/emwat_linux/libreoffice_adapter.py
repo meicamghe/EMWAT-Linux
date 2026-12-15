@@ -458,12 +458,31 @@ class LibreOfficeAdapter:
             raise TypeError("diagnostics_enabled_must_be_boolean")
         self._diagnostics = LocalDiagnosticCollector(diagnostics_root) if diagnostics_enabled else None
 
-    def _record_lifecycle(self, session_id: str | None, event: str) -> None:
-        """Write value-free office lifecycle metadata without affecting document flow."""
+    def _record_lifecycle(
+        self,
+        session_id: str | None,
+        event: str,
+        *,
+        process: object | None = None,
+    ) -> None:
+        """Write value-free lifecycle metadata and optional owned process identity."""
         if self._diagnostics is None or session_id is None:
             return
         try:
-            self._diagnostics.write_office_lifecycle_event(session_id=session_id, event=event)
+            process_pid = getattr(process, "pid", None)
+            process_fields: dict[str, int] = {}
+            if type(process_pid) is int and process_pid > 0:
+                # Every production launch uses start_new_session=True, so its
+                # Popen PID is also the private process-group ID.
+                process_fields = {
+                    "process_pid": process_pid,
+                    "process_group_id": process_pid,
+                }
+            self._diagnostics.write_office_lifecycle_event(
+                session_id=session_id,
+                event=event,
+                **process_fields,
+            )
         except Exception:
             return
 
@@ -543,7 +562,7 @@ class LibreOfficeAdapter:
                 stderr=subprocess.DEVNULL,
                 start_new_session=True,
             )
-            self._record_lifecycle(recovery_session_id, "process_started")
+            self._record_lifecycle(recovery_session_id, "process_started", process=process)
             context = self._connect(port, process)
             self._record_lifecycle(recovery_session_id, "uno_connected")
             manager = context.ServiceManager
@@ -676,21 +695,29 @@ class LibreOfficeAdapter:
         except Exception:
             self._record_lifecycle(recovery_session_id, "open_failed")
             if process is not None and process.poll() is not None:
-                self._record_lifecycle(recovery_session_id, "process_exited")
-            self._record_lifecycle(recovery_session_id, "cleanup_started")
+                self._record_lifecycle(recovery_session_id, "process_exited", process=process)
+            self._record_lifecycle(recovery_session_id, "cleanup_started", process=process)
             if handle is not None:
                 handle.recovery_stop.set()
                 if handle.recovery_thread is not None and handle.recovery_thread.is_alive():
                     handle.recovery_thread.join(timeout=2)
             if process is not None:
-                _stop_process(process, terminate_timeout=3, kill_timeout=2)
+                try:
+                    _stop_process(process, terminate_timeout=3, kill_timeout=2)
+                except Exception:
+                    self._record_lifecycle(
+                        recovery_session_id, "cleanup_failed", process=process
+                    )
+                    raise
             shutil.rmtree(work_dir, ignore_errors=True)
             if recovery_session_id is not None:
                 try:
                     self._recovery_store.remove_session(recovery_session_id)
                 except Exception:
                     pass
-            self._record_lifecycle(recovery_session_id, "cleanup_completed")
+            self._record_lifecycle(
+                recovery_session_id, "cleanup_completed", process=process
+            )
             raise
 
     def _capture_confirmed_saved_state(
@@ -1060,19 +1087,29 @@ class LibreOfficeAdapter:
             self._cleanup(handle)
 
     def _cleanup(self, handle: _OfficeHandle) -> None:
-        self._record_lifecycle(handle.recovery_session_id, "cleanup_started")
+        process = handle.process
+        self._record_lifecycle(
+            handle.recovery_session_id, "cleanup_started", process=process
+        )
         handle.recovery_stop.set()
         if handle.recovery_thread is not None:
             handle.recovery_thread.join(timeout=2)
-        process = handle.process
-        _stop_process(process, terminate_timeout=5, kill_timeout=2)
+        try:
+            _stop_process(process, terminate_timeout=5, kill_timeout=2)
+        except Exception:
+            self._record_lifecycle(
+                handle.recovery_session_id, "cleanup_failed", process=process
+            )
+            raise
         shutil.rmtree(handle.work_dir, ignore_errors=True)
         try:
             if not self._recovery_store.has_snapshot(handle.recovery_session_id):
                 self._recovery_store.remove_session(handle.recovery_session_id)
         except Exception as exc:
             handle.recovery_error = exc
-        self._record_lifecycle(handle.recovery_session_id, "cleanup_completed")
+        self._record_lifecycle(
+            handle.recovery_session_id, "cleanup_completed", process=process
+        )
 
 
 __all__ = ["LibreOfficeAdapter"]
