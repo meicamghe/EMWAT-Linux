@@ -2,6 +2,12 @@
 
 > این بخش وضعیت جاری را ثبت می‌کند. یادداشت‌های پس از جداکننده تاریخچه‌اند و نباید به‌عنوان وضعیت فعلی تفسیر شوند.
 
+## User acceptance update — 2026-12-15 (letter open/save/close)
+
+- **User-observed:** the user reports that opening a letter, saving it, and closing LibreOffice are OK in the tested workflow.
+- Record this as a successful single-workflow smoke test for letter open, save and LibreOffice close. It does not yet establish repeated-session stability, Save/Don't Save/Cancel behavior, save/reopen content fidelity, Almas return persistence, or role-refresh-triggered shutdown behavior.
+- U-07 is partially user-verified for the reported path; retain the broader lifecycle cases as open. No runtime code change or PR merge is implied.
+
 ## User acceptance update — 2026-12-15
 
 - **User-observed:** the user reports that the EMWAT management window is OK. Record this as a successful management-window launch/visibility check only.
