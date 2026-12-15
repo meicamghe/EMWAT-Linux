@@ -50,6 +50,7 @@ EMWAT واسط محلی بین اتوماسیون تحت وب الماس گام 
 - [اتصال پنجره GTK به مدیریت سرویس systemd](docs/GTK-MANAGEMENT-WINDOW-AND-SYSTEMD-CONTROL-2026-12-13.md)
 - [ثبت فوری نسخه پایه و ذخیره پس از Save در Recovery](docs/RECOVERY-IMMEDIATE-BASELINE-AND-SAVE-CAPTURE-2026-12-13.md)
 - [ثبت محلی اختیاری WordConfig، WordBody و تصاویر امضا](docs/OPT-IN-LOCAL-WORD-PAYLOAD-CAPTURE-2026-12-13.md)
+- [آماده‌سازی systemd کاربر در نصب](docs/INSTALLER-USER-MANAGER-READINESS-2026-12-13.md)
 - [نگاشت Field.Result.Text و تشخیص چیدمان گیرنده](docs/WORDCONFIG-RESULT-TEXT-UPDATE-2026-12-13.md)
 - [نصب و حذف per-user لانچر دسکتاپ](packaging/README.md)
 - [اعتبارسنجی runtime نسخه Windows با Winux/Wine](docs/WINUX-RUNTIME-VALIDATION.md)

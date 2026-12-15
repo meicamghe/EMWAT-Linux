@@ -60,22 +60,36 @@ This is the consolidated current reference for implementation progress, automate
 - Reverse-engineering, protocol analysis and some native Linux component work are documented; print-to-PDF was previously observed working.
 - **Lower priority:** physical printer/scanner discovery, driver behavior and device-specific acceptance remain open. Do not let this displace Word/Writer, service readiness, management UI or Recovery.
 
+## User acceptance update — 2026-12-15
+
+- **Bridge heartbeat:** user reports `/?heartbeat` returned HTTP `200` with `TickTack`. Together with `enabled`/`active` and `/healthz` HTTP `200` (`{"status":"ok"}`), both bridge probes pass in the current session. Clean reboot/login readiness and a successful real Almas request remain open; U-01 stays open.
+
+- **Bridge HTTP health:** user reports `/healthz` returned HTTP `200` with `{"status":"ok"}`. Together with `enabled` and `active`, this verifies service health in the current session only. Heartbeat, real Almas request and clean reboot/login readiness remain open; U-01 stays open.
+
+- **Bridge service:** user reports `systemctl --user is-active emwat-linux-bridge.service` returned `active` and `systemctl --user is-enabled emwat-linux-bridge.service` returned `enabled`. This confirms the unit is enabled and active at check time. HTTP health/heartbeat, clean reboot/login readiness and successful Almas request remain unverified; U-01 stays open.
+
+
+- **Letter workflow:** user reports opening a letter, saving it and closing LibreOffice are OK. Count this as one successful real-workflow smoke test only; do not close U-07 until repeated sessions and Save/Don't Save/Cancel plus Almas return/reopen persistence are verified.
+
+- **Management window:** user reports “پنجره مدیریت ok”. This confirms the window itself is visible/working in the user's test. It does not by itself confirm service-state accuracy, Start/Stop controls, post-reboot auto-start, or Almas/Writer integration. U-02 is therefore partially verified, not fully closed.
+- No merge or release approval follows from this single observation.
+
 ## Current user-reported issue register
 
 | ID | Issue | Current status | Acceptance evidence required |
 |---|---|---|---|
-| U-01 | Bridge not ready after install/reboot until manual restart | Draft PR #16 boot-readiness helper passed all four CI workflows on `52c8f1b`; target reboot acceptance remains open | Clean boot/login, no manual command, health + heartbeat + successful real Almas request |
-| U-02 | EMWAT management window absent after install | Draft PR #19 adds post-install launch when the graphical session is available; target verification pending | Installed launcher opens GTK window on target Ubuntu; Start/Stop/status work and window close leaves service running |
+| U-01 | Bridge not ready after install/reboot until manual restart | **Partially user-verified (2026-12-15):** unit reports `enabled` and `active`; `/healthz` returns HTTP `200` with `{"status":"ok"}`; `/?heartbeat` returns HTTP `200` with `TickTack` in the current session. Clean reboot/login readiness and a successful real Almas request remain open. PR #16 and #22 CI evidence is supporting automation only. | Clean boot/login, no manual command, health + heartbeat + successful real Almas request |
+| U-02 | EMWAT management window absent after install | **Partially user-verified (2026-12-15):** user reports management window is OK; count only window launch/visibility as passed. Accurate live service status, Start/Stop behavior and close-with-service-running remain open. | Verify displayed status against systemd; test Start/Stop and confirm closing the window leaves the service running |
 | U-03 | Recovery of latest edited letters from management UI | PR #18 adds immediate baseline and confirmed-save capture; PR #18 head `86ca87b` passed all four CI workflows (UNO integration, Python transport, Debian package, Ubuntu 26.04 offline installer). Installed UI and failure/restore acceptance remain open | Snapshot during edit/failure, visible list, restore, original preserved |
 | U-04 | Word/Writer post-save date and upper-left number layout/order | Open | Real Almas before/after render and saved/reopened DOCX comparison |
 | U-05 | Unexpected line break/spacing after date and number | Open | Anchor/paragraph/run evidence across write, save/export and Almas reopen |
 | U-06 | Role changes not reflected after save/subsequent selection | Partial automated evidence: PR #15 UNO fixture passes a second changed WordConfig after save/reopen for mapped recipient/CC/date/registration/producer/letterId fields; PR #20 adds controlled capture of real Almas requests; live-session role events remain open | Paired Almas requests; determine second request vs live-session event and verify sender/actioner/signer mappings |
-| U-07 | LibreOffice does not always close/exit correctly | Open; separate from role refresh | Repeated real sessions; Save, Don't Save and Cancel process lifecycle |
+| U-07 | LibreOffice does not always close/exit correctly | **Partially user-verified (2026-12-15):** user reports letter open, save and LibreOffice close are OK in the tested workflow. PR #21 also has CI process-exit assertions. Repeated-session stability, Save/Don't Save/Cancel paths and role-refresh-triggered close remain open. | Repeat real Almas sessions; test Save, Don't Save and Cancel; verify final returned document and process exit |
 | U-08 | Recipient wrapping/layout varies between letters | Open pending reproducible case | Same sanitized DOCX and before/after render |
 | U-09 | Signature/image display | Open pending exact payload/target proof | Non-empty sanitized payload, signer mapping, staging, render, save/reopen |
 | U-10 | Bottom-left `LetterRegistrationNo` | Appears correct per latest user clarification; regression check only | Verify after final save, close and reopen |
 | U-11 | Read-only/password behavior | Required invariant; acceptance open | Read-only opens without password; edit prompts; remains protected; user-created letter editable |
-| U-12 | Installer shell parse error and possible missing UI/startup impact | Open; root cause unconfirmed | Reproduce exact installer script and shell line on clean target |
+| U-12 | Installer shell parse error and possible missing UI/startup impact | PR #19 extracted nested setup into a standalone shell helper; PR #22 passed all four CI workflows on `0df252c`. Exact historical `Local: 13` root cause and clean-VM reproduction remain unverified | Reproduce exact installer script and shell line on clean target |
 
 ## Release and package gate
 
@@ -101,6 +115,7 @@ At this documentation update, PR #15 is Draft/open and stacked on PR #14; PR #14
 - [PR #18 — Recovery baseline/save capture](https://github.com/meicamghe/EMWAT-Linux/pull/18)
 - [PR #19 — isolate installer helper and launch management UI](https://github.com/meicamghe/EMWAT-Linux/pull/19)
 - [PR #20 — opt-in local Word/signature payload capture](https://github.com/meicamghe/EMWAT-Linux/pull/20)
+- [PR #22 — installer user-manager readiness](https://github.com/meicamghe/EMWAT-Linux/pull/22)
 - [PR #17 — GTK/systemd management controls](https://github.com/meicamghe/EMWAT-Linux/pull/17)
 - [PR #16 — health-verified startup helper](https://github.com/meicamghe/EMWAT-Linux/pull/16)
 

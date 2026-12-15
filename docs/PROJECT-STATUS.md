@@ -1,6 +1,40 @@
+## User acceptance update — 2026-12-15 (bridge heartbeat)
+
+- **User-observed:** `curl -i --max-time 5 'http://127.0.0.1:1984/?heartbeat'` returned HTTP `200` with body `TickTack`.
+- Together with the previously reported user-unit `enabled`/`active` state and `/healthz` HTTP 200 / `{"status":"ok"}`, both bridge probes are now confirmed in the current session.
+- Clean reboot/login readiness without manual restart and a successful real Almas request remain unverified. U-01 remains open; this report does not imply a merge or release approval.
+
+## User acceptance update — 2026-12-15 (bridge HTTP health)
+
+- **User-observed:** `curl -i --max-time 5 http://127.0.0.1:1984/healthz` returned HTTP `200` with body `{"status":"ok"}`.
+- Combined with the user's earlier `is-active=active` and `is-enabled=enabled` results, this confirms the user service was enabled/active and its health endpoint responded successfully in the current session.
+- Heartbeat (`/?heartbeat`), successful real Almas request, and clean reboot/login readiness remain unverified. U-01 stays open; no PR merge or release approval follows.
+
 # Current engineering status — 2026-12-13
 
 > این بخش وضعیت جاری را ثبت می‌کند. یادداشت‌های پس از جداکننده تاریخچه‌اند و نباید به‌عنوان وضعیت فعلی تفسیر شوند.
+
+## User acceptance update — 2026-12-15 (bridge service enablement)
+
+- **User-observed:** `systemctl --user is-enabled emwat-linux-bridge.service` returned `enabled`, in addition to the previously reported `is-active` result of `active`.
+- This confirms the user unit is enabled and was active at the time of the checks. It does not prove the service becomes ready after a clean reboot/login, nor that HTTP health/heartbeat and a real Almas request succeed. U-01 remains open for those checks; no runtime change or PR merge is implied.
+
+## User acceptance update — 2026-12-15 (bridge service state)
+
+- **User-observed:** `systemctl --user is-active emwat-linux-bridge.service` returned `active`.
+- This confirms the per-user bridge service was active at the time of the check. It does not establish HTTP health/heartbeat, enabled-at-boot behavior, readiness after a clean reboot/login, or successful Almas requests. Keep U-01 open pending those checks; no runtime change or PR merge is implied.
+
+## User acceptance update — 2026-12-15 (letter open/save/close)
+
+- **User-observed:** the user reports that opening a letter, saving it, and closing LibreOffice are OK in the tested workflow.
+- Record this as a successful single-workflow smoke test for letter open, save and LibreOffice close. It does not yet establish repeated-session stability, Save/Don't Save/Cancel behavior, save/reopen content fidelity, Almas return persistence, or role-refresh-triggered shutdown behavior.
+- U-07 is partially user-verified for the reported path; retain the broader lifecycle cases as open. No runtime code change or PR merge is implied.
+
+## User acceptance update — 2026-12-15
+
+- **User-observed:** the user reports that the EMWAT management window is OK. Record this as a successful management-window launch/visibility check only.
+- **Not yet established by this report:** correctness of the displayed service state, Start/Stop controls, automatic service readiness after reboot, or the real Almas/Writer workflow. Keep those acceptance checks open until separately reported.
+- No runtime code change or PR merge is implied by this observation.
 
 ## PR #13 — automatic private diagnostics
 
@@ -4593,3 +4627,23 @@ No final package is approved. Continue to require real target-machine acceptance
 ## CI update — installer helper and management launch (PR #19)
 
 PR #19 code head `976f3e256be42c61e01f5744ab0373659222295f` passed all four CI workflows: Python bridge transport, GTK desktop smoke, Linux Debian package lifecycle, and Ubuntu 26.04 offline installer. The offline workflow validated installer scripts, built the new helper into the bundle, and completed clean offline-container installation. This still does not replace a real clean Ubuntu desktop install and GUI launch test.
+
+
+## 2026-12-13 — installer user-manager readiness candidate (PR #22)
+
+- The offline installer now waits up to 30 seconds for the per-user systemd manager to answer `show-environment` before daemon-reload/enable/start.
+- Service start failure is reported as a warning rather than aborting before the GTK management window can launch; the XDG session helper retries and checks `/healthz` at desktop login.
+- The installer polls `is-active` and reports the observed state rather than treating an installed unit as active.
+- Draft PR #22 is stacked on PR #21. All four workflows passed on current head `0df252ca8d6c6d28441c928ff8e8b192bc216caa` (GTK desktop smoke, Ubuntu 26.04 offline installer, Python bridge transport, Debian package). Clean Ubuntu target-machine install/reboot/Almas acceptance remains open.
+
+
+## 2026-12-13 — LibreOffice process-exit regression evidence (PR #21)
+
+- All three PR #21 workflows passed on head `6e411e9acee539ed202708ba8c64958021dc002e`: LibreOffice UNO integration, Python bridge transport and Ubuntu 26.04 offline installer.
+- The repeated field-text test now asserts the isolated LibreOffice process has exited after `export_final_document`, both for the initial session and a fresh reopen/round-trip.
+- This verifies the adapter's final-export cleanup path in CI. It does not prove that the interactive desktop window closes after a real Almas role-refresh event; that target test remains open.
+
+
+## CI update — opt-in payload capture (PR #20)
+
+PR #20 head `cd4504568454228411ff9f04b51e5ae3c4bc1430` passed all four CI workflows: Python bridge transport, GTK desktop smoke, Debian package, and Ubuntu 26.04 offline installer. This verifies capture integration and package compatibility in CI. It does not prove the actual two-letter capture or signature rendering on the target VM.
