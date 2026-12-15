@@ -14,7 +14,7 @@
 | [#36](https://github.com/meicamghe/EMWAT-Linux/pull/36) | `a4744f14c6bb53917048a1ba9f0bc0bf34b89793` | 3/3 core workflows passed; 441 Python tests (5 skipped) | GTK stop/restart waits for active Writer drain |
 | [#40](https://github.com/meicamghe/EMWAT-Linux/pull/40) | `60617652238db2455f654cbe6d571539e821cb48` | 4/4 core workflows passed; 10/11 total checks passed, 1 deep lane in progress; 441 Python tests (5 skipped) | GTK status polling moved off the main thread |
 | [#42](https://github.com/meicamghe/EMWAT-Linux/pull/42) | `7c46c477b760742118a966ad937829e2d540050d` | 4/4 core workflows passed; 7/11 total checks passed, 4 deep lanes in progress; 443 Python tests (5 skipped) | Per-letter EMWAT-owned LibreOffice process-group cleanup |
-| [#47](https://github.com/meicamghe/EMWAT-Linux/pull/47) | `c7643009f3e89c87061eafaffe957b52c64cee6c` | 7 combined-head workflows queued/pending at this checkpoint; no result yet | Reconciled integration candidate based on current `main`; includes core stack and selected follow-ups |
+| [#47](https://github.com/meicamghe/EMWAT-Linux/pull/47) | Current PR head (see linked PR) | 7 combined-head workflows queued/pending at last check; no combined-head result yet | Reconciled integration candidate based on current `main`; includes core stack and selected follow-ups |
 
 The latest PR #32 offline artifact is a CI candidate, not a release. The Ubuntu workflow built a dependency-complete archive and installed it in a clean container with networking disabled. This still does not exercise a real graphical login, a real Almas request, a protected letter, or a physical device.
 
