@@ -452,7 +452,7 @@ class LocalDiagnosticCollector:
         })
         if not isinstance(session_id, str) or not re.fullmatch(r"[A-Za-z0-9_-]{1,128}", session_id):
             raise ValueError("invalid_lifecycle_session_id")
-        if event not in allowed_events:
+        if not isinstance(event, str) or event not in allowed_events:
             raise ValueError("invalid_office_lifecycle_event")
 
         self.root.mkdir(mode=0o700, parents=True, exist_ok=True)
