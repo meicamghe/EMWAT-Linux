@@ -133,7 +133,9 @@ The field distinction is retained:
 - `letterId`: upper-left final letter number, shown after final signing/registration.
 - `LetterRegistrationNo`: separate bottom-left identifier.
 
-The current exact-name mapping and UNO Field.Result.Text code has synthetic/UNO fixtures, but full live Almas layout/refresh/role behavior remains open. The bottom-left field was reported correct and remains a regression check, not a confirmed defect.
+The production apply path is conservative: it updates exact/unique DocInfo custom-property candidates and refreshes corresponding Writer fields. It does not infer arbitrary text-range targets or invent a missing Writer field. The lower-level Writer range-write primitive is not yet connected to a fixture-backed Almas field registry. Native date transformation is deliberately disabled (`native_gate=False`), so the supplied date string is passed through unchanged rather than applying the old Windows separator reversal. This avoids corrupting dates but does not prove that the correct visible Writer field is populated.
+
+The bottom-left `LetterRegistrationNo` was reported correct and must remain a regression check. The upper-left `letterId` remains unverified/partially missing in the user's sample; its exact Writer target and post-final-signing visibility require a real paired sample and save/reopen acceptance. Full date, letter-number, role-refresh and layout parity remain open.
 
 ### 3.8 Signature and image path — Issue #31 / PR #32
 
