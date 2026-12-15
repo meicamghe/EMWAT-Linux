@@ -14,10 +14,7 @@ import re
 import sys
 from typing import Any
 
-from emwat_linux.emwat_field_catalog import (
-    classify_base_word_field,
-    parse_indexed_signer_field,
-)
+from emwat_linux.emwat_field_catalog import classify_base_word_field
 from emwat_linux.word_assets import inspect_word_assets
 from emwat_linux.word_config import parse_word_config
 
@@ -70,6 +67,8 @@ def summarize_capture(capture_dir: str | Path) -> dict[str, Any]:
         raise CaptureReportError("capture_metadata_invalid")
     if manifest.get("capture_id") != directory.name:
         raise CaptureReportError("capture_id_mismatch")
+    if not isinstance(manifest.get("files"), dict):
+        raise CaptureReportError("capture_file_metadata_invalid")
 
     try:
         config = parse_word_config(encoded_config)
