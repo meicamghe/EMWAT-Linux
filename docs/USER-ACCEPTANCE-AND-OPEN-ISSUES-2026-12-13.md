@@ -62,6 +62,9 @@ This is the consolidated current reference for implementation progress, automate
 
 ## User acceptance update — 2026-12-15
 
+- **Bridge service:** user reports `systemctl --user is-active emwat-linux-bridge.service` returned `active`. Record only that the service was active at check time; HTTP health/heartbeat, enabled-at-boot and clean reboot/login readiness remain unverified. U-01 stays open.
+
+
 - **Letter workflow:** user reports opening a letter, saving it and closing LibreOffice are OK. Count this as one successful real-workflow smoke test only; do not close U-07 until repeated sessions and Save/Don't Save/Cancel plus Almas return/reopen persistence are verified.
 
 - **Management window:** user reports “پنجره مدیریت ok”. This confirms the window itself is visible/working in the user's test. It does not by itself confirm service-state accuracy, Start/Stop controls, post-reboot auto-start, or Almas/Writer integration. U-02 is therefore partially verified, not fully closed.
