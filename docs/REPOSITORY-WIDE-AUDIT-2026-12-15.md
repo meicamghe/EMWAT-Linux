@@ -23,7 +23,7 @@ This audit checks repository structure, branch/PR integration, issues, code path
 | High | Per-letter temporary LibreOffice profiles cause repeated first-run interface selection and do not preserve normal desktop preferences | **Issue #23**, architecture documented; implementation not done |
 | High | Signature image data is not automatically decoded/staged/mapped in the normal Linux open path; `letterImages` grammar and Writer anchors remain incomplete | **Issue #31**, metadata-only tool in PR #32 |
 | High | Current public repository includes large proprietary/extracted analysis materials despite project instructions against committing extracted proprietary assets | Provenance/visibility review required; no deletion made |
-| Medium | 89 workflows, 204 docs and 4,154 Actions artifacts create substantial maintenance/CI noise | Narrow analysis triggers and define retention policy |
+| Medium | 89 workflows, 204 docs and 4,154 Actions artifacts create substantial maintenance/CI noise | Candidate fix PR #46 / Issue #45 narrows deep-analysis triggers and sets 30-day retention; CI pending |
 | Medium | Printer/scanner UI launches external system tools; native SANE backend is not wired into the production Almas method registry or an integrated scan workflow | Partial scope only; physical hardware acceptance open |
 | Medium | Default Recovery storage is owner-only but plaintext; AES-GCM/Secret Service is optional and not enabled in the default deployment | Security/product decision required |
 | Medium | No repository `LICENSE` or `SECURITY.md` is present; public repo tracks large proprietary analysis assets | Review provenance, license and security policy — Issue #44 |
