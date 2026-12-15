@@ -53,6 +53,13 @@ systemctl --user restart emwat-linux-bridge.service
 
 Use the canonical name for all lifecycle operations. The compatibility alias refers to the same unit; do not start both names as separate processes.
 
+### Stop/restart while a letter is open
+
+The production bridge drains already accepted EditWordDocument requests before exiting. An open Writer letter therefore keeps the service in `deactivating` until the user completes the Save/Don't Save/Cancel flow and closes the document. The packaged GTK controller runs stop/restart operations away from the GTK main thread and does not impose a short client timeout on these drain operations. The management window should remain responsive and display the transitional state.
+
+This wait is intentional data protection, not a hung service. Do not force-kill the EMWAT cgroup or unrelated LibreOffice processes to make the command return. If a document is genuinely stuck, inspect the lifecycle diagnostics and recovery snapshot first; any force-stop/recovery action must be an explicit operator decision.
+
+
 ## Port 1984 already in use
 
 Before changing anything, identify the listener:
