@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 from emwat_linux.application import create_libreoffice_bridge_server
+from emwat_linux.application_runtime import BridgeRuntime
 from emwat_linux.bridge import BridgeRequest, BridgeResponse
 from emwat_linux.bridge_supervisor import BridgeSupervisor
 from emwat_linux.document_coordinator import DocumentRunResult
@@ -46,7 +47,13 @@ def create_default_bridge_supervisor() -> BridgeSupervisor:
             socket_timeout_seconds=10.0,
         )
 
-    return BridgeSupervisor(server_factory)
+    def runtime_factory(server):
+        # EditWordDocument requests remain active while the user edits in Writer.
+        # Service shutdown must wait for those requests to finish rather than
+        # killing a live document after an arbitrary five-second drain timeout.
+        return BridgeRuntime(server, request_drain_timeout_seconds=None)
+
+    return BridgeSupervisor(server_factory, runtime_factory=runtime_factory)
 
 
 __all__ = [
