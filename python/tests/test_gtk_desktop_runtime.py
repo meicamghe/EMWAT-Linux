@@ -636,10 +636,13 @@ class GtkDesktopRuntimeTests(unittest.TestCase):
         while time.monotonic() < deadline:
             while context.pending():
                 context.iteration(False)
-            if buttons["شروع سرویس"].get_sensitive() and buttons["توقف سرویس"].get_sensitive():
+            if buttons["توقف سرویس"].get_sensitive():
                 break
             time.sleep(0.005)
-        self.assertTrue(buttons["شروع سرویس"].get_sensitive())
+        self.assertFalse(
+            buttons["شروع سرویس"].get_sensitive(),
+            "Start is disabled while the healthy service is already running",
+        )
         self.assertTrue(buttons["توقف سرویس"].get_sensitive())
 
         window.close()
