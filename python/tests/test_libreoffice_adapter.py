@@ -610,5 +610,28 @@ class LibreOfficeAdapterUnitTests(unittest.TestCase):
         self.assertEqual(saved, ["saved", "saved"])
 
 
+    def test_adapter_records_office_lifecycle_events_without_affecting_flow(self):
+        with tempfile.TemporaryDirectory() as directory:
+            adapter = LibreOfficeAdapter(diagnostics_enabled=True, diagnostics_root=directory)
+            adapter._record_lifecycle("session-123", "process_started")
+            adapter._record_lifecycle("session-123", "uno_connected")
+            traces = tuple(Path(directory).glob("office-lifecycle-*.jsonl"))
+            self.assertEqual(len(traces), 1)
+            content = traces[0].read_text(encoding="utf-8")
+            self.assertIn('"event": "process_started"', content)
+            self.assertIn('"event": "uno_connected"', content)
+            self.assertNotIn("soffice", content)
+            self.assertNotIn("document", content)
+
+    def test_adapter_lifecycle_diagnostic_failure_never_breaks_document_flow(self):
+        adapter = LibreOfficeAdapter(diagnostics_enabled=True)
+        with patch.object(
+            adapter._diagnostics,
+            "write_office_lifecycle_event",
+            side_effect=OSError("private diagnostic path"),
+        ):
+            adapter._record_lifecycle("session-123", "process_started")
+
+
 if __name__ == "__main__":
     unittest.main()
