@@ -585,6 +585,7 @@ class GtkDesktopRuntimeTests(unittest.TestCase):
         window.close()
 
     def test_systemd_managed_bridge_controls_are_enabled_and_window_close_keeps_service_running(self):
+        import time
         from types import SimpleNamespace
         import emwat_linux.gtk_desktop as gtk_desktop
 
