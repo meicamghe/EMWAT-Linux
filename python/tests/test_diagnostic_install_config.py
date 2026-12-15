@@ -4,8 +4,8 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[2]
 
 
-def test_offline_installer_enables_open_diagnostics_without_overriding_choice():
-    installer = (ROOT / "packaging" / "install-offline-bundle.sh").read_text(
+def test_user_session_installer_enables_open_diagnostics_without_overriding_choice():
+    installer = (ROOT / "packaging" / "install-user-session.sh").read_text(
         encoding="utf-8"
     )
     example = (ROOT / "packaging" / "systemd" / "bridge.env.example").read_text(
