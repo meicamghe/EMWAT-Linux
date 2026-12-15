@@ -1087,11 +1087,13 @@ class LibreOfficeAdapter:
             self._cleanup(handle)
 
     def _cleanup(self, handle: _OfficeHandle) -> None:
-        self._record_lifecycle(handle.recovery_session_id, "cleanup_started")
+        process = handle.process
+        self._record_lifecycle(
+            handle.recovery_session_id, "cleanup_started", process=process
+        )
         handle.recovery_stop.set()
         if handle.recovery_thread is not None:
             handle.recovery_thread.join(timeout=2)
-        process = handle.process
         try:
             _stop_process(process, terminate_timeout=5, kill_timeout=2)
         except Exception:

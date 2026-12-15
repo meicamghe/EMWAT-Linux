@@ -123,6 +123,54 @@ class LibreOfficeAdapterUnitTests(unittest.TestCase):
             }],
         )
 
+    def test_cleanup_failure_is_recorded_and_preserves_profile(self):
+        with tempfile.TemporaryDirectory(prefix="emwat-cleanup-failure-") as directory:
+            work_dir = Path(directory) / "office-session"
+            work_dir.mkdir()
+
+            class OwnedProcess:
+                pid = 4322
+
+            class DiagnosticSink:
+                def __init__(self):
+                    self.events = []
+
+                def write_office_lifecycle_event(self, **kwargs):
+                    self.events.append(kwargs)
+
+            process = OwnedProcess()
+            handle = _OfficeHandle(
+                process=process,
+                document=object(),
+                close_listener=None,
+                work_dir=work_dir,
+                recovery_session_id="cleanup-failure",
+            )
+            adapter = LibreOfficeAdapter(diagnostics_enabled=True)
+            sink = DiagnosticSink()
+            adapter._diagnostics = sink
+            with patch(
+                "emwat_linux.libreoffice_adapter._stop_process",
+                side_effect=RuntimeError("libreoffice_process_group_cleanup_timeout"),
+            ):
+                with self.assertRaisesRegex(
+                    RuntimeError, "libreoffice_process_group_cleanup_timeout"
+                ):
+                    adapter._cleanup(handle)
+
+            self.assertTrue(work_dir.is_dir())
+            self.assertEqual(
+                [item["event"] for item in sink.events],
+                ["cleanup_started", "cleanup_failed"],
+            )
+            self.assertTrue(
+                all(
+                    item["process_pid"] == 4322
+                    and item["process_group_id"] == 4322
+                    for item in sink.events
+                )
+            )
+
     def test_adapter_exposes_read_only_word_writer_evidence_audit(self):
         handle = _OfficeHandle(
             process=FakeProcess(),
