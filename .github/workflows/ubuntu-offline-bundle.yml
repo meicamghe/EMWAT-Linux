@@ -49,7 +49,7 @@ jobs:
           systemd-analyze verify packaging/systemd/emwat-linux-bridge.service
           grep -Fx 'WantedBy=default.target' packaging/systemd/emwat-linux-bridge.service
           grep -Fx 'KillMode=control-group' packaging/systemd/emwat-linux-bridge.service
-          grep -Fx 'TimeoutStopSec=30' packaging/systemd/emwat-linux-bridge.service
+          grep -Fx 'TimeoutStopSec=infinity' packaging/systemd/emwat-linux-bridge.service
           python3 -m unittest python.tests.test_systemd_unit_contract
           python3 -m compileall -q python/src/emwat_linux python/tests
 
@@ -116,7 +116,7 @@ jobs:
               grep -F "python3 -m emwat_linux.service" /usr/lib/emwat-linux/systemd/emwat-linux-bridge.service
               grep -Fx "WantedBy=default.target" /usr/lib/emwat-linux/systemd/emwat-linux-bridge.service
               grep -Fx "KillMode=control-group" /usr/lib/emwat-linux/systemd/emwat-linux-bridge.service
-              grep -Fx "TimeoutStopSec=30" /usr/lib/emwat-linux/systemd/emwat-linux-bridge.service
+              grep -Fx "TimeoutStopSec=infinity" /usr/lib/emwat-linux/systemd/emwat-linux-bridge.service
               python3 -m emwat_linux.service >/tmp/emwat-service.log 2>&1 &
               service_pid=$!
               cleanup_service() {
