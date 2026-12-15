@@ -255,7 +255,7 @@ def create_desktop_application(
 
             def refresh_bridge_controls() -> bool:
                 nonlocal status_poll_active
-                if not window_alive:
+                if not window_alive or close_failure_visible:
                     return GLib.SOURCE_REMOVE
                 with status_poll_lock:
                     if status_poll_active:
