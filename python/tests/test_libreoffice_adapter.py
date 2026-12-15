@@ -356,6 +356,47 @@ class LibreOfficeAdapterUnitTests(unittest.TestCase):
             finally:
                 _stop_process(process, terminate_timeout=0.1, kill_timeout=1)
 
+    def test_stop_process_group_escalates_to_sigkill_for_stubborn_child(self):
+        with tempfile.TemporaryDirectory(prefix="emwat-process-group-stubborn-") as directory:
+            child_pid_path = Path(directory) / "child.pid"
+            child_code = (
+                "import signal,time; "
+                "signal.signal(signal.SIGTERM, signal.SIG_IGN); "
+                "time.sleep(60)"
+            )
+            parent_code = (
+                "import subprocess,sys; "
+                "child=subprocess.Popen([sys.executable,'-c',sys.argv[2]]); "
+                "open(sys.argv[1],'w',encoding='utf-8').write(str(child.pid))"
+            )
+            process = subprocess.Popen(
+                [sys.executable, "-c", parent_code, str(child_pid_path), child_code],
+                start_new_session=True,
+            )
+            try:
+                process.wait(timeout=3)
+                deadline = time.monotonic() + 2
+                while not child_pid_path.exists() and time.monotonic() < deadline:
+                    time.sleep(0.01)
+                self.assertTrue(child_pid_path.exists(), "child PID was not written")
+                child_pid = int(child_pid_path.read_text(encoding="utf-8"))
+                self.assertTrue(_pid_is_live(child_pid))
+
+                _stop_process(
+                    process,
+                    terminate_timeout=0.1,
+                    kill_timeout=1,
+                )
+                deadline = time.monotonic() + 2
+                while _pid_is_live(child_pid) and time.monotonic() < deadline:
+                    time.sleep(0.01)
+                self.assertFalse(
+                    _pid_is_live(child_pid),
+                    "SIGKILL escalation did not terminate the owned child",
+                )
+            finally:
+                _stop_process(process, terminate_timeout=0.1, kill_timeout=1)
+
     def test_detects_legacy_word_compound_file(self):
         self.assertEqual(_source_extension(_CFB_SIGNATURE + b"payload"), ".doc")
 
