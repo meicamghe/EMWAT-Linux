@@ -54,6 +54,20 @@ class DeploymentCompositionTests(unittest.TestCase):
             self.assertIs(supervisor._server_factory(), second)
         self.assertEqual(create.call_count, 2)
 
+    def test_production_runtime_waits_for_active_document_requests(self):
+        server = object()
+        runtime = object()
+        with patch(
+            "emwat_linux.deployment.BridgeRuntime",
+            return_value=runtime,
+        ) as runtime_factory:
+            supervisor = create_default_bridge_supervisor()
+            self.assertIs(supervisor._runtime_factory(server), runtime)
+        runtime_factory.assert_called_once_with(
+            server,
+            request_drain_timeout_seconds=None,
+        )
+
     def test_explicit_discard_is_fail_closed_and_not_success(self):
         result = SimpleNamespace(
             session=SimpleNamespace(state=DocumentState.DISCARDED),
