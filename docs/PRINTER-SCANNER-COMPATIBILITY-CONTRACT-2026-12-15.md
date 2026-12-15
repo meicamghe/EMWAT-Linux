@@ -69,7 +69,22 @@ Image print preview and image print output should use the same CUPS rendering pa
 - Result-image classes include `TResultImage.GetScanFilePath` and `TSetOfMultiPageImages.GetScanFilePath`. The latter confirms a distinct multi-page image container contract.
 - The static state-table file notes that relocated/runtime-initialized pointers may be unavailable; table contents must be validated against runtime behavior before hardcoding numeric state values.
 
-### Linux implementation consequence
+#### Separate ImageGear scanner-preview route
+
+The legacy binary also has a distinct GEAR32PD/ImageGear route, separate from the ImageEn image-tools acquisition path:
+
+- Imports include `IG_scan_source_select`, `IG_scan_pages`, `IG_image_is_valid`, `IG_page_count_get`, `IG_load_FD`, `IG_save_FD`, `IG_save_file`, and `IG_image_delete`.
+- `TfrmGScanPreview.Scan` iterates intermediate page files and uses ImageGear load/save file-descriptor operations, then deletes temporary image handles.
+- `TGearImgProc.ScanToFile` validates the Gear image handle and persists it through `IG_save_file`.
+- `TfrmGScanPreview.Save_Tiff_MultyPages` contains page-count/save branches and literals `_New.tif`, `.jpg`, `.tif`, and `SaveEditedImages1/2/3`; exact filename composition and final output semantics still need runtime validation.
+
+The two Windows routes must remain distinct in the compatibility analysis:
+1. ImageGear-backed scan preview and multi-page TIFF/result handling.
+2. ImageEn-backed `TfrmImageTools.InsertPicture` for direct image acquisition/import and ImageEn image printing.
+
+The native Linux SANE backend is already implemented with bounded simplex ADF batching, ordered 8-bit planar RGB assembly, cancellation/error handling, and explicit duplex rejection. Its current pixel model accepts 8-bit grayscale and RGB; it does not yet cover 1-bit/4-bit or indexed/palettized 8-bit output. These are documented compatibility gaps, not reasons to copy the Windows ImageGear/ImageEn APIs.
+
+## Linux implementation consequence
 
 The native scanner bridge should preserve:
 - a scan-job/session ID across page requests;
