@@ -1,3 +1,64 @@
+# Current repository-wide checkpoint — 2026-12-15
+
+**Overall status: engineering candidate; not a production release.** This section supersedes earlier dated checkpoints for current status. Older sections below are historical evidence and must not be read as the current branch or current CI result.
+
+## Current hosted CI evidence
+
+| PR | Exact tested head | Hosted CI result | What it proves |
+|---|---|---|---|
+| [#26](https://github.com/meicamghe/EMWAT-Linux/pull/26) | `a9c4a0a6bff85e8a93e9df790efbe201906b5477` | 4/4 core workflows passed | Python, GTK smoke, Debian package, Ubuntu 26.04 offline bundle |
+| [#27](https://github.com/meicamghe/EMWAT-Linux/pull/27) | `bc9dddc424282aa744b3a3ae7c4d2a9c90e04b18` | 4/4 core workflows passed | Session environment refresh and clean offline install |
+| [#29](https://github.com/meicamghe/EMWAT-Linux/pull/29) | `b198180bd438baa7a4c7db9d9af432cd2f84595f` | 11/11 listed workflows passed | 440 Python tests (5 skipped), UNO roundtrip, package/offline install, native/legacy lanes |
+| [#32](https://github.com/meicamghe/EMWAT-Linux/pull/32) | `9fbf4040381e0069b1fd01da699d202d76caf614` | 11/11 listed workflows passed | 440 Python tests (5 skipped), metadata-only capture report, package/offline install, native/legacy lanes |
+| [#34](https://github.com/meicamghe/EMWAT-Linux/pull/34) | `6fa43398a605920d6ee7776b9659af8b54b29020` | 3/3 core workflows passed; 441 Python tests (5 skipped) | Runtime-failure detection in the systemd service |
+| [#36](https://github.com/meicamghe/EMWAT-Linux/pull/36) | `a4744f14c6bb53917048a1ba9f0bc0bf34b89793` | 3/3 core workflows passed; 441 Python tests (5 skipped) | GTK stop/restart waits for active Writer drain |
+| [#40](https://github.com/meicamghe/EMWAT-Linux/pull/40) | `60617652238db2455f654cbe6d571539e821cb48` | 4/4 core workflows passed; 10/11 total checks passed, 1 deep lane in progress; 441 Python tests (5 skipped) | GTK status polling moved off the main thread |
+| [#42](https://github.com/meicamghe/EMWAT-Linux/pull/42) | `7c46c477b760742118a966ad937829e2d540050d` | 4/4 core workflows passed; 7/11 total checks passed, 4 deep lanes in progress; 443 Python tests (5 skipped) | Per-letter EMWAT-owned LibreOffice process-group cleanup |
+
+The latest PR #32 offline artifact is a CI candidate, not a release. The Ubuntu workflow built a dependency-complete archive and installed it in a clean container with networking disabled. This still does not exercise a real graphical login, a real Almas request, a protected letter, or a physical device.
+
+## User-observed target-system evidence
+
+- The GTK management window is visible; the user confirmed it opens.
+- One real letter open/save/LibreOffice-close smoke test succeeded.
+- In one checked session the user observed systemd `enabled`/`active`, `/healthz` HTTP 200 and `/?heartbeat` HTTP 200.
+- After one full reboot/login, the first Almas request did not reliably show Writer; a manual bridge restart restored operation in that occurrence.
+- Repeated Almas sessions, Save/Don't Save/Cancel, Almas return persistence, primary-profile reuse, protected-letter behavior, signature images and physical devices are not accepted yet.
+
+## Current release blockers
+
+- **Issue #23:** use the real LibreOffice primary profile safely; the per-letter temporary profile explains the repeated first-run interface dialog.
+- **Issue #24:** first Almas-to-Writer request after reboot must succeed without manual restart.
+- **Issue #31:** automatically decode/apply evidence-backed signature images and keep the two distinct letter requests isolated.
+- **Issue #33:** the systemd service must exit non-zero if its supervised HTTP serving thread fails after startup.
+- **Issue #35:** GTK stop/restart must wait for active Writer request drain without a short client timeout.
+- **Issue #39:** GTK must not synchronously query systemd/HTTP health on the main context; PR #40 adds a single background status worker.
+- **Issue #41:** per-letter cleanup must terminate the full EMWAT-owned LibreOffice process group, not just the Popen launcher; PR #42 adds group signaling and regression coverage.
+- **Issue #37:** read-only/protected letters must open without a password, remain unmodified/uneditable, and prompt only on an explicit edit attempt; user-created letters must remain editable.
+- **Issue #43:** the stacked development history and legacy/default-main installer path must be reconciled into a clean integration branch before any merge.
+- **Issue #44:** confirm public/private intent, provenance and publication rights for tracked proprietary analysis assets; decide license/security policy and ensure documentation exports exclude user-supplied raw assets.
+- **Issue #3:** legacy LZW reverse-engineering remains a separate research backlog item; determine whether the Linux image workflow actually needs it before treating it as a release blocker.
+
+Other open items include actual Recovery restore acceptance, complete field/date/number/layout parity, Almas cancellation response parity, physical printer/scanner acceptance and unsupported duplex ADF.
+
+## Repository integration and maintenance findings
+
+- Default branch is `main`; it has 22 Python source files, 21 Python test files, 49 Markdown docs and 39 workflows. The active development branch has 52 source files, 57 test files, 204 Markdown docs and 89 workflows.
+- Initial inventory: 23 open Draft PRs and 74 branches. Five audit follow-up PRs were then opened. Latest snapshot: 29 open PRs (all Draft), 80 branches, 51 refs not currently the head of an open PR.
+- Root PR #2 is 1,517 commits ahead and 21 behind `main`, with 262 changed files and GitHub reports `mergeable=false` / `dirty`. The current PR #26 chain compares as 2,866 commits ahead and 21 behind `main`. Do not merge this stack directly; create a clean integration branch from current `main` and reconcile only required changes.
+- Main's latest commit is dated 2026-12-13. It still contains the legacy `service/` installer/unit with `TimeoutStopSec=10`; the active candidate uses the packaged `packaging/` unit with `TimeoutStopSec=infinity` and explicit cgroup cleanup. The 21 main-only commits and installer path migration must be reconciled, not discarded.
+- Only PR #7 is merged. PRs #1/#4/#5/#25 are closed without merge; #25 was superseded by #26. No branch was reported as protected by the GitHub branch list.
+- Integration is tracked in [Issue #43](https://github.com/meicamghe/EMWAT-Linux/issues/43).
+- Latest snapshot: 89 workflows, 10,010 workflow runs and 4,203 Actions artifacts. Issue #45 / Draft PR #46 removes broad `python/**` and `native/**` triggers from the two static reverse-engineering workflows, preserves manual dispatch, and sets 30-day artifact retention. CI is pending; existing artifacts are not deleted.
+- The public repository has no detected `LICENSE` or `SECURITY.md`. Decide whether the repository is intended to be public source, private engineering workspace or mixed; do not imply third-party reuse rights without a license.
+- The repository tracks `EMWAT_Extracted.zip` (~24 MB), `analysis-input/EmwatMethods.bpl1` (~11 MB), and large extracted string reports. These are legacy/proprietary analysis materials, while project instructions prohibit committing proprietary extracted assets. Do not delete them without approval; review provenance, permission and whether they should remain in a public repository or move to a private evidence store.
+
+## Release decision
+
+No final package, release or production-ready claim is approved. The user issue register has 13 items; at this checkpoint none is fully closed with complete target-system acceptance, while U-02 and U-07 are only partially user-verified. The user's gate remains: at least half of the user-listed issues (at least 7 of 13) must be fixed and verified by actual target-system tests. Hosted CI, static analysis and documentation progress do not count as live acceptance.
+
+---
+
 ## Latest verified engineering checkpoint — 2026-12-12
 
 - Tested code/test head: `5101f17c6b4dad1d7392e21cc47e34b188009c46`; documentation-only updates follow the tested code head.
@@ -14,8 +75,8 @@
 # EMWAT Linux release acceptance matrix
 
 Status: engineering checklist; this document does not declare a release.
-Last reviewed: 2026-12-12
-Current development branch: `release/offline-test-baseline-20261205`
+Last reviewed: 2026-12-15 (historical body below is retained for traceability)
+Current development is spread across a stacked Draft PR chain; see the current checkpoint above. Do not treat the historical branch name below as current.
 
 This matrix separates automated evidence, manually observed component behavior,
 and product-level acceptance. A green unit/CI run must never be presented as

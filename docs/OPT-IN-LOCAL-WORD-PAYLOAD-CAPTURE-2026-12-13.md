@@ -49,10 +49,11 @@ The separate `letterImages` parameter is preserved exactly but remains opaque; i
 After the two capture folders are complete, use the new `emwat-capture-report` command to summarize them without printing any Word field text, document bytes, signature bytes, or raw `letterImages`/`signData` values:
 
 ```sh
-emwat-capture-report \
+(umask 077; emwat-capture-report \
   ~/.local/share/emwat-linux/captures/<first-capture-id> \
   ~/.local/share/emwat-linux/captures/<second-capture-id> \
-  > ~/emwat-capture-summary.json
+  > "$HOME/emwat-capture-summary.json")
+chmod 600 "$HOME/emwat-capture-summary.json"
 ```
 
 The report shows, per letter:
