@@ -467,7 +467,7 @@ class LocalDiagnosticCollector:
             "session_id": session_id,
             "event": event,
         }
-        encoded = (json.dumps(record, sort_keys=True) + "\\n").encode("utf-8")
+        encoded = (json.dumps(record, sort_keys=True) + "\n").encode("utf-8")
         with self._lifecycle_lock:
             flags = os.O_WRONLY | os.O_CREAT | os.O_APPEND
             fd = os.open(destination, flags, 0o600)
