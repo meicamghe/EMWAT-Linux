@@ -9,10 +9,13 @@ from analyze_emwat_td32 import find_td32, parse_td32
 
 def main():
     if len(sys.argv) < 3:
-        raise SystemExit("usage: trace_td32_procedure.py <pe-file> <target-va> [output.md]")
+        raise SystemExit("usage: trace_td32_procedure.py <pe-file> <target-va> [output.md] [--skip-data]")
     src = pathlib.Path(sys.argv[1])
     target = int(sys.argv[2], 0) & 0xFFFFFFFF
-    out = pathlib.Path(sys.argv[3] if len(sys.argv) > 3 else "bpl-analysis/TD32-procedure.md")
+    extra = sys.argv[3:]
+    skip_data = "--skip-data" in extra
+    output_args = [value for value in extra if value != "--skip-data"]
+    out = pathlib.Path(output_args[0] if output_args else "bpl-analysis/TD32-procedure.md")
     blob = src.read_bytes()
     pe = pefile.PE(data=blob, fast_load=False)
     hit = find_td32(blob)
@@ -43,6 +46,7 @@ def main():
     if not matches:
         lines.append("- No TD32 procedure range contains the requested VA.")
     decoder = Cs(CS_ARCH_X86, CS_MODE_32)
+    decoder.skipdata = skip_data
     for proc, section, start_va in sorted(matches, key=lambda item: item[2]):
         raw = section.PointerToRawData + proc["offset"]
         code = blob[raw:raw + proc["size"]]

@@ -73,4 +73,5 @@ out += [
 dest = pathlib.Path("bpl-analysis/EmwatMethods-import-and-caller-trace.md")
 dest.parent.mkdir(parents=True, exist_ok=True)
 dest.write_text("\n".join(out), encoding="utf-8")
-print(f"Wrote {dest}")
+print("\n".join(out))
+print(f"\nWrote {dest}")

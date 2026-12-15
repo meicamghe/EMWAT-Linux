@@ -1,3 +1,17 @@
+# Status clarification — Linux SANE versus legacy Windows ImageGear (2026-11-26)
+
+This file's historical disassembly sections describe the **Windows ImageGear scanner path** in `EmwatMethods.bpl1`. They must not be read as the capability list for the separate Linux SANE backend.
+
+Current Linux backend status, verified against `native/src/sane_scanner.cpp`, the Fake SANE test seam, and the feature-branch status documents:
+
+- Interleaved Gray8/RGB8 and planar RGB frame collection are implemented.
+- Bounded simplex ADF batch scanning is implemented when an explicit simplex feeder source is selected (maximum 100 pages / 4 GiB batch budget).
+- SANE `lines == -1` is now supported for interleaved and planar frames; height is derived from complete rows at EOF.
+- Row padding/stride is preserved; malformed partial rows and byte-budget overruns are rejected.
+- Duplex remains unsupported by design. No physical scanner hardware acceptance has been claimed; ADF and variable-height behavior are currently covered by the fake backend, not a device matrix.
+
+The Windows ImageGear path remains a separate reverse-engineering target. Its device enumeration, preview, page editing, and TIFF save behavior are not evidence that the Linux backend has equivalent hardware behavior.
+
 # Scanner interface and acquisition contract — Run 61
 
 Date: 2026-11-11  
@@ -786,3 +800,122 @@ Workflow run `43157168446` با موفقیت اجرا شد؛ artifact `139165262
 1. CI ساخت Native و sanitizer را روی هر تغییر اجرا کنید.
 2. برای تست واقعی، مدل/شناسه SANE، backend و خروجی capability را بدون اطلاعات کاربر ثبت کنید.
 3. قبل از فعال‌سازی ADF/duplex، trace و قرارداد frameهای چندگانه را از نمونه ویندوز تکمیل کنید.
+
+## Native SANE option-buffer hardening — 2026-11-23
+
+- SANE string-option descriptor sizes are supplied by backend drivers. Before allocating the option buffer, the native backend now requires a positive descriptor size no greater than 256 bytes and verifies that the requested value leaves room for its terminating NUL.
+- Added hardware-independent boundary tests for exact-fit rejection, negative/zero sizes, the 256-byte maximum and oversize descriptors.
+- This limits allocation exposure from malformed or hostile SANE backends; it does not expand scanner functionality or establish ADF/duplex support.
+- CI for code head 1474babe6b1caed58d014bc0a85c76bf67268633 is running; record the final workflow results only after completion.
+
+# GEAR32PD callsite and VMT correction — 2026-11-29
+
+The production scanner path now has a verified `TGearImgProc` VMT/field crosswalk. VMT `0x004EE074`, instance size `0x60`; first virtual slots are `+0 HasError`, `+4 CheckOutputParameter`, `+8 SelectScanner`. Field RTTI names include `FResultImage +0x24`, `FOpened +0x28`, `FPageCount +0x2C`, `FCurrentPage +0x30`, `FImageFileName +0x34`, `FErrorCode +0x4C`.
+
+`TGearImgProc.SelectScanner` calls `IG_scan_pages` at `0x004EFA96` and stores the return in `FErrorCode`. `FOpened` is accessed through interface-like virtual slots `+0x0C` and `+0x04`; its precise type remains unknown. `GetEditorModalResult` maps byte values 0,1,2,3 to 0,`0x80028`,`0x15`,2. The call frame also includes a caller Boolean and other values. These raw arguments are not assigned scanner mode meanings.
+
+The TD32-labelled `SetCurrentPage` at `0x004EFF6C` does not reference its integer argument and calls `IG_scan_source_select` at `0x004EFF83` with the return from VMT slot +0 (HasError). `TfrmGScanPreview.ShowCropRectangle` at `0x0061E3DF` is a second caller, passing helper `0x004049CC` output. Thus this export is not proven to be a page-index setter.
+
+`TfrmGScanPreview.SelectScanner` is a distinct acquisition path: it sets JPEG quality `0x41`, calls `IG_scan_pages` in two branches with raw constants `(1,0x28)` and `(1,2)`, output path and helper-produced argument, then validates an image handle. Do not map these constants to duplex/ADF until the deployed legacy GEAR32PD prototype is identified.
+
+No physical scanner acceptance is claimed.
+
+## 2026-11-29 — VMT/field table correction
+
+The class VMT and leading virtual slots are verified, but the earlier field-name/offset pairs are withdrawn. The current inspection script emitted raw field-table bytes without decoding entries. Direct evidence only: `HasError` reads object offset +0x24 and calls interface slot +0x0C; `SelectScanner` reads +0x28 and calls interface slots +0x0C/+0x04; `IG_scan_pages` return is stored at +0x4C. The long body at `0x004EFF94` behaves as an integer page-index setter (bounds +0x30, writes +0x34), while the short body labelled SetCurrentPage ignores its integer argument and calls `IG_scan_source_select`. Do not assign field names until a parser and code cross-check are complete.
+
+## 2026-11-29 — Production scanner constraints and GEAR boundary
+
+`TScanCommand.Finalization` maps colorDepth values 1/4/8/24 to black/white, grayscale, grayscale-or-256-colors, and 24-bit color. minResolution is command +0x0C, maxResolution +0x10, maxFileSize +0x14 KiB. The next-page suffix table is .tif/.jpg/.bmp. The connector uses euGetASFileName for unique output naming and calls GetNextPage.
+
+TGearImgProc VMT 0x004EE074 has verified self-pointer/size/class and leading slots +0 HasError, +4 CheckOutputParameter, +8 SelectScanner. Exact field-name/offset pairs remain withdrawn until raw RTTI is parsed. Direct code only: HasError reads +0x24 and calls interface slot +0x0C; SelectScanner reads +0x28, calls slots +0x0C/+0x04, calls IG_scan_pages and stores result at +0x4C. Long TD32-labelled SetEditorForm bounds integer using +0x30 and writes +0x34; short SetCurrentPage ignores its integer argument and calls IG_scan_source_select. No ADF/Duplex semantics assigned.
+
+## 2026-11-29 — SANE depth mapping gap
+
+The current SANE reader accepts only 8-bit Gray or 8-bit/channel RGB (24-bit total); 1-bit and 4-bit frames are rejected. No indexed 8-bit palette output is represented. The Windows scanner contract's colorDepth 1/4/8/24 therefore maps only partially: Gray8 and RGB24 are covered, while bitonal, 4-bit grayscale, and 256-color palette output remain unsupported. No automatic mode negotiation is implemented. Preserve original depth or reject; do not silently convert and claim parity.
+
+## GEAR preview mode branch decoded — 2026-11-29
+
+The focused GEAR artifact (run 46246225477, artifact 15304395077) decodes the branch condition inside TfrmGScanPreview.SelectScanner:
+
+- The path/extension string at this+0x458 is compared with the UTF-16LE literal ".tif" at 0x0061E130.
+- If the extension is ".tif", the subsequent IG_scan_pages call at 0x0061E036 pushes mode constant 0x28; otherwise the call at 0x0061E059 pushes mode constant 2.
+- Both branches pass the output path, the value returned by helper 0x004049CC, and trailing flag 1 to IG_scan_pages. Interpreted in logical stack order, the observed arguments are (helper-return, path, mode, 1).
+- Before the format branch, the routine calls IG_save_JPEG_quality_set with 0x41 (65), and the operation/log strings decode to "Scan-Set JPEG Quality" and "Scan-Scan Pages".
+- After the call, it checks the global GEAR error state, invokes the current-page helper, and validates the image handle at this+0x428 with IG_image_is_valid.
+
+This proves that the 0x28-versus-2 branch is selected by the output filename extension, not by an ADF/duplex setting. The values are format-path selectors in this call context; their exact GEAR enum names remain unproven. The preview DFM exposes TIFF/JPEG radio buttons and defaults TIFF checked, which is consistent with—but does not alone prove—the extension mapping.
+
+The separate TfrmGScanPreview.Scan method loops through pages and uses IG_load_FD/IG_save_FD/IG_image_delete to build the selected output container. Its format-like argument is 0x40028 when this+0x434 equals 1, otherwise 0x80028. Keep these raw values tied to the observed TIFF/JPEG UI state until the legacy GEAR prototype confirms the exact enum labels.
+
+## TScanCommand VMT field table — final object layout (2026-11-29)
+
+The completed VMT/field-table artifact (workflow run 46246499897, artifact 15304881124) identifies TScanCommand VMT 0x004F1F94, instance size 0x40, and the following Delphi fields:
+
+| Offset | Exact TD32 field name | Meaning |
+|---:|---|---|
+| +0x20 | ResultImage | Current TResultImage object |
+| +0x24 | FEditorForm | Image editor form reference |
+| +0x28 | FCommandState | GetNextPage/DoRequest state byte (observed values 1–4) |
+| +0x29 | FIsNextPageRequest | Boolean selecting NextPage vs NewDocument path |
+| +0x2C | FPreviousReturnedFileName | Previous returned image filename |
+| +0x30 | FRequestXML | Request-side scan-document XML object |
+| +0x34 | FResponseXML | Response-side response-scan XML object |
+| +0x38 | FHasConstraints | Constraint-presence flag |
+
+This supersedes any earlier tentative naming of +0x29 as a generic error flag: it is FIsNextPageRequest. The state byte at +0x28 is FCommandState; its values 1–4 are still not fully semantically named. The request and response XML objects are separate fields, not one shared document object. The class's constructor initializes FResponseXML.Status to "error"; the successful GetNextPage path changes it to "success".
+
+
+# 2026-12-05 — scanner result ownership direct-call crosswalk
+
+The new parallel scanner/ImageEn lane adds direct-call relationships for the scan command and result-image objects. This is a static call graph; indirect interface/VMT dispatch remains outside the direct-call scan.
+
+- `TFaxDocument.PerformMethod` at `0x005EEB48` directly constructs `TScanCommand` at `0x005EECA1` and calls `TScanCommand.GetNextPage` at `0x005EECBD`. This confirms the inner scanner request's execution path from the outer connector handler.
+- `TScanCommand.GetNextPage` directly constructs `TResultImage` at three separate branches (`0x004F262F`, `0x004F2683`, `0x004F26A1`). The result object is therefore selected/created inside the page-response state machine, not inferred from a generic image-tools UI object.
+- `TResultImage.ShiftSerial` is directly used by `TResultImage.DeleteImageFile`, `GetFileSize`, `TSetOfMultiPageImages` construction/deletion, and `TScanCommand.HasError`. Its scan-path candidate logic is shared by result ownership and error-state handling; it should not be modeled as a pure page counter.
+- `TResultImage.GetScanFilePath` is called by `GetFileNamePath` and `ShiftSerial`. Keep the scan-path value distinct from the response filename and location fields already identified in the result-image layout.
+- `TResultImage.GetResponseFileName` has direct callers in the `TGearImgProc` constructor and `SaveCPinMultiPageFile`; this is the ImageEn/editor path and should not be conflated with the `TFaxDocument → TScanCommand` connector response path.
+- `TGearImgProc.ScanToFile` has no direct immediate CALL xrefs in TD32-bounded procedures in this scan. This does not rule out VMT/interface dispatch or external invocation, but it does not establish that it is the scanner connector's acquisition entrypoint.
+- `TfrmImageTools.InsertPicture` is directly called by `itToolbarHint`; this is UI/editor evidence, not proof of the scanner connector path.
+
+Evidence: workflow run `47526101427`, artifact `15935680743` (`emwat-parallel-scanner-imageen-acquisition`). The artifact resolves call relationships only; it does not establish physical scanner behavior, ADF/duplex semantics, or a full Linux scanner-management UI.
+
+
+## 2026-12-05 — scanner raw-pointer context correction
+
+A focused follow-up decoded the byte ranges around the raw pointer-reference matches from workflow run `47526570832` (artifact `15935716550`) using workflow run `47526928429` (artifact `15935611106`). This adds an important false-positive boundary:
+
+- The `TGearImgProc.ScanToFile` target-byte match at `0x004EE4D2` sits inside a metadata-like record adjacent to the method name `SaveToFile` and class/type strings. The `SetResultImage` match at `0x004EE634` likewise sits beside `SetJpgQuality` metadata. These are consistent with Delphi method/RTTI tables, not proof of executable calls or VMT slots.
+- The `TScanCommand` constructor/GetNextPage matches around `0x004F20D0–0x004F2160` are embedded among strings and records such as `ScanCommand`, `Create`, `Self`, and `GetRequest`. Capstone decoding this region as instructions is invalid; treat it as metadata/data until its record format is parsed.
+- The `TScanDocument.PerformMethod` raw matches around `0x005ED774`, `0x005ED77C`, and `0x005ED7AE` occur in a connector method-table/RTTI region containing `PerformMethod` and other method names. They support method registration metadata, but do not alone prove a VMT dispatch or identify the active invocation path.
+- The raw match at `0x00601084` is a false positive formed across instruction bytes: it overlaps the displacement in `mov eax, [eax+0x2C]` and the following relative CALL. It is not a pointer to `TScanDocument.PerformMethod`.
+
+Therefore, the earlier raw-reference scan must be interpreted only as a byte-pattern locator. It does not resolve indirect callers. The direct connector call from `TFaxDocument.PerformMethod` to `TScanCommand.GetNextPage` remains the verified runtime call edge. `TGearImgProc.ScanToFile` still has no direct immediate CALL xref; its metadata reference is not sufficient to label it active or inactive. Next step is to parse Delphi method/RTTI record boundaries and cross-check constructor/VMT registrations before assigning any virtual slot.
+
+
+## 2026-12-05 — Linux SANE lifecycle and cancellation ownership cross-check
+
+This section audits the checked-in Linux implementation (`native/src/sane_scanner.cpp`, `native/include/emwat/scanner_detail.hpp`, and `native/tests/test_scanner.cpp`). It is separate from the Windows ImageGear call graph above.
+
+### Resource lifetime and serialization
+
+- All public SANE backend operations acquire the process-wide `sane_mutex()` before calling SANE. This serializes `list_devices`, `get_capabilities`, single-page acquisition, and ADF batch acquisition within this process.
+- `SaneSession` owns one successful `sane_init`/ `sane_exit` pair. `SaneHandle` owns one successful `sane_open`/ `sane_close` pair. In functions that create both, the session is declared first and the device handle second, so C++ reverse destruction closes the device before calling `sane_exit`.
+- The RAII destructors are non-copyable and close/exit only after successful initialization/open. This covers ordinary returns and exceptions after the resource has been acquired.
+
+### Single-page scan cancellation
+
+- `scan_one` validates the device ID and options before taking the SANE mutex, opens the session/device, applies only explicitly requested resolution/mode/source options, and reads DPI metadata before starting acquisition.
+- If `sane_start` fails, it calls `sane_cancel` before throwing. Once started, it calls `sane_cancel` after a successful page read and in the catch-all exception path. Thus every successful start in this path reaches a cancel call.
+- The page reader validates depth, dimensions, stride, frame sequence, EOF/byte counts and a 1 GiB per-page bound. It supports interleaved Gray/RGB and ordered planar R/G/B, including unknown line counts when EOF yields a whole number of rows.
+
+### Simplex ADF batch lifecycle
+
+- Batch mode is entered only when the caller explicitly supplies a source label accepted by `detail::is_adf_source`; flatbed or unspecified sources fall back to exactly one `scan_one` call. Duplex-like labels are rejected first with `duplex_adf_batch_not_supported`.
+- The collector bounds acquisition to 100 pages and 4 GiB total. `SANE_STATUS_NO_DOCS` from the next-page start callback is normal feeder exhaustion. `NO_DOCS` while reading an empty first frame is converted to the private `ScanBatchEnd` signal.
+- `collect_bounded_pages` invokes its cancellation callback exactly once on normal exhaustion, the explicit feeder-end signal, any exception, or page-limit overflow. It does not cancel between successfully read pages; it starts the next page through the SANE multi-page sequence and cancels the device once the batch is finished/aborted.
+- For planar RGB, the page reader itself calls `sane_start` between red, green and blue frames; this is channel sequencing inside one page, not another ADF page. The next ADF page begins only after the full RGB page is assembled.
+
+### Test evidence and remaining limits
+
+The fake SANE API in `native/tests/test_scanner.cpp` checks interleaved RGB preservation, planar RGB channel ordering, unknown-height frames, malformed/incomplete rows, byte-budget rejection, and cancellation calls. The source also explicitly rejects duplex ADF. These tests establish deterministic control-flow and resource-ownership behavior against the fake API; they do **not** prove hardware compatibility, feeder-empty behavior across all vendor backends, duplex scanning, or a full interactive scanner-management UI. Physical scanner acceptance remains open.

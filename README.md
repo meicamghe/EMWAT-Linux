@@ -1,8 +1,18 @@
 # EMWAT-Linux
 
-بازسازی بومی EMWAT برای Linux با هدف حفظ قابلیت‌ها و گردش‌کارهای واقعی نسخه Windows.
+بازسازی بومی EMWAT برای Linux با هدف حفظ گردش‌کار واقعی الماس گام از طریق LibreOffice Writer. هدف محصول فقط Linux است؛ Windows صرفاً مرجع تحلیل و سازگاری است.
 
 > نسخه نهایی قرار نیست با Wine اجرا شود. فایل‌های Windows فقط مرجع تحلیل و سازگاری هستند.
+
+## تصمیم‌های قطعی محصول و معماری
+
+- فقط Linux؛ توسعه نسخه یا نصب‌کننده Windows در دامنه پروژه نیست.
+- رابط کنترلی سبک: GTK 4 با Python/PyGObject؛ بدون Qt/PySide و بدون هزینه مجوز.
+- ویرایش سند: LibreOffice Writer از طریق UNO؛ GTK ویرایشگر سند نیست.
+- نقش EMWAT: پل محلی بین سامانه مکاتبات الماس و Writer؛ دریافت سند، اجرای گردش‌کار ویرایش و بازگرداندن نتیجه به الماس.
+- هسته پروتکل، هماهنگ‌کننده سند، UNO، Recovery و Scanner مستقل از GTK باقی می‌مانند؛ GUI فقط لایه نمایش است.
+
+مرجع قطعی و جزئیات تصمیم‌ها: [تصمیم‌های محصول Linux و معماری](docs/LINUX-PRODUCT-DECISIONS.md).
 
 ## کاربرد واقعی و هدف پروژه
 
@@ -10,18 +20,41 @@ EMWAT واسط محلی بین اتوماسیون تحت وب الماس گام 
 
 جزئیات تأییدشده، شواهد فنی، موارد نامشخص و نقشه راه بازتنظیم‌شده در [تحلیل گردش‌کار واقعی EMWAT](docs/PRODUCT-WORKFLOW-ANALYSIS.md) ثبت شده‌اند.
 
-## وضعیت فعلی
+## وضعیت فعلی — 2026-12-13
 
-تحلیل اولیه فایل‌های اجرایی و گزارش‌های رشته‌ای انجام شده است. شواهد فعلی نشان می‌دهند EMWAT از یک سرویس HTTP محلی مبتنی بر Indy استفاده می‌کند؛ Agent به سرویس روی localhost heartbeat می‌فرستد و یک bridge جاوااسکریپت پیام‌ها را از طریق HTTP POST به سرویس محلی منتقل می‌کند. جزئیات کامل API، دیتابیس و گردش‌کارها هنوز در حال بررسی‌اند.
+پروژه دارای پیاده‌سازی بومی bridge، سرویس per-user، اتصال LibreOffice Writer از طریق UNO، زیرساخت Recovery، رابط کنترلی GTK 4 و بسته آفلاین آزمایشی Ubuntu 26.04 است. برخی مسیرهای فنی و تست‌های خودکار/CI پیشرفت کرده‌اند، اما پذیرش زنده و کامل روی سیستم هدف هنوز انجام نشده است.
+
+در تست کاربر، سرویس پس از نصب/راه‌اندازی سیستم ظاهراً فعال است اما تا Restart دستی bridge درست کار نمی‌کند؛ پنجره مدیریت مورد انتظار نیز پس از نصب در دسترس نبوده است. قابلیت Recovery از پنجره مدیریت باید در مسیر واقعی کاربر اثبات شود. در Writer، نمایش صحیح گیرنده و ذخیره تغییرات نامه‌های ساخته‌شده توسط کاربر گزارش شده، اما مشکلات چیدمان تاریخ/شماره، شکست خط، به‌روزرسانی نقش‌ها و چرخه بسته‌شدن LibreOffice همچنان نیازمند بررسی هستند. شناسه پایین چپ `LetterRegistrationNo` طبق آخرین توضیح کاربر فعلاً ظاهراً درست است و در تست نهایی صرفاً به‌عنوان مورد رگرسیون بررسی می‌شود.
+
+**هیچ بسته جدیدی تا رفع و تأیید واقعی حداقل نیمی از ایرادهای فهرست‌شده کاربر ارائه نمی‌شود.** CI یا مستندات به‌تنهایی معیار رفع ایراد واقعی نیستند. وضعیت تجمیعی در [گزارش پیشرفت و فهرست اشکالات کاربر](docs/USER-ACCEPTANCE-AND-OPEN-ISSUES-2026-12-13.md)، [گزارش وضعیت مهندسی](docs/PROJECT-STATUS.md) و [ماتریس پذیرش انتشار](docs/RELEASE-ACCEPTANCE-MATRIX.md) نگهداری می‌شود.
 
 گزارش کامل وضعیت، شواهد، موارد نامشخص و گام‌های بعدی در این فایل نگهداری می‌شود:
 
 - [گزارش وضعیت و نقطه ادامه پروژه](docs/PROJECT-STATUS.md)
-- [شواهد runtime درخواست و پاسخ bridge در 2026-11-25](docs/RUNTIME-CAPTURE-2026-11-25.md)
+- [فهرست رشته‌ها و متدهای EmwatMethods.bpl](docs/EMWATMETHODS-STRING-INVENTORY-2026-11-29.md)
+- [رفع شکست CI نصب‌کننده آفلاین Ubuntu 26.04](docs/OFFLINE-INSTALLER-CI-FIX-2026-11-29.md)
+- [نقشه جامع پوشش مهندسی معکوس و اولویت‌بندی کارها](docs/REVERSE-ENGINEERING-MASTER-PLAN.md)
+- [تحلیل IPC و چرخه عمر Agent و Service](docs/AGENT-SERVICE-IPC-ANALYSIS.md)
+- [تحلیل آرشیو SevenZip و AutoSave](docs/SEVENZIP-ARCHIVE-ANALYSIS.md)
+- [تحلیل گیرندگان و رونوشت در Word](docs/WORD-RECIPIENT-CC-ANALYSIS.md)
+- [ماتریس پذیرش و موانع انتشار](docs/RELEASE-ACCEPTANCE-MATRIX.md)
+- [قرارداد چرخه ارتباطی Almas و Writer و مرزهای Save/Close/Cancel](docs/ALMAS-WRITER-LIFECYCLE-CONTRACT.md)
+- [شواهد و مرز سازگاری آرشیو Windows .easz](docs/EASZ-ARCHIVE-FORMAT.md)
+- [قرارداد Recovery و رمزنگاری اختیاری AES-GCM](docs/RECOVERY-RETENTION.md)
+- [قرارداد کاتالوگ و بازیابی Recovery](docs/RECOVERY-CATALOG.md)
+- [طراحی UX انتخاب و بازیابی نسخه‌ها](docs/RECOVERY-PICKER-UX.md)
 - [نقشه پیاده‌سازی بومی لینوکس و مسیرهای موازی](docs/LINUX-NATIVE-IMPLEMENTATION-PLAN.md)
+- [راهنمای نصب Ubuntu و مرزهای پذیرش یکپارچه‌سازی](docs/UBUNTU-INSTALLATION-AND-INTEGRATION.md)
+- [گزارش‌گیری خودکار و محلی Word/Writer](docs/LOCAL-DIAGNOSTICS.md)
+- [آماده‌سازی سرویس پس از ورود به نشست دسکتاپ](docs/DESKTOP-SESSION-STARTUP-READINESS-2026-12-13.md)
+- [اتصال پنجره GTK به مدیریت سرویس systemd](docs/GTK-MANAGEMENT-WINDOW-AND-SYSTEMD-CONTROL-2026-12-13.md)
+- [ثبت فوری نسخه پایه و ذخیره پس از Save در Recovery](docs/RECOVERY-IMMEDIATE-BASELINE-AND-SAVE-CAPTURE-2026-12-13.md)
+- [ثبت محلی اختیاری WordConfig، WordBody و تصاویر امضا](docs/OPT-IN-LOCAL-WORD-PAYLOAD-CAPTURE-2026-12-13.md)
+- [آماده‌سازی systemd کاربر در نصب](docs/INSTALLER-USER-MANAGER-READINESS-2026-12-13.md)
+- [نگاشت Field.Result.Text و تشخیص چیدمان گیرنده](docs/WORDCONFIG-RESULT-TEXT-UPDATE-2026-12-13.md)
+- [نصب و حذف per-user لانچر دسکتاپ](packaging/README.md)
 - [اعتبارسنجی runtime نسخه Windows با Winux/Wine](docs/WINUX-RUNTIME-VALIDATION.md)
 - [تحلیل گردش‌کار واقعی EMWAT در الماس گام](docs/PRODUCT-WORKFLOW-ANALYSIS.md)
-- [تحلیل رشته‌ای جامع EmwatMethods.bpl و دامنه متدها](docs/EMWAT-METHODS-BPL-STRING-ANALYSIS.md)
 - [تحلیل connector و ساختار XML گردش‌کار Word](docs/WORD-DOCUMENT-PROTOCOL-ANALYSIS.md)
 - [تحلیل ایستای چرخه Word و اختلاف VMT/TD32](docs/WORD-LIFECYCLE-STATIC-TRACE.md)
 - [تحلیل سرویس HTTP محلی و bridge](docs/HTTP-LOCAL-API-ANALYSIS.md)
@@ -29,13 +62,15 @@ EMWAT واسط محلی بین اتوماسیون تحت وب الماس گام 
 - [تحلیل Office Automation و COM](docs/OFFICE-COM-ANALYSIS.md)
 - [تحلیل COM و PE Resourceهای استخراج‌شده](docs/RESOURCE-ANALYSIS.md)
 - [تحلیل ساختار فرم تنظیمات چاپ Word](docs/WORD-PRINT-OPTION-DFM.md)
+- [مهندسی معکوس GAM Virtual Printer و تنظیمات چاپگر مجازی](docs/GAM-VIRTUAL-PRINTER-REVERSE-ENGINEERING.md)
+- [طرح سازگاری چاپگر Linux و قرارداد CUPS/IPP](docs/PRINTER-COMPATIBILITY-PLAN.md)
 - [تحلیل فرم پیش‌نمایش اسکن و ابزارهای تصویر](docs/SCAN-PREVIEW-DFM.md)
 - [تحلیل فرم اصلی مدیریت و ویرایش تصاویر](docs/IMAGE-TOOLS-DFM.md)
 - [تحلیل ویرایشگر ساده تصویر و مقایسه سه فرم](docs/SIMPLE-IMAGE-EDITOR-DFM.md)
 - [نقشه وابستگی‌های ImageGear و ImageEn](docs/Imaging-Dependency-Map.md)
 - [گراف فراخوانی‌های تصویر و اسکن](docs/IMAGE-CALL-GRAPH.md)
 - [تحلیل دقیق APIهای ImageGear](docs/GEAR-API-CALLS.md)
-- [مهندسی معکوس افزونه ImageGear LZW و IGLZW32S.DLL](docs/IGLZW32S-REVERSE-ENGINEERING.md)
+- [مهندسی معکوس افزونه ImageGear GIF/LZW](docs/IMAGEGEAR-LZW-GIF-REVERSE-ENGINEERING.md)
 - [تحلیل قرارداد انتخاب اسکنر و رابط‌های callback](docs/SCANNER-INTERFACE-ANALYSIS.md)
 - ابزار [استخراج GUID/ProgID و Resourceها](tools/EMWAT-COM-Resource-Analyzer.py)
 
@@ -54,42 +89,56 @@ EMWAT واسط محلی بین اتوماسیون تحت وب الماس گام 
 
 1. هدف، نسخه مستقل و بومی Linux است؛ Wine بخشی از راهکار نهایی نیست.
 2. پیش از پیاده‌سازی، API، دیتابیس، فایل‌ها، فرمول‌ها و گردش‌کارهای نسخه اصلی مستند شوند.
-3. Python گزینه اولیه برای پیاده‌سازی است؛ انتخاب معماری نهایی پس از تکمیل تحلیل انجام می‌شود.
-4. LibreOffice برای سازگاری اسناد و صفحه‌گسترده‌ها بررسی می‌شود؛ سازگاری باید با تست واقعی تأیید شود.
-5. هیچ موتور دیتابیسی تا زمان شناسایی شواهد واقعی به‌عنوان انتخاب نهایی تثبیت نشود.
-6. فایل‌های اجرایی، داده‌های مشتریان، کلیدها و اطلاعات محرمانه نباید در مخزن عمومی قرار بگیرند. گزارش‌های خام نیز پیش از commit باید از نظر اطلاعات حساس بازبینی شوند.
+3. Python زبان اصلی پل و برنامه است؛ رابط گرافیکی سبک با GTK 4 و PyGObject ساخته می‌شود.
+4. LibreOffice Writer از طریق UNO موتور ویرایش سند در Linux است؛ سازگاری باید با تست واقعی تأیید شود.
+5. رابط GTK فقط کنترل/تنظیمات/Recovery/وضعیت را ارائه می‌کند و نباید منطق پروتکل یا سند را در خود جای دهد.
+6. هیچ موتور دیتابیسی تا زمان شناسایی شواهد واقعی به‌عنوان انتخاب نهایی تثبیت نشود.
+7. فایل‌های اجرایی، داده‌های مشتریان، کلیدها و اطلاعات محرمانه نباید در مخزن عمومی قرار بگیرند. گزارش‌های خام نیز پیش از commit باید از نظر اطلاعات حساس بازبینی شوند.
 
-## نقطه ادامه پروژه
+## نقطه ادامه پروژه — وضعیت 2026-12-12
 
-با توجه به کاربرد واقعی که از کاربر تأیید شده، اولویت بعدی دیگر صرفاً توسعه موتور اسکن نیست. ابتدا باید قرارداد ارتباطی bridge مرورگر و سرویس Windows، dispatch متدها و انتقال فایل را از روی BPL و یک سناریوی runtime استخراج کنیم. سپس یک نمونه انتها‌به‌انتها برای نامه متنی با LibreOffice بسازیم. موتور تصویر و اسکن حفظ می‌شود و پس از روشن‌شدن گردش‌کار نامه‌های تصویری تکمیل خواهد شد.
+اولویت فعلی، پذیرش بسته آفلاین روی Ubuntu 26.04 واقعی و بستن موانع یکپارچه‌سازی است؛ نه بازگشت به مرحله تحلیل اولیه bridge. بسته آفلاین آزمایشی ساخته شده و نصب آن در CI بدون شبکه تأیید شده است. جزئیات نسخه و checksum در [راهنمای بسته آفلاین](docs/UBUNTU-26.04-OFFLINE-BUNDLE.md) آمده است.
 
-برای ترتیب دقیق کارها و مواردی که هنوز نیازمند آزمایش هستند، [تحلیل گردش‌کار واقعی EMWAT](docs/PRODUCT-WORKFLOW-ANALYSIS.md) و [گزارش وضعیت پروژه](docs/PROJECT-STATUS.md) را ببینید.
+گام‌های باز:
+- نصب بسته روی دسکتاپ Ubuntu 26.04 و تأیید تطابق نسخه LibreOffice Writer با UNO binding بسته.
+- اجرای همان قالب مشکل‌دار در Almas و دریافت JSON تشخیصی تازه.
+- اثبات نگاشت یکتای فیلدهای تاریخ/شماره و جدا نگه‌داشتن `letterId` از `LetterRegistrationNo`.
+- تکمیل نگاشت مقصد تصویر امضا و `letterImages`/`signData` با fixture معتبر و آزمون save/reopen.
+- پذیرش زنده مسیر Almas → bridge → Writer → پاسخ برگشتی Almas و آزمون چاپگر/اسکنر فیزیکی.
+- بازبینی زنجیره PRهای stacked پیش از هر ادغام.
 
-## Session continuity
+برای وضعیت دقیق CI، شواهد و موانع انتشار به [گزارش وضعیت پروژه](docs/PROJECT-STATUS.md)، [ماتریس پذیرش انتشار](docs/RELEASE-ACCEPTANCE-MATRIX.md) و [گزارش ممیزی بسته و تشخیص Almas](docs/OFFLINE-PACKAGE-AND-ALMAS-DIAGNOSTIC-REAUDIT-2026-12-12.md) مراجعه کنید.
 
-For the current project decisions, implementation boundaries, and next-session checklist, see [docs/SESSION-HANDOFF.md](docs/SESSION-HANDOFF.md).
+## وضعیت پیاده‌سازی هسته Linux
 
-## پل بومی HTTP در لینوکس — لایه انتقال اولیه
+- **HTTP bridge و امنیت:** سرویس per-user با systemd و listener محدود به loopback؛ کنترل Origin/Host و guard مبدأ والد حفظ شده است.
+- **نصب آفلاین:** بسته Ubuntu 26.04 amd64 با dependency closure، سه گزینه ABI برای `python3-uno`، بدون باندل LibreOffice و با پشتیبانی از فونت‌های اختیاری کاربر.
+- **Writer:** بازکردن سند، recovery و save/export در UNO؛ به‌روزرسانی exact custom-propertyها و primitive مستقل `XTextRange` موجود است. primitive محدوده‌ای هنوز به mapping قطعی WordConfig-to-Writer در مسیر درخواست تولیدی متصل نشده است.
+- **تصاویر و امضا:** inventory و diagnostics متادیتا موجود است؛ درج فقط با مقصد صریح انجام می‌شود و نگاشت واقعی فیلد امضا به frame/anchor هنوز نیازمند fixture است.
+- **Scanner/Printer:** زیرساخت CUPS/SANE و مسیر پایه اسکن وجود دارد؛ پذیرش دستگاه فیزیکی، duplex ADF و parity با GAM هنوز تأیید نشده است.
+- **تأیید خودکار:** پنج workflow اصلی روی آخرین code/test head موفق شده‌اند؛ این نتیجه جایگزین پذیرش زنده Almas نیست.
 
-در شاخه فعلی، یک بسته Python اولیه در مسیر `python/` اضافه شده است. لایه انتقال HTTP بدنه را به‌صورت bytes خام نگه می‌دارد؛ parser و dispatcher در ماژول‌های جداگانه قرار دارند. parser پوسته تأییدشده `emwat → method → param` را می‌خواند و dispatcher فقط handlerهای صریحاً ثبت‌شده را اجرا می‌کند. schema محتوای `EditWordDocument` و پاسخ نهایی هنوز کامل نیست.
+## پذیرش دستی Writer (گزارش تاریخی — 2026-11-23)
 
-تست‌های واحد در `python/tests/test_bridge.py` و workflow مستقل `Python bridge transport` در GitHub Actions قرار دارند. این milestone فقط foundation انتقال است و هنوز با وب‌اپ الماس گام یا Word/LibreOffice یکپارچه نیست.
+رفتار قابل مشاهده‌ی LibreOffice Writer برای سه حالت Save، Don't Save و
+Cancel-سپس-بستن دوباره، روی Ubuntu آزمایش شده و موفق بوده است. نسخه برگشتی
+از آخرین وضعیت ذخیره‌شده‌ی تأییدشده ساخته می‌شود؛ snapshot بازیابی دوره‌ای
+جایگزین پاسخ نهایی نیست. جزئیات و شواهد markerها در
+[گزارش تست تعاملی Writer](docs/WRITER-CLOSE-ACCEPTANCE-TEST.md) آمده است.
 
-**CI verification (latest):** workflow `Python bridge transport` run #20 (`43592721635`) passed all 24 tests on commit `2fa217ae83f33b80a7799ede4c75f2cc58b40d76`. This verifies only the transport, envelope parser and explicit dispatcher—not compatibility with the production Almas Gam origin or the full Word workflow.
+این نتیجه فقط رفتار محلی Writer/UNO را می‌پوشاند. اتصال زنده به صفحه الماس گام،
+قرارداد دقیق پاسخ‌های Windows برای Cancel/Discard، mapping کامل فیلدهای Word،
+رابط کامل دسکتاپ و بسته نصب نهایی هنوز تکمیل نشده‌اند. پروژه هنوز آماده انتشار
+یا استفاده عملیاتی نیست.
 
-### XML protocol foundation
+## Historical component verification — 2026-11-29
 
-The Python package now contains a conservative parser for the runtime-confirmed `emwat version="1.0" → method class → param name` envelope (`python/src/emwat_linux/protocol.py`) and an explicit allowlisted dispatcher (`python/src/emwat_linux/dispatcher.py`). Unknown method classes return HTTP 501; malformed envelopes return HTTP 400. Method class names are never dynamically imported. No `EditWordDocument` handler or fabricated success response is registered yet.
+- Python bridge run [#1657](https://github.com/meicamghe/EMWAT-Linux/actions/runs/46257554716) passed **346 tests, 3 skipped**.
+- GTK desktop smoke run [#722](https://github.com/meicamghe/EMWAT-Linux/actions/runs/46257554732) passed.
+- Debian application package lifecycle run [#489](https://github.com/meicamghe/EMWAT-Linux/actions/runs/46257554785) passed build, install, upgrade and removal.
+- Native image core run [#908](https://github.com/meicamghe/EMWAT-Linux/actions/runs/46257554819) passed build/CTest, ASan/UBSan and Debian package lifecycle.
+- Ubuntu 26.04 amd64 offline installer run [#9](https://github.com/meicamghe/EMWAT-Linux/actions/runs/46257554827) passed the clean-container installation with networking disabled, doctor/entry-point checks, and artifact upload. Artifact: `emwat-linux-offline-ubuntu-26.04-amd64` (about 218 MB).
 
-The loopback transport is hardened with IPv4-loopback-only binding, Host-header validation, required exact allowlisted Origin by default, bounded request/response bodies, socket read timeouts, duplicate Content-Length rejection, and sanitized errors. CI run #20 passes all 24 tests. This remains a transport/protocol foundation, not a usable Almas Gam connector.
+The seven parallel reverse-engineering follow-up jobs are not all complete yet: native regression passed in both workflows and ImageEn acquisition passed; image UI/VMT, Word print COM, scanner result ownership and Word printer-thread analysis were still running at the latest poll. Do not report those lanes as fully closed until their runs and artifacts are reviewed.
 
-**Latest CI hardening:** Python bridge transport run #22 (`43593083176`) passed all 27 tests on commit `22a803912b0fa92c3bb5537fb1f0c7952fda7615`. Additional tests cover Host header path injection, duplicate Content-Length and non-decimal Content-Length. The listener now rejects malformed Host values and strict-invalid HTTP framing before dispatch.
-
-### Application composition factory
-
-`python/src/emwat_linux/application.py` now provides `create_bridge_server(...)`, wiring the loopback transport, XML parser and explicit method registry. The caller must provide the exact allowed Origin list and explicit method handlers; nothing is implicitly enabled. An integration test exercises the complete local HTTP → XML parser → registered handler → HTTP response path. Python bridge workflow run #24 (`43593185429`) passed all 29 tests on commit `27986ee96b45009283cd96eecde95110e1b9e448`. The only registered method in the integration test is a test fixture, not the real EMWAT document handler.
-
-
-### Parallel implementation progress (2026-11-15)
-
-The native bridge now includes the observed Agent liveness route GET /?heartbeat (HTTP 200, empty response body) with a regression test. A separate office-independent document-session state machine is available at python/src/emwat_linux/sessions.py; it distinguishes office-engine Save from close-time finalization and supports safe idempotent return. Tests were added for lifecycle transitions and heartbeat behavior. These newest commits are not yet represented by a verified CI run, and no production Almas Gam handler or LibreOffice integration is claimed.
+These are component and packaging CI results, not release acceptance. Live Almas browser integration and Almas persistence, complete WordConfig/signature/image mapping, Windows .easz interoperability, physical scanner/printer acceptance, and TIFF byte parity remain open. PR #6 is Draft/open/unmerged (base: `feature/recovery-retention-policy`); do not merge without explicit instruction.

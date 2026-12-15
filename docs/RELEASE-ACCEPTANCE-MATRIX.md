@@ -1,0 +1,234 @@
+## Latest verified engineering checkpoint — 2026-12-12
+
+- Tested code/test head: `5101f17c6b4dad1d7392e21cc47e34b188009c46`; documentation-only updates follow the tested code head.
+- Python bridge [48987495582](https://github.com/meicamghe/EMWAT-Linux/actions/runs/48987495582): **404 tests, 4 skipped**.
+- LibreOffice UNO [48987495535](https://github.com/meicamghe/EMWAT-Linux/actions/runs/48987495535): success.
+- GTK desktop [48987495559](https://github.com/meicamghe/EMWAT-Linux/actions/runs/48987495559): success.
+- Debian application package [48987495605](https://github.com/meicamghe/EMWAT-Linux/actions/runs/48987495605): success.
+- Ubuntu 26.04 offline installer [48987495631](https://github.com/meicamghe/EMWAT-Linux/actions/runs/48987495631): success; clean-container install with networking disabled.
+- Latest offline artifact `16622865355`: 145,669,118-byte ZIP; SHA-256 `27122c303f4c231dc110d521c70447e6d13cf2749599591fcd3af1bb5abe1e4e`. All 236 inner `SHA256SUMS` entries passed independent verification.
+- The package contains the per-user service, 229 DEB files and three supported UNO bindings; it excludes LibreOffice and bundled fonts. Optional user-supplied fonts are supported.
+- Word custom-property matching is exact/unique only. The UNO range-write primitive has a real save/reopen test but is not yet connected to a fixture-backed Almas field registry. Signature placement and live Almas persistence remain open.
+- PR #12 remains Draft/open and stacked. This matrix does not approve merge or production release.
+
+# EMWAT Linux release acceptance matrix
+
+Status: engineering checklist; this document does not declare a release.
+Last reviewed: 2026-12-12
+Current development branch: `release/offline-test-baseline-20261205`
+
+This matrix separates automated evidence, manually observed component behavior,
+and product-level acceptance. A green unit/CI run must never be presented as
+proof of live Almas compatibility.
+
+## Acceptance layers
+
+| Layer | What is covered | Evidence / current status | Release interpretation |
+|---|---|---|---|
+| Python bridge and protocol | HTTP loopback transport, Origin/Host validation, XML dispatch, EditWord parsing/serialization, recovery and doctor tests | Python CI on `4c43ae3c836f845751b4e9d8c462758ab6a1a2c1`: **292 tests run, 289 passed, 3 optional skips**. Local full suite on 2026-11-24 with `EMWAT_RUN_LIBREOFFICE_INTEGRATION=1`: **326/326 passed**, including a synthetic HTTP → real Writer UNO → HTTP response roundtrip. | Automated component evidence only; not live Almas acceptance |
+| Native core | CMake build, native tests, sanitizer checks, Debian development-package lifecycle | Code/test head `4c43ae3c836f845751b4e9d8c462758ab6a1a2c1`: Native workflow `45195106435` succeeded; build/CTest **4/4**, ASan/UBSan **4/4**, staged install and Debian package lifecycle passed | Native library/package evidence only; not complete application package |
+| LibreOffice UNO | UNO runtime checks and Writer roundtrip integration | UNO workflow `45194019476` succeeded with **25 tests** on parent head `4c521f0de592bf1a9e5fab2fabf85699e70bfa65`. Local gated integration on 2026-11-24 passed **4/4**, including the synthetic loopback HTTP → actual LibreOffice UNO → `response-word` return. | Does not prove Almas browser integration |
+| Writer close decisions | Save, Don't Save and Cancel behavior in a real Writer session | Manual acceptance on 2026-11-23: saved marker persisted; discarded marker did not; Cancel left Writer open and pending until a later close | Confirms the observed Writer close boundary, not Almas response semantics |
+| Runtime doctor | Installed `emwat-linux-doctor` console entrypoint and help invocation | Verified in Python workflow `45184251311`; package install and `emwat-linux-doctor --help` passed | Dependency preflight only; not a bridge launcher |
+| GTK desktop shell and Recovery | Real GTK 4 runtime, recovery picker, injected supervisor controls, shutdown ordering, and per-user launcher lifecycle | GTK workflow `45195106572` on `4c43ae3` succeeded with **7/7 smoke tests**; installer path-with-spaces, desktop-file validation, install and uninstall passed | UI component evidence only; default entry point still has no production supervisor configuration |
+| Physical scanner | SANE discovery/options, planar RGB frame assembly, bounded simplex ADF batching and cleanup/resource limits | Automated tests cover bounded batch sequencing, feeder-empty/error cleanup, planar RGB interleaving/metadata validation; no physical device fixture | Physical USB/network scanner acceptance remains open; duplex source labels are deliberately excluded from batch mode |
+| Word-to-Writer semantic mapping | Candidate field audit and indexed signer catalog | Read-only audit tooling; no authoritative sanitized Word + WordConfig fixture | No automatic mapping should be enabled from candidates alone |
+| Almas end-to-end | Real browser Origin, init, heartbeat, request, Writer lifecycle and returned response | Not yet accepted; requires controlled test account and sanitized complete request/response fixtures | Release blocker |
+| Cancel / discard wire response | Exact response envelope Almas expects for each non-success close decision | Not yet established; factory intentionally remains injected | Release blocker; do not invent the response |
+| Windows `.easz` interoperability | Archive creation/opening and password/error behavior | Static trace only; no validated interoperability fixture | Not implemented/verified |
+| Desktop packaging and supervision | Python bridge Debian package and Ubuntu 26.04 offline bundle; per-user systemd unit, desktop-login helper and doctor command; CI clean-container install | Package/service installation is CI-verified; target desktop session, live Almas discovery and operational upgrade acceptance remain open | Not final release acceptance |
+
+## Required Almas acceptance fixture
+
+Use a controlled test account and synthetic document content. Capture only what
+is necessary to establish the protocol contract. Before storing a fixture:
+
+- Replace session cookies, authorization values, user identifiers and personal
+  data with deterministic placeholders.
+- Replace letter text, signer details, signature images and attachments with
+  synthetic values.
+- Preserve XML element order, parameter names, encoding declarations, empty
+  values, delimiters, and byte lengths only where those details are part of the
+  behavior being tested.
+- Include the full outer request envelope and the complete expected response;
+  a partial XML fragment is insufficient.
+- Keep separate expected outcomes for Save, Don't Save and application-level
+  Cancel if Almas exposes those decisions differently.
+- Do not commit HAR files, browser profiles, tokens, private documents or
+  production customer data.
+
+Minimum fixture set:
+
+1. Successful editable-letter request with matching expected response bytes.
+2. Save path, with a known changed document and expected returned payload.
+3. Don't Save path, with an unsaved marker that must not appear in returned data.
+4. Cancel path, including the exact browser-facing behavior and whether the
+   request remains pending or is completed with a non-success response.
+5. Field-mapping sample with synthetic Word custom properties, WordConfig,
+   indexed signer fields, non-ASCII text, empty values and delimiter collisions.
+6. If image/signature support is in scope for the tested workflow, synthetic
+   image bytes and the exact expected `signData` transformation.
+
+## Parallel work that can proceed without those fixtures
+
+- Continue protocol and transport hardening with synthetic regression cases.
+- Keep recovery storage, retention, key custody and scanner input validation
+  isolated from the Almas response contract.
+- Improve read-only diagnostics, packaging metadata and headless testability.
+- Extend field catalog and mapping audit reports without enabling guessed
+  Word-to-Writer mappings.
+- Maintain Linux-only GTK 4 + Python/PyGObject control UI and LibreOffice UNO
+  document editing boundaries.
+
+## Release gate
+
+Do not mark the project production-ready until all release blockers above have
+either passed acceptance with recorded evidence or been explicitly removed from
+the product scope by a documented decision. Keep the pull request Draft until
+the live integration contract, user-facing runtime and packaging are reviewed.
+
+## Latest bridge regression run — 2026-11-23
+
+The Python bridge workflow on commit
+`d3f2333dc24e38c706415b14d0be4cff8d195a9e` completed successfully:
+242 tests passed, 2 skipped. This run includes strict Host-header rejection
+cases and runtime-doctor minimum-Python / missing-dependency JSON cases. The
+installed package console-entrypoint check also passed. This remains automated
+component evidence, not live Almas end-to-end acceptance.
+
+## Latest runtime-safety regressions
+
+- Recovery store operations are serialized by a process-local reentrant lock shared by store instances using the same canonical root. Concurrent writer regression passed in Python workflow `45144581638` (244 tests, 2 optional skips). This is not an inter-process lock; do not share one recovery root across multiple EMWAT processes yet.
+- HTTP request worker threads are non-daemon so `shutdown()` followed by `server_close()` waits for in-flight requests. The active-request shutdown regression passed in Python workflow `45144669416`.
+- Neither change provides a production daemon, launcher, or Almas end-to-end acceptance.
+
+
+## Verified PR head — 2026-11-23 (80fa1ec)
+
+The current pull-request head was rechecked against GitHub's commit check-runs
+API. All six checks attached to this exact commit completed successfully:
+
+| Check | Result |
+|---|---|
+| Python bridge test | Success |
+| GTK activation smoke test | Success |
+| LibreOffice UNO roundtrip | Success |
+| Native build/test | Success |
+| Native ASan/UBSan | Success |
+| Debian package lifecycle | Success |
+
+Workflow runs:
+- Python bridge: [45163915417](https://github.com/meicamghe/EMWAT-Linux/actions/runs/45163915417)
+- GTK desktop: [45163915499](https://github.com/meicamghe/EMWAT-Linux/actions/runs/45163915499)
+- LibreOffice UNO: [45163915318](https://github.com/meicamghe/EMWAT-Linux/actions/runs/45163915318)
+- Native build, sanitizer and package lifecycle: [45163915407](https://github.com/meicamghe/EMWAT-Linux/actions/runs/45163915407)
+
+This verification applies to commit `80fa1ec256f98622b80bc86d5b32425213e8b807`
+only. It does not change the release blockers in this matrix: live Almas
+integration, verified WordConfig semantic mapping, physical scanner/ADF/duplex,
+Windows `.easz` interoperability, and complete desktop runtime packaging.
+PR #2 remains open, Draft and unmerged.
+
+
+## Printer subsystem evidence and acceptance boundary — 2026-11-24
+
+- User-supplied reverse-engineering evidence identifies `GetPrinterIndex` and `SetPrinterIndex` in `EmwatMethods.bpl`, Windows Spooler calls (`OpenPrinterW`, `EnumPrintersW`, `GetPrinterW`) in `EmwatAgent.exe`, and `GAMPrinterSetup.exe` as an InstallShield installer.
+- These clues establish a printer-management path worth implementing, but the exact BPL/EXE versions, callsites, structure levels, index semantics, installer custom actions, and runtime sequence have not yet been independently validated against the binaries in this repository.
+- Linux printer discovery, stable identity selection, default-printer persistence, and print-job submission must be separate capabilities. A Windows-style index may be translated only against a single captured enumeration snapshot; it must not be persisted as the printer identity.
+- Printer compatibility is not implemented or accepted yet. See [PRINTER-COMPATIBILITY-PLAN.md](PRINTER-COMPATIBILITY-PLAN.md) for the evidence boundary, Linux mapping strategy, and required tests.
+
+
+## Current release acceptance checkpoint — 2026-12-13
+
+The latest tested code/test head is `9bde5eacf92ecd59045f313be7ffa0ae59fe2a06`. All five GitHub Actions workflows passed on that exact head: Python bridge transport, LibreOffice UNO integration, GTK desktop smoke test, Debian package lifecycle, and Ubuntu 26.04 offline installer. The offline workflow validated the extracted installer's executable mode, installed the bundle in a clean container with networking disabled, and verified the supported UNO ABI metadata.
+
+The fresh offline test artifact is `emwat-linux-offline-ubuntu-26.04-amd64`, artifact ID `16667865354`, ZIP SHA-256 `0c379be2b44c72dba36be7fb52eb4eb289b2ee0e5b6d5d04a73d5b3d9bf6036b`, inner TAR.GZ SHA-256 `3419c37aa53c2fc4ac921b9dd8ace7bab83c56c4d2c5d2e2b5ce3cb7ed4a6f15`. Independent inspection verified all 236 checksums, 229 DEB packages, no LibreOffice packages, no bundled fonts, and installer mode `0755`.
+
+### Additional blockers — do not waive
+
+- **Read-only/password behavior:** the current adapter loads Writer with `ReadOnly=false` and applies WordConfig fields unconditionally during open. The Writer inventory does not yet establish document password/protection state or a native-equivalent field lock state. A real read-only Almas letter must open without a password, remain unchanged and uneditable, and request a password only on an edit attempt. A user-created editable letter must still receive intended field updates. No password bypass or forced unlocking is allowed.
+- **Real Almas documents:** validate the supplied full/half letter cases through import, display, editable/read-only handling, save, close, reopen, and return-to-Almas persistence.
+- **Signature rendering:** obtain a non-empty sanitized `signData` fixture and prove segment-to-native-field-pair-to-Writer-target mapping, staging, caption rasterization, and save/reopen persistence. `Image1` is not a proven signature target.
+- **Physical devices:** validate a physical printer and scanner. CUPS/SANE packages and print-to-PDF do not constitute physical-device acceptance; duplex ADF remains unsupported.
+- **Safe integration:** PR #14 remains Draft and stacked on PR #13 and earlier PRs. Do not merge the chain directly into `main`; build and test a clean integration branch from current `main` first.
+
+The artifact and CI results are candidate engineering evidence only. They do not constitute production acceptance.
+
+## User-reported acceptance update — 2026-12-13 (latest clarification)
+
+This section records the user's latest clarifications after earlier live-test notes. It supersedes conflicting interpretations above without deleting historical observations.
+
+### Service startup and readiness — OPEN
+- After installation and a full system restart, the service appears to run, but the EMWAT/Almas bridge is not operational/ready immediately.
+- Manually running `systemctl --user restart emwat-linux-bridge.service` makes it work correctly.
+- This is not simply an inactive-unit issue. Acceptance must verify actual bridge readiness and a successful Almas-facing request after boot/login, not just `Active (running)` or an open port.
+- Investigate user-session/DBus environment import, XDG autostart ordering, systemd user-manager activation and startup races. Do not enable lingering or run the bridge as root as a shortcut.
+
+### Management window and recovery — OPEN / NOT ACCEPTED
+- The user expects the Linux EMWAT management window, but reports it is absent after installation. The user suspects an installer error; causation is not confirmed.
+- A supplied installation log showed `Local: 13: Syntax error: end of file unexpected (expecting "fi")`. Reproduce the exact script/helper and correlate it with the missing launcher/window before attributing cause.
+- The management window must expose service status/operations and a recovery list for recent edited letters.
+- Recovery must preserve copies of recent edited letters when final save fails, list recoveries, allow explicit restore, avoid silently overwriting the original, and retain snapshots until successful final save is established or the user explicitly discards them.
+- Existing recovery store/controller and picker UX documents do not prove the installed window or end-user recovery flow is present.
+
+### Word/Writer field clarification
+- `letterId` is the upper-left letter number, shown after final signing/registration according to the user's workflow.
+- `LetterRegistrationNo` is a different identifier displayed at the bottom-left. Never treat it as an alias for `letterId`.
+- The user now says bottom-left `LetterRegistrationNo` currently appears correct, subject to final save/reopen verification. Do not list it as a confirmed defect; retain it as a regression check.
+- Other concerns remain open unless individually confirmed: date and upper-left number placement/order after save; unexpected line break/spacing after date/number; recipient wrapping/layout; refresh of producer/recipient/signer/actioner/sender selections; LibreOffice close/exit behavior; preservation of Word field anchors and formatting.
+- Keep role-refresh and LibreOffice-not-closing symptoms separate. The latest role-refresh run was described as a test of role refresh; it does not resolve or explain the separate close/exit report.
+- Read-only letters must open without a password, remain uneditable, and request a password only when the user attempts an edit. Do not bypass protection or make read-only letters editable.
+- Signature/image behavior remains separate. Earlier diagnostics did not prove a non-empty image payload or exact signer-to-image mapping; do not infer a signature from a generic Writer image object.
+
+### Product priority and delivery gate
+1. Word/Writer correctness and real Almas round-trip are highest priority.
+2. Service readiness after boot/login and the management/recovery window are release-critical.
+3. Printer/scanner work is lower priority.
+4. Do not provide another Linux package until at least half of the user-listed issues are fixed and verified by actual tests. CI-only, docs-only or static-analysis progress does not count.
+5. Keep candidate packages and stacked PRs non-production; do not merge/publish as a substitute for manual acceptance.
+
+### Evidence discipline
+Classify every item as implemented, automated-test verified, CI verified on an exact commit, user-observed in a live Almas session, or open/unverified. A synthetic Writer test is not live Almas acceptance. `Active` is not bridge readiness. A designed picker is not an installed management window.
+
+## PR #16 startup-readiness candidate and repeated Writer fixture — 2026-12-13
+
+- PR #15's repeated WordConfig update/save/reopen LibreOffice fixture passed on commit `b609626e7c201337deb26b5277a08485d6884e8b` ([UNO workflow](https://github.com/meicamghe/EMWAT-Linux/actions/runs/49107714001)). Scope is limited to the exact mapped fixture fields; live Almas requests, sender/actioner/signer mapping and live-session role changes remain unverified.
+- Draft PR #16 adds manager-bus retries, session environment import, health-checked service recovery and a readiness failure log to the XDG session helper. CI is running on its updated branch head.
+- PR #16 does not yet resolve the missing installed management window or prove Recovery. The installer parse-error report remains untriaged pending exact reproduction.
+- Do not mark U-01/U-02/U-03 accepted until the clean reboot/login, installed GTK window, Recovery restore and real Almas workflow are verified on the target Ubuntu VM.
+
+
+## Opt-in payload capture — PR #20
+
+- Full request/final Word capture is separate from metadata-only diagnostics and disabled by default.
+- Controlled capture must prove the actual differences between the user's two letter samples, including `letterId`, bottom-left `LetterRegistrationNo`, date fields, and non-empty decoded signature image segments.
+- Do not accept signature mapping based solely on field markers, Base64 encoding labels, or a generic Writer graphic object.
+
+
+## CI update — PR #18/#19
+
+- PR #18 head `86ca87b91ad858d00c8d2c895c91e5a8c228bb`: all four workflows passed, including LibreOffice UNO integration.
+- PR #19 code head `976f3e256be42c61e01f5744ab0373659222295f`: all four workflows passed, including the offline installer with the extracted user-session helper.
+- Both remain Draft. CI success is not a target Ubuntu GUI/reboot/Almas acceptance result.
+
+
+## Installer manager readiness — PR #22
+
+The installer must wait for the user systemd manager to respond, then enable/start and poll the unit. It must not abort before launching the management window merely because startup is temporarily delayed. Target acceptance still requires active state, health, heartbeat and a real Almas request after a clean install and reboot.
+
+
+## LibreOffice process exit — PR #21
+
+The real-UNO integration workflow passed with explicit process-exit assertions after final export and after a fresh reopen/round-trip. Keep the user-observed interactive role-refresh close behavior open until reproduced on the target Ubuntu desktop.
+
+
+## Opt-in payload capture — PR #20 CI
+
+All four CI workflows passed on head `cd4504568454228411ff9f04b51e5ae3c4bc1430`. Target acceptance remains required: enable capture for the two real letters, verify non-empty signature payload segments and compare final returned Word documents.
+
+
+## PR #21/#22 CI refresh — 2026-12-15
+
+- PR #21 head `6e411e9acee539ed202708ba8c64958021dc002e`: LibreOffice UNO integration, Python bridge transport and Ubuntu 26.04 offline-installer workflows all passed. The test asserts the isolated LibreOffice process exits after final export and after a fresh reopen/round-trip. Interactive desktop close during a real Almas role-refresh remains unverified.
+- PR #22 current head `0df252ca8d6c6d28441c928ff8e8b192bc216caa`: GTK desktop smoke, Ubuntu 26.04 offline installer, Python bridge transport and Debian package workflows all passed. The installer retries user-systemd manager readiness and polls the service active state. A clean Ubuntu 26.04 desktop install, automatic management-window launch/status, full reboot without manual restart, and successful real Almas request remain required.
+- PR #19's extracted user-session helper passed all four workflows on code head `976f3e256be42c61e01f5744ab0373659222295f`; the historical `Local: 13` failure has not yet been reproduced against the exact old installer or proven absent on a clean target VM.

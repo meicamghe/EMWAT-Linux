@@ -1,0 +1,324 @@
+name: EMWAT parallel closure — XMLRTL, SignData and print worker
+on:
+  push:
+    branches:
+      - work/parallel-closure-2026-11-28
+    paths:
+      - 'analysis-input/EmwatMethods.bpl1'
+      - 'tools/trace_td32_procedure_skipdata.py'
+      - 'tools/trace_td32_multi_procedures.py'
+      - 'tools/trace_td32_callers.py'
+      - 'tools/trace_td32_multi_callers.py'
+      - 'tools/scan_pe_pointer_refs.py'
+      - 'tools/scan_pe_pointer_refs_extended.py'
+      - 'tools/scan_pe_pointer_ref_range.py'
+      - 'tools/dump_pe_window.py'
+      - 'tools/scan_td32_indirect_vtable_calls.py'
+      - 'tools/trace_pe_target.py'
+      - 'tools/trace_import_and_callers.py'
+      - 'tools/scan_pe_import_thunks.py'
+      - 'tools/scan_bpl_package_imports.py'
+      - 'tools/decode_pe_strings.py'
+      - 'bpl-analysis/EmwatMethods-import-and-caller-trace.md'
+      - 'tools/list_td32_symbols.py'
+      - '.github/workflows/emwat-parallel-closure-next.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: emwat-parallel-closure-next-${{ github.ref }}-${{ github.sha }}
+  cancel-in-progress: false
+
+jobs:
+  xmlrtl-contract:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m pip install pefile capstone
+      - name: Trace XMLRTL helpers and scanner schema accessors
+        shell: bash
+        run: |
+          set -euo pipefail
+          out=closure-next/xmlrtl
+          mkdir -p "$out"
+          for target in 00401250 0044B488 0044B498 0044B4C0 0044B4D8 0044B508 004EA6C4 004EA760 004EA7A8 004EA8A8 004EA94C 004EAA08 004EAAD8 004EAB58 004EAC2C 004EACB0 004EAD84 004EAE08; do
+            python tools/scan_pe_pointer_refs.py analysis-input/EmwatMethods.bpl1 "0x$target" "$out/pointers-$target.md" || true
+          done
+          python tools/trace_td32_multi_procedures.py analysis-input/EmwatMethods.bpl1 "$out" 0x00401250 0x0044B488 0x0044B498 0x0044B4C0 0x0044B4D8 0x0044B508 0x004EA6C4 0x004EA760 0x004EA7A8 0x004EA8A8 0x004EA94C 0x004EAA08 0x004EAAD8 0x004EAB58 0x004EAC2C 0x004EACB0 0x004EAD84 0x004EAE08
+          python tools/trace_td32_multi_callers.py analysis-input/EmwatMethods.bpl1 "$out/callers-batch.md" 0x00401250 0x0044B488 0x0044B498 0x0044B4C0 0x0044B4D8 0x0044B508 0x004EA6C4 0x004EA760 0x004EA7A8 0x004EA8A8 0x004EA94C 0x004EAA08 0x004EAAD8 0x004EAB58 0x004EAC2C 0x004EACB0 0x004EAD84 0x004EAE08
+          python tools/decode_pe_strings.py analysis-input/EmwatMethods.bpl1 0x004EA6FC 0x004EA73C 0x004EA790 0x004EA86C 0x004EA87C 0x004EA920 0x004EA9E0 0x004EA9F8 0x004EAAC0 0x004EAC10 0x004EAD68 0x004EAEC0 > "$out/schema-strings.md"
+          python tools/list_td32_symbols.py analysis-input/EmwatMethods.bpl1 ForceSinglePageFiles TXMLConstraintsType > "$out/force-single-page-symbols.md"
+          python tools/list_td32_symbols.py analysis-input/EmwatMethods.bpl1 TXMLOutputType OutputType > "$out/output-type-class-symbols.md"
+          python tools/scan_pe_pointer_refs.py analysis-input/EmwatMethods.bpl1 0x004EA7A8 "$out/force-single-page-setter-vmt-refs.md" || true
+          python tools/trace_pe_target.py analysis-input/EmwatMethods.bpl1 0x0044B508 "$out/force-single-page-default-helper-0044B508.md" || true
+          python tools/trace_pe_target.py analysis-input/EmwatMethods.bpl1 0x00401448 "$out/force-single-page-conversion-helper-00401448.md" || true
+          python tools/trace_pe_target.py analysis-input/EmwatMethods.bpl1 0x00401250 "$out/force-single-page-input-compare-helper-00401250.md" || true
+          python tools/scan_bpl_package_imports.py analysis-input/EmwatMethods.bpl1 0x0062ED30 > "$out/bpl-package-imports-0062ED30.md"
+          python tools/trace_import_and_callers.py analysis-input/EmwatMethods.bpl1 0x0062ED30 0x00401250 > "$out/force-single-page-input-compare-import-0062ED30.md"
+          cat bpl-analysis/EmwatMethods-import-and-caller-trace.md >> "$out/force-single-page-input-compare-import-0062ED30.md"
+          python tools/scan_pe_import_thunks.py analysis-input/EmwatMethods.bpl1 0x0062ED30 > "$out/force-single-page-input-compare-thunks-0062ED30.md"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: emwat-closure-next-xmlrtl
+          path: closure-next/xmlrtl/
+          if-no-files-found: warn
+          retention-days: 14
+
+  sign-data-caption:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m pip install pefile capstone
+      - name: Trace SignData caption and image helpers
+        shell: bash
+        run: |
+          set -euo pipefail
+          out=closure-next/sign-data
+          mkdir -p "$out"
+          python tools/trace_td32_multi_procedures.py analysis-input/EmwatMethods.bpl1 "$out" 0x004012D8 0x00401348 0x004BFDB0 0x004C17CC 0x004C19C0 0x004C1A18 0x004044FC 0x00404504 0x0040450C 0x00404514 0x0040451C 0x00404524 0x0040452C 0x00404574 0x00404654 0x004C045E 0x004BC30C 0x004B7724 0x004B790A 0x005EE961 0x00455314 0x00455108 0x004735D0 0x004BFC18 0x004C0550 0x00455314 0x00455108 0x004551FC 0x00402908 0x004735C4 0x004735D0 0x004735DC 0x00473608 0x00473644 0x00473700 0x00473828 0x0047387C 0x004738CC 0x004BCA88 0x004AFE78 0x004BFC18 0x004C0550 0x004C25C4 0x004C260C 0x004C26E0 0x004C2730 0x004C27BC 0x004C281C 0x004C2844 0x004C287C 0x004C2B20 0x004C2D28 0x004C436C 0x004AFE88 0x004AFEB8 0x004AFF08 0x004AFF10 0x004B7AEB 0x004B7B2F
+          python tools/trace_td32_multi_callers.py analysis-input/EmwatMethods.bpl1 "$out/callers-batch.md" 0x004044FC 0x00404504 0x0040450C 0x00404514 0x0040451C 0x00404524 0x0040452C 0x00404574 0x00404654 0x004012D8 0x00401348 0x004BFDB0 0x004C17CC 0x004C19C0 0x004C1A18 0x004C045E 0x004BC30C 0x004B7724 0x004B790A 0x005EE961 0x004C25C4 0x004C260C 0x004C26E0 0x004C2730 0x004C27BC 0x004C281C 0x004C2844 0x004C287C 0x004C2B20 0x004C2D28 0x004C436C 0x004AFE88 0x004AFEB8 0x004AFF08 0x004AFF10 0x004B7AEB 0x004B7B2F
+          python tools/dump_pe_window.py analysis-input/EmwatMethods.bpl1 0x0062FB24 0x80 "$out/caption-item-classref-window.md"
+          python tools/dump_pe_window.py analysis-input/EmwatMethods.bpl1 0x0063B138 0x120 "$out/txmlfieldtype-classref-candidate-window.md"
+          python tools/scan_pe_pointer_refs_extended.py analysis-input/EmwatMethods.bpl1 0x0063B178 "$out/txmlfieldtype-classref-owner-refs.md" || true
+          python tools/scan_pe_pointer_ref_range.py analysis-input/EmwatMethods.bpl1 0x0063B100 0x0063B300 "$out/txmlfieldtype-classref-range-refs.md" || true
+          python tools/scan_pe_pointer_refs_extended.py analysis-input/EmwatMethods.bpl1 0x0062FB64 "$out/caption-item-classref-refs.md" || true
+          python tools/list_td32_symbols.py analysis-input/EmwatMethods.bpl1 GetDocFieldIndex GetXmlFieldInfo SetFieldValue TCaptionItem GetCaptionItemFont TXmlWordConfigField > "$out/wordconfig-field-symbols.md"
+          python tools/list_td32_symbols.py analysis-input/EmwatMethods.bpl1 URLDecode Base64 DecodeString TIdURI TNetEncoding > "$out/encoding-helper-symbols.md"
+          python tools/list_td32_symbols.py analysis-input/EmwatMethods.bpl1 FillImageField AddImageToDoc AddImagesToDoc EmbedTextToImage GetCaptionItemFont LoadDocument TScanDocument PerformMethod SetSignData GetSignData SetExternalParameter MakeImageList GetImagesFromXML > "$out/image-field-symbols.md"
+          python tools/decode_pe_strings.py analysis-input/EmwatMethods.bpl1 0x004BFEE8 0x004BFF0C 0x004C1924 0x004C193C 0x004C1970 0x004C1998 0x004C2D68 0x004C2D84 0x004C2DA4 0x004C2DC8 0x004C2718 0x004C25C4 0x004C260C 0x004C26B8 0x004C26BC 0x004C26C4 0x004C26E0 0x004C2730 0x004C27BC 0x004C281C 0x004C2844 0x004C287C > "$out/caption-xml-strings.md"
+          python tools/scan_pe_pointer_refs.py analysis-input/EmwatMethods.bpl1 0x004C436C "$out/embed-text-to-image-pointer-refs.md" || true
+          python tools/scan_bpl_package_imports.py analysis-input/EmwatMethods.bpl1 0x0062ECB4 > "$out/bpl-string-helper-imports-0062ECB4.md"
+          python tools/scan_bpl_package_imports.py analysis-input/EmwatMethods.bpl1 0x0062ECDC > "$out/bpl-string-helper-imports-0062ECDC.md"
+          python tools/scan_bpl_package_imports.py analysis-input/EmwatMethods.bpl1 0x0062EC14 > "$out/bpl-string-helper-imports-0062EC14.md"
+          python tools/scan_bpl_package_imports.py analysis-input/EmwatMethods.bpl1 0x00630CE0 0x00630CE4 0x00630CE8 0x00630CEC 0x00630CF0 0x00630CF4 0x00630CF8 0x00630CFC 0x00630D00 0x00630D04 0x00630D08 0x00630D0C 0x00630D10 0x00630D14 0x00630D18 0x00630D1C 0x00630D20 0x00630D24 0x00630D28 0x00630D2C 0x00630D30 0x00630D34 > "$out/imagegear-import-crosswalk.md"
+          for target in 00401240 00401248 00401260 00401270 004012F8 00401348 00401350 00401358 00401378 00401388 00401390 00401488 00403248 00403268; do
+            python tools/trace_pe_target.py analysis-input/EmwatMethods.bpl1 "0x$target" "$out/rtl-string-helper-$target.md" || true
+          done
+          for target in 004044FC 00404504 0040450C 00404514 0040451C 00404524 0040452C 00404574 00404654; do
+            python tools/trace_pe_target.py analysis-input/EmwatMethods.bpl1 "0x$target" "$out/caption-item-target-$target.md" || true
+          done
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: emwat-closure-next-sign-data-caption
+          path: closure-next/sign-data/
+          if-no-files-found: warn
+          retention-days: 14
+
+  wordconfig-field-map:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m pip install pefile capstone
+      - name: Trace WordConfig field lookup and encoding conversions
+        shell: bash
+        run: |
+          set -euo pipefail
+          out=closure-next/wordconfig-fields
+          mkdir -p "$out"
+          python tools/trace_td32_multi_procedures.py analysis-input/EmwatMethods.bpl1 "$out" 0x004BCA88 0x004BC30C 0x004BC9DA 0x004BFC18 0x004C0550 0x00478568 0x004786A4 0x004787F0 0x0047893C 0x00478A84 0x00478BC8 0x0061A6F0 0x0061A83C 0x0061A988 0x004BFDB0 0x004C19C0 0x00455314 0x00455108 0x004551FC 0x004735C4 0x004735D0 0x004735DC 0x00473608 0x00473644 0x00473700 0x004737E4 0x00473828 0x0047387C 0x004738CC
+          python tools/scan_td32_indirect_vtable_calls.py analysis-input/EmwatMethods.bpl1 "$out/wordconfig-field-interface-slots.md" 0xB0 0xB4 0xB8 0xBC 0xC0 0xC4 0xC8 0xCC 0xD0 --modules=ScanRequestXML,WordResponseXML,WordConfigRequestXML,Wordviewer
+          python tools/dump_pe_window.py analysis-input/EmwatMethods.bpl1 0x00474EC0 0x100 "$out/xml-field-getter-adjustor-thunks.md"
+          for target in 00474EF0 00474EF5 00474EFD 00474F05 00474F0D 00474F15; do
+            python tools/scan_pe_pointer_refs_extended.py analysis-input/EmwatMethods.bpl1 "0x$target" "$out/xml-field-getter-thunk-refs-$target.md" || true
+          done
+          for target in 00478568 004786A4 004787F0 0047893C 00478A84 00478BC8 0061A6F0 0061A83C 0061A988; do
+            python tools/scan_pe_pointer_refs_extended.py analysis-input/EmwatMethods.bpl1 "0x$target" "$out/xml-field-getter-refs-$target.md" || true
+          done
+          python tools/trace_td32_multi_callers.py analysis-input/EmwatMethods.bpl1 "$out/callers-batch.md" 0x004BC30C 0x004BC9DA 0x004BFC18 0x004C0550 0x004BFDB0 0x00455314 0x00455108 0x004551FC 0x004735C4 0x004735D0 0x004735DC 0x00473608 0x00473644 0x00473700 0x004737E4 0x00473828 0x0047387C 0x004738CC 0x00401398 0x00401388 0x00401390 0x00401368 0x00401378
+          for target in 00401270 00401288 004012E0 004012F0 004012F8 00402908 00401348 00401350 00401358 00401368 00401378 00401388 00401390 00401398 00401488 00403248 00403268 00455314 00455108 004551FC 004735C4 004735D0 004735DC 00473608 00473644 00473700 004737E4 00473828 0047387C 004738CC; do
+            python tools/trace_pe_target.py analysis-input/EmwatMethods.bpl1 "0x$target" "$out/helper-$target.md" || true
+          done
+          python tools/decode_pe_strings.py analysis-input/EmwatMethods.bpl1 0x004BFEE8 0x004BFF0C 0x004C1064 0x004C10A0 0x004C10DC 0x004C1130 0x004C1160 0x004C11C0 0x004C1224 0x004C12A4 0x004C12C4 0x004C1418 0x004C1468 0x004C1558 0x004C15E8 0x004C1648 0x00455454 0x004785E0 0x0047871C 0x00478868 0x004789B4 0x00478AFC 0x00478C40 0x004C16AC 0x004C1718 > "$out/wordconfig-encoding-strings.md"
+          python tools/list_td32_symbols.py analysis-input/EmwatMethods.bpl1 GetDocFieldIndex GetXmlFieldInfo SetFieldValue TXmlWordConfigField TXmlWordConfig IXMLFieldType IXmlFieldType IXMLWordConfigField TXMLFieldType FieldType Separator Concater Concator Base64 Decode TBase64Encoding > "$out/wordconfig-field-symbols.md"
+          python tools/dump_pe_window.py analysis-input/EmwatMethods.bpl1 0x00627F40 0x100 "$out/base64-decode-table-627F40.md"
+          python tools/dump_pe_window.py analysis-input/EmwatMethods.bpl1 0x00627F80 0x100 "$out/base64-decode-table-627F80.md"
+          python tools/scan_bpl_package_imports.py analysis-input/EmwatMethods.bpl1 0x0062ED20 0x0062ED14 0x0062ECE8 0x0062ECE0 0x0062F080 > "$out/base64-buffer-rtl-imports.md"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: emwat-closure-next-wordconfig-fields
+          path: closure-next/wordconfig-fields/
+          if-no-files-found: warn
+          retention-days: 14
+
+  print-worker:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m pip install pefile capstone
+      - name: Trace print worker helpers and file-wait handoff
+        shell: bash
+        run: |
+          set -euo pipefail
+          out=closure-next/print-worker
+          mkdir -p "$out"
+          python tools/decode_pe_strings.py analysis-input/EmwatMethods.bpl1 0x004A15EC 0x004A1634 0x004A1684 0x004A16A8 0x004A16BC 0x004A16C8 0x004A16DC 0x004A16F0 0x004A16FC 0x004A170C 0x004A1724 0x004A1744 0x004A1784 0x004A17A4 0x004A17C0 0x004A1844 0x004A1860 0x004A1864 0x004A1894 0x004A18B0 0x004A18BC 0x004A18D8 0x004A18E0 0x004A18FC 0x004A1914 0x004A1938 0x004A199C 0x004A19F4 0x004A1A00 0x004A1A10 0x004A1A1C 0x004A1A28 0x004A1A3C 0x004A1A48 0x004A1A60 0x004A071C 0x004A08F4 0x004A0960 0x004A09C0 > "$out/worker-path-and-launch-strings.md"
+          python tools/scan_pe_pointer_refs.py analysis-input/EmwatMethods.bpl1 0x004A1784 "$out/output-path-pointer-refs.md" || true
+          python tools/list_td32_symbols.py analysis-input/EmwatMethods.bpl1 TGPImage SaveAdd GdipSaveImageToFile GdipSaveAdd TCreateTiff SeparateImages > "$out/gdiplus-tiff-symbols.md"
+          for target in 00481C5C 00481C64 00481C6C 00481C74 00481C7C 00481D14 004908AC 004908E4 00490950 004909B4 00490A18 00490A84 00490AE8 00490B28 00490B64 00490C10 004A0148; do
+            python tools/trace_pe_target.py analysis-input/EmwatMethods.bpl1 "0x$target" "$out/target-$target.md" || true
+          done
+          for target in 004908AC 004908E4 00490950 004909B4 00490A18 00490A84 00490AE8 00490B28 00490B64 00490C10; do
+            python tools/scan_pe_pointer_refs.py analysis-input/EmwatMethods.bpl1 "0x$target" "$out/interface-pointer-refs-$target.md" || true
+            python tools/scan_pe_pointer_refs_extended.py analysis-input/EmwatMethods.bpl1 "0x$target" "$out/interface-pointer-refs-extended-$target.md" || true
+          done
+          # Extended pointer scans found three groups of rel32 adjustor-thunk candidates.
+          # Trace each thunk entry (the E9 opcode is four bytes before the rel32 field)
+          # and dump the surrounding code windows; these are candidates until dispatch is mapped.
+          for target in 004845C1 004845C9 004845D1 004845D9 004845E1 004845E9 00484AD1 00484A71 00484A79 00484A81 00484A89 00484A91 00484A99 004849B1 004849D1 004849D9 00485A09 00485A11 00485A19 00485A21 00485A29 00485A31 00485A69; do
+            python tools/trace_pe_target.py analysis-input/EmwatMethods.bpl1 "0x$target" "$out/adjustor-thunk-$target.md" || true
+          done
+          python tools/dump_pe_window.py analysis-input/EmwatMethods.bpl1 0x004845B0 0x70 "$out/adjustor-thunk-group-4845.md"
+          python tools/dump_pe_window.py analysis-input/EmwatMethods.bpl1 0x00484A60 0x70 "$out/adjustor-thunk-group-484A.md"
+          python tools/dump_pe_window.py analysis-input/EmwatMethods.bpl1 0x00485A00 0x80 "$out/adjustor-thunk-group-485A.md"
+          python tools/list_td32_symbols.py analysis-input/EmwatMethods.bpl1 TGPImage IGPImage IGPImageFormat IGPEncoderParameters TCreateTiff SeparateImages > "$out/gdiplus-interface-symbols.md"
+          for table in 004846C0 00484B70 00485B08; do
+            python tools/dump_pe_window.py analysis-input/EmwatMethods.bpl1 "0x$table" 0x90 "$out/interface-table-$table.md"
+            python tools/scan_pe_pointer_refs.py analysis-input/EmwatMethods.bpl1 "0x$table" "$out/interface-table-refs-$table.md" || true
+            python tools/scan_pe_pointer_refs_extended.py analysis-input/EmwatMethods.bpl1 "0x$table" "$out/interface-table-refs-extended-$table.md" || true
+          done
+          for target in 004845C1 004845C9 004845D1 004845D9 004845E1 004845E9 00484A71 00484A79 00484A81 00484A89 00484A91 00484A99 00484AD1 00485A09 00485A11 00485A19 00485A21 00485A29 00485A31 00485A69; do
+            python tools/scan_pe_pointer_refs.py analysis-input/EmwatMethods.bpl1 "0x$target" "$out/adjustor-thunk-refs-$target.md" || true
+            python tools/scan_pe_pointer_refs_extended.py analysis-input/EmwatMethods.bpl1 "0x$target" "$out/adjustor-thunk-refs-extended-$target.md" || true
+          done
+          python tools/trace_td32_multi_procedures.py analysis-input/EmwatMethods.bpl1 "$out" 0x004A5F68 0x004A609C 0x004A90D4 0x004A9464 0x004A9884 0x004A9A08 0x004A9CB8 0x004AA148 0x004AA310 0x004AA33C 0x004AA340 0x004A0E88 0x004A121B 0x004A1370 0x004A1784 0x004A02B8 0x004A02C1 0x004A02D7 0x00481C5C 0x00481C64 0x00481C6C 0x00481C74 0x00481C7C 0x00481D14 0x004908AC 0x004908E4 0x00490950 0x004909B4 0x00490A18 0x00490A84 0x00490AE8 0x00490B28 0x00490B64 0x00490C10 0x004A0148
+          python tools/dump_pe_window.py analysis-input/EmwatMethods.bpl1 0x0064AF00 0x100 "$out/gdiplus-interface-table-window.md"
+          python tools/dump_pe_window.py analysis-input/EmwatMethods.bpl1 0x004846C0 0x100 "$out/igpimage-interface-vtable-4846C0.md"
+          python tools/dump_pe_window.py analysis-input/EmwatMethods.bpl1 0x00484B70 0x100 "$out/igpimage-interface-vtable-484B70.md"
+          python tools/dump_pe_window.py analysis-input/EmwatMethods.bpl1 0x00485B08 0x100 "$out/igpimage-interface-vtable-485B08.md"
+          python tools/scan_pe_pointer_ref_range.py analysis-input/EmwatMethods.bpl1 0x004846C0 0x004847C0 "$out/igpimage-interface-vtable-4846C0-refs.md" || true
+          python tools/scan_pe_pointer_ref_range.py analysis-input/EmwatMethods.bpl1 0x00484B70 0x00484C70 "$out/igpimage-interface-vtable-484B70-refs.md" || true
+          python tools/scan_pe_pointer_ref_range.py analysis-input/EmwatMethods.bpl1 0x00485B08 0x00485C08 "$out/igpimage-interface-vtable-485B08-refs.md" || true
+          python tools/scan_pe_pointer_ref_range.py analysis-input/EmwatMethods.bpl1 0x0064AF00 0x0064B020 "$out/gdiplus-interface-table-range-refs.md" || true
+          for target in 0064AF40 0064AF3C 0064AF44 0064AF38; do
+            python tools/scan_pe_pointer_refs_extended.py analysis-input/EmwatMethods.bpl1 "0x$target" "$out/gdiplus-interface-table-owner-$target.md" || true
+          done
+          python tools/scan_pe_pointer_refs_extended.py analysis-input/EmwatMethods.bpl1 0x0064AF94 "$out/gdiplus-interface-table-pointer-refs.md" || true
+          python tools/scan_td32_indirect_vtable_calls.py analysis-input/EmwatMethods.bpl1 "$out/indirect-vtable-call-sites.md" 0x48 0x4C 0x50 0x54 0x58 0x5C 0x60 0x64 0x68 0x6C 0x70 0x74 --modules=EmwatDocPrintHandlerUnit,CreateTiff
+          python tools/trace_td32_multi_callers.py analysis-input/EmwatMethods.bpl1 "$out/callers-batch.md" 0x004A5F68 0x004A609C 0x004A90D4 0x004A9464 0x004A9884 0x004A9A08 0x004A9CB8 0x004AA148 0x004AA310 0x004AA33C 0x004AA340 0x004A0E88 0x004A121B 0x004A1370 0x004A1784 0x004A02B8 0x004A02C1 0x004A02D7 0x00481C5C 0x00481C64 0x00481C6C 0x00481C74 0x00481C7C 0x00481D14 0x004908AC 0x004908E4 0x00490950 0x004909B4 0x00490A18 0x00490A84 0x00490C10 0x004A0148
+          python - <<'PY' > "$out/gdiplus-imports.md"
+          import pefile
+          pe = pefile.PE("analysis-input/EmwatMethods.bpl1", fast_load=False)
+          print("# GDI+ import inventory\n")
+          for entry in getattr(pe, "DIRECTORY_ENTRY_IMPORT", []):
+              dll = entry.dll.decode("ascii", "replace")
+              for imp in entry.imports:
+                  name = imp.name.decode("ascii", "replace") if imp.name else f"ordinal_{imp.ordinal}"
+                  if "gdip" in dll.lower() or "gdip" in name.lower() or "gdiplus" in dll.lower():
+                      print(f"- IAT `0x{imp.address:08X}`: `{dll}!{name}`")
+          PY
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: emwat-closure-next-print-worker
+          path: closure-next/print-worker/
+          if-no-files-found: warn
+          retention-days: 14
+  sign-data-producer:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m pip install pefile capstone
+      - name: Trace external SignData producer and request handoff
+        shell: bash
+        run: |
+          set -euo pipefail
+          out=closure-next/sign-data-producer
+          mkdir -p "$out"
+          python tools/trace_td32_multi_procedures.py analysis-input/EmwatMethods.bpl1 "$out" 0x004B7724 0x004B790A 0x004B7AEB 0x004B7B2F 0x004BC30C 0x004BC9DA 0x004BCA88 0x004C19C0 0x004C436C 0x005EE961
+          python tools/trace_td32_multi_callers.py analysis-input/EmwatMethods.bpl1 "$out/callers.md" 0x004B7724 0x004B790A 0x004B7AEB 0x004B7B2F 0x004BC30C 0x004BC9DA 0x004BCA88 0x004C19C0 0x004C436C
+          for target in 004B7724 004B790A 004B7AEB 004B7B2F 004C436C; do
+            python tools/scan_pe_pointer_refs_extended.py analysis-input/EmwatMethods.bpl1 "0x$target" "$out/refs-$target.md" || true
+          done
+          python tools/decode_pe_strings.py analysis-input/EmwatMethods.bpl1 0x004B78D0 0x004B78F0 0x004B790A 0x004B7920 0x004C1924 0x004C193C 0x004C1970 0x004C1998 > "$out/sign-data-producer-strings.md"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: emwat-closure-next-sign-data-producer
+          path: closure-next/sign-data-producer/
+          if-no-files-found: warn
+          retention-days: 14
+
+  image-file-lifecycle:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m pip install pefile capstone
+      - name: Trace image staging, temporary path and cleanup lifecycle
+        shell: bash
+        run: |
+          set -euo pipefail
+          out=closure-next/image-file-lifecycle
+          mkdir -p "$out"
+          python tools/trace_td32_multi_procedures.py analysis-input/EmwatMethods.bpl1 "$out" 0x004C436C 0x004AFE88 0x004AFEB8 0x004AFF08 0x004AFF10 0x004B7A9C 0x004B7ABD 0x004B7AEB 0x004B7B2F 0x004A0148
+          python tools/trace_td32_multi_callers.py analysis-input/EmwatMethods.bpl1 "$out/callers.md" 0x004C436C 0x004AFE88 0x004AFEB8 0x004AFF08 0x004AFF10 0x004A0148
+          for target in 004C436C 004AFE88 004AFEB8 004AFF08 004AFF10 004A0148; do
+            python tools/scan_pe_pointer_refs_extended.py analysis-input/EmwatMethods.bpl1 "0x$target" "$out/refs-$target.md" || true
+          done
+          python tools/decode_pe_strings.py analysis-input/EmwatMethods.bpl1 0x004C2D28 0x004C2D68 0x004C2D84 0x004C2DA4 0x004C2DC8 0x004A15EC 0x004A1634 0x004A1684 0x004A16A8 0x004A1744 0x004A1784 0x004A1844 0x004A1894 > "$out/image-path-and-output-strings.md"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: emwat-closure-next-image-file-lifecycle
+          path: closure-next/image-file-lifecycle/
+          if-no-files-found: warn
+          retention-days: 14
+
+  gdiplus-dispatch-closure:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m pip install pefile capstone
+      - name: Resolve GDI+ interface dispatch and TIFF encoder lifecycle
+        shell: bash
+        run: |
+          set -euo pipefail
+          out=closure-next/gdiplus-dispatch
+          mkdir -p "$out"
+          python tools/trace_td32_multi_procedures.py analysis-input/EmwatMethods.bpl1 "$out" 0x004A0148 0x004908E4 0x00490950 0x004909B4 0x00490A18 0x00490A84 0x00490AE8 0x00490B28 0x00490C10 0x00481C64 0x00481C6C 0x00481C74 0x00481C7C
+          python tools/scan_td32_indirect_vtable_calls.py analysis-input/EmwatMethods.bpl1 "$out/indirect-interface-slots.md" 0x48 0x58 0x5C 0x70 0x74 --modules=CreateTiff,EmwatDocPrintHandlerUnit
+          for table in 004846C0 00484B70 00485B08; do
+            python tools/dump_pe_window.py analysis-input/EmwatMethods.bpl1 "0x$table" 0x100 "$out/interface-table-$table.md"
+            python tools/scan_pe_pointer_ref_range.py analysis-input/EmwatMethods.bpl1 "0x$table" "$((0x$table + 0x100))" "$out/interface-table-refs-$table.md" || true
+          done
+          python tools/dump_pe_window.py analysis-input/EmwatMethods.bpl1 0x0064AF00 0x100 "$out/gdiplus-method-table.md"
+          python tools/scan_bpl_package_imports.py analysis-input/EmwatMethods.bpl1 0x006307C8 0x006307CC 0x006307D0 0x006307D4 0x006307D8 0x006307DC 0x006307EC > "$out/gdiplus-import-slots.md"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: emwat-closure-next-gdiplus-dispatch
+          path: closure-next/gdiplus-dispatch/
+          if-no-files-found: warn
+          retention-days: 14
