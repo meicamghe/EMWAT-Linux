@@ -204,7 +204,7 @@ def create_desktop_application(
 
         bridge_status = Gtk.Label(
             label=(
-                f"وضعیت: {bridge_supervisor.state.value}"
+                "وضعیت: در حال بررسی سرویس…"
                 if bridge_supervisor is not None
                 else "وضعیت: مدیریت‌شده توسط systemd؛ برای جزئیات emwat-linux-doctor را اجرا کنید"
             )
@@ -221,31 +221,60 @@ def create_desktop_application(
         bridge_stop = Gtk.Button(label="توقف سرویس")
         bridge_actions.append(bridge_start)
         bridge_actions.append(bridge_stop)
-        bridge_start.set_sensitive(bridge_supervisor is not None)
-        bridge_stop.set_sensitive(
-            bridge_supervisor is not None
-            and bridge_supervisor.state.value in ("running", "failed")
-        )
+        # A controller query can involve systemd and HTTP timeouts. Never
+        # perform it while constructing or updating GTK widgets.
+        bridge_start.set_sensitive(False)
+        bridge_stop.set_sensitive(False)
 
         if bridge_supervisor is not None:
             from gi.repository import GLib
 
-            def refresh_bridge_controls() -> bool:
+            status_poll_lock = threading.Lock()
+            status_poll_active = False
+
+            def apply_bridge_snapshot(state_value: str, failure: Any) -> bool:
+                nonlocal status_poll_active
+                with status_poll_lock:
+                    status_poll_active = False
                 if not window.get_visible():
                     return GLib.SOURCE_REMOVE
-                state = bridge_supervisor.state
-                failure = bridge_supervisor.failure
                 bridge_status.set_text(
-                    f"وضعیت: {state.value}"
+                    f"وضعیت: {state_value}"
                     + (f" — خطا: {failure}" if failure is not None else "")
                 )
-                busy = state.value in ("starting", "stopping")
+                busy = state_value in ("starting", "stopping")
                 bridge_start.set_sensitive(
-                    not busy and state.value in ("idle", "stopped", "failed")
+                    not busy and state_value in ("idle", "stopped", "failed")
                 )
                 bridge_stop.set_sensitive(
-                    not busy and state.value in ("running", "failed")
+                    not busy and state_value in ("running", "failed")
                 )
+                return GLib.SOURCE_REMOVE
+
+            def refresh_bridge_controls() -> bool:
+                nonlocal status_poll_active
+                if not window.get_visible():
+                    return GLib.SOURCE_REMOVE
+                with status_poll_lock:
+                    if status_poll_active:
+                        return GLib.SOURCE_REMOVE
+                    status_poll_active = True
+
+                def query_status() -> None:
+                    try:
+                        state = bridge_supervisor.state
+                        state_value = str(getattr(state, "value", state))
+                        failure = bridge_supervisor.failure
+                    except BaseException as exc:
+                        state_value = "failed"
+                        failure = f"service_status_query_failed:{type(exc).__name__}"
+                    GLib.idle_add(apply_bridge_snapshot, state_value, failure)
+
+                threading.Thread(
+                    target=query_status,
+                    name="emwat-bridge-status-query",
+                    daemon=True,
+                ).start()
                 return GLib.SOURCE_REMOVE
 
             def poll_bridge_state() -> bool:
@@ -254,13 +283,15 @@ def create_desktop_application(
                 refresh_bridge_controls()
                 return GLib.SOURCE_CONTINUE
 
-            # A serving thread can fail without a button action. Poll the
-            # supervisor on GTK's main context so the failure is visible.
+            # The GTK main context only schedules status work. systemctl and
+            # health HTTP queries run in one bounded background worker at a time.
+            GLib.idle_add(refresh_bridge_controls)
             GLib.timeout_add_seconds(BRIDGE_STATUS_POLL_SECONDS, poll_bridge_state)
 
             def run_bridge_operation(operation: Any) -> None:
                 bridge_start.set_sensitive(False)
                 bridge_stop.set_sensitive(False)
+                bridge_status.set_text("وضعیت: عملیات سرویس در حال اجراست…")
 
                 def worker() -> None:
                     try:
@@ -269,7 +300,7 @@ def create_desktop_application(
                                 return
                             operation()
                     except BaseException:
-                        # The supervisor retains the authoritative exception.
+                        # The controller retains the authoritative failure.
                         pass
                     GLib.idle_add(refresh_bridge_controls)
 
