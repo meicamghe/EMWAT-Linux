@@ -1,86 +1,17 @@
-## User acceptance update — 2026-12-15 (bridge heartbeat)
+# Historical project-status log
 
-- **User-observed:** `curl -i --max-time 5 'http://127.0.0.1:1984/?heartbeat'` returned HTTP `200` with body `TickTack`.
-- Together with the previously reported user-unit `enabled`/`active` state and `/healthz` HTTP 200 / `{"status":"ok"}`, both bridge probes are now confirmed in the current session.
-- Clean reboot/login readiness without manual restart and a successful real Almas request remain unverified. U-01 remains open; this report does not imply a merge or release approval.
+> **Current status authority as of 2026-12-15:** [README](../README.md), [user acceptance register](USER-ACCEPTANCE-AND-OPEN-ISSUES-2026-12-13.md), [release acceptance matrix](RELEASE-ACCEPTANCE-MATRIX.md), and [repository-wide audit](REPOSITORY-WIDE-AUDIT-2026-12-15.md). This file preserves chronological evidence and older snapshots. Do not treat a historical heading, branch name, PR state or "current" label below as the live repository state without checking the current authority files and GitHub head.
 
-## User acceptance update — 2026-12-15 (bridge HTTP health)
+## Current pointer — 2026-12-15
 
-- **User-observed:** `curl -i --max-time 5 http://127.0.0.1:1984/healthz` returned HTTP `200` with body `{"status":"ok"}`.
-- Combined with the user's earlier `is-active=active` and `is-enabled=enabled` results, this confirms the user service was enabled/active and its health endpoint responded successfully in the current session.
-- Heartbeat (`/?heartbeat`), successful real Almas request, and clean reboot/login readiness remain unverified. U-01 stays open; no PR merge or release approval follows.
+- Product scope is native Linux; Wine is not part of the final runtime.
+- The user confirmed the GTK management window is visible and one real letter open/save/close smoke test succeeded.
+- Service enabled/active and HTTP health/heartbeat passed in a checked session, but after one reboot the first Almas request did not reliably open Writer; a manual bridge restart restored that occurrence. Issue #24 remains open.
+- Critical open gates: primary LibreOffice profile (#23), post-boot Almas readiness (#24), signature/image path (#31), read-only/protected letter semantics (#37), plus service/UI/process lifecycle issues #33, #35, #39 and #41.
+- Do not merge the stacked PR chain directly into `main`; it is thousands of commits ahead and the root PR is dirty. A clean integration branch is required.
+- No production release is approved. The user's actual-test acceptance gate remains in force.
 
-# Current engineering status — 2026-12-13
-
-> این بخش وضعیت جاری را ثبت می‌کند. یادداشت‌های پس از جداکننده تاریخچه‌اند و نباید به‌عنوان وضعیت فعلی تفسیر شوند.
-
-## User acceptance update — 2026-12-15 (bridge service enablement)
-
-- **User-observed:** `systemctl --user is-enabled emwat-linux-bridge.service` returned `enabled`, in addition to the previously reported `is-active` result of `active`.
-- This confirms the user unit is enabled and was active at the time of the checks. It does not prove the service becomes ready after a clean reboot/login, nor that HTTP health/heartbeat and a real Almas request succeed. U-01 remains open for those checks; no runtime change or PR merge is implied.
-
-## User acceptance update — 2026-12-15 (bridge service state)
-
-- **User-observed:** `systemctl --user is-active emwat-linux-bridge.service` returned `active`.
-- This confirms the per-user bridge service was active at the time of the check. It does not establish HTTP health/heartbeat, enabled-at-boot behavior, readiness after a clean reboot/login, or successful Almas requests. Keep U-01 open pending those checks; no runtime change or PR merge is implied.
-
-## User acceptance update — 2026-12-15 (letter open/save/close)
-
-- **User-observed:** the user reports that opening a letter, saving it, and closing LibreOffice are OK in the tested workflow.
-- Record this as a successful single-workflow smoke test for letter open, save and LibreOffice close. It does not yet establish repeated-session stability, Save/Don't Save/Cancel behavior, save/reopen content fidelity, Almas return persistence, or role-refresh-triggered shutdown behavior.
-- U-07 is partially user-verified for the reported path; retain the broader lifecycle cases as open. No runtime code change or PR merge is implied.
-
-## User acceptance update — 2026-12-15
-
-- **User-observed:** the user reports that the EMWAT management window is OK. Record this as a successful management-window launch/visibility check only.
-- **Not yet established by this report:** correctness of the displayed service state, Start/Stop controls, automatic service readiness after reboot, or the real Almas/Writer workflow. Keep those acceptance checks open until separately reported.
-- No runtime code change or PR merge is implied by this observation.
-
-## PR #13 — automatic private diagnostics
-
-- Branch: `fix/automatic-private-open-diagnostics-20261213`; Draft/open/unmerged.
-- Its head `14a5c0ec0229a404870122c56e457fbdfc7bdb6d` completed all four workflows successfully: Python bridge, LibreOffice UNO integration, Debian package, and Ubuntu 26.04 offline installer.
-- It enables metadata-only local diagnostics by default, preserves `EMWAT_DIAGNOSTICS=0` opt-out, and writes partial reports when Writer inventory fails.
-- This PR does not implement signature insertion or the result-text path.
-
-## PR #14 — exact Writer result-text updates
-
-- Branch: `fix/native-field-result-text-20261213`; Draft/open, stacked on PR #13. No merge or release integration has been performed.
-- Adds exact `Field.Result.Text` updates for matching Writer `DocInfo.Custom` anchors. The update verifies exact field identity, Writer enumeration index, implementation name, custom-field Name, and anchor length; ambiguous/missing/image/external targets are left untouched.
-- Keeps `LetterRegistrationNo` and `letterId` separate. Custom-property updates and result-text updates are reported separately.
-- The latest integration fixture creates real `DocInfo.Custom` Writer fields through UNO rather than assuming that a `docProps/custom.xml` entry alone imports a matching DOCX field. It covers `Receivers`, `ccReceivers`, `LetterRegistrationDate`, `LetterRegistrationNo`, the separate custom-property path for `ProduceDate`, `LetterProducerName`, and `letterId`, plus save/export/reopen persistence. This validates the Writer range-update mechanism; it does not prove that the user's Almas-generated DOCX imports every field into Writer.
-- All four workflows passed on code/test head `ae5f5ae88e99b29a16292a07af6547832c943d47`: Python bridge, LibreOffice UNO integration, Linux application Debian package, and Ubuntu 26.04 offline installer. The offline workflow validated shell syntax and systemd configuration, built the dependency-complete archive, installed it in a clean container with networking disabled, verified the three supported UNO ABI package metadata entries, and uploaded the artifact.
-- CI artifact: `emwat-linux-offline-ubuntu-26.04-amd64`, artifact ID `16667086234`, ZIP size `145,677,303` bytes. Independently downloaded and inspected: outer ZIP SHA-256 `54088f24adc1df1d1cf17f1032c15800d0d95db5b9205dc0a740b9ce32ff0e2f`; inner TAR.GZ SHA-256 `878b1f45c51284753c27e336d2989fdb62541950ca3178892e1e1e7331bbf58c`. All 236 entries in `SHA256SUMS` passed. The archive contains 229 DEB packages, no LibreOffice packages, and no fonts; it includes the EMWAT `0.1.0` package and three `python3-uno` bindings for the supported Writer ABIs.
-- This is a CI-verified candidate offline test bundle, not final production acceptance. The UNO fixture proves the Writer update mechanism, not the Almas DOCX importer. Live Almas persistence, signature rendering and physical printer/scanner acceptance remain open.
-
-## Findings from the supplied full/half diagnostics
-
-1. `Receivers` is an exact Writer custom text-field match in both letters, but the imported `SwXTextField` has no writable `Content` property. The new path writes only its verified anchor range.
-2. The two letters use different destinations: in `half`, `LetterRegistrationDate` and `LetterRegistrationNo` are result-text candidates; in `full`, they use the existing custom-property path.
-3. `letterId` is a distinct target and remains independent from `LetterRegistrationNo`.
-4. `ReceiverDeps` and `ReceiverCeremonialUnits` remain unmapped in the supplied `half` report.
-5. The supplied full report has `unsupported_image_payload_format`; the half report records an empty `signData` payload and missing optional image bindings. `letterImages` is absent in both reports. PR #14 now adds diagnostic-only per-field image error capture (index, fixed error code, payload length and coarse kind) plus a value-free check for non-null Writer `Graphic` data, while preserving strict image application behavior.
-6. `Image1` is not identified as a specific signer image. No arbitrary image-to-signature mapping is made.
-
-## Recipient layout diagnostics
-
-Writer inspection now records safe paragraph metadata from a field anchor: `ParaAdjust`, `WritingMode`, `ParaLastLineAdjust`, and `ParaExpandSingleWord`. No paragraph alignment or writing direction is modified automatically. The two supplied reports do not contain these properties, so forcing right alignment or disabling justification without a new verified layout result would be a guess.
-
-## Signature implementation boundary
-
-The native Windows `signData` path splits the external string by caption-item metadata, decodes each segment by its encoding selector, and passes the result into an ImageGear image-path consumer. It is not a single raw PNG byte array. The decoded path producer/staging/lifetime and a matching non-empty fixture remain unclosed. PR #14 does not claim signature insertion or Windows image-path parity.
-
-## Release gates
-
-- Complete and inspect CI on the latest PR #14 head.
-- Build a fresh Ubuntu 26.04 offline artifact from the verified integrated code only after CI passes.
-- Verify recipient paragraph alignment using the new layout metadata; do not apply blanket right-align/RTL changes.
-- Resolve real image source, target frame/anchor, staging and save/reopen persistence using a sanitized fixture.
-- Validate live Almas open/edit/save/return persistence.
-- Validate physical printer/scanner devices and drivers.
-
-The previous offline artifact remains a CI-verified test bundle, not a final accepted production release. No PR was merged and no final package is claimed.
-
+Older entries below are retained for traceability, not as current instructions or acceptance status.
 ---
 
 # Latest engineering status — 2026-11-28 (SignData and TIFF follow-up)
