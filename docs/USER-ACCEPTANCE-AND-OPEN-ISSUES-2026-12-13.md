@@ -62,6 +62,8 @@ This is the consolidated current reference for implementation progress, automate
 
 ## User acceptance update — 2026-12-15
 
+- **Letter workflow:** user reports opening a letter, saving it and closing LibreOffice are OK. Count this as one successful real-workflow smoke test only; do not close U-07 until repeated sessions and Save/Don't Save/Cancel plus Almas return/reopen persistence are verified.
+
 - **Management window:** user reports “پنجره مدیریت ok”. This confirms the window itself is visible/working in the user's test. It does not by itself confirm service-state accuracy, Start/Stop controls, post-reboot auto-start, or Almas/Writer integration. U-02 is therefore partially verified, not fully closed.
 - No merge or release approval follows from this single observation.
 
@@ -75,7 +77,7 @@ This is the consolidated current reference for implementation progress, automate
 | U-04 | Word/Writer post-save date and upper-left number layout/order | Open | Real Almas before/after render and saved/reopened DOCX comparison |
 | U-05 | Unexpected line break/spacing after date and number | Open | Anchor/paragraph/run evidence across write, save/export and Almas reopen |
 | U-06 | Role changes not reflected after save/subsequent selection | Partial automated evidence: PR #15 UNO fixture passes a second changed WordConfig after save/reopen for mapped recipient/CC/date/registration/producer/letterId fields; PR #20 adds controlled capture of real Almas requests; live-session role events remain open | Paired Almas requests; determine second request vs live-session event and verify sender/actioner/signer mappings |
-| U-07 | LibreOffice does not always close/exit correctly | PR #21 passed UNO integration, Python transport and Ubuntu installer CI with process-exit assertions after export/round-trip. Interactive desktop close during real Almas role-refresh remains open | Repeated real sessions; Save, Don't Save and Cancel process lifecycle |
+| U-07 | LibreOffice does not always close/exit correctly | **Partially user-verified (2026-12-15):** user reports letter open, save and LibreOffice close are OK in the tested workflow. PR #21 also has CI process-exit assertions. Repeated-session stability, Save/Don't Save/Cancel paths and role-refresh-triggered close remain open. | Repeat real Almas sessions; test Save, Don't Save and Cancel; verify final returned document and process exit |
 | U-08 | Recipient wrapping/layout varies between letters | Open pending reproducible case | Same sanitized DOCX and before/after render |
 | U-09 | Signature/image display | Open pending exact payload/target proof | Non-empty sanitized payload, signer mapping, staging, render, save/reopen |
 | U-10 | Bottom-left `LetterRegistrationNo` | Appears correct per latest user clarification; regression check only | Verify after final save, close and reopen |
