@@ -395,3 +395,48 @@ def test_reports_signature_field_pair_presence_without_values(tmp_path):
         "private-signer-start", "private-signer-end",
     ):
         assert secret not in encoded
+
+
+
+def test_office_lifecycle_trace_is_private_bounded_and_value_free(tmp_path):
+    collector = LocalDiagnosticCollector(tmp_path)
+    path = collector.write_office_lifecycle_event(
+        session_id="office-session-123", event="process_started"
+    )
+    collector.write_office_lifecycle_event(
+        session_id="office-session-123", event="uno_connected"
+    )
+    collector.write_office_lifecycle_event(
+        session_id="office-session-123", event="document_loaded"
+    )
+    records = [json.loads(line) for line in path.read_text(encoding="utf-8").splitlines()]
+    assert [item["event"] for item in records] == [
+        "process_started", "uno_connected", "document_loaded"
+    ]
+    assert all(item["schema"] == "emwat-linux-office-lifecycle-v1" for item in records)
+    assert all(item["session_id"] == "office-session-123" for item in records)
+    assert path.stat().st_mode & 0o777 == 0o600
+    assert tmp_path.stat().st_mode & 0o777 == 0o700
+    assert all(set(item) == {"schema", "created_utc", "session_id", "event"} for item in records)
+
+
+def test_office_lifecycle_trace_rejects_untrusted_event_and_session_values(tmp_path):
+    collector = LocalDiagnosticCollector(tmp_path)
+    for session_id in ("../outside", "bad/session", "", "x" * 129):
+        try:
+            collector.write_office_lifecycle_event(
+                session_id=session_id, event="process_started"
+            )
+        except ValueError as exc:
+            assert "invalid_lifecycle_session_id" in str(exc)
+        else:
+            raise AssertionError("unsafe lifecycle session id was accepted")
+    try:
+        collector.write_office_lifecycle_event(
+            session_id="safe-session", event="arbitrary-sensitive-document-path"
+        )
+    except ValueError as exc:
+        assert "invalid_office_lifecycle_event" in str(exc)
+    else:
+        raise AssertionError("unapproved lifecycle event was accepted")
+    assert not list(tmp_path.glob("office-lifecycle-*.jsonl"))
