@@ -38,7 +38,7 @@ import sys
 
 try:
     with open(f"/proc/{int(sys.argv[1])}/environ", "rb") as stream:
-        entries = stream.read().split(b"\\0")
+        entries = stream.read().split(b"\0")
 except (OSError, ValueError, IndexError):
     raise SystemExit(1)
 
