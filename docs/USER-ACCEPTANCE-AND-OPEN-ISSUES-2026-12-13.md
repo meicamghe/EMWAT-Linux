@@ -62,6 +62,8 @@ This is the consolidated current reference for implementation progress, automate
 
 ## User acceptance update — 2026-12-15
 
+- **Bridge HTTP health:** user reports `/healthz` returned HTTP `200` with `{"status":"ok"}`. Together with `enabled` and `active`, this verifies service health in the current session only. Heartbeat, real Almas request and clean reboot/login readiness remain open; U-01 stays open.
+
 - **Bridge service:** user reports `systemctl --user is-active emwat-linux-bridge.service` returned `active` and `systemctl --user is-enabled emwat-linux-bridge.service` returned `enabled`. This confirms the unit is enabled and active at check time. HTTP health/heartbeat, clean reboot/login readiness and successful Almas request remain unverified; U-01 stays open.
 
 
@@ -74,7 +76,7 @@ This is the consolidated current reference for implementation progress, automate
 
 | ID | Issue | Current status | Acceptance evidence required |
 |---|---|---|---|
-| U-01 | Bridge not ready after install/reboot until manual restart | **Partially user-verified (2026-12-15):** unit reports `enabled` and `active` in the current session. Clean reboot/login readiness and HTTP/Almas checks remain open. PR #16 and #22 CI evidence is supporting automation only. | Clean boot/login, no manual command, health + heartbeat + successful real Almas request |
+| U-01 | Bridge not ready after install/reboot until manual restart | **Partially user-verified (2026-12-15):** unit reports `enabled` and `active`, and `/healthz` returns HTTP `200` with `{"status":"ok"}` in the current session. Heartbeat, clean reboot/login readiness and a successful real Almas request remain open. PR #16 and #22 CI evidence is supporting automation only. | Clean boot/login, no manual command, health + heartbeat + successful real Almas request |
 | U-02 | EMWAT management window absent after install | **Partially user-verified (2026-12-15):** user reports management window is OK; count only window launch/visibility as passed. Accurate live service status, Start/Stop behavior and close-with-service-running remain open. | Verify displayed status against systemd; test Start/Stop and confirm closing the window leaves the service running |
 | U-03 | Recovery of latest edited letters from management UI | PR #18 adds immediate baseline and confirmed-save capture; PR #18 head `86ca87b` passed all four CI workflows (UNO integration, Python transport, Debian package, Ubuntu 26.04 offline installer). Installed UI and failure/restore acceptance remain open | Snapshot during edit/failure, visible list, restore, original preserved |
 | U-04 | Word/Writer post-save date and upper-left number layout/order | Open | Real Almas before/after render and saved/reopened DOCX comparison |
