@@ -56,6 +56,8 @@ A normal clone of `main` therefore does not contain much of the current applicat
 - The current PR #26 chain compares as 2,866 commits ahead and 21 behind `main`.
 - The 21 main-only commits add/modify `service/emwat-linux-bridge.service`, `service/install-user-service.sh`, `service/emwat-linux-session-start.sh`, README/status docs and the sanitized `full.json`/`half.json` metadata reports. These changes must be reviewed, not discarded.
 - Main's service unit uses `TimeoutStopSec=10` and the old `service/` venv installer. The active development branch uses `packaging/systemd/emwat-linux-bridge.service` with `TimeoutStopSec=infinity`, explicit `KillMode=control-group`, and the packaged Debian/offline installer path. A clean integration must select one authoritative unit/installer and ensure it is the one covered by CI.
+- Main's README still says no `EditWordDocument` handler is registered, while the active development branch has a native EditWordDocument handler and Writer/UNO path. Cloning `main` is therefore not equivalent to testing the active candidate.
+- Main's README says Wine is not part of the final solution, but its `AGENTS.md` still calls Wine 11 the current target. The audit branch corrects AGENTS; until the stack is integrated, this instruction mismatch remains on default `main`.
 - PRs #26–#32 are stacked on earlier branches; PRs #34, #36, #40 and #42 continue the stack.
 - Integration is tracked in Issue #43.
 
