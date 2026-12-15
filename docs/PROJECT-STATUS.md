@@ -1,3 +1,9 @@
+## User acceptance update — 2026-12-15 (bridge heartbeat)
+
+- **User-observed:** `curl -i --max-time 5 'http://127.0.0.1:1984/?heartbeat'` returned HTTP `200` with body `TickTack`.
+- Together with the previously reported user-unit `enabled`/`active` state and `/healthz` HTTP 200 / `{"status":"ok"}`, both bridge probes are now confirmed in the current session.
+- Clean reboot/login readiness without manual restart and a successful real Almas request remain unverified. U-01 remains open; this report does not imply a merge or release approval.
+
 ## User acceptance update — 2026-12-15 (bridge HTTP health)
 
 - **User-observed:** `curl -i --max-time 5 http://127.0.0.1:1984/healthz` returned HTTP `200` with body `{"status":"ok"}`.
