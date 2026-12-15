@@ -23,7 +23,7 @@ This audit checks repository structure, branch/PR integration, issues, code path
 | High | Per-letter temporary LibreOffice profiles cause repeated first-run interface selection and do not preserve normal desktop preferences | **Issue #23**, architecture documented; implementation not done |
 | High | Signature image data is not automatically decoded/staged/mapped in the normal Linux open path; `letterImages` grammar and Writer anchors remain incomplete | **Issue #31**, metadata-only tool in PR #32 |
 | High | Current public repository includes large proprietary/extracted analysis materials despite project instructions against committing extracted proprietary assets | Provenance/visibility review required; no deletion made |
-| Medium | 89 workflows, 204 docs and 4,117 Actions artifacts create substantial maintenance/CI noise | Narrow analysis triggers and define retention policy |
+| Medium | 89 workflows, 204 docs and 4,154 Actions artifacts create substantial maintenance/CI noise | Narrow analysis triggers and define retention policy |
 | Medium | Printer/scanner UI launches external system tools; native SANE backend is not wired into the production Almas method registry or an integrated scan workflow | Partial scope only; physical hardware acceptance open |
 | Medium | Default Recovery storage is owner-only but plaintext; AES-GCM/Secret Service is optional and not enabled in the default deployment | Security/product decision required |
 | Medium | No repository `LICENSE` or `SECURITY.md` is present | Decide public/private and legal/support posture |
@@ -85,7 +85,7 @@ The production runtime uses `request_drain_timeout_seconds=None` and the systemd
 
 **Confirmed UI responsiveness defect:** the installed GTK controller's `state` property synchronously calls `systemctl --user show` and may call the loopback health endpoint. The GTK main context previously read it while building the initial window and during periodic status refresh, allowing up to approximately 5.5 seconds of UI blocking when the systemd manager or HTTP endpoint was slow.
 
-**Candidate correction:** PR #40 moves status reads to one background worker at a time and applies snapshots through `GLib.idle_add`. Initial rendering shows a checking state and keeps buttons disabled until the first snapshot. A blocking-controller GTK test verifies that the main context continues processing callbacks and overlapping polls are prevented. Four workflows were queued on the new head; target Ubuntu acceptance remains required.
+**Candidate correction:** PR #40 moves status reads to one background worker at a time and applies snapshots through `GLib.idle_add`. Initial rendering shows a checking state and keeps buttons disabled until the first snapshot. A blocking-controller GTK test verifies that the main context continues processing callbacks and overlapping polls are prevented. The first two GTK runs exposed test/ordering defects; the latest head `60617652238db2455f654cbe6d571539e821cb48` is queued across 11 workflows. Target Ubuntu acceptance remains required.
 
 ### 3.4 Reboot readiness — Issue #24
 
@@ -215,8 +215,9 @@ This audit documentation branch:
 - updates README current status and release blockers;
 - corrects GTK control documentation to distinguish the in-process BridgeSupervisor from the installed systemd controller;
 - consolidates contradictory 2026-12-15 user acceptance statements;
+- marks PROJECT-STATUS and SESSION-HANDOFF as historical logs with current-status pointers;
 - updates systemd boot-readiness guidance;
 - adds the current CI/integration/release checkpoint to the release matrix;
-- tracks concrete code defects separately in Issues #33, #35 and #37 and candidate fixes in PRs #34 and #36.
+- tracks concrete code defects separately in Issues #33, #35, #37, #39, #41 and #43 and candidate fixes in PRs #34, #36, #40 and #42.
 
 No PR was merged, no branch or binary was deleted, no production release was created, and no claim of target-machine acceptance was added.
