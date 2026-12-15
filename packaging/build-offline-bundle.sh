@@ -132,7 +132,7 @@ docker run --rm --platform linux/amd64 \
           [ -f "$package_file" ] || continue
           package_name=$(dpkg-deb -f "$package_file" Package)
           case "$package_name" in
-            fonts-*|ttf-*|otf-*|gsfonts|gsfonts-*|ghostscript|libgs*)
+            fonts-*|ttf-*|otf-*|gsfonts|gsfonts-*|ghostscript|ghostscript-*|libgs[0-9]*|libgs-dev|libgs-common)
               echo "Unexpected bundled font/ghostscript package: $package_name" >&2
               exit 1
               ;;
