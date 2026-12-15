@@ -375,7 +375,7 @@ def create_desktop_application(
                             current_state_value = "failed"
 
                     def finish_close() -> bool:
-                        nonlocal close_worker_active, close_approved
+                        nonlocal close_worker_active, close_approved, close_failure_visible
                         close_worker_active = False
                         if (
                             failure is None
