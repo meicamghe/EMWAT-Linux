@@ -51,6 +51,7 @@ EMWAT واسط محلی بین اتوماسیون تحت وب الماس گام 
 گزارش کامل وضعیت، شواهد، موارد نامشخص و گام‌های بعدی در این فایل نگهداری می‌شود:
 
 - [گزارش وضعیت و نقطه ادامه پروژه](docs/PROJECT-STATUS.md)
+- [راهنمای اصلی عملیات سرویس و نشست دسکتاپ](docs/EMWAT-SYSTEMD-SERVICE-OPERATIONS.md)
 - [فهرست رشته‌ها و متدهای EmwatMethods.bpl](docs/EMWATMETHODS-STRING-INVENTORY-2026-11-29.md)
 - [رفع شکست CI نصب‌کننده آفلاین Ubuntu 26.04](docs/OFFLINE-INSTALLER-CI-FIX-2026-11-29.md)
 - [نقشه جامع پوشش مهندسی معکوس و اولویت‌بندی کارها](docs/REVERSE-ENGINEERING-MASTER-PLAN.md)
