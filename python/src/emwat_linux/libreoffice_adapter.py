@@ -338,6 +338,19 @@ class LibreOfficeAdapter:
             raise TypeError("diagnostics_enabled_must_be_boolean")
         self._diagnostics = LocalDiagnosticCollector(diagnostics_root) if diagnostics_enabled else None
 
+    def _record_lifecycle(self, session_id: str | None, event: str) -> None:
+        """Write value-free office lifecycle metadata without affecting the document flow."""
+        if self._diagnostics is None or session_id is None:
+            return
+        try:
+            self._diagnostics.write_office_lifecycle_event(
+                session_id=session_id,
+                event=event,
+            )
+        except Exception:
+            # Diagnostics must never prevent a letter from opening, saving, or closing.
+            return
+
     def _uno_runtime(self) -> object:
         if self._uno is None:
             try:
@@ -388,6 +401,7 @@ class LibreOfficeAdapter:
         handle: _OfficeHandle | None = None
         try:
             recovery_session_id = self._recovery_store.create_session()
+            self._record_lifecycle(recovery_session_id, "request_accepted")
             extension = _source_extension(request.document_bytes)
             source_path = work_dir / ("incoming" + extension)
             saved_state_path = work_dir / "last-saved.doc"
@@ -413,7 +427,9 @@ class LibreOfficeAdapter:
                 stderr=subprocess.DEVNULL,
                 start_new_session=True,
             )
+            self._record_lifecycle(recovery_session_id, "process_started")
             context = self._connect(port, process)
+            self._record_lifecycle(recovery_session_id, "uno_connected")
             manager = context.ServiceManager
             desktop = manager.createInstanceWithContext(
                 "com.sun.star.frame.Desktop", context
@@ -430,6 +446,7 @@ class LibreOfficeAdapter:
             )
             if document is None:
                 raise RuntimeError("libreoffice_failed_to_open_document")
+            self._record_lifecycle(recovery_session_id, "document_loaded")
 
             snapshot_properties = (
                 self._property(uno, "FilterName", "MS Word 97"),
@@ -459,6 +476,7 @@ class LibreOfficeAdapter:
             self._recovery_store.save_snapshot(
                 recovery_session_id, initial_saved_payload
             )
+            self._record_lifecycle(recovery_session_id, "initial_snapshot_saved")
             handle = _OfficeHandle(
                 process=process,
                 document=document,
@@ -540,6 +558,10 @@ class LibreOfficeAdapter:
             handle.recovery_thread.start()
             return handle
         except Exception:
+            self._record_lifecycle(recovery_session_id, "open_failed")
+            if process is not None and process.poll() is not None:
+                self._record_lifecycle(recovery_session_id, "process_exited")
+            self._record_lifecycle(recovery_session_id, "cleanup_started")
             if handle is not None:
                 handle.recovery_stop.set()
                 if handle.recovery_thread is not None and handle.recovery_thread.is_alive():
@@ -552,6 +574,7 @@ class LibreOfficeAdapter:
                     self._recovery_store.remove_session(recovery_session_id)
                 except Exception:
                     pass
+            self._record_lifecycle(recovery_session_id, "cleanup_completed")
             raise
 
     def _capture_confirmed_saved_state(
@@ -874,11 +897,14 @@ class LibreOfficeAdapter:
         )
         while not handle.closed.wait(self._poll_interval):
             if handle.process.poll() is not None:
+                self._record_lifecycle(handle.recovery_session_id, "process_exited")
                 self._cleanup(handle)
                 raise RuntimeError("libreoffice_exited_without_document_close")
             if deadline is not None and time.monotonic() >= deadline:
+                self._record_lifecycle(handle.recovery_session_id, "close_timeout")
                 self._cleanup(handle)
                 raise RuntimeError("libreoffice_close_timeout")
+        self._record_lifecycle(handle.recovery_session_id, "document_closed")
         handle.recovery_stop.set()
         if handle.recovery_thread is not None:
             handle.recovery_thread.join(timeout=self._connect_timeout)
@@ -907,6 +933,7 @@ class LibreOfficeAdapter:
             payload = output_path.read_bytes()
             if not payload.startswith(_CFB_SIGNATURE):
                 raise RuntimeError("libreoffice_export_not_legacy_word_format")
+            self._record_lifecycle(handle.recovery_session_id, "export_completed")
             try:
                 self._recovery_store.remove_session(handle.recovery_session_id)
             except Exception as exc:
@@ -917,6 +944,7 @@ class LibreOfficeAdapter:
             self._cleanup(handle)
 
     def _cleanup(self, handle: _OfficeHandle) -> None:
+        self._record_lifecycle(handle.recovery_session_id, "cleanup_started")
         handle.recovery_stop.set()
         if handle.recovery_thread is not None:
             handle.recovery_thread.join(timeout=2)
@@ -928,6 +956,7 @@ class LibreOfficeAdapter:
                 self._recovery_store.remove_session(handle.recovery_session_id)
         except Exception as exc:
             handle.recovery_error = exc
+        self._record_lifecycle(handle.recovery_session_id, "cleanup_completed")
 
 
 __all__ = ["LibreOfficeAdapter"]

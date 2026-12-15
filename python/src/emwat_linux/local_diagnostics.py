@@ -12,7 +12,9 @@ from datetime import datetime, timezone
 import json
 import os
 from pathlib import Path
+import re
 import tempfile
+from threading import Lock
 from typing import Any
 from uuid import uuid4
 
@@ -324,6 +326,7 @@ class LocalDiagnosticCollector:
             Path.home() / ".local" / "share" / "emwat-linux" / "diagnostics"
         )
         self.retain = retain
+        self._lifecycle_lock = Lock()
 
     def write_open_report(
         self,
@@ -419,6 +422,69 @@ class LocalDiagnosticCollector:
             raise
         reports = sorted(self.root.glob("open-*.json"), key=lambda item: item.stat().st_mtime, reverse=True)
         for old in reports[self.retain:]:
+            try:
+                old.unlink()
+            except OSError:
+                pass
+        return destination
+
+
+    def write_office_lifecycle_event(self, *, session_id: str, event: str) -> Path:
+        """Append a value-free LibreOffice lifecycle event to an owner-only trace.
+
+        The event vocabulary is intentionally fixed. No process arguments,
+        document paths, UNO exception text, document content, or profile values
+        are accepted by this API.
+        """
+        allowed_events = frozenset({
+            "request_accepted",
+            "process_started",
+            "uno_connected",
+            "document_loaded",
+            "initial_snapshot_saved",
+            "open_failed",
+            "document_closed",
+            "process_exited",
+            "close_timeout",
+            "export_completed",
+            "cleanup_started",
+            "cleanup_completed",
+        })
+        if not isinstance(session_id, str) or not re.fullmatch(r"[A-Za-z0-9_-]{1,128}", session_id):
+            raise ValueError("invalid_lifecycle_session_id")
+        if not isinstance(event, str) or event not in allowed_events:
+            raise ValueError("invalid_office_lifecycle_event")
+
+        self.root.mkdir(mode=0o700, parents=True, exist_ok=True)
+        try:
+            self.root.chmod(0o700)
+        except OSError:
+            pass
+        destination = self.root / f"office-lifecycle-{session_id}.jsonl"
+        record = {
+            "schema": "emwat-linux-office-lifecycle-v1",
+            "created_utc": datetime.now(timezone.utc).isoformat(),
+            "session_id": session_id,
+            "event": event,
+        }
+        encoded = (json.dumps(record, sort_keys=True) + "\n").encode("utf-8")
+        with self._lifecycle_lock:
+            flags = os.O_WRONLY | os.O_CREAT | os.O_APPEND
+            fd = os.open(destination, flags, 0o600)
+            try:
+                os.fchmod(fd, 0o600)
+                if os.fstat(fd).st_size + len(encoded) > 256 * 1024:
+                    raise ValueError("office_lifecycle_trace_too_large")
+                os.write(fd, encoded)
+                os.fsync(fd)
+            finally:
+                os.close(fd)
+        traces = sorted(
+            self.root.glob("office-lifecycle-*.jsonl"),
+            key=lambda item: item.stat().st_mtime,
+            reverse=True,
+        )
+        for old in traces[self.retain:]:
             try:
                 old.unlink()
             except OSError:
