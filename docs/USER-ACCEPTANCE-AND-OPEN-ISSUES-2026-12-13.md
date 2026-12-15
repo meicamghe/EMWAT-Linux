@@ -60,12 +60,17 @@ This is the consolidated current reference for implementation progress, automate
 - Reverse-engineering, protocol analysis and some native Linux component work are documented; print-to-PDF was previously observed working.
 - **Lower priority:** physical printer/scanner discovery, driver behavior and device-specific acceptance remain open. Do not let this displace Word/Writer, service readiness, management UI or Recovery.
 
+## User acceptance update — 2026-12-15
+
+- **Management window:** user reports “پنجره مدیریت ok”. This confirms the window itself is visible/working in the user's test. It does not by itself confirm service-state accuracy, Start/Stop controls, post-reboot auto-start, or Almas/Writer integration. U-02 is therefore partially verified, not fully closed.
+- No merge or release approval follows from this single observation.
+
 ## Current user-reported issue register
 
 | ID | Issue | Current status | Acceptance evidence required |
 |---|---|---|---|
 | U-01 | Bridge not ready after install/reboot until manual restart | PR #16 boot-readiness helper passed its four CI workflows; PR #22 additionally passed all four workflows on `0df252c` with installer manager-readiness retries. Real clean-install/reboot acceptance remains open | Clean boot/login, no manual command, health + heartbeat + successful real Almas request |
-| U-02 | EMWAT management window absent after install | Draft PR #17 systemd controls, PR #19 post-install launch helper and PR #22 manager-readiness retry all passed their relevant CI workflows. Actual installed window visibility and accurate live status on Ubuntu remain unverified | Installed launcher opens GTK window on target Ubuntu; Start/Stop/status work and window close leaves service running |
+| U-02 | EMWAT management window absent after install | **Partially user-verified (2026-12-15):** user reports management window is OK; count only window launch/visibility as passed. Accurate live service status, Start/Stop behavior and close-with-service-running remain open. | Verify displayed status against systemd; test Start/Stop and confirm closing the window leaves the service running |
 | U-03 | Recovery of latest edited letters from management UI | PR #18 adds immediate baseline and confirmed-save capture; PR #18 head `86ca87b` passed all four CI workflows (UNO integration, Python transport, Debian package, Ubuntu 26.04 offline installer). Installed UI and failure/restore acceptance remain open | Snapshot during edit/failure, visible list, restore, original preserved |
 | U-04 | Word/Writer post-save date and upper-left number layout/order | Open | Real Almas before/after render and saved/reopened DOCX comparison |
 | U-05 | Unexpected line break/spacing after date and number | Open | Anchor/paragraph/run evidence across write, save/export and Almas reopen |
