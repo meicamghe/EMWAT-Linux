@@ -2,6 +2,11 @@
 
 > این بخش وضعیت جاری را ثبت می‌کند. یادداشت‌های پس از جداکننده تاریخچه‌اند و نباید به‌عنوان وضعیت فعلی تفسیر شوند.
 
+## User acceptance update — 2026-12-15 (bridge service state)
+
+- **User-observed:** `systemctl --user is-active emwat-linux-bridge.service` returned `active`.
+- This confirms the per-user bridge service was active at the time of the check. It does not establish HTTP health/heartbeat, enabled-at-boot behavior, readiness after a clean reboot/login, or successful Almas requests. Keep U-01 open pending those checks; no runtime change or PR merge is implied.
+
 ## User acceptance update — 2026-12-15 (letter open/save/close)
 
 - **User-observed:** the user reports that opening a letter, saving it, and closing LibreOffice are OK in the tested workflow.
