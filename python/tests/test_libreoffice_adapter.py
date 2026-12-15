@@ -1,4 +1,8 @@
+import os
+import subprocess
+import sys
 import tempfile
+import time
 import unittest
 from unittest.mock import patch
 from threading import Event, Lock
@@ -76,6 +80,19 @@ class FakeProcess:
             raise subprocess.TimeoutExpired("soffice", timeout)
         self.returncode = -9
         return self.returncode
+
+
+def _pid_is_live(pid: int) -> bool:
+    try:
+        os.kill(pid, 0)
+    except ProcessLookupError:
+        return False
+    try:
+        stat = Path(f"/proc/{pid}/stat").read_text(encoding="utf-8")
+        state = stat[stat.rfind(")") + 2 :].split()[0]
+        return state != "Z"
+    except (FileNotFoundError, ProcessLookupError):
+        return False
 
 
 class LibreOfficeAdapterUnitTests(unittest.TestCase):
@@ -298,6 +315,87 @@ class LibreOfficeAdapterUnitTests(unittest.TestCase):
         self.assertFalse(process.terminated)
         self.assertFalse(process.killed)
         self.assertEqual(process.wait_calls, [])
+
+
+    def test_stop_process_group_cleans_child_when_launcher_already_exited(self):
+        with tempfile.TemporaryDirectory(prefix="emwat-process-group-") as directory:
+            child_pid_path = Path(directory) / "child.pid"
+            child_code = "import time; time.sleep(60)"
+            parent_code = (
+                "import subprocess,sys; "
+                "child=subprocess.Popen([sys.executable,'-c',sys.argv[2]]); "
+                "open(sys.argv[1],'w',encoding='utf-8').write(str(child.pid))"
+            )
+            process = subprocess.Popen(
+                [sys.executable, "-c", parent_code, str(child_pid_path), child_code],
+                start_new_session=True,
+            )
+            try:
+                process.wait(timeout=3)
+                deadline = time.monotonic() + 2
+                while not child_pid_path.exists() and time.monotonic() < deadline:
+                    time.sleep(0.01)
+                self.assertTrue(child_pid_path.exists(), "child PID was not written")
+                child_pid = int(child_pid_path.read_text(encoding="utf-8"))
+                self.assertTrue(_pid_is_live(child_pid))
+
+                # The Popen launcher has already exited. Cleanup must still
+                # signal its private process group and terminate the child.
+                _stop_process(
+                    process,
+                    terminate_timeout=0.1,
+                    kill_timeout=1,
+                )
+                deadline = time.monotonic() + 2
+                while _pid_is_live(child_pid) and time.monotonic() < deadline:
+                    time.sleep(0.01)
+                self.assertFalse(
+                    _pid_is_live(child_pid),
+                    "LibreOffice descendant survived its launcher cleanup",
+                )
+            finally:
+                _stop_process(process, terminate_timeout=0.1, kill_timeout=1)
+
+    def test_stop_process_group_escalates_to_sigkill_for_stubborn_child(self):
+        with tempfile.TemporaryDirectory(prefix="emwat-process-group-stubborn-") as directory:
+            child_pid_path = Path(directory) / "child.pid"
+            child_code = (
+                "import signal,time; "
+                "signal.signal(signal.SIGTERM, signal.SIG_IGN); "
+                "time.sleep(60)"
+            )
+            parent_code = (
+                "import subprocess,sys; "
+                "child=subprocess.Popen([sys.executable,'-c',sys.argv[2]]); "
+                "open(sys.argv[1],'w',encoding='utf-8').write(str(child.pid))"
+            )
+            process = subprocess.Popen(
+                [sys.executable, "-c", parent_code, str(child_pid_path), child_code],
+                start_new_session=True,
+            )
+            try:
+                process.wait(timeout=3)
+                deadline = time.monotonic() + 2
+                while not child_pid_path.exists() and time.monotonic() < deadline:
+                    time.sleep(0.01)
+                self.assertTrue(child_pid_path.exists(), "child PID was not written")
+                child_pid = int(child_pid_path.read_text(encoding="utf-8"))
+                self.assertTrue(_pid_is_live(child_pid))
+
+                _stop_process(
+                    process,
+                    terminate_timeout=0.1,
+                    kill_timeout=1,
+                )
+                deadline = time.monotonic() + 2
+                while _pid_is_live(child_pid) and time.monotonic() < deadline:
+                    time.sleep(0.01)
+                self.assertFalse(
+                    _pid_is_live(child_pid),
+                    "SIGKILL escalation did not terminate the owned child",
+                )
+            finally:
+                _stop_process(process, terminate_timeout=0.1, kill_timeout=1)
 
     def test_detects_legacy_word_compound_file(self):
         self.assertEqual(_source_extension(_CFB_SIGNATURE + b"payload"), ".doc")
