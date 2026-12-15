@@ -27,3 +27,14 @@ This change does not resolve the separate first-run interface-mode dialog. The a
 - Confirm normal desktop LibreOffice settings and profile remain intact.
 
 No production VM test or full-suite result is claimed by this commit.
+
+
+## Active-document shutdown safety follow-up
+
+A subsequent shutdown-path audit found that the bridge runtime's default five-second request-drain timeout was shorter than a normal Writer editing session. With `KillMode=control-group`, stopping the service during an open letter could otherwise time out the drain and eventually terminate the active Writer process.
+
+The production deployment now constructs `BridgeRuntime(request_drain_timeout_seconds=None)`, which stops accepting new requests but waits for every already-accepted EditWordDocument request to finish before closing the server. The systemd unit uses `TimeoutStopSec=infinity` so systemd does not force-kill the cgroup while a user is still editing. After the user closes the document, the request completes and the adapter performs its normal per-letter cleanup; only then does the service exit and systemd finish cgroup cleanup.
+
+A runtime integration test opens a blocking HTTP document request, requests shutdown, verifies shutdown remains pending, releases the request, and verifies the runtime exits cleanly. The Ubuntu offline workflow checks the infinite stop timeout.
+
+This intentionally means `systemctl restart emwat-linux-bridge.service` can wait until active Writer letters are closed. That is safer than silently discarding unsaved edits. A hung Writer session can therefore block orderly service restart; recovery/force-stop policy remains an explicit operational decision, not an automatic kill.
