@@ -55,7 +55,7 @@ Other open items include actual Recovery restore acceptance, complete field/date
 
 ## Release decision
 
-No final package, release or production-ready claim is approved. The user's gate remains: at least half of the user-listed issues must be fixed and verified by actual target-system tests. Hosted CI, static analysis and documentation progress do not count as live acceptance.
+No final package, release or production-ready claim is approved. The user issue register has 13 items; at this checkpoint none is fully closed with complete target-system acceptance, while U-02 and U-07 are only partially user-verified. The user's gate remains: at least half of the user-listed issues (at least 7 of 13) must be fixed and verified by actual target-system tests. Hosted CI, static analysis and documentation progress do not count as live acceptance.
 
 ---
 
