@@ -44,12 +44,12 @@ Other open items include actual Recovery restore acceptance, complete field/date
 ## Repository integration and maintenance findings
 
 - Default branch is `main`; it has 22 Python source files, 21 Python test files, 49 Markdown docs and 39 workflows. The active development branch has 52 source files, 57 test files, 204 Markdown docs and 89 workflows.
-- Initial inventory: 23 open Draft PRs and 74 branches. Five audit follow-up PRs were then opened. Latest snapshot: 28 open PRs (all Draft), 79 branches, 51 refs not currently the head of an open PR.
+- Initial inventory: 23 open Draft PRs and 74 branches. Five audit follow-up PRs were then opened. Latest snapshot: 29 open PRs (all Draft), 80 branches, 51 refs not currently the head of an open PR.
 - Root PR #2 is 1,517 commits ahead and 21 behind `main`, with 262 changed files and GitHub reports `mergeable=false` / `dirty`. The current PR #26 chain compares as 2,866 commits ahead and 21 behind `main`. Do not merge this stack directly; create a clean integration branch from current `main` and reconcile only required changes.
 - Main's latest commit is dated 2026-12-13. It still contains the legacy `service/` installer/unit with `TimeoutStopSec=10`; the active candidate uses the packaged `packaging/` unit with `TimeoutStopSec=infinity` and explicit cgroup cleanup. The 21 main-only commits and installer path migration must be reconciled, not discarded.
 - Only PR #7 is merged. PRs #1/#4/#5/#25 are closed without merge; #25 was superseded by #26. No branch was reported as protected by the GitHub branch list.
 - Integration is tracked in [Issue #43](https://github.com/meicamghe/EMWAT-Linux/issues/43).
-- Latest snapshot: 89 workflows, 9,988 workflow runs and 4,154 Actions artifacts. Issue #45 / Draft PR #46 removes broad `python/**` and `native/**` triggers from the two static reverse-engineering workflows, preserves manual dispatch, and sets 30-day artifact retention. CI is pending; existing artifacts are not deleted.
+- Latest snapshot: 89 workflows, 10,010 workflow runs and 4,203 Actions artifacts. Issue #45 / Draft PR #46 removes broad `python/**` and `native/**` triggers from the two static reverse-engineering workflows, preserves manual dispatch, and sets 30-day artifact retention. CI is pending; existing artifacts are not deleted.
 - The public repository has no detected `LICENSE` or `SECURITY.md`. Decide whether the repository is intended to be public source, private engineering workspace or mixed; do not imply third-party reuse rights without a license.
 - The repository tracks `EMWAT_Extracted.zip` (~24 MB), `analysis-input/EmwatMethods.bpl1` (~11 MB), and large extracted string reports. These are legacy/proprietary analysis materials, while project instructions prohibit committing proprietary extracted assets. Do not delete them without approval; review provenance, permission and whether they should remain in a public repository or move to a private evidence store.
 
