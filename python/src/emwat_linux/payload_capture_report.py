@@ -220,17 +220,19 @@ def summarize_capture(capture_dir: str | Path) -> dict[str, Any]:
             if not isinstance(item, dict):
                 continue
             safe_segments.append({
-                key: item.get(key)
-                for key in (
-                    "field_index",
-                    "field_id",
-                    "parameter_id",
-                    "segment_index",
-                    "payload_length_bytes",
-                    "meets_native_minimum_size",
-                    "decode_error",
-                )
-                if key in item
+                **{
+                    key: item.get(key)
+                    for key in (
+                        "field_index",
+                        "field_id",
+                        "parameter_id",
+                        "segment_index",
+                        "payload_length_bytes",
+                        "meets_native_minimum_size",
+                    )
+                    if key in item
+                },
+                "decode_error_present": bool(item.get("decode_error")),
             })
 
     return {
