@@ -2,9 +2,11 @@ from __future__ import annotations
 
 import base64
 import json
+from io import StringIO
 from pathlib import Path
 import tempfile
 import unittest
+from unittest.mock import patch
 from types import MappingProxyType
 
 from emwat_linux.local_payload_capture import LocalPayloadCapture
@@ -12,6 +14,7 @@ from emwat_linux.payload_capture_report import (
     CaptureReportError,
     compare_capture_summaries,
     summarize_capture,
+    main,
 )
 from emwat_linux.protocol import MethodCall
 from emwat_linux.editword_request import parse_editword_request
@@ -126,6 +129,14 @@ class PayloadCaptureReportTests(unittest.TestCase):
                 self.assertNotIn(secret, output)
             self.assertFalse(first_summary["privacy"]["contains_signature_bytes"])
             self.assertFalse(first_summary["privacy"]["contains_document_bytes"])
+
+            output_stream = StringIO()
+            with patch("sys.stdout", output_stream):
+                self.assertEqual(main([str(first), str(second)]), 0)
+            cli_output = output_stream.getvalue()
+            self.assertNotIn("PRIVATE-LETTER-ID-001", cli_output)
+            self.assertNotIn("PRIVATE-LETTER-IMAGES-001", cli_output)
+            self.assertEqual(len(json.loads(cli_output)["captures"]), 2)
 
     def test_capture_report_rejects_invalid_directory_and_capture_id_mismatch(self):
         with tempfile.TemporaryDirectory() as temporary:
