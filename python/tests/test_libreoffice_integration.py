@@ -791,5 +791,155 @@ class LibreOfficeIntegrationTests(unittest.TestCase):
                 adapter._cleanup(handle)
 
 
+
+    def test_native_input_field_content_update_preserves_field_object(self):
+        from emwat_linux.word_config_apply import apply_exact_word_config_fields
+        from emwat_linux.writer_inspector import inspect_writer_document
+
+        # A Word Field.Result.Text fallback may import as Writer TextField.Input,
+        # not DocInfo.Custom. Probe the actual UNO Content setter without
+        # enabling a production mapping or guessing a field destination.
+        archive = io.BytesIO()
+        with zipfile.ZipFile(archive, "w", zipfile.ZIP_DEFLATED) as docx:
+            docx.writestr(
+                "[Content_Types].xml",
+                '<?xml version="1.0" encoding="UTF-8"?>'
+                '<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">'
+                '<Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>'
+                '<Default Extension="xml" ContentType="application/xml"/>'
+                '<Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/>'
+                '</Types>',
+            )
+            docx.writestr(
+                "_rels/.rels",
+                '<?xml version="1.0" encoding="UTF-8"?>'
+                '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">'
+                '<Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/>'
+                '</Relationships>',
+            )
+            docx.writestr(
+                "word/document.xml",
+                '<?xml version="1.0" encoding="UTF-8"?>'
+                '<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main">'
+                '<w:body><w:p><w:r><w:t>Input field fixture</w:t></w:r></w:p>'
+                '<w:sectPr/></w:body></w:document>',
+            )
+
+        config = parse_word_config(base64.b64encode(
+            '<word-document><fields><field id="LetterRegistrationDate" '
+            'mimetype="text/plain">1405/09/30</field></fields></word-document>'
+            .encode("utf-8")
+        ).decode("ascii"))
+        empty_config = parse_word_config(base64.b64encode(
+            b"<word-document><fields></fields></word-document>"
+        ).decode("ascii"))
+        adapter = LibreOfficeAdapter(
+            headless=True,
+            connect_timeout_seconds=30,
+            close_timeout_seconds=10,
+        )
+        handle = adapter.open_document(
+            EditWordDocumentRequest(
+                config=empty_config,
+                document_bytes=archive.getvalue(),
+                sign_data_text="",
+                extra_parameters={},
+            ),
+            on_modified=lambda: 1,
+            on_saved=lambda: None,
+        )
+        try:
+            text = handle.document.getText()
+            input_field = handle.document.createInstance(
+                "com.sun.star.text.TextField.Input"
+            )
+            input_field.setPropertyValue("Content", "LetterRegistrationDate")
+            cursor = text.createTextCursor()
+            cursor.gotoEnd(False)
+            text.insertTextContent(cursor, input_field, False)
+
+            catalog = inspect_writer_document(handle.document)
+            input_metadata = tuple(
+                item for item in catalog.text_fields
+                if "com.sun.star.text.TextField.Input" in item.supported_services
+            )
+            self.assertEqual(len(input_metadata), 1)
+            self.assertIn("Content", input_metadata[0].property_names)
+            self.assertEqual(input_metadata[0].anchor_marker_kind, "letter_registration_date")
+
+            # The current production path must remain diagnostic-only for this
+            # unproven Writer destination. The report must expose the exact,
+            # unique candidate rather than silently updating it.
+            report = apply_exact_word_config_fields(handle.document, config, catalog)
+            self.assertEqual(report.updated_result_text_field_ids, ())
+            self.assertEqual(
+                tuple(item["field_id"] for item in report.native_result_text_candidates),
+                ("LetterRegistrationDate",),
+            )
+            self.assertTrue(report.native_result_text_candidates[0]["content_property_available"])
+
+            # Probe UNO's field-specific Content property (not anchor.setString),
+            # then ensure the field object survives save/export/reopen.
+            enumeration = handle.document.getTextFields().createEnumeration()
+            live_input = None
+            while enumeration.hasMoreElements():
+                candidate = enumeration.nextElement()
+                if "com.sun.star.text.TextField.Input" in tuple(
+                    candidate.getSupportedServiceNames()
+                ):
+                    live_input = candidate
+                    break
+            self.assertIsNotNone(live_input)
+            live_input.setPropertyValue("Content", "1405/09/30")
+            self.assertEqual(live_input.getPropertyValue("Content"), "1405/09/30")
+            self.assertIn("1405/09/30", handle.document.getText().getString())
+            self.assertEqual(
+                sum(
+                    1 for field in inspect_writer_document(handle.document).text_fields
+                    if "com.sun.star.text.TextField.Input" in field.supported_services
+                ),
+                1,
+            )
+
+            handle.document.store()
+            handle.document.close(True)
+            adapter.wait_for_close(handle)
+            returned = adapter.export_final_document(handle)
+            reopened = adapter.open_document(
+                EditWordDocumentRequest(
+                    config=empty_config,
+                    document_bytes=returned,
+                    sign_data_text="",
+                    extra_parameters={},
+                ),
+                on_modified=lambda: 1,
+                on_saved=lambda: None,
+            )
+            try:
+                reopened_inputs = tuple(
+                    field for field in inspect_writer_document(reopened.document).text_fields
+                    if "com.sun.star.text.TextField.Input" in field.supported_services
+                )
+                self.assertEqual(len(reopened_inputs), 1)
+                enumeration = reopened.document.getTextFields().createEnumeration()
+                persisted_content = []
+                while enumeration.hasMoreElements():
+                    candidate = enumeration.nextElement()
+                    if "com.sun.star.text.TextField.Input" in tuple(
+                        candidate.getSupportedServiceNames()
+                    ):
+                        persisted_content.append(candidate.getPropertyValue("Content"))
+                self.assertEqual(persisted_content, ["1405/09/30"])
+                reopened.document.close(True)
+                adapter.wait_for_close(reopened)
+                adapter.export_final_document(reopened)
+            finally:
+                if reopened.process.poll() is None:
+                    adapter._cleanup(reopened)
+        finally:
+            if handle.process.poll() is None:
+                adapter._cleanup(handle)
+
+
 if __name__ == "__main__":
     unittest.main()
