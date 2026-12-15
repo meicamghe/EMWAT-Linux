@@ -69,8 +69,13 @@ class _ServingThreadingHTTPServer(ThreadingHTTPServer):
                 self._active_requests -= 1
                 self._request_condition.notify_all()
 
-    def wait_for_requests_idle(self, timeout_seconds: float) -> bool:
-        """Wait at most timeout_seconds for all accepted HTTP workers to finish."""
+    def wait_for_requests_idle(self, timeout_seconds: float | None) -> bool:
+        """Wait for accepted HTTP workers; None means drain without a deadline."""
+        if timeout_seconds is None:
+            with self._request_condition:
+                while self._active_requests:
+                    self._request_condition.wait()
+                return True
         if isinstance(timeout_seconds, bool) or not isinstance(
             timeout_seconds, (int, float)
         ):
@@ -523,8 +528,8 @@ class BridgeHTTPServer:
     def shutdown(self) -> None:
         self._server.shutdown()
 
-    def wait_for_requests_idle(self, timeout_seconds: float) -> bool:
-        """Bounded drain hook used before ThreadingMixIn.server_close()."""
+    def wait_for_requests_idle(self, timeout_seconds: float | None) -> bool:
+        """Drain hook used before ThreadingMixIn.server_close(); None waits indefinitely."""
         return self._server.wait_for_requests_idle(timeout_seconds)
 
     def server_close(self) -> None:
