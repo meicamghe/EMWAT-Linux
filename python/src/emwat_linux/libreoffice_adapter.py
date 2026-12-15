@@ -559,6 +559,9 @@ class LibreOfficeAdapter:
             return handle
         except Exception:
             self._record_lifecycle(recovery_session_id, "open_failed")
+            if process is not None and process.poll() is not None:
+                self._record_lifecycle(recovery_session_id, "process_exited")
+            self._record_lifecycle(recovery_session_id, "cleanup_started")
             if handle is not None:
                 handle.recovery_stop.set()
                 if handle.recovery_thread is not None and handle.recovery_thread.is_alive():
@@ -571,6 +574,7 @@ class LibreOfficeAdapter:
                     self._recovery_store.remove_session(recovery_session_id)
                 except Exception:
                     pass
+            self._record_lifecycle(recovery_session_id, "cleanup_completed")
             raise
 
     def _capture_confirmed_saved_state(
