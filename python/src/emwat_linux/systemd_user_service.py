@@ -34,7 +34,7 @@ class SystemdUserServiceController:
     def failure(self) -> str | None:
         return self._failure
 
-    def _systemctl(self, operation: str, *, timeout: float = 15.0) -> subprocess.CompletedProcess[str]:
+    def _systemctl(self, operation: str, *, timeout: float | None = 15.0) -> subprocess.CompletedProcess[str]:
         try:
             result = subprocess.run(
                 ["systemctl", "--user", operation, self.unit_name],
@@ -106,7 +106,9 @@ class SystemdUserServiceController:
         # A unit may be ActiveState=active while its HTTP bridge is unhealthy.
         # In that case "start" is a no-op in systemd; restart it explicitly.
         operation = "restart" if current_state == "failed" else "start"
-        self._systemctl(operation)
+        # Restart can wait for an active Writer request to finish. Do not time
+        # out the systemctl client while systemd is intentionally draining it.
+        self._systemctl(operation, timeout=None if operation == "restart" else 15.0)
         for _attempt in range(30):
             if self.state.value == "running":
                 self._failure = None
@@ -116,7 +118,11 @@ class SystemdUserServiceController:
         raise RuntimeError(self._failure)
 
     def stop(self) -> None:
-        self._systemctl("stop")
+        # The service drains open Writer documents before stopping. systemctl
+        # must remain attached to that job until the user closes the document;
+        # a short client timeout would falsely report failure while the stop job
+        # is still pending in the user systemd manager.
+        self._systemctl("stop", timeout=None)
         for _attempt in range(15):
             state = self.state.value
             if state == "stopped":

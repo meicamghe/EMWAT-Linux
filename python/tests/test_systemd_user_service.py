@@ -46,6 +46,11 @@ class SystemdUserServiceControllerTests(unittest.TestCase):
             self.assertEqual(controller.state.value, "running")
         commands = [call.args[0] for call in run.call_args_list]
         self.assertIn(["systemctl", "--user", "start", "emwat-linux-bridge.service"], commands)
+        start_call = next(
+            call for call in run.call_args_list
+            if call.args[0][:3] == ["systemctl", "--user", "start"]
+        )
+        self.assertEqual(start_call.kwargs["timeout"], 15.0)
 
     def test_start_restarts_unit_that_is_active_but_unhealthy(self):
         from emwat_linux.systemd_user_service import SystemdUserServiceController
@@ -63,7 +68,12 @@ class SystemdUserServiceControllerTests(unittest.TestCase):
         ):
             controller.start()
         commands = [call.args[0] for call in run.call_args_list]
+        restart_call = next(
+            call for call in run.call_args_list
+            if call.args[0][:3] == ["systemctl", "--user", "restart"]
+        )
         self.assertIn(["systemctl", "--user", "restart", "emwat-linux-bridge.service"], commands)
+        self.assertIsNone(restart_call.kwargs["timeout"])
         self.assertIsNone(controller.failure)
 
     def test_stop_controls_only_the_user_unit(self):
@@ -78,6 +88,7 @@ class SystemdUserServiceControllerTests(unittest.TestCase):
             controller.stop()
             self.assertEqual(controller.state.value, "stopped")
         self.assertEqual(run.call_args_list[0].args[0][:4], ["systemctl", "--user", "stop", "emwat-linux-bridge.service"])
+        self.assertIsNone(run.call_args_list[0].kwargs["timeout"])
 
     def test_rejects_invalid_unit_name(self):
         from emwat_linux.systemd_user_service import SystemdUserServiceController
