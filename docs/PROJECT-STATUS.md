@@ -8,7 +8,7 @@
 - The user confirmed the GTK management window is visible and one real letter open/save/close smoke test succeeded.
 - Service enabled/active and HTTP health/heartbeat passed in a checked session, but after one reboot the first Almas request did not reliably open Writer; a manual bridge restart restored that occurrence. Issue #24 remains open.
 - Critical open gates: primary LibreOffice profile (#23), post-boot Almas readiness (#24), signature/image path (#31), read-only/protected letter semantics (#37), plus service/UI/process lifecycle issues #33, #35, #39 and #41.
-- Do not merge the stacked PR chain directly into `main`; it is thousands of commits ahead and the root PR is dirty. A clean integration branch is required.
+- Do not merge the stacked PR chain directly into `main`; it is thousands of commits ahead and the root PR is dirty. A clean integration branch is required (Issue #43).
 - No production release is approved. The user's actual-test acceptance gate remains in force.
 
 Older entries below are retained for traceability, not as current instructions or acceptance status.
