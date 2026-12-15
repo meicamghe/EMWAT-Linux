@@ -2,6 +2,12 @@
 
 > این بخش وضعیت جاری را ثبت می‌کند. یادداشت‌های پس از جداکننده تاریخچه‌اند و نباید به‌عنوان وضعیت فعلی تفسیر شوند.
 
+## User acceptance update — 2026-12-15
+
+- **User-observed:** the user reports that the EMWAT management window is OK. Record this as a successful management-window launch/visibility check only.
+- **Not yet established by this report:** correctness of the displayed service state, Start/Stop controls, automatic service readiness after reboot, or the real Almas/Writer workflow. Keep those acceptance checks open until separately reported.
+- No runtime code change or PR merge is implied by this observation.
+
 ## PR #13 — automatic private diagnostics
 
 - Branch: `fix/automatic-private-open-diagnostics-20261213`; Draft/open/unmerged.
