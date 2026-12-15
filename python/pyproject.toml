@@ -12,6 +12,7 @@ requires-python = ">=3.10"
 emwat-linux-doctor = "emwat_linux.doctor:main"
 emwat-linux = "emwat_linux.gtk_desktop:main"
 emwat-linux-desktop-entry = "emwat_linux.desktop_entry:main"
+emwat-capture-report = "emwat_linux.payload_capture_report:main"
 
 [project.optional-dependencies]
 recovery-encryption = ["cryptography>=42,<47"]

@@ -44,6 +44,27 @@ Each capture folder contains:
 
 The separate `letterImages` parameter is preserved exactly but remains opaque; its native file-list/TIFF grammar is not inferred from signData rules.
 
+## Produce a shareable metadata-only comparison
+
+After the two capture folders are complete, use the new `emwat-capture-report` command to summarize them without printing any Word field text, document bytes, signature bytes, or raw `letterImages`/`signData` values:
+
+```sh
+emwat-capture-report \
+  ~/.local/share/emwat-linux/captures/<first-capture-id> \
+  ~/.local/share/emwat-linux/captures/<second-capture-id> \
+  > ~/emwat-capture-summary.json
+```
+
+The report shows, per letter:
+- whether `letterId`, `LetterRegistrationNo`, `LetterRegistrationDate`, and `ProduceDate` are present (and their value lengths, never values);
+- image field IDs, MIME types, inline/external presence, and signer-slot family presence;
+- `signData` binding metadata and decoded segment count/length/native-threshold status;
+- whether `letterImages` is present, its length and a hash only;
+- whether a final Word document was returned.
+
+Only share `emwat-capture-summary.json` for initial analysis. Do not send the capture folders, `wordBody.bin`, `wordConfig.b64`, `signData.txt`, segment binaries, `extraParameters.json`, or `finalWordBody.bin` unless a separately agreed secure transfer is necessary. The report is structural evidence, not proof that the image-to-Writer anchor mapping is correct.
+
+
 If the initial capture cannot be written, the opt-in request fails before opening Writer rather than silently proceeding without the requested capture. If attaching the final returned document fails after a valid Word save, the Almas response is not suppressed; a fixed warning code is logged.
 
 ## Disable after the test
