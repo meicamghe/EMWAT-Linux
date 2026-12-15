@@ -23,6 +23,46 @@ except Exception:
 ' >/dev/null 2>&1
 }
 
+# systemd services inherit the manager environment only when they start.
+# Importing DISPLAY/DBus after an early default.target start does not update
+# an already-running bridge process. Compare the actual service environment
+# with this graphical login before deciding that a healthy HTTP listener is
+# ready to launch visible LibreOffice windows.
+service_session_environment_matches() {
+  local main_pid
+  main_pid="$(systemctl --user show --property=MainPID --value "$SERVICE" 2>/dev/null || true)"
+  [[ "$main_pid" =~ ^[1-9][0-9]*$ ]] || return 1
+  python3 - "$main_pid" <<'PY' >/dev/null 2>&1
+import os
+import sys
+
+try:
+    with open(f"/proc/{int(sys.argv[1])}/environ", "rb") as stream:
+        entries = stream.read().split(b"\\0")
+except (OSError, ValueError, IndexError):
+    raise SystemExit(1)
+
+service_environment = {}
+for entry in entries:
+    if b"=" in entry:
+        key, value = entry.split(b"=", 1)
+        service_environment[key.decode(errors="replace")] = value.decode(errors="replace")
+
+for key in (
+    "DISPLAY",
+    "WAYLAND_DISPLAY",
+    "XAUTHORITY",
+    "DBUS_SESSION_BUS_ADDRESS",
+    "XDG_RUNTIME_DIR",
+    "XDG_SESSION_TYPE",
+):
+    current = os.environ.get(key)
+    if current and service_environment.get(key) != current:
+        raise SystemExit(1)
+raise SystemExit(0)
+PY
+}
+
 # XDG autostart can run before the per-user systemd manager has finished
 # exposing its bus. Retry rather than silently abandoning the only startup
 # path; preserve the session environment supplied by the desktop.
@@ -63,12 +103,19 @@ if (("${#vars[@]}")); then
   fi
 fi
 
-# Do not steal the legacy agent's port. If this unit is already healthy, keep
-# it running; otherwise recover it and verify an actual HTTP health response.
+# A healthy HTTP endpoint is not enough: an active service may have inherited
+# a pre-login environment without DISPLAY/DBus. Restart only our own active
+# unit when that process environment is stale; KillMode=control-group ensures
+# old LibreOffice descendants are cleaned up with the bridge.
 if systemctl --user is-active --quiet "$SERVICE"; then
-  if bridge_ready; then
-    log "bridge already active and health endpoint is ready"
+  if bridge_ready && service_session_environment_matches; then
+    log "bridge is active, HTTP-ready, and has the current graphical session environment"
     exit 0
+  fi
+  if bridge_ready; then
+    log "bridge HTTP endpoint is ready but its process has a stale graphical session environment; restarting"
+  else
+    log "bridge is active but its health endpoint is not ready; restarting"
   fi
 elif command -v ss >/dev/null 2>&1 && ss -ltnH | awk '$4 ~ /:1984$/ { found=1 } END { exit !found }'; then
   log "port 1984 is occupied by another process; bridge not started"
@@ -79,13 +126,13 @@ systemctl --user reset-failed "$SERVICE" 2>/dev/null || true
 systemctl --user restart "$SERVICE"
 
 for ((attempt=0; attempt<30; attempt++)); do
-  if bridge_ready; then
-    log "bridge health endpoint is ready"
+  if bridge_ready && service_session_environment_matches; then
+    log "bridge health endpoint and graphical session environment are ready"
     exit 0
   fi
   sleep 1
 done
 
-log "bridge service restarted but /healthz did not become ready within 30 seconds"
+log "bridge restarted but HTTP readiness and graphical session environment did not become ready within 30 seconds"
 systemctl --user --no-pager --full status "$SERVICE" 2>&1 | logger -t "$LOG_TAG" 2>/dev/null || true
 exit 1
