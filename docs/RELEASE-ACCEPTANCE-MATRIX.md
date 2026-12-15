@@ -10,8 +10,9 @@
 | [#27](https://github.com/meicamghe/EMWAT-Linux/pull/27) | `bc9dddc424282aa744b3a3ae7c4d2a9c90e04b18` | 4/4 core workflows passed | Session environment refresh and clean offline install |
 | [#29](https://github.com/meicamghe/EMWAT-Linux/pull/29) | `b198180bd438baa7a4c7db9d9af432cd2f84595f` | 11/11 listed workflows passed | 440 Python tests (5 skipped), UNO roundtrip, package/offline install, native/legacy lanes |
 | [#32](https://github.com/meicamghe/EMWAT-Linux/pull/32) | `9fbf4040381e0069b1fd01da699d202d76caf614` | 11/11 listed workflows passed | 440 Python tests (5 skipped), metadata-only capture report, package/offline install, native/legacy lanes |
-| [#34](https://github.com/meicamghe/EMWAT-Linux/pull/34) | `6fa43398a605920d6ee7776b9659af8b54b29020` | Pending at this checkpoint | Runtime-failure detection in the systemd service |
-| [#36](https://github.com/meicamghe/EMWAT-Linux/pull/36) | `a4744f14c6bb53917048a1ba9f0bc0bf34b89793` | Pending at this checkpoint | GTK stop/restart waits for active Writer drain |
+| [#34](https://github.com/meicamghe/EMWAT-Linux/pull/34) | `6fa43398a605920d6ee7776b9659af8b54b29020` | 3/3 core workflows passed; 441 Python tests (5 skipped) | Runtime-failure detection in the systemd service |
+| [#36](https://github.com/meicamghe/EMWAT-Linux/pull/36) | `a4744f14c6bb53917048a1ba9f0bc0bf34b89793` | 3/3 core workflows passed; 441 Python tests (5 skipped) | GTK stop/restart waits for active Writer drain |
+| [#40](https://github.com/meicamghe/EMWAT-Linux/pull/40) | `4cc777fff4bbad49b2be48e41ec05a9be64b6519` | 4 workflows queued at this checkpoint | GTK systemd/HTTP status polling moved off the main thread |
 
 The latest PR #32 offline artifact is a CI candidate, not a release. The Ubuntu workflow built a dependency-complete archive and installed it in a clean container with networking disabled. This still does not exercise a real graphical login, a real Almas request, a protected letter, or a physical device.
 
@@ -30,6 +31,7 @@ The latest PR #32 offline artifact is a CI candidate, not a release. The Ubuntu 
 - **Issue #31:** automatically decode/apply evidence-backed signature images and keep the two distinct letter requests isolated.
 - **Issue #33:** the systemd service must exit non-zero if its supervised HTTP serving thread fails after startup.
 - **Issue #35:** GTK stop/restart must wait for active Writer request drain without a short client timeout.
+- **Issue #39:** GTK must not synchronously query systemd/HTTP health on the main context; PR #40 adds a single background status worker.
 - **Issue #37:** read-only/protected letters must open without a password, remain unmodified/uneditable, and prompt only on an explicit edit attempt; user-created letters must remain editable.
 
 Other open items include actual Recovery restore acceptance, complete field/date/number/layout parity, Almas cancellation response parity, physical printer/scanner acceptance and unsupported duplex ADF.
