@@ -2,6 +2,11 @@
 
 > این بخش وضعیت جاری را ثبت می‌کند. یادداشت‌های پس از جداکننده تاریخچه‌اند و نباید به‌عنوان وضعیت فعلی تفسیر شوند.
 
+## User acceptance update — 2026-12-15 (bridge service enablement)
+
+- **User-observed:** `systemctl --user is-enabled emwat-linux-bridge.service` returned `enabled`, in addition to the previously reported `is-active` result of `active`.
+- This confirms the user unit is enabled and was active at the time of the checks. It does not prove the service becomes ready after a clean reboot/login, nor that HTTP health/heartbeat and a real Almas request succeed. U-01 remains open for those checks; no runtime change or PR merge is implied.
+
 ## User acceptance update — 2026-12-15 (bridge service state)
 
 - **User-observed:** `systemctl --user is-active emwat-linux-bridge.service` returned `active`.
