@@ -93,6 +93,18 @@ class OfflineUserSessionInstallerTests(unittest.TestCase):
         self.assertIn('management-window.log', installer)
         self.assertIn('no graphical display was available', installer)
 
+    def test_session_helper_refreshes_stale_graphical_environment(self):
+        helper = (PACKAGING / "emwat-linux-session-start.sh").read_text(encoding="utf-8")
+        # A healthy /healthz response must not hide a service process that was
+        # started before XDG autostart imported the graphical login variables.
+        self.assertIn('systemctl --user show --property=MainPID --value "$SERVICE"', helper)
+        self.assertIn('/proc/{int(sys.argv[1])}/environ', helper)
+        self.assertIn('if bridge_ready && service_session_environment_matches; then', helper)
+        self.assertIn('systemctl --user restart "$SERVICE"', helper)
+        self.assertIn('bridge health endpoint and graphical session environment are ready', helper)
+        self.assertIn('"DBUS_SESSION_BUS_ADDRESS"', helper)
+        self.assertIn('"WAYLAND_DISPLAY"', helper)
+
     def test_helper_preserves_explicit_diagnostics_opt_out(self):
         with tempfile.TemporaryDirectory() as temporary:
             root = Path(temporary)
