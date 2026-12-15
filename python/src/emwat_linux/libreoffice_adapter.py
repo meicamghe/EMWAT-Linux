@@ -222,7 +222,7 @@ def _stop_process(
             break
         time.sleep(min(0.02, max(0.0, terminate_deadline - time.monotonic())))
 
-    if _process_group_exists(process_group_id):
+    if _process_group_has_live_members(process_group_id):
         try:
             os.killpg(process_group_id, signal.SIGKILL)
         except ProcessLookupError:
