@@ -33,9 +33,9 @@ class BridgeRuntime:
     The runtime is intentionally one-shot: a closed HTTPServer cannot safely
     be restarted. A successful close joins the serving thread. If shutdown
     fails, the caller receives a failure instead of waiting forever. Active
-    request workers are drained with a separate bounded timeout before
-    server_close(); a timed-out drain leaves cleanup retryable and never
-    silently abandons the pending request.
+    request workers are drained before server_close(). Deployments may use a
+    finite timeout or wait without a deadline so an open Writer document is
+    never force-killed during an orderly service stop.
     """
 
     def __init__(
