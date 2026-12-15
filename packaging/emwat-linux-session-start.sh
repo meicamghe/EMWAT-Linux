@@ -57,8 +57,8 @@ for key in (
     "XDG_RUNTIME_DIR",
     "XDG_SESSION_TYPE",
 ):
-    current = os.environ.get(key)
-    if current and service_environment.get(key) != current:
+    current = os.environ.get(key, "")
+    if service_environment.get(key, "") != current:
         raise SystemExit(1)
 raise SystemExit(0)
 PY
@@ -102,6 +102,16 @@ if (("${#vars[@]}")); then
   if command -v dbus-update-activation-environment >/dev/null 2>&1; then
     dbus-update-activation-environment --systemd "${vars[@]}" 2>/dev/null || true
   fi
+fi
+
+# Also clear values that belonged to a previous desktop session. Importing
+# only present variables would otherwise leave stale manager values in place.
+unset_vars=()
+for name in DISPLAY WAYLAND_DISPLAY XAUTHORITY DBUS_SESSION_BUS_ADDRESS XDG_RUNTIME_DIR XDG_SESSION_TYPE; do
+  [[ -n "${!name:-}" ]] || unset_vars+=("$name")
+done
+if (("${#unset_vars[@]}")); then
+  systemctl --user unset-environment "${unset_vars[@]}" 2>/dev/null || true
 fi
 
 # A healthy HTTP endpoint is not enough: an active service may have inherited
