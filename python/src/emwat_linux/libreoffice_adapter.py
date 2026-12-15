@@ -14,8 +14,10 @@ from __future__ import annotations
 
 import importlib
 import math
+import os
 from pathlib import Path
 import shutil
+import signal
 import socket
 import subprocess
 import tempfile
@@ -89,13 +91,33 @@ def _unused_loopback_port() -> int:
         return int(sock.getsockname()[1])
 
 
-def _stop_process(
+def _process_group_exists(process_group_id: int) -> bool:
+    try:
+        os.killpg(process_group_id, 0)
+    except ProcessLookupError:
+        return False
+    except PermissionError:
+        return True
+    return True
+
+
+def _wait_for_process_group_exit(process_group_id: int, timeout: float) -> bool:
+    deadline = time.monotonic() + timeout
+    while _process_group_exists(process_group_id):
+        remaining = deadline - time.monotonic()
+        if remaining <= 0:
+            return False
+        time.sleep(min(0.02, remaining))
+    return True
+
+
+def _stop_single_process(
     process: subprocess.Popen[bytes],
     *,
     terminate_timeout: float,
     kill_timeout: float,
 ) -> None:
-    """Stop a child process and always attempt to reap it after SIGKILL."""
+    """Fallback for injected process factories without an owned process group."""
     if process.poll() is not None:
         return
     try:
@@ -116,6 +138,72 @@ def _stop_process(
     except subprocess.TimeoutExpired:
         # The OS still owns the process; don't block bridge shutdown forever.
         return
+
+
+def _stop_process(
+    process: subprocess.Popen[bytes],
+    *,
+    terminate_timeout: float,
+    kill_timeout: float,
+) -> None:
+    """Stop and reap the complete process group created for this EMWAT office.
+
+    Production launches LibreOffice with start_new_session=True, making the
+    Popen PID the private process-group ID. Signal that group rather than only
+    the oosplash parent: soffice.bin may outlive its launcher, including when
+    the Popen parent has already exited. Never target the user's normal desktop
+    LibreOffice group.
+    """
+    process_group_id = getattr(process, "pid", None)
+    if type(process_group_id) is not int or process_group_id <= 0:
+        _stop_single_process(
+            process,
+            terminate_timeout=terminate_timeout,
+            kill_timeout=kill_timeout,
+        )
+        return
+
+    try:
+        os.killpg(process_group_id, signal.SIGTERM)
+    except ProcessLookupError:
+        # The group may be gone even when Popen has not yet been reaped.
+        try:
+            process.wait(timeout=kill_timeout)
+        except subprocess.TimeoutExpired:
+            return
+        return
+    except PermissionError:
+        # A custom process factory may not own a dedicated session. Fall back
+        # to its Popen handle rather than signaling a group we do not own.
+        _stop_single_process(
+            process,
+            terminate_timeout=terminate_timeout,
+            kill_timeout=kill_timeout,
+        )
+        return
+
+    # Wait for the parent and all descendants in the private group. The parent
+    # may exit before a child, so do not treat Popen.poll() alone as completion.
+    terminate_deadline = time.monotonic() + terminate_timeout
+    while time.monotonic() < terminate_deadline:
+        process.poll()  # Reap the parent promptly when it exits.
+        if not _process_group_exists(process_group_id):
+            break
+        time.sleep(min(0.02, max(0.0, terminate_deadline - time.monotonic())))
+
+    if _process_group_exists(process_group_id):
+        try:
+            os.killpg(process_group_id, signal.SIGKILL)
+        except ProcessLookupError:
+            pass
+
+    try:
+        process.wait(timeout=kill_timeout)
+    except subprocess.TimeoutExpired:
+        # Keep the existing bounded shutdown contract even if the OS does not
+        # reap the launcher promptly.
+        pass
+    _wait_for_process_group_exit(process_group_id, kill_timeout)
 
 
 def _source_extension(data: bytes) -> str:
