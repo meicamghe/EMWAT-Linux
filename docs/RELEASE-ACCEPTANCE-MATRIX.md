@@ -12,7 +12,8 @@
 | [#32](https://github.com/meicamghe/EMWAT-Linux/pull/32) | `9fbf4040381e0069b1fd01da699d202d76caf614` | 11/11 listed workflows passed | 440 Python tests (5 skipped), metadata-only capture report, package/offline install, native/legacy lanes |
 | [#34](https://github.com/meicamghe/EMWAT-Linux/pull/34) | `6fa43398a605920d6ee7776b9659af8b54b29020` | 3/3 core workflows passed; 441 Python tests (5 skipped) | Runtime-failure detection in the systemd service |
 | [#36](https://github.com/meicamghe/EMWAT-Linux/pull/36) | `a4744f14c6bb53917048a1ba9f0bc0bf34b89793` | 3/3 core workflows passed; 441 Python tests (5 skipped) | GTK stop/restart waits for active Writer drain |
-| [#40](https://github.com/meicamghe/EMWAT-Linux/pull/40) | `4cc777fff4bbad49b2be48e41ec05a9be64b6519` | 4 workflows queued at this checkpoint | GTK systemd/HTTP status polling moved off the main thread |
+| [#40](https://github.com/meicamghe/EMWAT-Linux/pull/40) | `e57ada3758314c77ce9caaa07b05fe4297865bd6` | Latest head under CI; initial head's GTK run failed and was corrected | GTK systemd/HTTP status polling moved off the main thread |
+| [#42](https://github.com/meicamghe/EMWAT-Linux/pull/42) | `9ad808d2a858ff884fc9a2f769cad11a7ce38b24` | 10 workflows queued | Per-letter EMWAT-owned LibreOffice process-group cleanup |
 
 The latest PR #32 offline artifact is a CI candidate, not a release. The Ubuntu workflow built a dependency-complete archive and installed it in a clean container with networking disabled. This still does not exercise a real graphical login, a real Almas request, a protected letter, or a physical device.
 
@@ -32,6 +33,7 @@ The latest PR #32 offline artifact is a CI candidate, not a release. The Ubuntu 
 - **Issue #33:** the systemd service must exit non-zero if its supervised HTTP serving thread fails after startup.
 - **Issue #35:** GTK stop/restart must wait for active Writer request drain without a short client timeout.
 - **Issue #39:** GTK must not synchronously query systemd/HTTP health on the main context; PR #40 adds a single background status worker.
+- **Issue #41:** per-letter cleanup must terminate the full EMWAT-owned LibreOffice process group, not just the Popen launcher; PR #42 adds group signaling and regression coverage.
 - **Issue #37:** read-only/protected letters must open without a password, remain unmodified/uneditable, and prompt only on an explicit edit attempt; user-created letters must remain editable.
 
 Other open items include actual Recovery restore acceptance, complete field/date/number/layout parity, Almas cancellation response parity, physical printer/scanner acceptance and unsupported duplex ADF.
@@ -39,9 +41,9 @@ Other open items include actual Recovery restore acceptance, complete field/date
 ## Repository integration and maintenance findings
 
 - Default branch is `main`; it has 22 Python source files, 21 Python test files, 49 Markdown docs and 39 workflows. The active development branch has 52 source files, 57 test files, 204 Markdown docs and 89 workflows.
-- There are 23 open PRs and all were Draft at audit time. There are 74 branches; 49 have no currently open PR head.
+- Initial inventory: 23 open Draft PRs and 74 branches. Five audit follow-up PRs were then opened. Latest snapshot: 28 open PRs (all Draft), 79 branches, 51 refs not currently the head of an open PR.
 - Root PR #2 is 1,517 commits ahead and 21 behind `main`, with 262 changed files and GitHub reports `mergeable=false` / `dirty`. The current PR #26 chain compares as 2,866 commits ahead and 21 behind `main`. Do not merge this stack directly; create a clean integration branch from current `main` and reconcile only required changes.
-- The repository contains 89 workflows and more than 4,100 Actions artifacts. The two broad parallel reverse-engineering workflows currently trigger on `python/**` and `native/**` changes, even when those changes are unrelated to static binary analysis. Narrow their triggers and set an explicit artifact/retention policy to reduce repeated analysis and storage churn.
+- Latest snapshot: 89 workflows, 9,988 workflow runs and 4,154 Actions artifacts. The two broad parallel reverse-engineering workflows currently trigger on `python/**` and `native/**` changes, even when those changes are unrelated to static binary analysis. Narrow their triggers and set an explicit artifact/retention policy to reduce repeated analysis and storage churn.
 - The public repository has no detected `LICENSE` or `SECURITY.md`. Decide whether the repository is intended to be public source, private engineering workspace or mixed; do not imply third-party reuse rights without a license.
 - The repository tracks `EMWAT_Extracted.zip` (~24 MB), `analysis-input/EmwatMethods.bpl1` (~11 MB), and large extracted string reports. These are legacy/proprietary analysis materials, while project instructions prohibit committing proprietary extracted assets. Do not delete them without approval; review provenance, permission and whether they should remain in a public repository or move to a private evidence store.
 
