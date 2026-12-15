@@ -92,6 +92,8 @@ def create_desktop_application(
 
         window = Gtk.ApplicationWindow(application=app)
         windows["main"] = window
+        window_alive = True
+        close_failure_visible = False
         window.set_title("EMWAT Linux")
         window.set_default_size(620, 460)
         root = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=12)
@@ -236,7 +238,7 @@ def create_desktop_application(
                 nonlocal status_poll_active
                 with status_poll_lock:
                     status_poll_active = False
-                if not window.get_visible():
+                if not window_alive or close_failure_visible:
                     return GLib.SOURCE_REMOVE
                 bridge_status.set_text(
                     f"وضعیت: {state_value}"
@@ -253,7 +255,7 @@ def create_desktop_application(
 
             def refresh_bridge_controls() -> bool:
                 nonlocal status_poll_active
-                if not window.get_visible():
+                if not window_alive:
                     return GLib.SOURCE_REMOVE
                 with status_poll_lock:
                     if status_poll_active:
@@ -278,7 +280,7 @@ def create_desktop_application(
                 return GLib.SOURCE_REMOVE
 
             def poll_bridge_state() -> bool:
-                if not window.get_visible():
+                if not window_alive:
                     return GLib.SOURCE_REMOVE
                 refresh_bridge_controls()
                 return GLib.SOURCE_CONTINUE
@@ -289,6 +291,8 @@ def create_desktop_application(
             GLib.timeout_add_seconds(BRIDGE_STATUS_POLL_SECONDS, poll_bridge_state)
 
             def run_bridge_operation(operation: Any) -> None:
+                nonlocal close_failure_visible
+                close_failure_visible = False
                 bridge_start.set_sensitive(False)
                 bridge_stop.set_sensitive(False)
                 bridge_status.set_text("وضعیت: عملیات سرویس در حال اجراست…")
@@ -319,13 +323,16 @@ def create_desktop_application(
 
             def request_window_close(_window: Any) -> bool:
                 nonlocal close_worker_active, close_approved, shutting_down
+                nonlocal close_failure_visible, window_alive
                 if close_approved:
+                    window_alive = False
                     windows["main"] = None
                     return False
                 if close_worker_active:
                     return True
 
                 close_worker_active = True
+                close_failure_visible = False
                 bridge_start.set_sensitive(False)
                 bridge_stop.set_sensitive(False)
                 bridge_status.set_text(
@@ -380,6 +387,7 @@ def create_desktop_application(
                             apply_bridge_snapshot(
                                 current_state_value, current_failure or failure
                             )
+                            close_failure_visible = True
                             bridge_status.set_text(
                                 "توقف کامل نشد؛ اگر سند Writer باز است آن را ببندید، "
                                 "سپس دوباره پنجره را ببندید. "
@@ -399,15 +407,21 @@ def create_desktop_application(
             if stop_bridge_on_shutdown:
                 window.connect("close-request", request_window_close)
             else:
-                window.connect(
-                    "close-request",
-                    lambda *_args: windows.__setitem__("main", None) or False,
-                )
+                def close_without_stopping(*_args: Any) -> bool:
+                    nonlocal window_alive
+                    window_alive = False
+                    windows["main"] = None
+                    return False
+
+                window.connect("close-request", close_without_stopping)
         else:
-            window.connect(
-                "close-request",
-                lambda *_args: windows.__setitem__("main", None) or False,
-            )
+            def close_without_controller(*_args: Any) -> bool:
+                nonlocal window_alive
+                window_alive = False
+                windows["main"] = None
+                return False
+
+            window.connect("close-request", close_without_controller)
 
         if recovery_controller is None:
             recovery = Gtk.Button(label="بازیابی اسناد — هنوز پیکربندی نشده")
