@@ -14,8 +14,9 @@ This audit checks repository structure, branch/PR integration, issues, code path
 |---|---|---|
 | Critical | Read-only/protected Almas metadata is parsed but ignored by the Writer open/update path; every document is opened with `ReadOnly=False` and fields may be written during open | **Release blocker — Issue #37** |
 | Critical | Development is not integrated into `main`; the root PR is dirty and the current stack is thousands of commits ahead | Integration blocker; build a clean integration branch |
-| High | The service process waited only for SIGTERM/SIGINT and did not observe a post-start bridge-thread failure | Corrected in candidate **PR #34**, CI/VM validation pending |
-| High | GTK systemd stop/restart commands timed out after 15 seconds while the service intentionally waits for open Writer documents | Corrected in candidate **PR #36**, CI/VM validation pending |
+| High | The service process waited only for SIGTERM/SIGINT and did not observe a post-start bridge-thread failure | Corrected in candidate **PR #34**; 3/3 core CI workflows passed, VM validation pending |
+| High | GTK systemd stop/restart commands timed out after 15 seconds while the service intentionally waits for open Writer documents | Corrected in candidate **PR #36**; 3/3 core CI workflows passed, VM validation pending |
+| High | GTK status polling called synchronous systemd/HTTP health queries on the main context and could freeze the management window | Candidate correction **PR #40**; 4 workflows queued at audit update, VM validation pending |
 | High | Post-reboot HTTP health does not prove UNO/Writer readiness; one real reboot incident needed a manual service restart | **Issue #24**, PRs #27/#29/#34 are partial hardening |
 | High | Per-letter temporary LibreOffice profiles cause repeated first-run interface selection and do not preserve normal desktop preferences | **Issue #23**, architecture documented; implementation not done |
 | High | Signature image data is not automatically decoded/staged/mapped in the normal Linux open path; `letterImages` grammar and Writer anchors remain incomplete | **Issue #31**, metadata-only tool in PR #32 |
@@ -73,7 +74,15 @@ The production runtime uses `request_drain_timeout_seconds=None` and the systemd
 
 **Candidate correction:** PR #36 removes the client timeout for stop/restart while keeping ordinary start bounded. Verify on the target VM with a real open letter and confirm the GTK window remains responsive.
 
-### 3.3 Reboot readiness — Issue #24
+
+
+### 3.3 GTK status polling — Issue #39 / PR #40
+
+**Confirmed UI responsiveness defect:** the installed GTK controller's `state` property synchronously calls `systemctl --user show` and may call the loopback health endpoint. The GTK main context previously read it while building the initial window and during periodic status refresh, allowing up to approximately 5.5 seconds of UI blocking when the systemd manager or HTTP endpoint was slow.
+
+**Candidate correction:** PR #40 moves status reads to one background worker at a time and applies snapshots through `GLib.idle_add`. Initial rendering shows a checking state and keeps buttons disabled until the first snapshot. A blocking-controller GTK test verifies that the main context continues processing callbacks and overlapping polls are prevented. Four workflows were queued on the new head; target Ubuntu acceptance remains required.
+
+### 3.4 Reboot readiness — Issue #24
 
 The user's evidence distinguishes three states:
 1. systemd unit active/enabled;
@@ -84,7 +93,7 @@ The first two passed in one post-reboot session; the third did not reliably pass
 
 Acceptance requires two full reboot/login cycles, first real Almas request without manual intervention, repeated letters, no orphaned office processes and no damage to normal desktop LibreOffice.
 
-### 3.4 LibreOffice profile lifecycle — Issue #23
+### 3.5 LibreOffice profile lifecycle — Issue #23
 
 The current adapter creates a new `/tmp/emwat-lo-*/profile` and a new LibreOffice process for each letter. This is the confirmed cause of repeated first-run interface/menu-mode prompts and loss of normal desktop profile preferences between EMWAT launches.
 
@@ -92,7 +101,7 @@ A naive change to use the user's primary profile in each concurrent per-letter p
 
 Acceptance requires real primary-profile reuse, normal LibreOffice coexistence in both startup orders, repeated/multiple documents, bridge restart, saved preferences and no profile lock/corruption.
 
-### 3.5 Read-only/protected letters — Issue #37
+### 3.6 Read-only/protected letters — Issue #37
 
 **Confirmed gap:**
 - `word_config.py` parses root `status`, `<permission>` attributes and `<setting>` entries.
@@ -105,7 +114,7 @@ This does not prove that the Windows password/protection feature is bypassed in 
 
 Required next step: capture metadata for one read-only letter and one user-created editable letter locally, identify the exact native metadata/permission semantics, then implement a fail-safe classification. Do not infer read-only solely from `allowSave`; that flag may not represent view/edit protection. Never prompt for a password merely to view and never write to a read-only document.
 
-### 3.6 Word fields and letter identity
+### 3.7 Word fields and letter identity
 
 The field distinction is retained:
 - `letterId`: upper-left final letter number, shown after final signing/registration.
@@ -113,7 +122,7 @@ The field distinction is retained:
 
 The current exact-name mapping and UNO Field.Result.Text code has synthetic/UNO fixtures, but full live Almas layout/refresh/role behavior remains open. The bottom-left field was reported correct and remains a regression check, not a confirmed defect.
 
-### 3.7 Signature and image path — Issue #31 / PR #32
+### 3.8 Signature and image path — Issue #31 / PR #32
 
 Confirmed:
 - `signData` and `letterImages` are separate parameters.
@@ -124,11 +133,11 @@ Confirmed:
 
 PR #32 adds a local metadata-only comparison command. It does not capture real samples on behalf of the user and does not implement image rendering. The two letters are different documents: do not copy signatures or `letterId` values between them. The real two-letter captures must remain local; share only the sanitized metadata report.
 
-### 3.8 Cancel/discard response contract
+### 3.9 Cancel/discard response contract
 
 The exact Windows/Almas response for an explicit operation-level discard is not yet recovered. The default deployment uses a documented local fail-closed 409 text response, not claimed as Windows parity. A close-prompt Cancel is a vetoed close attempt that leaves Writer open and the request pending; it is not the same as an explicit discard. Live Almas response acceptance remains open.
 
-### 3.9 Recovery and data protection
+### 3.10 Recovery and data protection
 
 The default Recovery store uses owner-only local files and atomic snapshots, but the default deployment does not enable AES-GCM encryption. Encryption requires explicit Secret Service key setup and is not the production default. The release/security decision must explicitly accept or change this behavior.
 
@@ -176,7 +185,7 @@ Recommended maintenance:
 ## 8. Recommended execution order
 
 1. **Integrate safely:** create a clean integration branch from current `main`; compare all selected PR diffs, remove duplicated changes, resolve the 21 commits on main missing from the stack, then run CI on the integrated result.
-2. **Finish PR #34 and #36:** verify latest-head CI and run controlled Ubuntu tests for runtime failure/restart and stop while a real Writer letter is open.
+2. **Finish PR #34/#36/#40:** verify latest-head CI and run controlled Ubuntu tests for runtime failure/restart, stop while a real Writer letter is open, and delayed status queries without UI freezing.
 3. **Close the read-only safety gap:** capture one read-only and one user-created editable letter; map native `view/readonly/protected` behavior; prevent all open-time mutation on protected documents.
 4. **Fix profile architecture:** implement a persistent, safely owned UNO office session using the real primary LibreOffice profile.
 5. **Complete the actual letter path:** use two separate local captures; prove `letterId`, `LetterRegistrationNo`, dates, signData segments, letterImages item grammar and evidence-backed Writer image anchors.
