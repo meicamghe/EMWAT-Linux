@@ -64,7 +64,7 @@ def _profile_from_argument(argument: str) -> Path | None:
 
 def _office_process_matches(
     proc_root: Path, *, profile_root: Path, uid: int
-) -> bool:
+) -> bool | None:
     """Detect this user's office process if it owns the default profile.
 
     Process IDs and command lines are intentionally not returned or logged.
@@ -74,7 +74,7 @@ def _office_process_matches(
     try:
         entries = tuple(proc_root.iterdir())
     except OSError:
-        return False
+        return None
 
     expected = profile_root.resolve(strict=False)
     for entry in entries:
@@ -133,7 +133,12 @@ def probe_primary_profile(
         root_present = root.is_dir()
         user_present = user_dir.is_dir()
         registry_present = registry.is_file()
-        lock_present = lock_file.exists()
+        lock_present = lock_file.exists() or lock_file.is_symlink()
+        if registry.is_symlink() or lock_file.is_symlink():
+            return PrimaryProfileProbe(
+                "unsafe", root_present, user_present,
+                registry_present, lock_present, False,
+            )
         if not root_present:
             return PrimaryProfileProbe(
                 "not_found", False, False, False, False, False
@@ -142,11 +147,6 @@ def probe_primary_profile(
             return PrimaryProfileProbe(
                 "not_initialized", root_present, user_present,
                 registry_present, lock_present, False,
-            )
-        if lock_file.is_symlink():
-            return PrimaryProfileProbe(
-                "unsafe", root_present, user_present,
-                registry_present, True, False,
             )
         if lock_present:
             return PrimaryProfileProbe(
@@ -157,6 +157,11 @@ def probe_primary_profile(
         process_present = _office_process_matches(
             Path(proc_root), profile_root=root, uid=owner_uid
         )
+        if process_present is None:
+            return PrimaryProfileProbe(
+                "inspection_unavailable", root_present, user_present,
+                registry_present, False, False,
+            )
         if process_present:
             return PrimaryProfileProbe(
                 "process_detected", root_present, user_present,
