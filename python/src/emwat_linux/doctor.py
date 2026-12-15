@@ -13,6 +13,8 @@ import sys
 from dataclasses import asdict, dataclass
 from typing import Sequence
 
+from emwat_linux.primary_profile_probe import probe_primary_profile
+
 
 @dataclass(frozen=True)
 class Check:
@@ -80,6 +82,19 @@ def collect_checks() -> list[Check]:
     uno_ok = _module_available("uno")
     gtk_ok = _gtk4_available()
     service_ok, service_detail = _user_service_status()
+    profile_probe = probe_primary_profile()
+    profile_details = {
+        "available": "initialized and unlocked; no current LibreOffice owner detected",
+        "not_found": "standard profile directory not found; no profile was created",
+        "not_initialized": "profile is not fully initialized",
+        "locked_or_stale": "profile lock exists; it will not be removed automatically",
+        "process_detected": "a LibreOffice process may own this profile; a second process must not be started",
+        "unsafe": "profile or lock path is symlinked; automatic use is refused",
+        "inspection_unavailable": "profile ownership could not be inspected safely",
+    }
+    profile_detail = profile_details.get(
+        profile_probe.status, "unknown profile state; automatic use is refused"
+    )
     return [
         Check(
             "python",
@@ -108,6 +123,12 @@ def collect_checks() -> list[Check]:
             else "optional recovery UI unavailable (install gir1.2-gtk-4.0 and python3-gi)",
         ),
         Check("emwat_service", False, service_ok, service_detail),
+        Check(
+            "libreoffice_primary_profile",
+            False,
+            profile_probe.available,
+            profile_detail,
+        ),
     ]
 
 
