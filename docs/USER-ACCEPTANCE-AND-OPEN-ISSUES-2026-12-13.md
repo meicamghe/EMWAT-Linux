@@ -39,13 +39,12 @@ This is the consolidated current reference for implementation progress, automate
 - **Open:** reproduce target desktop install and investigate `Local: 13: Syntax error: end of file unexpected (expecting "fi")` and its possible relation to missing UI/startup integration.
 
 ### GTK management window and Recovery
-- **Architecture/design:** GTK 4 control UI and Recovery picker contracts are documented; recovery catalog/store/controller work has separate implementation notes and automated tests.
-- **User-observed:** expected management window is missing after installation.
-- **Candidate code in Draft PR #17:** the normal GTK entry point now receives a dedicated per-user systemd controller, so Start/Stop/status can operate on the existing unit without starting a second bridge or stopping it when the window closes. Unit and GTK runtime tests passed all four CI workflows on PR #17 head `c8ff1ca` (GTK smoke, Python bridge transport, Debian package, Ubuntu 26.04 offline installer). Target Ubuntu acceptance remains open.
-- **Open:** verify installed desktop entry/launcher, actual window visibility and the real GTK/systemd control behavior on Ubuntu. PR #17 does not yet auto-open the window after install or prove the end-user installed launcher.
+- **User-observed:** the user confirmed on 2026-12-15 that the management window is visible and opens. This supersedes the earlier missing-window report for the tested installation.
+- **Implemented / CI-covered:** the installed GTK entry point injects `SystemdUserServiceController` to operate the existing per-user unit; it does not create a second listener and closing the window does not stop the service.
+- **Still open:** verify accurate live service state, Start/Stop, Stop while a real Writer document is open, and close-with-service-running on Ubuntu 26.04. PR #36 removes the controller's short timeout for stop/restart jobs that wait for active documents; latest-head CI and target acceptance are required.
+- **Device UI boundary:** the printer button launches `system-config-printer` and the scan button launches `simple-scan`. The native SANE backend and parser are not yet wired into the production Almas method registry or an integrated EMWAT scan workflow. This is external desktop-tool integration, not full scanner feature parity.
 - **Required Recovery behavior:** preserve recoverable snapshots of latest edited letters; list them in the management window; allow explicit restore; never silently overwrite the original; retain snapshots until successful final save is established or user chooses deletion.
-- **Candidate implementation in Draft PR #18:** the adapter now publishes the post-field-fill baseline immediately and refreshes the Recovery store after confirmed Writer saves; periodic dirty-state snapshots remain. Unit and real-UNO integration assertions were added.
-- **Open:** prove automatic snapshot capture during real Writer/Almas editing and end-user restore from installed window. CI/UNO fixtures do not prove crash recovery or the installed GTK picker on the target VM.
+- **Implemented / automated-test evidence:** the adapter publishes the initial baseline and refreshes Recovery after confirmed Writer saves. Real crash recovery, installed picker restore and user-visible retention behavior remain unverified on the target VM.
 
 ### Word / LibreOffice Writer / Almas
 - **Implemented / automated-test evidence:** UNO document open/save/export lifecycle, confirmed-saved-state handling, conservative custom-property updates, exact Writer `Field.Result.Text` update primitive for verified `DocInfo.Custom` anchors, and save/reopen fixtures for the mappings included in those fixtures.
