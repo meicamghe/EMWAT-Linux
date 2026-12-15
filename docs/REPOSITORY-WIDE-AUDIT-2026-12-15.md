@@ -13,7 +13,8 @@ This audit checks repository structure, branch/PR integration, issues, code path
 | Severity | Finding | Status / tracking |
 |---|---|---|
 | Critical | Read-only/protected Almas metadata is parsed but ignored by the Writer open/update path; every document is opened with `ReadOnly=False` and fields may be written during open | **Release blocker — Issue #37** |
-| Critical | Development is not integrated into `main`; the root PR is dirty and the current stack is thousands of commits ahead | Integration blocker; build a clean integration branch |
+| Critical | Development is not integrated into `main`; the root PR is dirty and the current stack is thousands of commits ahead | Integration blocker — Issue #43 |
+| Critical | Default `main` still contains the legacy service installer/unit with `TimeoutStopSec=10`, while the active package branch uses a different `packaging/` installer/unit with `TimeoutStopSec=infinity` | Integration blocker — Issue #43; ensure exactly one authoritative install path |
 | High | The service process waited only for SIGTERM/SIGINT and did not observe a post-start bridge-thread failure | Corrected in candidate **PR #34**; 3/3 core CI workflows passed, VM validation pending |
 | High | GTK systemd stop/restart commands timed out after 15 seconds while the service intentionally waits for open Writer documents | Corrected in candidate **PR #36**; 3/3 core CI workflows passed, VM validation pending |
 | High | GTK status polling called synchronous systemd/HTTP health queries on the main context and could freeze the management window | Candidate correction **PR #40**; latest head CI still being verified, VM validation pending |
@@ -51,7 +52,10 @@ A normal clone of `main` therefore does not contain much of the current applicat
 - Latest snapshot: 79 branches, 28 open PRs (all 28 Draft), and 51 branch refs that are not the head of an open PR. These include stale/intermediate work and need ancestry/last-use review before cleanup.
 - Root PR #2 (`feature/recovery-retention-policy`) is 1,517 commits ahead and 21 behind `main`, changes 262 files, and GitHub reports `mergeable=false` / `mergeable_state=dirty`.
 - The current PR #26 chain compares as 2,866 commits ahead and 21 behind `main`.
-- PRs #26–#32 are stacked on earlier branches; PRs #34 and #36 continue the stack.
+- The 21 main-only commits add/modify `service/emwat-linux-bridge.service`, `service/install-user-service.sh`, `service/emwat-linux-session-start.sh`, README/status docs and the sanitized `full.json`/`half.json` metadata reports. These changes must be reviewed, not discarded.
+- Main's service unit uses `TimeoutStopSec=10` and the old `service/` venv installer. The active development branch uses `packaging/systemd/emwat-linux-bridge.service` with `TimeoutStopSec=infinity`, explicit `KillMode=control-group`, and the packaged Debian/offline installer path. A clean integration must select one authoritative unit/installer and ensure it is the one covered by CI.
+- PRs #26–#32 are stacked on earlier branches; PRs #34, #36, #40 and #42 continue the stack.
+- Integration is tracked in Issue #43.
 
 **Decision:** do not merge the current stack directly into `main`. Create a clean integration branch from current `main`, cherry-pick or port only the required feature commits in dependency order, then run the full package/test matrix on that integration head. Preserve original branches until the integration result is reviewed.
 
@@ -193,7 +197,7 @@ Recommended maintenance:
 
 ## 8. Recommended execution order
 
-1. **Integrate safely:** create a clean integration branch from current `main`; compare all selected PR diffs, remove duplicated changes, resolve the 21 commits on main missing from the stack, then run CI on the integrated result.
+1. **Integrate safely (Issue #43):** create a clean integration branch from current `main`; compare all selected PR diffs, preserve the 21 main-only commits, remove duplicated changes, reconcile the `service/` versus `packaging/` installer migration, then run CI on the integrated result.
 2. **Finish PR #34/#36/#40/#42:** verify latest-head CI and run controlled Ubuntu tests for runtime failure/restart, stop while a real Writer letter is open, delayed status queries without UI freezing, and per-letter process-group cleanup.
 3. **Close the read-only safety gap:** capture one read-only and one user-created editable letter; map native `view/readonly/protected` behavior; prevent all open-time mutation on protected documents.
 4. **Fix profile architecture:** implement a persistent, safely owned UNO office session using the real primary LibreOffice profile.
