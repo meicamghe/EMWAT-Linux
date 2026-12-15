@@ -1,36 +1,48 @@
-# EMWAT Linux — Almas detects bridge but LibreOffice does not launch
+# EMWAT Linux — Almas detects bridge; Writer launch recovery after service restart
 
 **Date:** 2026-12-15  
 **Branch:** `fix/installer-user-manager-readiness-20261213`  
-**Evidence type:** user-reported live target-machine test.
+**Evidence type:** user-reported live target-machine test plus diagnostic command output.
 
-## Observation
+## Initial observation after reboot
 
-After a full Ubuntu restart, the user confirmed that Almas recognizes the EMWAT service, but LibreOffice Writer does not launch when the Almas workflow is attempted.
+After a full Ubuntu restart, the user confirmed that Almas recognizes the EMWAT service, but LibreOffice Writer did not appear to launch when the Almas workflow was attempted.
 
-## What this establishes
+## Diagnostic evidence captured
 
-- The bridge service is enabled and starts after login without a manual restart.
-- The user previously reported `/healthz` HTTP 200 with `{"status":"ok"}` and `/?heartbeat` HTTP 200 with `TickTack`.
-- Almas can recognize the EMWAT service. This is positive evidence for discovery/initial connectivity.
+The user then collected diagnostics:
 
-## What remains unproven / failure boundary
+- `emwat-linux-bridge.service` was `active (running)`.
+- Three separate LibreOffice `oosplash` / `soffice.bin` process pairs were running, each with a distinct temporary profile and UNO socket port.
+- Graphical-session variables were present: `DISPLAY=:0`, `WAYLAND_DISPLAY=wayland-0`, and the session DBus address.
+- The user systemd manager exported `DISPLAY`, `WAYLAND_DISPLAY`, `DBUS_SESSION_BUS_ADDRESS`, and `XAUTHORITY`.
+- The filtered service journal output contained no matching error/exception lines.
+- Three Recovery snapshots and several open-diagnostic JSON files existed around the test time.
 
-- A real Almas open-letter request has not yet been shown to complete.
-- The request may fail before reaching the Writer adapter, while creating/launching the LibreOffice process, during UNO connection, or while opening/importing the document. The current observation alone does not distinguish these cases.
-- Do not classify U-01 as fully closed: end-to-end Almas-to-Writer operation is still failing.
-- Do not claim a LibreOffice GUI/session-environment defect until logs identify the failure stage.
+This proves LibreOffice processes had been spawned, but does not by itself prove that a Writer window was visible, that UNO connected successfully, or that the intended document opened. The three concurrent instances raise a lifecycle/repeated-request question; their cause is not yet established.
 
-## Next diagnostic capture
+## Follow-up user test: service restart restores operation
 
-Immediately after reproducing once, collect:
-- current boot's bridge service journal;
-- recent EMWAT state/log files, if present;
-- whether a LibreOffice/soffice process exists;
-- current graphical-session variables and the user systemd manager's exported display variables.
+The user reported that manually restarting the EMWAT bridge service made LibreOffice open correctly.
 
-Avoid collecting document contents, Almas credentials, cookies, authorization headers, or private letter payloads. Keep diagnostics metadata/error-only.
+This is a successful recovery observation and narrows the symptom:
 
-## Acceptance
+- Service restart restored the expected LibreOffice/Writer behavior in that test.
+- The earlier issue is not adequately described as “LibreOffice cannot be launched” or as a missing graphical-session environment.
+- A stale or inconsistent LibreOffice/UNO process/session lifecycle is a plausible hypothesis, especially given the three concurrent instances, but is **not yet a confirmed root cause**.
 
-U-01 is **partially user-verified**: post-reboot service readiness and Almas service discovery pass; real request-to-Writer launch fails. Keep open until a real Almas letter opens in Writer and the rest of the workflow is verified.
+## Acceptance status
+
+- Post-reboot service readiness and Almas service discovery: user-verified.
+- LibreOffice/Writer opening after a manual bridge-service restart: user-verified for this occurrence.
+- Opening reliably without manual service restart, repeated requests/sessions, and correct cleanup/reuse of LibreOffice/UNO processes: **still open**.
+- Keep U-01 open; do not treat the restart workaround as a permanent fix.
+- Do not merge or release on this evidence alone.
+
+## Next engineering investigation
+
+1. Correlate each diagnostic open-request record with its request/session identifier and timestamp, without exposing letter content or credentials.
+2. Determine why three LibreOffice processes with distinct profiles/ports were alive concurrently.
+3. Inspect adapter lifecycle: process reuse, UNO connection timeout/retry, startup failure cleanup, stale process detection, and document-open completion.
+4. Add regression coverage for repeated Almas requests and service restart/recovery, including ensuring obsolete processes do not accumulate.
+5. Preserve metadata-only diagnostics; do not log document payloads, Almas credentials, cookies, authorization headers, or private letter contents.
