@@ -431,12 +431,13 @@ def test_office_lifecycle_trace_rejects_untrusted_event_and_session_values(tmp_p
             assert "invalid_lifecycle_session_id" in str(exc)
         else:
             raise AssertionError("unsafe lifecycle session id was accepted")
-    try:
-        collector.write_office_lifecycle_event(
-            session_id="safe-session", event="arbitrary-sensitive-document-path"
-        )
-    except ValueError as exc:
-        assert "invalid_office_lifecycle_event" in str(exc)
-    else:
-        raise AssertionError("unapproved lifecycle event was accepted")
+    for event in ("arbitrary-sensitive-document-path", [], None):
+        try:
+            collector.write_office_lifecycle_event(
+                session_id="safe-session", event=event
+            )
+        except ValueError as exc:
+            assert "invalid_office_lifecycle_event" in str(exc)
+        else:
+            raise AssertionError("unapproved lifecycle event was accepted")
     assert not list(tmp_path.glob("office-lifecycle-*.jsonl"))
