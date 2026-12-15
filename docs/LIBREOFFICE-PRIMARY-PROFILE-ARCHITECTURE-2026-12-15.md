@@ -16,6 +16,23 @@ LibreOffice opened by EMWAT must use the same persistent user profile as ordinar
 
 This is why user-interface preferences are not persistent between EMWAT launches.
 
+## Primary profile path
+
+For standard Ubuntu/Debian LibreOffice packages, the expected user data directory is:
+
+`${XDG_CONFIG_HOME:-$HOME/.config}/libreoffice/4/user`
+
+The corresponding `UserInstallation` bootstrap value points to the profile root one level above `user`:
+
+`${XDG_CONFIG_HOME:-$HOME/.config}/libreoffice/4`
+
+This distinction matters: the adapter's current `-env:UserInstallation=<path>` argument takes the root, not the inner `user` directory. The location is configurable and LibreOffice documents that distro-packaged builds may differ from upstream defaults, so implementation must confirm the actual path from the running installation/profile configuration rather than blindly assume it.
+
+References:
+- LibreOffice Paths help: https://help.libreoffice.org/latest/en-US/text/shared/optionen/01010300.html
+- LibreOffice start parameters: https://help.libreoffice.org/latest/en-US/text/shared/guide/start_parameters.html
+- Document Foundation profile-location background: https://wiki.documentfoundation.org/UserProfile
+
 ## External interface facts
 
 LibreOffice's official start-parameters documentation describes `--accept` as creating UNO acceptor threads, `--headless` as the API-oriented no-UI mode, and `--invisible` as a mode where the initial window is hidden but documents/dialogs can be controlled through the API:
