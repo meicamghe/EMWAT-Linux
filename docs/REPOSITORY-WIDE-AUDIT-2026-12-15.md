@@ -26,7 +26,7 @@ This audit checks repository structure, branch/PR integration, issues, code path
 | Medium | 89 workflows, 204 docs and 4,154 Actions artifacts create substantial maintenance/CI noise | Narrow analysis triggers and define retention policy |
 | Medium | Printer/scanner UI launches external system tools; native SANE backend is not wired into the production Almas method registry or an integrated scan workflow | Partial scope only; physical hardware acceptance open |
 | Medium | Default Recovery storage is owner-only but plaintext; AES-GCM/Secret Service is optional and not enabled in the default deployment | Security/product decision required |
-| Medium | No repository `LICENSE` or `SECURITY.md` is present | Decide public/private and legal/support posture |
+| Medium | No repository `LICENSE` or `SECURITY.md` is present; public repo tracks large proprietary analysis assets | Review provenance, license and security policy — Issue #44 |
 | Medium | Several operational and status documents were stale or contradictory | Corrected in this documentation branch; review remaining historical notes |
 
 ## 2. GitHub repository and integration audit
@@ -199,6 +199,7 @@ Recommended maintenance:
 - README, the acceptance register, the GTK supervisor document, systemd operations and release matrix contained stale dates/branches or contradictory status statements. This branch refreshes the current status and keeps historical checkpoints labeled.
 - The repository has no `LICENSE` and no `SECURITY.md`; repository metadata also reports no license. Decide whether this is a public open-source project or a private engineering workspace before inviting external use.
 - The repository tracks `EMWAT_Extracted.zip` (~24 MB), `analysis-input/EmwatMethods.bpl1` (~11 MB), and large string reports. Some may be user-supplied/proprietary analysis materials. Their provenance and permission to remain in a public repository must be confirmed. No assets were deleted in this audit.
+- This is tracked in Issue #44. The user's prior export rule explicitly excludes the supplied `EMWAT_Extracted.zip` from documentation ZIPs; that rule should be enforced in every export script as well as repository hygiene.
 - The sanitized `full.json` and `half.json` metadata reports declare that document text, request payloads, image bytes, signature values and property values are not included. They contain field IDs and structural metadata, not raw letter payloads.
 - README relative links were checked against the active tree; the 53 local links resolved. This does not constitute a complete link audit across all 204 docs.
 - The active branch contains 204 Markdown documents. Several are long chronological logs; a concise canonical status and acceptance register should remain authoritative, with historical traces retained as supporting evidence rather than duplicated status summaries.
