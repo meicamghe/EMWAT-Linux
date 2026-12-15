@@ -542,8 +542,13 @@ class GtkDesktopRuntimeTests(unittest.TestCase):
         self.extra_windows.append(window)
         self.addCleanup(application.quit)
 
-        self.assertTrue(controller.entered.wait(2.0), "status query did not start")
         context = GLib.MainContext.default()
+        deadline = time.monotonic() + 2.0
+        while time.monotonic() < deadline and not controller.entered.is_set():
+            while context.pending():
+                context.iteration(False)
+            time.sleep(0.005)
+        self.assertTrue(controller.entered.is_set(), "status query did not start")
         main_callback_ran = threading.Event()
         GLib.idle_add(
             lambda: main_callback_ran.set() or GLib.SOURCE_REMOVE
