@@ -68,6 +68,8 @@ def summarize_capture(capture_dir: str | Path) -> dict[str, Any]:
         raise CaptureReportError("capture_metadata_unreadable") from exc
     if not isinstance(manifest, dict) or not isinstance(extra_parameters, dict):
         raise CaptureReportError("capture_metadata_invalid")
+    if manifest.get("capture_id") != directory.name:
+        raise CaptureReportError("capture_id_mismatch")
 
     try:
         config = parse_word_config(encoded_config)
@@ -78,7 +80,6 @@ def summarize_capture(capture_dir: str | Path) -> dict[str, Any]:
     important_fields: dict[str, dict[str, Any]] = {}
     image_fields: list[dict[str, Any]] = []
     external_field_refs: list[dict[str, Any]] = []
-    signer_families: dict[int, set[str]] = {}
 
     for index, field in enumerate(config.fields):
         field_id = field.field_id
@@ -120,9 +121,6 @@ def summarize_capture(capture_dir: str | Path) -> dict[str, Any]:
                     "value_present_inline": value_length > 0,
                 })
 
-        signer = parse_indexed_signer_field(field_id)
-        if signer is not None:
-            signer_families.setdefault(signer.index, set()).add(signer.family)
 
     try:
         asset_inventory = inspect_word_assets(config, strict=False)
@@ -140,8 +138,7 @@ def summarize_capture(capture_dir: str | Path) -> dict[str, Any]:
             if slot.present_families
         ]
         image_inventory = {
-            "image_field_count": asset_inventory.signer_slot_count
-            if False else len(asset_inventory.images),
+            "image_field_count": len(asset_inventory.images),
             "empty_image_field_indices": list(asset_inventory.empty_image_field_indices),
             "unresolved_external_parameter_fields": [
                 {"field_index": index, "parameter_id": parameter_id}
