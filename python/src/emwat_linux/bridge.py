@@ -38,7 +38,7 @@ RequestHandler = Callable[[BridgeRequest], BridgeResponse]
 
 
 class _ServingThreadingHTTPServer(ThreadingHTTPServer):
-    """ThreadingHTTPServer with readiness and bounded request-drain tracking."""
+    """ThreadingHTTPServer with readiness and configurable request-drain tracking."""
 
     def __init__(self, *args: object, **kwargs: object) -> None:
         self._serving_event = threading.Event()
