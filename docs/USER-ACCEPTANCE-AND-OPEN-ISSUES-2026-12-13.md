@@ -64,18 +64,18 @@ This is the consolidated current reference for implementation progress, automate
 
 | ID | Issue | Current status | Acceptance evidence required |
 |---|---|---|---|
-| U-01 | Bridge not ready after install/reboot until manual restart | Draft PR #16 boot-readiness helper passed all four CI workflows on `52c8f1b`; target reboot acceptance remains open | Clean boot/login, no manual command, health + heartbeat + successful real Almas request |
-| U-02 | EMWAT management window absent after install | Draft PR #19 adds post-install launch; Draft PR #22 retries user-systemd manager readiness and waits for active state before reporting success; target verification pending | Installed launcher opens GTK window on target Ubuntu; Start/Stop/status work and window close leaves service running |
+| U-01 | Bridge not ready after install/reboot until manual restart | PR #16 boot-readiness helper passed its four CI workflows; PR #22 additionally passed all four workflows on `0df252c` with installer manager-readiness retries. Real clean-install/reboot acceptance remains open | Clean boot/login, no manual command, health + heartbeat + successful real Almas request |
+| U-02 | EMWAT management window absent after install | Draft PR #17 systemd controls, PR #19 post-install launch helper and PR #22 manager-readiness retry all passed their relevant CI workflows. Actual installed window visibility and accurate live status on Ubuntu remain unverified | Installed launcher opens GTK window on target Ubuntu; Start/Stop/status work and window close leaves service running |
 | U-03 | Recovery of latest edited letters from management UI | PR #18 adds immediate baseline and confirmed-save capture; PR #18 head `86ca87b` passed all four CI workflows (UNO integration, Python transport, Debian package, Ubuntu 26.04 offline installer). Installed UI and failure/restore acceptance remain open | Snapshot during edit/failure, visible list, restore, original preserved |
 | U-04 | Word/Writer post-save date and upper-left number layout/order | Open | Real Almas before/after render and saved/reopened DOCX comparison |
 | U-05 | Unexpected line break/spacing after date and number | Open | Anchor/paragraph/run evidence across write, save/export and Almas reopen |
 | U-06 | Role changes not reflected after save/subsequent selection | Partial automated evidence: PR #15 UNO fixture passes a second changed WordConfig after save/reopen for mapped recipient/CC/date/registration/producer/letterId fields; PR #20 adds controlled capture of real Almas requests; live-session role events remain open | Paired Almas requests; determine second request vs live-session event and verify sender/actioner/signer mappings |
-| U-07 | LibreOffice does not always close/exit correctly | Open; separate from role refresh | Repeated real sessions; Save, Don't Save and Cancel process lifecycle |
+| U-07 | LibreOffice does not always close/exit correctly | PR #21 passed UNO integration, Python transport and Ubuntu installer CI with process-exit assertions after export/round-trip. Interactive desktop close during real Almas role-refresh remains open | Repeated real sessions; Save, Don't Save and Cancel process lifecycle |
 | U-08 | Recipient wrapping/layout varies between letters | Open pending reproducible case | Same sanitized DOCX and before/after render |
 | U-09 | Signature/image display | Open pending exact payload/target proof | Non-empty sanitized payload, signer mapping, staging, render, save/reopen |
 | U-10 | Bottom-left `LetterRegistrationNo` | Appears correct per latest user clarification; regression check only | Verify after final save, close and reopen |
 | U-11 | Read-only/password behavior | Required invariant; acceptance open | Read-only opens without password; edit prompts; remains protected; user-created letter editable |
-| U-12 | Installer shell parse error and possible missing UI/startup impact | Open; root cause unconfirmed | Reproduce exact installer script and shell line on clean target |
+| U-12 | Installer shell parse error and possible missing UI/startup impact | PR #19 extracted nested setup into a standalone shell helper; PR #22 passed all four CI workflows on `0df252c`. Exact historical `Local: 13` root cause and clean-VM reproduction remain unverified | Reproduce exact installer script and shell line on clean target |
 
 ## Release and package gate
 
