@@ -16,7 +16,7 @@ This note records static PE/TD32 findings from the parallel reverse-engineering 
 
 ### Linux implementation consequence
 
-The Linux product must not attempt to run `GAMPrinterSetup.exe`, emulate the Windows registry, or bundle a Windows printer driver. The compatibility layer should map the observed printer operations to the host print system:
+The Linux product must not attempt to run `GAMPrinterSetup.exe`, emulate the Windows registry, or bundle a Windows printer driver. The offline base now packages a **driverless CUPS/IPP stack** (`cups-daemon`, `cups-client`, `cups-core-drivers`, `cups-filters-core-drivers`, `cups-ipp-utils`, `python3-cups`, and `system-config-printer`) rather than the full `cups` metapackage. This keeps PDF/IPP and common driverless raster/PCL paths while avoiding Ghostscript's mandatory `fonts-urw-base35` dependency, in line with the no-bundled-fonts constraint. Legacy vendor PPD filters are not included in this minimal offline base and may need separate device-specific installation. The compatibility layer should map the observed printer operations to the host print system:
 
 - enumerate printers from CUPS;
 - query the selected/default printer and capabilities;
