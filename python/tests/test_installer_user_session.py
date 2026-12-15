@@ -107,6 +107,8 @@ class OfflineUserSessionInstallerTests(unittest.TestCase):
         self.assertIn('bridge health endpoint and graphical session environment are ready', helper)
         self.assertIn('"DBUS_SESSION_BUS_ADDRESS"', helper)
         self.assertIn('"WAYLAND_DISPLAY"', helper)
+        self.assertIn('systemctl --user unset-environment "${unset_vars[@]}"', helper)
+        self.assertIn('service_environment.get(key, "") != current', helper)
 
     def test_session_helper_restarts_stale_service_environment_only(self):
         with tempfile.TemporaryDirectory() as temporary:
@@ -155,6 +157,7 @@ esac
             server_thread.start()
 
             current_environment = os.environ.copy()
+            current_environment.pop("XAUTHORITY", None)
             current_environment.update(
                 {
                     "DISPLAY": ":fresh",
@@ -170,6 +173,7 @@ esac
                     "WAYLAND_DISPLAY": "wayland-stale",
                     "DBUS_SESSION_BUS_ADDRESS": "unix:path=/stale-session-bus",
                     "XDG_RUNTIME_DIR": "/run/user/stale",
+                    "XAUTHORITY": "/stale-session-xauthority",
                 }
             )
             stale_process = subprocess.Popen(["sleep", "60"], env=stale_environment)
@@ -202,6 +206,7 @@ esac
                     sum(command == "--user restart emwat-linux-bridge.service" for command in commands),
                     1,
                 )
+                self.assertIn("--user unset-environment XAUTHORITY", commands)
 
                 # Once the service inherited the current login environment, a
                 # second helper run must leave the healthy bridge untouched.
