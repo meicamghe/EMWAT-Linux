@@ -13,7 +13,7 @@ class SystemdUnitContractTests(unittest.TestCase):
         unit = unit_path.read_text(encoding="utf-8")
         self.assertIn("KillMode=control-group", unit)
         self.assertNotIn("KillMode=process", unit)
-        self.assertIn("TimeoutStopSec=30", unit)
+        self.assertIn("TimeoutStopSec=infinity", unit)
 
 
 if __name__ == "__main__":
