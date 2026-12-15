@@ -139,6 +139,13 @@ This clarification means the absence of a signature or upper-left `letterId` in 
 
 For paired acceptance evidence, record both documents as separate cases with their own request/session IDs, field values, signature payload presence/length, and before/after Writer output. Only require a signature to render when that same letter's request contains a non-empty signature payload and a verified target mapping.
 
+### Signature image pipeline status — Issue #31
+
+Static analysis has confirmed the native `signData` split/decode rules and the 1,024-byte minimum image-segment threshold. The Linux code can bind `paramId` references and decode segments explicitly, inventory signer slots 0..19, and inspect conservative Writer graphic candidates. However, the normal request path does **not yet** invoke the signData decoder and image insertion automatically; the target map is still explicit/evidence-backed. The separate `letterImages` parameter remains opaque until its native file-list/TIFF grammar and ownership rules are proven.
+
+Therefore signature image parity remains open. Do not claim that a complete letter's signature is supported merely because a synthetic fixture or static trace passes. Issue #31 tracks local-only capture of both distinct letters, metadata-only comparison, verified anchor mapping, per-request image insertion, and signed/unsigned cross-session isolation tests. Capture stays opt-in and raw payloads must never be committed or sent to CI.
+
+
 ### Signature and letter-field evidence
 - `open-20261210T114934-f10c07954644.json` reports sender-signature and sign-image field pairs as image fields with Base64 encoding, but the signature payload metadata reports `payload_length_bytes=0` and `payload_present=false`. Field markers alone do not prove an actual signature image was supplied.
 - `open-20261201T140549-21efc58fc77f.json` reports no `letterImages` parameter, an 8-character `letterId` target value, and empty `LetterRegistrationNo` and `LetterRegistrationDate` targets.
