@@ -230,6 +230,20 @@ class GtkDesktopRuntimeTests(unittest.TestCase):
         self.assertFalse(supervisor.started.is_set(), "window activation must not auto-start the Bridge")
         self.assertEqual(supervisor.state.value, "idle")
 
+        from gi.repository import GLib
+        main_context = GLib.MainContext.default()
+        deadline = time.monotonic() + 3.0
+        while time.monotonic() < deadline:
+            while main_context.pending():
+                main_context.iteration(False)
+            if any(
+                "idle" in item.get_text()
+                for item in self._walk_widgets(window.get_child())
+                if isinstance(item, self.Gtk.Label)
+            ):
+                break
+            time.sleep(0.005)
+
         widgets = tuple(self._walk_widgets(window.get_child()))
         buttons = {
             widget.get_label(): widget
@@ -241,8 +255,6 @@ class GtkDesktopRuntimeTests(unittest.TestCase):
 
         buttons["شروع سرویس"].emit("clicked")
         deadline = time.monotonic() + 3.0
-        from gi.repository import GLib
-        main_context = GLib.MainContext.default()
         while time.monotonic() < deadline:
             while main_context.pending():
                 main_context.iteration(False)
@@ -480,6 +492,98 @@ class GtkDesktopRuntimeTests(unittest.TestCase):
         self.assertEqual(supervisor.state.value, "stopped")
 
 
+    def test_systemd_status_queries_run_off_gtk_main_context_without_overlapping(self):
+        import threading
+        import time
+        from types import SimpleNamespace
+        from gi.repository import GLib
+        import emwat_linux.gtk_desktop as gtk_desktop
+
+        class BlockingServiceController:
+            def __init__(self):
+                self.entered = threading.Event()
+                self.release = threading.Event()
+                self.calls = 0
+                self.query_threads = []
+
+            @property
+            def state(self):
+                self.calls += 1
+                self.query_threads.append(threading.current_thread())
+                self.entered.set()
+                if not self.release.wait(3.0):
+                    raise TimeoutError("test_status_query_release_timeout")
+                return SimpleNamespace(value="running")
+
+            @property
+            def failure(self):
+                return None
+
+            def start(self):
+                return None
+
+            def stop(self):
+                return None
+
+        controller = BlockingServiceController()
+        original_application_id = gtk_desktop.APPLICATION_ID
+        gtk_desktop.APPLICATION_ID = "org.emwat.Linux.BackgroundStatusTest"
+        try:
+            application = gtk_desktop.create_desktop_application(
+                bridge_supervisor=controller,
+                stop_bridge_on_shutdown=False,
+            )
+        finally:
+            gtk_desktop.APPLICATION_ID = original_application_id
+
+        application.register(None)
+        application.activate()
+        window = application.get_active_window()
+        self.extra_windows.append(window)
+        self.addCleanup(application.quit)
+
+        self.assertTrue(controller.entered.wait(2.0), "status query did not start")
+        context = GLib.MainContext.default()
+        main_callback_ran = threading.Event()
+        GLib.idle_add(
+            lambda: main_callback_ran.set() or GLib.SOURCE_REMOVE
+        )
+        deadline = time.monotonic() + 0.5
+        while time.monotonic() < deadline and not main_callback_ran.is_set():
+            while context.pending():
+                context.iteration(False)
+            time.sleep(0.005)
+        self.assertTrue(
+            main_callback_ran.is_set(),
+            "a blocking status query prevented the GTK main context from processing callbacks",
+        )
+        self.assertNotEqual(controller.query_threads[0], threading.current_thread())
+
+        # Let the one-second periodic poll fire while the first query is still
+        # blocked. It must not create another concurrent controller query.
+        deadline = time.monotonic() + 1.2
+        while time.monotonic() < deadline:
+            while context.pending():
+                context.iteration(False)
+            time.sleep(0.005)
+        self.assertEqual(controller.calls, 1, "overlapping status query was started")
+
+        controller.release.set()
+        deadline = time.monotonic() + 3.0
+        while time.monotonic() < deadline:
+            while context.pending():
+                context.iteration(False)
+            labels = [
+                item.get_text()
+                for item in self._walk_widgets(window.get_child())
+                if isinstance(item, self.Gtk.Label)
+            ]
+            if any("running" in label for label in labels):
+                break
+            time.sleep(0.005)
+        self.assertTrue(any("running" in label for label in labels), labels)
+        window.close()
+
     def test_systemd_managed_bridge_controls_are_enabled_and_window_close_keeps_service_running(self):
         from types import SimpleNamespace
         import emwat_linux.gtk_desktop as gtk_desktop
@@ -520,6 +624,15 @@ class GtkDesktopRuntimeTests(unittest.TestCase):
             for widget in widgets
             if isinstance(widget, self.Gtk.Button)
         }
+        from gi.repository import GLib
+        context = GLib.MainContext.default()
+        deadline = time.monotonic() + 3.0
+        while time.monotonic() < deadline:
+            while context.pending():
+                context.iteration(False)
+            if buttons["شروع سرویس"].get_sensitive() and buttons["توقف سرویس"].get_sensitive():
+                break
+            time.sleep(0.005)
         self.assertTrue(buttons["شروع سرویس"].get_sensitive())
         self.assertTrue(buttons["توقف سرویس"].get_sensitive())
 
