@@ -28,6 +28,17 @@ The current user test “print to PDF” proves one PDF route only. It does not 
 
 ## Image acquisition and image printing
 
+### Confirmed acquisition call sequence
+
+The direct procedure trace for `TfrmImageTools.InsertPicture` at `0x0050A29C` shows this sequence:
+
+1. Calls `TIEWia.GetRoot` through thunk `0x004B0104`.
+2. If a WIA root is available, calls `TImageEnMIO.SelectAcquireSource` through thunk `0x004B0124`, passing the byte stored at global `0x0050A410`.
+3. Calls `TImageEnMIO.Acquire` through thunk `0x004B012C`.
+4. Reads the ImageEn view's image count, applies multi-selection/sort operations when the editor mode requires them, then continues with the application's image/document handling.
+
+The static byte at `0x0050A410` is `1`, but its `TIEAcquireApi` enum meaning is not resolved. Do not hardcode it as a particular scanner API. The separate `TfrmImageTools.ScanPicture` symbol at `0x0050A298` is a one-byte `ret` stub in this binary; it is not the active acquisition path.
+
 ### Confirmed ImageEn package imports
 
 The executable imports ImageEn package methods from `PKIECtrl23.bpl`, including:
