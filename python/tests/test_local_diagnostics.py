@@ -1,4 +1,5 @@
 import base64
+from concurrent.futures import ThreadPoolExecutor
 import json
 import os
 from dataclasses import dataclass
@@ -441,3 +442,33 @@ def test_office_lifecycle_trace_rejects_untrusted_event_and_session_values(tmp_p
         else:
             raise AssertionError("unapproved lifecycle event was accepted")
     assert not list(tmp_path.glob("office-lifecycle-*.jsonl"))
+
+
+
+def test_office_lifecycle_trace_concurrent_appends_remain_valid_jsonl(tmp_path):
+    collector = LocalDiagnosticCollector(tmp_path)
+    events = [
+        "request_accepted",
+        "process_started",
+        "uno_connected",
+        "document_loaded",
+        "initial_snapshot_saved",
+        "document_closed",
+        "export_completed",
+        "cleanup_started",
+        "cleanup_completed",
+        "open_failed",
+    ] * 4
+    with ThreadPoolExecutor(max_workers=8) as executor:
+        list(
+            executor.map(
+                lambda event: collector.write_office_lifecycle_event(
+                    session_id="parallel-session", event=event
+                ),
+                events,
+            )
+        )
+    trace = tmp_path / "office-lifecycle-parallel-session.jsonl"
+    records = [json.loads(line) for line in trace.read_text(encoding="utf-8").splitlines()]
+    assert len(records) == len(events)
+    assert sorted(item["event"] for item in records) == sorted(events)
