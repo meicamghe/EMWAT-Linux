@@ -322,11 +322,6 @@ def create_desktop_application(
                 if close_approved:
                     windows["main"] = None
                     return False
-
-                state = bridge_supervisor.state
-                if state.value in ("idle", "stopped"):
-                    windows["main"] = None
-                    return False
                 if close_worker_active:
                     return True
 
@@ -334,42 +329,61 @@ def create_desktop_application(
                 bridge_start.set_sensitive(False)
                 bridge_stop.set_sensitive(False)
                 bridge_status.set_text(
-                    "در حال توقف سرویس؛ اگر سندی در Writer باز باشد، ابتدا باید بسته شود…"
+                    "در حال بررسی/توقف سرویس؛ اگر سندی در Writer باز باشد، "
+                    "بسته‌شدن سرویس تا پایان کار سند منتظر می‌ماند…"
                 )
 
                 def stop_before_close() -> None:
                     nonlocal shutting_down
                     failure: BaseException | None = None
+                    current_state_value = "failed"
+                    current_failure: Any = None
                     try:
-                        # Wait for any button-triggered operation to finish,
-                        # then stop the bridge away from GTK's main thread.
+                        # All potentially blocking controller reads and stop
+                        # operations stay off the GTK main context.
                         with bridge_operation_lock:
                             shutting_down = True
-                            _stop_bridge_supervisor_on_shutdown(bridge_supervisor)
+                            state = bridge_supervisor.state
+                            state_value = str(getattr(state, "value", state))
+                            if state_value not in ("idle", "stopped"):
+                                bridge_supervisor.stop()
+                            state_after = bridge_supervisor.state
+                            current_state_value = str(
+                                getattr(state_after, "value", state_after)
+                            )
+                            current_failure = bridge_supervisor.failure
+                            if current_state_value not in ("idle", "stopped"):
+                                shutting_down = False
                     except BaseException as exc:
                         failure = exc
                         with bridge_operation_lock:
                             shutting_down = False
+                        try:
+                            state_after = bridge_supervisor.state
+                            current_state_value = str(
+                                getattr(state_after, "value", state_after)
+                            )
+                            current_failure = bridge_supervisor.failure
+                        except BaseException:
+                            current_state_value = "failed"
 
                     def finish_close() -> bool:
                         nonlocal close_worker_active, close_approved
                         close_worker_active = False
-                        current_state = bridge_supervisor.state
                         if (
                             failure is None
-                            and current_state.value in ("idle", "stopped")
+                            and current_state_value in ("idle", "stopped")
                         ):
                             close_approved = True
                             window.close()
                         else:
-                            # Refresh button sensitivity first; then preserve the
-                            # actionable drain failure instead of overwriting it
-                            # with the generic FAILED state label.
-                            refresh_bridge_controls()
+                            apply_bridge_snapshot(
+                                current_state_value, current_failure or failure
+                            )
                             bridge_status.set_text(
                                 "توقف کامل نشد؛ اگر سند Writer باز است آن را ببندید، "
                                 "سپس دوباره پنجره را ببندید. "
-                                + f"جزئیات: {failure or bridge_supervisor.failure}"
+                                + f"جزئیات: {current_failure or failure or 'service_not_stopped'}"
                             )
                         return GLib.SOURCE_REMOVE
 
