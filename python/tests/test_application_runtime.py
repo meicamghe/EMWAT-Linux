@@ -1,3 +1,4 @@
+import http.client
 import threading
 import unittest
 
@@ -260,6 +261,72 @@ class BridgeRuntimeTests(unittest.TestCase):
         self.assertIs(runtime.failure, failure)
         self.assertEqual(runtime.state, BridgeRuntimeState.FAILED)
         self.assertTrue(server.closed)
+
+
+    def test_production_shutdown_waits_for_active_document_request(self):
+        entered = threading.Event()
+        release = threading.Event()
+        response_received = threading.Event()
+
+        def blocking_handler(_request):
+            entered.set()
+            if not release.wait(5):
+                raise TimeoutError("test request was not released")
+            return BridgeResponse(b"document-session-complete")
+
+        server = BridgeHTTPServer(blocking_handler, require_origin=False)
+        host, port = server.address
+        runtime = BridgeRuntime(server, request_drain_timeout_seconds=None)
+        runtime.start()
+
+        def send_document_request():
+            connection = http.client.HTTPConnection(host, port, timeout=6)
+            try:
+                connection.request(
+                    "POST",
+                    "/?invoke=12345",
+                    body=b"active-document",
+                    headers={"Content-Length": "15"},
+                )
+                response = connection.getresponse()
+                self.assertEqual(response.status, 200)
+                self.assertEqual(response.read(), b"document-session-complete")
+                response_received.set()
+            finally:
+                connection.close()
+
+        request_thread = threading.Thread(target=send_document_request)
+        request_thread.start()
+        self.assertTrue(entered.wait(2), "document request did not become active")
+
+        close_done = threading.Event()
+        close_errors = []
+
+        def close_runtime():
+            try:
+                runtime.close()
+            except BaseException as exc:
+                close_errors.append(exc)
+            finally:
+                close_done.set()
+
+        closing_thread = threading.Thread(target=close_runtime)
+        closing_thread.start()
+        self.assertFalse(
+            close_done.wait(0.2),
+            "runtime stopped while an active document request was still open",
+        )
+        self.assertFalse(response_received.is_set())
+
+        release.set()
+        self.assertTrue(response_received.wait(3))
+        self.assertTrue(close_done.wait(3))
+        request_thread.join(timeout=2)
+        closing_thread.join(timeout=2)
+        self.assertFalse(request_thread.is_alive())
+        self.assertFalse(closing_thread.is_alive())
+        self.assertEqual(close_errors, [])
+        self.assertEqual(runtime.state, BridgeRuntimeState.STOPPED)
 
 
 if __name__ == "__main__":
