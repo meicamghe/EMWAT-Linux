@@ -3,7 +3,7 @@
 **Audit date:** 2026-12-15  
 **Audited repository:** `meicamghe/EMWAT-Linux`  
 **Default branch:** `main`  
-**Development reference:** `fix/systemd-office-child-cleanup-20261215` and the stacked PR chain through PR #32; follow-up fixes are tracked in PRs #34, #36, #40 and #42.  
+**Integration reference:** `integration/reconcile-main-20261215` / Draft PR #47, based on current `main`; core stack through PR #36 plus selected follow-up branches reconciled.  
 **Result:** engineering candidate; not approved for release.
 
 This audit checks repository structure, branch/PR integration, issues, code paths, tests/CI, packaging, operational behavior, documentation, privacy and release readiness. It records source-level findings separately from user-observed acceptance. It does not merge PRs, delete branches/assets or claim target-machine verification.
@@ -13,8 +13,8 @@ This audit checks repository structure, branch/PR integration, issues, code path
 | Severity | Finding | Status / tracking |
 |---|---|---|
 | Critical | Read-only/protected Almas metadata is parsed but ignored by the Writer open/update path; every document is opened with `ReadOnly=False` and fields may be written during open | **Release blocker — Issue #37** |
-| Critical | Development is not integrated into `main`; the root PR is dirty and the current stack is thousands of commits ahead | Integration blocker — Issue #43 |
-| Critical | Default `main` still contains the legacy service installer/unit with `TimeoutStopSec=10`, while the active package branch uses a different `packaging/` installer/unit with `TimeoutStopSec=infinity` | Integration blocker — Issue #43; ensure exactly one authoritative install path |
+| Critical | Development is not integrated into `main`; the root PR is dirty and the current stack is thousands of commits ahead | Candidate integration branch `integration/reconcile-main-20261215` / Draft PR #47 created; combined-head CI and target acceptance pending — Issue #43 |
+| Critical | Default `main` still contains the legacy service installer/unit with `TimeoutStopSec=10`, while the active package branch uses the packaged `packaging/` installer/unit | Reconciled in candidate PR #47 using the current package tree; verify only one installed service path in CI/Ubuntu acceptance — Issue #43 |
 | High | The service process waited only for SIGTERM/SIGINT and did not observe a post-start bridge-thread failure | Corrected in candidate **PR #34**; 3/3 core CI workflows passed, VM validation pending |
 | High | GTK systemd stop/restart commands timed out after 15 seconds while the service intentionally waits for open Writer documents | Corrected in candidate **PR #36**; 3/3 core CI workflows passed, VM validation pending |
 | High | GTK status polling called synchronous systemd/HTTP health queries on the main context and could freeze the management window | Candidate correction **PR #40**; latest head CI still being verified, VM validation pending |
@@ -43,13 +43,20 @@ The GitHub API reported these tree sizes at audit time. The latest commit on `ma
 | Markdown docs | 49 | 204 |
 | GitHub Actions workflows | 39 | 89 |
 
-A normal clone of `main` therefore does not contain much of the current application, packaging, test and documentation work.
+A normal clone of `main` therefore does not contain much of the current application, packaging, test and documentation work. Draft PR #47 is the candidate that reconciles that tree onto current `main`; it has not been merged.
 
 ### 2.2 Branches and pull requests
 
+### 2.3 Clean integration candidate — PR #47
+
+The branch `integration/reconcile-main-20261215` was created directly from current `main` commit `81414472e7b1a4e401e59d301d4b7c3d76841bdc`. The core development tree through PR #36 was reconciled against the common ancestor, preserving current-main-only paths and taking the newer development versions of the overlapping status documents. Parallel follow-ups #27/#28/#29/#30/#38/#40/#42/#46 and the legacy root-probe compatibility change #10 were then layered by changed-file scope. PR #29's lifecycle instrumentation was manually combined with PR #42's overlapping LibreOffice adapter/process-group cleanup and tests.
+
+The integration candidate is currently Draft and GitHub reports it mergeable. Its combined-head workflows were queued at the last check; they have not yet passed. The candidate must be reviewed for conflict-sensitive behavior and run through full Ubuntu 26.04/Almas acceptance. Old PRs and branches remain open as rollback/reference material. Do not merge or delete them until the candidate is verified.
+
+
 - Initial inventory: 74 branches and 23 open PRs, all Draft.
 - During the audit, six follow-up PRs were opened to track concrete findings (#34, #36, #38, #40, #42, #46).
-- Latest snapshot: 79 branches, 28 open PRs (all 28 Draft), and 51 branch refs that are not the head of an open PR (including `main`). These include stale/intermediate work and need ancestry/last-use review before cleanup.
+- At the pre-integration snapshot there were 79 branches and 28 open Draft PRs. Integration PR #47 was then opened; at the current check there are 30 open PRs. Old branches are intentionally retained until PR #47 passes validation and is merged.
 - Only PR #7 is merged. PRs #1, #4, #5 and #25 are closed without merge; PR #25 was superseded by PR #26.
 - The branch API reports no protected branch refs. Add protection/required checks to the eventual clean integration branch and `main` after the integration strategy is approved.
 - Root PR #2 (`feature/recovery-retention-policy`) is 1,517 commits ahead and 21 behind `main`, changes 262 files, and GitHub reports `mergeable=false` / `mergeable_state=dirty`.
