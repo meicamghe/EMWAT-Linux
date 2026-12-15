@@ -1,20 +1,17 @@
-# Latest session handoff — 2026-12-13 (user issue inventory)
+# Latest session handoff — 2026-12-15 (repository-wide audit)
 
-Read [USER-ACCEPTANCE-AND-OPEN-ISSUES-2026-12-13.md](USER-ACCEPTANCE-AND-OPEN-ISSUES-2026-12-13.md) first. It is the current consolidated record and supersedes older current-status summaries below where they conflict.
+Read [repository-wide audit](REPOSITORY-WIDE-AUDIT-2026-12-15.md), [user acceptance register](USER-ACCEPTANCE-AND-OPEN-ISSUES-2026-12-13.md), and [release acceptance matrix](RELEASE-ACCEPTANCE-MATRIX.md) first. Those are the current status authorities; older handoff snapshots below are historical.
 
-- User is still listing issues. Do not start implementation or claim fixes until the inventory is complete.
-- Do not provide another Linux package until at least half of the user's listed issues are fixed and verified by actual tests. CI/docs/static analysis do not count.
-- Main priority: Word/Writer and live Almas workflow. Service readiness, GTK management window and Recovery are also release-critical. Printer/scanner are lower priority.
-- Service appears to run after install/reboot, but bridge functionality is not ready until manual restart of `emwat-linux-bridge.service`. Test real readiness, not just systemd Active state.
-- User reports expected management window missing. An install log showed a shell parse error at Local:13; relationship to missing window is not yet proven.
-- Management window must include recovery of recent edited letters when final save fails. Existing recovery design/store docs do not prove installed end-user flow.
-- `letterId` = upper-left letter number after final signing/registration; `LetterRegistrationNo` = separate bottom-left identifier. The latter currently appears correct per latest clarification; regression check, not confirmed defect.
-- Keep role-refresh and LibreOffice-not-closing symptoms separate. Read-only letters must remain protected and must not be unlocked or edited programmatically.
-- PR #15 is Draft/open, stacked on PR #14. No merge or release action is authorized by this documentation update.
-- Documentation is being updated on PR #15 branch; runtime code and package artifacts are not changed.
+- Product: native Linux EMWAT bridge for Ubuntu 26.04 amd64. No Wine runtime in the final solution; LibreOffice is already installed and must not be bundled.
+- User-observed acceptance: management window visible; one real letter opened/saved/closed successfully once. Repeated sessions, Almas return persistence and Save/Don't Save/Cancel remain open.
+- Service: enabled/active and health/heartbeat passed in one checked session. After one reboot the first Almas request did not reliably show Writer; manual bridge restart restored that occurrence. Issue #24 remains open.
+- Critical product gates: safe primary LibreOffice profile reuse (#23), protected/read-only letters (#37), signature/image mapping (#31), actual post-boot Almas readiness (#24).
+- Lifecycle follow-ups: service exits on supervisor failure (#33 / PR #34), stop/restart waits for Writer drain (#35 / PR #36), GTK status polling off main thread (#39 / PR #40), full per-letter LibreOffice process-group cleanup (#41 / PR #42).
+- CI is evidence only. PR #26/#27/#29/#32 passed their recorded exact-head workflows; PR #34/#36 passed three core workflows; PR #40 passed four core workflows plus GTK activation (441 tests, 5 skipped; one deep lane still running); PR #42 passed four core workflows including UNO/offline/package (443 tests, 5 skipped; four deep lanes still running).
+- The open PR stack is not ready for direct merge: root PR #2 is dirty, and the current chain is thousands of commits ahead of `main`. Build a clean integration branch before release (Issue #43).
+- Do not merge, delete branches/assets, publish a release or claim target-machine acceptance without user approval and actual Ubuntu/Almas tests.
 
-Authoritative references: [PROJECT-STATUS.md](PROJECT-STATUS.md), [RELEASE-ACCEPTANCE-MATRIX.md](RELEASE-ACCEPTANCE-MATRIX.md), [REAL-ALMAS-USER-TEST-2026-12-13.md](REAL-ALMAS-USER-TEST-2026-12-13.md), [EMWAT-SYSTEMD-SERVICE-OPERATIONS.md](EMWAT-SYSTEMD-SERVICE-OPERATIONS.md), [RECOVERY-PICKER-UX.md](RECOVERY-PICKER-UX.md).
-
+Historical handoff entries follow.
 ---
 
 # Latest session handoff — 2026-12-12

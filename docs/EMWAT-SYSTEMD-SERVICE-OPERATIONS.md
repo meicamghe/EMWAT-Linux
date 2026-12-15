@@ -109,18 +109,17 @@ Collection is enabled by default when EMWAT_DIAGNOSTICS is unset; set EMWAT_DIAG
 
 See [LOCAL-DIAGNOSTICS.md](LOCAL-DIAGNOSTICS.md) for report contents, privacy boundaries, and commands to locate/copy the newest JSON file.
 
-## Latest user-reported boot readiness issue — 2026-12-13
+## Current user-reported boot readiness issue — 2026-12-15
 
-The user reports that after installation and a full system restart the service appears to be running, but the bridge does not function correctly until manually restarting the unit. This is not adequately diagnosed by `systemctl is-active`. Acceptance must include successful heartbeat/health and a real Almas-facing request after boot/login, without manual restart. Investigate desktop DBus/session environment import, XDG autostart ordering, systemd user-manager activation and startup races. Do not enable lingering or run the bridge as root as a workaround.
+The user confirmed that, after one full reboot/login, the unit could report `enabled` and `active`, while `/healthz` and `/?heartbeat` both returned success. However, the first Almas request did not reliably show the intended Writer document; restarting the EMWAT unit manually restored operation in that occurrence. This remains open under [Issue #24](https://github.com/meicamghe/EMWAT-Linux/issues/24). The successful HTTP probes prove bridge transport only, not UNO/Writer readiness.
 
-The reported installer output also included `Local: 13: Syntax error: end of file unexpected (expecting "fi")`. Its source and relationship to service readiness or the missing management window remain unverified; reproduce it before attributing cause.
+The latest engineering candidates are:
+- [PR #27](https://github.com/meicamghe/EMWAT-Linux/pull/27): compare the bridge process's inherited DISPLAY/Wayland/DBus/XAUTHORITY environment with the current graphical login, clear stale/unset values and restart only the EMWAT unit when needed.
+- [PR #29](https://github.com/meicamghe/EMWAT-Linux/pull/29): owner-only, metadata-only LibreOffice lifecycle trace distinguishing process spawn, UNO connection, document load, close, export and cleanup.
+- [PR #34](https://github.com/meicamghe/EMWAT-Linux/pull/34): detect a failed serving thread in the headless service and exit non-zero so systemd can apply `Restart=on-failure`.
 
-See [consolidated user issue register](USER-ACCEPTANCE-AND-OPEN-ISSUES-2026-12-13.md).
+These source/CI changes do not yet prove the root cause or replace two clean reboot/login tests followed by successful first real Almas requests. Do not enable lingering, run as root, or kill arbitrary LibreOffice processes as a workaround.
 
-## Candidate startup readiness hardening — PR #16
+The old installer log also included `Local: 13: Syntax error: end of file unexpected (expecting "fi")`. The current session-helper extraction and CI syntax checks cover the refactored script, but the exact historical failing installation should be reproduced on a clean target before claiming that particular error's root cause is known.
 
-The candidate session helper now retries access to the per-user systemd manager, waits for the graphical session, imports the live environment, avoids restarting an already healthy bridge, and polls the loopback `/healthz` endpoint after recovery. A running unit without a successful health response is not considered ready.
-
-This is still a Draft change. It must pass CI and be tested after a full reboot on the target Ubuntu desktop without manually restarting the unit. A successful health response is necessary but does not replace a real Almas request/response test.
-
-See [desktop session startup readiness](DESKTOP-SESSION-STARTUP-READINESS-2026-12-13.md) for exact acceptance steps and limitations.
+See [consolidated user issue register](USER-ACCEPTANCE-AND-OPEN-ISSUES-2026-12-13.md), [Issue #24](https://github.com/meicamghe/EMWAT-Linux/issues/24), and [Issue #33](https://github.com/meicamghe/EMWAT-Linux/issues/33).
