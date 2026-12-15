@@ -8,6 +8,7 @@ The packaged desktop application launched GTK with `bridge_supervisor=None`. Thi
 
 - Add `SystemdUserServiceController` as a management client for `emwat-linux-bridge.service`.
 - Read the unit's systemd `ActiveState`, but report `running` only when the actual loopback `/healthz` endpoint also returns a successful JSON health status.
+- Query systemd and HTTP health on a single background worker; the GTK main context only applies the returned state. Initial window rendering and periodic polling must remain responsive if systemd/HTTP is slow.
 - Start and stop only the canonical per-user systemd unit; never construct another bridge listener from the GTK process.
 - Keep service operations on GTK worker threads and refresh visible status.
 - Closing the GTK window or application must not stop the systemd-owned bridge. The service lifetime is independent of the management window.

@@ -42,14 +42,19 @@ or guessed Cancel/Discard responses.
 
 ## GTK control boundary
 
-The GTK shell accepts an optional, explicitly injected supervisor. When one is
-provided, Start and Stop invoke it on worker threads; the GTK main thread is not
-blocked by lifecycle operations. The displayed state is refreshed after each
-operation and polled on the GTK main context so an unexpected serving-thread
-exit can become visible without requiring another button click. Closing the
-window stops the poll on its next tick.
+The installed GTK entry point injects `SystemdUserServiceController` through
+the legacy `bridge_supervisor` parameter. It controls the existing per-user
+systemd unit and never creates a second listener. Start/Stop/status operations
+run on worker threads.
 
-The normal `main()` entrypoint still injects no supervisor. Consequently the
-controls are intentionally disabled in the shipped default shell and no
-listener starts automatically. Persistent deployment settings, a verified
-Almas configuration, and desktop-session notifications remain future work.
+The GTK main context only schedules status refreshes. The systemd/HTTP health
+query runs on a single background worker; widget updates return through
+`GLib.idle_add`. A slow systemd manager or health endpoint must not block
+initial window construction or periodic GTK event processing. Only one status
+query may be active at a time, and late results must not update a hidden or
+destroyed window.
+
+The default management window does not stop the systemd-owned bridge when it
+closes. The user confirmed that the window is visible on 2026-12-15; accurate
+status, Start/Stop, stop while a real Writer document is open, and close-with-
+service-running still require target Ubuntu acceptance.
