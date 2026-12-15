@@ -77,6 +77,21 @@ Before enabling the shared-process design:
 
 A hard process crash remains recoverable through the existing per-document RecoverySnapshotStore, but this must be verified with a real UNO process before release.
 
+## Office-process ownership boundary
+
+A persistent process using the primary profile may also become the process that ordinary desktop launches reuse. In that case it is no longer safe to make the bridge service the lifecycle owner: stopping/restarting `emwat-linux-bridge.service` must not kill a Writer process that the user is also using for ordinary desktop documents.
+
+The preferred ownership candidate is a separate per-user `emwat-libreoffice-session.service` (or equivalent dedicated office-session manager) that:
+- owns the single primary-profile UNO process in its own systemd cgroup;
+- starts on demand after the graphical session environment is ready;
+- exposes only a loopback UNO acceptor to the bridge;
+- remains alive across bridge restarts so ordinary desktop LibreOffice continues to use the same process/profile;
+- stops at graphical-session end, with an orderly document-close/drain policy and no automatic force-kill timeout.
+
+The bridge service then owns only HTTP request handling and per-letter state. Its `KillMode=control-group` restart cleans bridge-owned workers but cannot kill the separate office-session unit. The office-session unit must not be stopped merely because the bridge is restarted.
+
+This is a candidate boundary, not yet an implementation decision. Validate the systemd user-session target lifecycle, logout behavior, profile lock ownership, and normal desktop launch forwarding on Ubuntu 26.04 before adopting it. If this separate-unit model proves unsuitable, choose another explicit process owner; do not silently make a shared desktop process a child of the bridge.
+
 ## Concurrency model
 
 The HTTP bridge can process requests concurrently. A shared UNO process must therefore not inherit the current assumption that each request owns a completely isolated office process.
