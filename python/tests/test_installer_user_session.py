@@ -206,7 +206,14 @@ esac
                     sum(command == "--user restart emwat-linux-bridge.service" for command in commands),
                     1,
                 )
-                self.assertIn("--user unset-environment XAUTHORITY", commands)
+                self.assertTrue(
+                    any(
+                        command.startswith("--user unset-environment ")
+                        and "XAUTHORITY" in command
+                        for command in commands
+                    ),
+                    "stale XAUTHORITY was not cleared from the user manager",
+                )
 
                 # Once the service inherited the current login environment, a
                 # second helper run must leave the healthy bridge untouched.
