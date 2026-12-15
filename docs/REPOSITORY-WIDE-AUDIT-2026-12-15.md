@@ -252,3 +252,15 @@ This audit documentation branch:
 - tracks concrete code defects separately in Issues #33, #35, #37, #39, #41 and #43 and candidate fixes in PRs #34, #36, #40 and #42.
 
 No PR was merged, no branch or binary was deleted, no production release was created, and no claim of target-machine acceptance was added.
+
+## 2026-12-15 — integration-head CI and PR #48 refresh
+
+This addendum supersedes the earlier CI-pending statements above.
+
+- PR #48, **Correlate LibreOffice lifecycle traces with owned process groups**, was merged into `integration/reconcile-main-20261215` at merge commit `4078dfdc0da4203bb1c4c4146fd433da8a7a7815` (2026-12-15 11:52:31 UTC). It adds optional PID/process-group metadata to private lifecycle traces, records cleanup failure, preserves the temporary profile when teardown fails, and adds regression tests.
+- The PR #48 head CI completed successfully: Ubuntu 26.04 offline installer, Python bridge transport, LibreOffice UNO integration, and Linux Debian package lifecycle (4/4).
+- The updated integration head `4078dfdc0da4203bb1c4c4146fd433da8a7a7815` then completed all seven PR #47 combined-head workflows successfully: Ubuntu preview installer checks, Python bridge transport, LibreOffice UNO integration, Native image core, GTK desktop smoke test, Linux application Debian package, and Ubuntu 26.04 offline installer (7/7). This is CI evidence for that exact head, not target-machine acceptance.
+- PR #47 remains **open and Draft**, targeting `main`; GitHub reports it mergeable. It currently changes 416 files (+52,516 / -1,237). The default branch remains unchanged at `81414472e7b1a4e401e59d301d4b7c3d76841bdc`. Do not describe the project as merged to `main`.
+- Release approval remains blocked by target acceptance and unresolved product semantics: primary-profile LibreOffice reuse/coexistence (Issue #23); reliable first Almas request after reboot without a manual service restart (Issue #24); automatic signature/image insertion and evidence-backed Writer target mapping (Issue #31); and correct read-only/protected letter behavior (Issue #37). The field audit also keeps `letterId` distinct from `LetterRegistrationNo`; date transformation must not be enabled globally without proof of the native gate and a real fixture.
+- Recovery baseline/save-capture has unit and UNO CI coverage, but installed GTK Recovery discovery/restore after an interrupted real Almas session remains a target acceptance gate. The default store's encryption is not enabled; this remains an explicit security/product decision.
+- Therefore the integration candidate is **CI-green, not release-accepted**. Keep PR #47 Draft until the complete diff is reviewed and the outstanding Ubuntu 26.04/Almas acceptance cases are demonstrated. Preserve the existing branches and evidence; no destructive cleanup is implied by this addendum.
