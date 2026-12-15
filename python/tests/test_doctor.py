@@ -1,5 +1,6 @@
 import io
 from collections import namedtuple
+from types import SimpleNamespace
 import unittest
 from contextlib import redirect_stdout
 from unittest.mock import patch
@@ -75,9 +76,32 @@ class DoctorTests(unittest.TestCase):
 
         self.assertEqual(result, 0)
         parsed = json.loads(output.getvalue())
-        self.assertEqual({item["name"] for item in parsed}, {"python", "libreoffice", "uno", "gtk4", "emwat_service"})
+        self.assertEqual(
+            {item["name"] for item in parsed},
+            {"python", "libreoffice", "uno", "gtk4", "emwat_service", "libreoffice_primary_profile"},
+        )
         service = next(item for item in parsed if item["name"] == "emwat_service")
         self.assertTrue(service["available"])
+
+    def test_profile_lock_is_a_warning_and_is_never_a_required_dependency(self):
+        with (
+            patch.object(doctor.shutil, "which", return_value="/usr/bin/libreoffice"),
+            patch.object(doctor, "_module_available", return_value=True),
+            patch.object(doctor, "_gtk4_available", return_value=True),
+            patch.object(doctor, "_user_service_status", return_value=(True, "active")),
+            patch.object(
+                doctor,
+                "probe_primary_profile",
+                return_value=SimpleNamespace(status="locked_or_stale", available=False),
+            ),
+        ):
+            output = io.StringIO()
+            with redirect_stdout(output):
+                result = doctor.main([])
+
+        self.assertEqual(result, 0)
+        self.assertIn("WARNING  libreoffice_primary_profile", output.getvalue())
+        self.assertIn("will not be removed automatically", output.getvalue())
 
     def test_user_service_status_distinguishes_missing_unit(self):
         completed = type("Completed", (), {"returncode": 3, "stdout": "not-found\n", "stderr": ""})()
