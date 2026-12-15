@@ -1,10 +1,12 @@
 # Ubuntu 26.04 amd64 offline bundle
 
-## Latest verified artifact — 2026-12-13
+## Previous verified artifact — 2026-12-13
 
 The latest branch artifact was built and installed by [workflow run 49093243709](https://github.com/meicamghe/EMWAT-Linux/actions/runs/49093243709) on tested code head `9bde5eacf92ecd59045f313be7ffa0ae59fe2a06`.
 
 The application package now uses the driverless CUPS dependency set (`cups-daemon`, `cups-client`, `cups-core-drivers`, `cups-filters-core-drivers`, `cups-ipp-utils`, `python3-cups`, and `system-config-printer`) rather than the full `cups` metapackage. This retains IPP/PDF/PostScript/PWG-Raster/Apple-Raster/PCL driverless printing while avoiding Ghostscript's mandatory `fonts-urw-base35` dependency. Traditional vendor PPD/legacy filters are not included in this minimal offline base and may require separate, device-specific installation. The current user's optional Persian `fonts/` directory remains unbundled and is installed only if supplied.
+
+**Current candidate note (2026-12-15):** the dependency set has been changed to this driverless CUPS baseline and the offline builder now rejects any `fonts-*`, `ttf-*`, `otf-*`, Ghostscript, or `libgs*` package. The revised archive has not yet completed its latest-head CI build; do not treat the older artifact above as containing this dependency correction.
 
 - Artifact: `emwat-linux-offline-ubuntu-26.04-amd64`
 - Artifact ID: `16667865354`
