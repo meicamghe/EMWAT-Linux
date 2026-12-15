@@ -78,6 +78,7 @@ def summarize_capture(capture_dir: str | Path) -> dict[str, Any]:
 
     fields: list[dict[str, Any]] = []
     important_fields: dict[str, dict[str, Any]] = {}
+    important_field_occurrences: list[dict[str, Any]] = []
     image_fields: list[dict[str, Any]] = []
     external_field_refs: list[dict[str, Any]] = []
 
@@ -101,9 +102,20 @@ def summarize_capture(capture_dir: str | Path) -> dict[str, Any]:
         fields.append(field_info)
 
         if field_id in _IMPORTANT_FIELDS:
+            occurrence = {
+                "field_index": index,
+                "field_id": field_id,
+                "present": value_length > 0,
+                "value_length_chars": value_length,
+            }
+            important_field_occurrences.append(occurrence)
             important_fields[field_id] = {
                 "present": value_length > 0,
                 "value_length_chars": value_length,
+                "occurrence_count": sum(
+                    item["field_id"] == field_id
+                    for item in important_field_occurrences
+                ),
             }
 
         if (attrs.get("mimetype") or "").casefold().startswith("image/"):
@@ -176,6 +188,29 @@ def summarize_capture(capture_dir: str | Path) -> dict[str, Any]:
             "sha256": hashlib.sha256(encoded).hexdigest(),
         })
 
+    external_bindings: list[dict[str, Any]] = []
+    manifest_bindings = manifest.get("external_parameter_bindings", [])
+    if isinstance(manifest_bindings, list):
+        for item in manifest_bindings:
+            if not isinstance(item, dict):
+                continue
+            external_bindings.append({
+                key: item.get(key)
+                for key in (
+                    "field_index",
+                    "field_id",
+                    "parameter_id",
+                    "present",
+                    "value_length_chars",
+                    "mimetype",
+                    "encryption",
+                    "separator",
+                    "concater",
+                    "concator",
+                )
+                if key in item
+            })
+
     decoded_segments = manifest.get("decoded_sign_data_segments", [])
     safe_segments: list[dict[str, Any]] = []
     if isinstance(decoded_segments, list):
@@ -203,9 +238,10 @@ def summarize_capture(capture_dir: str | Path) -> dict[str, Any]:
         "local_session_id": manifest.get("local_session_id"),
         "final_document_returned": manifest.get("final_document_returned"),
         "important_fields": {
-            name: important_fields.get(name, {"present": False, "value_length_chars": 0})
+            name: important_fields.get(name, {"present": False, "value_length_chars": 0, "occurrence_count": 0})
             for name in _IMPORTANT_FIELDS
         },
+        "important_field_occurrences": important_field_occurrences,
         "word_config_field_count": len(fields),
         "word_config_fields": fields,
         "image_fields": image_fields,
@@ -213,6 +249,7 @@ def summarize_capture(capture_dir: str | Path) -> dict[str, Any]:
         "signer_slots": signer_slots,
         "image_inventory": image_inventory,
         "external_parameters": external_parameter_metadata,
+        "external_parameter_bindings": external_bindings,
         "decoded_sign_data_segments": safe_segments,
         "capture_files": {
             filename: _file_metadata(manifest, filename)
