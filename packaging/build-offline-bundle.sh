@@ -126,7 +126,7 @@ docker run --rm --platform linux/amd64 \
         fi
 
         # User-supplied fonts are optional siblings of the extracted installer.
-        # Never download or bundle a distro font package (including Ghostscript's
+        # Never download or bundle a distro font package (including Ghostscript
         # URW PostScript base fonts) into the EMWAT offline archive.
         for package_file in "$ARCHIVE_DIR"/*.deb; do
           [ -f "$package_file" ] || continue
