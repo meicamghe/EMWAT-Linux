@@ -93,7 +93,7 @@ The production runtime uses `request_drain_timeout_seconds=None` and the systemd
 
 **Confirmed UI responsiveness defect:** the installed GTK controller's `state` property synchronously calls `systemctl --user show` and may call the loopback health endpoint. The GTK main context previously read it while building the initial window and during periodic status refresh, allowing up to approximately 5.5 seconds of UI blocking when the systemd manager or HTTP endpoint was slow.
 
-**Candidate correction:** PR #40 moves status reads to one background worker at a time and applies snapshots through `GLib.idle_add`. Initial rendering shows a checking state and keeps buttons disabled until the first snapshot. A blocking-controller GTK test verifies that the main context continues processing callbacks and overlapping polls are prevented. The first two GTK runs exposed test/ordering defects; the latest head `60617652238db2455f654cbe6d571539e821cb48` is queued across 11 workflows. Target Ubuntu acceptance remains required.
+**Candidate correction:** PR #40 moves status reads to one background worker at a time and applies snapshots through `GLib.idle_add`. Initial rendering shows a checking state and keeps buttons disabled until the first snapshot. A blocking-controller GTK test verifies that the main context continues processing callbacks and overlapping polls are prevented. The first two GTK runs exposed test/ordering defects; the latest head `60617652238db2455f654cbe6d571539e821cb48` passed all four core workflows and GTK activation, with 10/11 total checks green and one deep-analysis lane still running. The Python suite passed 441 tests (5 skipped). Target Ubuntu acceptance remains required.
 
 ### 3.4 Reboot readiness — Issue #24
 
@@ -158,7 +158,7 @@ The exact Windows/Almas response for an explicit operation-level discard is not 
 
 **Confirmed gap:** the adapter starts LibreOffice with `start_new_session=True`, but its prior `_stop_process()` terminated only the Popen PID and returned immediately if that parent had exited. The private process group could still contain a `soffice.bin` descendant. Systemd `KillMode=control-group` protects whole-unit shutdown, not per-letter close while the bridge remains active.
 
-**Candidate correction:** PR #42 sends SIGTERM to the dedicated EMWAT-owned process group, waits for the grace period, escalates to SIGKILL only for that same group, and does not early-return merely because the launcher exited. A Linux parent-exits/child-survives regression test was added. Latest-head CI is queued; verify repeated real open/close cycles on Ubuntu and prove the user's normal desktop LibreOffice is untouched.
+**Candidate correction:** PR #42 sends SIGTERM to the dedicated EMWAT-owned process group, waits for the grace period, escalates to SIGKILL only for that same group, and does not early-return merely because the launcher exited. A Linux parent-exits/child-survives regression test was added. Latest head `7c46c477b760742118a966ad937829e2d540050d` passed all four core workflows (Python 443 tests, 5 skipped; UNO roundtrip; Debian package; offline bundle). Seven of eleven total checks passed, with four deep-analysis lanes still running. Verify repeated real open/close cycles on Ubuntu and prove the user's normal desktop LibreOffice is untouched.
 
 ### 3.10 Recovery and data protection
 
