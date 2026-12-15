@@ -40,16 +40,26 @@ or guessed Cancel/Discard responses.
   of restarting the listener inside the same process.
 - `stop()` before the first start is safe and idempotent.
 
-## GTK control boundary
+## GTK/systemd control boundary
 
-The GTK shell accepts an optional, explicitly injected supervisor. When one is
-provided, Start and Stop invoke it on worker threads; the GTK main thread is not
-blocked by lifecycle operations. The displayed state is refreshed after each
-operation and polled on the GTK main context so an unexpected serving-thread
-exit can become visible without requiring another button click. Closing the
-window stops the poll on its next tick.
+The parameter is still named `bridge_supervisor` for compatibility with the
+in-process supervisor tests, but the **installed GTK entry point does not inject
+a `BridgeSupervisor`**. It injects `SystemdUserServiceController`, a client for
+the existing `emwat-linux-bridge.service` user unit.
 
-The normal `main()` entrypoint still injects no supervisor. Consequently the
-controls are intentionally disabled in the shipped default shell and no
-listener starts automatically. Persistent deployment settings, a verified
-Almas configuration, and desktop-session notifications remain future work.
+- Start/Stop/status controls operate on that canonical systemd unit; GTK never
+  creates a second HTTP listener.
+- The controller checks both systemd ActiveState and the loopback health
+  endpoint. A systemd-active unit without a healthy bridge is displayed as
+  failed, not running.
+- Lifecycle commands execute on worker threads; the GTK main loop remains
+  responsive while operations complete.
+- Closing the management window does not stop the systemd-owned bridge.
+- The optional in-process `BridgeSupervisor` injection remains useful for
+  isolated/embedded GTK tests, but it is not the installed production control
+  path.
+
+The installed management window and basic visibility were user-confirmed on
+2026-12-15. Accurate status, Start/Stop behavior, stop while a real Writer
+document is open, and close-with-service-running still require target Ubuntu
+acceptance.
