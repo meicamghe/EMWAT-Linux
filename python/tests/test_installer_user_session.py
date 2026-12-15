@@ -135,7 +135,7 @@ esac
             systemctl.chmod(0o755)
             for name in ("logger", "dbus-update-activation-environment"):
                 helper = fake_bin / name
-                helper.write_text("#!/bin/sh\\nexit 0\\n", encoding="utf-8")
+                helper.write_text("#!/bin/sh\nexit 0\n", encoding="utf-8")
                 helper.chmod(0o755)
 
             class HealthHandler(http.server.BaseHTTPRequestHandler):
@@ -174,7 +174,7 @@ esac
             )
             stale_process = subprocess.Popen(["sleep", "60"], env=stale_environment)
             matching_process = subprocess.Popen(["sleep", "60"], env=current_environment)
-            pid_file.write_text(f"{stale_process.pid}\\n", encoding="utf-8")
+            pid_file.write_text(f"{stale_process.pid}\n", encoding="utf-8")
 
             environment = current_environment.copy()
             environment.update(
