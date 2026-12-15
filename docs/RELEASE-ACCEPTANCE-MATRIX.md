@@ -12,8 +12,8 @@
 | [#32](https://github.com/meicamghe/EMWAT-Linux/pull/32) | `9fbf4040381e0069b1fd01da699d202d76caf614` | 11/11 listed workflows passed | 440 Python tests (5 skipped), metadata-only capture report, package/offline install, native/legacy lanes |
 | [#34](https://github.com/meicamghe/EMWAT-Linux/pull/34) | `6fa43398a605920d6ee7776b9659af8b54b29020` | 3/3 core workflows passed; 441 Python tests (5 skipped) | Runtime-failure detection in the systemd service |
 | [#36](https://github.com/meicamghe/EMWAT-Linux/pull/36) | `a4744f14c6bb53917048a1ba9f0bc0bf34b89793` | 3/3 core workflows passed; 441 Python tests (5 skipped) | GTK stop/restart waits for active Writer drain |
-| [#40](https://github.com/meicamghe/EMWAT-Linux/pull/40) | `e57ada3758314c77ce9caaa07b05fe4297865bd6` | Latest head under CI; initial head's GTK run failed and was corrected | GTK systemd/HTTP status polling moved off the main thread |
-| [#42](https://github.com/meicamghe/EMWAT-Linux/pull/42) | `9ad808d2a858ff884fc9a2f769cad11a7ce38b24` | 10 workflows queued | Per-letter EMWAT-owned LibreOffice process-group cleanup |
+| [#40](https://github.com/meicamghe/EMWAT-Linux/pull/40) | `60617652238db2455f654cbe6d571539e821cb48` | Latest head under CI; initial head's GTK run failed and was corrected | GTK systemd/HTTP status polling moved off the main thread |
+| [#42](https://github.com/meicamghe/EMWAT-Linux/pull/42) | `7c46c477b760742118a966ad937829e2d540050d` | 10 workflows queued | Per-letter EMWAT-owned LibreOffice process-group cleanup |
 
 The latest PR #32 offline artifact is a CI candidate, not a release. The Ubuntu workflow built a dependency-complete archive and installed it in a clean container with networking disabled. This still does not exercise a real graphical login, a real Almas request, a protected letter, or a physical device.
 
@@ -35,6 +35,8 @@ The latest PR #32 offline artifact is a CI candidate, not a release. The Ubuntu 
 - **Issue #39:** GTK must not synchronously query systemd/HTTP health on the main context; PR #40 adds a single background status worker.
 - **Issue #41:** per-letter cleanup must terminate the full EMWAT-owned LibreOffice process group, not just the Popen launcher; PR #42 adds group signaling and regression coverage.
 - **Issue #37:** read-only/protected letters must open without a password, remain unmodified/uneditable, and prompt only on an explicit edit attempt; user-created letters must remain editable.
+- **Issue #43:** the stacked development history and legacy/default-main installer path must be reconciled into a clean integration branch before any merge.
+- **Issue #3:** legacy LZW reverse-engineering remains a separate research backlog item; determine whether the Linux image workflow actually needs it before treating it as a release blocker.
 
 Other open items include actual Recovery restore acceptance, complete field/date/number/layout parity, Almas cancellation response parity, physical printer/scanner acceptance and unsupported duplex ADF.
 
