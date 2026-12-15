@@ -48,7 +48,7 @@ A normal clone of `main` therefore does not contain much of the current applicat
 ### 2.2 Branches and pull requests
 
 - Initial inventory: 74 branches and 23 open PRs, all Draft.
-- During the audit, five follow-up PRs were opened to track concrete findings (#34, #36, #38, #40, #42).
+- During the audit, six follow-up PRs were opened to track concrete findings (#34, #36, #38, #40, #42, #46).
 - Latest snapshot: 79 branches, 28 open PRs (all 28 Draft), and 51 branch refs that are not the head of an open PR (including `main`). These include stale/intermediate work and need ancestry/last-use review before cleanup.
 - Only PR #7 is merged. PRs #1, #4, #5 and #25 are closed without merge; PR #25 was superseded by PR #26.
 - The branch API reports no protected branch refs. Add protection/required checks to the eventual clean integration branch and `main` after the integration strategy is approved.
