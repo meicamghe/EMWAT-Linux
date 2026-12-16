@@ -116,3 +116,16 @@ be used to close these issues.
 - **Release decision:** this report adds target-install evidence but does not
   satisfy the remaining release gates. Keep PR #47 Draft and do not publish
   this candidate as a production release.
+
+
+## User reboot confirmation addendum — 2026-12-16
+
+After this diagnostic report was supplied, the user performed a subsequent
+reboot and reported that the EMWAT service started and ran without error,
+without requiring a manual restart of `emwat-linux-bridge.service`.
+This is a user-observed confirmation of service auto-start after reboot and
+supersedes the earlier service-startup concern for that later test.
+
+The report does not establish that the first Almas request opened Writer or
+that a full Almas document roundtrip succeeded. Issue #24 is therefore
+partially verified, not closed. No other release gate is changed.

@@ -153,3 +153,21 @@ Therefore signature image parity remains open. Do not claim that a complete lett
 - `open-20261201T140549-21efc58fc77f.json` reports no `letterImages` parameter, an 8-character `letterId` target value, and empty `LetterRegistrationNo` and `LetterRegistrationDate` targets.
 - These two diagnostics omit actual WordConfig values and image bytes. They are useful structural evidence but do not yet establish a definitive full-letter/half-letter visual comparison or exact signature payload mapping. Keep signature rendering open until a capture proves non-empty payload bytes and the corresponding Writer target.
 - Keep the user's field distinction: `letterId` is the upper-left final letter number; `LetterRegistrationNo` is the separate bottom-left field and currently appears correct, so it remains a regression check only.
+
+
+## User acceptance addendum — 2026-12-16: service survives reboot
+
+The user reports that after rebooting the Ubuntu system, the EMWAT service
+started and ran without an error; they did not need to manually restart
+`emwat-linux-bridge.service`. This supersedes the earlier service-startup
+observation in the 2026-12-15 post-reboot bullet above for the latest test.
+
+- **User-observed:** per-user EMWAT service auto-started successfully after
+  reboot; no manual restart was required.
+- **Issue #24 / U-01:** partially verified. The service-startup portion is now
+  confirmed by the user's latest report. The user has not explicitly confirmed
+  that the first Almas request after reboot opened Writer and completed the
+  expected document flow, so the full acceptance gate remains open.
+- **No release approval:** primary-profile reuse (#23), image/signature mapping
+  (#31), protected/editable letter behavior (#37), Recovery restore,
+  roundtrip persistence, and other listed gates remain unchanged.

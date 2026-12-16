@@ -490,3 +490,22 @@ now CI-green (7/7). This still proves hosted automated checks only. It does
 not close Issues #23, #24, #31 or #37, and does not replace live Ubuntu 26.04,
 Almas, primary-profile coexistence, recovery-restore, or physical-device
 acceptance. PR #47 remains Draft and must not be merged or published yet.
+
+
+## User reboot confirmation — 2026-12-16 (supersedes Issue #24 wording above)
+
+The user subsequently reported that after rebooting the Ubuntu VM, the EMWAT
+service started and ran without an error, and no manual restart of
+`emwat-linux-bridge.service` was needed. This is new target-system,
+user-observed evidence that the per-user service auto-started successfully
+after reboot. It supersedes the earlier observation that a manual restart was
+needed for service startup in that tested occurrence.
+
+**Acceptance boundary:** the user confirmed service startup, not explicitly
+the first post-reboot Almas request opening Writer and completing a document
+roundtrip. Therefore Issue #24 is **partially user-verified, not closed**;
+record the next Almas-first-request result separately. Do not infer root cause
+or claim complete cold-boot Almas readiness from service state alone.
+
+No change to the other release gates or release decision. PR #47 remains Draft;
+no merge or production release is authorized by this evidence alone.
