@@ -55,7 +55,9 @@ def apply_recovery_retention(
     ):
         raise ValueError("now must be a finite number")
 
-    snapshots = list(store.list_snapshots())
+    # Never prune a live Writer session. Its active flock is cross-process and
+    # is released by the kernel if the bridge crashes.
+    snapshots = [item for item in store.list_snapshots() if not item.active]
     expired: set[str] = set()
     if policy.max_age_seconds is not None:
         cutoff = current_time - policy.max_age_seconds
