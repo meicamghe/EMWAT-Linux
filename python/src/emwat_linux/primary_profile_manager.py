@@ -13,6 +13,7 @@ import os
 from pathlib import Path
 import socket
 import subprocess
+import uuid
 from threading import RLock
 from typing import Callable
 from urllib.parse import quote
@@ -147,9 +148,9 @@ class PrimaryProfileOfficeManager:
         assert self._desktop is not None
         # A monotonic in-process token avoids collisions without exposing paths
         # or process command lines in diagnostics.
-        token = f"office-session-{len(self._leases) + 1}-{id(object())}"
+        token = uuid.uuid4().hex
         while token in self._leases:
-            token += "-next"
+            token = uuid.uuid4().hex
         lease = OfficeProcessLease(
             token=token,
             process=self._process,
