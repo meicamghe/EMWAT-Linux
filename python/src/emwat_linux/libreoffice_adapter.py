@@ -1176,6 +1176,19 @@ class LibreOfficeAdapter:
         if handle.recovery_thread is not None:
             handle.recovery_thread.join(timeout=2)
         if handle.shared_process:
+            if (
+                not handle.closed.is_set()
+                and self._primary_profile_manager is not None
+                and self._primary_profile_manager.is_process_alive(process)
+            ):
+                # A timeout or missing close callback is not proof that the
+                # document has closed. Keep its lease and work directory so
+                # service shutdown cannot terminate a live Writer session.
+                self._record_lifecycle(
+                    handle.recovery_session_id, "cleanup_deferred_document_still_open",
+                    process=process,
+                )
+                raise RuntimeError("libreoffice_shared_document_still_open")
             if handle.process_lease is not None:
                 try:
                     assert self._primary_profile_manager is not None
