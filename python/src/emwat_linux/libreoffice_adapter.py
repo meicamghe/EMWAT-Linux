@@ -402,6 +402,7 @@ class _OfficeHandle:
         self.word_protection_report: WriterProtectionReport | None = None
         self.snapshot_properties: tuple[object, ...] = ()
         self.saved_document_path: Path | None = None
+        self.saved_state_is_original = False
         self.saved_snapshot_error: Exception | None = None
         self.saved_snapshot_in_progress = False
         self._closed_once = False
@@ -699,6 +700,9 @@ class LibreOfficeAdapter:
             )
             handle.snapshot_properties = snapshot_properties
             handle.saved_document_path = saved_state_path
+            handle.saved_state_is_original = (
+                not request.config.is_editable or protection_report.is_protected
+            )
             handle.word_config_apply_report = word_config_apply_report
             handle.word_config_apply_error = word_config_apply_error
             handle.word_protection_report = protection_report
@@ -736,7 +740,12 @@ class LibreOfficeAdapter:
                         # create a baseline. Start periodic recovery only after
                         # Writer reports a real user modification (for example,
                         # after the user unlocks or fills an allowed form field).
-                        self._start_recovery_worker(handle)
+                        try:
+                            self._start_recovery_worker(handle)
+                        except Exception:
+                            handle.recovery_error = RuntimeError(
+                                "recovery_worker_start_failed"
+                            )
 
             modify_listener = _ModifyListener(on_writer_modified)
             save_listener = _DocumentEventListener(
@@ -852,6 +861,7 @@ class LibreOfficeAdapter:
                     if not temporary.read_bytes().startswith(_CFB_SIGNATURE):
                         raise RuntimeError("confirmed_saved_state_export_invalid")
                     temporary.replace(destination)
+                    handle.saved_state_is_original = False
                     handle.saved_snapshot_error = None
                     try:
                         self._recovery_store.save_snapshot(
@@ -892,7 +902,11 @@ class LibreOfficeAdapter:
                 daemon=True,
             )
             handle.recovery_thread = worker
-            worker.start()
+            try:
+                worker.start()
+            except Exception:
+                handle.recovery_thread = None
+                raise
 
     def _recovery_loop(self, handle: _OfficeHandle) -> None:
         """Persist an owner-only snapshot every interval while the document is open."""
@@ -1207,7 +1221,8 @@ class LibreOfficeAdapter:
         try:
             payload = output_path.read_bytes()
             if not payload.startswith(_CFB_SIGNATURE) and not (
-                handle.read_only and payload.startswith(_ZIP_SIGNATURES)
+                (handle.read_only or handle.saved_state_is_original)
+                and payload.startswith(_ZIP_SIGNATURES)
             ):
                 raise RuntimeError("libreoffice_export_not_supported_word_container")
             self._record_lifecycle(handle.recovery_session_id, "export_completed")
