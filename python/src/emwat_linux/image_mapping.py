@@ -42,6 +42,7 @@ class ImageMappingInventory:
     unmatched_image_field_indices: tuple[int, ...]
     ambiguous_image_field_indices: tuple[int, ...]
     twin_field_presence: tuple[ImageTwinFieldPresence, ...] = ()
+    native_sign_end_field_indices: tuple[int, ...] = ()
 
 
 def _anchor_marker_kind(field_name: str) -> str | None:
@@ -84,6 +85,7 @@ def inspect_word_image_mapping(
     unmatched: list[int] = []
     ambiguous: list[int] = []
     twin_presence: list[ImageTwinFieldPresence] = []
+    native_sign_end_indices: list[int] = []
     image_count = 0
     for field_index, field in enumerate(config.fields):
         if not field.attributes.get("mimetype", "").casefold().startswith("image/"):
@@ -93,6 +95,14 @@ def inspect_word_image_mapping(
         members = tuple(dict.fromkeys(
             member for member in (identifier.first, identifier.second) if member
         ))
+        # Native FillImgFldsForPrint selects sign-end Word fields using
+        # ^sign.*end[0-2]?[0-9]?$; retain that field-aware selection as
+        # metadata, without guessing which image payload belongs to it.
+        if any(
+            re.fullmatch(r"sign.*end[0-2]?[0-9]?", member, re.IGNORECASE)
+            for member in members
+        ):
+            native_sign_end_indices.append(field_index)
         if identifier.first and identifier.second:
             start_present = identifier.first in writer_docinfo_field_names
             end_present = identifier.second in writer_docinfo_field_names
@@ -171,6 +181,7 @@ def inspect_word_image_mapping(
         unmatched_image_field_indices=tuple(unmatched),
         ambiguous_image_field_indices=ambiguous_tuple,
         twin_field_presence=tuple(twin_presence),
+        native_sign_end_field_indices=tuple(native_sign_end_indices),
     )
 
 
