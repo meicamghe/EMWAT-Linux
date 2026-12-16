@@ -1,1 +1,0 @@
-"""EMWAT native Linux components."""

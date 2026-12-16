@@ -509,3 +509,18 @@ or claim complete cold-boot Almas readiness from service state alone.
 
 No change to the other release gates or release decision. PR #47 remains Draft;
 no merge or production release is authorized by this evidence alone.
+
+
+## First post-reboot Almas request confirmed — 2026-12-16
+
+The user now confirms the complete first-request startup check after reboot:
+without manually restarting the EMWAT service, they opened Almas, selected a
+letter, and the intended LibreOffice Writer document opened without an error.
+This verifies acceptance items 1–3 of Issue #24 for this reboot/session:
+no manual restart, and the first Almas request visibly opens Writer.
+
+**Remaining Issue #24 checks:** repeat multiple subsequent letter requests,
+verify no orphaned EMWAT-owned LibreOffice processes/profiles accumulate, and
+repeat the same first-request test after a second full reboot. Therefore Issue
+#24 is substantially advanced / partially user-verified, but is not closed.
+No claim is made about document save/reopen roundtrip or other release gates.

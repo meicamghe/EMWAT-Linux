@@ -129,3 +129,17 @@ supersedes the earlier service-startup concern for that later test.
 The report does not establish that the first Almas request opened Writer or
 that a full Almas document roundtrip succeeded. Issue #24 is therefore
 partially verified, not closed. No other release gate is changed.
+
+
+## User reboot + first Almas request confirmation — 2026-12-16
+
+After rebooting Ubuntu, the user reports that the EMWAT service started
+without manual intervention. They then opened Almas and selected a letter;
+LibreOffice Writer opened the letter without an error and without a manual
+service restart. This is target-system, user-observed confirmation of the
+first Almas-to-Writer request after reboot for this session.
+
+Issue #24 acceptance items 1–3 are confirmed for this session. Repeated
+subsequent requests, orphan-process/profile checks, and the same test after a
+second full reboot remain outstanding, so Issue #24 is not closed. This does
+not establish save/reopen roundtrip, profile reuse, or any other release gate.

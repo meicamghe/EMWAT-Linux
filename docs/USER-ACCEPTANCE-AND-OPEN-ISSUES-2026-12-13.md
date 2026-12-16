@@ -171,3 +171,21 @@ observation in the 2026-12-15 post-reboot bullet above for the latest test.
 - **No release approval:** primary-profile reuse (#23), image/signature mapping
   (#31), protected/editable letter behavior (#37), Recovery restore,
   roundtrip persistence, and other listed gates remain unchanged.
+
+
+## User acceptance addendum — 2026-12-16: first Almas request after reboot
+
+Following the previously recorded service auto-start confirmation, the user
+reports that after rebooting Ubuntu they opened Almas and opened a letter;
+LibreOffice Writer opened the letter without an error and without any manual
+service restart.
+
+- **User-observed:** service auto-started after reboot and the first tested
+  Almas letter request visibly opened Writer successfully.
+- **Issue #24 / U-01:** acceptance items 1–3 are confirmed for this reboot
+  session. The issue remains open pending repeated subsequent letter requests,
+  process/profile leak checks, and a second full reboot followed by the same
+  first-request test. No document roundtrip/save persistence is inferred.
+- **Other gates:** primary-profile reuse (#23), image/signature mapping (#31),
+  protected/editable letter behavior (#37), Recovery restore and remaining
+  acceptance tests are unchanged.
