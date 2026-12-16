@@ -292,10 +292,25 @@ def _signature_field_pair_metadata(word_config_fields: object | None) -> list[di
             raise TypeError("invalid_signature_field_pair_metadata")
         configured[field_id] = (field_index, bool(text))
 
-    pairs = (
+    # Keep the sender pair distinct, then discover every explicitly numbered
+    # signer pair present in WordConfig. Do not infer signer count from image
+    # count or assume that signer index 0 is the only configured signer.
+    pairs = [
         ("SignOfSender", "SignOfSenderStart", "SignOfSenderEnd"),
-        ("SignOfSigner0", "SignOfSignerStart0", "SignOfSignerEnd0"),
-    )
+    ]
+    signer_indices = sorted({
+        int(match.group(1))
+        for field_id in configured
+        if (match := re.fullmatch(r"SignOfSigner(?:Start|End)([0-9]{1,2})", field_id))
+    })
+    # Preserve the legacy index-0 diagnostic even when both fields are absent;
+    # this keeps absence explicit for older templates and existing consumers.
+    for signer_index in sorted({0, *signer_indices}):
+        pairs.append((
+            f"SignOfSigner{signer_index}",
+            f"SignOfSignerStart{signer_index}",
+            f"SignOfSignerEnd{signer_index}",
+        ))
     result: list[dict[str, object]] = []
     for pair_id, start_id, end_id in pairs:
         start = configured.get(start_id)
