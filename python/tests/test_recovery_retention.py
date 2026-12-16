@@ -143,5 +143,23 @@ class RecoveryRetentionTests(unittest.TestCase):
             self.assertEqual(len(store.list_snapshots()), 1)
 
 
+    def test_retention_never_removes_an_active_writer_session(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            store = RecoverySnapshotStore(Path(temporary) / "recovery")
+            active = store.create_session()
+            expired = store.create_session()
+            store.save_snapshot(active, DOC)
+            store.save_snapshot(expired, DOC)
+            store.acquire_session_lease(active)
+
+            removed = apply_recovery_retention(
+                store, RecoveryRetentionPolicy(max_age_seconds=10), now=10**12
+            )
+
+            self.assertEqual(removed, (expired,))
+            self.assertTrue((store.root / active).is_dir())
+            self.assertTrue(store.list_snapshots()[0].active)
+            store.release_session_lease(active)
+
 if __name__ == "__main__":
     unittest.main()
