@@ -51,7 +51,7 @@ class PrimaryProfileProbeTests(unittest.TestCase):
             process = proc / "1234"
             process.mkdir(parents=True)
             (process / "exe").symlink_to("/usr/lib/libreoffice/program/soffice.bin")
-            (process / "cmdline").write_bytes(b"soffice.bin\\0--writer\\0")
+            (process / "cmdline").write_bytes(b"soffice.bin\0--writer\0")
             result = probe_primary_profile(root, proc_root=proc, uid=os.getuid())
             self.assertEqual(result.status, "process_detected")
             self.assertFalse(root.exists())
