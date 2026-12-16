@@ -89,7 +89,7 @@ def decode_external_parameter_segments(
     concater and concator are intentionally not used here; they remain
     distinct metadata because the verified SignData split uses its caption
     item's delimiter (represented by separator in the paired capture).
-    ""
+    """
     if not isinstance(binding, ExternalParameterBinding):
         raise TypeError("invalid_external_parameter_binding")
     if type(max_segments) is not int or max_segments <= 0:
