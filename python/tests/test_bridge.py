@@ -584,6 +584,21 @@ class BridgeHTTPServerTests(unittest.TestCase):
         self.assertEqual(self.seen, [])
 
 
+    def test_server_close_runs_resource_callbacks_once_in_reverse_order(self):
+        calls = []
+        server = BridgeHTTPServer(lambda _request: BridgeResponse(b""))
+        server.add_close_callback(lambda: calls.append("office"))
+        server.add_close_callback(lambda: calls.append("last"))
+        server.server_close()
+        server.server_close()
+        self.assertEqual(calls, ["last", "office"])
+
+    def test_server_rejects_close_callback_after_close(self):
+        server = BridgeHTTPServer(lambda _request: BridgeResponse(b""))
+        server.server_close()
+        with self.assertRaisesRegex(RuntimeError, "already_closed"):
+            server.add_close_callback(lambda: None)
+
     def test_constructor_rejects_non_callable_handler(self):
         for handler in (None, "handler", object()):
             with self.subTest(handler=handler), self.assertRaisesRegex(
