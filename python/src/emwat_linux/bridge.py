@@ -546,17 +546,23 @@ class BridgeHTTPServer:
 
     def server_close(self) -> None:
         self._server.server_close()
+        # Keep failed callbacks registered so a later close retry can finish
+        # resource shutdown (for example, when owned LibreOffice needs more
+        # time to exit). Successful callbacks are never repeated.
         with self._close_callbacks_lock:
             if self._close_callbacks_run:
                 return
-            self._close_callbacks_run = True
             callbacks = tuple(reversed(self._close_callbacks))
-        first_error: BaseException | None = None
-        for callback in callbacks:
-            try:
-                callback()
-            except BaseException as exc:
-                if first_error is None:
-                    first_error = exc
+            failed_callbacks: list[Callable[[], None]] = []
+            first_error: BaseException | None = None
+            for callback in callbacks:
+                try:
+                    callback()
+                except BaseException as exc:
+                    failed_callbacks.append(callback)
+                    if first_error is None:
+                        first_error = exc
+            self._close_callbacks = list(reversed(failed_callbacks))
+            self._close_callbacks_run = not failed_callbacks
         if first_error is not None:
             raise first_error
