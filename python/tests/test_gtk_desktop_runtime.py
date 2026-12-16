@@ -71,6 +71,33 @@ class GtkDesktopRuntimeTests(unittest.TestCase):
         self.assertTrue(restore_button.get_sensitive())
         self.assertTrue(discard_button.get_sensitive())
 
+    def test_recovery_picker_disables_discard_for_active_writer_session(self):
+        from types import SimpleNamespace
+        from emwat_linux.gtk_recovery_view import build_recovery_picker
+
+        entry = SimpleNamespace(
+            session_id="session-active",
+            document_name="active-letter.doc",
+            size_bytes=128,
+            updated_at=1_800_000_000.0,
+            active=True,
+        )
+        state = SimpleNamespace(
+            entries=(entry,),
+            selected_session_id=entry.session_id,
+            selected_entry=entry,
+            is_empty=False,
+        )
+        controller = SimpleNamespace(state=lambda _selected=None: state)
+        window = build_recovery_picker(self.application, controller)
+        self.extra_windows.append(window)
+
+        actions = window.get_child().get_last_child()
+        restore_button = actions.get_first_child().get_next_sibling()
+        discard_button = restore_button.get_next_sibling()
+        self.assertTrue(restore_button.get_sensitive())
+        self.assertFalse(discard_button.get_sensitive())
+
     def test_z_main_window_can_reopen_while_recovery_window_is_open(self):
         self.assertTrue(self.extra_windows)
         self.main_window.close()
