@@ -105,7 +105,7 @@ def build_recovery_picker(application: Any, controller: Any) -> Any:
             None,
         )
         restore_button.set_sensitive(selected is not None)
-        discard_button.set_sensitive(selected is not None and not selected.active)
+        discard_button.set_sensitive(selected is not None and not getattr(selected, "active", False))
 
     def refresh(_button: Any = None, *, prefer_newest: bool = False) -> None:
         nonlocal selected_session, current_entries
@@ -127,7 +127,7 @@ def build_recovery_picker(application: Any, controller: Any) -> Any:
         current_entries = state.entries
         for entry in state.entries:
             stamp = _format_timestamp(entry.updated_at)
-            active_label = "  ·  در حال استفاده در Writer" if entry.active else ""
+            active_label = "  ·  در حال استفاده در Writer" if getattr(entry, "active", False) else ""
             details = (
                 f"{entry.document_name}  ·  {entry.size_bytes:,} bytes  ·  "
                 f"{stamp}{active_label}"
@@ -207,7 +207,7 @@ def build_recovery_picker(application: Any, controller: Any) -> Any:
         if entry is None:
             refresh()
             return
-        if entry.active:
+        if getattr(entry, "active", False):
             _show_error(Gtk, window, "این نسخه متعلق به سند باز در Writer است و تا بسته‌شدن آن قابل حذف نیست.")
             return
         dialog = Gtk.MessageDialog(
