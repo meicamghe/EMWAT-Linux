@@ -52,6 +52,7 @@ EMWAT واسط محلی بین اتوماسیون تحت وب الماس گام 
 
 - [گزارش وضعیت و نقطه ادامه پروژه](docs/PROJECT-STATUS.md)
 - [گزارش نصب و تشخیص Ubuntu 26.04 در ماشین هدف — 2026-12-16](docs/UBUNTU-26.04-TARGET-INSTALL-REPORT-2026-12-16.md)
+- [شواهد عمومی رسمی سازنده و لینک دموی الماس‌گام — 2026-12-16](docs/VENDOR-PUBLIC-EVIDENCE-AND-ALMAS-DEMO-2026-12-16.md)
 - [ماتریس پذیرش و موانع انتشار](docs/RELEASE-ACCEPTANCE-MATRIX.md)
 - [راهنمای اصلی عملیات سرویس و نشست دسکتاپ](docs/EMWAT-SYSTEMD-SERVICE-OPERATIONS.md)
 - [فهرست رشته‌ها و متدهای EmwatMethods.bpl](docs/EMWATMETHODS-STRING-INVENTORY-2026-11-29.md)
