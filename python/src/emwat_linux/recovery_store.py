@@ -175,8 +175,12 @@ class RecoverySnapshotStore:
         folder = self._session_dir(session_id)
         folder.mkdir(mode=0o700)
         folder.chmod(0o700)
-        self._create_session_lock_file(folder)
-        self._fsync_directory(self.root)
+        try:
+            self._create_session_lock_file(folder)
+            self._fsync_directory(self.root)
+        except Exception:
+            shutil.rmtree(folder, ignore_errors=True)
+            raise
         return session_id
 
     @_store_locked
@@ -503,8 +507,12 @@ class RecoverySnapshotStore:
                 pass
 
     @_store_locked
-    def remove_session(self, session_id: str) -> None:
+    def remove_session(
+        self, session_id: str, *, allow_active: bool = False
+    ) -> None:
         folder = self._session_dir(session_id)
+        if type(allow_active) is not bool:
+            raise TypeError("allow_active_must_be_boolean")
         if folder.is_symlink():
             raise RecoveryStoreError("recovery_session_symlink_rejected")
         if not folder.exists():
@@ -514,6 +522,8 @@ class RecoverySnapshotStore:
             raise RecoveryStoreError("recovery_session_not_directory")
 
         descriptor = self._active_session_fds.get(session_id)
+        if descriptor is not None and not allow_active:
+            raise RecoveryStoreError("recovery_session_active")
         acquired_here = descriptor is None
         if descriptor is None:
             descriptor = self._open_session_lock(folder)
