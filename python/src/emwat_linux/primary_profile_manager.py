@@ -66,6 +66,27 @@ def _process_group_has_live_members(process_group_id: int) -> bool:
     return False
 
 
+def _validate_primary_profile_path(profile_root: Path) -> None:
+    """Require the initialized profile and its registry to belong to this UID."""
+    expected = (
+        (profile_root, stat.S_ISDIR),
+        (profile_root / "user", stat.S_ISDIR),
+        (profile_root / "user" / "registrymodifications.xcu", stat.S_ISREG),
+    )
+    for path, expected_type in expected:
+        try:
+            metadata = path.lstat()
+        except OSError as exc:
+            raise PrimaryProfileConflict("profile_path_unavailable") from exc
+        if (
+            stat.S_ISLNK(metadata.st_mode)
+            or not expected_type(metadata.st_mode)
+            or metadata.st_uid != os.getuid()
+            or metadata.st_mode & stat.S_IWOTH
+        ):
+            raise PrimaryProfileConflict("unsafe_profile_path")
+
+
 class PrimaryProfileConflict(RuntimeError):
     """The user's primary profile cannot safely be claimed by this manager."""
 
@@ -167,6 +188,8 @@ class PrimaryProfileOfficeManager:
                 report = self._probe(self._profile_root)
                 if not report.available:
                     raise PrimaryProfileConflict(report.status)
+                if self._probe is probe_primary_profile:
+                    _validate_primary_profile_path(self._profile_root)
                 self._start()
                 return self._new_lease()
             except Exception:
