@@ -26,6 +26,43 @@ from emwat_linux.primary_profile_probe import (
 )
 
 
+
+
+def _process_group_has_live_members(process_group_id: int) -> bool:
+    """Check for non-zombie members of a manager-owned process group."""
+    try:
+        entries = tuple(Path("/proc").iterdir())
+    except OSError:
+        try:
+            os.killpg(process_group_id, 0)
+        except ProcessLookupError:
+            return False
+        except PermissionError:
+            return True
+        return True
+
+    for entry in entries:
+        if not entry.name.isdecimal():
+            continue
+        try:
+            stat = (entry / "stat").read_text(encoding="utf-8")
+        except (FileNotFoundError, ProcessLookupError, PermissionError, OSError):
+            continue
+        closing_paren = stat.rfind(")")
+        if closing_paren < 0:
+            continue
+        fields = stat[closing_paren + 2 :].split()
+        if len(fields) < 3 or fields[0] in ("Z", "X"):
+            continue
+        try:
+            group_id = int(fields[2])
+        except ValueError:
+            continue
+        if group_id == process_group_id:
+            return True
+    return False
+
+
 class PrimaryProfileConflict(RuntimeError):
     """The user's primary profile cannot safely be claimed by this manager."""
 
@@ -101,7 +138,7 @@ class PrimaryProfileOfficeManager:
     def acquire(self) -> OfficeProcessLease:
         """Return a lease on the shared process, starting it once if needed."""
         with self._lock:
-            if self._process is not None and self._process.poll() is None:
+            if self._process is not None and self.is_process_alive(self._process):
                 # A previous startup may have failed while its owned process
                 # resisted cleanup. Keep ownership for explicit shutdown/retry,
                 # but never issue a lease without a fully initialized UNO
@@ -117,6 +154,17 @@ class PrimaryProfileOfficeManager:
                 raise PrimaryProfileConflict(report.status)
             self._start()
             return self._new_lease()
+
+    def is_process_alive(self, process: subprocess.Popen[bytes] | None = None) -> bool:
+        """Check the complete owned process group, not only the soffice launcher."""
+        with self._lock:
+            candidate = process if process is not None else self._process
+            if candidate is None:
+                return False
+            process_group_id = getattr(candidate, "pid", None)
+            if type(process_group_id) is int and process_group_id > 0:
+                return _process_group_has_live_members(process_group_id)
+            return candidate.poll() is None
 
     def release(self, lease: OfficeProcessLease) -> None:
         """Release one document reference without stopping the shared office."""
@@ -155,12 +203,8 @@ class PrimaryProfileOfficeManager:
                     raise RuntimeError("primary_office_shutdown_timeout") from exc
                 deadline = time.monotonic() + terminate_timeout
                 while True:
-                    try:
-                        os.killpg(process_group_id, 0)
-                    except ProcessLookupError:
+                    if not _process_group_has_live_members(process_group_id):
                         break
-                    except PermissionError:
-                        pass
                     if time.monotonic() >= deadline:
                         raise RuntimeError("primary_office_shutdown_timeout")
                     time.sleep(min(0.02, max(0.0, deadline - time.monotonic())))
@@ -223,7 +267,7 @@ class PrimaryProfileOfficeManager:
         self._owns_process = True
         try:
             context = self._connector(port, process)
-            if process.poll() is not None:
+            if not self.is_process_alive(process):
                 raise RuntimeError("primary_office_exited_during_startup")
             manager = context.ServiceManager
             desktop = manager.createInstanceWithContext(
@@ -249,7 +293,7 @@ class PrimaryProfileOfficeManager:
             raise startup_error
 
     def _reset_dead_process(self) -> None:
-        if self._process is not None and self._process.poll() is None:
+        if self._process is not None and self.is_process_alive(self._process):
             return
         self._clear_process_state()
 
