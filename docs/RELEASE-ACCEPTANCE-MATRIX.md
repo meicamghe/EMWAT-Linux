@@ -1,3 +1,75 @@
+# Current repository-wide checkpoint — 2026-12-16
+
+**Overall status: CI-green integration candidate; NOT approved for production release.**
+This dated checkpoint supersedes the older PR #47 queued/pending wording below.
+
+## Exact combined head and CI
+
+- PR: [#47 — integration/reconcile-main-20261215](https://github.com/meicamghe/EMWAT-Linux/pull/47)
+- Exact tested head: `ee3d99286f633b25f8adbd2444e655f27fb805a3`
+- Current `main`: `81414472e7b1a4e401e59d301d4b7c3d76841bdc` (unchanged).
+- PR #48 is merged into the integration branch; PR #47 remains open and Draft.
+- All seven workflows completed successfully on the exact combined head:
+  - [Python bridge transport](https://github.com/meicamghe/EMWAT-Linux/actions/runs/49634303702)
+  - [LibreOffice UNO integration](https://github.com/meicamghe/EMWAT-Linux/actions/runs/49634304595)
+  - [Native image core](https://github.com/meicamghe/EMWAT-Linux/actions/runs/49634303753)
+  - [Linux application Debian package](https://github.com/meicamghe/EMWAT-Linux/actions/runs/49634303777)
+  - [Ubuntu 26.04 offline installer](https://github.com/meicamghe/EMWAT-Linux/actions/runs/49634303770)
+  - [Ubuntu preview installer checks](https://github.com/meicamghe/EMWAT-Linux/actions/runs/49634303801)
+  - [GTK desktop smoke test](https://github.com/meicamghe/EMWAT-Linux/actions/runs/49634308942)
+
+The offline workflow produced artifact `emwat-linux-offline-ubuntu-26.04-amd64`
+(artifact ID `16924164315`, 126,141,931 bytes). It installed in a clean
+container with networking disabled. This is a CI artifact, not a production
+release package; retain it as a candidate until all acceptance gates pass.
+
+## 2026-12-16 engineering changes
+
+- Added a read-only primary-profile probe and surfaced it as an optional
+  `emwat-linux-doctor` check. It never launches LibreOffice, changes profile
+  settings, removes locks, or attaches to an UNO listener. This completes
+  profile discovery only; persistent primary-profile session ownership remains
+  unimplemented.
+- Added a real UNO probe showing that changing a synthetic Writer Input-field
+  `Content` changes the visible text, but the Input-field service is flattened
+  after the legacy Word save/reopen roundtrip. This path is not production-safe.
+- Clarified the two supplied letter reports independently: empty registration
+  values and empty signature bindings in the unsigned/unregistered sample must
+  not be diagnosed as rendering failures; no values or images may be copied
+  between letters.
+- Added corresponding tests and architecture/evidence notes.
+
+## Still release-blocking — do not merge or publish yet
+
+1. **Issue #23:** persistent visible LibreOffice session using the actual primary
+   profile, safe coexistence with normal desktop LibreOffice, independent
+   process ownership, concurrency and preference persistence are not yet
+   implemented or target-tested.
+2. **Issue #24:** a real Ubuntu 26.04 reboot/login followed by the first Almas
+   request must open Writer without a manual service restart.
+3. **Issue #31:** real per-letter `signData`/image decoding, field-to-image
+   mapping, correct placement and isolation need a same-request fixture and
+   live Almas verification.
+4. **Issue #37:** protected/read-only letter behavior must be verified with
+   sanitized protected fixtures and real Almas semantics. Viewing must not
+   request a password; edit attempts must preserve the expected protection.
+5. **Recovery:** CI verifies the store baseline/save lifecycle, but installed
+   GTK picker, interrupted session, restore-to-new-path and retention behavior
+   still need target-VM acceptance.
+6. **Word field parity:** date/registration/number anchors, RTL receiver layout,
+   signature images and letter identifier placement need same-document
+   fixtures and actual Almas roundtrips. The synthetic Input-field approach
+   has explicitly been rejected as non-durable.
+7. **Physical printer/scanner:** PDF printing is not physical-device acceptance.
+8. **Repository provenance:** Issue #44's review of proprietary analysis
+   assets, license and publication rights must be completed before public
+   release.
+
+No user-side Ubuntu/Almas/physical-device acceptance has been performed by
+these hosted CI runs. Do not mark the project complete, close these issues,
+merge PR #47, or publish the artifact based on CI alone.
+
+---
 # Current repository-wide checkpoint — 2026-12-15
 
 **Overall status: engineering candidate; not a production release.** This section supersedes earlier dated checkpoints for current status. Older sections below are historical evidence and must not be read as the current branch or current CI result.
