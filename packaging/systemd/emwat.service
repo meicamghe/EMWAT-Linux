@@ -1,0 +1,26 @@
+[Unit]
+Description=EMWAT Almas and LibreOffice Writer bridge (headless)
+After=graphical-session.target
+StartLimitIntervalSec=0
+
+[Service]
+Type=simple
+Environment=PYTHONUNBUFFERED=1
+UMask=0077
+ExecStart=/usr/bin/python3 -m emwat_linux.service
+Restart=on-failure
+RestartSec=15
+TimeoutStopSec=10
+# LibreOffice may outlive the bridge while user documents are still open.
+# Keep the bridge lifecycle separate from its child processes.
+KillMode=process
+KillSignal=SIGTERM
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=full
+ProtectKernelTunables=true
+ProtectControlGroups=true
+RestrictAddressFamilies=AF_UNIX AF_INET
+
+[Install]
+WantedBy=default.target

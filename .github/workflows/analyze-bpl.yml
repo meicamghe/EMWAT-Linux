@@ -1,0 +1,424 @@
+name: Analyze EMWAT Methods BPL
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - 'analysis-input/EmwatMethods.bpl1'
+      - 'tools/analyze_emwat_bpl.py'
+      - 'tools/analyze_emwat_td32.py'
+      - 'tools/disassemble_emwat_targets.py'
+      - 'tools/diagnose_emwat_code_offsets.py'
+      - 'tools/inspect_td32_module_map.py'
+      - 'tools/resolve_td32_helpers.py'
+      - 'tools/resolve_delphi_vmt_slots.py'
+      - 'tools/trace_rotate90_object.py'
+      - 'tools/trace_rotate90_dispatch.py'
+      - 'tools/trace_pe_target.py'
+      - 'tools/trace_import_and_callers.py'
+      - 'tools/search_td32_word_methods.py'
+      - 'tools/trace_delphi_interfaces.py'
+      - 'tools/trace_imaging_import_callers.py'
+      - '.github/workflows/analyze-bpl.yml'
+permissions:
+  contents: read
+jobs:
+  analyze:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pip install pefile capstone
+      - run: python tools/analyze_emwat_bpl.py
+      - run: python tools/analyze_emwat_td32.py analysis-input/EmwatMethods.bpl1
+      - run: python tools/disassemble_emwat_targets.py analysis-input/EmwatMethods.bpl1
+      - run: python tools/diagnose_emwat_code_offsets.py analysis-input/EmwatMethods.bpl1
+      - run: python tools/inspect_td32_module_map.py analysis-input/EmwatMethods.bpl1
+      - run: python tools/resolve_td32_helpers.py analysis-input/EmwatMethods.bpl1
+      - run: python tools/resolve_delphi_vmt_slots.py analysis-input/EmwatMethods.bpl1
+      - run: python tools/trace_rotate90_object.py analysis-input/EmwatMethods.bpl1
+      - run: python tools/trace_rotate90_dispatch.py analysis-input/EmwatMethods.bpl1
+      - run: python tools/trace_pe_target.py analysis-input/EmwatMethods.bpl1 0x004AFF38
+      - run: python tools/trace_pe_target.py analysis-input/EmwatMethods.bpl1 0x00401058 bpl-analysis/EmwatMethods-crop-coordinate-helper.md
+      - run: python tools/trace_pe_target.py analysis-input/EmwatMethods.bpl1 0x004EF048 bpl-analysis/EmwatMethods-scanner-helper-4EF048.md
+      - run: python tools/trace_pe_target.py analysis-input/EmwatMethods.bpl1 0x004EF1DC bpl-analysis/EmwatMethods-scanner-helper-4EF1DC.md
+      - run: python tools/trace_pe_target.py analysis-input/EmwatMethods.bpl1 0x004049CC bpl-analysis/EmwatMethods-scanner-helper-4049CC.md
+      - run: python tools/trace_pe_target.py analysis-input/EmwatMethods.bpl1 0x0061D100 bpl-analysis/EmwatMethods-scanner-helper-61D100.md
+      - run: python tools/trace_pe_target.py analysis-input/EmwatMethods.bpl1 0x004F1158 bpl-analysis/EmwatMethods-editor-get-modal-result.md
+      - run: python tools/trace_pe_target.py analysis-input/EmwatMethods.bpl1 0x004F1164 bpl-analysis/EmwatMethods-editor-hello.md
+      - run: python tools/trace_pe_target.py analysis-input/EmwatMethods.bpl1 0x004F116C bpl-analysis/EmwatMethods-editor-initial.md
+      - run: python tools/trace_pe_target.py analysis-input/EmwatMethods.bpl1 0x004F17B4 bpl-analysis/EmwatMethods-editor-register-click.md
+      - run: python tools/trace_pe_target.py analysis-input/EmwatMethods.bpl1 0x004EFF94 bpl-analysis/EmwatMethods-set-editor-form.md
+      - run: python tools/trace_pe_target.py analysis-input/EmwatMethods.bpl1 0x004ECF30 bpl-analysis/EmwatMethods-helper-4ECF30.md
+      - run: python tools/trace_pe_target.py analysis-input/EmwatMethods.bpl1 0x004F0258 bpl-analysis/EmwatMethods-helper-4F0258.md
+      - run: python tools/trace_pe_target.py analysis-input/EmwatMethods.bpl1 0x0045574C bpl-analysis/EmwatMethods-helper-45574C.md
+      - run: python tools/trace_pe_target.py analysis-input/EmwatMethods.bpl1 0x004F0258 bpl-analysis/EmwatMethods-helper-4F0258-extended.md 40 ret
+      - run: python tools/trace_pe_target.py analysis-input/EmwatMethods.bpl1 0x004ECF38 bpl-analysis/EmwatMethods-helper-4ECF38-extended.md 40 ret
+      - run: python tools/trace_pe_target.py analysis-input/EmwatMethods.bpl1 0x0045574C bpl-analysis/EmwatMethods-helper-45574C-extended.md 40 ret
+      - run: python tools/trace_pe_target.py analysis-input/EmwatMethods.bpl1 0x004EF240 bpl-analysis/EmwatMethods-helper-4EF240-extended.md 40 ret
+      - run: python tools/inspect_delphi_vmt_address.py analysis-input/EmwatMethods.bpl1 0x004EDE18 bpl-analysis/EmwatMethods-vmt-parent-4EDE18.md
+      - run: python tools/trace_pe_target.py analysis-input/EmwatMethods.bpl1 0x004EDE70 bpl-analysis/EmwatMethods-parent-slot-00.md 30 ret
+      - run: python tools/trace_pe_target.py analysis-input/EmwatMethods.bpl1 0x004EDE7C bpl-analysis/EmwatMethods-parent-slot-0C.md 30 ret
+      - run: python tools/trace_pe_target.py analysis-input/EmwatMethods.bpl1 0x004EDF68 bpl-analysis/EmwatMethods-parent-slot-10.md 30 ret
+      - run: python tools/trace_pe_target.py analysis-input/EmwatMethods.bpl1 0x004EDE8E bpl-analysis/EmwatMethods-parent-slot-14.md 30 ret
+      - run: python tools/trace_pe_target.py analysis-input/EmwatMethods.bpl1 0x004EDEAC bpl-analysis/EmwatMethods-parent-slot-18.md 30 ret
+      - run: python tools/trace_pe_target.py analysis-input/EmwatMethods.bpl1 0x004EDEC2 bpl-analysis/EmwatMethods-parent-slot-20.md 30 ret
+      - run: python tools/trace_td32_callers.py analysis-input/EmwatMethods.bpl1 0x004ECF38 bpl-analysis/EmwatMethods-callers-4ECF38.md
+      - run: python tools/trace_td32_callers.py analysis-input/EmwatMethods.bpl1 0x004EF240 bpl-analysis/EmwatMethods-callers-4EF240.md
+      - run: python tools/trace_td32_callers.py analysis-input/EmwatMethods.bpl1 0x004EFF94 bpl-analysis/EmwatMethods-callers-4EFF94.md
+      - run: python tools/trace_td32_callers.py analysis-input/EmwatMethods.bpl1 0x004ECF30 bpl-analysis/EmwatMethods-callers-4ECF30.md
+      - run: python tools/trace_td32_callers.py analysis-input/EmwatMethods.bpl1 0x004F0258 bpl-analysis/EmwatMethods-callers-4F0258.md
+      - run: python tools/trace_td32_callers.py analysis-input/EmwatMethods.bpl1 0x0045574C bpl-analysis/EmwatMethods-callers-45574C.md
+      - run: python tools/trace_td32_callers.py analysis-input/EmwatMethods.bpl1 0x004F0084 bpl-analysis/EmwatMethods-callers-4F0084.md
+      - run: python tools/trace_td32_callers.py analysis-input/EmwatMethods.bpl1 0x004F0174 bpl-analysis/EmwatMethods-callers-4F0174.md
+      - run: python tools/trace_td32_callers.py analysis-input/EmwatMethods.bpl1 0x004F0160 bpl-analysis/EmwatMethods-callers-4F0160.md
+      - run: python tools/trace_pe_target.py analysis-input/EmwatMethods.bpl1 0x004F0174 bpl-analysis/EmwatMethods-gearp-show-editor-extended.md 50 ret
+      - run: python tools/trace_pe_target.py analysis-input/EmwatMethods.bpl1 0x004F2600 bpl-analysis/EmwatMethods-scancommand-get-next-page.md 100 ret
+      - run: python tools/trace_pe_target.py analysis-input/EmwatMethods.bpl1 0x004F2A90 bpl-analysis/EmwatMethods-scancommand-has-error.md 60 ret
+      - run: python tools/trace_pe_target.py analysis-input/EmwatMethods.bpl1 0x004F25E0 bpl-analysis/EmwatMethods-scancommand-get-next-page-extended.md 120 ret
+      - run: python tools/trace_pe_target.py analysis-input/EmwatMethods.bpl1 0x004F2A94 bpl-analysis/EmwatMethods-scancommand-has-error-extended.md 60 ret
+      - run: python tools/trace_pe_target.py analysis-input/EmwatMethods.bpl1 0x004F21F0 bpl-analysis/EmwatMethods-scancommand-constructor-context.md 100 ret
+      - run: python tools/trace_pe_target.py analysis-input/EmwatMethods.bpl1 0x004F2250 bpl-analysis/EmwatMethods-scancommand-dorequest-context.md 220 ret
+      - run: python tools/trace_pe_target.py analysis-input/EmwatMethods.bpl1 0x004F25C0 bpl-analysis/EmwatMethods-scancommand-get-next-page-context.md 140 ret
+      - run: python tools/trace_pe_target.py analysis-input/EmwatMethods.bpl1 0x004F2A80 bpl-analysis/EmwatMethods-scancommand-has-error-context.md 100 ret
+      - run: python tools/trace_pe_target.py analysis-input/EmwatMethods.bpl1 0x004F2274 bpl-analysis/EmwatMethods-scancommand-dorequest-entry.md 220 ret
+      - run: python tools/trace_pe_target.py analysis-input/EmwatMethods.bpl1 0x004F25CC bpl-analysis/EmwatMethods-scancommand-next-page-entry.md 260 ret
+      - run: python tools/trace_pe_target.py analysis-input/EmwatMethods.bpl1 0x004F26F2 bpl-analysis/EmwatMethods-scancommand-next-page-continuation.md 180 ret
+      - run: python tools/trace_pe_target.py analysis-input/EmwatMethods.bpl1 0x004F27C4 bpl-analysis/EmwatMethods-scancommand-next-page-dispatch.md 180 ret
+      - run: python tools/trace_pe_target.py analysis-input/EmwatMethods.bpl1 0x004F29E0 bpl-analysis/EmwatMethods-scancommand-request-helper.md 100 ret
+      - run: python tools/trace_pe_target.py analysis-input/EmwatMethods.bpl1 0x004F2278 bpl-analysis/EmwatMethods-scancommand-dorequest-continuation.md 240 ret
+      - run: python tools/trace_pe_target.py analysis-input/EmwatMethods.bpl1 0x004F28C0 bpl-analysis/EmwatMethods-scancommand-dispatch-continuation.md 220 ret
+      - run: python tools/trace_pe_target.py analysis-input/EmwatMethods.bpl1 0x004F22E4 bpl-analysis/EmwatMethods-scancommand-helper-22E4.md 100 ret
+      - run: python tools/trace_pe_target.py analysis-input/EmwatMethods.bpl1 0x004F2B18 bpl-analysis/EmwatMethods-scancommand-helper-2B18.md 100 ret
+      - run: python tools/trace_pe_target.py analysis-input/EmwatMethods.bpl1 0x004F28C0 bpl-analysis/EmwatMethods-scancommand-dispatch-tail.md 240 ret
+      - run: python tools/trace_pe_target.py analysis-input/EmwatMethods.bpl1 0x004F293F bpl-analysis/EmwatMethods-scancommand-finally-tail.md 120 ret
+      - run: python tools/trace_pe_target.py analysis-input/EmwatMethods.bpl1 0x004F23E0 bpl-analysis/EmwatMethods-scancommand-helper-22E4-continuation.md 220 ret
+      - run: python tools/trace_pe_target.py analysis-input/EmwatMethods.bpl1 0x004F241B bpl-analysis/EmwatMethods-scancommand-helper-22E4-tail.md 120 ret
+      - run: python tools/trace_pe_target.py analysis-input/EmwatMethods.bpl1 0x004F298B bpl-analysis/EmwatMethods-scancommand-finally-cleanup.md 100 ret
+      - run: python tools/trace_pe_target.py analysis-input/EmwatMethods.bpl1 0x004F2454 bpl-analysis/EmwatMethods-scancommand-callback-2454.md 120 ret
+      - run: python tools/trace_pe_target.py analysis-input/EmwatMethods.bpl1 0x004F2474 bpl-analysis/EmwatMethods-scancommand-callback-2474.md 120 ret
+      - run: python tools/trace_pe_target.py analysis-input/EmwatMethods.bpl1 0x004F2490 bpl-analysis/EmwatMethods-scancommand-callback-record-2490.md 120 ret
+      - run: python tools/trace_pe_target.py analysis-input/EmwatMethods.bpl1 0x0044ABE4 bpl-analysis/EmwatMethods-scancommand-callback-dispatch-44ABE4.md 140 ret
+      - run: python tools/trace_pe_target.py analysis-input/EmwatMethods.bpl1 0x004F2440 bpl-analysis/EmwatMethods-scancommand-exception-finally-2440.md 100 ret
+      - run: python tools/trace_pe_target.py analysis-input/EmwatMethods.bpl1 0x004F18C4 bpl-analysis/EmwatMethods-remove-temp-files-caller-toggle-crop.md 100 ret
+      - run: python tools/trace_pe_target.py analysis-input/EmwatMethods.bpl1 0x00404F64 bpl-analysis/EmwatMethods-remove-temp-files-helper-404F64.md 80 ret
+      - run: python tools/trace_pe_target.py analysis-input/EmwatMethods.bpl1 0x00404894 bpl-analysis/EmwatMethods-remove-temp-files-helper-404894.md 60 ret
+      - run: python tools/trace_pe_target.py analysis-input/EmwatMethods.bpl1 0x004042B4 bpl-analysis/EmwatMethods-remove-temp-files-helper-4042B4.md 60 ret
+      - run: python tools/trace_pe_target.py analysis-input/EmwatMethods.bpl1 0x004042AC bpl-analysis/EmwatMethods-remove-temp-files-helper-4042AC.md 60 ret
+      - run: python tools/trace_pe_target.py analysis-input/EmwatMethods.bpl1 0x00404E34 bpl-analysis/EmwatMethods-remove-temp-files-helper-404E34.md 60 ret
+      - run: python tools/trace_pe_target.py analysis-input/EmwatMethods.bpl1 0x0044ACDF bpl-analysis/EmwatMethods-remove-temp-files-tail.md 100 ret
+      - run: python tools/trace_pe_target.py analysis-input/EmwatMethods.bpl1 0x0044ABE4 bpl-analysis/EmwatMethods-modal-helper-entry.md 180 ret
+      - run: python tools/trace_pe_target.py analysis-input/EmwatMethods.bpl1 0x004F23C0 bpl-analysis/EmwatMethods-scancommand-dialog-caller.md 100 ret
+      - run: python tools/trace_pe_target.py analysis-input/EmwatMethods.bpl1 0x004EDAF0 bpl-analysis/EmwatMethods-scanerror-dialog-caller.md 80 ret
+      - run: python tools/trace_pe_target.py analysis-input/EmwatMethods.bpl1 0x004F18A0 bpl-analysis/EmwatMethods-togglecrop-dialog-caller.md 100 ret
+      - run: python tools/trace_pe_target.py analysis-input/EmwatMethods.bpl1 0x004A0240 bpl-analysis/EmwatMethods-tiff-dialog-caller.md 120 ret
+      - run: python tools/inspect_pe_va.py analysis-input/EmwatMethods.bpl1 0x004F1924 --before 0x10 --after 0x70 > bpl-analysis/EmwatMethods-modal-togglecrop-arguments.md
+      - run: python tools/inspect_pe_va.py analysis-input/EmwatMethods.bpl1 0x004EDB80 --before 0x10 --after 0x70 > bpl-analysis/EmwatMethods-modal-scanerror-arguments.md
+      - run: python tools/inspect_pe_va.py analysis-input/EmwatMethods.bpl1 0x004A08E4 --before 0x10 --after 0x70 > bpl-analysis/EmwatMethods-modal-tiff-arguments.md
+      - run: python tools/inspect_pe_va.py analysis-input/EmwatMethods.bpl1 0x0062FE28 --before 0x50 --after 0x90 > bpl-analysis/EmwatMethods-remove-temp-files-class-global.md
+      - run: python tools/trace_pe_target.py analysis-input/EmwatMethods.bpl1 0x0044AC60 bpl-analysis/EmwatMethods-remove-temp-files-component-dispatch.md 80 ret
+      - run: python tools/trace_pe_target.py analysis-input/EmwatMethods.bpl1 0x0044ACB7 bpl-analysis/EmwatMethods-remove-temp-files-result-tail.md 80 ret
+      - run: python tools/trace_pe_target.py analysis-input/EmwatMethods.bpl1 0x004EDB08 bpl-analysis/EmwatMethods-remove-temp-files-scanerror-caller.md 100 ret
+      - run: python tools/trace_pe_target.py analysis-input/EmwatMethods.bpl1 0x004A0268 bpl-analysis/EmwatMethods-remove-temp-files-tiff-caller.md 100 ret
+      - run: python tools/trace_pe_target.py analysis-input/EmwatMethods.bpl1 0x00401128 bpl-analysis/EmwatMethods-remove-temp-files-helper-401128.md 60 ret
+      - run: python tools/trace_pe_target.py analysis-input/EmwatMethods.bpl1 0x004010E8 bpl-analysis/EmwatMethods-remove-temp-files-helper-4010E8.md 60 ret
+      - run: python tools/trace_pe_target.py analysis-input/EmwatMethods.bpl1 0x004013C8 bpl-analysis/EmwatMethods-remove-temp-files-helper-4013C8.md 60 ret
+      - run: python tools/trace_pe_target.py analysis-input/EmwatMethods.bpl1 0x00401230 bpl-analysis/EmwatMethods-remove-temp-files-helper-401230.md 60 ret
+      - run: python tools/trace_td32_callers.py analysis-input/EmwatMethods.bpl1 0x0044ABE4 bpl-analysis/EmwatMethods-callers-remove-temp-files.md
+      - run: python tools/trace_pe_target.py analysis-input/EmwatMethods.bpl1 0x004EC8B4 bpl-analysis/EmwatMethods-helper-4EC8B4.md 100 ret
+      - run: python tools/trace_pe_target.py analysis-input/EmwatMethods.bpl1 0x004ECFC8 bpl-analysis/EmwatMethods-helper-4ECFC8.md 60 ret
+      - run: python tools/trace_pe_target.py analysis-input/EmwatMethods.bpl1 0x004F0084 bpl-analysis/EmwatMethods-gearp-set-force-single-page-extended.md 50 ret
+      - run: python tools/trace_pe_target.py analysis-input/EmwatMethods.bpl1 0x004012F8 bpl-analysis/EmwatMethods-helper-4012F8.md 40 ret
+      - run: python tools/trace_pe_target.py analysis-input/EmwatMethods.bpl1 0x00401428 bpl-analysis/EmwatMethods-helper-401428.md 40 ret
+      - run: python tools/trace_pe_target.py analysis-input/EmwatMethods.bpl1 0x00401438 bpl-analysis/EmwatMethods-helper-401438.md 40 ret
+      - run: python tools/trace_pe_target.py analysis-input/EmwatMethods.bpl1 0x00401420 bpl-analysis/EmwatMethods-helper-401420.md 40 ret
+      - run: python tools/trace_pe_target.py analysis-input/EmwatMethods.bpl1 0x00402920 bpl-analysis/EmwatMethods-helper-402920.md 60 ret
+      - run: python tools/trace_pe_target.py analysis-input/EmwatMethods.bpl1 0x00402918 bpl-analysis/EmwatMethods-helper-402918.md 40 ret
+      - run: python tools/trace_pe_target.py analysis-input/EmwatMethods.bpl1 0x00401258 bpl-analysis/EmwatMethods-helper-401258.md 40 ret
+      - run: python tools/trace_pe_target.py analysis-input/EmwatMethods.bpl1 0x00401348 bpl-analysis/EmwatMethods-helper-401348.md 40 ret
+      - run: python tools/trace_pe_target.py analysis-input/EmwatMethods.bpl1 0x004012E0 bpl-analysis/EmwatMethods-helper-4012E0.md 40 ret
+      - run: python tools/trace_pe_target.py analysis-input/EmwatMethods.bpl1 0x00401320 bpl-analysis/EmwatMethods-helper-401320.md 40 ret
+      - run: python tools/trace_pe_target.py analysis-input/EmwatMethods.bpl1 0x004012F0 bpl-analysis/EmwatMethods-helper-4012F0.md 40 ret
+      - run: python tools/trace_pe_target.py analysis-input/EmwatMethods.bpl1 0x00401260 bpl-analysis/EmwatMethods-helper-401260.md 40 ret
+      - run: python tools/trace_pe_target.py analysis-input/EmwatMethods.bpl1 0x00401270 bpl-analysis/EmwatMethods-helper-401270.md 40 ret
+      - run: python tools/trace_pe_target.py analysis-input/EmwatMethods.bpl1 0x00401350 bpl-analysis/EmwatMethods-helper-401350.md 40 ret
+      - run: python tools/trace_pe_target.py analysis-input/EmwatMethods.bpl1 0x00401370 bpl-analysis/EmwatMethods-helper-401370.md 40 ret
+      - run: python tools/trace_pe_target.py analysis-input/EmwatMethods.bpl1 0x00401380 bpl-analysis/EmwatMethods-helper-401380.md 40 ret
+      - run: python tools/trace_pe_target.py analysis-input/EmwatMethods.bpl1 0x004012C0 bpl-analysis/EmwatMethods-helper-4012C0.md 40 ret
+      - run: python tools/trace_pe_target.py analysis-input/EmwatMethods.bpl1 0x00401230 bpl-analysis/EmwatMethods-helper-401230.md 40 ret
+      - run: python tools/trace_pe_target.py analysis-input/EmwatMethods.bpl1 0x004EF070 bpl-analysis/EmwatMethods-gearp-get-error-code.md
+      - run: python tools/trace_pe_target.py analysis-input/EmwatMethods.bpl1 0x004EF3D0 bpl-analysis/EmwatMethods-gearp-save-as-type.md
+      - run: python tools/trace_pe_target.py analysis-input/EmwatMethods.bpl1 0x004F0084 bpl-analysis/EmwatMethods-gearp-set-force-single-page.md
+      - run: python tools/trace_pe_target.py analysis-input/EmwatMethods.bpl1 0x004EF9CC bpl-analysis/EmwatMethods-gearp-select-scanner.md
+      - run: python tools/trace_pe_target.py analysis-input/EmwatMethods.bpl1 0x004EF1C4 bpl-analysis/EmwatMethods-gearp-has-error.md
+      - run: python tools/trace_pe_target.py analysis-input/EmwatMethods.bpl1 0x004EEC7C bpl-analysis/EmwatMethods-gearp-constructor.md
+      - run: python tools/trace_pe_target.py analysis-input/EmwatMethods.bpl1 0x004EF1B4 bpl-analysis/EmwatMethods-gearp-parent-handle.md
+      - run: python tools/trace_field_accesses.py analysis-input/EmwatMethods.bpl1 0x20 bpl-analysis/EmwatMethods-field-offset-20.md
+      - run: python tools/trace_field_accesses.py analysis-input/EmwatMethods.bpl1 0x24 bpl-analysis/EmwatMethods-field-offset-24.md
+      - run: python tools/trace_field_accesses.py analysis-input/EmwatMethods.bpl1 0x28 bpl-analysis/EmwatMethods-field-offset-28.md
+      - run: python tools/trace_field_accesses.py analysis-input/EmwatMethods.bpl1 0x30 bpl-analysis/EmwatMethods-field-offset-30.md
+      - run: python tools/trace_field_accesses.py analysis-input/EmwatMethods.bpl1 0x34 bpl-analysis/EmwatMethods-field-offset-34.md
+      - run: python tools/trace_field_accesses.py analysis-input/EmwatMethods.bpl1 0x38 bpl-analysis/EmwatMethods-field-offset-38.md
+      - run: python tools/trace_pe_target.py analysis-input/EmwatMethods.bpl1 0x004F0174 bpl-analysis/EmwatMethods-gearp-show-editor.md
+      - run: python tools/trace_pe_target.py analysis-input/EmwatMethods.bpl1 0x004EFF6C bpl-analysis/EmwatMethods-gearp-set-current-page.md
+      - run: python tools/trace_pe_target.py analysis-input/EmwatMethods.bpl1 0x0061E3C8 bpl-analysis/EmwatMethods-gscan-show-crop-rectangle.md
+      - run: python tools/trace_delphi_interfaces.py analysis-input/EmwatMethods.bpl1
+      - run: python tools/trace_imaging_import_callers.py analysis-input/EmwatMethods.bpl1
+      - name: Trace separate scanner orchestration call sites
+        run: |
+          python tools/trace_pe_target.py analysis-input/EmwatMethods.bpl1 0x0061E036 bpl-analysis/EmwatMethods-scanpages-preview-callsite.md 180 ret
+          python tools/trace_pe_target.py analysis-input/EmwatMethods.bpl1 0x004EFA96 bpl-analysis/EmwatMethods-scanpages-gearp-callsite.md 160 ret
+          python tools/trace_pe_target.py analysis-input/EmwatMethods.bpl1 0x0061E3DF bpl-analysis/EmwatMethods-scansource-showcrop-callsite.md 120 ret
+          python tools/trace_pe_target.py analysis-input/EmwatMethods.bpl1 0x004EFF83 bpl-analysis/EmwatMethods-scansource-setcurrentpage-callsite.md 120 ret
+      - name: Trace scanner and editor orchestration methods
+        run: |
+          python tools/trace_pe_target.py analysis-input/EmwatMethods.bpl1 0x0061CEF4 bpl-analysis/EmwatMethods-preview-selectscanner-full.md 420 ret
+          python tools/trace_pe_target.py analysis-input/EmwatMethods.bpl1 0x004EF9CC bpl-analysis/EmwatMethods-gearp-selectscanner-full.md 480 ret
+          python tools/trace_pe_target.py analysis-input/EmwatMethods.bpl1 0x0061D3C8 bpl-analysis/EmwatMethods-preview-showcrop-full.md 80 ret
+          python tools/trace_pe_target.py analysis-input/EmwatMethods.bpl1 0x004EFF6C bpl-analysis/EmwatMethods-gearp-setcurrentpage-full.md 80 ret
+          python tools/trace_pe_target.py analysis-input/EmwatMethods.bpl1 0x004EEC7C bpl-analysis/EmwatMethods-gearp-constructor-full.md 260 ret
+          python tools/trace_pe_target.py analysis-input/EmwatMethods.bpl1 0x004F0174 bpl-analysis/EmwatMethods-gearp-show-editor-full.md 140 ret
+          python tools/trace_pe_target.py analysis-input/EmwatMethods.bpl1 0x004EFF94 bpl-analysis/EmwatMethods-gearp-set-editor-form-full.md 220 ret
+          python tools/trace_pe_target.py analysis-input/EmwatMethods.bpl1 0x004EF138 bpl-analysis/EmwatMethods-gearp-rotate90-full.md 100 ret
+          python tools/trace_pe_target.py analysis-input/EmwatMethods.bpl1 0x004EF178 bpl-analysis/EmwatMethods-gearp-rotate-left-full.md 100 ret
+          python tools/trace_pe_target.py analysis-input/EmwatMethods.bpl1 0x004EF1A4 bpl-analysis/EmwatMethods-gearp-rotate-right-full.md 80 ret
+          python tools/trace_pe_target.py analysis-input/EmwatMethods.bpl1 0x004EEDB4 bpl-analysis/EmwatMethods-gearp-crop-full.md 120 ret
+          python tools/trace_pe_target.py analysis-input/EmwatMethods.bpl1 0x004EF1DC bpl-analysis/EmwatMethods-gearp-load-page-full.md 140 ret
+          python tools/trace_pe_target.py analysis-input/EmwatMethods.bpl1 0x004EF240 bpl-analysis/EmwatMethods-gearp-notify-editor-full.md 300 ret
+          python tools/trace_pe_target.py analysis-input/EmwatMethods.bpl1 0x004EF510 bpl-analysis/EmwatMethods-gearp-save-page-full.md 360 ret
+          python tools/trace_pe_target.py analysis-input/EmwatMethods.bpl1 0x004EF714 bpl-analysis/EmwatMethods-gearp-save-to-file-full.md 360 ret
+          python tools/trace_pe_target.py analysis-input/EmwatMethods.bpl1 0x004EF8C0 bpl-analysis/EmwatMethods-gearp-scan-to-file-full.md 260 ret
+          python tools/trace_td32_callers.py analysis-input/EmwatMethods.bpl1 0x004F0174 bpl-analysis/EmwatMethods-callers-show-editor.md
+          python tools/trace_td32_callers.py analysis-input/EmwatMethods.bpl1 0x004EF138 bpl-analysis/EmwatMethods-callers-rotate90.md
+          python tools/trace_td32_callers.py analysis-input/EmwatMethods.bpl1 0x004EF240 bpl-analysis/EmwatMethods-callers-notify-editor.md
+      - name: Trace image-context and GEAR operation helpers
+        run: |
+          python tools/trace_pe_target.py analysis-input/EmwatMethods.bpl1 0x004AFE78 bpl-analysis/EmwatMethods-gear-helper-4AFE78.md 100 ret
+          python tools/trace_pe_target.py analysis-input/EmwatMethods.bpl1 0x00404614 bpl-analysis/EmwatMethods-gear-helper-404614.md 100 ret
+          python tools/trace_pe_target.py analysis-input/EmwatMethods.bpl1 0x004AFEC8 bpl-analysis/EmwatMethods-gear-helper-4AFEC8.md 100 ret
+          python tools/trace_pe_target.py analysis-input/EmwatMethods.bpl1 0x004EF0E4 bpl-analysis/EmwatMethods-gear-helper-4EF0E4.md 120 ret
+          python tools/trace_pe_target.py analysis-input/EmwatMethods.bpl1 0x004EEEC4 bpl-analysis/EmwatMethods-gear-helper-4EEEC4.md 120 ret
+          python tools/trace_pe_target.py analysis-input/EmwatMethods.bpl1 0x004AFE90 bpl-analysis/EmwatMethods-gear-helper-4AFE90.md 100 ret
+          python tools/trace_pe_target.py analysis-input/EmwatMethods.bpl1 0x004AFEC0 bpl-analysis/EmwatMethods-gear-helper-4AFEC0.md 80 ret
+          python tools/trace_pe_target.py analysis-input/EmwatMethods.bpl1 0x004AFEB8 bpl-analysis/EmwatMethods-gear-helper-4AFEB8.md 80 ret
+          python tools/trace_pe_target.py analysis-input/EmwatMethods.bpl1 0x004AFEA8 bpl-analysis/EmwatMethods-gear-helper-4AFEA8.md 100 ret
+          python tools/trace_pe_target.py analysis-input/EmwatMethods.bpl1 0x004AFF00 bpl-analysis/EmwatMethods-gear-helper-4AFF00.md 120 ret
+          python tools/trace_td32_callers.py analysis-input/EmwatMethods.bpl1 0x004AFEA8 bpl-analysis/EmwatMethods-callers-4AFEA8.md
+          python tools/trace_td32_callers.py analysis-input/EmwatMethods.bpl1 0x004AFF00 bpl-analysis/EmwatMethods-callers-4AFF00.md
+          python tools/trace_pe_target.py analysis-input/EmwatMethods.bpl1 0x004AFF18 bpl-analysis/EmwatMethods-gear-helper-4AFF18.md 100 ret
+          python tools/trace_pe_target.py analysis-input/EmwatMethods.bpl1 0x004035D8 bpl-analysis/EmwatMethods-gear-helper-4035D8.md 100 ret
+          python tools/trace_pe_target.py analysis-input/EmwatMethods.bpl1 0x00401398 bpl-analysis/EmwatMethods-gear-helper-401398.md 80 ret
+          python tools/trace_pe_target.py analysis-input/EmwatMethods.bpl1 0x00404F6C bpl-analysis/EmwatMethods-gear-helper-404F6C.md 80 ret
+          python tools/trace_td32_callers.py analysis-input/EmwatMethods.bpl1 0x004EF0E4 bpl-analysis/EmwatMethods-callers-4EF0E4.md
+          python tools/trace_td32_callers.py analysis-input/EmwatMethods.bpl1 0x004EEEC4 bpl-analysis/EmwatMethods-callers-4EEEC4.md
+          python tools/trace_td32_callers.py analysis-input/EmwatMethods.bpl1 0x004AFE90 bpl-analysis/EmwatMethods-callers-4AFE90.md
+          python tools/trace_td32_callers.py analysis-input/EmwatMethods.bpl1 0x004AFF18 bpl-analysis/EmwatMethods-callers-4AFF18.md
+      - name: Trace Word lifecycle callbacks and direct callers
+        run: |
+          python tools/trace_pe_target.py analysis-input/EmwatMethods.bpl1 0x004D00AC bpl-analysis/EmwatMethods-word-callback-4D00AC.md 120 ret
+          python tools/trace_pe_target.py analysis-input/EmwatMethods.bpl1 0x004CE030 bpl-analysis/EmwatMethods-word-callback-4CE030.md 120 ret
+          python tools/trace_pe_target.py analysis-input/EmwatMethods.bpl1 0x004CD54C bpl-analysis/EmwatMethods-word-callback-4CD54C.md 120 ret
+          python tools/trace_pe_target.py analysis-input/EmwatMethods.bpl1 0x004CD9C0 bpl-analysis/EmwatMethods-word-callback-4CD9C0.md 120 ret
+          python tools/trace_pe_target.py analysis-input/EmwatMethods.bpl1 0x004BCA88 bpl-analysis/EmwatMethods-word-before-close-helper-4BCA88.md 180 ret
+          python tools/trace_td32_callers.py analysis-input/EmwatMethods.bpl1 0x004BCA88 bpl-analysis/EmwatMethods-callers-word-before-close-helper.md
+          python tools/trace_td32_callers.py analysis-input/EmwatMethods.bpl1 0x004D23D8 bpl-analysis/EmwatMethods-callers-silent-save.md
+          python tools/trace_td32_callers.py analysis-input/EmwatMethods.bpl1 0x004B7430 bpl-analysis/EmwatMethods-callers-word-opendoc.md
+          python tools/trace_td32_callers.py analysis-input/EmwatMethods.bpl1 0x004B7724 bpl-analysis/EmwatMethods-callers-word-load-document.md
+          python tools/trace_pe_target.py analysis-input/EmwatMethods.bpl1 0x004BC980 bpl-analysis/EmwatMethods-word-helper-4BC980.md 240 ret
+          python tools/trace_pe_target.py analysis-input/EmwatMethods.bpl1 0x004BCA88 bpl-analysis/EmwatMethods-word-helper-4BCA88-extended.md 360 ret
+          python tools/trace_td32_callers.py analysis-input/EmwatMethods.bpl1 0x004BB81C bpl-analysis/EmwatMethods-callers-get-doc-field-name.md
+          python tools/trace_td32_callers.py analysis-input/EmwatMethods.bpl1 0x004C19C0 bpl-analysis/EmwatMethods-callers-get-caption-item-font.md
+          python tools/trace_td32_callers.py analysis-input/EmwatMethods.bpl1 0x004BC980 bpl-analysis/EmwatMethods-callers-word-helper-4BC980.md
+      - name: Inventory word-method overrides and package dependencies
+        run: python tools/search_td32_word_methods.py analysis-input/EmwatMethods.bpl1
+      - name: Resolve ParamsToXML thunk and callers
+        run: |
+          python tools/trace_pe_target.py analysis-input/EmwatMethods.bpl1 0x00401068 bpl-analysis/EmwatMethods-params-to-xml-target.md 180 ret
+          python tools/trace_import_and_callers.py analysis-input/EmwatMethods.bpl1 0x0062EE24 0x0046AD10 0x0046C82C 0x00401068
+      - uses: actions/upload-artifact@v4
+        with:
+          name: emwat-bpl-static-analysis
+          path: |
+            bpl-analysis/EmwatMethods-static-analysis.md
+            bpl-analysis/EmwatMethods-TD32-analysis.md
+            bpl-analysis/EmwatMethods-target-disassembly.md
+            bpl-analysis/EmwatMethods-address-diagnostics.md
+            bpl-analysis/EmwatMethods-module-map.md
+            bpl-analysis/EmwatMethods-helper-symbols.md
+            bpl-analysis/EmwatMethods-vmt-slots.md
+            bpl-analysis/EmwatMethods-rotate90-trace.md
+            bpl-analysis/EmwatMethods-rotate90-deep-trace.md
+            bpl-analysis/EmwatMethods-interface-tables.md
+            bpl-analysis/EmwatMethods-target-address-trace.md
+            bpl-analysis/EmwatMethods-crop-coordinate-helper.md
+            bpl-analysis/EmwatMethods-imaging-import-callers.md
+            bpl-analysis/EmwatMethods-scanner-helper-4EF048.md
+            bpl-analysis/EmwatMethods-scanner-helper-4EF1DC.md
+            bpl-analysis/EmwatMethods-scanner-helper-4049CC.md
+            bpl-analysis/EmwatMethods-scanner-helper-61D100.md
+            bpl-analysis/EmwatMethods-editor-get-modal-result.md
+            bpl-analysis/EmwatMethods-editor-hello.md
+            bpl-analysis/EmwatMethods-editor-initial.md
+            bpl-analysis/EmwatMethods-editor-register-click.md
+            bpl-analysis/EmwatMethods-set-editor-form.md
+            bpl-analysis/EmwatMethods-helper-4ECF30.md
+            bpl-analysis/EmwatMethods-helper-4F0258.md
+            bpl-analysis/EmwatMethods-helper-45574C.md
+            bpl-analysis/EmwatMethods-helper-4F0258-extended.md
+            bpl-analysis/EmwatMethods-helper-4ECF38-extended.md
+            bpl-analysis/EmwatMethods-helper-45574C-extended.md
+            bpl-analysis/EmwatMethods-helper-4EF240-extended.md
+            bpl-analysis/EmwatMethods-vmt-parent-4EDE18.md
+            bpl-analysis/EmwatMethods-parent-slot-00.md
+            bpl-analysis/EmwatMethods-parent-slot-0C.md
+            bpl-analysis/EmwatMethods-parent-slot-10.md
+            bpl-analysis/EmwatMethods-parent-slot-14.md
+            bpl-analysis/EmwatMethods-parent-slot-18.md
+            bpl-analysis/EmwatMethods-parent-slot-20.md
+            bpl-analysis/EmwatMethods-callers-4ECF38.md
+            bpl-analysis/EmwatMethods-callers-4EF240.md
+            bpl-analysis/EmwatMethods-callers-4EFF94.md
+            bpl-analysis/EmwatMethods-callers-4ECF30.md
+            bpl-analysis/EmwatMethods-callers-4F0258.md
+            bpl-analysis/EmwatMethods-callers-45574C.md
+            bpl-analysis/EmwatMethods-callers-4F0084.md
+            bpl-analysis/EmwatMethods-callers-4F0174.md
+            bpl-analysis/EmwatMethods-callers-4F0160.md
+            bpl-analysis/EmwatMethods-gearp-show-editor-extended.md
+            bpl-analysis/EmwatMethods-scancommand-get-next-page.md
+            bpl-analysis/EmwatMethods-scancommand-has-error.md
+            bpl-analysis/EmwatMethods-scancommand-get-next-page-extended.md
+            bpl-analysis/EmwatMethods-scancommand-has-error-extended.md
+            bpl-analysis/EmwatMethods-scancommand-constructor-context.md
+            bpl-analysis/EmwatMethods-scancommand-dorequest-context.md
+            bpl-analysis/EmwatMethods-scancommand-get-next-page-context.md
+            bpl-analysis/EmwatMethods-scancommand-has-error-context.md
+            bpl-analysis/EmwatMethods-scancommand-dorequest-entry.md
+            bpl-analysis/EmwatMethods-scancommand-next-page-entry.md
+            bpl-analysis/EmwatMethods-scancommand-next-page-continuation.md
+            bpl-analysis/EmwatMethods-scancommand-next-page-dispatch.md
+            bpl-analysis/EmwatMethods-scancommand-request-helper.md
+            bpl-analysis/EmwatMethods-scancommand-dorequest-continuation.md
+            bpl-analysis/EmwatMethods-scancommand-dispatch-continuation.md
+            bpl-analysis/EmwatMethods-scancommand-helper-22E4.md
+            bpl-analysis/EmwatMethods-scancommand-helper-2B18.md
+            bpl-analysis/EmwatMethods-scancommand-dispatch-tail.md
+            bpl-analysis/EmwatMethods-scancommand-finally-tail.md
+            bpl-analysis/EmwatMethods-scancommand-helper-22E4-continuation.md
+            bpl-analysis/EmwatMethods-scancommand-helper-22E4-tail.md
+            bpl-analysis/EmwatMethods-scancommand-finally-cleanup.md
+            bpl-analysis/EmwatMethods-scancommand-callback-2454.md
+            bpl-analysis/EmwatMethods-scancommand-callback-2474.md
+            bpl-analysis/EmwatMethods-scancommand-callback-record-2490.md
+            bpl-analysis/EmwatMethods-scancommand-callback-dispatch-44ABE4.md
+            bpl-analysis/EmwatMethods-scancommand-exception-finally-2440.md
+            bpl-analysis/EmwatMethods-remove-temp-files-caller-toggle-crop.md
+            bpl-analysis/EmwatMethods-remove-temp-files-helper-404F64.md
+            bpl-analysis/EmwatMethods-remove-temp-files-helper-404894.md
+            bpl-analysis/EmwatMethods-remove-temp-files-helper-4042B4.md
+            bpl-analysis/EmwatMethods-remove-temp-files-helper-4042AC.md
+            bpl-analysis/EmwatMethods-remove-temp-files-helper-404E34.md
+            bpl-analysis/EmwatMethods-remove-temp-files-tail.md
+            bpl-analysis/EmwatMethods-remove-temp-files-helper-401128.md
+            bpl-analysis/EmwatMethods-remove-temp-files-helper-4010E8.md
+            bpl-analysis/EmwatMethods-remove-temp-files-helper-4013C8.md
+            bpl-analysis/EmwatMethods-remove-temp-files-helper-401230.md
+            bpl-analysis/EmwatMethods-callers-remove-temp-files.md
+            bpl-analysis/EmwatMethods-remove-temp-files-class-global.md
+            bpl-analysis/EmwatMethods-modal-helper-entry.md
+            bpl-analysis/EmwatMethods-scancommand-dialog-caller.md
+            bpl-analysis/EmwatMethods-scanerror-dialog-caller.md
+            bpl-analysis/EmwatMethods-togglecrop-dialog-caller.md
+            bpl-analysis/EmwatMethods-tiff-dialog-caller.md
+            bpl-analysis/EmwatMethods-modal-togglecrop-arguments.md
+            bpl-analysis/EmwatMethods-modal-scanerror-arguments.md
+            bpl-analysis/EmwatMethods-modal-tiff-arguments.md
+            bpl-analysis/EmwatMethods-remove-temp-files-component-dispatch.md
+            bpl-analysis/EmwatMethods-remove-temp-files-result-tail.md
+            bpl-analysis/EmwatMethods-remove-temp-files-scanerror-caller.md
+            bpl-analysis/EmwatMethods-remove-temp-files-tiff-caller.md
+            bpl-analysis/EmwatMethods-helper-4EC8B4.md
+            bpl-analysis/EmwatMethods-helper-4ECFC8.md
+            bpl-analysis/EmwatMethods-gearp-set-force-single-page-extended.md
+            bpl-analysis/EmwatMethods-helper-4012F8.md
+            bpl-analysis/EmwatMethods-helper-401428.md
+            bpl-analysis/EmwatMethods-helper-401438.md
+            bpl-analysis/EmwatMethods-helper-401420.md
+            bpl-analysis/EmwatMethods-gearp-get-error-code.md
+            bpl-analysis/EmwatMethods-gearp-save-as-type.md
+            bpl-analysis/EmwatMethods-gearp-set-force-single-page.md
+            bpl-analysis/EmwatMethods-gearp-select-scanner.md
+            bpl-analysis/EmwatMethods-gearp-has-error.md
+            bpl-analysis/EmwatMethods-gearp-constructor.md
+            bpl-analysis/EmwatMethods-gearp-parent-handle.md
+            bpl-analysis/EmwatMethods-field-offset-20.md
+            bpl-analysis/EmwatMethods-field-offset-24.md
+            bpl-analysis/EmwatMethods-field-offset-28.md
+            bpl-analysis/EmwatMethods-field-offset-30.md
+            bpl-analysis/EmwatMethods-field-offset-34.md
+            bpl-analysis/EmwatMethods-field-offset-38.md
+            bpl-analysis/EmwatMethods-gearp-show-editor.md
+            bpl-analysis/EmwatMethods-gearp-set-current-page.md
+            bpl-analysis/EmwatMethods-scanpages-preview-callsite.md
+            bpl-analysis/EmwatMethods-scanpages-gearp-callsite.md
+            bpl-analysis/EmwatMethods-scansource-showcrop-callsite.md
+            bpl-analysis/EmwatMethods-scansource-setcurrentpage-callsite.md
+            bpl-analysis/EmwatMethods-preview-selectscanner-full.md
+            bpl-analysis/EmwatMethods-gearp-selectscanner-full.md
+            bpl-analysis/EmwatMethods-preview-showcrop-full.md
+            bpl-analysis/EmwatMethods-gearp-setcurrentpage-full.md
+            bpl-analysis/EmwatMethods-gearp-constructor-full.md
+            bpl-analysis/EmwatMethods-gearp-show-editor-full.md
+            bpl-analysis/EmwatMethods-gearp-set-editor-form-full.md
+            bpl-analysis/EmwatMethods-gearp-rotate90-full.md
+            bpl-analysis/EmwatMethods-gearp-rotate-left-full.md
+            bpl-analysis/EmwatMethods-gearp-rotate-right-full.md
+            bpl-analysis/EmwatMethods-gearp-crop-full.md
+            bpl-analysis/EmwatMethods-gearp-load-page-full.md
+            bpl-analysis/EmwatMethods-gearp-notify-editor-full.md
+            bpl-analysis/EmwatMethods-gearp-save-page-full.md
+            bpl-analysis/EmwatMethods-gearp-save-to-file-full.md
+            bpl-analysis/EmwatMethods-gearp-scan-to-file-full.md
+            bpl-analysis/EmwatMethods-callers-show-editor.md
+            bpl-analysis/EmwatMethods-callers-rotate90.md
+            bpl-analysis/EmwatMethods-callers-notify-editor.md
+            bpl-analysis/EmwatMethods-gear-helper-4AFE78.md
+            bpl-analysis/EmwatMethods-gear-helper-404614.md
+            bpl-analysis/EmwatMethods-gear-helper-4AFEC8.md
+            bpl-analysis/EmwatMethods-gear-helper-4EF0E4.md
+            bpl-analysis/EmwatMethods-gear-helper-4EEEC4.md
+            bpl-analysis/EmwatMethods-gear-helper-4AFE90.md
+            bpl-analysis/EmwatMethods-gear-helper-4AFEC0.md
+            bpl-analysis/EmwatMethods-gear-helper-4AFEB8.md
+            bpl-analysis/EmwatMethods-gear-helper-4AFEA8.md
+            bpl-analysis/EmwatMethods-gear-helper-4AFF00.md
+            bpl-analysis/EmwatMethods-callers-4AFEA8.md
+            bpl-analysis/EmwatMethods-callers-4AFF00.md
+            bpl-analysis/EmwatMethods-gear-helper-4AFF18.md
+            bpl-analysis/EmwatMethods-gear-helper-4035D8.md
+            bpl-analysis/EmwatMethods-gear-helper-401398.md
+            bpl-analysis/EmwatMethods-gear-helper-404F6C.md
+            bpl-analysis/EmwatMethods-callers-4EF0E4.md
+            bpl-analysis/EmwatMethods-callers-4EEEC4.md
+            bpl-analysis/EmwatMethods-callers-4AFE90.md
+            bpl-analysis/EmwatMethods-callers-4AFF18.md
+            bpl-analysis/EmwatMethods-gscan-show-crop-rectangle.md
+            bpl-analysis/EmwatMethods-word-callback-4D00AC.md
+            bpl-analysis/EmwatMethods-word-callback-4CE030.md
+            bpl-analysis/EmwatMethods-word-callback-4CD54C.md
+            bpl-analysis/EmwatMethods-word-callback-4CD9C0.md
+            bpl-analysis/EmwatMethods-word-before-close-helper-4BCA88.md
+            bpl-analysis/EmwatMethods-callers-word-before-close-helper.md
+            bpl-analysis/EmwatMethods-callers-silent-save.md
+            bpl-analysis/EmwatMethods-callers-word-opendoc.md
+            bpl-analysis/EmwatMethods-callers-word-load-document.md
+            bpl-analysis/EmwatMethods-word-helper-4BC980.md
+            bpl-analysis/EmwatMethods-word-helper-4BCA88-extended.md
+            bpl-analysis/EmwatMethods-callers-get-doc-field-name.md
+            bpl-analysis/EmwatMethods-callers-get-caption-item-font.md
+            bpl-analysis/EmwatMethods-callers-word-helper-4BC980.md
+            bpl-analysis/EmwatMethods-import-and-caller-trace.md
+            bpl-analysis/EmwatMethods-params-to-xml-target.md
+            bpl-analysis/EmwatMethods-word-dispatch-symbols.md
+          if-no-files-found: error

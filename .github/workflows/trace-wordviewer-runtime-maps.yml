@@ -1,0 +1,221 @@
+name: Trace WordViewer runtime maps and field index domains
+on:
+  push:
+    paths:
+      - '.github/workflows/trace-wordviewer-runtime-maps.yml'
+      - 'analysis-input/EmwatMethods.bpl1'
+      - 'tools/trace_td32_procedure.py'
+      - 'tools/trace_td32_callers.py'
+      - 'tools/trace_pe_target.py'
+      - 'tools/scan_pe_pointer_refs.py'
+      - 'tools/scan_td32_class_field_refs.py'
+      - 'tools/list_td32_symbols.py'
+      - 'tools/decode_pe_strings.py'
+      - 'tools/list_pe_imports.py'
+      - 'tools/scan_pe_import_thunks.py'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  wordviewer-runtime-maps:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pip install pefile capstone
+      - name: Trace full procedures, callers and pointer references concurrently
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p wordviewer-runtime-maps
+          pids=""
+          for target in 00401358 00401420 00401478 00403550 00403488 00403230 00401260 00401380 00403248 00401230 00401438 00401370 004D1808 004BB81C 004CB638 004B7724 004B8A84 004D12D0 004D1454 004D0D24 004D34B0 004D3DF8 004BC170 004BC278 004BC2C4 004BFD38 004BFDB0 004BFF1C 004D2A29 004D4C30 004D4C54 004D552C 004D559C 004D54D0 004D54E0 004D61E8 004D620C 004D6AE4 004D6B54 004D6A88 004D6A98 004D52DC 004D531C 004D6894 004D68D4 004D3B78 004D3B38 004D34F8 004D3564 004D35B4 004D3604 004D33DC 004D348C 004D3D3C 004C0550 004BFC18 004BCA88 004BC980 004BC30C 004C009C 004C02EC 004C0410 004C9EA8 004CA4B0; do
+            (
+              set -e
+              python tools/trace_td32_procedure.py analysis-input/EmwatMethods.bpl1 0x$target "wordviewer-runtime-maps/procedure-$target.md"
+              python tools/trace_td32_callers.py analysis-input/EmwatMethods.bpl1 0x$target "wordviewer-runtime-maps/callers-$target.md"
+              python tools/scan_pe_pointer_refs.py analysis-input/EmwatMethods.bpl1 0x$target "wordviewer-runtime-maps/pointer-refs-$target.md"
+            ) &
+            pids="$pids $!"
+          done
+          status=0
+          for pid in $pids; do wait "$pid" || status=1; done
+          exit "$status"
+      - name: Scan class fields and dictionary insertion callers
+        shell: bash
+        run: |
+          set -euo pipefail
+          python tools/trace_pe_target.py analysis-input/EmwatMethods.bpl1 0x004B79B5 wordviewer-runtime-maps/LoadDocument-post-collection-loop.md 3600 ret
+          python tools/trace_pe_target.py analysis-input/EmwatMethods.bpl1 0x004B8A84 wordviewer-runtime-maps/Word-field-helper-004B8A84.md 500 ret
+          python tools/trace_pe_target.py analysis-input/EmwatMethods.bpl1 0x004D16FD wordviewer-runtime-maps/AddCustomDocProperties-tail-004D16FD.md 300 ret
+          python tools/trace_td32_callers.py analysis-input/EmwatMethods.bpl1 0x004D34B0 wordviewer-runtime-maps/callers-TDocumentCProperty-SetItem.md
+          python tools/trace_td32_callers.py analysis-input/EmwatMethods.bpl1 0x004D3DF8 wordviewer-runtime-maps/callers-TDocumentCProperty-ContainsValue.md
+          for target in 004BC170 004BC278 004BC2C4 004BFD38 004BFDB0 004BFF1C 004D2A29 004D4C30 004D4C54 004D552C 004D559C 004D54D0 004D54E0 004D61E8 004D620C 004D6AE4 004D6B54 004D6A88 004D6A98 004D52DC 004D531C 004D6894 004D68D4; do
+            python tools/trace_td32_callers.py analysis-input/EmwatMethods.bpl1 0x$target "wordviewer-runtime-maps/callers-$target.md"
+          done
+          for target in 004D3B38 004D34F8 004D3564 004D35B4 004D3604 004D33DC 004D348C 004D3D3C; do
+            python tools/trace_td32_callers.py analysis-input/EmwatMethods.bpl1 0x$target "wordviewer-runtime-maps/callers-dictionary-$target.md"
+          done
+          python tools/scan_pe_pointer_refs.py analysis-input/EmwatMethods.bpl1 0x004B0550 wordviewer-runtime-maps/TDocumentCProperty-classref-pointers.md
+          python tools/scan_td32_class_field_refs.py analysis-input/EmwatMethods.bpl1 TWordViwer wordviewer-runtime-maps/TWordViwer-index-domains.md --offsets 0x40 0x44 0x60 0x64 0x68 0x6C 0xE8 0xEC 0xF0 0xFC 0x100 0x104
+          python tools/scan_td32_class_field_refs.py analysis-input/EmwatMethods.bpl1 TDocumentCProperty wordviewer-runtime-maps/TDocumentCProperty-layout-refs.md --offsets 0x04 0x08
+          python tools/scan_td32_class_field_refs.py analysis-input/EmwatMethods.bpl1 TXmlWordConfigField wordviewer-runtime-maps/TXmlWordConfigField-layout-refs.md --offsets 0x04 0x08
+          python tools/scan_td32_class_field_refs.py analysis-input/EmwatMethods.bpl1 TXmlWordConfigTwinField wordviewer-runtime-maps/TXmlWordConfigTwinField-layout-refs.md --offsets 0x04 0x08 0x0C 0x10
+          python tools/list_td32_symbols.py analysis-input/EmwatMethods.bpl1 TWordViwer TDocumentCProperty TXmlWordConfigField TXmlWordConfigTwinField > wordviewer-runtime-maps/class-symbols.md
+          python tools/list_td32_symbols.py analysis-input/EmwatMethods.bpl1 FillImgFldsForPrint FillTextField GetDocFieldIndex FillMSWFields SetFieldValue GetFieldIndexInList CollectFieldsSets AddCustomDocPropertiesToDic GetXmlFieldInfo ProtectDocument RollBackOriginalOptions OnTmrAutoSave WordAppDocumentBeforeClose > wordviewer-runtime-maps/word-write-symbols.md
+          python - <<'PY'
+          import concurrent.futures
+          import pathlib
+          import re
+          import subprocess
+          import sys
+          source = pathlib.Path('wordviewer-runtime-maps/word-write-symbols.md').read_text()
+          vas = sorted({match.group(1) for match in re.finditer(r'`(0x[0-9A-Fa-f]{8})`', source)})
+          def trace(va):
+              base = va[2:]
+              subprocess.run([sys.executable, 'tools/trace_td32_procedure.py', 'analysis-input/EmwatMethods.bpl1', va, f'wordviewer-runtime-maps/write-procedure-{base}.md'], check=True)
+              subprocess.run([sys.executable, 'tools/trace_td32_callers.py', 'analysis-input/EmwatMethods.bpl1', va, f'wordviewer-runtime-maps/write-callers-{base}.md'], check=True)
+              return base
+          with concurrent.futures.ThreadPoolExecutor(max_workers=8) as pool:
+              outputs = list(pool.map(trace, vas))
+          pathlib.Path('wordviewer-runtime-maps/write-symbol-trace-index.txt').write_text('\n'.join(outputs) + '\n')
+          PY
+      - name: Decode Word field-type and runtime decision strings
+        run: |
+          python tools/decode_pe_strings.py analysis-input/EmwatMethods.bpl1 \
+            0x004D1704 0x004D1768 0x004D1778 0x004D13F0 0x004D1384 \
+            0x004BBE24 0x004BBE58 0x004BBE9C 0x004BBEE8 \
+            0x004BBF1C 0x004BBF6C 0x004BC08C 0x004BC0C0 \
+            0x004BC23C 0x004BC260 0x004BC274 0x004D0BD0 \
+            0x004D0BF0 0x004D0C18 0x004D0C3C 0x004D0C5C \
+            0x004D0C60 0x004D0C70 0x004D0CC8 \
+            0x004B83C0 0x004B83E0 0x004B843C 0x004B848C \
+            0x004B8504 0x004B8590 0x004B8614 \
+            0x004BC7F4 0x004BC7F8 0x004BC7FC 0x004BC800 0x004BC804 0x004BC82C 0x004BC8A8 0x004BC910 0x004BC938 0x004BCA70 \
+            0x004BF9B0 0x004BF9DC 0x004BFA0C 0x004BFA20 0x004BFA50 0x004BFA84 \
+            0x004C0068 0x004C008C 0x004C12A4 0x004C12C4 0x004C1370 0x004C1408 0x004C15E8 0x004C1648 0x004C16AC 0x004C1718 \
+            0x004CCB38 0x004CCB44 0x004CCB60 0x004CCB6C 0x004CCB80 0x004CCB90 0x004CCBA0 \
+            0x004CACD8 0x004CACF4 0x004CAD28 0x004CAD6C 0x004CAD90 0x004CADAC \
+            0x004CCB70 0x004CCB74 0x004CCB78 0x004CCB7C 0x004CCB80 0x004CCB84 0x004CCB88 0x004CCB8C \
+            0x004CCB90 0x004CCB94 0x004CCB98 0x004CCB9C 0x004CCBA0 0x004CCBA4 0x004CCBA8 0x004CCBAC \
+            0x004CAE14 0x004CAE70 0x004CAEA4 0x004CAEDC 0x004CAF18 0x004CAF34 0x004CAFDC \
+            > wordviewer-runtime-maps/runtime-decision-strings.md
+      - name: Emit focused disassembly and dictionary-offset evidence
+        shell: bash
+        run: |
+          set -euo pipefail
+          python tools/trace_td32_procedure.py analysis-input/EmwatMethods.bpl1 0x004C0550 wordviewer-runtime-maps/procedure-004C0550-skip-data.md --skip-data
+          for target in 004D1808 004BB81C 004CB638 004B8A84 004D1454 004BC170 004BC278 004BC2C4 004BFD38 004BFDB0 004BFF1C 004D2A29 004D4C30 004D4C54 004D552C 004D559C 004D54D0 004D54E0 004D61E8 004D620C 004D6AE4 004D6B54 004D6A88 004D6A98 004D52DC 004D531C 004D6894 004D68D4 004D3B78 004D35B4 004D3604 004D33DC 004D348C; do
+            echo "===== COMPLETE PROCEDURE EXCERPT: $target ====="
+            sed -n '1,220p' "wordviewer-runtime-maps/procedure-$target.md"
+          done
+          echo "===== FILLPRINTDOCFIELDS CONSTRUCTOR / INSERTION PATHS (LINES 220-900) ====="
+          echo "===== GETDOCFIELDINDEX FULL TRACE (SKIP EMBEDDED DATA) ====="
+          grep -n -B 12 -A 30 -E "004C0937|004C0BEF|004C0DF3|004C1408" wordviewer-runtime-maps/procedure-004C0550-skip-data.md
+          cat wordviewer-runtime-maps/runtime-decision-strings.md
+          sed -n '220,900p' wordviewer-runtime-maps/procedure-004CB638.md
+          echo "===== FILLPRINTDOCFIELDS CONSTRUCTOR CONTEXT ====="
+          grep -n -B 14 -A 48 -E '004CB8EA|004CBD1C|004CC582' wordviewer-runtime-maps/procedure-004CB638.md
+          echo "===== FILLPRINTDOCFIELDS INDIRECT / DICTIONARY CALLS ====="
+          grep -n -E 'call +0x4d3|call +dword ptr' wordviewer-runtime-maps/procedure-004CB638.md
+          echo "===== LOADDOCUMENT POST-COLLECTION LOOP CALL SITES ====="
+          grep -E 'call +0x|call +dword ptr' wordviewer-runtime-maps/LoadDocument-post-collection-loop.md
+          echo "===== GENERIC METHODS FOR TDocumentCProperty ====="
+          python tools/list_td32_symbols.py analysis-input/EmwatMethods.bpl1 TDictionary TObjectDictionary TDocumentCProperty > wordviewer-runtime-maps/TDocumentCProperty-dictionary-methods.md
+          grep -i -C 1 'TDocumentCProperty' wordviewer-runtime-maps/TDocumentCProperty-dictionary-methods.md || true
+          python - <<'PY'
+          import concurrent.futures
+          import pathlib
+          import re
+          import subprocess
+          import sys
+          source = pathlib.Path('wordviewer-runtime-maps/TDocumentCProperty-dictionary-methods.md').read_text()
+          rows = [line for line in source.splitlines()
+                  if 'TDocumentCProperty' in line and any(token in line for token in
+                     ('@Add', '@SetItem', '@DoAdd', '@RehashAdd', '@AddOrSetValue'))]
+          vas = sorted({match.group(1) for line in rows
+                        for match in re.finditer(r'(0x[0-9A-Fa-f]{8})', line)})
+          def trace(va):
+              out = f'wordviewer-runtime-maps/dictionary-method-callers-{va[2:]}.md'
+              subprocess.run([sys.executable, 'tools/trace_td32_callers.py',
+                              'analysis-input/EmwatMethods.bpl1', va, out], check=True)
+              return out
+          with concurrent.futures.ThreadPoolExecutor(max_workers=8) as pool:
+              outputs = list(pool.map(trace, vas))
+          pathlib.Path('wordviewer-runtime-maps/dictionary-method-caller-index.txt').write_text(
+              '\n'.join(outputs) + '\n')
+          PY
+          while read -r f; do cat "$f" || true; done < wordviewer-runtime-maps/dictionary-method-caller-index.txt
+          python tools/list_pe_imports.py analysis-input/EmwatMethods.bpl1 wordviewer-runtime-maps/pe-imports.md
+          echo "===== IMPORTS USED BY WORD HELPER THUNKS ====="
+          grep -Ei '0x0062F380|0x0062F3E4|0x0062F3DC|0x0062F394|0x0062F3D0' wordviewer-runtime-maps/pe-imports.md || true
+          echo "===== RAW RTL / COM HELPER CODE RANGES ====="
+          python tools/trace_pe_range.py analysis-input/EmwatMethods.bpl1 0x00401300 0x00401500 wordviewer-runtime-maps/rtl-helpers-00401300-00401500.md
+          python tools/trace_pe_range.py analysis-input/EmwatMethods.bpl1 0x00403200 0x00403600 wordviewer-runtime-maps/rtl-helpers-00403200-00403600.md
+          python tools/list_pe_imports.py analysis-input/EmwatMethods.bpl1 wordviewer-runtime-maps/pe-imports.md
+          python tools/scan_pe_import_thunks.py analysis-input/EmwatMethods.bpl1 0x0062F380 > wordviewer-runtime-maps/import-thunks-0062F380.md
+          grep -i -C 2 '0x0062F380' wordviewer-runtime-maps/pe-imports.md || true
+          cat wordviewer-runtime-maps/import-thunks-0062F380.md
+          echo "===== WORD VIEWER FIELD OFFSETS ====="
+          for offset in 0xE8 0xEC 0xFC 0x100 0x104; do
+            python tools/trace_field_accesses.py analysis-input/EmwatMethods.bpl1 "$offset" "wordviewer-runtime-maps/field-access-$offset.md"
+            cat "wordviewer-runtime-maps/field-access-$offset.md"
+          done
+          cat wordviewer-runtime-maps/rtl-helpers-00401300-00401500.md
+          cat wordviewer-runtime-maps/rtl-helpers-00403200-00403600.md
+          cat wordviewer-runtime-maps/pe-imports.md
+          cat wordviewer-runtime-maps/import-thunks-0062F380.md
+          echo "===== WORD WRITE / FIELD POPULATION SYMBOLS ====="
+          cat wordviewer-runtime-maps/word-write-symbols.md
+          echo "===== WORD DOCUMENT PROTECTION STATE / ROLLBACK ====="
+          cat wordviewer-runtime-maps/write-procedure-004C9EA8.md
+          cat wordviewer-runtime-maps/write-callers-004C9EA8.md
+          cat wordviewer-runtime-maps/write-procedure-004CA4B0.md
+          cat wordviewer-runtime-maps/write-callers-004CA4B0.md
+          while read -r target; do
+            cat "wordviewer-runtime-maps/write-procedure-$target.md" || true
+            cat "wordviewer-runtime-maps/write-callers-$target.md" || true
+          done < wordviewer-runtime-maps/write-symbol-trace-index.txt
+          echo "===== WORD FIELD TYPE CONSTANTS ====="
+          cat wordviewer-runtime-maps/runtime-decision-strings.md
+          echo "===== FIELD INDEX HELPER / CUSTOM PROPERTY TAIL ====="
+          cat wordviewer-runtime-maps/Word-field-helper-004B8A84.md
+          for target in 004BC170 004BC278 004BC2C4; do
+            cat "wordviewer-runtime-maps/procedure-$target.md"
+            cat "wordviewer-runtime-maps/callers-$target.md"
+          done
+          cat wordviewer-runtime-maps/AddCustomDocProperties-tail-004D16FD.md
+          echo "===== DOCUMENT PROPERTY DICTIONARY CALLERS ====="
+          cat wordviewer-runtime-maps/callers-TDocumentCProperty-SetItem.md
+          cat wordviewer-runtime-maps/callers-TDocumentCProperty-ContainsValue.md
+          for target in 004D3B38 004D34F8 004D3564 004D35B4 004D3604 004D33DC 004D348C 004D3D3C; do
+            cat "wordviewer-runtime-maps/callers-dictionary-$target.md"
+          done
+          echo "===== TWordViwer FIELD-OFFSET REFERENCES ====="
+          awk '
+            /^## / { method=$0 }
+            /field \+0x(64|68|6C|E8|EC|F0) / { print method; print; if (getline) print }
+          ' wordviewer-runtime-maps/TWordViwer-index-domains.md
+      - name: Trace document protection configuration producers
+        shell: bash
+        run: |
+          set -euo pipefail
+          for target in 004C9EA8 004CA4B0 004B8A84 004BCA88 004BC30C; do
+            python tools/trace_td32_procedure.py analysis-input/EmwatMethods.bpl1 0x$target "wordviewer-runtime-maps/protection-procedure-$target.md"
+            python tools/trace_td32_callers.py analysis-input/EmwatMethods.bpl1 0x$target "wordviewer-runtime-maps/protection-callers-$target.md"
+          done
+          python tools/list_pe_imports.py analysis-input/EmwatMethods.bpl1 wordviewer-runtime-maps/protection-pe-imports.md
+          grep -Ei '0x0062F380|0x0062F394|0x0062F3E4|0x0062F3DC|0x0062F3D0' wordviewer-runtime-maps/protection-pe-imports.md || true
+          python tools/trace_td32_procedure.py analysis-input/EmwatMethods.bpl1 0x004CB638 wordviewer-runtime-maps/fill-print-doc-fields-resynced.md --skip-data
+          python tools/scan_pe_delphi_strings.py analysis-input/EmwatMethods.bpl1 0x004CCB00 0x004CCC00 > wordviewer-runtime-maps/fill-print-doc-fields-embedded-strings.md
+          cat wordviewer-runtime-maps/fill-print-doc-fields-embedded-strings.md
+          grep -n -B 5 -A 8 -E '004CA144|004CA529|004CA5A0|004CA6AF|004CA6BB|004CAA78' wordviewer-runtime-maps/protection-procedure-004CA4B0.md
+          grep -n -B 5 -A 8 -E '004CA144|004CA529|004CA5A0|004CA6AF|004CA6BB|004CAA78' wordviewer-runtime-maps/protection-procedure-004C9EA8.md || true
+      - uses: actions/upload-artifact@v4
+        with:
+          name: emwat-wordviewer-runtime-maps
+          path: wordviewer-runtime-maps/

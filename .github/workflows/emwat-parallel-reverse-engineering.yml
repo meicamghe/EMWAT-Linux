@@ -1,0 +1,870 @@
+name: EMWAT parallel reverse-engineering lanes
+on:
+  push:
+    paths:
+      - '.github/workflows/emwat-parallel-reverse-engineering.yml'
+      - 'analysis-input/**'
+      - 'tools/decode_pe_strings.py'
+      - 'tools/inspect_delphi_vmt_address.py'
+      - 'tools/list_pe_imports.py'
+      - 'tools/list_td32_symbols.py'
+      - 'tools/resolve_delphi_vmt_slots.py'
+      - 'tools/scan_pe_iat_callers.py'
+      - 'tools/scan_pe_import_thunks.py'
+      - 'tools/scan_pe_pointer_refs.py'
+      - 'tools/scan_td32_class_field_refs.py'
+      - 'tools/trace_import_and_callers.py'
+      - 'tools/trace_pe_target.py'
+      - 'tools/trace_td32_callers.py'
+      - 'tools/trace_td32_procedure.py'
+      - 'tools/trace_td32_procedure_skipdata.py'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  # Preserve independent commit evidence runs; newer pushes must not cancel active analysis.
+  group: emwat-parallel-re-${{ github.ref }}-${{ github.sha }}
+  cancel-in-progress: false
+
+jobs:
+  word-print-com:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pip install pefile capstone
+      - name: Trace Word print dispatch and callback helpers
+        shell: bash
+        run: |
+          mkdir -p parallel-re/word-print
+          targets=(004A0E88 004AFE78 004AFE88 004AFEB8 004AFF08 004AFF10 004C009C 004C0410 004C17CC 004C19C0 004C2B20 004C2EFC 004C436C 004C4DBC 004C5FF8 004309F8 00441E44 00436030 004360F0 004361B0 00445B70 004677B8 00467788 004A5C10 004A5D78 004A5EA8 004D2EC8 004D2F44 00403550 004034E8 00403520 004034D0 00403368 00403480 0042ABA0 00401428 004ADA4C 0043EC28 0043EAB8 0043F308 00440B2C 00403488 0043FF40 0043FFA0 004A8F78 004A8FCC 004A8E58 004A90D4 004A9464 004A9884 004A9A08 0047CAF0 0047CC6C 0047CC94 0047D054 0047D238 0047D448)
+          pids=()
+          for target in "${targets[@]}"; do
+            (
+              set -e
+              python tools/trace_td32_procedure.py analysis-input/EmwatMethods.bpl1 0x$target parallel-re/word-print/procedure-$target.md
+              python tools/trace_td32_callers.py analysis-input/EmwatMethods.bpl1 0x$target parallel-re/word-print/callers-$target.md
+              python tools/scan_pe_pointer_refs.py analysis-input/EmwatMethods.bpl1 0x$target parallel-re/word-print/pointers-$target.md
+            ) &
+            pids+=("$!")
+          done
+          status=0
+          for pid in "${pids[@]}"; do wait "$pid" || status=1; done
+          exit "$status"
+      - name: Decode Delphi Variant runtime helper bodies outside TD32 procedure ranges
+        shell: bash
+        run: |
+          mkdir -p parallel-re/word-print/rtl-helpers
+          targets=(00403550 004034E8 00403520 004034D0 00403368 00403480 00401420 00401428 00401478)
+          pids=()
+          for target in "${targets[@]}"; do
+            (python tools/trace_pe_target.py analysis-input/EmwatMethods.bpl1 0x$target parallel-re/word-print/rtl-helpers/helper-$target.md 100 ret) &
+            pids+=("$!")
+          done
+          status=0
+          for pid in "${pids[@]}"; do wait "$pid" || status=1; done
+          exit "$status"
+      - name: Index Word automation and print-handler symbols
+        run: |
+          python tools/list_td32_symbols.py analysis-input/EmwatMethods.bpl1 \
+            TWordDocument TWordApplication PrintOut PrintOutOld PrintOut2000 PerformMethod TEditWordDocument TCompareWordDocument TEditExcelWorkBook TFaxDocument TScanDocument TImageEdition TGetEmwatVersion TSetEmwatVersion TShowEmwatSetting TShowLastEditedDocs TShowSendLog TUpgradeEmwat TEmwatMethod EmwatServiceCommandGet LoadDocument Invoke Finalization \
+            BGPrintWithGamPrintOptions TEmwatDocPrintHandler TEDPController TWordViwer GetCaptionItemFont \
+            Zanprinter GetPrinterName ActivePrinter TPrinter CreateTiff SeparteImages \
+            > parallel-re/word-print/symbol-index.md
+      - name: Trace concrete connector PerformMethod and dispatch targets
+        shell: bash
+        run: |
+          mkdir -p parallel-re/word-print/connector-handlers
+          python - <<'PY'
+          from concurrent.futures import ThreadPoolExecutor, as_completed
+          from pathlib import Path
+          import re
+          import subprocess
+          import sys
+
+          source = Path("parallel-re/word-print/symbol-index.md").read_text()
+          rows = []
+          wanted = (
+              "EditWordDocument", "CompareWordDocument", "EditExcelWorkBook",
+              "FaxDocument", "ScanDocument", "ImageEdition", "GetEmwatVersion",
+              "SetEmwatVersion", "ShowEmwatSetting", "ShowLastEditedDocs",
+              "ShowSendLog", "UpgradeEmwat", "TEmwatMethod", "EmwatServiceCommandGet",
+              "TWordViwer"
+          )
+          pattern = re.compile(r"^\|\s*\x60(0x[0-9A-Fa-f]+)\x60\s*\|\s*(\d+)\s*\|[^|]*\|\s*\d+\s*\|\s*\x60([^\x60]+)\x60\s*\|")
+          for line in source.splitlines():
+              match = pattern.match(line)
+              if not match:
+                  continue
+              address, _size, symbol = match.groups()
+              if ("PerformMethod" in symbol or "LoadDocument" in symbol or "Invoke" in symbol or "EmwatServiceCommandGet" in symbol or "Finalization" in symbol) and any(token in symbol for token in wanted):
+                  rows.append((address, symbol))
+          rows = sorted(set(rows))
+          Path("parallel-re/word-print/connector-handlers/selected-symbols.txt").write_text(
+              "\n".join(f"{address} {symbol}" for address, symbol in rows) + "\n"
+          )
+
+          def trace(item):
+              address, symbol = item
+              safe = address.replace("0x", "")
+              out = Path("parallel-re/word-print/connector-handlers")
+              subprocess.run([
+                  sys.executable, "tools/trace_td32_procedure.py",
+                  "analysis-input/EmwatMethods.bpl1", address,
+                  str(out / f"procedure-{safe}.md")
+              ], check=True)
+              subprocess.run([
+                  sys.executable, "tools/trace_td32_callers.py",
+                  "analysis-input/EmwatMethods.bpl1", address,
+                  str(out / f"callers-{safe}.md")
+              ], check=True)
+              return address, symbol
+
+          with ThreadPoolExecutor(max_workers=6) as pool:
+              futures = [pool.submit(trace, item) for item in rows]
+              for future in as_completed(futures):
+                  address, symbol = future.result()
+                  print(f"traced {address} {symbol}")
+          print(f"connector targets traced: {len(rows)}")
+          PY
+      - name: Decode remaining connector handler keys and response strings
+        run: |
+          mkdir -p parallel-re/word-print/connector-handlers
+          python tools/decode_pe_strings.py analysis-input/EmwatMethods.bpl1 \
+            0x005EE9F4 0x005EEA88 0x005EEAA0 0x005EEABC 0x005EEAD4 \
+            0x005EED54 0x005EED6C 0x005EEDB4 0x005EEDCC \
+            0x005EEE81 0x005EEE88 0x005EEEFF 0x005EF0EC 0x005EF10C \
+            0x005EF1A4 0x005EF1DC \
+            0x005EF6E8 0x005EF6FC 0x005EF750 0x005EF768 0x005EF804 0x005EF818 \
+            0x005EFAF0 0x005EFB20 0x005EFB48 0x005EFB60 0x005EFBA8 \
+            0x005EFD3C 0x005EFE44 0x005EFF44 \
+            > parallel-re/word-print/connector-handlers/handler-string-constants.md
+      - name: Trace shared connector dispatch and service helpers
+        shell: bash
+        run: |
+          mkdir -p parallel-re/word-print/connector-handlers/shared-helpers
+          targets=(0046C9E0 0046DC8C 005EFF4C 00502F70 0050291C 005E72B8 005E9B4C 005E9BC0 00404D5C 0044CE44 0046D2E4 0046DE84 0046E324 0046E3CC 004738CC)
+          pids=()
+          for target in "${targets[@]}"; do
+            (
+              set -e
+              python tools/trace_td32_procedure.py analysis-input/EmwatMethods.bpl1 0x$target \
+                parallel-re/word-print/connector-handlers/shared-helpers/procedure-$target.md
+              python tools/trace_td32_callers.py analysis-input/EmwatMethods.bpl1 0x$target \
+                parallel-re/word-print/connector-handlers/shared-helpers/callers-$target.md
+            ) &
+            pids+=("$!")
+          done
+          status=0
+          for pid in "${pids[@]}"; do wait "$pid" || status=1; done
+          exit "$status"
+      - name: Decode printer selection and installation string constants
+        run: |
+          python tools/decode_pe_strings.py analysis-input/EmwatMethods.bpl1 \
+            0x0047CC64 0x0047CF90 0x0047CFB8 0x0047CFC4 \
+            0x0047CFDC 0x0047CFEC 0x0047D00C 0x0047D02C 0x0047D048 \
+            0x0047D3CC 0x0047D3DC 0x0047D3F8 0x0047D408 0x0047D434 \
+            0x0047D678 0x0047D688 0x0047D69C 0x0047D6AC 0x0047D6B8 \
+            0x0047D6D4 0x0047D6EC 0x0047D704 0x0047D708 0x0047D72C \
+            0x0047D740 0x0047D74C 0x0047D764 0x0047D770 0x0047D778 \
+            0x0047D790 0x0047D798 0x0047D7B0 0x0047D7B4 0x0047D7C8 \
+            0x0047D800 0x0047D828 0x0047D840 0x0047D85C 0x0047D86C \
+            0x0047D880 0x0047D8A0 \
+            0x0047D161 0x0047D170 0x0047D1EC 0x0047D218 0x0047D228 0x0047D168 \
+            > parallel-re/word-print/printer-string-constants.md
+      - name: Decode Word content-control field names and controller keys
+        run: |
+          python tools/decode_pe_strings.py analysis-input/EmwatMethods.bpl1 \
+            0x004A5F1C 0x004A8F48 \
+            0x004A9098 0x004A90BC 0x004A90D0 \
+            0x004A9340 0x004A9360 0x004A9388 0x004A93AC 0x004A93D8 \
+            0x004A97F0 0x004A9814 0x004A999C \
+            0x004A9C40 0x004A9C60 0x004A9C70 \
+            > parallel-re/word-print/content-control-field-constants.md
+      - name: Resolve Winspool printer enumeration helper
+        run: |
+          mkdir -p parallel-re/word-print/printer-api
+          python tools/trace_pe_target.py analysis-input/EmwatMethods.bpl1 0x004044CC \
+            parallel-re/word-print/printer-api/helper-004044CC.md 100 ret
+          python tools/trace_td32_callers.py analysis-input/EmwatMethods.bpl1 0x004044CC \
+            parallel-re/word-print/printer-api/callers-004044CC.md
+          python tools/scan_pe_iat_callers.py analysis-input/EmwatMethods.bpl1 \
+            0x0062F9E4 0x0062F9E8 0x0062F9EC 0x0062F9F0 0x0062F9F4 \
+            0x0062F9F8 0x0062F9FC \
+            > parallel-re/word-print/printer-api/winspool-iat-callsites.md
+      - name: Decode Winspool IAT import names
+        run: |
+          mkdir -p parallel-re/word-print/printer-api
+          python tools/list_pe_imports.py analysis-input/EmwatMethods.bpl1 \
+            parallel-re/word-print/printer-api/all-imports.md
+          python tools/trace_import_and_callers.py analysis-input/EmwatMethods.bpl1 0x0062F9F0 0x004044CC \
+            > parallel-re/word-print/printer-api/enum-printers-import.md
+      - name: Expand GAM printer installer and status procedure traces
+        shell: bash
+        run: |
+          mkdir -p parallel-re/word-print/printer-api/full-procedures
+          targets=(0047CC94 0047D054 0047D238 0047D448 0047CAF0)
+          pids=()
+          for target in "${targets[@]}"; do
+            (
+              set -e
+              python tools/trace_pe_target.py analysis-input/EmwatMethods.bpl1 0x$target \
+                parallel-re/word-print/printer-api/full-procedures/procedure-$target.md 1800 ret
+              python tools/trace_td32_callers.py analysis-input/EmwatMethods.bpl1 0x$target \
+                parallel-re/word-print/printer-api/full-procedures/callers-$target.md
+              python tools/scan_pe_pointer_refs.py analysis-input/EmwatMethods.bpl1 0x$target \
+                parallel-re/word-print/printer-api/full-procedures/pointers-$target.md
+            ) &
+            pids+=("$!")
+          done
+          status=0
+          for pid in "${pids[@]}"; do wait "$pid" || status=1; done
+          exit "$status"
+      - name: Resolve GAM printer registry and INI helper APIs
+        shell: bash
+        run: |
+          mkdir -p parallel-re/word-print/printer-api/config-helpers
+          targets=(0040275C 00404494 00402674 0040267C 0040266C 00402754 004044AC 004032C0 004032C8 00402818 00403438 00404F4C 00404F54 00402910 00403320 00403350 00401368 00401370 00401378)
+          pids=()
+          for target in "${targets[@]}"; do
+            (
+              set -e
+              python tools/trace_pe_target.py analysis-input/EmwatMethods.bpl1 0x$target \
+                parallel-re/word-print/printer-api/config-helpers/helper-$target.md 180 ret
+              python tools/trace_td32_callers.py analysis-input/EmwatMethods.bpl1 0x$target \
+                parallel-re/word-print/printer-api/config-helpers/callers-$target.md
+            ) &
+            pids+=("$!")
+          done
+          status=0
+          for pid in "${pids[@]}"; do wait "$pid" || status=1; done
+          exit "$status"
+      - name: Trace GAM TIFF producer and VCL printer API callers
+        shell: bash
+        run: |
+          mkdir -p parallel-re/word-print/printer-api/print-pipeline
+          python tools/list_td32_symbols.py analysis-input/EmwatMethods.bpl1 \
+            AddImageToDoc AddImagesToDoc CreateImageFile CreateTiff EmbedTextToImage GetCaptionItems MakeImageList PrintWordDoc SeparteImages TPrinter \
+            > parallel-re/word-print/printer-api/print-pipeline/selected-symbols.md
+          python tools/scan_pe_iat_callers.py analysis-input/EmwatMethods.bpl1 \
+            0x0062F9E4 0x0062F9E8 0x0062F9EC 0x0062F9F8 0x0062F9FC \
+            0x00630150 0x00630158 0x0063015C 0x00630160 \
+            0x00630164 0x00630168 0x0063016C \
+            > parallel-re/word-print/printer-api/print-pipeline/printer-iat-callsites.md
+          python - <<'PY'
+          from concurrent.futures import ThreadPoolExecutor, as_completed
+          from pathlib import Path
+          import subprocess
+          import sys
+
+          source = Path("parallel-re/word-print/printer-api/print-pipeline/selected-symbols.md")
+          out = Path("parallel-re/word-print/printer-api/print-pipeline")
+          rows = []
+          for line in source.read_text().splitlines():
+              columns = [part.strip() for part in line.split("|")]
+              if len(columns) < 7 or not columns[1].startswith("`0x"):
+                  continue
+              address = columns[1].strip("`")
+              symbol = columns[5].strip("`")
+              if any(token in symbol for token in ("AddImageToDoc", "AddImagesToDoc", "CreateImageFile", "EmbedTextToImage", "GetCaptionItems", "MakeImageList", "PrintWordDoc", "SeparteImages")):
+                  rows.append((address, symbol))
+          rows = sorted(set(rows))
+          (out / "separte-images-targets.txt").write_text(
+              "\n".join(f"{address} {symbol}" for address, symbol in rows)
+              + ("\n" if rows else "")
+          )
+          if not rows:
+              print("No TD32 SeparteImages symbol matched; retaining symbol index and IAT callsites.")
+          def trace(item):
+              address, symbol = item
+              safe = address.replace("0x", "")
+              for script, suffix in (
+                  ("tools/trace_td32_procedure.py", "procedure"),
+                  ("tools/trace_td32_callers.py", "callers"),
+                  ("tools/scan_pe_pointer_refs.py", "pointers"),
+              ):
+                  subprocess.run([
+                      sys.executable, script, "analysis-input/EmwatMethods.bpl1",
+                      address, str(out / f"{suffix}-{safe}.md")
+                  ], check=True)
+              return address, symbol
+          with ThreadPoolExecutor(max_workers=4) as pool:
+              futures = [pool.submit(trace, item) for item in rows]
+              for future in as_completed(futures):
+                  address, symbol = future.result()
+                  print(f"traced {address} {symbol}")
+          PY
+      - name: Decode SeparteImages temporary-file and image-format constants
+        run: |
+          python tools/decode_pe_strings.py analysis-input/EmwatMethods.bpl1 \
+            0x004A06A8 0x004A06DC 0x004A071C 0x004A0734 \
+            0x004A07C0 0x004A07D8 0x004A07F4 0x004A08E4 \
+            0x004A08F4 0x004A0960 0x004A09C0 0x004A0A34 \
+            > parallel-re/word-print/printer-api/print-pipeline/separte-images-string-constants.md
+      - name: Decode CreateImageFile and PrintWordDoc path/format constants
+        run: |
+          python tools/decode_pe_strings.py analysis-input/EmwatMethods.bpl1 \
+            0x004A0DD8 0x004A0DE8 0x004A0E00 0x004A0E38 \
+            > parallel-re/word-print/printer-api/print-pipeline/create-image-file-string-constants.md
+      - name: Decode WordViewer LoadDocument field and image-dispatch constants
+        run: |
+          python tools/decode_pe_strings.py analysis-input/EmwatMethods.bpl1 \
+            0x004B81E4 0x004B8220 0x004B8238 0x004B8280 0x004B82C4 \
+            0x004B832C 0x004B8348 0x004B8364 0x004B83A0 0x004B83C0 \
+            0x004B848C 0x004B84A8 0x004B8504 \
+            > parallel-re/word-print/printer-api/print-pipeline/wordviewer-load-document-string-constants.md
+      - name: Decode GetCaptionItemFont separator and field constants
+        run: |
+          python tools/decode_pe_strings.py analysis-input/EmwatMethods.bpl1 \
+            0x004C1924 0x004C193C 0x004C1970 0x004C1998 \
+            0x004C25C4 0x004C260C 0x004C2718 0x004C2730 \
+            0x004C27BC 0x004C281C 0x004C29F4 0x004C2A50 \
+            0x004C2AB4 0x004C2AF0 \
+            0x004C2D3C 0x004C2D4C 0x004C2D68 0x004C2D74 \
+            0x004C2D84 0x004C2D94 0x004C2DA4 0x004C2DB8 \
+            0x004C2DC8 0x004C2DDC 0x004C4590 0x004C459C 0x004C45B4 \
+            > parallel-re/word-print/printer-api/print-pipeline/get-caption-item-font-string-constants.md
+      - name: Trace WordViewer signData instance-field ownership
+        run: |
+          python tools/scan_td32_class_field_refs.py analysis-input/EmwatMethods.bpl1 TWordViwer \
+            parallel-re/word-print/wordviewer-sign-data-field-usage.md --offsets 0xF4
+      - name: Trace Winspool status callers and WordViewer load path
+        shell: bash
+        run: |
+          mkdir -p parallel-re/word-print/printer-api/status-callers
+          python - <<'PY'
+          from concurrent.futures import ThreadPoolExecutor, as_completed
+          from pathlib import Path
+          import subprocess
+          import sys
+
+          binary = "analysis-input/EmwatMethods.bpl1"
+          out = Path("parallel-re/word-print/printer-api/status-callers")
+          targets = (
+              "0047D908", "0047D92A", "0047D948", "0047D95B",
+              "0045628E", "00456309", "0045632F",
+              "004A7AEF", "004C8B72", "004AF199",
+              "0050A6DC", "0050A7C3", "0050AA99",
+              "004A0BA8", "004A0E88",
+          )
+          def trace(target):
+              subprocess.run([
+                  sys.executable, "tools/trace_pe_target.py", binary,
+                  "0x" + target, str(out / f"site-{target}.md"), "160", "ret"
+              ], check=True)
+              return target
+          with ThreadPoolExecutor(max_workers=5) as pool:
+              for future in as_completed([pool.submit(trace, target) for target in targets]):
+                  print("traced local callsite", future.result())
+          for target, stem in (
+              ("0x004B7A9C", "wordviewer-load-document"),
+              ("0x0047D908", "open-printer-status"),
+              ("0x0045628E", "open-printer-jobs"),
+          ):
+              safe = target.replace("0x", "")
+              subprocess.run([
+                  sys.executable, "tools/trace_td32_procedure.py", binary,
+                  target, str(out / f"{stem}-procedure.md")
+              ], check=True)
+              subprocess.run([
+                  sys.executable, "tools/trace_td32_callers.py", binary,
+                  target, str(out / f"{stem}-callers.md")
+              ], check=True)
+          PY
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          retention-days: 30
+          name: emwat-parallel-word-print
+          path: parallel-re/word-print/
+          if-no-files-found: error
+
+  image-ui-and-vmt:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pip install pefile capstone
+      - name: Resolve image and scanner Delphi VMTs and slots
+        run: |
+          mkdir -p parallel-re/image-ui
+          python tools/resolve_delphi_vmt_slots.py analysis-input/EmwatMethods.bpl1 \
+            parallel-re/image-ui/image-scanner-vmt-slots.md
+          python tools/list_td32_symbols.py analysis-input/EmwatMethods.bpl1 \
+            TfrmSimpleImageEditor TfrmGScanPreview TfrmImageTools TGearImgProc \
+            TImageProcessor TResultImage TMultiPageImage TSetOfMultiPageImages \
+            TSetOfSinglePageImages TScanCommand > parallel-re/image-ui/image-scanner-symbols.md
+          python tools/list_td32_symbols.py analysis-input/EmwatMethods.bpl1 \
+            TResultImage TSetOfSinglePageImages TSetOfMultiPageImages \
+            GetScanPath GetResponseFileName SetResultImage > parallel-re/image-ui/result-container-symbols.md
+      - name: Trace scanner, multipage TIFF, and image-editor operations in parallel
+        shell: bash
+        run: |
+          targets=(005EE82C 005EF24C 004EC8B4 004EC8C6 004ECB6C 004ECBD8 004ECC84 004ECCAC 004ECD60 004ECE2C 004ECF30 004ECF38 004ECF50 004ECFC8 004ED03C 004ED150 004ED168 004ED298 004ED344 004ED438 004ED4C0 004ED58C 004B7724 0050357C 004F22AC 004F22E4 004F2558 004F2A94 004F2B18 004F2C4C 0061D888 0061DC80 0061D070 0061D100 0061D250 0061D36C 0061CF9C 0061DEF4 0061E3C8 0061E3F0 004EF9CC 0061E470 0061E510 0061E548 0061E5C0 0061E5F0 0061E620 0061E680 004EEE24 004F17B4 004F1064 004F109C 004F11E8 004F1274 004F1308 004F1404 004F1660 004F1890 004F1A04 004F1D04 004EF138 004EF40C 004EF510 004EF714 004EF8C0 004EF9CC 004EEDB4 004F01F0 00508A90 0050A29C 0050A414 0050A534 0050AB2C 0050ABA4 0050ACDC 0050BBB8)
+          pids=()
+          for target in "${targets[@]}"; do
+            (
+              set -e
+              python tools/trace_td32_procedure.py analysis-input/EmwatMethods.bpl1 0x$target parallel-re/image-ui/procedure-$target.md
+              python tools/trace_td32_callers.py analysis-input/EmwatMethods.bpl1 0x$target parallel-re/image-ui/callers-$target.md
+            ) &
+            pids+=("$!")
+          done
+          status=0
+          for pid in "${pids[@]}"; do wait "$pid" || status=1; done
+          exit "$status"
+      - name: Trace Delphi coordinate conversion and image editor runtime helpers
+        shell: bash
+        run: |
+          mkdir -p parallel-re/image-ui/rtl-helpers
+          targets=(00401058 00403270 00403278 00403308 0040487C 004049CC)
+          pids=()
+          for target in "${targets[@]}"; do
+            (python tools/trace_pe_target.py analysis-input/EmwatMethods.bpl1 0x$target parallel-re/image-ui/rtl-helpers/helper-$target.md 100 ret) &
+            pids+=("$!")
+          done
+          status=0
+          for pid in "${pids[@]}"; do wait "$pid" || status=1; done
+          exit "$status"
+      - name: Resolve scanner and image file I/O helper boundaries
+        shell: bash
+        run: |
+          mkdir -p parallel-re/image-io
+          python tools/list_pe_imports.py analysis-input/EmwatMethods.bpl1 parallel-re/image-io/imports.md
+          targets=(004AFE78 004AFE90 004AFE98 004AFEA0 004AFEA8 004AFEB8 004AFEC0 004AFF18 00402684 004026A4 00402918 00402920)
+          pids=()
+          for target in "${targets[@]}"; do
+            (
+              set -e
+              python tools/trace_pe_target.py analysis-input/EmwatMethods.bpl1 0x$target parallel-re/image-io/helper-$target.md 1800 ret
+              python tools/scan_pe_pointer_refs.py analysis-input/EmwatMethods.bpl1 0x$target parallel-re/image-io/helper-$target-pointers.md
+            ) &
+            pids+=("$!")
+          done
+          status=0
+          for pid in "${pids[@]}"; do wait "$pid" || status=1; done
+          exit "$status"
+      - name: Resolve scanner API imports and enumerate exact callsites
+        shell: bash
+        run: |
+          mkdir -p parallel-re/image-io/scanner-api
+          python tools/scan_pe_iat_callers.py analysis-input/EmwatMethods.bpl1 \
+            0x00630CE4 0x00630CE8 0x00630D0C 0x00630D04 0x00630D08 \
+            > parallel-re/image-io/scanner-api/iat-callsites.md
+          targets=(004AFF28 004AFF30 004AFED8 004AFEE8 004AFEE0)
+          pids=()
+          for target in "${targets[@]}"; do
+            (
+              set -e
+              python tools/trace_pe_target.py analysis-input/EmwatMethods.bpl1 0x$target \
+                parallel-re/image-io/scanner-api/helper-$target.md 100 ret
+              python tools/trace_td32_callers.py analysis-input/EmwatMethods.bpl1 0x$target \
+                parallel-re/image-io/scanner-api/callers-$target.md
+            ) &
+            pids+=("$!")
+          done
+          status=0
+          for pid in "${pids[@]}"; do wait "$pid" || status=1; done
+          exit "$status"
+      - name: Resolve ImageGear rotate, flip, and page-handle API callsites
+        shell: bash
+        run: |
+          mkdir -p parallel-re/image-io/image-operations
+          targets=(004AFEC8 004AFED0 004AFF00)
+          pids=()
+          for target in "${targets[@]}"; do
+            (
+              set -e
+              python tools/trace_pe_target.py analysis-input/EmwatMethods.bpl1 0x$target \
+                parallel-re/image-io/image-operations/helper-$target.md 100 ret
+              python tools/trace_td32_callers.py analysis-input/EmwatMethods.bpl1 0x$target \
+                parallel-re/image-io/image-operations/callers-$target.md
+            ) &
+            pids+=("$!")
+          done
+          status=0
+          for pid in "${pids[@]}"; do wait "$pid" || status=1; done
+          python tools/scan_pe_iat_callers.py analysis-input/EmwatMethods.bpl1 \
+            0x00630D00 0x00630D10 0x00630D14 0x00630D18 0x00630D1C \
+            0x00630D20 0x00630D24 0x00630D28 0x00630D2C 0x00630D30 0x00630D34 \
+            > parallel-re/image-io/image-operations/imagegear-operation-callsites.md
+          exit "$status"
+      - name: Inventory ImageEn acquisition and TIFF save callsites
+        run: |
+          mkdir -p parallel-re/image-io/imageen
+          python tools/scan_pe_iat_callers.py analysis-input/EmwatMethods.bpl1 \
+            0x00630D70 0x00630D74 0x00630D78 0x00630D7C \
+            0x00630D80 0x00630D84 0x00630D8C 0x00630D90 \
+            > parallel-re/image-io/imageen/imageen-iat-callsites.md
+          python tools/list_td32_symbols.py analysis-input/EmwatMethods.bpl1 \
+            TScanDocument TImageEdition TScanCommand TResultImage TSetOfSinglePageImages TSetOfMultiPageImages TXMLResponseScanType TXMLScanedImageType TXMLConfigType TXMLOutputType TXMLConstraintsType TImageEnMIO Acquire \
+            SaveToFileTIFF LoadFromFileAuto PrintImage \
+            > parallel-re/image-io/imageen/imageen-symbols.md
+      - name: Trace scanner XML classes and property accessors
+        shell: bash
+        run: |
+          mkdir -p parallel-re/image-io/scan-command/xml-classes
+          python - <<'PY'
+          from concurrent.futures import ThreadPoolExecutor, as_completed
+          from pathlib import Path
+          import re
+          import subprocess
+          import sys
+
+          source = Path("parallel-re/image-io/imageen/imageen-symbols.md").read_text()
+          rows = []
+          wanted = ("TXMLResponseScanType", "TXMLScanedImageType", "TXMLConfigType", "TXMLOutputType", "TXMLConstraintsType")
+          pattern = re.compile(r"^\|\s*\x60(0x[0-9A-Fa-f]+)\x60\s*\|\s*(\d+)\s*\|[^|]*\|\s*\d+\s*\|\s*\x60([^\x60]+)\x60\s*\|")
+          for line in source.splitlines():
+              match = pattern.match(line)
+              if not match:
+                  continue
+              address, _size, symbol = match.groups()
+              if any(token.lower() in symbol.lower() for token in wanted):
+                  rows.append((address, symbol))
+          rows = sorted(set(rows))
+          out = Path("parallel-re/image-io/scan-command/xml-classes")
+          (out / "selected-symbols.txt").write_text(
+              "\n".join(f"{address} {symbol}" for address, symbol in rows) + "\n"
+          )
+
+          def trace(item):
+              address, symbol = item
+              safe = address.replace("0x", "")
+              subprocess.run([
+                  sys.executable, "tools/trace_td32_procedure.py",
+                  "analysis-input/EmwatMethods.bpl1", address,
+                  str(out / f"procedure-{safe}.md")
+              ], check=True)
+              subprocess.run([
+                  sys.executable, "tools/trace_td32_callers.py",
+                  "analysis-input/EmwatMethods.bpl1", address,
+                  str(out / f"callers-{safe}.md")
+              ], check=True)
+              return address, symbol
+
+          with ThreadPoolExecutor(max_workers=6) as pool:
+              futures = [pool.submit(trace, item) for item in rows]
+              for future in as_completed(futures):
+                  address, symbol = future.result()
+                  print(f"traced {address} {symbol}")
+          print(f"scanner XML procedures traced: {len(rows)}")
+          PY
+      - name: Decode scanner connector keys and trace result-image helpers
+        shell: bash
+        run: |
+          mkdir -p parallel-re/image-io/connector-contract
+          python tools/decode_pe_strings.py analysis-input/EmwatMethods.bpl1 \
+            0x005EE9F4 0x005EEA88 0x005EEAA0 0x005EEABC 0x005EEAD4 \
+            0x005EEA0C 0x005EEB0C 0x005EF2F8 \
+            0x004F2490 0x004F24C8 0x004F29A0 0x004F29E0 0x004F29F4 \
+            0x004F2BF8 0x004F2C0C 0x004F31F8 0x004F3210 0x004F3224 0x004F3238 \
+            0x004ED144 0x004ED290 0x004ED338 0x004ED584 \
+            0x00503DE4 0x00503E28 0x00503E58 0x00503E90 0x00503ED0 0x00503EE8 \
+            0x00503F2C 0x00503FA8 0x00503FC8 0x00503FD8 0x00503FE8 \
+            0x00504170 0x005041D4 0x00504278 0x00504288 \
+            0x004EA077 0x004EA090 0x004EA0A0 0x004EA13F 0x004EA158 0x004EA146 \
+            0x004EA1C2 0x004EA1DC 0x004EA1C9 0x004EA277 0x004EA290 0x004EA27E \
+            0x004EA30A 0x004EA324 0x004EA311 0x004EA3CF 0x004EA3E8 0x004EA3D6 \
+            0x004EA45E 0x004EA478 0x004EA465 0x004EA51F 0x004EA538 0x004EA526 \
+            0x004EA5BA 0x004EA5D4 0x004EA5C1 0x004EA687 0x004EA6A0 0x004EA68E \
+            0x004EA722 0x004EA73C 0x004EA729 0x004EA790 0x004EA853 0x004EA86C \
+            0x004EA87C 0x004EA85A 0x004EA906 0x004EA920 0x004EA90D \
+            0x004EB863 0x004EB87C 0x004EB890 0x004EB8AC 0x004EB8EC 0x004EB86A \
+            0x004EB997 0x004EB9B0 0x004EB99E 0x004EBA1E 0x004EBA38 0x004EBA25 \
+            0x004EBAD7 0x004EBAF0 0x004EBADE 0x004EBB62 0x004EBB7C 0x004EBB69 \
+            0x004EBC0B 0x004EBC24 0x004EBC40 0x004EBC12 0x004EBCDF 0x004EBCF8 0x004EBCE6 \
+            0x004EBD6A 0x004EBD84 0x004EBD71 0x004EBE27 0x004EBE40 0x004EBE2E \
+            > parallel-re/image-io/connector-contract/dictionary-and-xml-keys.md
+          targets=(0046DC8C 004735D0)
+          pids=()
+          for target in "${targets[@]}"; do
+            (
+              set -e
+              python tools/trace_pe_target.py analysis-input/EmwatMethods.bpl1 0x$target \
+                parallel-re/image-io/connector-contract/helper-$target.md 180 ret
+              python tools/trace_td32_callers.py analysis-input/EmwatMethods.bpl1 0x$target \
+                parallel-re/image-io/connector-contract/callers-$target.md
+            ) &
+            pids+=("$!")
+          done
+          status=0
+          for pid in "${pids[@]}"; do wait "$pid" || status=1; done
+          exit "$status"
+      - name: Trace result-image path and response-name ownership callers
+        shell: bash
+        run: |
+          mkdir -p parallel-re/image-ui/result-path-callers
+          targets=(004ED03C 004ED4C0 004ED338 004ECF38 004ED150 004ECB6C 004ECBD8 004ECC84 004ECCAC 004ECD60 004ED168 004ED298)
+          pids=()
+          for target in "${targets[@]}"; do
+            (
+              set -e
+              python tools/trace_td32_procedure.py analysis-input/EmwatMethods.bpl1 0x$target \
+                parallel-re/image-ui/result-path-callers/procedure-$target.md
+              python tools/trace_td32_callers.py analysis-input/EmwatMethods.bpl1 0x$target \
+                parallel-re/image-ui/result-path-callers/callers-$target.md
+              python tools/scan_pe_pointer_refs.py analysis-input/EmwatMethods.bpl1 0x$target \
+                parallel-re/image-ui/result-path-callers/pointers-$target.md
+            ) &
+            pids+=("$!")
+          done
+          status=0
+          for pid in "${pids[@]}"; do wait "$pid" || status=1; done
+          exit "$status"
+      - name: Decode scanner and ImageGear output-path constants
+        run: |
+          python tools/decode_pe_strings.py analysis-input/EmwatMethods.bpl1 \
+            0x0061DEE8 0x0061DB8E 0x0061DBA8 0x0061DBC0 0x0061DBF0 \
+            0x0061DC20 0x0061DC38 0x0061DC7C 0x004EF708 \
+            0x004EF844 0x004EF878 0x004EF9B0 \
+            > parallel-re/image-io/scanner-api/output-path-constants.md
+      - name: Resolve TScanCommand VMT parent, fields, and response helper import
+        shell: bash
+        run: |
+          mkdir -p parallel-re/image-ui/scan-command/metadata
+          python tools/inspect_delphi_vmt_address.py analysis-input/EmwatMethods.bpl1 0x004F1F94 \
+            parallel-re/image-ui/scan-command/metadata/vmt-004F1F94.md
+          python tools/inspect_delphi_vmt_address.py analysis-input/EmwatMethods.bpl1 0x0062EEA4 \
+            parallel-re/image-ui/scan-command/metadata/parent-vmt-0062EEA4.md
+          python tools/scan_pe_pointer_refs.py analysis-input/EmwatMethods.bpl1 0x0062EEA4 \
+            parallel-re/image-ui/scan-command/metadata/parent-vmt-pointer-refs.md
+          python tools/scan_td32_class_field_refs.py analysis-input/EmwatMethods.bpl1 TScanCommand \
+            parallel-re/image-ui/scan-command/metadata/field-usage.md \
+            --offsets 0x04 0x08 0x18 0x20 0x24 0x28 0x29 0x2c 0x30 0x34 0x38
+          python tools/list_pe_imports.py analysis-input/EmwatMethods.bpl1 \
+            parallel-re/image-ui/scan-command/metadata/all-imports.md
+          python tools/trace_import_and_callers.py analysis-input/EmwatMethods.bpl1 0x0062ECDC 0x004012F8 \
+            > parallel-re/image-ui/scan-command/metadata/response-helper-import.md
+          python tools/scan_pe_import_thunks.py analysis-input/EmwatMethods.bpl1 0x0062ECDC \
+            > parallel-re/image-ui/scan-command/metadata/response-helper-thunks.md
+      - name: Trace ScanCommand construction and ImageEn caller procedures
+        shell: bash
+        run: |
+          mkdir -p parallel-re/image-io/scan-command parallel-re/image-io/imageen/callers parallel-re/image-io/connector-contract/helpers
+          python tools/inspect_delphi_vmt_address.py analysis-input/EmwatMethods.bpl1 0x004F1F94 \
+            parallel-re/image-io/scan-command/vmt-004F1F94.md
+          python tools/inspect_delphi_vmt_address.py analysis-input/EmwatMethods.bpl1 0x004F1F3C \
+            parallel-re/image-io/scan-command/class-pointer-004F1F3C.md
+          python tools/trace_td32_procedure.py analysis-input/EmwatMethods.bpl1 0x004F21DC \
+            parallel-re/image-io/scan-command/constructor-004F21DC.md
+          python tools/trace_td32_callers.py analysis-input/EmwatMethods.bpl1 0x004F21DC \
+            parallel-re/image-io/scan-command/constructor-callers.md
+          python tools/trace_pe_target.py analysis-input/EmwatMethods.bpl1 0x004012F8 \
+            parallel-re/image-io/scan-command/dictionary-insert-004012F8.md 120 ret
+          python tools/trace_td32_callers.py analysis-input/EmwatMethods.bpl1 0x004012F8 \
+            parallel-re/image-io/scan-command/dictionary-insert-callers.md
+          targets=(0050A364 0050B6A0 0050AFC4 00508B88 0050A4D3 0050B648 0050B659 0050B676 0050A7C3 0050A8A6 0050A999 0050AA85 0050A48C 0050A4BF 0050AFAE)
+          pids=()
+          for target in "${targets[@]}"; do
+            (
+              set -e
+              python tools/trace_td32_procedure.py analysis-input/EmwatMethods.bpl1 0x$target \
+                parallel-re/image-io/imageen/callers/procedure-$target.md
+              python tools/trace_td32_callers.py analysis-input/EmwatMethods.bpl1 0x$target \
+                parallel-re/image-io/imageen/callers/callers-$target.md
+            ) &
+            pids+=("$!")
+          done
+          status=0
+          for pid in "${pids[@]}"; do wait "$pid" || status=1; done
+          helper_targets=(00454B9C 00403268 00403378 00401348 00401370)
+          for target in "${helper_targets[@]}"; do
+            python tools/trace_pe_target.py analysis-input/EmwatMethods.bpl1 0x$target \
+              parallel-re/image-io/connector-contract/helpers/helper-$target.md 120 ret
+            python tools/trace_td32_callers.py analysis-input/EmwatMethods.bpl1 0x$target \
+              parallel-re/image-io/connector-contract/helpers/callers-$target.md
+          done
+          exit "$status"
+      - name: Trace ScanCommand response XML factory and ImageEn wrappers
+        shell: bash
+        run: |
+          mkdir -p parallel-re/image-io/scan-command/response-xml parallel-re/image-io/imageen/wrappers
+          for target in 004EB7F4 004F22A4; do
+            python tools/trace_td32_procedure.py analysis-input/EmwatMethods.bpl1 0x$target \
+              parallel-re/image-io/scan-command/response-xml/procedure-$target.md
+            python tools/trace_td32_callers.py analysis-input/EmwatMethods.bpl1 0x$target \
+              parallel-re/image-io/scan-command/response-xml/callers-$target.md
+          done
+          targets=(004B012C 004B0114 004B0154 004B011C 004B013C 004B0144 004B0104 004B0124 004B01A4 004B01EC 004B020C 004B0204)
+          pids=()
+          for target in "${targets[@]}"; do
+            (
+              set -e
+              python tools/trace_pe_target.py analysis-input/EmwatMethods.bpl1 0x$target \
+                parallel-re/image-io/imageen/wrappers/helper-$target.md 100 ret
+              python tools/trace_td32_callers.py analysis-input/EmwatMethods.bpl1 0x$target \
+                parallel-re/image-io/imageen/wrappers/callers-$target.md
+            ) &
+            pids+=("$!")
+          done
+          status=0
+          for pid in "${pids[@]}"; do wait "$pid" || status=1; done
+          exit "$status"
+      - name: Trace ImageGear acquisition and connector document handler
+        shell: bash
+        run: |
+          mkdir -p parallel-re/image-io/scanner-api/scan-path
+          python - <<'PY'
+          from concurrent.futures import ThreadPoolExecutor, as_completed
+          from pathlib import Path
+          import subprocess
+          import sys
+
+          binary = "analysis-input/EmwatMethods.bpl1"
+          out = Path("parallel-re/image-io/scanner-api/scan-path")
+          targets = ("004EFA96", "004EFF83", "004B7724", "005EE82C")
+          def trace(target):
+              safe = target
+              for script, suffix in (
+                  ("tools/trace_td32_procedure.py", "procedure"),
+                  ("tools/trace_td32_callers.py", "callers"),
+                  ("tools/scan_pe_pointer_refs.py", "pointers"),
+              ):
+                  subprocess.run([
+                      sys.executable, script, binary, "0x" + target,
+                      str(out / f"{suffix}-{safe}.md")
+                  ], check=True)
+              return target
+          with ThreadPoolExecutor(max_workers=4) as pool:
+              for future in as_completed([pool.submit(trace, target) for target in targets]):
+                  print("traced ImageGear/connector target", future.result())
+          PY
+      - name: Trace TFaxDocument ScanCommand integration and paging caller
+        shell: bash
+        run: |
+          mkdir -p parallel-re/image-ui/fax-scan-command
+          python tools/list_td32_symbols.py analysis-input/EmwatMethods.bpl1 \
+            TFaxDocument TScanCommand PerformMethod GetNextPage \
+            > parallel-re/image-ui/fax-scan-command/symbol-index.md
+          python - <<'PY'
+          from pathlib import Path
+          import subprocess
+          import sys
+
+          source = Path("parallel-re/image-ui/fax-scan-command/symbol-index.md").read_text()
+          rows = []
+          for line in source.splitlines():
+              columns = [part.strip() for part in line.split("|")]
+              if len(columns) < 6 or not columns[1].startswith("`0x"):
+                  continue
+              address = columns[1].strip("`")
+              symbol = columns[5].strip("`")
+              if "TFaxDocument" in symbol and "PerformMethod" in symbol:
+                  rows.append((address, symbol))
+          rows = sorted(set(rows))
+          (Path("parallel-re/image-ui/fax-scan-command/selected-methods.txt")).write_text(
+              "\n".join(f"{address} {symbol}" for address, symbol in rows)
+              + ("\n" if rows else "")
+          )
+          if not rows:
+              raise SystemExit("No TFaxDocument.PerformMethod TD32 symbol was resolved")
+          for address, symbol in rows:
+              safe = address.replace("0x", "")
+              subprocess.run([
+                  sys.executable, "tools/trace_td32_procedure.py",
+                  "analysis-input/EmwatMethods.bpl1", address,
+                  f"parallel-re/image-ui/fax-scan-command/procedure-{safe}.md"
+              ], check=True)
+              subprocess.run([
+                  sys.executable, "tools/trace_td32_callers.py",
+                  "analysis-input/EmwatMethods.bpl1", address,
+                  f"parallel-re/image-ui/fax-scan-command/callers-{safe}.md"
+              ], check=True)
+              subprocess.run([
+                  sys.executable, "tools/scan_pe_pointer_refs.py",
+                  "analysis-input/EmwatMethods.bpl1", address,
+                  f"parallel-re/image-ui/fax-scan-command/pointers-{safe}.md"
+              ], check=True)
+              print(f"traced {address} {symbol}")
+          PY
+      - name: Extend ScanCommand paging trace across embedded data and dictionary helpers
+        shell: bash
+        run: |
+          mkdir -p parallel-re/image-ui/fax-scan-command/deep-trace
+          python tools/trace_td32_procedure_skipdata.py analysis-input/EmwatMethods.bpl1 0x004F2558 \
+            parallel-re/image-ui/fax-scan-command/deep-trace/get-next-page-skipdata.md
+          targets=(00454B9C 0046D2C0 0046D210 004738CC)
+          pids=()
+          for target in "${targets[@]}"; do
+            (
+              set -e
+              python tools/trace_pe_target.py analysis-input/EmwatMethods.bpl1 0x$target \
+                parallel-re/image-ui/fax-scan-command/deep-trace/helper-$target.md 180 ret
+              python tools/trace_td32_callers.py analysis-input/EmwatMethods.bpl1 0x$target \
+                parallel-re/image-ui/fax-scan-command/deep-trace/callers-$target.md
+            ) &
+            pids+=("$!")
+          done
+          status=0
+          for pid in "${pids[@]}"; do wait "$pid" || status=1; done
+          exit "$status"
+      - name: Decode ScanCommand paging and connector temporary-string constants
+        run: |
+          mkdir -p parallel-re/paging-contract
+          python tools/decode_pe_strings.py analysis-input/EmwatMethods.bpl1 \
+            0x004F29A0 0x004F29E0 0x004F29F4 0x004F2A28 0x004F2A78 0x004F2A8C \
+            0x004F2BF8 0x004F2C0C 0x005EED54 0x005EED6C 0x005EEDB4 \
+            0x005EEDCC 0x005EF0D0 0x005EF0EC 0x005EF0FC 0x005EF10C \
+            > parallel-re/paging-contract/paging-and-document-constants.md
+          python tools/scan_pe_pointer_refs.py analysis-input/EmwatMethods.bpl1 0x004F29A0 \
+            > parallel-re/paging-contract/refs-004F29A0.md
+          python tools/scan_pe_pointer_refs.py analysis-input/EmwatMethods.bpl1 0x005EF0D0 \
+            > parallel-re/paging-contract/refs-005EF0D0.md
+      - name: Inventory preserved image form resources without changing them
+        run: |
+          python - <<'PY'
+          import hashlib, pathlib, re
+          paths = [
+              pathlib.Path("analysis-input/RCDATA_TFRMGSCANPREVIEW_13.bin"),
+              pathlib.Path("analysis-input/RCDATA_TFRMIMAGETOOLS_14.bin"),
+              pathlib.Path("analysis-input/RCDATA_TFRMSIMPLEIMAGEEDITOR_18.bin"),
+          ]
+          out = ["# Preserved image form resource inventory", ""]
+          for path in paths:
+              data = path.read_bytes()
+              out += [f"## {path.name}", "", f"- Size: {len(data)} bytes",
+                      f"- SHA-256: {hashlib.sha256(data).hexdigest()}",
+                      f"- Header: {data[:32].hex(' ')}", "- Printable ASCII strings:"]
+              strings = []
+              for m in re.finditer(rb"[ -~]{4,}", data):
+                  value = m.group().decode("ascii", "replace")
+                  if re.search(r"(?i)^(T[A-Z][A-Za-z0-9_]{2,}|On[A-Z]|[A-Za-z][A-Za-z0-9_]{2,})$", value):
+                      strings.append((m.start(), value))
+              out += [f"  - 0x{off:04X}: {value}" for off, value in strings[:250]]
+              out.append("")
+          pathlib.Path("parallel-re/image-ui/form-resource-inventory.md").write_text(
+              "\n".join(out) + "\n", encoding="utf-8")
+          PY
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          retention-days: 30
+          name: emwat-parallel-image-ui
+          path: parallel-re/
+          if-no-files-found: error
+
+  native-regression:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install native image dependencies
+        run: sudo apt-get update && sudo apt-get install -y libpng-dev libjpeg-dev libtiff-dev libsane-dev
+      - name: Build and run native regression suite
+        run: |
+          cmake -S native -B native/build-parallel -DCMAKE_BUILD_TYPE=Release
+          cmake --build native/build-parallel --parallel 2
+          ctest --test-dir native/build-parallel --output-on-failure
+      - name: Run Python bridge regression suite
+        run: |
+          python -m pip install -e ./python pytest
+          python -m pytest -q python/tests

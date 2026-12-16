@@ -1,0 +1,95 @@
+name: Analyze EMWAT Word close and response chain
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - '.github/workflows/analyze-word-close-response-chain.yml'
+      - 'analysis-input/EmwatMethods.bpl1'
+      - 'tools/trace_td32_procedure.py'
+      - 'tools/trace_td32_callers.py'
+      - 'tools/trace_pe_target.py'
+      - 'tools/list_td32_symbols.py'
+      - 'tools/decode_pe_strings.py'
+      - 'tools/scan_pe_pointer_refs.py'
+      - 'tools/resolve_delphi_vmt_slots.py'
+      - 'tools/trace_delphi_interfaces.py'
+      - 'tools/analyze_emwat_td32.py'
+permissions:
+  contents: read
+jobs:
+  close-response-chain:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pip install pefile capstone
+      - name: Trace close wrappers, callbacks, and response handoff in parallel
+        shell: bash
+        run: |
+          mkdir -p word-close-response-chain
+          printf '%s\n' 0042FEB0 0042FF08 0042FF7C 0042FFF4 004309A4 00456DFC 004563A8 0042BD34 0042BD94 0042BDF8 004BB3B0 004D281C 0046C82C 005EE82C 004B7F9C 004B7724 004CD154 0044A998 004034E8 > /tmp/targets
+          pids=()
+          while read -r target; do
+            (
+              set -e
+              python tools/trace_td32_procedure.py analysis-input/EmwatMethods.bpl1 0x$target word-close-response-chain/procedure-$target.md
+              python tools/trace_td32_callers.py analysis-input/EmwatMethods.bpl1 0x$target word-close-response-chain/callers-$target.md
+            ) &
+            pids+=("$!")
+          done < /tmp/targets
+          status=0
+          for pid in "${pids[@]}"; do wait "$pid" || status=1; done
+          exit "$status"
+      - name: Extend COM close and controller-notify procedures
+        shell: bash
+        run: |
+          pids=()
+          for spec in "0042FEB0 500" "0042FF08 500" "0042FF7C 500" "0042FFF4 500" "004309A4 500" "00456DFC 900" "004563A8 900" "0042BD34 320" "0042BD94 320" "0042BDF8 320" "004BB3B0 900" "004D281C 500" "0046C82C 700" "005EE82C 1000" "004B7F9C 700" "004B7724 900" "004CD154 600" "0044A998 700" "004034E8 300"; do
+            (
+              set -e
+              set -- $spec
+              python tools/trace_pe_target.py analysis-input/EmwatMethods.bpl1 0x$1 word-close-response-chain/extended-$1.md $2 ret
+            ) &
+            pids+=("$!")
+          done
+          status=0
+          for pid in "${pids[@]}"; do wait "$pid" || status=1; done
+          exit "$status"
+      - name: Index related connector and Word classes
+        run: |
+          python tools/list_td32_symbols.py analysis-input/EmwatMethods.bpl1 \
+            TEditWordDocument TScanDocument TEmwatMethod TWordViwer TWordDocument \
+            > word-close-response-chain/related-td32-symbols.md
+      - name: Decode PerformMethod and controller-notify string constants
+        run: |
+          python tools/decode_pe_strings.py analysis-input/EmwatMethods.bpl1 \
+            0x005EE9F4 0x005EEA0C 0x005EEA88 0x005EEAA0 \
+            0x005EEABC 0x005EEAD4 0x005EEB0C \
+            0x004BB6CC 0x004BB754 0x004BB76C \
+            0x004D2865 0x004D28B1 0x004CD374 0x004CD3C0 0x004CD3DC 0x004CD3F0 0x004CD40C 0x004CD41C 0x004CD42C 0x004CD4BC 0x004CD50C \
+            > word-close-response-chain/close-and-controller-strings.md
+      - name: Resolve PerformMethod VMT ownership and references
+        shell: bash
+        run: |
+          python tools/scan_pe_pointer_refs.py analysis-input/EmwatMethods.bpl1 0x005EE82C \
+            word-close-response-chain/pointer-refs-005EE82C.md
+          python tools/scan_pe_pointer_refs.py analysis-input/EmwatMethods.bpl1 0x005ED764 \
+            word-close-response-chain/pointer-refs-005ED764.md
+          for target in 0042BD34 0042BD94 0042BDF8 0042BE50 0042BEB0 0042BF10; do
+            python tools/scan_pe_pointer_refs.py analysis-input/EmwatMethods.bpl1 0x$target \
+              word-close-response-chain/pointer-refs-$target.md
+          done
+      - name: Resolve Word wrapper VMT and COM interface slots
+        run: |
+          python tools/resolve_delphi_vmt_slots.py analysis-input/EmwatMethods.bpl1 \
+            word-close-response-chain/word-vmt-slots.md
+          python tools/trace_delphi_interfaces.py analysis-input/EmwatMethods.bpl1 \
+            word-close-response-chain/word-interface-tables.md
+      - uses: actions/upload-artifact@v4
+        with:
+          name: emwat-word-close-response-chain
+          path: word-close-response-chain/
+
+# Parallel RE dispatch marker: 2026-11-24 independent analysis lane.

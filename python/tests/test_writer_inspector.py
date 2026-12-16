@@ -1,0 +1,430 @@
+import unittest
+
+from emwat_linux.writer_inspector import inspect_writer_document
+
+
+class FakeContainer:
+    def __init__(self, names):
+        self.names = names
+
+    def getElementNames(self):
+        return self.names
+
+    def getByName(self, _name):
+        return FakeGraphic()
+
+
+class FakeAnchor:
+    def __init__(self, text):
+        self.text = text
+
+    def getString(self):
+        return self.text
+
+
+class FakeSize:
+    Width = 2540
+    Height = 1270
+
+
+class FakeGraphic:
+    def getPropertySetInfo(self):
+        return type("PropertyInfo", (), {
+            "getProperties": lambda _self: [
+                type("Property", (), {"Name": "AnchorType"})(),
+                type("Property", (), {"Name": "GraphicURL"})(),
+                type("Property", (), {"Name": "Graphic"})(),
+                type("Property", (), {"Name": "Size"})(),
+                type("Property", (), {"Name": "Visible"})(),
+            ]
+        })()
+
+    def getPropertyValue(self, name):
+        values = {
+            "AnchorType": "AT_PARAGRAPH",
+            "GraphicURL": "vnd.sun.star.GraphicObject:secret-image-id",
+            "Graphic": object(),
+            "Size": FakeSize(),
+            "Visible": True,
+        }
+        if name not in values:
+            raise AssertionError("unexpected graphic property read")
+        return values[name]
+
+    def getAnchor(self):
+        return FakeAnchor("signature")
+
+
+class FakeEnumeration:
+    def __init__(self, values):
+        self.values = iter(values)
+
+    def hasMoreElements(self):
+        if not hasattr(self, "_next"):
+            self._next = next(self.values, None)
+        return self._next is not None
+
+    def nextElement(self):
+        value = self._next
+        del self._next
+        return value
+
+
+class FakeFields:
+    def createEnumeration(self):
+        return FakeEnumeration([FakeField(), FakeCustomPropertyField()])
+
+
+class FakeField:
+    def getImplementationName(self):
+        return "com.sun.star.text.TextField.DateTime"
+
+    def getAnchor(self):
+        return FakeAnchor("date")
+
+    def getSupportedServiceNames(self):
+        return ("com.sun.star.text.TextField.DateTime",)
+
+    def getPresentation(self, _show_command):
+        raise AssertionError("field values must not be read by the inspector")
+
+    def getPropertySetInfo(self):
+        return type(
+            "PropertyInfo",
+            (),
+            {
+                "getProperties": lambda _self: [
+                    type("Property", (), {"Name": "IsDate"})(),
+                    type("Property", (), {"Name": "IsFixed"})(),
+                ]
+            },
+        )()
+
+
+class FakeCustomPropertyField:
+    def getImplementationName(self):
+        return "com.sun.star.comp.Writer.SwXTextField"
+
+    def getAnchor(self):
+        return FakeAnchor("letter-number")
+
+    def getSupportedServiceNames(self):
+        return ("com.sun.star.text.TextField.DocInfo.Custom",)
+
+    def getPropertyValue(self, name):
+        if name != "Name":
+            raise AssertionError("only custom field names may be read")
+        return "EMWATIntegrationMarker"
+
+    def getPresentation(self, _show_command):
+        raise AssertionError("field values must not be read by the inspector")
+
+    def getPropertySetInfo(self):
+        return type(
+            "PropertyInfo",
+            (),
+            {
+                "getProperties": lambda _self: [
+                    type("Property", (), {"Name": "Name"})(),
+                    type("Property", (), {"Name": "CurrentPresentation"})(),
+                ]
+            },
+        )()
+
+
+class FakeUserDefinedProperties:
+    def getPropertySetInfo(self):
+        return type("PropertyInfo", (), {
+            "getProperties": lambda _self: [
+                type("Property", (), {"Name": "EMWATSubject"})(),
+                type("Property", (), {"Name": "EMWATLetterNumber"})(),
+            ]
+        })()
+
+    def getPropertyValue(self, _name):
+        raise AssertionError("custom property values must not be read")
+
+
+class FakeDocumentProperties:
+    def getUserDefinedProperties(self):
+        return FakeUserDefinedProperties()
+
+
+class FakeFrame:
+    def getPropertySetInfo(self):
+        return type("PropertyInfo", (), {
+            "getProperties": lambda _self: [
+                type("Property", (), {"Name": "AnchorType"})(),
+                type("Property", (), {"Name": "Size"})(),
+                type("Property", (), {"Name": "Visible"})(),
+            ]
+        })()
+
+    def getPropertyValue(self, name):
+        values = {
+            "AnchorType": "AT_PARAGRAPH",
+            "Size": FakeSize(),
+            "Visible": True,
+        }
+        if name not in values:
+            raise AssertionError("unexpected frame property read")
+        return values[name]
+
+    def getAnchor(self):
+        return FakeAnchor("frame-anchor")
+
+    def getText(self):
+        return type("FakeText", (), {"getString": lambda _self: "signature placeholder"})()
+
+
+class FakeFrameContainer(FakeContainer):
+    def getByName(self, _name):
+        return FakeFrame()
+
+
+class FakeDocument:
+    def getBookmarks(self):
+        return FakeContainer(["LetterSubject", "LetterNumber"])
+
+    def getNamedRanges(self):
+        return FakeContainer(["NamedRangeA"])
+
+    def getTextSections(self):
+        return FakeContainer([])
+
+    def getTextTables(self):
+        return FakeContainer(["Table1"])
+
+    def getTextFrames(self):
+        return FakeFrameContainer(["Frame1"])
+
+    def getGraphicObjects(self):
+        return FakeContainer(["Image1"])
+
+    def getDocumentIndexes(self):
+        return FakeContainer([])
+
+    def getTextFields(self):
+        return FakeFields()
+
+    def getDocumentProperties(self):
+        return FakeDocumentProperties()
+
+
+class FakeParagraphCursor:
+    def collapseToStart(self):
+        return None
+
+    def getPropertyValue(self, name):
+        return {
+            "ParaAdjust": "BLOCK",
+            "WritingMode": "RL_TB",
+            "ParaLastLineAdjust": "START",
+            "ParaExpandSingleWord": True,
+        }[name]
+
+
+class FakeParagraphText:
+    def createTextCursorByRange(self, _anchor):
+        return FakeParagraphCursor()
+
+
+class FakeParagraphAnchor(FakeAnchor):
+    def getText(self):
+        return FakeParagraphText()
+
+
+class WriterInspectorTests(unittest.TestCase):
+    def test_classifies_special_date_and_number_anchor_markers_without_exposing_text(self):
+        markers = (
+            ("LetterRegistrationDate", "letter_registration_date"),
+            ("LetterRegistrationNo", "letter_registration_no"),
+            ("ProduceDate", "produce_date"),
+            ("letterId", "letter_id"),
+            ("RtlDate", "rtl_date"),
+        )
+
+        class MarkerField(FakeField):
+            def __init__(self, marker):
+                self.marker = marker
+
+            def getAnchor(self):
+                return FakeAnchor(self.marker)
+
+        class MarkerFields:
+            def createEnumeration(self):
+                return FakeEnumeration([MarkerField(marker) for marker, _kind in markers])
+
+        class MarkerDocument(FakeDocument):
+            def getTextFields(self):
+                return MarkerFields()
+
+        catalog = inspect_writer_document(MarkerDocument())
+        self.assertEqual(
+            tuple(field.anchor_marker_kind for field in catalog.text_fields),
+            tuple(kind for _marker, kind in markers),
+        )
+        for marker, _kind in markers:
+            self.assertNotIn(marker, repr(catalog.text_fields))
+
+    def test_classifies_only_known_signature_anchor_markers(self):
+        class MarkerGraphic(FakeGraphic):
+            def getAnchor(self):
+                return FakeAnchor("gamsign SignOfSignerEnd3")
+
+        class MarkerContainer(FakeContainer):
+            def getByName(self, _name):
+                return MarkerGraphic()
+
+        class MarkerDocument(FakeDocument):
+            def getGraphicObjects(self):
+                return MarkerContainer(["Image1"])
+
+        catalog = inspect_writer_document(MarkerDocument())
+        graphic = catalog.graphic_object_details[0]
+        self.assertEqual(graphic.anchor_marker_kind, "signer_end_3")
+        self.assertNotIn("gamsign", repr(graphic))
+        self.assertNotIn("SignOfSignerEnd3", repr(graphic))
+
+    def test_rejects_anchor_with_multiple_signature_field_markers(self):
+        class MarkerGraphic(FakeGraphic):
+            def getAnchor(self):
+                return FakeAnchor("SignOfSenderStart SignOfSignerStart0")
+
+        class MarkerContainer(FakeContainer):
+            def getByName(self, _name):
+                return MarkerGraphic()
+
+        class MarkerDocument(FakeDocument):
+            def getGraphicObjects(self):
+                return MarkerContainer(["Image1"])
+
+        catalog = inspect_writer_document(MarkerDocument())
+        self.assertEqual(
+            catalog.graphic_object_details[0].anchor_marker_kind,
+            "multiple_signature_markers",
+        )
+
+    def test_preserves_sender_and_indexed_signer_anchor_kinds(self):
+        class MarkerGraphic(FakeGraphic):
+            def __init__(self, marker):
+                self.marker = marker
+
+            def getAnchor(self):
+                return FakeAnchor(self.marker)
+
+        class MarkerContainer(FakeContainer):
+            def __init__(self, names, markers):
+                super().__init__(names)
+                self.markers = markers
+
+            def getByName(self, name):
+                return MarkerGraphic(self.markers[name])
+
+        class MarkerDocument(FakeDocument):
+            def getGraphicObjects(self):
+                return MarkerContainer(
+                    ("SenderImage", "SignerImage"),
+                    {
+                        "SenderImage": "SignOfSenderStart",
+                        "SignerImage": "SignOfSignerStart0",
+                    },
+                )
+
+        catalog = inspect_writer_document(MarkerDocument())
+        kinds = {item.name: item.anchor_marker_kind for item in catalog.graphic_object_details}
+        self.assertEqual(kinds["SenderImage"], "sender_start")
+        self.assertEqual(kinds["SignerImage"], "signer_start_0")
+
+    def test_reports_unavailable_writer_containers_instead_of_silently_omitting_them(self):
+        class PartiallyUnavailableDocument(FakeDocument):
+            def getBookmarks(self):
+                raise RuntimeError("UNO container unavailable")
+
+        catalog = inspect_writer_document(PartiallyUnavailableDocument())
+        self.assertEqual(catalog.bookmarks, ())
+        self.assertIn("getBookmarks_unavailable", catalog.inspection_warnings)
+        self.assertEqual(len(catalog.inspection_warnings), 1)
+
+    def test_returns_sorted_structural_metadata_without_document_text(self):
+        catalog = inspect_writer_document(FakeDocument())
+        self.assertEqual(catalog.bookmarks, ("LetterNumber", "LetterSubject"))
+        self.assertEqual(catalog.named_ranges, ("NamedRangeA",))
+        self.assertEqual(catalog.text_tables, ("Table1",))
+        self.assertEqual(catalog.graphic_objects, ("Image1",))
+        self.assertEqual(len(catalog.graphic_object_details), 1)
+        self.assertEqual(catalog.graphic_object_details[0].name, "Image1")
+        self.assertEqual(
+            catalog.graphic_object_details[0].property_names,
+            ("AnchorType", "Graphic", "GraphicURL", "Size", "Visible"),
+        )
+        graphic = catalog.graphic_object_details[0]
+        self.assertEqual(graphic.anchor_type, "AT_PARAGRAPH")
+        self.assertEqual((graphic.width, graphic.height), (2540, 1270))
+        self.assertTrue(graphic.visible)
+        self.assertEqual(graphic.graphic_url_kind, "embedded")
+        self.assertTrue(graphic.graphic_data_available)
+        self.assertTrue(graphic.anchor_present)
+        self.assertEqual(graphic.anchor_text_length_chars, len("signature"))
+        self.assertIsNone(graphic.anchor_marker_kind)
+        self.assertNotIn("secret-image-id", repr(graphic))
+        self.assertEqual(len(catalog.text_frame_details), 1)
+        frame = catalog.text_frame_details[0]
+        self.assertEqual(frame.name, "Frame1")
+        self.assertEqual(frame.anchor_type, "AT_PARAGRAPH")
+        self.assertEqual((frame.width, frame.height), (2540, 1270))
+        self.assertTrue(frame.visible)
+        self.assertEqual(frame.anchor_text_length_chars, len("frame-anchor"))
+        self.assertEqual(frame.text_length_chars, len("signature placeholder"))
+        self.assertEqual(len(catalog.text_fields), 2)
+        self.assertEqual(
+            catalog.text_fields[0].implementation_name,
+            "com.sun.star.text.TextField.DateTime",
+        )
+        self.assertEqual(catalog.text_fields[0].property_names, ("IsDate", "IsFixed"))
+        self.assertEqual(
+            catalog.text_fields[0].supported_services,
+            ("com.sun.star.text.TextField.DateTime",),
+        )
+        self.assertIsNone(catalog.text_fields[0].custom_property_name)
+        self.assertEqual(
+            catalog.text_fields[1].custom_property_name,
+            "EMWATIntegrationMarker",
+        )
+        self.assertEqual(catalog.text_fields[1].enumeration_index, 1)
+        self.assertTrue(catalog.text_fields[1].anchor_present)
+        self.assertEqual(catalog.text_fields[1].anchor_text_length_chars, len("letter-number"))
+        self.assertEqual(
+            catalog.custom_document_properties,
+            ("EMWATLetterNumber", "EMWATSubject"),
+        )
+        self.assertEqual(
+            catalog.custom_document_properties_in_info_order,
+            ("EMWATSubject", "EMWATLetterNumber"),
+        )
+
+
+    def test_captures_paragraph_alignment_and_direction_without_text(self):
+        class LayoutField(FakeField):
+            def getAnchor(self):
+                return FakeParagraphAnchor("recipient-private-text")
+
+        class LayoutFields:
+            def createEnumeration(self):
+                return FakeEnumeration([LayoutField()])
+
+        class LayoutDocument(FakeDocument):
+            def getTextFields(self):
+                return LayoutFields()
+
+        catalog = inspect_writer_document(LayoutDocument())
+        field = catalog.text_fields[0]
+        self.assertEqual(field.paragraph_adjustment, "BLOCK")
+        self.assertEqual(field.paragraph_writing_mode, "RL_TB")
+        self.assertEqual(field.paragraph_last_line_adjustment, "START")
+        self.assertTrue(field.paragraph_expand_single_word)
+        self.assertNotIn("recipient-private-text", repr(field))
+
+
+if __name__ == "__main__":
+    unittest.main()
