@@ -166,6 +166,9 @@ class BridgeHTTPServer:
             raise ValueError("allowed_parent_origins must be a set of non-empty origin strings")
 
         self._handler = handler
+        self._close_callbacks: list[Callable[[], None]] = []
+        self._close_callbacks_lock = threading.Lock()
+        self._close_callbacks_run = False
         self._max_body_bytes = max_body_bytes
         self._max_response_bytes = max_response_bytes
         self._socket_timeout_seconds = socket_timeout_seconds
@@ -532,5 +535,28 @@ class BridgeHTTPServer:
         """Drain hook used before ThreadingMixIn.server_close(); None waits indefinitely."""
         return self._server.wait_for_requests_idle(timeout_seconds)
 
+    def add_close_callback(self, callback: Callable[[], None]) -> None:
+        """Register a resource shutdown callback run after request workers drain."""
+        if not callable(callback):
+            raise TypeError("close_callback_must_be_callable")
+        with self._close_callbacks_lock:
+            if self._close_callbacks_run:
+                raise RuntimeError("bridge_server_already_closed")
+            self._close_callbacks.append(callback)
+
     def server_close(self) -> None:
         self._server.server_close()
+        with self._close_callbacks_lock:
+            if self._close_callbacks_run:
+                return
+            self._close_callbacks_run = True
+            callbacks = tuple(reversed(self._close_callbacks))
+        first_error: BaseException | None = None
+        for callback in callbacks:
+            try:
+                callback()
+            except BaseException as exc:
+                if first_error is None:
+                    first_error = exc
+        if first_error is not None:
+            raise first_error
