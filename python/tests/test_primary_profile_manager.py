@@ -80,6 +80,30 @@ class PrimaryProfileOfficeManagerTests(unittest.TestCase):
         self.assertTrue(second.process.terminated)
         self.assertTrue(second.process.waited)
 
+    def test_interprocess_ownership_lock_prevents_second_manager_start(self):
+        profile_root = "/tmp/emwat-primary-profile-interprocess"
+        first = PrimaryProfileOfficeManager(
+            profile_root=profile_root,
+            process_factory=lambda command, **kwargs: FakeProcess(command, **kwargs),
+            connector=Mock(return_value=FakeContext()),
+            probe=self.available_probe,
+        )
+        second_factory = Mock()
+        second = PrimaryProfileOfficeManager(
+            profile_root=profile_root,
+            process_factory=second_factory,
+            connector=Mock(return_value=FakeContext()),
+            probe=self.available_probe,
+        )
+        lease = first.acquire()
+        try:
+            with self.assertRaisesRegex(PrimaryProfileConflict, "another_service"):
+                second.acquire()
+            second_factory.assert_not_called()
+        finally:
+            first.release(lease)
+            first.shutdown()
+
     def test_profile_conflict_does_not_start_or_mutate_office(self):
         process_factory = Mock()
         probe = Mock(return_value=PrimaryProfileProbe(
