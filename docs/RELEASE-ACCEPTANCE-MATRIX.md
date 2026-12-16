@@ -396,3 +396,16 @@ passes. No password is bypassed or guessed.
 The change is in integration head
 `dbf6cefc524426b982c8ed239a342fe43dde01c2`; its seven hosted workflows are
 running. Do not treat queued/running CI as a pass.
+
+
+## 2026-12-16 — per-letter image evidence re-audit
+
+Only structural metadata was inspected from the two existing committed reports; no field values or image/signature bytes were read into the audit output.
+
+- `full.json`: 73 WordConfig fields and 24 `image/*` declarations. Its asset inventory is unavailable with `unsupported_image_payload_format`; the report has no verified Writer graphic target candidate or complete signature field-pair anchor.
+- `half.json`: 180 WordConfig fields and 24 `image/*` declarations. The `signData` binding is present but has zero characters and decodes to zero segments; the remaining image fields are empty or have no external binding.
+- `letterImages` is absent from both reports.
+
+These reports are different letters, not two captures of one letter. Neither currently proves a usable signature payload together with a verified Writer destination. The normal open path must therefore remain fail-closed for image insertion; no `Image1`, field-order, or signer-slot guess is permitted, and no data may be copied between letters.
+
+Issue #31 needs a new opt-in local capture of the actual signed/complete letter while Almas supplies non-empty `signData` (and `letterImages` if that path is used). Generate and review only the metadata-only report; raw captures, document bytes and signatures must stay local.
