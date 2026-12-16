@@ -36,10 +36,13 @@ cp "$stage/$app_deb" "$stage/$bundle_name/debs/"
 # Resolve and download the complete runtime dependency closure in a clean
 # Ubuntu 26.04 amd64 container. The host's preinstalled packages must not
 # accidentally be omitted from the offline bundle.
+# Use Canonical's Docker Official Images mirror on Amazon ECR Public. This is
+# the same ubuntu:26.04 image but avoids Docker Hub OAuth/rate-limit failures
+# in hosted CI runners.
 docker run --rm --platform linux/amd64 \
     -e "APP_DEB=$app_deb" \
     -v "$stage:/out" \
-    ubuntu:26.04 bash -euxo pipefail -c '
+    public.ecr.aws/docker/library/ubuntu:26.04 bash -euxo pipefail -c '
         . /etc/os-release
         test "$ID" = ubuntu
         test "$VERSION_ID" = 26.04
