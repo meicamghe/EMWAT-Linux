@@ -186,10 +186,15 @@ class PrimaryProfileOfficeManager:
             self._acquire_ownership_lock()
             try:
                 report = self._probe(self._profile_root)
-                if not report.available:
+                first_use = report.status == "not_found"
+                if not report.available and not first_use:
                     raise PrimaryProfileConflict(report.status)
-                if self._probe is probe_primary_profile:
+                if report.available and self._probe is probe_primary_profile:
                     _validate_primary_profile_path(self._profile_root)
+                # First use is initialized by the very same process that owns
+                # the UNO listener. There is no terminate/relaunch gap in which
+                # a desktop instance could claim the profile or receive a
+                # forwarded --terminate_after_init request.
                 self._start()
                 return self._new_lease()
             except Exception:
@@ -328,7 +333,8 @@ class PrimaryProfileOfficeManager:
         return lease
 
     def _start(self) -> None:
-        self._profile_root.mkdir(parents=True, exist_ok=True)
+        # Do not pre-create the profile. On first use, LibreOffice itself
+        # creates and locks it as part of this manager-owned long-lived start.
         with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as sock:
             sock.bind(("127.0.0.1", 0))
             port = int(sock.getsockname()[1])
@@ -359,6 +365,8 @@ class PrimaryProfileOfficeManager:
             context = self._connector(port, process)
             if not self.is_process_alive(process):
                 raise RuntimeError("primary_office_exited_during_startup")
+            if self._probe is probe_primary_profile:
+                _validate_primary_profile_path(self._profile_root)
             manager = context.ServiceManager
             desktop = manager.createInstanceWithContext(
                 "com.sun.star.frame.Desktop", context

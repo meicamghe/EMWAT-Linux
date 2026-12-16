@@ -1,5 +1,7 @@
 import subprocess
+import tempfile
 import unittest
+from pathlib import Path
 from unittest.mock import Mock
 
 from emwat_linux.primary_profile_manager import (
@@ -79,6 +81,70 @@ class PrimaryProfileOfficeManagerTests(unittest.TestCase):
         manager.shutdown()
         self.assertTrue(second.process.terminated)
         self.assertTrue(second.process.waited)
+
+    def test_missing_profile_is_created_by_the_owned_persistent_process(self):
+        with tempfile.TemporaryDirectory(prefix="emwat-profile-bootstrap-") as directory:
+            profile_root = Path(directory) / "profile"
+            processes = []
+
+            def process_factory(command, **kwargs):
+                self.assertFalse(profile_root.exists())
+                self.assertNotIn("--terminate_after_init", command)
+                self.assertTrue(any(
+                    item.startswith("-env:UserInstallation=")
+                    and item.endswith(profile_root.as_uri())
+                    for item in command
+                ))
+                user = profile_root / "user"
+                user.mkdir(parents=True)
+                (user / "registrymodifications.xcu").write_text(
+                    "created-by-owned-process", encoding="utf-8"
+                )
+                process = FakeProcess(command, **kwargs)
+                processes.append(process)
+                return process
+
+            def probe(_path):
+                if not profile_root.exists():
+                    return PrimaryProfileProbe(
+                        "not_found", False, False, False, False, False
+                    )
+                return PrimaryProfileProbe(
+                    "available", True, True, True, False, False
+                )
+
+            manager = PrimaryProfileOfficeManager(
+                profile_root=profile_root,
+                process_factory=process_factory,
+                connector=Mock(return_value=FakeContext()),
+                probe=probe,
+            )
+            lease = manager.acquire()
+            try:
+                self.assertEqual(len(processes), 1)
+                self.assertTrue(
+                    (profile_root / "user" / "registrymodifications.xcu").is_file()
+                )
+                self.assertIs(lease.process, processes[0])
+            finally:
+                manager.release(lease)
+                manager.shutdown()
+
+    def test_partially_initialized_profile_is_not_repaired_or_reset(self):
+        process_factory = Mock()
+        probe = Mock(return_value=PrimaryProfileProbe(
+            "not_initialized", True, True, False, False, False
+        ))
+        manager = PrimaryProfileOfficeManager(
+            profile_root="/tmp/emwat-primary-profile-partial",
+            process_factory=process_factory,
+            connector=Mock(),
+            probe=probe,
+        )
+        with self.assertRaises(PrimaryProfileConflict) as raised:
+            manager.acquire()
+        self.assertEqual(raised.exception.status, "not_initialized")
+        process_factory.assert_not_called()
 
     def test_interprocess_ownership_lock_prevents_second_manager_start(self):
         profile_root = "/tmp/emwat-primary-profile-interprocess"

@@ -134,21 +134,9 @@ def probe_primary_profile(
         user_present = user_dir.is_dir()
         registry_present = registry.is_file()
         lock_present = lock_file.exists() or lock_file.is_symlink()
-        # LibreOffice uses a symlink for its normal profile lock on some
-        # platforms. Treat any lock entry (including a symlink) as busy and
-        # never follow or remove it; only a symlinked profile/registry is unsafe.
         if registry.is_symlink():
             return PrimaryProfileProbe(
                 "unsafe", root_present, user_present,
-                registry_present, lock_present, False,
-            )
-        if not root_present:
-            return PrimaryProfileProbe(
-                "not_found", False, False, False, False, False
-            )
-        if not user_present or not registry_present:
-            return PrimaryProfileProbe(
-                "not_initialized", root_present, user_present,
                 registry_present, lock_present, False,
             )
         if lock_present:
@@ -156,6 +144,9 @@ def probe_primary_profile(
                 "locked_or_stale", root_present, user_present,
                 registry_present, True, False,
             )
+        # Inspect processes even when the profile directory is absent. A
+        # desktop LibreOffice process may be creating/claiming the default
+        # profile concurrently; never bootstrap a second instance over it.
         owner_uid = os.getuid() if uid is None else uid
         process_present = _office_process_matches(
             Path(proc_root), profile_root=root, uid=owner_uid
@@ -169,6 +160,15 @@ def probe_primary_profile(
             return PrimaryProfileProbe(
                 "process_detected", root_present, user_present,
                 registry_present, False, True,
+            )
+        if not root_present:
+            return PrimaryProfileProbe(
+                "not_found", False, False, False, False, False
+            )
+        if not user_present or not registry_present:
+            return PrimaryProfileProbe(
+                "not_initialized", root_present, user_present,
+                registry_present, False, False,
             )
         return PrimaryProfileProbe(
             "available", root_present, user_present,
