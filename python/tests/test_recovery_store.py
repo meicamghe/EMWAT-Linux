@@ -254,6 +254,7 @@ class RecoverySnapshotStoreTests(unittest.TestCase):
             outside = base / "outside"
             outside.mkdir()
             (outside / "keep.txt").write_text("keep", encoding="utf-8")
+            (root / session_id / ".active.lock").unlink()
             (root / session_id).rmdir()
             (root / session_id).symlink_to(outside, target_is_directory=True)
 
