@@ -752,8 +752,16 @@ class LibreOfficeAdapter:
             return handle
         except Exception:
             self._record_lifecycle(recovery_session_id, "open_failed")
-            if process is not None and process.poll() is not None:
-                self._record_lifecycle(recovery_session_id, "process_exited", process=process)
+            if process is not None:
+                process_alive = (
+                    self._primary_profile_manager.is_process_alive(process)
+                    if lease is not None and self._primary_profile_manager is not None
+                    else process.poll() is None
+                )
+                if not process_alive:
+                    self._record_lifecycle(
+                        recovery_session_id, "process_exited", process=process
+                    )
             self._record_lifecycle(recovery_session_id, "cleanup_started", process=process)
             if handle is not None:
                 handle.recovery_stop.set()
