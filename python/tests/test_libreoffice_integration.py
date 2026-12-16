@@ -330,19 +330,24 @@ class LibreOfficeIntegrationTests(unittest.TestCase):
                 start_new_session=True,
             )
             try:
-                lock_file = profile_root / "user" / ".lock"
                 deadline = time.monotonic() + 15
+                report = probe_primary_profile(profile_root)
                 while (
-                    not lock_file.exists()
+                    report.status == "available"
                     and existing_office.poll() is None
                     and time.monotonic() < deadline
                 ):
                     time.sleep(0.05)
+                    report = probe_primary_profile(profile_root)
                 self.assertIsNone(
                     existing_office.poll(),
                     "existing LibreOffice process exited before owning the profile",
                 )
-                self.assertTrue(lock_file.exists(), "LibreOffice did not claim its profile lock")
+                self.assertIn(
+                    report.status,
+                    {"locked_or_stale", "process_detected"},
+                    f"probe did not detect the existing primary-profile owner: {report.status}",
+                )
 
                 spawned = []
                 manager = PrimaryProfileOfficeManager(
