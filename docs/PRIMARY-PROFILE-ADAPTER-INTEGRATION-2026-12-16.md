@@ -29,12 +29,17 @@ keeps its own lifecycle contract.
   whose UNO ownership cannot be proven.
 - Startup conflicts are reported rather than resolved by killing an existing
   process.
+- Process liveness is checked against the complete owned process group, not
+  only the `soffice` launcher PID, which may exit while its child remains.
 - The manager stops only the process group it created. Shutdown sends SIGTERM
   and waits; it does not escalate to SIGKILL. A timeout preserves ownership
   metadata so shutdown can be retried.
 - If opening a document fails after UNO has loaded it, the adapter attempts to
   close/dispose that partial document before releasing its lease. If that
   cannot be confirmed, the lease remains active and prevents unsafe shutdown.
+- A close timeout or missing close notification is not treated as a successful
+  close. While the shared process and document may still be alive, cleanup
+  preserves the lease and per-document work directory, blocking manager shutdown.
 - The legacy isolated-profile path remains available to direct adapter users
   unless they explicitly opt in with `use_primary_profile=True`.
 
