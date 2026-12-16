@@ -42,7 +42,7 @@ class RecoverySnapshotServiceTests(unittest.TestCase):
 
             payload = json.loads(service.catalog_json())
 
-            self.assertEqual(payload["schema_version"], 1)
+            self.assertEqual(payload["schema_version"], 2)
             self.assertEqual(len(payload["snapshots"]), 1)
             snapshot = payload["snapshots"][0]
             self.assertEqual(snapshot["session_id"], session_id)
