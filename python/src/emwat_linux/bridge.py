@@ -168,6 +168,7 @@ class BridgeHTTPServer:
         self._handler = handler
         self._close_callbacks: list[Callable[[], None]] = []
         self._close_callbacks_lock = threading.Lock()
+        self._close_callbacks_started = False
         self._close_callbacks_run = False
         self._max_body_bytes = max_body_bytes
         self._max_response_bytes = max_response_bytes
@@ -540,7 +541,7 @@ class BridgeHTTPServer:
         if not callable(callback):
             raise TypeError("close_callback_must_be_callable")
         with self._close_callbacks_lock:
-            if self._close_callbacks_run:
+            if self._close_callbacks_started:
                 raise RuntimeError("bridge_server_already_closed")
             self._close_callbacks.append(callback)
 
@@ -552,6 +553,7 @@ class BridgeHTTPServer:
         with self._close_callbacks_lock:
             if self._close_callbacks_run:
                 return
+            self._close_callbacks_started = True
             callbacks = tuple(reversed(self._close_callbacks))
             failed_callbacks: list[Callable[[], None]] = []
             first_error: BaseException | None = None
