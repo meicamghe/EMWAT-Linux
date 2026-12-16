@@ -1,3 +1,28 @@
+# Latest integration integrity and user-acceptance checkpoint — 2026-12-16
+
+- Current integration head: `4754e60920b097434dbd4be58a4bc518758542ac`.
+- A tree-integrity audit caught an accidental docs-only tree at the preceding
+  integration commit. The full source tree was restored in
+  `a9a262f82903f2bfcab7eb9d35d4963c37b7522f`; verification found 548
+  existing project entries and confirmed the LibreOffice adapter, WordConfig,
+  Recovery and native image sources were present again.
+- The net source-tree restoration preserved the three updated acceptance
+  reports. A new `.github/workflows/integration-tree-integrity.yml` guard
+  checks required source paths and a minimum tracked-file count on integration
+  pushes and PRs to main.
+- The guard workflow was queued when this checkpoint was written; no passing
+  result is claimed yet. The new head must complete its applicable CI before
+  it is treated as CI-green.
+- User-observed Issue #24 progress: after an Ubuntu reboot, the service
+  auto-started without a manual restart and the first tested Almas letter
+  opened in Writer. This verifies acceptance items 1–3 for that one session.
+  Repeated letter opens, owned-process/profile leak checks, and a second
+  reboot/first-request cycle remain outstanding.
+- PR #47 remains open and Draft; `main` is unchanged. Do not merge or publish
+  based on this checkpoint.
+
+---
+
 ## 2026-12-16 target Ubuntu installation evidence
 
 The user's installed Ubuntu 26.04.1 LTS x86_64 VM produced a diagnostic
