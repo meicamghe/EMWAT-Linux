@@ -39,7 +39,9 @@ When protection is detected, even if EMWAT status is `edit`:
   Writer does not reserialize the document merely because it was opened.
 - Periodic recovery starts only after Writer reports a real modification,
   such as a permitted form-field edit or a user unlock followed by editing.
-- A confirmed user save is captured normally.
+- A confirmed user save is captured normally. After a confirmed save, the
+  saved payload is a Writer-exported Word 97 document; before that, an
+  unchanged original DOCX remains byte-preserved.
 
 This allows Writer's own protection UI to handle any password interaction.
 It does not implement Almas' native password/fallback logic.
