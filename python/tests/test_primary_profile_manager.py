@@ -1,0 +1,146 @@
+import subprocess
+import unittest
+from unittest.mock import Mock
+
+from emwat_linux.primary_profile_manager import (
+    PrimaryProfileConflict,
+    PrimaryProfileOfficeManager,
+)
+from emwat_linux.primary_profile_probe import PrimaryProfileProbe
+
+
+class FakeProcess:
+    def __init__(self, _command, **_kwargs):
+        self.returncode = None
+        self.terminated = False
+        self.waited = False
+
+    def poll(self):
+        return self.returncode
+
+    def terminate(self):
+        self.terminated = True
+        self.returncode = 0
+
+    def wait(self, timeout=None):
+        self.waited = True
+        return self.returncode
+
+
+class FakeDesktopManager:
+    def createInstanceWithContext(self, name, context):
+        assert name == "com.sun.star.frame.Desktop"
+        return object()
+
+
+class FakeContext:
+    ServiceManager = FakeDesktopManager()
+
+
+class PrimaryProfileOfficeManagerTests(unittest.TestCase):
+    def available_probe(self, _path):
+        return PrimaryProfileProbe(
+            "available", True, True, True, False, False
+        )
+
+    def test_multiple_documents_share_one_process_and_context(self):
+        processes = []
+
+        def process_factory(command, **kwargs):
+            process = FakeProcess(command, **kwargs)
+            processes.append((command, process, kwargs))
+            return process
+
+        connector = Mock(return_value=FakeContext())
+        manager = PrimaryProfileOfficeManager(
+            profile_root="/tmp/emwat-primary-profile-test",
+            process_factory=process_factory,
+            connector=connector,
+            probe=self.available_probe,
+        )
+        first = manager.acquire()
+        second = manager.acquire()
+
+        self.assertEqual(len(processes), 1)
+        self.assertEqual(connector.call_count, 1)
+        self.assertIs(first.process, second.process)
+        self.assertIs(first.context, second.context)
+        self.assertIs(first.desktop, second.desktop)
+        self.assertEqual(manager.active_session_count, 2)
+        self.assertTrue(manager.process_owned)
+
+        manager.release(first)
+        self.assertEqual(manager.active_session_count, 1)
+        self.assertIsNone(first.process.returncode)
+        manager.release(second)
+        self.assertEqual(manager.active_session_count, 0)
+        self.assertIsNone(second.process.returncode)
+
+        manager.shutdown()
+        self.assertTrue(second.process.terminated)
+        self.assertTrue(second.process.waited)
+
+    def test_profile_conflict_does_not_start_or_mutate_office(self):
+        process_factory = Mock()
+        probe = Mock(return_value=PrimaryProfileProbe(
+            "process_detected", True, True, True, False, True
+        ))
+        manager = PrimaryProfileOfficeManager(
+            profile_root="/tmp/emwat-primary-profile-conflict",
+            process_factory=process_factory,
+            connector=Mock(),
+            probe=probe,
+        )
+        with self.assertRaises(PrimaryProfileConflict) as raised:
+            manager.acquire()
+        self.assertEqual(raised.exception.status, "process_detected")
+        process_factory.assert_not_called()
+
+    def test_release_rejects_foreign_or_duplicate_lease(self):
+        manager = PrimaryProfileOfficeManager(
+            profile_root="/tmp/emwat-primary-profile-release",
+            process_factory=lambda command, **kwargs: FakeProcess(command, **kwargs),
+            connector=Mock(return_value=FakeContext()),
+            probe=self.available_probe,
+        )
+        lease = manager.acquire()
+        with self.assertRaisesRegex(RuntimeError, "lease_not_active"):
+            manager.release(type(lease)(
+                token="foreign", process=lease.process, port=lease.port,
+                context=lease.context, desktop=lease.desktop
+            ))
+        manager.release(lease)
+        with self.assertRaisesRegex(RuntimeError, "lease_not_active"):
+            manager.release(lease)
+        manager.shutdown()
+
+    def test_shutdown_refuses_active_sessions(self):
+        manager = PrimaryProfileOfficeManager(
+            profile_root="/tmp/emwat-primary-profile-active",
+            process_factory=lambda command, **kwargs: FakeProcess(command, **kwargs),
+            connector=Mock(return_value=FakeContext()),
+            probe=self.available_probe,
+        )
+        lease = manager.acquire()
+        with self.assertRaisesRegex(RuntimeError, "active_sessions"):
+            manager.shutdown()
+        manager.release(lease)
+        manager.shutdown()
+
+    def test_shutdown_never_kills_a_process_that_was_not_started_by_manager(self):
+        manager = PrimaryProfileOfficeManager(
+            profile_root="/tmp/emwat-primary-profile-unowned",
+            process_factory=lambda command, **kwargs: FakeProcess(command, **kwargs),
+            connector=Mock(return_value=FakeContext()),
+            probe=self.available_probe,
+        )
+        lease = manager.acquire()
+        manager.release(lease)
+        manager._owns_process = False
+        with self.assertRaisesRegex(RuntimeError, "unowned"):
+            manager.shutdown()
+        self.assertIsNotNone(manager._process)
+
+
+if __name__ == "__main__":
+    unittest.main()
