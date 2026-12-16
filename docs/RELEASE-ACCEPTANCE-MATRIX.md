@@ -434,3 +434,26 @@ head is therefore newer than the tested code head; verify the exact head before
 any merge. PR #47 remains Draft. Hosted CI does not replace the real Ubuntu
 cold-boot, primary-profile coexistence, live Almas password semantics, or
 per-letter signature payload acceptance gates.
+
+
+## 2026-12-16 — exact current integration-head verification
+
+The current integration branch head was re-read from GitHub as
+`1ccbddb934140d6c6704a2cb439ff75647e8f7e9` (parent
+`f93d1962775ef0ad855af32990725a9862457e0b`). All seven pull-request
+workflows have now completed successfully on this exact HEAD:
+
+- [Python bridge transport](https://github.com/meicamghe/EMWAT-Linux/actions/runs/49724689257)
+- [LibreOffice UNO integration](https://github.com/meicamghe/EMWAT-Linux/actions/runs/49724687097)
+- [GTK desktop smoke test](https://github.com/meicamghe/EMWAT-Linux/actions/runs/49724687102)
+- [Linux application Debian package](https://github.com/meicamghe/EMWAT-Linux/actions/runs/49724687006)
+- [Native image core](https://github.com/meicamghe/EMWAT-Linux/actions/runs/49724686997)
+- [Ubuntu 26.04 offline installer](https://github.com/meicamghe/EMWAT-Linux/actions/runs/49724687030)
+- [Ubuntu preview installer checks](https://github.com/meicamghe/EMWAT-Linux/actions/runs/49724687058)
+
+This supersedes the earlier statement that the latest integration head was
+newer than the last verified CI code head: the current branch HEAD itself is
+now CI-green (7/7). This still proves hosted automated checks only. It does
+not close Issues #23, #24, #31 or #37, and does not replace live Ubuntu 26.04,
+Almas, primary-profile coexistence, recovery-restore, or physical-device
+acceptance. PR #47 remains Draft and must not be merged or published yet.
