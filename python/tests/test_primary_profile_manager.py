@@ -82,29 +82,35 @@ class PrimaryProfileOfficeManagerTests(unittest.TestCase):
         self.assertTrue(second.process.terminated)
         self.assertTrue(second.process.waited)
 
-    def test_missing_profile_is_initialized_before_persistent_office_start(self):
+    def test_missing_profile_is_created_by_the_owned_persistent_process(self):
         with tempfile.TemporaryDirectory(prefix="emwat-profile-bootstrap-") as directory:
             profile_root = Path(directory) / "profile"
-            process_factory = Mock(side_effect=lambda *_args, **_kwargs: FakeProcess(None))
-            initialized = []
+            processes = []
 
-            def probe(_path):
-                registry = profile_root / "user" / "registrymodifications.xcu"
-                if registry.is_file():
-                    return PrimaryProfileProbe(
-                        "available", True, True, True, False, False
-                    )
-                return PrimaryProfileProbe(
-                    "not_found", False, False, False, False, False
-                )
-
-            def initialize(path):
-                self.assertEqual(process_factory.call_count, 0)
-                initialized.append(path)
-                user = path / "user"
+            def process_factory(command, **kwargs):
+                self.assertFalse(profile_root.exists())
+                self.assertNotIn("--terminate_after_init", command)
+                self.assertTrue(any(
+                    item.startswith("-env:UserInstallation=")
+                    and item.endswith(profile_root.as_uri())
+                    for item in command
+                ))
+                user = profile_root / "user"
                 user.mkdir(parents=True)
                 (user / "registrymodifications.xcu").write_text(
-                    "initialized", encoding="utf-8"
+                    "created-by-owned-process", encoding="utf-8"
+                )
+                process = FakeProcess(command, **kwargs)
+                processes.append(process)
+                return process
+
+            def probe(_path):
+                if not profile_root.exists():
+                    return PrimaryProfileProbe(
+                        "not_found", False, False, False, False, False
+                    )
+                return PrimaryProfileProbe(
+                    "available", True, True, True, False, False
                 )
 
             manager = PrimaryProfileOfficeManager(
@@ -112,15 +118,14 @@ class PrimaryProfileOfficeManagerTests(unittest.TestCase):
                 process_factory=process_factory,
                 connector=Mock(return_value=FakeContext()),
                 probe=probe,
-                profile_initializer=initialize,
             )
             lease = manager.acquire()
             try:
-                self.assertEqual(initialized, [profile_root])
-                self.assertEqual(process_factory.call_count, 1)
+                self.assertEqual(len(processes), 1)
                 self.assertTrue(
                     (profile_root / "user" / "registrymodifications.xcu").is_file()
                 )
+                self.assertIs(lease.process, processes[0])
             finally:
                 manager.release(lease)
                 manager.shutdown()
