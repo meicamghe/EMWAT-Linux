@@ -25,6 +25,8 @@ keeps its own lifecycle contract.
 - The HTTP server registers adapter shutdown as a close callback. The bridge
   runtime drains accepted request workers before calling `server_close`, so
   the manager is shut down only after active document requests have completed.
+  Failed callbacks remain pending for a later close retry; successful callbacks
+  are not repeated, and no new callbacks can be registered after shutdown starts.
 
 ## Safety rules
 
