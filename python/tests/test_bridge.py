@@ -593,6 +593,21 @@ class BridgeHTTPServerTests(unittest.TestCase):
         server.server_close()
         self.assertEqual(calls, ["last", "office"])
 
+    def test_server_close_retries_only_callbacks_that_failed(self):
+        attempts = []
+
+        def flaky_shutdown():
+            attempts.append("attempt")
+            if len(attempts) == 1:
+                raise RuntimeError("synthetic_shutdown_timeout")
+
+        server = BridgeHTTPServer(lambda _request: BridgeResponse(b""))
+        server.add_close_callback(flaky_shutdown)
+        with self.assertRaisesRegex(RuntimeError, "synthetic_shutdown_timeout"):
+            server.server_close()
+        server.server_close()
+        self.assertEqual(attempts, ["attempt", "attempt"])
+
     def test_server_rejects_close_callback_after_close(self):
         server = BridgeHTTPServer(lambda _request: BridgeResponse(b""))
         server.server_close()
