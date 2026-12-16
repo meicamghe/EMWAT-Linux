@@ -338,6 +338,7 @@ class RecoverySnapshotStore:
             sha256=digest,
             updated_at=updated_at,
             document_path=document_path,
+            active=self._session_is_active(folder),
         )
 
     @_store_locked
