@@ -158,7 +158,7 @@ class LibreOfficeIntegrationTests(unittest.TestCase):
             )
 
         config = parse_word_config(base64.b64encode(
-            '<word-document><fields><field id="Subject" mimetype="text/plain">'
+            '<word-document status="edit"><fields><field id="Subject" mimetype="text/plain">'
             'موضوع آزمایشی</field></fields></word-document>'.encode("utf-8")
         ).decode("ascii"))
         request = EditWordDocumentRequest(
@@ -267,7 +267,7 @@ class LibreOfficeIntegrationTests(unittest.TestCase):
             )
 
         config = parse_word_config(base64.b64encode(
-            '<word-document><fields><field id="Receivers" mimetype="text/plain">'
+            '<word-document status="edit"><fields><field id="Receivers" mimetype="text/plain">'
             'نام گیرنده</field><field id="ccReceivers" mimetype="text/plain">'
             'رونوشت</field><field id="LetterRegistrationDate" mimetype="text/plain">'
             '1405/09/30</field><field id="LetterRegistrationNo" mimetype="text/plain">'
@@ -277,7 +277,7 @@ class LibreOfficeIntegrationTests(unittest.TestCase):
             'A/123</field></fields></word-document>'.encode("utf-8")
         ).decode("ascii"))
         empty_config = parse_word_config(base64.b64encode(
-            b"<word-document><fields></fields></word-document>"
+            b"<word-document status="edit"><fields></fields></word-document>"
         ).decode("ascii"))
         adapter = LibreOfficeAdapter(
             headless=True,
@@ -410,7 +410,7 @@ class LibreOfficeIntegrationTests(unittest.TestCase):
                 # WordConfig to the returned document and prove the imported
                 # Writer fields remain addressable after the first write/save.
                 second_config = parse_word_config(base64.b64encode(
-                    '<word-document><fields><field id="Receivers" mimetype="text/plain">'
+                    '<word-document status="edit"><fields><field id="Receivers" mimetype="text/plain">'
                     'گیرنده دوم</field><field id="ccReceivers" mimetype="text/plain">'
                     'رونوشت دوم</field><field id="LetterRegistrationDate" mimetype="text/plain">'
                     '1405/10/01</field><field id="LetterRegistrationNo" mimetype="text/plain">'
@@ -826,12 +826,12 @@ class LibreOfficeIntegrationTests(unittest.TestCase):
             )
 
         config = parse_word_config(base64.b64encode(
-            '<word-document><fields><field id="LetterRegistrationDate" '
+            '<word-document status="edit"><fields><field id="LetterRegistrationDate" '
             'mimetype="text/plain">1405/09/30</field></fields></word-document>'
             .encode("utf-8")
         ).decode("ascii"))
         empty_config = parse_word_config(base64.b64encode(
-            b"<word-document><fields></fields></word-document>"
+            b"<word-document status="edit"><fields></fields></word-document>"
         ).decode("ascii"))
         adapter = LibreOfficeAdapter(
             headless=True,
