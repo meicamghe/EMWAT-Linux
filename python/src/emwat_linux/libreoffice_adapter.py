@@ -572,7 +572,7 @@ class LibreOfficeAdapter:
             uno = self._uno_runtime()
             properties = (
                 self._property(uno, "Hidden", self._headless),
-                self._property(uno, "ReadOnly", False),
+                self._property(uno, "ReadOnly", request.config.open_read_only),
                 self._property(uno, "MacroExecutionMode", 4),  # NEVER_EXECUTE
                 self._property(uno, "UpdateDocMode", 3),  # NO_UPDATE
             )
@@ -589,15 +589,21 @@ class LibreOfficeAdapter:
             )
             word_config_apply_report = None
             word_config_apply_error = None
-            try:
-                writer_catalog = inspect_writer_document(document)
-                word_config_apply_report = apply_exact_word_config_fields(
-                    document, request.config, writer_catalog
-                )
-            except Exception:
-                # Field application is best-effort; never block opening the letter
-                # or retain UNO exception text that may contain document details.
-                word_config_apply_error = "word_config_field_update_unavailable"
+            if request.config.is_editable:
+                try:
+                    writer_catalog = inspect_writer_document(document)
+                    word_config_apply_report = apply_exact_word_config_fields(
+                        document, request.config, writer_catalog
+                    )
+                except Exception:
+                    # Field application is best-effort; never block opening the letter
+                    # or retain UNO exception text that may contain document details.
+                    word_config_apply_error = "word_config_field_update_unavailable"
+            else:
+                # Viewing a protected/unknown-state letter must be non-mutating.
+                # The read-only Writer load property is applied above; do not
+                # inspect-and-write custom properties or result-text anchors.
+                word_config_apply_error = "document_read_only"
 
             # The recovery baseline must include the initial native-like field fill.
             document.storeToURL(_file_url(saved_state_path), snapshot_properties)
