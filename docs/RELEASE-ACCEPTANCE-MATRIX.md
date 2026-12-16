@@ -1,6 +1,6 @@
 # Latest integration integrity and user-acceptance checkpoint — 2026-12-16
 
-- Current integration head: `4754e60920b097434dbd4be58a4bc518758542ac`.
+- Current integration head: `0392ba2d25eae870a3c4c6c36111882e7364af02`.
 - A tree-integrity audit caught an accidental docs-only tree at the preceding
   integration commit. The full source tree was restored in
   `a9a262f82903f2bfcab7eb9d35d4963c37b7522f`; verification found 548
