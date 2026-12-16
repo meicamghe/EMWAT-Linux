@@ -1,3 +1,48 @@
+# Latest exact-head verification — 2026-12-16 13:48 +03:30
+
+This section supersedes earlier head/CI status statements below.
+
+- Integration branch: `integration/reconcile-main-20261215`
+- Exact current PR #47 head: `d2404cceec84f7e3e1215ffff7b795abed61f6fe`
+- Base/main: `81414472e7b1a4e401e59d301d4b7c3d76841bdc`
+- PR #47: open, Draft, mergeable; not merged.
+- PR #48: closed and merged into the integration branch (merge commit `4078dfdc0da4203bb1c4c4146fd433da8a7a7815`).
+- Exact-head GitHub check-runs: **12/12 completed successfully**, zero failures and zero pending:
+  sanitizer-test; deb-package-lifecycle; application-package-lifecycle;
+  shell-and-package-check (22.04); build-and-install-offline; build-test;
+  gtk-activation; shell-and-package-check (24.04); uno-roundtrip; test;
+  required-source-tree (two runs).
+- The CI evidence above is for the exact `d2404cce` commit, not an earlier parent.
+- User target evidence: after reboot, the enabled EMWAT service auto-started and
+  the first tested Almas letter opened in Writer without a manual service
+  restart. This is one observed cycle only; repeatability remains unverified.
+
+## Current four engineering tracks
+
+1. **PR #48 integration / PR #47 review:** #48 is already merged into the
+   integration branch. #47 still needs full diff/provenance review and target
+   acceptance; do not merge merely because CI is green.
+2. **LibreOffice profile ownership:** current adapter still creates a fresh
+   `/tmp/emwat-lo-*/profile` and starts one dedicated office process per
+   document. The read-only primary-profile probe does not attach to an existing
+   process. Shared primary-profile ownership and safe coexistence remain
+   unimplemented.
+3. **Word fields and images:** exact text/property mapping is conservative and
+   identifier-driven. Image inventory and candidate mapping are diagnostic;
+   normal open does not yet decode/apply signData images automatically, and
+   letterImages remains a separate unresolved format. Do not guess mappings.
+4. **Protection and Recovery:** only explicit `status="edit"` is treated as
+   editable; read-only open avoids WordConfig mutation and preserves original
+   bytes. Native Almas password-on-edit parity remains unproven. GTK recovery
+   picker/controller/store are implemented; installed interrupted-session
+   recovery, restore UX, retention policy acceptance and default encryption
+   remain open. Encryption is opt-in, not the default.
+
+**Release decision:** CI-green integration candidate, not production-approved.
+Keep PR #47 Draft. No release blocker is waived by hosted CI.
+
+---
+
 # Latest integration integrity and user-acceptance checkpoint — 2026-12-16
 
 - Current integration head: `0392ba2d25eae870a3c4c6c36111882e7364af02`.
