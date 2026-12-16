@@ -51,9 +51,13 @@ keeps its own lifecycle contract.
 ## Validation boundary
 
 CI is required for Python bridge transport, Debian packaging, and the Ubuntu
-26.04 offline installer. The tests must cover independent leases, release
-without process termination, shutdown refusal with active leases, server close
-callbacks, and the existing isolated-profile adapter behavior.
+26.04 offline installer. The tests cover independent leases, release without
+process termination, shutdown refusal with active leases, server close callback
+retry, and the existing isolated-profile adapter behavior. The dedicated real
+UNO integration suite also opens two simultaneous documents through the
+primary-profile adapter, closes the first while proving the shared process and
+second document remain alive, then closes the second and verifies manager
+shutdown.
 
 This integration does not claim that Almas Word fields, signer-image mapping,
 or letter-protection semantics are complete. Those remain separate evidence-
