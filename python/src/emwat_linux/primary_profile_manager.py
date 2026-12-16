@@ -10,8 +10,11 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 from pathlib import Path
+import os
+import signal
 import socket
 import subprocess
+import time
 import uuid
 from threading import RLock
 from typing import Callable
@@ -135,14 +138,39 @@ class PrimaryProfileOfficeManager:
                 return
             if not self._owns_process:
                 raise RuntimeError("refusing_to_stop_unowned_office_process")
-            if process.poll() is None:
+            process_group_id = getattr(process, "pid", None)
+            if type(process_group_id) is int and process_group_id > 0:
+                # The manager created this dedicated session. Stop the complete
+                # owned group, not just the soffice launcher; never escalate to
+                # SIGKILL because a timeout must preserve ownership for retry.
+                try:
+                    os.killpg(process_group_id, signal.SIGTERM)
+                except ProcessLookupError:
+                    pass
+                except PermissionError as exc:
+                    raise RuntimeError("primary_office_shutdown_not_owned") from exc
+                try:
+                    process.wait(timeout=terminate_timeout)
+                except subprocess.TimeoutExpired as exc:
+                    raise RuntimeError("primary_office_shutdown_timeout") from exc
+                deadline = time.monotonic() + terminate_timeout
+                while True:
+                    try:
+                        os.killpg(process_group_id, 0)
+                    except ProcessLookupError:
+                        break
+                    except PermissionError:
+                        pass
+                    if time.monotonic() >= deadline:
+                        raise RuntimeError("primary_office_shutdown_timeout")
+                    time.sleep(min(0.02, max(0.0, deadline - time.monotonic())))
+            elif process.poll() is None:
                 process.terminate()
                 try:
                     process.wait(timeout=terminate_timeout)
-                except subprocess.TimeoutExpired:
-                    # Do not escalate to SIGKILL: the profile may now be shared
-                    # with a desktop-forwarded process. Preserve it for recovery.
-                    raise RuntimeError("primary_office_shutdown_timeout")
+                except subprocess.TimeoutExpired as exc:
+                    # Do not escalate to SIGKILL: preserve ownership for retry.
+                    raise RuntimeError("primary_office_shutdown_timeout") from exc
             self._clear_process_state()
 
     def _new_lease(self) -> OfficeProcessLease:
