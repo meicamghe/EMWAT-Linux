@@ -132,6 +132,9 @@ class LibreOfficeAdapterUnitTests(unittest.TestCase):
                 def release(self, value):
                     released.append(value)
 
+                def is_process_alive(self, _process):
+                    return True
+
             process = FakeProcess()
             handle = _OfficeHandle(
                 process=process,
@@ -144,6 +147,7 @@ class LibreOfficeAdapterUnitTests(unittest.TestCase):
             )
             adapter = LibreOfficeAdapter()
             adapter._primary_profile_manager = Manager()
+            handle.mark_closed()
             with patch("emwat_linux.libreoffice_adapter._stop_process") as stop:
                 adapter._cleanup(handle)
                 adapter._cleanup(handle)
