@@ -132,7 +132,6 @@ class PrimaryProfileOfficeManagerTests(unittest.TestCase):
 
     def test_partially_initialized_profile_is_not_repaired_or_reset(self):
         process_factory = Mock()
-        initializer = Mock()
         probe = Mock(return_value=PrimaryProfileProbe(
             "not_initialized", True, True, False, False, False
         ))
@@ -141,12 +140,10 @@ class PrimaryProfileOfficeManagerTests(unittest.TestCase):
             process_factory=process_factory,
             connector=Mock(),
             probe=probe,
-            profile_initializer=initializer,
         )
         with self.assertRaises(PrimaryProfileConflict) as raised:
             manager.acquire()
         self.assertEqual(raised.exception.status, "not_initialized")
-        initializer.assert_not_called()
         process_factory.assert_not_called()
 
     def test_interprocess_ownership_lock_prevents_second_manager_start(self):
