@@ -120,7 +120,8 @@ Still outside this implementation:
 - WordConfig semantic mapping, signature-image insertion, and protected-letter
   behavior remain independent evidence-driven workstreams.
 
-CI on commit `d3c3b56759cbe05de0683e1ff9dff601debe4712` passed the Python bridge
-tests, LibreOffice UNO roundtrip, and Debian application package lifecycle.
-The Ubuntu 26.04 offline installer job was still running at the time of this
-note. Later code-only diagnostics changes are being revalidated on the PR head.
+CI on commit `983972fb5f332a56435b2d7287b63e7b16292618` passed the Python
+bridge tests and the dedicated LibreOffice UNO roundtrip suite, including the
+new real two-document shared-primary-profile test. The Debian application
+package lifecycle and Ubuntu 26.04 offline installer jobs were still running
+at the time of this note.
