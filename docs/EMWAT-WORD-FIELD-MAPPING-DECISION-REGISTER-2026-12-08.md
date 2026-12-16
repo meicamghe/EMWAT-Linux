@@ -198,3 +198,14 @@ This addendum supersedes the earlier wording above that described the FillImageF
 The Linux adapter's explicit rollback-compensated UNO `XTextRange` primitive and real bookmark save/export/reopen test establish that a low-level Writer range can be written. They do not establish the Almas field-ID-to-Writer-range mapping, nor do they connect the request path to automatic range writes. Keep automatic application disabled until a sanitized DOCX, its exact matching WordConfig, expected native output, explicit target registry, and negative preservation tests are available.
 
 The expanded protection-producer trace run `48042989421` completed successfully (artifact `16157899993`); the aligned string-probe trace `48044264334` also completed (artifact `16160593415`). It resolves `gamsign` as the first password attempt and `Gam7.5.` as the fallback, and confirms the later `Protect(3, EmptyParam, Password)` branch logs read-only protection. The exact boolean gate involving `hidden` / `Hidden_Customizable` remains to be mapped. For implementation head `6e34e06`, the five core workflows (Python bridge, GTK desktop, LibreOffice UNO, Debian package, Ubuntu 26.04 offline installer) all completed successfully. CI success is not live Almas acceptance.
+
+
+## New paired Windows capture evidence — 2026-12-16
+
+The sanitized live Word capture is recorded in
+[WINDOWS-LIVE-WORD-CAPTURE-2026-12-16-1625.md](WINDOWS-LIVE-WORD-CAPTURE-2026-12-16-1625.md).
+It confirms two signer inline images and two decoded signData segments, but
+does not establish the segment-to-field/image association. The existing
+no-guessing decision remains unchanged: automatic Writer signature insertion
+is not eligible until a paired fixture captures the actual native insertion
+target and expected final Word output.
