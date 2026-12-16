@@ -4,6 +4,8 @@ import http.client
 import io
 import os
 import shutil
+import signal
+import subprocess
 import socket
 import tempfile
 import time
@@ -20,11 +22,12 @@ from emwat_linux.bridge import BridgeResponse
 from emwat_linux.protocol import WORD_RESPONSE_CONTENT_TYPE
 
 from emwat_linux.editword_request import EditWordDocumentRequest
-from emwat_linux.libreoffice_adapter import LibreOfficeAdapter, _CFB_SIGNATURE, _OfficeHandle
+from emwat_linux.libreoffice_adapter import LibreOfficeAdapter, _CFB_SIGNATURE, _OfficeHandle, _stop_process
 from emwat_linux.recovery_store import RecoverySnapshotStore
 from emwat_linux.office_adapter import CloseDisposition
 from emwat_linux.word_config import WordDocumentConfig, parse_word_config
-from emwat_linux.primary_profile_probe import PrimaryProfileProbe
+from emwat_linux.primary_profile_probe import PrimaryProfileProbe, probe_primary_profile
+from emwat_linux.primary_profile_manager import PrimaryProfileConflict, PrimaryProfileOfficeManager
 
 
 
@@ -285,6 +288,86 @@ class LibreOfficeIntegrationTests(unittest.TestCase):
                 adapter.shutdown()
             self.assertFalse(manager.is_process_alive())
             self.assertFalse(manager.process_owned)
+
+    def test_primary_profile_conflict_never_attaches_to_or_stops_existing_office(self):
+        with tempfile.TemporaryDirectory(prefix="emwat-primary-profile-conflict-") as directory:
+            profile_root = Path(directory) / "profile"
+            initialized = subprocess.run(
+                [
+                    "soffice",
+                    "--headless",
+                    "--terminate_after_init",
+                    f"-env:UserInstallation={profile_root.as_uri()}",
+                ],
+                check=False,
+                stdout=subprocess.DEVNULL,
+                stderr=subprocess.DEVNULL,
+                timeout=30,
+            )
+            self.assertEqual(initialized.returncode, 0)
+            self.assertTrue(
+                (profile_root / "user" / "registrymodifications.xcu").is_file(),
+                "LibreOffice did not initialize the isolated primary-profile fixture",
+            )
+
+            with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as listener:
+                listener.bind(("127.0.0.1", 0))
+                port = int(listener.getsockname()[1])
+            accept = (
+                f"--accept=socket,host=127.0.0.1,port={port};urp;StarOffice.ServiceManager"
+            )
+            existing_office = subprocess.Popen(
+                [
+                    "soffice",
+                    "--headless",
+                    "--nodefault",
+                    "--norestore",
+                    accept,
+                    f"-env:UserInstallation={profile_root.as_uri()}",
+                ],
+                stdin=subprocess.DEVNULL,
+                stdout=subprocess.DEVNULL,
+                stderr=subprocess.DEVNULL,
+                start_new_session=True,
+            )
+            try:
+                lock_file = profile_root / "user" / ".lock"
+                deadline = time.monotonic() + 15
+                while (
+                    not lock_file.exists()
+                    and existing_office.poll() is None
+                    and time.monotonic() < deadline
+                ):
+                    time.sleep(0.05)
+                self.assertIsNone(
+                    existing_office.poll(),
+                    "existing LibreOffice process exited before owning the profile",
+                )
+                self.assertTrue(lock_file.exists(), "LibreOffice did not claim its profile lock")
+
+                spawned = []
+                manager = PrimaryProfileOfficeManager(
+                    profile_root=profile_root,
+                    process_factory=lambda *args, **kwargs: spawned.append((args, kwargs)),
+                    connector=lambda *_args: self.fail("manager must not connect to an existing office"),
+                    probe=probe_primary_profile,
+                    headless=True,
+                )
+                with self.assertRaises(PrimaryProfileConflict) as raised:
+                    manager.acquire()
+                self.assertEqual(raised.exception.status, "locked_or_stale")
+                self.assertEqual(spawned, [], "manager spawned a competing office process")
+                self.assertFalse(manager.process_owned)
+                self.assertIsNone(
+                    existing_office.poll(),
+                    "profile conflict handling terminated the existing desktop office",
+                )
+            finally:
+                _stop_process(
+                    existing_office,
+                    terminate_timeout=5,
+                    kill_timeout=5,
+                )
 
     def test_protected_or_unknown_state_is_view_only_and_returns_original_word_bytes(self):
         archive = io.BytesIO()
