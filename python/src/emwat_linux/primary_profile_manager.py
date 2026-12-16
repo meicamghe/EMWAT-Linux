@@ -281,7 +281,28 @@ class PrimaryProfileOfficeManager:
             # Only this manager's newly spawned process is eligible for cleanup.
             # If it cannot be reaped, retain ownership metadata so a later
             # shutdown/recovery path can still account for the live process.
-            if process.poll() is None:
+            process_group_id = getattr(process, "pid", None)
+            if type(process_group_id) is int and process_group_id > 0:
+                try:
+                    os.killpg(process_group_id, signal.SIGTERM)
+                except ProcessLookupError:
+                    pass
+                except PermissionError as cleanup_error:
+                    raise RuntimeError(
+                        "primary_office_startup_cleanup_not_owned"
+                    ) from cleanup_error
+                try:
+                    process.wait(timeout=2)
+                except subprocess.TimeoutExpired as cleanup_error:
+                    raise RuntimeError(
+                        "primary_office_startup_cleanup_timeout"
+                    ) from cleanup_error
+                deadline = time.monotonic() + 2
+                while _process_group_has_live_members(process_group_id):
+                    if time.monotonic() >= deadline:
+                        raise RuntimeError("primary_office_startup_cleanup_timeout")
+                    time.sleep(min(0.02, max(0.0, deadline - time.monotonic())))
+            elif process.poll() is None:
                 process.terminate()
                 try:
                     process.wait(timeout=2)
