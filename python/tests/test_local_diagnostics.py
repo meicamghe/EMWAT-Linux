@@ -192,6 +192,45 @@ def test_reports_image_payload_presence_and_lengths_without_serializing_payloads
     assert encoded_sign_data not in encoded
 
 
+def test_letter_images_binding_is_never_decoded_with_sign_data_rules(tmp_path):
+    collector = LocalDiagnosticCollector(tmp_path)
+    secret_payload = '[{"imageName":"private.png","encoding":"base64","base64":"PRIVATE"}]'
+    inventory = FakeAssetInventory(
+        images=(FakeImageAsset(0, "LetterImages", "image/tiff", b"", "letterImages"),),
+        unresolved_external_parameter_fields=((0, "letterImages"),),
+    )
+    binding = FakeExternalParameterBinding(
+        0, "LetterImages", "letterImages", True, secret_payload,
+        mimetype="image/tiff", encryption="base64", separator="&",
+    )
+    path = collector.write_open_report(
+        session_id="letter-images-binding-session",
+        evidence=None,
+        evidence_error=None,
+        template_mapping=None,
+        template_mapping_error=None,
+        image_mapping=None,
+        image_mapping_error=None,
+        asset_inventory=inventory,
+        asset_inventory_error=None,
+        field_catalog=None,
+        field_catalog_error=None,
+        external_parameter_bindings=(binding,),
+    )
+    encoded = path.read_text(encoding="utf-8")
+    report = json.loads(encoded)
+    image = report["capture"]["image_asset_metadata"]["images"][0]
+    unresolved = report["capture"]["image_asset_metadata"]["unresolved_external_parameters"][0]
+    for metadata in (image, unresolved):
+        assert metadata["decode_status"] == "letter_images_native_grammar_unresolved"
+        assert metadata["decoded_segment_count"] == 0
+        assert metadata["decoded_segment_lengths_bytes"] == []
+        assert metadata["native_minimum_size_passed"] == []
+    assert secret_payload not in encoded
+    assert "private.png" not in encoded
+    assert "PRIVATE" not in encoded
+
+
 def test_reports_per_field_image_format_errors_without_payload_bytes(tmp_path):
     collector = LocalDiagnosticCollector(tmp_path)
     inventory = FakeAssetInventory(
