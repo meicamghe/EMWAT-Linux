@@ -409,3 +409,28 @@ Only structural metadata was inspected from the two existing committed reports; 
 These reports are different letters, not two captures of one letter. Neither currently proves a usable signature payload together with a verified Writer destination. The normal open path must therefore remain fail-closed for image insertion; no `Image1`, field-order, or signer-slot guess is permitted, and no data may be copied between letters.
 
 Issue #31 needs a new opt-in local capture of the actual signed/complete letter while Almas supplies non-empty `signData` (and `letterImages` if that path is used). Generate and review only the metadata-only report; raw captures, document bytes and signatures must stay local.
+
+
+## 2026-12-16 — hosted validation result for protection checkpoint
+
+Code head `ee694a30ffac617a2341c8005e2c91473acef3b3` completed all seven hosted
+workflows successfully:
+- Python bridge transport
+- LibreOffice UNO integration (including the new read-only byte-preservation regression)
+- Native image core
+- Linux application Debian package
+- Ubuntu 26.04 offline installer
+- Ubuntu preview installer checks
+- GTK desktop smoke test
+
+The Ubuntu 26.04 offline installer was installed in a clean container with
+networking disabled and passed the supported UNO binding metadata check.
+Artifact: `emwat-linux-offline-ubuntu-26.04-amd64`, ID
+`16965506067`, size 126,138,126 bytes. This is a CI candidate, not final
+production acceptance.
+
+The branch then received documentation-only evidence updates. The current PR
+head is therefore newer than the tested code head; verify the exact head before
+any merge. PR #47 remains Draft. Hosted CI does not replace the real Ubuntu
+cold-boot, primary-profile coexistence, live Almas password semantics, or
+per-letter signature payload acceptance gates.
