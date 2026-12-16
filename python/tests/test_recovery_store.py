@@ -548,6 +548,10 @@ class RecoverySnapshotStoreTests(unittest.TestCase):
                 session_id, bytes.fromhex("D0CF11E0A1B11AE1") + b"live-document"
             )
             writer.acquire_session_lease(session_id)
+            with self.assertRaisesRegex(
+                RecoveryStoreError, "recovery_session_active"
+            ):
+                writer.remove_session(session_id)
 
             entries = reader.list_snapshots()
             self.assertEqual(len(entries), 1)
