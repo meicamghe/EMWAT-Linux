@@ -231,6 +231,41 @@ def test_letter_images_binding_is_never_decoded_with_sign_data_rules(tmp_path):
     assert "PRIVATE" not in encoded
 
 
+def test_letter_images_missing_and_empty_values_keep_presence_status(tmp_path):
+    collector = LocalDiagnosticCollector(tmp_path)
+    inventory = FakeAssetInventory(
+        images=(FakeImageAsset(0, "LetterImages", "image/tiff", b"", "letterImages"),),
+        unresolved_external_parameter_fields=((0, "letterImages"),),
+    )
+    for present, raw_value, expected in (
+        (False, "", "payload_missing"),
+        (True, "", "payload_empty"),
+    ):
+        path = collector.write_open_report(
+            session_id=f"letter-images-{expected}",
+            evidence=None,
+            evidence_error=None,
+            template_mapping=None,
+            template_mapping_error=None,
+            image_mapping=None,
+            image_mapping_error=None,
+            asset_inventory=inventory,
+            asset_inventory_error=None,
+            field_catalog=None,
+            field_catalog_error=None,
+            external_parameter_bindings=(
+                FakeExternalParameterBinding(
+                    0, "LetterImages", "letterImages", present, raw_value,
+                    mimetype="image/tiff", encryption="base64",
+                ),
+            ),
+        )
+        report = json.loads(path.read_text(encoding="utf-8"))
+        image = report["capture"]["image_asset_metadata"]["images"][0]
+        assert image["decode_status"] == expected
+        assert image["decoded_segment_count"] == 0
+
+
 def test_reports_per_field_image_format_errors_without_payload_bytes(tmp_path):
     collector = LocalDiagnosticCollector(tmp_path)
     inventory = FakeAssetInventory(
