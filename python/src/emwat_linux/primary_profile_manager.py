@@ -99,6 +99,12 @@ class PrimaryProfileOfficeManager:
         """Return a lease on the shared process, starting it once if needed."""
         with self._lock:
             if self._process is not None and self._process.poll() is None:
+                # A previous startup may have failed while its owned process
+                # resisted cleanup. Keep ownership for explicit shutdown/retry,
+                # but never issue a lease without a fully initialized UNO
+                # context and desktop.
+                if self._context is None or self._desktop is None or self._port is None:
+                    raise RuntimeError("primary_office_startup_cleanup_pending")
                 return self._new_lease()
             if self._leases:
                 raise RuntimeError("primary_office_process_lost_with_active_sessions")
