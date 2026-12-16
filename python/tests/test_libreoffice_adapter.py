@@ -156,6 +156,30 @@ class LibreOfficeAdapterUnitTests(unittest.TestCase):
             self.assertIsNone(handle.process_lease)
             self.assertIsNone(process.returncode)
 
+    def test_cleanup_releases_recovery_lease_when_catalog_read_fails(self):
+        with tempfile.TemporaryDirectory(prefix="emwat-recovery-cleanup-") as directory:
+            store = Mock()
+            store.has_snapshot.side_effect = RuntimeError("recovery_manifest_unreadable")
+            process = FakeProcess()
+            handle = _OfficeHandle(
+                process=process,
+                document=object(),
+                close_listener=None,
+                work_dir=Path(directory),
+                recovery_session_id="catalog-failure",
+            )
+            handle.mark_closed()
+            adapter = LibreOfficeAdapter()
+            adapter._recovery_store = store
+
+            with patch("emwat_linux.libreoffice_adapter._stop_process"):
+                adapter._cleanup(handle)
+
+            store.release_session_lease.assert_called_once_with("catalog-failure")
+            self.assertEqual(
+                str(handle.recovery_error), "recovery_manifest_unreadable"
+            )
+
     def test_shared_cleanup_keeps_lease_when_document_close_is_unconfirmed(self):
         with tempfile.TemporaryDirectory(prefix="emwat-shared-open-") as directory:
             lease = object()
