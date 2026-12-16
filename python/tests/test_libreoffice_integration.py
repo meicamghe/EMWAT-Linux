@@ -442,6 +442,108 @@ class LibreOfficeIntegrationTests(unittest.TestCase):
                     kill_timeout=5,
                 )
 
+    def test_word_document_protection_overrides_edit_status_for_auto_field_writes(self):
+        archive = io.BytesIO()
+        with zipfile.ZipFile(archive, "w", zipfile.ZIP_DEFLATED) as docx:
+            docx.writestr(
+                "[Content_Types].xml",
+                '<?xml version="1.0" encoding="UTF-8"?>'
+                '<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">'
+                '<Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>'
+                '<Default Extension="xml" ContentType="application/xml"/>'
+                '<Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/>'
+                '<Override PartName="/word/settings.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.settings+xml"/>'
+                '</Types>',
+            )
+            docx.writestr(
+                "_rels/.rels",
+                '<?xml version="1.0" encoding="UTF-8"?>'
+                '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">'
+                '<Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/>'
+                '</Relationships>',
+            )
+            docx.writestr(
+                "word/_rels/document.xml.rels",
+                '<?xml version="1.0" encoding="UTF-8"?>'
+                '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">'
+                '<Relationship Id="rIdSettings" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/settings" Target="settings.xml"/>'
+                '</Relationships>',
+            )
+            docx.writestr(
+                "word/settings.xml",
+                '<?xml version="1.0" encoding="UTF-8"?>'
+                '<w:settings xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main">'
+                '<w:documentProtection w:edit="readOnly" w:enforcement="1"/>'
+                '</w:settings>',
+            )
+            docx.writestr(
+                "word/document.xml",
+                '<?xml version="1.0" encoding="UTF-8"?>'
+                '<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main">'
+                '<w:body><w:p><w:bookmarkStart w:id="0" w:name="Subject"/>'
+                '<w:r><w:t>original protected subject</w:t></w:r>'
+                '<w:bookmarkEnd w:id="0"/></w:p><w:sectPr/></w:body></w:document>',
+            )
+        original = archive.getvalue()
+        config = parse_word_config(base64.b64encode(
+            '<word-document status="edit">'
+            '<fields><field id="Subject" mimetype="text/plain">MUST NOT BE APPLIED</field></fields>'
+            '</word-document>'.encode("utf-8")
+        ).decode("ascii"))
+        self.assertTrue(config.is_editable)
+        request = EditWordDocumentRequest(
+            config=config,
+            document_bytes=original,
+            sign_data_text="",
+            extra_parameters={},
+        )
+        with tempfile.TemporaryDirectory(prefix="emwat-word-protected-edit-") as directory:
+            adapter = LibreOfficeAdapter(
+                headless=True,
+                connect_timeout_seconds=30,
+                close_timeout_seconds=15,
+                recovery_interval_seconds=0.1,
+            )
+            handle = None
+            try:
+                handle = adapter.open_document(
+                    request, on_modified=lambda: 1, on_saved=lambda: None
+                )
+                self.assertFalse(handle.read_only)
+                self.assertTrue(handle.word_protection_report.inspection_available)
+                self.assertTrue(handle.word_protection_report.is_protected)
+                self.assertEqual(handle.word_protection_report.mode, "readOnly")
+                self.assertEqual(handle.word_config_apply_error, "document_protected")
+                self.assertIsNone(handle.word_config_apply_report)
+                self.assertIsNone(handle.recovery_thread)
+                self.assertIn(
+                    "original protected subject",
+                    handle.document.getText().getString(),
+                )
+                self.assertNotIn(
+                    "MUST NOT BE APPLIED",
+                    handle.document.getText().getString(),
+                )
+                # A protected document is not round-tripped just to create its
+                # initial baseline; preserve the exact input until a user save.
+                self.assertEqual(handle.saved_document_path.read_bytes(), original)
+                handle.document.close(True)
+                adapter.wait_for_close(handle)
+                returned = adapter.export_final_document(handle)
+                self.assertEqual(returned, original)
+            finally:
+                if handle is not None and not handle.closed.is_set():
+                    try:
+                        handle.document.close(True)
+                        adapter.wait_for_close(handle)
+                        adapter.export_final_document(handle)
+                    except Exception:
+                        try:
+                            adapter._cleanup(handle)
+                        except Exception:
+                            pass
+                adapter.shutdown()
+
     def test_protected_or_unknown_state_is_view_only_and_returns_original_word_bytes(self):
         archive = io.BytesIO()
         with zipfile.ZipFile(archive, "w", zipfile.ZIP_DEFLATED) as docx:
