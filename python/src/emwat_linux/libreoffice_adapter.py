@@ -532,7 +532,12 @@ class LibreOfficeAdapter:
         deadline = time.monotonic() + self._connect_timeout
         last_error: Exception | None = None
         while time.monotonic() < deadline:
-            if process.poll() is not None:
+            process_alive = (
+                self._primary_profile_manager.is_process_alive(process)
+                if self._primary_profile_manager is not None
+                else process.poll() is None
+            )
+            if not process_alive:
                 raise RuntimeError("libreoffice_process_exited_before_uno_ready")
             try:
                 return resolver.resolve(target)
@@ -1108,7 +1113,12 @@ class LibreOfficeAdapter:
             else None
         )
         while not handle.closed.wait(self._poll_interval):
-            if handle.process.poll() is not None:
+            process_alive = (
+                self._primary_profile_manager.is_process_alive(handle.process)
+                if handle.shared_process and self._primary_profile_manager is not None
+                else handle.process.poll() is None
+            )
+            if not process_alive:
                 self._record_lifecycle(handle.recovery_session_id, "process_exited")
                 self._cleanup(handle)
                 raise RuntimeError("libreoffice_exited_without_document_close")
