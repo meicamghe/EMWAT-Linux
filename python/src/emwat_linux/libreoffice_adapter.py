@@ -807,7 +807,7 @@ class LibreOfficeAdapter:
             shutil.rmtree(work_dir, ignore_errors=True)
             if recovery_session_id is not None:
                 try:
-                    self._recovery_store.remove_session(recovery_session_id)
+                    self._recovery_store.remove_session(recovery_session_id, allow_active=True)
                 except Exception:
                     pass
             self._record_lifecycle(
@@ -1180,7 +1180,7 @@ class LibreOfficeAdapter:
                 raise RuntimeError("libreoffice_export_not_supported_word_container")
             self._record_lifecycle(handle.recovery_session_id, "export_completed")
             try:
-                self._recovery_store.remove_session(handle.recovery_session_id)
+                self._recovery_store.remove_session(handle.recovery_session_id, allow_active=True)
             except Exception as exc:
                 # A cleanup failure must not suppress a valid final document response.
                 handle.recovery_error = exc
@@ -1231,7 +1231,7 @@ class LibreOfficeAdapter:
         shutil.rmtree(handle.work_dir, ignore_errors=True)
         try:
             if not self._recovery_store.has_snapshot(handle.recovery_session_id):
-                self._recovery_store.remove_session(handle.recovery_session_id)
+                self._recovery_store.remove_session(handle.recovery_session_id, allow_active=True)
             else:
                 release_recovery_lease = getattr(
                     self._recovery_store, "release_session_lease", None
