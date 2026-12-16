@@ -133,6 +133,7 @@ class ApplicationCompositionTests(unittest.TestCase):
                 adapter_type.assert_called_once_with(
                     recovery_store=recovery_store,
                     diagnostics_enabled=True,
+                    use_primary_profile=True,
                 )
             finally:
                 server.server_close()
@@ -147,7 +148,10 @@ class ApplicationCompositionTests(unittest.TestCase):
                 port=self.free_port(),
             )
             try:
-                adapter_type.assert_called_once_with(diagnostics_enabled=True)
+                adapter_type.assert_called_once_with(
+                    diagnostics_enabled=True,
+                    use_primary_profile=True,
+                )
             finally:
                 server.server_close()
 
@@ -161,7 +165,10 @@ class ApplicationCompositionTests(unittest.TestCase):
                 port=self.free_port(),
             )
             try:
-                adapter_type.assert_called_once_with(diagnostics_enabled=False)
+                adapter_type.assert_called_once_with(
+                    diagnostics_enabled=False,
+                    use_primary_profile=True,
+                )
             finally:
                 server.server_close()
 
