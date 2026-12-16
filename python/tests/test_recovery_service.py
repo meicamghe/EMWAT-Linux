@@ -81,5 +81,29 @@ class RecoverySnapshotServiceTests(unittest.TestCase):
             self.assertEqual(service.list_snapshots(), ())
 
 
+    def test_catalog_marks_active_sessions_and_discard_cannot_remove_them(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary) / "private" / "recovery"
+            writer = RecoverySnapshotStore(root)
+            reader = RecoverySnapshotStore(root)
+            session_id = writer.create_session()
+            writer.save_snapshot(
+                session_id, bytes.fromhex("D0CF11E0A1B11AE1") + b"active"
+            )
+            writer.acquire_session_lease(session_id)
+            service = RecoverySnapshotService(reader)
+
+            entry = service.list_snapshots()[0]
+            self.assertTrue(entry.active)
+            with self.assertRaisesRegex(
+                RecoveryStoreError, "recovery_session_active"
+            ):
+                service.discard(session_id)
+
+            writer.release_session_lease(session_id)
+            self.assertFalse(service.list_snapshots()[0].active)
+            service.discard(session_id)
+            self.assertEqual(service.list_snapshots(), ())
+
 if __name__ == "__main__":
     unittest.main()
