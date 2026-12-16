@@ -51,6 +51,23 @@ class WordDocumentConfig:
     optional_attributes: tuple[OptionalAttribute, ...]
     requested_types: tuple[Mapping[str, str], ...]
 
+    @property
+    def is_editable(self) -> bool:
+        """Return True only for the explicitly observed user-editable state.
+
+        The captured editable Almas request uses status="edit". Other values,
+        including a missing or unknown status, fail closed: viewing must not
+        trigger WordConfig writes or silently remove document protection.
+        Permission flags such as allowSave/allowCopy/allowPrint are separate
+        capabilities and are deliberately not used as editability signals.
+        """
+        return self.root_attributes.get("status", "").strip().casefold() == "edit"
+
+    @property
+    def open_read_only(self) -> bool:
+        """Unknown and non-edit states are opened read-only until proven otherwise."""
+        return not self.is_editable
+
 
 def _immutable(values: Mapping[str, str]) -> Mapping[str, str]:
     return MappingProxyType(dict(values))
