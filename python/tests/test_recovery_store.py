@@ -527,5 +527,33 @@ class RecoverySnapshotStoreTests(unittest.TestCase):
                     store.load_snapshot(session_id)
 
 
+    def test_active_session_lease_blocks_cross_process_discard_until_released(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary) / "recovery"
+            writer = RecoverySnapshotStore(root)
+            reader = RecoverySnapshotStore(root)
+            session_id = writer.create_session()
+            writer.save_snapshot(
+                session_id, bytes.fromhex("D0CF11E0A1B11AE1") + b"live-document"
+            )
+            writer.acquire_session_lease(session_id)
+
+            entries = reader.list_snapshots()
+            self.assertEqual(len(entries), 1)
+            self.assertTrue(entries[0].active)
+            with self.assertRaisesRegex(
+                RecoveryStoreError, "recovery_session_active"
+            ):
+                reader.remove_session(session_id)
+            with self.assertRaisesRegex(
+                RecoveryStoreError, "recovery_session_already_active"
+            ):
+                reader.acquire_session_lease(session_id)
+
+            writer.release_session_lease(session_id)
+            self.assertFalse(reader.list_snapshots()[0].active)
+            reader.remove_session(session_id)
+            self.assertEqual(reader.list_snapshots(), ())
+
 if __name__ == "__main__":
     unittest.main()
