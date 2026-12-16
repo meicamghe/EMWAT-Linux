@@ -105,6 +105,22 @@ class WordImageMappingTests(unittest.TestCase):
         self.assertEqual(report.unmatched_image_field_indices, (1,))
         self.assertEqual(report.ambiguous_image_field_indices, ())
 
+    def test_reports_native_sign_end_fields_for_multiple_signers(self):
+        report = inspect_word_image_mapping(
+            config(
+                "<field id='SignOfSenderStart†SignOfSenderEnd' mimetype='image/png'/>",
+                "<field id='SignOfSignerStart0†SignOfSignerEnd0' mimetype='image/png'/>",
+                "<field id='SignOfSignerStart1†SignOfSignerEnd1' mimetype='image/png'/>",
+                "<field id='OrdinaryImage' mimetype='image/png'/>",
+            ),
+            catalog(),
+        )
+        self.assertEqual(report.native_sign_end_field_indices, (0, 1, 2))
+        # This is only the native field-selection inventory; it must not
+        # silently turn into image-to-signer or Writer-graphic assignments.
+        self.assertEqual(report.candidates, ())
+        self.assertEqual(report.unmatched_image_field_indices, (0, 1, 2, 3))
+
     def test_generic_anchor_marker_does_not_guess_signer_index(self):
         report = inspect_word_image_mapping(
             config(
