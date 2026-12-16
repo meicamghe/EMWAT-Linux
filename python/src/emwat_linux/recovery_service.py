@@ -53,7 +53,7 @@ class RecoverySnapshotService:
         absolute paths, document contents, or mutable store objects are exposed.
         """
         payload = {
-            "schema_version": 1,
+            "schema_version": 2,
             "snapshots": [asdict(item) for item in self.list_snapshots()],
         }
         return json.dumps(payload, ensure_ascii=False, separators=(",", ":"))
