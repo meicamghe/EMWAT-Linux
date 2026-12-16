@@ -123,6 +123,7 @@ class PrimaryProfileOfficeManager:
         process_factory: Callable[..., subprocess.Popen[bytes]] = subprocess.Popen,
         connector: Callable[[int, subprocess.Popen[bytes]], object],
         probe: Callable[..., PrimaryProfileProbe] = probe_primary_profile,
+        profile_initializer: Callable[[Path], object] | None = None,
         headless: bool = False,
     ) -> None:
         if not isinstance(headless, bool):
@@ -136,6 +137,7 @@ class PrimaryProfileOfficeManager:
         self._process_factory = process_factory
         self._connector = connector
         self._probe = probe
+        self._profile_initializer = profile_initializer
         self._headless = headless
         self._lock = RLock()
         self._process: subprocess.Popen[bytes] | None = None
@@ -186,6 +188,9 @@ class PrimaryProfileOfficeManager:
             self._acquire_ownership_lock()
             try:
                 report = self._probe(self._profile_root)
+                if report.status == "not_found":
+                    self._initialize_missing_profile()
+                    report = self._probe(self._profile_root)
                 if not report.available:
                     raise PrimaryProfileConflict(report.status)
                 if self._probe is probe_primary_profile:
@@ -198,6 +203,40 @@ class PrimaryProfileOfficeManager:
                 if not self.is_process_alive():
                     self._release_ownership_lock()
                 raise
+
+    def _initialize_missing_profile(self) -> None:
+        """Create a genuinely absent profile without resetting an existing one.
+
+        A partial/not-initialized profile is deliberately not repaired here:
+        it may contain user preferences that cannot safely be reconstructed.
+        The headless terminate-after-init pass lets LibreOffice create its
+        standard profile structure before the persistent shared process starts.
+        """
+        if self._profile_initializer is not None:
+            self._profile_initializer(self._profile_root)
+            return
+        command = [
+            self._soffice_path,
+            "--headless",
+            "--terminate_after_init",
+            "--norestore",
+            "--nodefault",
+            "--nofirststartwizard",
+            f"-env:UserInstallation={self._profile_root.resolve(strict=False).as_uri()}",
+        ]
+        try:
+            result = subprocess.run(
+                command,
+                stdin=subprocess.DEVNULL,
+                stdout=subprocess.DEVNULL,
+                stderr=subprocess.DEVNULL,
+                timeout=30,
+                check=False,
+            )
+        except subprocess.TimeoutExpired as exc:
+            raise PrimaryProfileConflict("profile_initialization_timeout") from exc
+        if result.returncode != 0:
+            raise PrimaryProfileConflict("profile_initialization_failed")
 
     def _acquire_ownership_lock(self) -> None:
         """Serialize primary-profile startup across service processes."""
