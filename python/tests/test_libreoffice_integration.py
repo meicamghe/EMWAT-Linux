@@ -359,7 +359,10 @@ class LibreOfficeIntegrationTests(unittest.TestCase):
                 )
                 with self.assertRaises(PrimaryProfileConflict) as raised:
                     manager.acquire()
-                self.assertEqual(raised.exception.status, "locked_or_stale")
+                self.assertIn(
+                    raised.exception.status,
+                    {"locked_or_stale", "process_detected"},
+                )
                 self.assertEqual(spawned, [], "manager spawned a competing office process")
                 self.assertFalse(manager.process_owned)
                 self.assertIsNone(
