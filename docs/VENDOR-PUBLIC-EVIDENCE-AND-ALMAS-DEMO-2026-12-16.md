@@ -46,7 +46,7 @@ The course page itself returns HTTP 200 and exposes its course outline without a
 
 ## Demo request route
 
-The vendor homepage and product listings expose a **«درخواست دمو محصولات»** call-to-action. The public crawl confirmed the call-to-action exists, but did not establish a stable direct form submission URL or a public demo account. Use the vendor homepage/product page and select the demo request action, or contact the vendor through its published contact channel. Do not invent demo credentials or infer an application URL from the training course.
+The vendor's call-to-action resolves to the direct official page: https://www.gamelectronics.com/fa/demo/. The page is titled **«درخواست دموی محصولات و خدمات»** and states that the user should submit a request through its form; vendor staff will send the relevant product demo or contact the requester. The scraped page exposed the explanatory text but not the actual form controls, so form submission and product-specific selection were not verified. Use this direct page to request an Almas Gam demo. Do not invent demo credentials or infer an application URL from the training course.
 
 ## Linux support boundary
 
