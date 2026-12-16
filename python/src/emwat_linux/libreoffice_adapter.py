@@ -37,7 +37,12 @@ from emwat_linux.word_assets import (
     build_writer_graphic_updates,
     inspect_word_assets,
 )
-from emwat_linux.writer_inspector import WriterDocumentCatalog, inspect_writer_document
+from emwat_linux.writer_inspector import (
+    WriterDocumentCatalog,
+    WriterProtectionReport,
+    inspect_writer_document,
+    inspect_writer_protection,
+)
 from emwat_linux.writer_properties import set_custom_document_properties
 from emwat_linux.template_mapping import (
     TemplateMappingInventory,
@@ -392,7 +397,9 @@ class _OfficeHandle:
         self.recovery_stop = Event()
         self.snapshot_lock = RLock()
         self.recovery_thread: Thread | None = None
+        self.recovery_thread_lock = Lock()
         self.recovery_error: Exception | None = None
+        self.word_protection_report: WriterProtectionReport | None = None
         self.snapshot_properties: tuple[object, ...] = ()
         self.saved_document_path: Path | None = None
         self.saved_snapshot_error: Exception | None = None
@@ -631,6 +638,7 @@ class LibreOfficeAdapter:
             if document is None:
                 raise RuntimeError("libreoffice_failed_to_open_document")
             self._record_lifecycle(recovery_session_id, "document_loaded")
+            protection_report = inspect_writer_protection(document)
 
             snapshot_properties = (
                 self._property(uno, "FilterName", "MS Word 97"),
@@ -638,7 +646,12 @@ class LibreOfficeAdapter:
             )
             word_config_apply_report = None
             word_config_apply_error = None
-            if request.config.is_editable:
+            if request.config.is_editable and protection_report.is_protected:
+                # Word's Restrict Editing / legacy ProtectForm state is separate
+                # from the EMWAT status and the file-open ReadOnly flag. Do not
+                # bypass it with automatic WordConfig field writes.
+                word_config_apply_error = "document_protected"
+            elif request.config.is_editable:
                 try:
                     writer_catalog = inspect_writer_document(document)
                     word_config_apply_report = apply_exact_word_config_fields(
@@ -658,7 +671,7 @@ class LibreOfficeAdapter:
             # evidence-backed initial field fill. Read-only/unknown-state
             # sessions must never be saved or re-serialized by Writer: retain
             # the exact incoming Word bytes and return them unchanged on close.
-            if request.config.is_editable:
+            if request.config.is_editable and not protection_report.is_protected:
                 document.storeToURL(_file_url(saved_state_path), snapshot_properties)
                 if not saved_state_path.is_file():
                     raise RuntimeError("libreoffice_initial_saved_state_missing")
@@ -688,6 +701,7 @@ class LibreOfficeAdapter:
             handle.saved_document_path = saved_state_path
             handle.word_config_apply_report = word_config_apply_report
             handle.word_config_apply_error = word_config_apply_error
+            handle.word_protection_report = protection_report
             set_modified = getattr(document, "setModified", None)
             if callable(set_modified):
                 try:
@@ -713,7 +727,18 @@ class LibreOfficeAdapter:
                 handle.close_trace,
             )
             handle.close_listener = close_listener
-            modify_listener = _ModifyListener(on_modified)
+            def on_writer_modified() -> int:
+                try:
+                    return on_modified()
+                finally:
+                    if request.config.is_editable and protection_report.is_protected:
+                        # Protected documents are not reserialized just to
+                        # create a baseline. Start periodic recovery only after
+                        # Writer reports a real user modification (for example,
+                        # after the user unlocks or fills an allowed form field).
+                        self._start_recovery_worker(handle)
+
+            modify_listener = _ModifyListener(on_writer_modified)
             save_listener = _DocumentEventListener(
                 lambda: self._capture_confirmed_saved_state(handle, on_saved),
                 handle.close_trace,
@@ -749,14 +774,8 @@ class LibreOfficeAdapter:
             handle.source_path = source_path
             handle.profile_path = profile_path
             handle.context = context
-            if request.config.is_editable:
-                handle.recovery_thread = Thread(
-                    target=self._recovery_loop,
-                    args=(handle,),
-                    name=f"emwat-recovery-{recovery_session_id[:8]}",
-                    daemon=True,
-                )
-                handle.recovery_thread.start()
+            if request.config.is_editable and not protection_report.is_protected:
+                self._start_recovery_worker(handle)
             return handle
         except Exception:
             self._record_lifecycle(recovery_session_id, "open_failed")
@@ -856,6 +875,24 @@ class LibreOfficeAdapter:
             except FileNotFoundError:
                 pass
         on_saved()
+
+    def _start_recovery_worker(self, handle: _OfficeHandle) -> None:
+        """Start periodic snapshots once the document is safe to serialize."""
+        with handle.recovery_thread_lock:
+            if (
+                handle.recovery_thread is not None
+                or handle.recovery_stop.is_set()
+                or handle.closed.is_set()
+            ):
+                return
+            worker = Thread(
+                target=self._recovery_loop,
+                args=(handle,),
+                name=f"emwat-recovery-{handle.recovery_session_id[:8]}",
+                daemon=True,
+            )
+            handle.recovery_thread = worker
+            worker.start()
 
     def _recovery_loop(self, handle: _OfficeHandle) -> None:
         """Persist an owner-only snapshot every interval while the document is open."""
