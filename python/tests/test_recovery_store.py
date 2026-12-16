@@ -1,4 +1,5 @@
 from concurrent.futures import ThreadPoolExecutor
+import multiprocessing
 import hashlib
 import os
 from pathlib import Path
@@ -7,6 +8,16 @@ import tempfile
 import unittest
 
 from emwat_linux.recovery_store import RecoverySnapshotStore, RecoveryStoreError
+
+
+
+
+def _hold_recovery_lease_in_child(root: str, session_id: str, ready: object, release: object) -> None:
+    store = RecoverySnapshotStore(root)
+    store.acquire_session_lease(session_id)
+    ready.set()
+    release.wait(10)
+    store.release_session_lease(session_id)
 
 
 class RecoverySnapshotStoreTests(unittest.TestCase):
@@ -554,6 +565,41 @@ class RecoverySnapshotStoreTests(unittest.TestCase):
             self.assertFalse(reader.list_snapshots()[0].active)
             reader.remove_session(session_id)
             self.assertEqual(reader.list_snapshots(), ())
+
+    def test_active_session_lease_is_visible_and_enforced_across_processes(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary) / "recovery"
+            writer = RecoverySnapshotStore(root)
+            reader = RecoverySnapshotStore(root)
+            session_id = writer.create_session()
+            writer.save_snapshot(
+                session_id, bytes.fromhex("D0CF11E0A1B11AE1") + b"cross-process"
+            )
+
+            context = multiprocessing.get_context("fork")
+            ready = context.Event()
+            release = context.Event()
+            process = context.Process(
+                target=_hold_recovery_lease_in_child,
+                args=(str(root), session_id, ready, release),
+            )
+            process.start()
+            try:
+                self.assertTrue(ready.wait(5), "child did not acquire the recovery lease")
+                self.assertTrue(reader.list_snapshots()[0].active)
+                with self.assertRaisesRegex(
+                    RecoveryStoreError, "recovery_session_active"
+                ):
+                    reader.remove_session(session_id)
+            finally:
+                release.set()
+                process.join(10)
+                if process.is_alive():
+                    process.terminate()
+                    process.join(2)
+            self.assertEqual(process.exitcode, 0)
+            self.assertFalse(reader.list_snapshots()[0].active)
+            reader.remove_session(session_id)
 
 if __name__ == "__main__":
     unittest.main()
