@@ -1,3 +1,36 @@
+## 2026-12-16 target Ubuntu installation evidence
+
+The user's installed Ubuntu 26.04.1 LTS x86_64 VM produced a diagnostic
+report timestamped 2026-12-13 17:55 +03:30. The full interpretation and
+follow-up checklist are recorded in
+[UBUNTU-26.04-TARGET-INSTALL-REPORT-2026-12-16.md](UBUNTU-26.04-TARGET-INSTALL-REPORT-2026-12-16.md).
+
+Observed on the target VM:
+- `emwat-linux 0.1.0`, Python 3.14.4, LibreOffice/Writer 26.2.5.2,
+  Python UNO and GTK 4 dependencies are installed.
+- `emwat-linux-doctor` reports required dependencies present, the user
+  bridge service active, and the primary-profile discovery probe initialized
+  and unlocked with no owner detected at that instant.
+- The per-user service is enabled/active and TCP listener
+  `127.0.0.1:1984` exists.
+- CUPS scheduler is active, but no printer destination/default is configured;
+  SANE detected no scanner.
+- EMWAT font files are present. Fontconfig resolves Times New Roman, but bare
+  aliases `Nazanin` and `Titr` fall back to Noto Sans and Noto Serif,
+  respectively; exact family matching needs investigation.
+- HTTP probes did not run because `curl` is absent. This is untested, not a
+  failed HTTP endpoint.
+
+Evidence limits:
+- The doctor profile result is discovery only; it does not prove persistent
+  use of the user's real LibreOffice primary profile. Issue #23 remains open.
+- No live Almas request, reboot-first-request test, Writer roundtrip,
+  protected/editable letter test, Recovery restore, or physical printer/scanner
+  test was included. Issues #24, #31 and #37 and the other acceptance gates
+  remain open.
+- No release gate is waived by this report. PR #47 remains Draft; do not merge
+  or publish the candidate as production.
+
 # Current repository-wide checkpoint — 2026-12-16
 
 **Overall status: CI-green integration candidate; NOT approved for production release.**
