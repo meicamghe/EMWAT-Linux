@@ -575,6 +575,11 @@ class LibreOfficeAdapter:
         handle: _OfficeHandle | None = None
         try:
             recovery_session_id = self._recovery_store.create_session()
+            acquire_recovery_lease = getattr(
+                self._recovery_store, "acquire_session_lease", None
+            )
+            if callable(acquire_recovery_lease):
+                acquire_recovery_lease(recovery_session_id)
             self._record_lifecycle(recovery_session_id, "request_accepted")
             extension = _source_extension(request.document_bytes)
             source_path = work_dir / ("incoming" + extension)
@@ -1227,6 +1232,12 @@ class LibreOfficeAdapter:
         try:
             if not self._recovery_store.has_snapshot(handle.recovery_session_id):
                 self._recovery_store.remove_session(handle.recovery_session_id)
+            else:
+                release_recovery_lease = getattr(
+                    self._recovery_store, "release_session_lease", None
+                )
+                if callable(release_recovery_lease):
+                    release_recovery_lease(handle.recovery_session_id)
         except Exception as exc:
             handle.recovery_error = exc
         self._record_lifecycle(
