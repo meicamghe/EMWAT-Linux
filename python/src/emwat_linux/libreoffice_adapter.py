@@ -605,15 +605,22 @@ class LibreOfficeAdapter:
                 # inspect-and-write custom properties or result-text anchors.
                 word_config_apply_error = "document_read_only"
 
-            # The recovery baseline must include the initial native-like field fill.
-            document.storeToURL(_file_url(saved_state_path), snapshot_properties)
-            if not saved_state_path.is_file():
-                raise RuntimeError("libreoffice_initial_saved_state_missing")
-            initial_saved_payload = saved_state_path.read_bytes()
-            if not initial_saved_payload.startswith(_CFB_SIGNATURE):
-                raise RuntimeError("libreoffice_initial_saved_state_invalid")
-            # Publish a recovery baseline immediately. Waiting for the first
-            # periodic interval leaves short sessions with no recoverable copy.
+            # Editable sessions need a Writer-exported baseline after the
+            # evidence-backed initial field fill. Read-only/unknown-state
+            # sessions must never be saved or re-serialized by Writer: retain
+            # the exact incoming Word bytes and return them unchanged on close.
+            if request.config.is_editable:
+                document.storeToURL(_file_url(saved_state_path), snapshot_properties)
+                if not saved_state_path.is_file():
+                    raise RuntimeError("libreoffice_initial_saved_state_missing")
+                initial_saved_payload = saved_state_path.read_bytes()
+                if not initial_saved_payload.startswith(_CFB_SIGNATURE):
+                    raise RuntimeError("libreoffice_initial_saved_state_invalid")
+            else:
+                saved_state_path.write_bytes(request.document_bytes)
+                initial_saved_payload = request.document_bytes
+            # Publish a recovery baseline immediately. Read-only sessions use
+            # the original payload; they do not need periodic Writer snapshots.
             self._recovery_store.save_snapshot(
                 recovery_session_id, initial_saved_payload
             )
@@ -690,13 +697,14 @@ class LibreOfficeAdapter:
             handle.source_path = source_path
             handle.profile_path = profile_path
             handle.context = context
-            handle.recovery_thread = Thread(
-                target=self._recovery_loop,
-                args=(handle,),
-                name=f"emwat-recovery-{recovery_session_id[:8]}",
-                daemon=True,
-            )
-            handle.recovery_thread.start()
+            if request.config.is_editable:
+                handle.recovery_thread = Thread(
+                    target=self._recovery_loop,
+                    args=(handle,),
+                    name=f"emwat-recovery-{recovery_session_id[:8]}",
+                    daemon=True,
+                )
+                handle.recovery_thread.start()
             return handle
         except Exception:
             self._record_lifecycle(recovery_session_id, "open_failed")
