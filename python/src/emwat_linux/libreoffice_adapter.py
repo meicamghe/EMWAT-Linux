@@ -374,9 +374,11 @@ class _OfficeHandle:
         recovery_session_id: str,
         read_only: bool = False,
         process_lease: OfficeProcessLease | None = None,
+        shared_process: bool = False,
     ) -> None:
         self.process = process
         self.process_lease = process_lease
+        self.shared_process = shared_process
         self.document = document
         self.close_listener = close_listener
         self.work_dir = work_dir
@@ -667,6 +669,7 @@ class LibreOfficeAdapter:
                 recovery_session_id=recovery_session_id,
                 read_only=request.config.open_read_only,
                 process_lease=lease,
+                shared_process=lease is not None,
             )
             handle.snapshot_properties = snapshot_properties
             handle.saved_document_path = saved_state_path
@@ -1162,16 +1165,17 @@ class LibreOfficeAdapter:
         handle.recovery_stop.set()
         if handle.recovery_thread is not None:
             handle.recovery_thread.join(timeout=2)
-        if handle.process_lease is not None:
-            try:
-                assert self._primary_profile_manager is not None
-                self._primary_profile_manager.release(handle.process_lease)
-                handle.process_lease = None
-            except Exception:
-                self._record_lifecycle(
-                    handle.recovery_session_id, "lease_release_failed", process=process
-                )
-                raise
+        if handle.shared_process:
+            if handle.process_lease is not None:
+                try:
+                    assert self._primary_profile_manager is not None
+                    self._primary_profile_manager.release(handle.process_lease)
+                    handle.process_lease = None
+                except Exception:
+                    self._record_lifecycle(
+                        handle.recovery_session_id, "lease_release_failed", process=process
+                    )
+                    raise
         else:
             try:
                 _stop_process(process, terminate_timeout=5, kill_timeout=2)
