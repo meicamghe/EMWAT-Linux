@@ -371,12 +371,14 @@ class _OfficeHandle:
         close_listener: _DocumentCloseListener | None,
         work_dir: Path,
         recovery_session_id: str,
+        read_only: bool = False,
     ) -> None:
         self.process = process
         self.document = document
         self.close_listener = close_listener
         self.work_dir = work_dir
         self.recovery_session_id = recovery_session_id
+        self.read_only = bool(read_only)
         self.closed = Event()
         self.recovery_stop = Event()
         self.snapshot_lock = RLock()
@@ -631,6 +633,7 @@ class LibreOfficeAdapter:
                 close_listener=None,  # attached below once callback is available
                 work_dir=work_dir,
                 recovery_session_id=recovery_session_id,
+                read_only=request.config.open_read_only,
             )
             handle.snapshot_properties = snapshot_properties
             handle.saved_document_path = saved_state_path
@@ -1088,8 +1091,10 @@ class LibreOfficeAdapter:
             raise RuntimeError("libreoffice_confirmed_saved_state_missing")
         try:
             payload = output_path.read_bytes()
-            if not payload.startswith(_CFB_SIGNATURE):
-                raise RuntimeError("libreoffice_export_not_legacy_word_format")
+            if not payload.startswith(_CFB_SIGNATURE) and not (
+                handle.read_only and payload.startswith(_ZIP_SIGNATURES)
+            ):
+                raise RuntimeError("libreoffice_export_not_supported_word_container")
             self._record_lifecycle(handle.recovery_session_id, "export_completed")
             try:
                 self._recovery_store.remove_session(handle.recovery_session_id)
