@@ -585,6 +585,74 @@ class LibreOfficeIntegrationTests(unittest.TestCase):
         returned_document = base64.b64decode(result_type.text or "", validate=True)
         self.assertTrue(returned_document.startswith(_CFB_SIGNATURE))
 
+    def test_read_only_request_keeps_original_payload_and_does_not_reserialize(self):
+        archive = io.BytesIO()
+        with zipfile.ZipFile(archive, "w", zipfile.ZIP_DEFLATED) as docx:
+            docx.writestr(
+                "[Content_Types].xml",
+                '<?xml version="1.0" encoding="UTF-8"?>'
+                '<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">'
+                '<Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>'
+                '<Default Extension="xml" ContentType="application/xml"/>'
+                '<Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/>'
+                '</Types>',
+            )
+            docx.writestr(
+                "_rels/.rels",
+                '<?xml version="1.0" encoding="UTF-8"?>'
+                '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">'
+                '<Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/>'
+                '</Relationships>',
+            )
+            docx.writestr(
+                "word/document.xml",
+                '<?xml version="1.0" encoding="UTF-8"?>'
+                '<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main">'
+                '<w:body><w:p><w:r><w:t>read-only fixture</w:t></w:r></w:p>'
+                '<w:sectPr/></w:body></w:document>',
+            )
+
+        original_payload = archive.getvalue()
+        config = parse_word_config(base64.b64encode(
+            '<word-document status="view"><permission allowSave="true"/>'
+            '<fields><field id="LetterSubject" mimetype="text/plain">must-not-apply</field>'
+            '</fields></word-document>'.encode("utf-8")
+        ).decode("ascii"))
+        request = EditWordDocumentRequest(
+            config=config,
+            document_bytes=original_payload,
+            sign_data_text="",
+            extra_parameters={},
+        )
+        recovery_temp = tempfile.TemporaryDirectory()
+        self.addCleanup(recovery_temp.cleanup)
+        recovery_store = RecoverySnapshotStore(Path(recovery_temp.name) / "recovery")
+        adapter = LibreOfficeAdapter(
+            headless=True,
+            connect_timeout_seconds=30,
+            close_timeout_seconds=10,
+            recovery_store=recovery_store,
+        )
+        handle = adapter.open_document(
+            request, on_modified=lambda: 1, on_saved=lambda: None
+        )
+        try:
+            self.assertTrue(handle.document.isReadonly())
+            self.assertEqual(handle.saved_document_path.read_bytes(), original_payload)
+            self.assertEqual(
+                recovery_store.load_snapshot(handle.recovery_session_id),
+                original_payload,
+            )
+            self.assertEqual(handle.word_config_apply_error, "document_read_only")
+            self.assertEqual(handle.document.getText().getString(), "read-only fixture")
+            handle.document.close(True)
+            adapter.wait_for_close(handle)
+            returned = adapter.export_final_document(handle)
+            self.assertEqual(returned, original_payload)
+        finally:
+            if handle.process.poll() is None:
+                adapter._cleanup(handle)
+
     def test_open_close_and_export_docx_as_legacy_word(self):
         archive = io.BytesIO()
         with zipfile.ZipFile(archive, "w", zipfile.ZIP_DEFLATED) as docx:
