@@ -10,7 +10,10 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 from pathlib import Path
+import fcntl
+import hashlib
 import os
+import stat
 import signal
 import socket
 import subprocess
@@ -120,6 +123,16 @@ class PrimaryProfileOfficeManager:
         self._desktop: object | None = None
         self._leases: dict[str, OfficeProcessLease] = {}
         self._owns_process = False
+        self._ownership_lock_fd: int | None = None
+        profile_key = hashlib.sha256(
+            str(self._profile_root.resolve(strict=False)).encode("utf-8")
+        ).hexdigest()[:20]
+        state_home = Path(
+            os.environ.get("XDG_STATE_HOME", str(Path.home() / ".local" / "state"))
+        ).expanduser()
+        self._ownership_lock_path = (
+            state_home / "emwat-linux" / f"primary-profile-{profile_key}.lock"
+        )
 
     @property
     def profile_root(self) -> Path:
@@ -149,11 +162,63 @@ class PrimaryProfileOfficeManager:
             if self._leases:
                 raise RuntimeError("primary_office_process_lost_with_active_sessions")
             self._reset_dead_process()
-            report = self._probe(self._profile_root)
-            if not report.available:
-                raise PrimaryProfileConflict(report.status)
-            self._start()
-            return self._new_lease()
+            self._acquire_ownership_lock()
+            try:
+                report = self._probe(self._profile_root)
+                if not report.available:
+                    raise PrimaryProfileConflict(report.status)
+                self._start()
+                return self._new_lease()
+            except Exception:
+                # A timed-out startup cleanup keeps both process ownership and
+                # the inter-process lock. All other failures release the lock.
+                if not self.is_process_alive():
+                    self._release_ownership_lock()
+                raise
+
+    def _acquire_ownership_lock(self) -> None:
+        """Serialize primary-profile startup across service processes."""
+        if self._ownership_lock_fd is not None:
+            return
+        lock_dir = self._ownership_lock_path.parent
+        lock_dir.mkdir(parents=True, exist_ok=True, mode=0o700)
+        if lock_dir.is_symlink():
+            raise PrimaryProfileConflict("unsafe_manager_state")
+        directory_stat = lock_dir.stat()
+        if directory_stat.st_uid != os.getuid() or not stat.S_ISDIR(directory_stat.st_mode):
+            raise PrimaryProfileConflict("unsafe_manager_state")
+        flags = os.O_CREAT | os.O_RDWR | getattr(os, "O_CLOEXEC", 0)
+        flags |= getattr(os, "O_NOFOLLOW", 0)
+        try:
+            descriptor = os.open(self._ownership_lock_path, flags, 0o600)
+        except OSError as exc:
+            raise PrimaryProfileConflict("manager_lock_unavailable") from exc
+        try:
+            lock_stat = os.fstat(descriptor)
+            if (
+                not stat.S_ISREG(lock_stat.st_mode)
+                or lock_stat.st_uid != os.getuid()
+                or lock_stat.st_mode & 0o077
+            ):
+                raise PrimaryProfileConflict("unsafe_manager_lock")
+            try:
+                fcntl.flock(descriptor, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            except BlockingIOError as exc:
+                raise PrimaryProfileConflict("manager_owned_by_another_service") from exc
+            self._ownership_lock_fd = descriptor
+        except Exception:
+            os.close(descriptor)
+            raise
+
+    def _release_ownership_lock(self) -> None:
+        descriptor = self._ownership_lock_fd
+        if descriptor is None:
+            return
+        self._ownership_lock_fd = None
+        try:
+            fcntl.flock(descriptor, fcntl.LOCK_UN)
+        finally:
+            os.close(descriptor)
 
     def is_process_alive(self, process: subprocess.Popen[bytes] | None = None) -> bool:
         """Check the complete owned process group, not only the soffice launcher."""
@@ -183,6 +248,7 @@ class PrimaryProfileOfficeManager:
                 raise RuntimeError("primary_office_has_active_sessions")
             process = self._process
             if process is None:
+                self._release_ownership_lock()
                 return
             if not self._owns_process:
                 raise RuntimeError("refusing_to_stop_unowned_office_process")
@@ -216,6 +282,7 @@ class PrimaryProfileOfficeManager:
                     # Do not escalate to SIGKILL: preserve ownership for retry.
                     raise RuntimeError("primary_office_shutdown_timeout") from exc
             self._clear_process_state()
+            self._release_ownership_lock()
 
     def _new_lease(self) -> OfficeProcessLease:
         assert self._process is not None
