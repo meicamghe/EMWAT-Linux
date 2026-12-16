@@ -28,7 +28,9 @@ class PrimaryProfileProbeTests(unittest.TestCase):
     def test_reports_missing_profile_without_creating_it(self):
         with tempfile.TemporaryDirectory() as temporary:
             root = Path(temporary) / "missing"
-            result = probe_primary_profile(root, proc_root=Path(temporary) / "proc")
+            proc = Path(temporary) / "proc"
+            proc.mkdir()
+            result = probe_primary_profile(root, proc_root=proc)
             self.assertEqual(result.status, "not_found")
             self.assertFalse(root.exists())
 
@@ -36,8 +38,24 @@ class PrimaryProfileProbeTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as temporary:
             root = Path(temporary) / "libreoffice" / "4"
             root.mkdir(parents=True)
-            result = probe_primary_profile(root, proc_root=Path(temporary) / "proc")
+            proc = Path(temporary) / "proc"
+            proc.mkdir()
+            result = probe_primary_profile(root, proc_root=proc)
             self.assertEqual(result.status, "not_initialized")
+
+    def test_detects_default_office_owner_before_profile_directory_exists(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            base = Path(temporary)
+            root = base / "missing-profile"
+            proc = base / "proc"
+            process = proc / "1234"
+            process.mkdir(parents=True)
+            (process / "exe").symlink_to("/usr/lib/libreoffice/program/soffice.bin")
+            (process / "cmdline").write_bytes(b"soffice.bin\\0--writer\\0")
+            result = probe_primary_profile(root, proc_root=proc, uid=os.getuid())
+            self.assertEqual(result.status, "process_detected")
+            self.assertFalse(root.exists())
+            self.assertTrue(result.matching_process_present)
 
     def test_reports_available_only_for_initialized_unlocked_profile(self):
         with tempfile.TemporaryDirectory() as temporary:
