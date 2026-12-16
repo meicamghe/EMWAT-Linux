@@ -239,6 +239,72 @@ class LibreOfficeIntegrationTests(unittest.TestCase):
                 except Exception:
                     pass
 
+    def test_primary_profile_bootstraps_missing_profile_without_resetting_user_data(self):
+        archive = io.BytesIO()
+        with zipfile.ZipFile(archive, "w", zipfile.ZIP_DEFLATED) as docx:
+            docx.writestr(
+                "[Content_Types].xml",
+                '<?xml version="1.0" encoding="UTF-8"?>'
+                '<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">'
+                '<Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>'
+                '<Default Extension="xml" ContentType="application/xml"/>'
+                '<Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/>'
+                '</Types>',
+            )
+            docx.writestr(
+                "_rels/.rels",
+                '<?xml version="1.0" encoding="UTF-8"?>'
+                '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">'
+                '<Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/>'
+                '</Relationships>',
+            )
+            docx.writestr(
+                "word/document.xml",
+                '<?xml version="1.0" encoding="UTF-8"?>'
+                '<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main">'
+                '<w:body><w:p><w:r><w:t>first use profile fixture</w:t></w:r></w:p>'
+                '<w:sectPr/></w:body></w:document>',
+            )
+        config = WordDocumentConfig(
+            root_attributes={"status": "edit"},
+            permissions={}, settings=(), fields=(), optional_attributes=(),
+            requested_types=(),
+        )
+        request = EditWordDocumentRequest(
+            config=config, document_bytes=archive.getvalue(),
+            sign_data_text="", extra_parameters={},
+        )
+        with tempfile.TemporaryDirectory(prefix="emwat-profile-first-use-") as directory:
+            profile_root = Path(directory) / "profile"
+            self.assertFalse(profile_root.exists())
+            adapter = LibreOfficeAdapter(
+                headless=True,
+                connect_timeout_seconds=30,
+                close_timeout_seconds=15,
+                use_primary_profile=True,
+                primary_profile_root=profile_root,
+            )
+            handle = None
+            try:
+                handle = adapter.open_document(
+                    request, on_modified=lambda: 1, on_saved=lambda: None
+                )
+                manager = adapter._primary_profile_manager
+                self.assertTrue(
+                    (profile_root / "user" / "registrymodifications.xcu").is_file(),
+                    "first-use bootstrap did not initialize the primary profile",
+                )
+                self.assertTrue(manager.process_owned)
+                self.assertEqual(manager.active_session_count, 1)
+                self.assertIn("first use profile fixture", handle.document.getText().getString())
+                handle.document.close(True)
+                adapter.wait_for_close(handle)
+                adapter.export_final_document(handle)
+            finally:
+                adapter.shutdown()
+            self.assertFalse(manager.is_process_alive())
+            self.assertFalse(manager.process_owned)
+
     def test_primary_profile_open_failure_releases_only_failed_document_lease(self):
         archive = io.BytesIO()
         with zipfile.ZipFile(archive, "w", zipfile.ZIP_DEFLATED) as invalid_docx:
