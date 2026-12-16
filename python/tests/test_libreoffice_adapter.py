@@ -123,6 +123,35 @@ class LibreOfficeAdapterUnitTests(unittest.TestCase):
             }],
         )
 
+    def test_shared_process_cleanup_releases_only_its_document_lease(self):
+        with tempfile.TemporaryDirectory(prefix="emwat-shared-cleanup-") as directory:
+            lease = object()
+            released = []
+
+            class Manager:
+                def release(self, value):
+                    released.append(value)
+
+            process = FakeProcess()
+            handle = _OfficeHandle(
+                process=process,
+                document=object(),
+                close_listener=None,
+                work_dir=Path(directory),
+                recovery_session_id="shared-cleanup",
+                process_lease=lease,
+                shared_process=True,
+            )
+            adapter = LibreOfficeAdapter()
+            adapter._primary_profile_manager = Manager()
+            with patch("emwat_linux.libreoffice_adapter._stop_process") as stop:
+                adapter._cleanup(handle)
+                adapter._cleanup(handle)
+            stop.assert_not_called()
+            self.assertEqual(released, [lease])
+            self.assertIsNone(handle.process_lease)
+            self.assertIsNone(process.returncode)
+
     def test_cleanup_failure_is_recorded_and_preserves_profile(self):
         with tempfile.TemporaryDirectory(prefix="emwat-cleanup-failure-") as directory:
             work_dir = Path(directory) / "office-session"
