@@ -59,10 +59,12 @@ class DecodedExternalParameterSegment:
 
     @property
     def payload_length_bytes(self) -> int:
+        """Length of this decoder's byte representation, not image dimensions."""
         return len(self.payload)
 
     @property
     def meets_native_minimum_size(self) -> bool:
+        """Byte-length proxy for the native 0x400 gate; not path-encoding proof."""
         return len(self.payload) >= 1024
 
 
