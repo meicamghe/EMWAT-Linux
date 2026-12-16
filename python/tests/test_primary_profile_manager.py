@@ -148,6 +148,10 @@ class PrimaryProfileOfficeManagerTests(unittest.TestCase):
         self.assertTrue(manager.process_owned)
         self.assertIs(manager._process, process)
         self.assertEqual(manager.active_session_count, 0)
+        with self.assertRaisesRegex(RuntimeError, "startup_cleanup_pending"):
+            manager.acquire()
+        self.assertIs(manager._process, process)
+        self.assertEqual(manager.active_session_count, 0)
 
     def test_shutdown_never_kills_a_process_that_was_not_started_by_manager(self):
         manager = PrimaryProfileOfficeManager(
