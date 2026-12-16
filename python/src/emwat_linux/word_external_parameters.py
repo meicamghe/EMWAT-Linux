@@ -1,8 +1,11 @@
 """Resolve and decode WordConfig external parameters using verified native rules.
 
 The native GetCaptionItemFont path selects paramId=signData, splits its value
-by the caption field separator, decodes each segment, and calls SetFieldValue.
-Segments meeting the 1,024-byte threshold continue to MakeImageList/AddImageToDoc.
+by the caption-item delimiter, decodes each segment, and passes the result
+through SetFieldValue into image/caption processing. Later native tracing shows
+that the decoded segment is consumed as an image filename/path by IG_load_file,
+not as raw image-file bytes. This module only returns bounded decoded bytes; it
+does not interpret a path, read an image, or stage/insert an image.
 Binding remains metadata-only by default; decoding is an explicit operation.
 """
 from __future__ import annotations
@@ -40,6 +43,14 @@ class ExternalParameterBinding:
 
 @dataclass(frozen=True)
 class DecodedExternalParameterSegment:
+    """One decoded SignData string segment, not an image-file byte buffer.
+
+    The native consumer converts the segment to a string/path for ImageGear
+    loading. The byte representation here is intentionally opaque because the
+    Windows path encoding and request-scoped file producer/lifetime are not
+    yet established.
+    """
+
     field_index: int
     field_id: str
     parameter_id: str
@@ -61,19 +72,24 @@ def decode_external_parameter_segments(
     max_segments: int = 128,
     max_total_decoded_bytes: int = 64 * 1024 * 1024,
 ) -> tuple[DecodedExternalParameterSegment, ...]:
-    """Decode one external image parameter into native-style image segments.
+    """Decode one external SignData parameter into opaque string-segment bytes.
 
-    Static analysis of GetCaptionItemFont and SetFieldValue confirms that the
-    native path splits by the field separator, then applies either
-    urlencoded decoding (including plus-to-space) or base64 decoding to each
-    segment. The native image path rejects decoded segments shorter than 1024
-    bytes before writing JPG files. This helper returns short segments with
-    meets_native_minimum_size=False so callers can skip them without losing
-    diagnostic evidence.
+    Static analysis confirms the native path splits by the caption-item
+    delimiter, then applies urlencoded decoding (including plus-to-space) or
+    Base64 decoding to each segment. The native 0x400 gate is recorded here as
+    a decoded-byte-length diagnostic; equivalence to UnicodeString code-unit
+    length for non-ASCII paths is not established.
+
+    Important: native tracing shows the decoded value is passed as a filename/
+    path to ImageGear IG_load_file. It is not the image file's contents. This
+    helper therefore never writes segments to .jpg files and never loads them.
+    The Windows-side path producer, encoding, staging directory and lifetime
+    remain unresolved.
 
     concater and concator are intentionally not used here; they remain
-    distinct metadata because this verified signData path uses separator.
-    """
+    distinct metadata because the verified SignData split uses its caption
+    item's delimiter (represented by separator in the paired capture).
+    ""
     if not isinstance(binding, ExternalParameterBinding):
         raise TypeError("invalid_external_parameter_binding")
     if type(max_segments) is not int or max_segments <= 0:
