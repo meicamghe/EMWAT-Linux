@@ -1,6 +1,9 @@
 import unittest
 
-from emwat_linux.writer_inspector import inspect_writer_document
+from emwat_linux.writer_inspector import (
+    inspect_writer_document,
+    inspect_writer_protection,
+)
 
 
 class FakeContainer:
@@ -234,6 +237,71 @@ class FakeParagraphAnchor(FakeAnchor):
         return FakeParagraphText()
 
 
+class FakePropertyValue:
+    def __init__(self, name, value):
+        self.Name = name
+        self.Value = value
+
+
+class FakeWriterSettings:
+    def __init__(self, protect_form):
+        self.protect_form = protect_form
+
+    def getPropertyValue(self, name):
+        if name != "ProtectForm":
+            raise AssertionError("unexpected settings property")
+        return self.protect_form
+
+
+class ProtectedLegacyDoc(FakeDocument):
+    def createInstance(self, service_name):
+        if service_name != "com.sun.star.document.Settings":
+            raise AssertionError("unexpected service")
+        return FakeWriterSettings(True)
+
+    def getPropertyValue(self, name):
+        if name != "InteropGrabBag":
+            raise AssertionError("unexpected document property")
+        return (
+            FakePropertyValue("FormPasswordHash", 987654321),
+            FakePropertyValue("DocumentProtection", ()),
+        )
+
+
+class ProtectedDocx(FakeDocument):
+    def createInstance(self, service_name):
+        if service_name != "com.sun.star.document.Settings":
+            raise AssertionError("unexpected service")
+        return FakeWriterSettings(False)
+
+    def getPropertyValue(self, name):
+        if name != "InteropGrabBag":
+            raise AssertionError("unexpected document property")
+        return (
+            FakePropertyValue(
+                "DocumentProtection",
+                (
+                    FakePropertyValue("edit", "readOnly"),
+                    FakePropertyValue("enforcement", "1"),
+                    FakePropertyValue("hash", "private-hash"),
+                    FakePropertyValue("salt", "private-salt"),
+                ),
+            ),
+        )
+
+
+class UnprotectedWriterDocument(FakeDocument):
+    def createInstance(self, service_name):
+        if service_name != "com.sun.star.document.Settings":
+            raise AssertionError("unexpected service")
+        return FakeWriterSettings(False)
+
+    def getPropertyValue(self, name):
+        if name != "InteropGrabBag":
+            raise AssertionError("unexpected document property")
+        return ()
+
+
 class WriterInspectorTests(unittest.TestCase):
     def test_classifies_special_date_and_number_anchor_markers_without_exposing_text(self):
         markers = (
@@ -345,6 +413,31 @@ class WriterInspectorTests(unittest.TestCase):
         self.assertEqual(catalog.bookmarks, ())
         self.assertIn("getBookmarks_unavailable", catalog.inspection_warnings)
         self.assertEqual(len(catalog.inspection_warnings), 1)
+
+    def test_detects_legacy_doc_form_protection_without_exposing_hash(self):
+        report = inspect_writer_protection(ProtectedLegacyDoc())
+        self.assertTrue(report.inspection_available)
+        self.assertTrue(report.is_protected)
+        self.assertEqual(report.mode, "forms")
+        self.assertIn("writer_protect_form", report.sources)
+        self.assertIn("legacy_doc_form_password_hash", report.sources)
+        self.assertNotIn("987654321", repr(report))
+
+    def test_detects_enforced_word_docx_read_only_protection_without_hash_or_salt(self):
+        report = inspect_writer_protection(ProtectedDocx())
+        self.assertTrue(report.inspection_available)
+        self.assertTrue(report.is_protected)
+        self.assertEqual(report.mode, "readOnly")
+        self.assertIs(report.enforced, True)
+        self.assertIn("word_document_protection", report.sources)
+        self.assertNotIn("private-hash", repr(report))
+        self.assertNotIn("private-salt", repr(report))
+
+    def test_reports_unprotected_writer_document(self):
+        report = inspect_writer_protection(UnprotectedWriterDocument())
+        self.assertTrue(report.inspection_available)
+        self.assertFalse(report.is_protected)
+        self.assertEqual(report.sources, ())
 
     def test_returns_sorted_structural_metadata_without_document_text(self):
         catalog = inspect_writer_document(FakeDocument())
