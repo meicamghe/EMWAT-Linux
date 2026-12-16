@@ -98,10 +98,14 @@ def create_libreoffice_bridge_server(
         office = LibreOfficeAdapter(
             recovery_store=recovery_store,
             diagnostics_enabled=diagnostics_enabled,
+            use_primary_profile=True,
         )
     else:
         diagnostics_enabled = os.environ.get("EMWAT_DIAGNOSTICS", "1").strip() != "0"
-        office = LibreOfficeAdapter(diagnostics_enabled=diagnostics_enabled)
+        office = LibreOfficeAdapter(
+            diagnostics_enabled=diagnostics_enabled,
+            use_primary_profile=True,
+        )
     from emwat_linux.local_payload_capture import create_default_local_payload_capture
 
     payload_capture = create_default_local_payload_capture()
@@ -116,7 +120,7 @@ def create_libreoffice_bridge_server(
     )
     registered_handlers = dict(additional_handlers or {})
     registered_handlers["EditWordDocument"] = edit_word_handler
-    return create_bridge_server(
+    server = create_bridge_server(
         allowed_origins=allowed_origins,
         allowed_parent_origins=allowed_parent_origins,
         handlers=registered_handlers,
@@ -126,3 +130,7 @@ def create_libreoffice_bridge_server(
         max_response_bytes=max_response_bytes,
         socket_timeout_seconds=socket_timeout_seconds,
     )
+    office_shutdown = getattr(office, "shutdown", None)
+    if callable(office_shutdown):
+        server.add_close_callback(office_shutdown)
+    return server
