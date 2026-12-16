@@ -277,7 +277,7 @@ class LibreOfficeIntegrationTests(unittest.TestCase):
             'A/123</field></fields></word-document>'.encode("utf-8")
         ).decode("ascii"))
         empty_config = parse_word_config(base64.b64encode(
-            b"<word-document status="edit"><fields></fields></word-document>"
+            b'<word-document status="edit"><fields></fields></word-document>'
         ).decode("ascii"))
         adapter = LibreOfficeAdapter(
             headless=True,
@@ -831,7 +831,7 @@ class LibreOfficeIntegrationTests(unittest.TestCase):
             .encode("utf-8")
         ).decode("ascii"))
         empty_config = parse_word_config(base64.b64encode(
-            b"<word-document status="edit"><fields></fields></word-document>"
+            b'<word-document status="edit"><fields></fields></word-document>'
         ).decode("ascii"))
         adapter = LibreOfficeAdapter(
             headless=True,
