@@ -9,14 +9,12 @@ lease is released independently while the process remains alive.
 from __future__ import annotations
 
 from dataclasses import dataclass
-import os
 from pathlib import Path
 import socket
 import subprocess
 import uuid
 from threading import RLock
 from typing import Callable
-from urllib.parse import quote
 
 from emwat_linux.primary_profile_probe import (
     PrimaryProfileProbe,
@@ -201,16 +199,20 @@ class PrimaryProfileOfficeManager:
                 raise RuntimeError("primary_office_desktop_unavailable")
             self._context = context
             self._desktop = desktop
-        except Exception:
+        except Exception as startup_error:
             # Only this manager's newly spawned process is eligible for cleanup.
+            # If it cannot be reaped, retain ownership metadata so a later
+            # shutdown/recovery path can still account for the live process.
             if process.poll() is None:
                 process.terminate()
                 try:
                     process.wait(timeout=2)
-                except subprocess.TimeoutExpired:
-                    pass
+                except subprocess.TimeoutExpired as cleanup_error:
+                    raise RuntimeError(
+                        "primary_office_startup_cleanup_timeout"
+                    ) from cleanup_error
             self._clear_process_state()
-            raise
+            raise startup_error
 
     def _reset_dead_process(self) -> None:
         if self._process is not None and self._process.poll() is None:
