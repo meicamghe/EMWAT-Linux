@@ -71,6 +71,137 @@ class WriterDocumentCatalog:
     text_frame_details: tuple[WriterTextFrameInfo, ...] = ()
 
 
+@dataclass(frozen=True)
+class WriterProtectionReport:
+    """Value-free summary of imported Word/Writer edit protection."""
+
+    inspection_available: bool
+    is_protected: bool
+    mode: str | None = None
+    enforced: bool | None = None
+    sources: tuple[str, ...] = ()
+    warnings: tuple[str, ...] = ()
+
+
+def _property_sequence_map(value: object) -> dict[str, object]:
+    """Read property names/values from a UNO PropertyValue sequence only."""
+    result: dict[str, object] = {}
+    if isinstance(value, dict):
+        return {str(key): item for key, item in value.items() if isinstance(key, str)}
+    try:
+        iterator = iter(value)
+    except TypeError:
+        return result
+    for item in iterator:
+        name = getattr(item, "Name", None)
+        if isinstance(name, str) and name:
+            result[name] = getattr(item, "Value", None)
+    return result
+
+
+def _protection_truth(value: object) -> bool | None:
+    if isinstance(value, bool):
+        return value
+    if isinstance(value, int) and value in (0, 1):
+        return bool(value)
+    if isinstance(value, str):
+        lowered = value.strip().casefold()
+        if lowered in {"1", "true", "yes", "on"}:
+            return True
+        if lowered in {"0", "false", "no", "off", ""}:
+            return False
+    return None
+
+
+def inspect_writer_protection(document: object) -> WriterProtectionReport:
+    """Detect imported Word document protection without reading password data.
+
+    Writer exposes legacy Word form protection through the document Settings
+    service (ProtectForm) and the InteropGrabBag (FormPasswordHash). OOXML
+    restrictions are preserved in InteropGrabBag.DocumentProtection. Only
+    the presence of the hash is observed; hash/salt/password values are never
+    returned, logged, or included in repr.
+    """
+    warnings: list[str] = []
+    sources: set[str] = set()
+    known = False
+    protected = False
+    mode: str | None = None
+    enforced: bool | None = None
+    protect_form: bool | None = None
+    form_hash_present = False
+
+    create_instance = getattr(document, "createInstance", None)
+    if callable(create_instance):
+        try:
+            settings = create_instance("com.sun.star.document.Settings")
+            value = settings.getPropertyValue("ProtectForm")
+            if isinstance(value, bool):
+                protect_form = value
+                known = True
+                if value:
+                    protected = True
+                    mode = "forms"
+                    sources.add("writer_protect_form")
+        except Exception:
+            warnings.append("writer_protect_form_unavailable")
+    else:
+        warnings.append("writer_settings_service_unavailable")
+
+    get_property = getattr(document, "getPropertyValue", None)
+    if callable(get_property):
+        try:
+            grab_bag = _property_sequence_map(get_property("InteropGrabBag"))
+            known = True
+            form_hash_present = "FormPasswordHash" in grab_bag
+            document_protection = _property_sequence_map(
+                grab_bag.get("DocumentProtection", ())
+            )
+            if document_protection:
+                candidate_mode = document_protection.get("edit")
+                mode = candidate_mode if isinstance(candidate_mode, str) else mode
+                enforced = _protection_truth(document_protection.get("enforcement"))
+                if enforced is True and mode:
+                    protected = True
+                    sources.add("word_document_protection")
+            if protect_form is True and form_hash_present:
+                protected = True
+                sources.add("legacy_doc_form_password_hash")
+        except Exception:
+            warnings.append("writer_interop_grab_bag_unavailable")
+    else:
+        warnings.append("writer_interop_grab_bag_unavailable")
+
+    get_sections = getattr(document, "getTextSections", None)
+    if callable(get_sections):
+        try:
+            sections = get_sections()
+            names = tuple(sections.getElementNames())
+            known = True
+            for name in names:
+                section = sections.getByName(name)
+                try:
+                    section_protected = section.getPropertyValue("IsProtected")
+                except Exception:
+                    continue
+                if section_protected is True:
+                    protected = True
+                    mode = mode or "protected_sections"
+                    sources.add("writer_protected_section")
+                    break
+        except Exception:
+            warnings.append("writer_protected_sections_unavailable")
+
+    return WriterProtectionReport(
+        inspection_available=known,
+        is_protected=protected,
+        mode=mode,
+        enforced=enforced,
+        sources=tuple(sorted(sources)),
+        warnings=tuple(dict.fromkeys(warnings)),
+    )
+
+
 def _element_names(container: object, warning_code: str, warnings: list[str]) -> tuple[str, ...]:
     getter = getattr(container, "getElementNames", None)
     if not callable(getter):
@@ -472,5 +603,7 @@ __all__ = [
     "WriterGraphicObjectInfo",
     "WriterTextFieldInfo",
     "WriterTextFrameInfo",
+    "WriterProtectionReport",
     "inspect_writer_document",
+    "inspect_writer_protection",
 ]
