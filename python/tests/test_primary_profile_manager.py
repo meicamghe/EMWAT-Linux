@@ -127,6 +127,28 @@ class PrimaryProfileOfficeManagerTests(unittest.TestCase):
         manager.release(lease)
         manager.shutdown()
 
+
+    def test_startup_cleanup_timeout_preserves_process_ownership(self):
+        class StuckProcess(FakeProcess):
+            def terminate(self):
+                self.terminated = True
+
+            def wait(self, timeout=None):
+                raise subprocess.TimeoutExpired("soffice", timeout)
+
+        process = StuckProcess(["soffice"])
+        manager = PrimaryProfileOfficeManager(
+            profile_root="/tmp/emwat-primary-profile-stuck",
+            process_factory=lambda command, **kwargs: process,
+            connector=Mock(side_effect=RuntimeError("uno_connect_failed")),
+            probe=self.available_probe,
+        )
+        with self.assertRaisesRegex(RuntimeError, "startup_cleanup_timeout"):
+            manager.acquire()
+        self.assertTrue(manager.process_owned)
+        self.assertIs(manager._process, process)
+        self.assertEqual(manager.active_session_count, 0)
+
     def test_shutdown_never_kills_a_process_that_was_not_started_by_manager(self):
         manager = PrimaryProfileOfficeManager(
             profile_root="/tmp/emwat-primary-profile-unowned",
