@@ -1,0 +1,231 @@
+"""Owned LibreOffice process manager for the user's primary profile.
+
+The manager is deliberately conservative: it starts only when the read-only
+profile probe reports the primary profile as available. It never removes lock
+files, attaches to an unverified desktop process, or terminates a process it
+did not start. Document sessions share the returned UNO context/desktop; each
+lease is released independently while the process remains alive.
+"""
+from __future__ import annotations
+
+from dataclasses import dataclass
+import os
+from pathlib import Path
+import socket
+import subprocess
+from threading import RLock
+from typing import Callable
+from urllib.parse import quote
+
+from emwat_linux.primary_profile_probe import (
+    PrimaryProfileProbe,
+    default_primary_profile_root,
+    probe_primary_profile,
+)
+
+
+class PrimaryProfileConflict(RuntimeError):
+    """The user's primary profile cannot safely be claimed by this manager."""
+
+    def __init__(self, status: str) -> None:
+        self.status = status
+        super().__init__(f"primary_profile_unavailable:{status}")
+
+
+@dataclass(frozen=True)
+class OfficeProcessLease:
+    """A document's reference to the manager-owned office process."""
+
+    token: str
+    process: subprocess.Popen[bytes]
+    port: int
+    context: object
+    desktop: object
+
+
+class PrimaryProfileOfficeManager:
+    """Own one persistent visible LibreOffice process on the primary profile.
+
+    The connector callback must resolve the manager's loopback UNO socket and
+    return its component context. It is injected so this module can be tested
+    without importing PyUNO. The manager owns process lifetime; callers own
+    document lifetime and must release every lease after closing a document.
+    """
+
+    def __init__(
+        self,
+        *,
+        soffice_path: str = "soffice",
+        profile_root: str | Path | None = None,
+        process_factory: Callable[..., subprocess.Popen[bytes]] = subprocess.Popen,
+        connector: Callable[[int, subprocess.Popen[bytes]], object],
+        probe: Callable[..., PrimaryProfileProbe] = probe_primary_profile,
+        headless: bool = False,
+    ) -> None:
+        if not isinstance(headless, bool):
+            raise TypeError("headless_must_be_boolean")
+        self._soffice_path = soffice_path
+        self._profile_root = (
+            Path(profile_root).expanduser()
+            if profile_root is not None
+            else default_primary_profile_root()
+        )
+        self._process_factory = process_factory
+        self._connector = connector
+        self._probe = probe
+        self._headless = headless
+        self._lock = RLock()
+        self._process: subprocess.Popen[bytes] | None = None
+        self._port: int | None = None
+        self._context: object | None = None
+        self._desktop: object | None = None
+        self._leases: dict[str, OfficeProcessLease] = {}
+        self._owns_process = False
+
+    @property
+    def profile_root(self) -> Path:
+        return self._profile_root
+
+    @property
+    def active_session_count(self) -> int:
+        with self._lock:
+            return len(self._leases)
+
+    @property
+    def process_owned(self) -> bool:
+        with self._lock:
+            return self._owns_process
+
+    def acquire(self) -> OfficeProcessLease:
+        """Return a lease on the shared process, starting it once if needed."""
+        with self._lock:
+            if self._process is not None and self._process.poll() is None:
+                return self._new_lease()
+            if self._leases:
+                raise RuntimeError("primary_office_process_lost_with_active_sessions")
+            self._reset_dead_process()
+            report = self._probe(self._profile_root)
+            if not report.available:
+                raise PrimaryProfileConflict(report.status)
+            self._start()
+            return self._new_lease()
+
+    def release(self, lease: OfficeProcessLease) -> None:
+        """Release one document reference without stopping the shared office."""
+        if not isinstance(lease, OfficeProcessLease):
+            raise TypeError("invalid_primary_office_lease")
+        with self._lock:
+            current = self._leases.get(lease.token)
+            if current != lease:
+                raise RuntimeError("primary_office_lease_not_active")
+            del self._leases[lease.token]
+
+    def shutdown(self, *, terminate_timeout: float = 5.0) -> None:
+        """Stop only this manager's process, and only after all documents release."""
+        with self._lock:
+            if self._leases:
+                raise RuntimeError("primary_office_has_active_sessions")
+            process = self._process
+            if process is None:
+                return
+            if not self._owns_process:
+                raise RuntimeError("refusing_to_stop_unowned_office_process")
+            if process.poll() is None:
+                process.terminate()
+                try:
+                    process.wait(timeout=terminate_timeout)
+                except subprocess.TimeoutExpired:
+                    # Do not escalate to SIGKILL: the profile may now be shared
+                    # with a desktop-forwarded process. Preserve it for recovery.
+                    raise RuntimeError("primary_office_shutdown_timeout")
+            self._clear_process_state()
+
+    def _new_lease(self) -> OfficeProcessLease:
+        assert self._process is not None
+        assert self._port is not None
+        assert self._context is not None
+        assert self._desktop is not None
+        # A monotonic in-process token avoids collisions without exposing paths
+        # or process command lines in diagnostics.
+        token = f"office-session-{len(self._leases) + 1}-{id(object())}"
+        while token in self._leases:
+            token += "-next"
+        lease = OfficeProcessLease(
+            token=token,
+            process=self._process,
+            port=self._port,
+            context=self._context,
+            desktop=self._desktop,
+        )
+        self._leases[token] = lease
+        return lease
+
+    def _start(self) -> None:
+        self._profile_root.mkdir(parents=True, exist_ok=True)
+        with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as sock:
+            sock.bind(("127.0.0.1", 0))
+            port = int(sock.getsockname()[1])
+        accept = (
+            f"--accept=socket,host=127.0.0.1,port={port};urp;StarOffice.ServiceManager"
+        )
+        profile_url = self._profile_root.resolve().as_uri()
+        command = [
+            self._soffice_path,
+            accept,
+            "--norestore",
+            "--nodefault",
+            *(["--headless"] if self._headless else []),
+            "--nofirststartwizard",
+            f"-env:UserInstallation={profile_url}",
+        ]
+        process = self._process_factory(
+            command,
+            stdin=subprocess.DEVNULL,
+            stdout=subprocess.DEVNULL,
+            stderr=subprocess.DEVNULL,
+            start_new_session=True,
+        )
+        self._process = process
+        self._port = port
+        self._owns_process = True
+        try:
+            context = self._connector(port, process)
+            if process.poll() is not None:
+                raise RuntimeError("primary_office_exited_during_startup")
+            manager = context.ServiceManager
+            desktop = manager.createInstanceWithContext(
+                "com.sun.star.frame.Desktop", context
+            )
+            if desktop is None:
+                raise RuntimeError("primary_office_desktop_unavailable")
+            self._context = context
+            self._desktop = desktop
+        except Exception:
+            # Only this manager's newly spawned process is eligible for cleanup.
+            if process.poll() is None:
+                process.terminate()
+                try:
+                    process.wait(timeout=2)
+                except subprocess.TimeoutExpired:
+                    pass
+            self._clear_process_state()
+            raise
+
+    def _reset_dead_process(self) -> None:
+        if self._process is not None and self._process.poll() is None:
+            return
+        self._clear_process_state()
+
+    def _clear_process_state(self) -> None:
+        self._process = None
+        self._port = None
+        self._context = None
+        self._desktop = None
+        self._owns_process = False
+
+
+__all__ = [
+    "OfficeProcessLease",
+    "PrimaryProfileConflict",
+    "PrimaryProfileOfficeManager",
+]
