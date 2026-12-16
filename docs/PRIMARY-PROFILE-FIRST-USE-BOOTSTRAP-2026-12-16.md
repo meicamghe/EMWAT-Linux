@@ -1,33 +1,38 @@
 # LibreOffice primary-profile first-use bootstrap — 2026-12-16
 
-## Problem
+## Race-safe startup policy
 
-The shared primary-profile manager previously accepted only an already
-initialized LibreOffice profile. On a clean Ubuntu account, the profile may
-not exist yet, so the first Almas document request failed closed even though
-there was no competing desktop LibreOffice process.
+A separate short-lived `--terminate_after_init` process is not used. There
+would be a gap between profile initialization and the persistent UNO process,
+and a desktop LibreOffice launch could claim the profile during that gap. A
+second `soffice` invocation may also be forwarded to an already-running
+desktop process, so a first-use initializer must never be treated as an
+isolated harmless command.
 
-## Policy
+## Implementation
 
-- Probe /proc for an existing same-user LibreOffice process before deciding
-  that an absent profile is safe to initialize. This avoids racing a desktop
-  process that is creating the default profile.
-- Only the exact not_found state is eligible for bootstrap.
-- Bootstrap runs LibreOffice once in headless --terminate_after_init mode
-  against the exact primary-profile URI, with no UNO listener. The persistent
-  shared process starts only after the read-only probe reports the initialized
-  profile as available.
-- Existing not_initialized, locked, unsafe, process-detected, and
-  inspection-unavailable profiles remain non-destructive conflicts.
-- No existing profile directory, registry, lock, user settings, or desktop
-  process is deleted, reset, overwritten, or attached to.
+- Probe the default profile and same-user LibreOffice processes before startup.
+- An existing, initialized, unlocked profile may be started only after its
+  owner, registry and filesystem type/permissions pass validation.
+- A genuinely absent profile is started directly by the long-lived
+  manager-owned LibreOffice process. That same process creates the profile,
+  acquires LibreOffice's own profile lock, exposes the manager's private
+  loopback UNO listener and remains alive for document leases.
+- The process must remain alive in the manager-created process group while
+  UNO connects. A forwarded command that exits cannot be accepted as the
+  manager-owned office.
+- After UNO connects on first use, the manager validates that LibreOffice
+  created a real, owner-owned profile registry before issuing a document
+  lease.
+- Partial, locked, unsafe, process-detected and uninspectable states remain
+  fail-closed. No existing profile or desktop process is reset, attached to,
+  or terminated.
 
 ## Validation
 
-- Unit coverage verifies a missing profile is initialized before the manager
-  starts its persistent process.
-- Unit coverage verifies a partially initialized profile is not repaired or
-  reset.
+- Unit coverage verifies a missing profile is created by the same persistent
+  process that owns the UNO listener, with no second initializer command.
+- Unit coverage verifies a partially initialized profile is not repaired.
 - A real UNO integration test starts from an absent profile, opens a DOCX,
   checks the generated registry, closes the document, and verifies the owned
   shared process exits on adapter shutdown.
