@@ -631,7 +631,7 @@ class LibreOfficeIntegrationTests(unittest.TestCase):
 
         request = EditWordDocumentRequest(
             config=WordDocumentConfig(
-                root_attributes={},
+                root_attributes={"status": "edit"},
                 permissions={},
                 settings=(),
                 fields=(),
