@@ -9,6 +9,9 @@ keeps its own lifecycle contract.
 
 ## Process and document lifecycle
 
+- The manager takes a per-profile `flock` in the user's private EMWAT state
+  directory before probing or starting LibreOffice, preventing overlapping
+  service processes from claiming the same primary profile.
 - The manager probes the user's primary profile before starting LibreOffice.
 - A successful manager start owns one dedicated LibreOffice process group,
   UNO component context, and desktop.
