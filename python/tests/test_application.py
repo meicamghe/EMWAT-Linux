@@ -133,6 +133,7 @@ class ApplicationCompositionTests(unittest.TestCase):
                 adapter_type.assert_called_once_with(
                     recovery_store=recovery_store,
                     diagnostics_enabled=True,
+                    use_primary_profile=True,
                 )
             finally:
                 server.server_close()
@@ -147,7 +148,10 @@ class ApplicationCompositionTests(unittest.TestCase):
                 port=self.free_port(),
             )
             try:
-                adapter_type.assert_called_once_with(diagnostics_enabled=True)
+                adapter_type.assert_called_once_with(
+                    diagnostics_enabled=True,
+                    use_primary_profile=True,
+                )
             finally:
                 server.server_close()
 
@@ -161,7 +165,10 @@ class ApplicationCompositionTests(unittest.TestCase):
                 port=self.free_port(),
             )
             try:
-                adapter_type.assert_called_once_with(diagnostics_enabled=False)
+                adapter_type.assert_called_once_with(
+                    diagnostics_enabled=False,
+                    use_primary_profile=True,
+                )
             finally:
                 server.server_close()
 
@@ -198,6 +205,24 @@ class ApplicationCompositionTests(unittest.TestCase):
                 )
             finally:
                 server.server_close()
+
+    def test_bridge_server_close_invokes_office_shutdown_callback(self):
+        class FakeOffice:
+            def __init__(self):
+                self.shutdown_calls = 0
+
+            def shutdown(self):
+                self.shutdown_calls += 1
+
+        office = FakeOffice()
+        server = create_libreoffice_bridge_server(
+            allowed_origins=frozenset({"http://127.0.0.1"}),
+            office_adapter=office,
+            cancel_response_factory=lambda _result, _request: BridgeResponse(b"cancelled"),
+            port=self.free_port(),
+        )
+        server.server_close()
+        self.assertEqual(office.shutdown_calls, 1)
 
     def test_libreoffice_factory_connects_editword_handler_and_fake_office(self):
         class FakeOffice:

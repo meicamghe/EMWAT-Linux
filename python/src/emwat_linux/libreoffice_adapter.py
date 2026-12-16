@@ -44,6 +44,11 @@ from emwat_linux.template_mapping import (
     inspect_template_mapping,
 )
 from emwat_linux.image_mapping import ImageMappingInventory, inspect_word_image_mapping
+from emwat_linux.primary_profile_manager import (
+    OfficeProcessLease,
+    PrimaryProfileOfficeManager,
+)
+from emwat_linux.primary_profile_probe import PrimaryProfileProbe, probe_primary_profile
 from emwat_linux.local_diagnostics import LocalDiagnosticCollector
 from emwat_linux.word_config import WordDocumentConfig
 from emwat_linux.word_config_apply import (
@@ -372,8 +377,12 @@ class _OfficeHandle:
         work_dir: Path,
         recovery_session_id: str,
         read_only: bool = False,
+        process_lease: OfficeProcessLease | None = None,
+        shared_process: bool = False,
     ) -> None:
         self.process = process
+        self.process_lease = process_lease
+        self.shared_process = shared_process
         self.document = document
         self.close_listener = close_listener
         self.work_dir = work_dir
@@ -431,6 +440,9 @@ class LibreOfficeAdapter:
         recovery_interval_seconds: float = 10.0,
         diagnostics_enabled: bool = False,
         diagnostics_root: str | Path | None = None,
+        use_primary_profile: bool = False,
+        primary_profile_root: str | Path | None = None,
+        primary_profile_probe: Callable[..., PrimaryProfileProbe] = probe_primary_profile,
     ) -> None:
         def positive_finite_seconds(value: object) -> bool:
             if isinstance(value, bool) or not isinstance(value, (int, float)):
@@ -458,7 +470,25 @@ class LibreOfficeAdapter:
         self._recovery_interval = recovery_interval_seconds
         if not isinstance(diagnostics_enabled, bool):
             raise TypeError("diagnostics_enabled_must_be_boolean")
+        if not isinstance(use_primary_profile, bool):
+            raise TypeError("use_primary_profile_must_be_boolean")
         self._diagnostics = LocalDiagnosticCollector(diagnostics_root) if diagnostics_enabled else None
+        self._primary_profile_manager = (
+            PrimaryProfileOfficeManager(
+                soffice_path=self._soffice_path,
+                process_factory=self._process_factory,
+                connector=self._connect,
+                profile_root=primary_profile_root,
+                probe=primary_profile_probe,
+                headless=self._headless,
+            )
+            if use_primary_profile else None
+        )
+
+    def shutdown(self) -> None:
+        """Shut down the adapter-owned primary-profile process after all leases release."""
+        if self._primary_profile_manager is not None:
+            self._primary_profile_manager.shutdown()
 
     def _record_lifecycle(
         self,
@@ -510,7 +540,12 @@ class LibreOfficeAdapter:
         deadline = time.monotonic() + self._connect_timeout
         last_error: Exception | None = None
         while time.monotonic() < deadline:
-            if process.poll() is not None:
+            process_alive = (
+                self._primary_profile_manager.is_process_alive(process)
+                if self._primary_profile_manager is not None
+                else process.poll() is None
+            )
+            if not process_alive:
                 raise RuntimeError("libreoffice_process_exited_before_uno_ready")
             try:
                 return resolver.resolve(target)
@@ -534,6 +569,8 @@ class LibreOfficeAdapter:
         """
         work_dir = Path(tempfile.mkdtemp(prefix="emwat-lo-"))
         process: subprocess.Popen[bytes] | None = None
+        lease: OfficeProcessLease | None = None
+        document: object | None = None
         recovery_session_id: str | None = None
         handle: _OfficeHandle | None = None
         try:
@@ -544,33 +581,43 @@ class LibreOfficeAdapter:
             saved_state_path = work_dir / "last-saved.doc"
             profile_path = work_dir / "profile"
             source_path.write_bytes(request.document_bytes)
-            port = _unused_loopback_port()
-            accept = (
-                f"--accept=socket,host=127.0.0.1,port={port};urp;StarOffice.ServiceManager"
-            )
-            profile_url = _file_url(profile_path)
-            process = self._process_factory(
-                [
-                    self._soffice_path,
-                    accept,
-                    "--norestore",
-                    "--nodefault",
-                    *(["--headless"] if self._headless else []),
-                    "--nofirststartwizard",
-                    f"-env:UserInstallation={profile_url}",
-                ],
-                stdin=subprocess.DEVNULL,
-                stdout=subprocess.DEVNULL,
-                stderr=subprocess.DEVNULL,
-                start_new_session=True,
-            )
-            self._record_lifecycle(recovery_session_id, "process_started", process=process)
-            context = self._connect(port, process)
-            self._record_lifecycle(recovery_session_id, "uno_connected")
-            manager = context.ServiceManager
-            desktop = manager.createInstanceWithContext(
-                "com.sun.star.frame.Desktop", context
-            )
+            if self._primary_profile_manager is not None:
+                lease = self._primary_profile_manager.acquire()
+                process = lease.process
+                port = lease.port
+                context = lease.context
+                desktop = lease.desktop
+                self._record_lifecycle(
+                    recovery_session_id, "shared_process_attached", process=process
+                )
+            else:
+                port = _unused_loopback_port()
+                accept = (
+                    f"--accept=socket,host=127.0.0.1,port={port};urp;StarOffice.ServiceManager"
+                )
+                profile_url = _file_url(profile_path)
+                process = self._process_factory(
+                    [
+                        self._soffice_path,
+                        accept,
+                        "--norestore",
+                        "--nodefault",
+                        *(["--headless"] if self._headless else []),
+                        "--nofirststartwizard",
+                        f"-env:UserInstallation={profile_url}",
+                    ],
+                    stdin=subprocess.DEVNULL,
+                    stdout=subprocess.DEVNULL,
+                    stderr=subprocess.DEVNULL,
+                    start_new_session=True,
+                )
+                self._record_lifecycle(recovery_session_id, "process_started", process=process)
+                context = self._connect(port, process)
+                self._record_lifecycle(recovery_session_id, "uno_connected")
+                manager = context.ServiceManager
+                desktop = manager.createInstanceWithContext(
+                    "com.sun.star.frame.Desktop", context
+                )
             uno = self._uno_runtime()
             properties = (
                 self._property(uno, "Hidden", self._headless),
@@ -634,6 +681,8 @@ class LibreOfficeAdapter:
                 work_dir=work_dir,
                 recovery_session_id=recovery_session_id,
                 read_only=request.config.open_read_only,
+                process_lease=lease,
+                shared_process=lease is not None,
             )
             handle.snapshot_properties = snapshot_properties
             handle.saved_document_path = saved_state_path
@@ -711,14 +760,38 @@ class LibreOfficeAdapter:
             return handle
         except Exception:
             self._record_lifecycle(recovery_session_id, "open_failed")
-            if process is not None and process.poll() is not None:
-                self._record_lifecycle(recovery_session_id, "process_exited", process=process)
+            if process is not None:
+                process_alive = (
+                    self._primary_profile_manager.is_process_alive(process)
+                    if lease is not None and self._primary_profile_manager is not None
+                    else process.poll() is None
+                )
+                if not process_alive:
+                    self._record_lifecycle(
+                        recovery_session_id, "process_exited", process=process
+                    )
             self._record_lifecycle(recovery_session_id, "cleanup_started", process=process)
             if handle is not None:
                 handle.recovery_stop.set()
                 if handle.recovery_thread is not None and handle.recovery_thread.is_alive():
                     handle.recovery_thread.join(timeout=2)
-            if process is not None:
+            if lease is not None:
+                if document is not None:
+                    try:
+                        document.close(True)
+                    except Exception:
+                        try:
+                            document.dispose()
+                        except Exception:
+                            # Keep the lease active: the shared process must not
+                            # shut down while a partially opened document may live.
+                            self._record_lifecycle(
+                                recovery_session_id, "partial_document_close_failed",
+                                process=process,
+                            )
+                            raise RuntimeError("libreoffice_partial_document_close_failed")
+                self._primary_profile_manager.release(lease)
+            elif process is not None:
                 try:
                     _stop_process(process, terminate_timeout=3, kill_timeout=2)
                 except Exception:
@@ -1056,7 +1129,12 @@ class LibreOfficeAdapter:
             else None
         )
         while not handle.closed.wait(self._poll_interval):
-            if handle.process.poll() is not None:
+            process_alive = (
+                self._primary_profile_manager.is_process_alive(handle.process)
+                if handle.shared_process and self._primary_profile_manager is not None
+                else handle.process.poll() is None
+            )
+            if not process_alive:
                 self._record_lifecycle(handle.recovery_session_id, "process_exited")
                 self._cleanup(handle)
                 raise RuntimeError("libreoffice_exited_without_document_close")
@@ -1113,13 +1191,38 @@ class LibreOfficeAdapter:
         handle.recovery_stop.set()
         if handle.recovery_thread is not None:
             handle.recovery_thread.join(timeout=2)
-        try:
-            _stop_process(process, terminate_timeout=5, kill_timeout=2)
-        except Exception:
-            self._record_lifecycle(
-                handle.recovery_session_id, "cleanup_failed", process=process
-            )
-            raise
+        if handle.shared_process:
+            if (
+                not handle.closed.is_set()
+                and self._primary_profile_manager is not None
+                and self._primary_profile_manager.is_process_alive(process)
+            ):
+                # A timeout or missing close callback is not proof that the
+                # document has closed. Keep its lease and work directory so
+                # service shutdown cannot terminate a live Writer session.
+                self._record_lifecycle(
+                    handle.recovery_session_id, "cleanup_deferred_document_still_open",
+                    process=process,
+                )
+                raise RuntimeError("libreoffice_shared_document_still_open")
+            if handle.process_lease is not None:
+                try:
+                    assert self._primary_profile_manager is not None
+                    self._primary_profile_manager.release(handle.process_lease)
+                    handle.process_lease = None
+                except Exception:
+                    self._record_lifecycle(
+                        handle.recovery_session_id, "lease_release_failed", process=process
+                    )
+                    raise
+        else:
+            try:
+                _stop_process(process, terminate_timeout=5, kill_timeout=2)
+            except Exception:
+                self._record_lifecycle(
+                    handle.recovery_session_id, "cleanup_failed", process=process
+                )
+                raise
         shutil.rmtree(handle.work_dir, ignore_errors=True)
         try:
             if not self._recovery_store.has_snapshot(handle.recovery_session_id):

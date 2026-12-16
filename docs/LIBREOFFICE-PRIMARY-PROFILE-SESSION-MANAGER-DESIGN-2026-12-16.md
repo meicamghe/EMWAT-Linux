@@ -83,3 +83,46 @@ If case 2 cannot be made attachable through a supported LibreOffice mechanism, d
 - [ ] Desktop-first ownership is detected without lock removal, process termination, or profile corruption.
 - [ ] Recovery, confirmed-save capture, and protected read-only behavior remain unchanged.
 - [ ] Ubuntu 26.04 installed-target integration tests pass.
+
+
+## Implementation update — 2026-12-16
+
+The adapter integration is implemented on draft PR
+[#56](https://github.com/meicamghe/EMWAT-Linux/pull/56).
+
+Implemented in the current branch:
+
+- One production adapter-owned manager, with one UNO context and Desktop.
+- Independent per-document leases; closing a document releases its lease but
+  leaves the shared office process running.
+- A per-profile inter-process `flock` in the user's private EMWAT state
+  directory prevents two bridge service processes from claiming the profile.
+- Profile probe plus owner-UID, file-type, symlink, and world-writable checks
+  before starting LibreOffice.
+- Process-group liveness checks, so the manager does not confuse an exited
+  launcher with a still-running `soffice.bin` child.
+- Manager shutdown sends SIGTERM only to its own process group, waits for all
+  live group members, and preserves ownership/lock state on timeout; no
+  SIGKILL escalation.
+- The HTTP server closes the manager only after the bridge runtime drains
+  accepted request workers.
+- Unconfirmed document close preserves the lease and per-document work
+  directory instead of permitting unsafe service shutdown.
+
+Still outside this implementation:
+
+- Safe attachment to an already-running desktop LibreOffice process is not
+  supported; the manager returns a non-destructive conflict.
+- A timed-out document whose close remains unconfirmed deliberately retains
+  its lease. This blocks shutdown rather than risking a live document, but a
+  separate operator recovery path for such a retained lease is still needed.
+- Real installed Ubuntu 26.04 / Almas acceptance is not replaced by CI.
+- WordConfig semantic mapping, signature-image insertion, and protected-letter
+  behavior remain independent evidence-driven workstreams.
+
+CI on commit `983972fb5f332a56435b2d7287b63e7b16292618` passed all four
+workflows: Python bridge tests, real LibreOffice UNO roundtrip (including the
+two-document shared-primary-profile test), Debian application package
+lifecycle, and Ubuntu 26.04 offline installation with networking disabled.
+The current PR head adds documentation-only commits after that tested code
+commit. No local test run is claimed.

@@ -123,6 +123,68 @@ class LibreOfficeAdapterUnitTests(unittest.TestCase):
             }],
         )
 
+    def test_shared_process_cleanup_releases_only_its_document_lease(self):
+        with tempfile.TemporaryDirectory(prefix="emwat-shared-cleanup-") as directory:
+            lease = object()
+            released = []
+
+            class Manager:
+                def release(self, value):
+                    released.append(value)
+
+                def is_process_alive(self, _process):
+                    return True
+
+            process = FakeProcess()
+            handle = _OfficeHandle(
+                process=process,
+                document=object(),
+                close_listener=None,
+                work_dir=Path(directory),
+                recovery_session_id="shared-cleanup",
+                process_lease=lease,
+                shared_process=True,
+            )
+            adapter = LibreOfficeAdapter()
+            adapter._primary_profile_manager = Manager()
+            handle.mark_closed()
+            with patch("emwat_linux.libreoffice_adapter._stop_process") as stop:
+                adapter._cleanup(handle)
+                adapter._cleanup(handle)
+            stop.assert_not_called()
+            self.assertEqual(released, [lease])
+            self.assertIsNone(handle.process_lease)
+            self.assertIsNone(process.returncode)
+
+    def test_shared_cleanup_keeps_lease_when_document_close_is_unconfirmed(self):
+        with tempfile.TemporaryDirectory(prefix="emwat-shared-open-") as directory:
+            lease = object()
+            released = []
+
+            class Manager:
+                def release(self, value):
+                    released.append(value)
+
+                def is_process_alive(self, _process):
+                    return True
+
+            handle = _OfficeHandle(
+                process=FakeProcess(),
+                document=object(),
+                close_listener=None,
+                work_dir=Path(directory),
+                recovery_session_id="shared-still-open",
+                process_lease=lease,
+                shared_process=True,
+            )
+            adapter = LibreOfficeAdapter()
+            adapter._primary_profile_manager = Manager()
+            with self.assertRaisesRegex(RuntimeError, "document_still_open"):
+                adapter._cleanup(handle)
+            self.assertEqual(released, [])
+            self.assertIs(handle.process_lease, lease)
+            self.assertTrue(handle.work_dir.is_dir())
+
     def test_cleanup_failure_is_recorded_and_preserves_profile(self):
         with tempfile.TemporaryDirectory(prefix="emwat-cleanup-failure-") as directory:
             work_dir = Path(directory) / "office-session"
