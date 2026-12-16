@@ -24,6 +24,7 @@ from emwat_linux.libreoffice_adapter import LibreOfficeAdapter, _CFB_SIGNATURE, 
 from emwat_linux.recovery_store import RecoverySnapshotStore
 from emwat_linux.office_adapter import CloseDisposition
 from emwat_linux.word_config import WordDocumentConfig, parse_word_config
+from emwat_linux.primary_profile_probe import PrimaryProfileProbe
 
 
 
@@ -129,6 +130,115 @@ class RecoveryWorkerTests(unittest.TestCase):
     "LibreOffice integration dependencies are not installed",
 )
 class LibreOfficeIntegrationTests(unittest.TestCase):
+    def test_primary_profile_adapter_shares_one_office_across_two_documents(self):
+        archive = io.BytesIO()
+        with zipfile.ZipFile(archive, "w", zipfile.ZIP_DEFLATED) as docx:
+            docx.writestr(
+                "[Content_Types].xml",
+                '<?xml version="1.0" encoding="UTF-8"?>'
+                '<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">'
+                '<Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>'
+                '<Default Extension="xml" ContentType="application/xml"/>'
+                '<Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/>'
+                '</Types>',
+            )
+            docx.writestr(
+                "_rels/.rels",
+                '<?xml version="1.0" encoding="UTF-8"?>'
+                '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">'
+                '<Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/>'
+                '</Relationships>',
+            )
+            docx.writestr(
+                "word/document.xml",
+                '<?xml version="1.0" encoding="UTF-8"?>'
+                '<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main">'
+                '<w:body><w:p><w:r><w:t>shared office fixture</w:t></w:r></w:p>'
+                '<w:sectPr/></w:body></w:document>',
+            )
+
+        config = WordDocumentConfig(
+            root_attributes={"status": "edit"},
+            permissions={},
+            settings=(),
+            fields=(),
+            optional_attributes=(),
+            requested_types=(),
+        )
+        request = EditWordDocumentRequest(
+            config=config,
+            document_bytes=archive.getvalue(),
+            sign_data_text="",
+            extra_parameters={},
+        )
+        with tempfile.TemporaryDirectory(prefix="emwat-primary-office-") as directory:
+            profile_root = Path(directory) / "profile"
+
+            def available_probe(_path):
+                return PrimaryProfileProbe(
+                    "available", True, True, True, False, False
+                )
+
+            adapter = LibreOfficeAdapter(
+                headless=True,
+                connect_timeout_seconds=30,
+                close_timeout_seconds=15,
+                use_primary_profile=True,
+                primary_profile_root=profile_root,
+                primary_profile_probe=available_probe,
+            )
+            first = None
+            second = None
+            try:
+                first = adapter.open_document(
+                    request, on_modified=lambda: 1, on_saved=lambda: None
+                )
+                second = adapter.open_document(
+                    request, on_modified=lambda: 1, on_saved=lambda: None
+                )
+                manager = adapter._primary_profile_manager
+                self.assertIsNotNone(manager)
+                self.assertIs(first.process, second.process)
+                self.assertIs(first.context, second.context)
+                self.assertIs(first.desktop, second.desktop)
+                self.assertEqual(manager.active_session_count, 2)
+
+                first.document.close(True)
+                adapter.wait_for_close(first)
+                adapter.export_final_document(first)
+                self.assertEqual(manager.active_session_count, 1)
+                self.assertTrue(
+                    manager.is_process_alive(second.process),
+                    "closing the first document stopped the shared office process",
+                )
+                self.assertIn(
+                    "shared office fixture",
+                    second.document.getText().getString(),
+                )
+
+                second.document.close(True)
+                adapter.wait_for_close(second)
+                adapter.export_final_document(second)
+                self.assertEqual(manager.active_session_count, 0)
+                adapter.shutdown()
+                self.assertFalse(manager.is_process_alive())
+            finally:
+                for handle in (first, second):
+                    if handle is not None and not handle.closed.is_set():
+                        try:
+                            handle.document.close(True)
+                            adapter.wait_for_close(handle)
+                            adapter.export_final_document(handle)
+                        except Exception:
+                            try:
+                                adapter._cleanup(handle)
+                            except Exception:
+                                pass
+                try:
+                    adapter.shutdown()
+                except Exception:
+                    pass
+
     def test_explicit_word_config_text_range_update_on_real_uno_bookmark(self):
         archive = io.BytesIO()
         with zipfile.ZipFile(archive, "w", zipfile.ZIP_DEFLATED) as docx:
