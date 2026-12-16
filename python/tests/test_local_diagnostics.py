@@ -399,6 +399,47 @@ def test_reports_signature_field_pair_presence_without_values(tmp_path):
 
 
 
+def test_reports_all_explicitly_numbered_signer_pairs_without_values(tmp_path):
+    collector = LocalDiagnosticCollector(tmp_path)
+    path = collector.write_open_report(
+        session_id="two-signer-pairs-session",
+        evidence=None,
+        evidence_error=None,
+        template_mapping=None,
+        template_mapping_error=None,
+        image_mapping=None,
+        image_mapping_error=None,
+        asset_inventory=None,
+        asset_inventory_error=None,
+        field_catalog=None,
+        field_catalog_error=None,
+        word_config_fields=(
+            FakeWordConfigField("SignOfSignerStart0", "secret-start-0", {}),
+            FakeWordConfigField("SignOfSignerEnd0", "secret-end-0", {}),
+            FakeWordConfigField("SignOfSignerStart1", "secret-start-1", {}),
+            FakeWordConfigField("SignOfSignerEnd1", "", {}),
+            FakeWordConfigField("SignOfSignerStart3", "secret-start-3", {}),
+        ),
+    )
+    encoded = path.read_text(encoding="utf-8")
+    report = json.loads(encoded)
+    metadata = report["capture"]["signature_field_pair_metadata"]
+    signers = [item for item in metadata if item["pair_id"].startswith("SignOfSigner")]
+    assert [item["pair_id"] for item in signers] == [
+        "SignOfSigner0", "SignOfSigner1", "SignOfSigner3"
+    ]
+    assert [item["field_pair_complete"] for item in signers] == [True, True, False]
+    assert [item["content_pair_complete"] for item in signers] == [True, False, False]
+    assert signers[1]["start_field_index"] == 2
+    assert signers[1]["end_field_index"] == 3
+    assert report["privacy"]["signature_field_pair_values_included"] is False
+    for secret in (
+        "secret-start-0", "secret-end-0",
+        "secret-start-1", "secret-end-1", "secret-start-3",
+    ):
+        assert secret not in encoded
+
+
 def test_office_lifecycle_trace_is_private_bounded_and_value_free(tmp_path):
     collector = LocalDiagnosticCollector(tmp_path)
     path = collector.write_office_lifecycle_event(
