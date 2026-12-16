@@ -239,6 +239,53 @@ class LibreOfficeIntegrationTests(unittest.TestCase):
                 except Exception:
                     pass
 
+    def test_primary_profile_open_failure_releases_only_failed_document_lease(self):
+        archive = io.BytesIO()
+        with zipfile.ZipFile(archive, "w", zipfile.ZIP_DEFLATED) as invalid_docx:
+            invalid_docx.writestr("not-a-word-document.txt", "invalid fixture")
+        config = WordDocumentConfig(
+            root_attributes={"status": "edit"},
+            permissions={},
+            settings=(),
+            fields=(),
+            optional_attributes=(),
+            requested_types=(),
+        )
+        request = EditWordDocumentRequest(
+            config=config,
+            document_bytes=archive.getvalue(),
+            sign_data_text="",
+            extra_parameters={},
+        )
+        with tempfile.TemporaryDirectory(prefix="emwat-primary-open-failure-") as directory:
+            adapter = LibreOfficeAdapter(
+                headless=True,
+                connect_timeout_seconds=30,
+                close_timeout_seconds=10,
+                use_primary_profile=True,
+                primary_profile_root=Path(directory) / "profile",
+                primary_profile_probe=lambda _path: PrimaryProfileProbe(
+                    "available", True, True, True, False, False
+                ),
+            )
+            manager = adapter._primary_profile_manager
+            self.assertIsNotNone(manager)
+            try:
+                with self.assertRaises(Exception):
+                    adapter.open_document(
+                        request, on_modified=lambda: 1, on_saved=lambda: None
+                    )
+                self.assertEqual(manager.active_session_count, 0)
+                self.assertTrue(manager.process_owned)
+                self.assertTrue(
+                    manager.is_process_alive(),
+                    "failed document open incorrectly stopped the shared office process",
+                )
+            finally:
+                adapter.shutdown()
+            self.assertFalse(manager.is_process_alive())
+            self.assertFalse(manager.process_owned)
+
     def test_protected_or_unknown_state_is_view_only_and_returns_original_word_bytes(self):
         archive = io.BytesIO()
         with zipfile.ZipFile(archive, "w", zipfile.ZIP_DEFLATED) as docx:
