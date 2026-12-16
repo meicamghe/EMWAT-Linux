@@ -80,6 +80,21 @@ def _external_parameter_decode_metadata(binding: object | None) -> dict[str, obj
             "decoded_segment_lengths_bytes": [],
             "native_minimum_size_passed": [],
         }
+    # Only signData has a verified separator/Base64-or-URL-decode contract.
+    # letterImages is a distinct native JSON/file-list/TIFF pipeline and must
+    # remain opaque until that grammar is independently established.
+    if binding.parameter_id != "signData":
+        status = (
+            "letter_images_native_grammar_unresolved"
+            if binding.parameter_id == "letterImages"
+            else "non_sign_data_parameter_not_decoded"
+        )
+        return {
+            "decode_status": status,
+            "decoded_segment_count": 0,
+            "decoded_segment_lengths_bytes": [],
+            "native_minimum_size_passed": [],
+        }
     try:
         segments = decode_external_parameter_segments(binding)
     except ExternalParameterResolutionError as exc:
@@ -292,10 +307,25 @@ def _signature_field_pair_metadata(word_config_fields: object | None) -> list[di
             raise TypeError("invalid_signature_field_pair_metadata")
         configured[field_id] = (field_index, bool(text))
 
-    pairs = (
+    # Keep the sender pair distinct, then discover every explicitly numbered
+    # signer pair present in WordConfig. Do not infer signer count from image
+    # count or assume that signer index 0 is the only configured signer.
+    pairs = [
         ("SignOfSender", "SignOfSenderStart", "SignOfSenderEnd"),
-        ("SignOfSigner0", "SignOfSignerStart0", "SignOfSignerEnd0"),
-    )
+    ]
+    signer_indices = sorted({
+        int(match.group(1))
+        for field_id in configured
+        if (match := re.fullmatch(r"SignOfSigner(?:Start|End)([0-9]{1,2})", field_id))
+    })
+    # Preserve the legacy index-0 diagnostic even when both fields are absent;
+    # this keeps absence explicit for older templates and existing consumers.
+    for signer_index in sorted({0, *signer_indices}):
+        pairs.append((
+            f"SignOfSigner{signer_index}",
+            f"SignOfSignerStart{signer_index}",
+            f"SignOfSignerEnd{signer_index}",
+        ))
     result: list[dict[str, object]] = []
     for pair_id, start_id, end_id in pairs:
         start = configured.get(start_id)
