@@ -4,9 +4,8 @@ import http.client
 import io
 import os
 import shutil
-import signal
-import subprocess
 import socket
+import subprocess
 import tempfile
 import time
 import unittest
