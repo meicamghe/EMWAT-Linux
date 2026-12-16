@@ -66,6 +66,21 @@ def _external_parameter_decode_metadata(binding: object | None) -> dict[str, obj
                 "decoded_segment_lengths_bytes": [],
                 "native_minimum_size_passed": [],
             }
+    # Only signData has a verified separator/Base64-or-URL-decode contract.
+    # letterImages is a distinct native JSON/file-list/TIFF pipeline and must
+    # remain opaque until that grammar is independently established.
+    if binding.parameter_id != "signData":
+        status = (
+            "letter_images_native_grammar_unresolved"
+            if binding.parameter_id == "letterImages"
+            else "non_sign_data_parameter_not_decoded"
+        )
+        return {
+            "decode_status": status,
+            "decoded_segment_count": 0,
+            "decoded_segment_lengths_bytes": [],
+            "native_minimum_size_passed": [],
+        }
     if not binding.present:
         return {
             "decode_status": "payload_missing",
