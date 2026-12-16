@@ -605,6 +605,8 @@ class BridgeHTTPServerTests(unittest.TestCase):
         server.add_close_callback(flaky_shutdown)
         with self.assertRaisesRegex(RuntimeError, "synthetic_shutdown_timeout"):
             server.server_close()
+        with self.assertRaisesRegex(RuntimeError, "already_closed"):
+            server.add_close_callback(lambda: None)
         server.server_close()
         self.assertEqual(attempts, ["attempt", "attempt"])
 
