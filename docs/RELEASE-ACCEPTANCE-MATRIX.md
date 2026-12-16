@@ -366,3 +366,33 @@ All four CI workflows passed on head `cd4504568454228411ff9f04b51e5ae3c4bc1430`.
 - PR #21 head `6e411e9acee539ed202708ba8c64958021dc002e`: LibreOffice UNO integration, Python bridge transport and Ubuntu 26.04 offline-installer workflows all passed. The test asserts the isolated LibreOffice process exits after final export and after a fresh reopen/round-trip. Interactive desktop close during a real Almas role-refresh remains unverified.
 - PR #22 current head `0df252ca8d6c6d28441c928ff8e8b192bc216caa`: GTK desktop smoke, Ubuntu 26.04 offline installer, Python bridge transport and Debian package workflows all passed. The installer retries user-systemd manager readiness and polls the service active state. A clean Ubuntu 26.04 desktop install, automatic management-window launch/status, full reboot without manual restart, and successful real Almas request remain required.
 - PR #19's extracted user-session helper passed all four workflows on code head `976f3e256be42c61e01f5744ab0373659222295f`; the historical `Local: 13` failure has not yet been reproduced against the exact old installer or proven absent on a clean target VM.
+
+
+## 2026-12-16 — read-only request guard (code checkpoint, not final acceptance)
+
+The request model now treats only the explicitly observed root state
+`status="edit"` as editable. Missing, unknown, `view`, `readonly`, and
+`protected` states fail closed to a read-only Writer load. Permission flags
+such as `allowSave`, `allowCopy`, and `allowPrint` are not used as
+editability signals because they represent separate capabilities.
+
+For non-editable/unknown requests:
+- Writer is opened with the UNO `ReadOnly=true` load property;
+- open-time WordConfig field updates are skipped;
+- the original incoming Word bytes are retained as the return baseline rather
+  than re-serialized through Writer;
+- periodic Writer recovery snapshots are not started; the original payload is
+  retained as the session recovery baseline.
+
+This is a defensive, non-mutating safeguard based on the one observed
+user-editable sample (`status="edit"`). It does **not** yet prove that
+LibreOffice's read-only UI is equivalent to Almas/Word's password-on-edit
+protection. A sanitized real read-only request and a user-created editable
+request are still required to verify the exact native status/permission
+contract, password prompt timing, and whether the imported document carries
+additional Writer-level protection. Issue #37 remains open until that test
+passes. No password is bypassed or guessed.
+
+The change is in integration head
+`dbf6cefc524426b982c8ed239a342fe43dde01c2`; its seven hosted workflows are
+running. Do not treat queued/running CI as a pass.
