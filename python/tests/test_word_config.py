@@ -38,6 +38,33 @@ class WordConfigTests(unittest.TestCase):
         self.assertEqual(config.optional_attributes[0].content, "receiver%3D1")
         self.assertEqual(config.requested_types[0]["mimetype"], "application/msword")
 
+    def test_only_explicit_edit_status_is_editable(self):
+        editable = parse_word_config(encoded('<word-document status="edit"/>'))
+        self.assertTrue(editable.is_editable)
+        self.assertFalse(editable.open_read_only)
+
+        for xml in (
+            '<word-document/>',
+            '<word-document status="view"/>',
+            '<word-document status="readonly"/>',
+            '<word-document status="protected"/>',
+            '<word-document status="unknown"/>',
+        ):
+            with self.subTest(xml=xml):
+                config = parse_word_config(encoded(xml))
+                self.assertFalse(config.is_editable)
+                self.assertTrue(config.open_read_only)
+
+    def test_save_permission_does_not_make_view_state_editable(self):
+        config = parse_word_config(encoded(
+            '<word-document status="view">'
+            '<permission allowSave="true" allowCopy="true" allowPrint="true"/>'
+            '</word-document>'
+        ))
+        self.assertTrue(config.permissions["allowSave"] == "true")
+        self.assertFalse(config.is_editable)
+        self.assertTrue(config.open_read_only)
+
     def test_accepts_xml_whitespace_in_base64(self):
         value = encoded('<word-document status="edit"/>')
         spaced = value[:8] + "\n  " + value[8:]
