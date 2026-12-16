@@ -9,6 +9,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from functools import wraps
 import base64
+import fcntl
 import hashlib
 import json
 import math
@@ -71,6 +72,7 @@ class RecoverySnapshotInfo:
     sha256: str
     updated_at: float
     document_path: Path
+    active: bool = False
 
 
 def _read_snapshot_file(path: Path, max_bytes: int) -> bytes:
@@ -162,6 +164,9 @@ class RecoverySnapshotStore:
             root = base / "emwat-linux" / "recovery"
         self.root = Path(root).expanduser()
         self._lock = _root_lock(self.root)
+        # Keep one flock descriptor per document session while its Writer
+        # document is live. The kernel releases it automatically on crash.
+        self._active_session_fds: dict[str, int] = {}
 
     @_store_locked
     def create_session(self) -> str:
@@ -170,8 +175,96 @@ class RecoverySnapshotStore:
         folder = self._session_dir(session_id)
         folder.mkdir(mode=0o700)
         folder.chmod(0o700)
+        self._create_session_lock_file(folder)
         self._fsync_directory(self.root)
         return session_id
+
+    @_store_locked
+    def acquire_session_lease(self, session_id: str) -> None:
+        """Hold a cross-process lease while the corresponding Writer document is live."""
+        if session_id in self._active_session_fds:
+            raise RecoveryStoreError("recovery_session_lease_already_held")
+        folder = self._session_dir(session_id)
+        if folder.is_symlink() or not folder.is_dir():
+            raise RecoveryStoreError("recovery_session_missing")
+        descriptor = self._open_session_lock(folder)
+        try:
+            fcntl.flock(descriptor, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except BlockingIOError as exc:
+            os.close(descriptor)
+            raise RecoveryStoreError("recovery_session_already_active") from exc
+        except OSError as exc:
+            os.close(descriptor)
+            raise RecoveryStoreError("recovery_session_lock_unavailable") from exc
+        self._active_session_fds[session_id] = descriptor
+
+    @_store_locked
+    def release_session_lease(self, session_id: str) -> None:
+        """Release this process's active-document lease but preserve its snapshot."""
+        descriptor = self._active_session_fds.pop(session_id, None)
+        if descriptor is None:
+            return
+        try:
+            fcntl.flock(descriptor, fcntl.LOCK_UN)
+        finally:
+            os.close(descriptor)
+
+    @staticmethod
+    def _create_session_lock_file(folder: Path) -> None:
+        flags = os.O_CREAT | os.O_EXCL | os.O_RDWR | getattr(os, "O_CLOEXEC", 0)
+        flags |= getattr(os, "O_NOFOLLOW", 0)
+        try:
+            descriptor = os.open(folder / ".active.lock", flags, 0o600)
+        except OSError as exc:
+            raise RecoveryStoreError("recovery_session_lock_unavailable") from exc
+        try:
+            os.fchmod(descriptor, 0o600)
+            metadata = os.fstat(descriptor)
+            if not stat.S_ISREG(metadata.st_mode) or metadata.st_uid != os.getuid():
+                raise RecoveryStoreError("recovery_session_lock_unavailable")
+        finally:
+            os.close(descriptor)
+
+    @staticmethod
+    def _open_session_lock(folder: Path) -> int:
+        flags = os.O_CREAT | os.O_RDWR | getattr(os, "O_CLOEXEC", 0)
+        flags |= getattr(os, "O_NOFOLLOW", 0)
+        try:
+            descriptor = os.open(folder / ".active.lock", flags, 0o600)
+        except OSError as exc:
+            raise RecoveryStoreError("recovery_session_lock_unavailable") from exc
+        metadata = os.fstat(descriptor)
+        if (
+            not stat.S_ISREG(metadata.st_mode)
+            or metadata.st_uid != os.getuid()
+            or metadata.st_mode & 0o077
+        ):
+            os.close(descriptor)
+            raise RecoveryStoreError("recovery_session_lock_unavailable")
+        return descriptor
+
+    def _session_is_active(self, folder: Path) -> bool:
+        lock_path = folder / ".active.lock"
+        if not lock_path.exists() and not lock_path.is_symlink():
+            return False
+        try:
+            descriptor = self._open_session_lock(folder)
+        except RecoveryStoreError:
+            # Unknown lock state is treated as active so the UI cannot offer
+            # destructive cleanup when ownership cannot be established.
+            return True
+        try:
+            try:
+                fcntl.flock(descriptor, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            except BlockingIOError:
+                return True
+            except OSError:
+                return True
+            else:
+                fcntl.flock(descriptor, fcntl.LOCK_UN)
+                return False
+        finally:
+            os.close(descriptor)
 
     @_store_locked
     def save_snapshot(self, session_id: str, payload: bytes) -> RecoverySnapshotInfo:
@@ -361,6 +454,7 @@ class RecoverySnapshotStore:
                         sha256=hashlib.sha256(payload).hexdigest(),
                         updated_at=float(manifest["updated_at"]),
                         document_path=path,
+                        active=self._session_is_active(folder),
                     )
                 )
             except (OSError, ValueError, KeyError, TypeError, RecoveryStoreError):
@@ -412,12 +506,37 @@ class RecoverySnapshotStore:
         folder = self._session_dir(session_id)
         if folder.is_symlink():
             raise RecoveryStoreError("recovery_session_symlink_rejected")
-        if folder.exists():
-            if not folder.is_dir():
-                raise RecoveryStoreError("recovery_session_not_directory")
+        if not folder.exists():
+            self.release_session_lease(session_id)
+            return
+        if not folder.is_dir():
+            raise RecoveryStoreError("recovery_session_not_directory")
+
+        descriptor = self._active_session_fds.get(session_id)
+        acquired_here = descriptor is None
+        if descriptor is None:
+            descriptor = self._open_session_lock(folder)
+            try:
+                fcntl.flock(descriptor, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            except BlockingIOError as exc:
+                os.close(descriptor)
+                raise RecoveryStoreError("recovery_session_active") from exc
+            except OSError as exc:
+                os.close(descriptor)
+                raise RecoveryStoreError("recovery_session_lock_unavailable") from exc
+
+        try:
             shutil.rmtree(folder)
             if self.root.exists():
                 self._fsync_directory(self.root)
+        finally:
+            if acquired_here:
+                fcntl.flock(descriptor, fcntl.LOCK_UN)
+                os.close(descriptor)
+            else:
+                self._active_session_fds.pop(session_id, None)
+                fcntl.flock(descriptor, fcntl.LOCK_UN)
+                os.close(descriptor)
 
     def _ensure_root(self) -> None:
         # XDG state is private application data. Refuse a symlink or a
