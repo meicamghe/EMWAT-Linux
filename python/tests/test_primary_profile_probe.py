@@ -59,6 +59,19 @@ class PrimaryProfileProbeTests(unittest.TestCase):
             self.assertTrue(lock.is_file())
             self.assertEqual(lock.read_text(encoding="utf-8"), "opaque lock metadata")
 
+    def test_symlinked_lock_is_reported_locked_without_following_or_removing_it(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            base = Path(temporary)
+            root = self._profile(base / "libreoffice" / "4")
+            external_target = base / "outside-lock-target"
+            external_target.write_text("opaque", encoding="utf-8")
+            lock = root / "user" / ".lock"
+            lock.symlink_to(external_target)
+            result = probe_primary_profile(root, proc_root=base / "proc")
+            self.assertEqual(result.status, "locked_or_stale")
+            self.assertTrue(lock.is_symlink())
+            self.assertEqual(external_target.read_text(encoding="utf-8"), "opaque")
+
     def test_symlinked_profile_is_reported_unsafe(self):
         with tempfile.TemporaryDirectory() as temporary:
             base = Path(temporary)
