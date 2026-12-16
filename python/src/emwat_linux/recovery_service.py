@@ -23,6 +23,7 @@ class RecoverySnapshot:
     size_bytes: int
     sha256: str
     updated_at: float
+    active: bool = False
 
 
 class RecoverySnapshotService:
@@ -40,6 +41,7 @@ class RecoverySnapshotService:
                 size_bytes=item.size_bytes,
                 sha256=item.sha256,
                 updated_at=item.updated_at,
+                active=item.active,
             )
             for item in self._store.list_snapshots()
         )
