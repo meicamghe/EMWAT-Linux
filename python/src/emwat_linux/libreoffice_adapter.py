@@ -44,7 +44,11 @@ from emwat_linux.template_mapping import (
     inspect_template_mapping,
 )
 from emwat_linux.image_mapping import ImageMappingInventory, inspect_word_image_mapping
-from emwat_linux.primary_profile_manager import OfficeProcessLease, PrimaryProfileOfficeManager
+from emwat_linux.primary_profile_manager import (
+    OfficeProcessLease,
+    PrimaryProfileOfficeManager,
+)
+from emwat_linux.primary_profile_probe import PrimaryProfileProbe, probe_primary_profile
 from emwat_linux.local_diagnostics import LocalDiagnosticCollector
 from emwat_linux.word_config import WordDocumentConfig
 from emwat_linux.word_config_apply import (
@@ -437,6 +441,8 @@ class LibreOfficeAdapter:
         diagnostics_enabled: bool = False,
         diagnostics_root: str | Path | None = None,
         use_primary_profile: bool = False,
+        primary_profile_root: str | Path | None = None,
+        primary_profile_probe: Callable[..., PrimaryProfileProbe] = probe_primary_profile,
     ) -> None:
         def positive_finite_seconds(value: object) -> bool:
             if isinstance(value, bool) or not isinstance(value, (int, float)):
@@ -472,6 +478,8 @@ class LibreOfficeAdapter:
                 soffice_path=self._soffice_path,
                 process_factory=self._process_factory,
                 connector=self._connect,
+                profile_root=primary_profile_root,
+                probe=primary_profile_probe,
                 headless=self._headless,
             )
             if use_primary_profile else None
