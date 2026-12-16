@@ -134,7 +134,10 @@ def probe_primary_profile(
         user_present = user_dir.is_dir()
         registry_present = registry.is_file()
         lock_present = lock_file.exists() or lock_file.is_symlink()
-        if registry.is_symlink() or lock_file.is_symlink():
+        # LibreOffice uses a symlink for its normal profile lock on some
+        # platforms. Treat any lock entry (including a symlink) as busy and
+        # never follow or remove it; only a symlinked profile/registry is unsafe.
+        if registry.is_symlink():
             return PrimaryProfileProbe(
                 "unsafe", root_present, user_present,
                 registry_present, lock_present, False,
