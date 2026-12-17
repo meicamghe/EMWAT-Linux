@@ -204,11 +204,11 @@ class WordAssetMappingTests(unittest.TestCase):
     def test_writer_payload_gate_accepts_supported_format_signatures(self):
         cases = (
             ("image/png", PNG_PAYLOAD),
-            ("image/jpeg", b"\\xff\\xd8\\xffpayload"),
-            ("image/jpg", b"\\xff\\xd8\\xffpayload"),
+            ("image/jpeg", b"\xff\xd8\xffpayload"),
+            ("image/jpg", b"\xff\xd8\xffpayload"),
             ("image/gif", b"GIF89apayload"),
-            ("image/tif", b"II*\\x00payload"),
-            ("image/tiff", b"MM\\x00*payload"),
+            ("image/tif", b"II*\x00payload"),
+            ("image/tiff", b"MM\x00*payload"),
             ("image/bmp", b"BMpayload"),
         )
         for mimetype, payload in cases:
