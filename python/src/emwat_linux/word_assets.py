@@ -170,6 +170,26 @@ def _image_payload_kind(data: bytes) -> str:
         return "text_path_candidate"
     return "text_payload"
 
+def _validate_writer_graphic_payload(mimetype: str, data: bytes) -> None:
+    """Require the staged bytes to match the declared Writer image format."""
+    if not isinstance(data, bytes) or not data:
+        raise WriterAssetMappingError("invalid_writer_graphic_payload")
+    signatures = {
+        "image/png": (b"\x89PNG\r\n\x1a\n",),
+        "image/jpeg": (b"\xff\xd8\xff",),
+        "image/jpg": (b"\xff\xd8\xff",),
+        "image/gif": (b"GIF87a", b"GIF89a"),
+        "image/tif": (b"II*\x00", b"MM\x00*"),
+        "image/tiff": (b"II*\x00", b"MM\x00*"),
+        "image/bmp": (b"BM",),
+    }
+    accepted = signatures.get(mimetype.casefold())
+    if accepted is None:
+        raise WriterAssetMappingError("unsupported_writer_graphic_mimetype")
+    if not any(data.startswith(signature) for signature in accepted):
+        raise WriterAssetMappingError("writer_graphic_payload_mimetype_mismatch")
+
+
 def _split_image_field_pair(field_id: str) -> tuple[str | None, str | None]:
     """Return exact start/end marker names only for a single non-empty twin pair."""
     parts = field_id.split("†")
@@ -368,6 +388,7 @@ def build_writer_graphic_updates(
             if asset.external_parameter:
                 raise WriterAssetMappingError("external_image_parameter_unresolved")
             raise WriterAssetMappingError("empty_image_field_not_applied")
+        _validate_writer_graphic_payload(asset.mimetype, asset.data)
         updates.append(
             WriterGraphicUpdate(
                 field_index=field_index,
@@ -401,6 +422,9 @@ def apply_writer_graphic_updates(
     names = tuple(item.target_name for item in updates)
     if len(set(names)) != len(names):
         raise WriterAssetMappingError("duplicate_writer_graphic_target")
+    # Validate the complete batch before querying or mutating UNO objects.
+    for item in updates:
+        _validate_writer_graphic_payload(item.mimetype, item.data)
 
     try:
         container = document.getGraphicObjects()
@@ -420,8 +444,8 @@ def apply_writer_graphic_updates(
     try:
         for update in updates:
             extension = _IMAGE_EXTENSIONS.get(update.mimetype.casefold())
-            if extension is None or not update.data:
-                raise WriterAssetMappingError("invalid_writer_graphic_payload")
+            if extension is None:
+                raise WriterAssetMappingError("unsupported_writer_graphic_mimetype")
             path = directory / f"emwat-image-{update.field_index}{extension}"
             path.write_bytes(update.data)
             url = path.resolve().as_uri()

@@ -102,3 +102,46 @@ Do not claim signature-image parity until the payload pipeline,
 evidence-backed anchor crosswalk, Writer application, rollback behavior and
 all required fixtures pass on Ubuntu 26.04 with the supplied Almas letters.
 Do not invent a target map to make the visible symptom disappear.
+
+
+## Writer image payload integrity gate — 2026-12-17
+
+The image pipeline now validates the byte signature against the declared MIME
+at both update-plan construction and immediately before UNO access. PNG,
+JPEG/JPG, GIF, TIFF/TIF and BMP are accepted only when their leading signature
+matches the declared type. Unsupported types and mismatches fail closed. The
+entire batch is validated before the Writer graphic container is queried or
+any object is mutated. This gate does not infer a field-to-graphic mapping and
+does not interpret external signData path segments or letterImages.
+Regression tests cover mismatched MIME and prove invalid data is rejected
+before any UNO document access.
+
+
+## Native signData and image-source boundary — 2026-12-17
+
+The 2026-12-16 path-contract trace supersedes any interpretation of decoded
+signData segments as image-file bytes. Each decoded segment is a path/string
+candidate consumed by ImageGear `IG_load_file(path)`; its byte length is not
+an image length. The Windows path encoding, producer, staging location and
+file lifetime are still unknown. The Linux decoder therefore remains
+metadata/opaque-byte only and must not write segments to image files or pass
+them to Writer graphic insertion.
+
+The separate `letterImages` route is a JSON/image-list and TIFF/print-worker
+path. It must not be decoded using signData's Base64/urlencoded rules. The
+native signature route also uses caption-item `signText`, caption geometry,
+DPI-aware rasterization, JPEG output, and a field-aware Word field selection
+path. None of these facts alone identifies the exact Writer graphic object
+for either signer.
+
+The explicit Writer graphic update primitive is now guarded by MIME/file
+signature checks, validates the whole batch before UNO access, and retains
+rollback. It still requires a separately proven target-name map. External
+signData references are explicitly refused by the inline-image update
+builder; empty external fields are not treated as image deletions.
+
+The remaining semantic gate is the same-document crosswalk: exact
+caption-item field name and decoded path, source file identity/lifetime,
+native target Word field, imported Writer field/graphic anchor, and the
+known-good final document. The sanitized 2026-12-16 capture does not yet
+contain that complete crosswalk.

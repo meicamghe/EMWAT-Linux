@@ -13,6 +13,10 @@ from emwat_linux.word_assets import (
 from emwat_linux.word_config import parse_word_config
 
 
+PNG_PAYLOAD = b"\x89PNG\r\n\x1a\n" + b"\x00" * 8
+PNG_BASE64 = "iVBORw0KGgoAAAAAAAAAAA=="
+
+
 def config(xml):
     return parse_word_config(base64.b64encode(xml.encode()).decode())
 
@@ -167,7 +171,7 @@ class WordAssetMappingTests(unittest.TestCase):
 
     def test_rejects_unsupported_image_mime_and_non_base64_image(self):
         cases = (
-            "<field id='x' mimetype='image/webp' encryption='base64'>AQID</field>",
+            "<field id='x' mimetype='image/webp' encryption='base64'>iVBORw0KGgoAAAAAAAAAAA==</field>",
             "<field id='x' mimetype='image/png'>AQID</field>",
         )
         for field in cases:
@@ -177,19 +181,74 @@ class WordAssetMappingTests(unittest.TestCase):
     def test_builds_updates_by_stable_field_index_not_duplicate_field_id(self):
         inventory = inspect_word_assets(config(
             "<word-document><fields>"
-            "<field id='Signature' mimetype='image/png' encryption='base64'>AQID</field>"
-            "<field id='Signature' mimetype='image/png' encryption='base64'>BAUG</field>"
+            "<field id='Signature' mimetype='image/png' encryption='base64'>iVBORw0KGgoAAAAAAAAAAA==</field>"
+            "<field id='Signature' mimetype='image/png' encryption='base64'>iVBORw0KGgoAAAAAAAAAAA==</field>"
             "</fields></word-document>"
         ))
         updates = build_writer_graphic_updates(inventory, {0: "SignatureA", 1: "SignatureB"})
         self.assertEqual([item.target_name for item in updates], ["SignatureA", "SignatureB"])
-        self.assertEqual([item.data for item in updates], [b"\x01\x02\x03", b"\x04\x05\x06"])
+        self.assertEqual([item.data for item in updates], [PNG_PAYLOAD, PNG_PAYLOAD])
+
+    def test_external_sign_data_is_never_treated_as_inline_image_bytes(self):
+        inventory = inspect_word_assets(config(
+            "<word-document><fields>"
+            "<field id='SignsStart&#8224;SignsEnd' mimetype='image/*' "
+            "paramId='signData' encryption='base64' separator='&amp;'/>"
+            "</fields></word-document>"
+        ))
+        with self.assertRaisesRegex(
+            WriterAssetMappingError, "external_image_parameter_unresolved"
+        ):
+            build_writer_graphic_updates(inventory, {0: "SignatureGraphic"})
+
+    def test_writer_payload_gate_accepts_supported_format_signatures(self):
+        cases = (
+            ("image/png", PNG_PAYLOAD),
+            ("image/jpeg", b"\xff\xd8\xffpayload"),
+            ("image/jpg", b"\xff\xd8\xffpayload"),
+            ("image/gif", b"GIF89apayload"),
+            ("image/tif", b"II*\x00payload"),
+            ("image/tiff", b"MM\x00*payload"),
+            ("image/bmp", b"BMpayload"),
+        )
+        for mimetype, payload in cases:
+            with self.subTest(mimetype=mimetype):
+                document = FakeDocument({"sig": FakeGraphic("file:///old.img")})
+                update = WriterGraphicUpdate(0, "Signature", "sig", mimetype, payload)
+                with tempfile.TemporaryDirectory() as tmp:
+                    self.assertEqual(
+                        apply_writer_graphic_updates(document, (update,), Path(tmp)),
+                        ("sig",),
+                    )
+
+    def test_writer_update_rejects_mime_payload_mismatch(self):
+        inventory = inspect_word_assets(config(
+            "<word-document><fields>"
+            "<field id='Signature' mimetype='image/png' encryption='base64'>AQID</field>"
+            "</fields></word-document>"
+        ))
+        with self.assertRaisesRegex(
+            WriterAssetMappingError, "writer_graphic_payload_mimetype_mismatch"
+        ):
+            build_writer_graphic_updates(inventory, {0: "SignatureGraphic"})
+
+    def test_apply_rejects_invalid_payload_before_uno_access(self):
+        class MustNotBeQueried:
+            def getGraphicObjects(self):
+                raise AssertionError("UNO must not be accessed for invalid payload")
+
+        update = WriterGraphicUpdate(0, "Signature", "sig", "image/png", b"not-png")
+        with tempfile.TemporaryDirectory() as tmp:
+            with self.assertRaisesRegex(
+                WriterAssetMappingError, "writer_graphic_payload_mimetype_mismatch"
+            ):
+                apply_writer_graphic_updates(MustNotBeQueried(), (update,), Path(tmp))
 
     def test_refuses_implicit_or_ambiguous_targets(self):
         inventory = inspect_word_assets(config(
             "<word-document><fields>"
-            "<field id='Sig0' mimetype='image/png' encryption='base64'>AQID</field>"
-            "<field id='Sig1' mimetype='image/png' encryption='base64'>BAUG</field>"
+            "<field id='Sig0' mimetype='image/png' encryption='base64'>iVBORw0KGgoAAAAAAAAAAA==</field>"
+            "<field id='Sig1' mimetype='image/png' encryption='base64'>iVBORw0KGgoAAAAAAAAAAA==</field>"
             "</fields></word-document>"
         ))
         with self.assertRaisesRegex(WriterAssetMappingError, "duplicate_writer_graphic_target"):
@@ -204,7 +263,7 @@ class WordAssetMappingTests(unittest.TestCase):
 
     def test_applies_existing_graphics_and_keeps_frame_properties(self):
         document = FakeDocument({"sig": FakeGraphic("file:///old.png")})
-        update = WriterGraphicUpdate(0, "Signature", "sig", "image/png", b"\x89PNG")
+        update = WriterGraphicUpdate(0, "Signature", "sig", "image/png", PNG_PAYLOAD)
         with tempfile.TemporaryDirectory() as tmp:
             result = apply_writer_graphic_updates(document, (update,), Path(tmp))
             self.assertEqual(result, ("sig",))
@@ -215,8 +274,8 @@ class WordAssetMappingTests(unittest.TestCase):
     def test_validates_all_targets_before_mutation(self):
         document = FakeDocument({"sig": FakeGraphic("file:///old.png")})
         updates = (
-            WriterGraphicUpdate(0, "Signature", "sig", "image/png", b"\x89PNG"),
-            WriterGraphicUpdate(1, "QR", "missing", "image/png", b"\x89PNG"),
+            WriterGraphicUpdate(0, "Signature", "sig", "image/png", PNG_PAYLOAD),
+            WriterGraphicUpdate(1, "QR", "missing", "image/png", PNG_PAYLOAD),
         )
         with tempfile.TemporaryDirectory() as tmp:
             with self.assertRaisesRegex(KeyError, "writer_graphic_object_not_found"):
@@ -235,8 +294,8 @@ class WordAssetMappingTests(unittest.TestCase):
             "two": FailsOnSecond("file:///old-two.png"),
         })
         updates = (
-            WriterGraphicUpdate(0, "Sig0", "one", "image/png", b"\x89PNG"),
-            WriterGraphicUpdate(1, "Sig1", "two", "image/png", b"\x89PNG"),
+            WriterGraphicUpdate(0, "Sig0", "one", "image/png", PNG_PAYLOAD),
+            WriterGraphicUpdate(1, "Sig1", "two", "image/png", PNG_PAYLOAD),
         )
         with tempfile.TemporaryDirectory() as tmp:
             with self.assertRaisesRegex(WriterAssetMappingError, "update_failed"):
@@ -252,7 +311,7 @@ class WordAssetMappingTests(unittest.TestCase):
                 raise RuntimeError("rollback failure")
 
         document = FakeDocument({"sig": BrokenGraphic("file:///old.png")})
-        update = WriterGraphicUpdate(0, "Sig", "sig", "image/png", b"\x89PNG")
+        update = WriterGraphicUpdate(0, "Sig", "sig", "image/png", PNG_PAYLOAD)
         with tempfile.TemporaryDirectory() as tmp:
             with self.assertRaisesRegex(WriterAssetMappingError, "rollback_incomplete"):
                 apply_writer_graphic_updates(document, (update,), Path(tmp))
@@ -261,9 +320,9 @@ class WordAssetMappingTests(unittest.TestCase):
     def test_only_single_nonempty_twin_marker_pair_is_split(self):
         inventory = inspect_word_assets(config(
             "<word-document><fields>"
-            "<field id='SignsStart&#8224;SignsEnd' mimetype='image/png' encryption='base64'>AQID</field>"
-            "<field id='single' mimetype='image/png' encryption='base64'>AQID</field>"
-            "<field id='A&#8224;B&#8224;C' mimetype='image/png' encryption='base64'>AQID</field>"
+            "<field id='SignsStart&#8224;SignsEnd' mimetype='image/png' encryption='base64'>iVBORw0KGgoAAAAAAAAAAA==</field>"
+            "<field id='single' mimetype='image/png' encryption='base64'>iVBORw0KGgoAAAAAAAAAAA==</field>"
+            "<field id='A&#8224;B&#8224;C' mimetype='image/png' encryption='base64'>iVBORw0KGgoAAAAAAAAAAA==</field>"
             "</fields></word-document>"
         ))
         self.assertEqual(
