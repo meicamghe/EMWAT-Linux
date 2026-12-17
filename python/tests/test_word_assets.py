@@ -83,7 +83,7 @@ class WordAssetMappingTests(unittest.TestCase):
         with self.assertRaisesRegex(WriterAssetMappingError, "unsupported_image_payload_format"):
             inspect_word_assets(config(
                 "<word-document><fields>"
-                "<field id='InlineImage' mimetype='image/*' encryption='base64'>iVBORw0KGgoAAAAAAAAAAA==</field>"
+                "<field id='InlineImage' mimetype='image/*' encryption='base64'>AQID</field>"
                 "</fields></word-document>"
             ))
 
@@ -138,7 +138,7 @@ class WordAssetMappingTests(unittest.TestCase):
             "mimetype='image/png' paramId='signData' separator='&amp;' "
             "concater='\\n' concator='\\r' encryption='base64'/>"
             "<field id='SignOfSignerStart0&#8224;SignOfSignerEnd0' "
-            "mimetype='image/png' encryption='base64'>iVBORw0KGgoAAAAAAAAAAA==</field>"
+            "mimetype='image/png' encryption='base64'>AQID</field>"
             "</fields></word-document>"
         ))
         self.assertEqual(inventory.images[0].data, b"")
@@ -187,7 +187,7 @@ class WordAssetMappingTests(unittest.TestCase):
         ))
         updates = build_writer_graphic_updates(inventory, {0: "SignatureA", 1: "SignatureB"})
         self.assertEqual([item.target_name for item in updates], ["SignatureA", "SignatureB"])
-        self.assertEqual([item.data for item in updates], [b"\x01\x02\x03", b"\x04\x05\x06"])
+        self.assertEqual([item.data for item in updates], [PNG_PAYLOAD, PNG_PAYLOAD])
 
     def test_writer_update_rejects_mime_payload_mismatch(self):
         inventory = inspect_word_assets(config(
@@ -310,7 +310,7 @@ class WordAssetMappingTests(unittest.TestCase):
         valid_png = base64.b64encode(b"\x89PNG\r\n\x1a\npayload").decode("ascii")
         inventory = inspect_word_assets(config(
             "<word-document><fields>"
-            "<field id='UnsupportedInline' mimetype='image/*' encryption='base64'>iVBORw0KGgoAAAAAAAAAAA==</field>"
+            "<field id='UnsupportedInline' mimetype='image/*' encryption='base64'>AQID</field>"
             f"<field id='ValidInline' mimetype='image/png' encryption='base64'>{valid_png}</field>"
             "</fields></word-document>"
         ), strict=False)
