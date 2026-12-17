@@ -96,8 +96,8 @@ class WordAssetMappingTests(unittest.TestCase):
             "<field id='LetterSignerIndexUnit0'>Index unit</field>"
             "<field id='SignNumberOfSigner0'>7</field>"
             "<field id='BehalfNameOfSigner0'>For another</field>"
-            "<field id='SignOfSignerStart19&#8224;SignOfSignerEnd19' mimetype='image/png' encryption='base64'>iVBORw0KGgoAAAAAAAAAAA==</field>"
-            "<field id='SenderSignature' mimetype='image/png' encryption='base64'>iVBORw0KGgoAAAAAAAAAAA==</field>"
+            "<field id='SignOfSignerStart19&#8224;SignOfSignerEnd19' mimetype='image/png' encryption='base64'>AQID</field>"
+            "<field id='SenderSignature' mimetype='image/png' encryption='base64'>BAUG</field>"
             "<field id='EmptySignature' mimetype='image/tif' encryption='base64'/>"
             "</fields></word-document>"
         )
