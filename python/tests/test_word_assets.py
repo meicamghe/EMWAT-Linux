@@ -189,6 +189,38 @@ class WordAssetMappingTests(unittest.TestCase):
         self.assertEqual([item.target_name for item in updates], ["SignatureA", "SignatureB"])
         self.assertEqual([item.data for item in updates], [PNG_PAYLOAD, PNG_PAYLOAD])
 
+    def test_external_sign_data_is_never_treated_as_inline_image_bytes(self):
+        inventory = inspect_word_assets(config(
+            "<word-document><fields>"
+            "<field id='SignsStart&#8224;SignsEnd' mimetype='image/*' "
+            "paramId='signData' encryption='base64' separator='&amp;'/>"
+            "</fields></word-document>"
+        ))
+        with self.assertRaisesRegex(
+            WriterAssetMappingError, "external_image_parameter_unresolved"
+        ):
+            build_writer_graphic_updates(inventory, {0: "SignatureGraphic"})
+
+    def test_writer_payload_gate_accepts_supported_format_signatures(self):
+        cases = (
+            ("image/png", PNG_PAYLOAD),
+            ("image/jpeg", b"\\xff\\xd8\\xffpayload"),
+            ("image/jpg", b"\\xff\\xd8\\xffpayload"),
+            ("image/gif", b"GIF89apayload"),
+            ("image/tif", b"II*\\x00payload"),
+            ("image/tiff", b"MM\\x00*payload"),
+            ("image/bmp", b"BMpayload"),
+        )
+        for mimetype, payload in cases:
+            with self.subTest(mimetype=mimetype):
+                document = FakeDocument({"sig": FakeGraphic("file:///old.img")})
+                update = WriterGraphicUpdate(0, "Signature", "sig", mimetype, payload)
+                with tempfile.TemporaryDirectory() as tmp:
+                    self.assertEqual(
+                        apply_writer_graphic_updates(document, (update,), Path(tmp)),
+                        ("sig",),
+                    )
+
     def test_writer_update_rejects_mime_payload_mismatch(self):
         inventory = inspect_word_assets(config(
             "<word-document><fields>"
