@@ -58,3 +58,49 @@ This protects the profile registry and the lock-file namespace from mutation
 by another member of the user's group, which could otherwise bypass profile
 ownership serialization. Regression tests cover group-writable profile
 components and manager lock directories.
+
+
+## Exact-head hosted CI evidence — 2026-12-17
+
+### First-use bootstrap (PR #65)
+
+The bootstrap implementation was tested on PR head
+`f673b0b20b0922c665b782c3afa872c65ce3dcee`. All four required workflows
+completed successfully:
+
+- Python bridge transport: run `49891765770`.
+- LibreOffice UNO integration (44 tests): run `49891765893`.
+- Linux application Debian package lifecycle: run `49891765888`.
+- Ubuntu 26.04 offline installer: run `49891765784`, including clean-container
+  installation with networking disabled, supported UNO binding metadata
+  verification, and artifact upload.
+
+PR #65 was merged into the integration branch before the subsequent profile
+permission hardening.
+
+### Profile permission hardening (PR #71)
+
+The group-writable profile and manager-lock checks were tested on exact PR
+head `1ff536e662f770fa036cc61571f39e53eb9f45eb`. All three workflows passed:
+
+- Python bridge transport: run `50040046263`.
+- Linux application Debian package lifecycle: run `50040046196`.
+- Ubuntu 26.04 offline installer: run `50040046344`, including clean-container
+  installation with networking disabled and supported UNO binding metadata
+  verification.
+
+PR #71 was squash-merged as commit
+`a20fa4916796d9b726679015a9fa0f3a89474fb0`.
+The offline artifact produced by run `50040046344` is
+`emwat-linux-offline-ubuntu-26.04-amd64`, 126,155,337 bytes,
+SHA-256 `d70a51821500ec3e7bd18553c7911e50bae2e02ae80e5096221b58deeac634ec`.
+The artifact is a CI output, not yet a user-installed VM acceptance result.
+
+### Remaining target-system acceptance
+
+Hosted CI does not replace tests on the target Ubuntu 26.04 VM. Still required:
+first request against a genuinely absent primary profile, multiple sequential
+letters, closing one letter without stopping the shared LibreOffice process,
+non-destructive conflict with a separately running desktop LibreOffice, and
+cold reboot followed by the first Almas letter. Do not mark the release fully
+accepted until those target-system checks pass.
