@@ -42,3 +42,19 @@ isolated harmless command.
 Hosted CI results must be checked on the exact PR head. This change does not
 prove live Almas first-request acceptance or repeated-request/cold-reboot
 stability; those remain target Ubuntu acceptance gates.
+
+
+## Filesystem trust boundary — 2026-12-17
+
+The profile root, `user` directory and `registrymodifications.xcu` must be
+owned by the current user, have the expected directory/regular-file type,
+not be symlinks, and must not be writable by the group or by other users.
+The manager's inter-process lock directory has the same owner/type and
+non-group/non-world-writable requirement. Existing permissions are inspected;
+the bridge does not chmod, repair or rewrite an existing profile. Unsafe
+permissions produce a typed fail-closed conflict before LibreOffice starts.
+
+This protects the profile registry and the lock-file namespace from mutation
+by another member of the user's group, which could otherwise bypass profile
+ownership serialization. Regression tests cover group-writable profile
+components and manager lock directories.

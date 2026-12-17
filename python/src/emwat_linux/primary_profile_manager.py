@@ -82,7 +82,7 @@ def _validate_primary_profile_path(profile_root: Path) -> None:
             stat.S_ISLNK(metadata.st_mode)
             or not expected_type(metadata.st_mode)
             or metadata.st_uid != os.getuid()
-            or metadata.st_mode & stat.S_IWOTH
+            or metadata.st_mode & (stat.S_IWGRP | stat.S_IWOTH)
         ):
             raise PrimaryProfileConflict("unsafe_profile_path")
 
@@ -213,7 +213,11 @@ class PrimaryProfileOfficeManager:
         if lock_dir.is_symlink():
             raise PrimaryProfileConflict("unsafe_manager_state")
         directory_stat = lock_dir.stat()
-        if directory_stat.st_uid != os.getuid() or not stat.S_ISDIR(directory_stat.st_mode):
+        if (
+            directory_stat.st_uid != os.getuid()
+            or not stat.S_ISDIR(directory_stat.st_mode)
+            or directory_stat.st_mode & (stat.S_IWGRP | stat.S_IWOTH)
+        ):
             raise PrimaryProfileConflict("unsafe_manager_state")
         flags = os.O_CREAT | os.O_RDWR | getattr(os, "O_CLOEXEC", 0)
         flags |= getattr(os, "O_NOFOLLOW", 0)

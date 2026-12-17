@@ -7,6 +7,7 @@ from unittest.mock import Mock
 from emwat_linux.primary_profile_manager import (
     PrimaryProfileConflict,
     PrimaryProfileOfficeManager,
+    _validate_primary_profile_path,
 )
 from emwat_linux.primary_profile_probe import PrimaryProfileProbe
 
@@ -40,6 +41,40 @@ class FakeContext:
 
 
 class PrimaryProfileOfficeManagerTests(unittest.TestCase):
+    def test_primary_profile_rejects_group_writable_profile_components(self):
+        with tempfile.TemporaryDirectory(prefix="emwat-profile-permissions-") as directory:
+            root = Path(directory) / "profile"
+            user = root / "user"
+            user.mkdir(parents=True)
+            registry = user / "registrymodifications.xcu"
+            registry.write_text("<items/>", encoding="utf-8")
+            for path, mode in (
+                (root, 0o770),
+                (user, 0o770),
+                (registry, 0o660),
+            ):
+                with self.subTest(path=path.name):
+                    path.chmod(mode)
+                    with self.assertRaisesRegex(PrimaryProfileConflict, "unsafe_profile_path"):
+                        _validate_primary_profile_path(root)
+                    path.chmod(0o700 if path.is_dir() else 0o600)
+
+    def test_primary_profile_rejects_group_writable_manager_lock_directory(self):
+        with tempfile.TemporaryDirectory(prefix="emwat-manager-lock-") as directory:
+            lock_dir = Path(directory) / "state"
+            lock_dir.mkdir(mode=0o770)
+            lock_dir.chmod(0o770)
+            manager = PrimaryProfileOfficeManager(
+                profile_root=Path(directory) / "profile",
+                process_factory=Mock(),
+                connector=Mock(),
+                probe=self.available_probe,
+            )
+            manager._ownership_lock_path = lock_dir / "primary.lock"
+            with self.assertRaisesRegex(PrimaryProfileConflict, "unsafe_manager_state"):
+                manager._acquire_ownership_lock()
+            self.assertFalse((lock_dir / "primary.lock").exists())
+
     def available_probe(self, _path):
         return PrimaryProfileProbe(
             "available", True, True, True, False, False
