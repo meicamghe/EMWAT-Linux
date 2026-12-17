@@ -145,3 +145,26 @@ caption-item field name and decoded path, source file identity/lifetime,
 native target Word field, imported Writer field/graphic anchor, and the
 known-good final document. The sanitized 2026-12-16 capture does not yet
 contain that complete crosswalk.
+
+
+## Payload-integrity gate CI evidence — 2026-12-17
+
+PR #73 added the fail-closed MIME/signature validation and explicit
+external-signData rejection in the inline Writer update builder. It was
+squash-merged as `02a0dd1563c10b383f6779335a4f975edb79224f` from exact
+head `e84178fe6b9136b3101dd3a9e72a24289e05f244`.
+
+Exact-head hosted checks all passed:
+
+- Python bridge transport: run `50045662628`.
+- Linux application Debian package lifecycle: run `50045662633`.
+- Ubuntu 26.04 offline installer, including clean-container installation
+  with networking disabled and UNO binding metadata verification:
+  run `50045662867`.
+- Post-merge integration tree integrity: run `50046271106`.
+
+This completes the independently implementable payload-integrity slice.
+It does not complete the native-to-Writer signature mapping or claim that
+signature images are now inserted. The remaining crosswalk requires a
+same-document sanitized source Word body, its exact WordConfig and a
+known-good Windows final document, plus the corresponding Writer catalog.
