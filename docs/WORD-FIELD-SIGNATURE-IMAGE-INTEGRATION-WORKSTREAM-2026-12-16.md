@@ -102,3 +102,16 @@ Do not claim signature-image parity until the payload pipeline,
 evidence-backed anchor crosswalk, Writer application, rollback behavior and
 all required fixtures pass on Ubuntu 26.04 with the supplied Almas letters.
 Do not invent a target map to make the visible symptom disappear.
+
+
+## Writer image payload integrity gate — 2026-12-17
+
+The image pipeline now validates the byte signature against the declared MIME
+at both update-plan construction and immediately before UNO access. PNG,
+JPEG/JPG, GIF, TIFF/TIF and BMP are accepted only when their leading signature
+matches the declared type. Unsupported types and mismatches fail closed. The
+entire batch is validated before the Writer graphic container is queried or
+any object is mutated. This gate does not infer a field-to-graphic mapping and
+does not interpret external signData path segments or letterImages.
+Regression tests cover mismatched MIME and prove invalid data is rejected
+before any UNO document access.
