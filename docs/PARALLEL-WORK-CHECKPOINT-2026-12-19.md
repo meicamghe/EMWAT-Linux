@@ -1,14 +1,15 @@
 # EMWAT-Linux parallel work checkpoint — 2026-12-19
 
-This checkpoint records the verified repository state after PR #78 was merged. It is an integration-only engineering checkpoint, not a production release approval.
+This checkpoint records the verified repository state after PR #78 was merged and the full integration-head CI was re-audited. It is an integration-only engineering checkpoint, not a production release approval.
 
 ## Repository state
 
 - Repository: `meicamghe/EMWAT-Linux`
 - Integration branch: `integration/reconcile-main-20261215`
-- Latest integration commit from PR #78: `cd5cb24a2e4235a43fff912c276c283be0a5e543`
+- Latest code integration commit: `cd5cb24a2e4235a43fff912c276c283be0a5e543`
+- Latest documentation-only branch commit: `a672cd034703a47a655cea118cbbb7742c5ea01c`
 - Central integration PR #47 remains Draft and open.
-- `main` has not been changed by this work.
+- `main` remains at `81414472e7b1a4e401e59d301d4b7c3d76841bdc`; it has not been changed by this work.
 - No installer is approved for production publication.
 
 ## Verified merges and CI
@@ -16,8 +17,32 @@ This checkpoint records the verified repository state after PR #78 was merged. I
 - PR #48 — LibreOffice lifecycle PID/process-group correlation and cleanup-failure evidence: merged.
 - PR #69 — protected Word import handling and preservation of original bytes before user modification: merged after its five exact-head workflows passed.
 - PR #75 — Library evidence reconciliation for Word fields and signature-image mapping: merged.
-- PR #76 — cross-process active Recovery Session leases, store-level discard protection, GTK active-state handling and retention exclusion: merged after all five combined-head workflows passed. Its offline installer workflow installed in a clean container with networking disabled and verified supported UNO binding metadata. Candidate artifact: `emwat-linux-offline-ubuntu-26.04-amd64`, artifact ID `17270480944`, 126,155,548 bytes.
-- PR #78 — case-insensitive Writer DocInfo twin-marker presence inventory: merged as `cd5cb24a2e4235a43fff912c276c283be0a5e543`. Exact head `eee6a790bf2a689d5a2cb52cd32e1b535d61b2ff` passed all three applicable workflows: Python bridge transport, Debian application package lifecycle, and Ubuntu 26.04 offline installer including clean no-network installation and UNO metadata verification.
+- PR #76 — cross-process active Recovery Session leases, store-level discard protection, GTK active-state handling and retention exclusion: merged after all five combined-head workflows passed. Its offline installer workflow installed in a clean container with networking disabled and verified supported UNO binding metadata. Earlier candidate artifact: `emwat-linux-offline-ubuntu-26.04-amd64`, artifact ID `17270480944`, 126,155,548 bytes.
+- PR #78 — case-insensitive Writer DocInfo twin-marker presence inventory: merged as `cd5cb24a2e4235a43fff912c276c283be0a5e543`. Its own exact head `eee6a790bf2a689d5a2cb52cd32e1b535d61b2ff` passed Python bridge transport, Debian application package lifecycle, and Ubuntu 26.04 offline installer workflows.
+
+### Full integration-head verification (new re-audit)
+
+The exact integration code commit `cd5cb24a2e4235a43fff912c276c283be0a5e543` completed all **eight** workflows successfully on 2026-12-18:
+
+| Workflow | Run ID | Result |
+|---|---:|---|
+| Integration tree integrity | 50396361181 | success |
+| Ubuntu preview installer checks | 50396361111 | success |
+| Python bridge transport | 50396361185 | success |
+| GTK desktop smoke test | 50396361174 | success |
+| Native image core | 50396361108 | success |
+| Linux application Debian package | 50396361204 | success |
+| LibreOffice UNO integration | 50396361277 | success |
+| Ubuntu 26.04 offline installer | 50396361133 | success |
+
+All jobs and steps in these runs completed successfully. The offline installer job additionally:
+- built the dependency-complete Ubuntu 26.04 amd64 bundle;
+- installed and exercised the package/service in a clean container with networking disabled;
+- verified the installed `uno` module and supported UNO binding package metadata for LibreOffice 26.2.6.3 and 26.2.5.2;
+- verified the installed service and management utilities, including printer/scanner command availability;
+- uploaded artifact `emwat-linux-offline-ubuntu-26.04-amd64`, ID `17271540087`, size 126,158,698 bytes, SHA-256 `5113a04750edc84a0698345a9c730aab887f4146e9e76eaf0c331b4e8497cdb5`, with 30-day artifact retention.
+
+This is strong hosted build/package/clean-container evidence. It does **not** establish the user's physical printer/scanner operation, live Almas workflows, persistent primary-profile preferences across reboot, or target-VM acceptance.
 
 PR #77 contains the earlier duplicate of the PR #78 diagnostic change and is not the authoritative rebased integration result. Preserve its branch/history unless explicitly reviewed for cleanup.
 
@@ -69,8 +94,8 @@ Recovery active-session lease protection is merged and hosted CI-green. Installe
 
 ## User-side acceptance still needed
 
-The next target-machine evidence should be limited to the four tracks above. On Ubuntu 26.04, run the primary-profile scenarios and repeat the first-request-after-reboot test. For Word semantics, provide sanitized metadata-only capture reports from the two independent Almas letters and test the read-only and user-created editable letter pair. Physical printer/scanner acceptance and other broader release checks remain separate; PDF-only printing does not prove a physical device.
+The next target-machine evidence should be limited to the four tracks above. On Ubuntu 26.04, run the primary-profile scenarios and repeat the first-request-after-reboot test. For Word semantics, provide sanitized metadata-only capture reports from the two independent Almas letters and test the read-only and user-created editable letter pair. Physical printer/scanner acceptance and other broader release checks remain separate; PDF-only printing and command availability do not prove operation of a physical device.
 
 ## Release decision
 
-The integration candidate has substantial merged implementation and passing hosted CI, but it is not production-approved. PR #47 remains Draft. Do not merge it to `main`, publish the offline installer, or claim signature-image/password-on-edit parity until the remaining target-machine and same-document evidence gates pass.
+The integration candidate has substantial merged implementation and all eight hosted integration workflows passing on the exact code commit, but it is not production-approved. PR #47 remains Draft. Do not merge it to `main`, publish the offline installer, or claim signature-image/password-on-edit parity until the remaining target-machine and same-document evidence gates pass.
