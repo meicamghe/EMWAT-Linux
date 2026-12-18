@@ -39,7 +39,7 @@ cp "$stage/$app_deb" "$stage/$bundle_name/debs/"
 docker run --rm --platform linux/amd64 \
     -e "APP_DEB=$app_deb" \
     -v "$stage:/out" \
-    ubuntu:26.04 bash -euxo pipefail -c '
+    public.ecr.aws/docker/library/ubuntu:26.04 bash -euxo pipefail -c '
         . /etc/os-release
         test "$ID" = ubuntu
         test "$VERSION_ID" = 26.04
