@@ -92,18 +92,23 @@ def build_recovery_picker(application: Any, controller: Any) -> Any:
     actions.append(discard_button)
 
     selected_session: str | None = None
+    current_entries: tuple[Any, ...] = ()
 
     def selected_id() -> str | None:
         row = listing.get_selected_row()
         return row.get_name() if row is not None else None
 
     def update_actions() -> None:
-        has_selection = selected_id() is not None
-        restore_button.set_sensitive(has_selection)
-        discard_button.set_sensitive(has_selection)
+        session_id = selected_id()
+        selected = next(
+            (entry for entry in current_entries if entry.session_id == session_id),
+            None,
+        )
+        restore_button.set_sensitive(selected is not None)
+        discard_button.set_sensitive(selected is not None and not getattr(selected, "active", False))
 
     def refresh(_button: Any = None, *, prefer_newest: bool = False) -> None:
-        nonlocal selected_session
+        nonlocal selected_session, current_entries
         previous = None if prefer_newest else (selected_id() or selected_session)
         try:
             state = controller.state(previous)
@@ -119,11 +124,13 @@ def build_recovery_picker(application: Any, controller: Any) -> Any:
             child = following
 
         selected_session = state.selected_session_id
+        current_entries = state.entries
         for entry in state.entries:
             stamp = _format_timestamp(entry.updated_at)
+            active_label = "  ·  در حال استفاده در Writer" if getattr(entry, "active", False) else ""
             details = (
                 f"{entry.document_name}  ·  {entry.size_bytes:,} bytes  ·  "
-                f"{stamp}"
+                f"{stamp}{active_label}"
             )
             row = Gtk.ListBoxRow()
             label = Gtk.Label(label=details)
@@ -199,6 +206,9 @@ def build_recovery_picker(application: Any, controller: Any) -> Any:
         entry = state.selected_entry
         if entry is None:
             refresh()
+            return
+        if getattr(entry, "active", False):
+            _show_error(Gtk, window, "این نسخه متعلق به سند باز در Writer است و تا بسته‌شدن آن قابل حذف نیست.")
             return
         dialog = Gtk.MessageDialog(
             transient_for=window,
