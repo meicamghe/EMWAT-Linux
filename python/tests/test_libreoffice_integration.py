@@ -442,6 +442,235 @@ class LibreOfficeIntegrationTests(unittest.TestCase):
                     kill_timeout=5,
                 )
 
+    def test_legacy_doc_protect_form_is_detected_after_real_writer_export(self):
+        import uno
+
+        archive = io.BytesIO()
+        with zipfile.ZipFile(archive, "w", zipfile.ZIP_DEFLATED) as docx:
+            docx.writestr(
+                "[Content_Types].xml",
+                '<?xml version="1.0" encoding="UTF-8"?>'
+                '<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">'
+                '<Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>'
+                '<Default Extension="xml" ContentType="application/xml"/>'
+                '<Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/>'
+                '</Types>',
+            )
+            docx.writestr(
+                "_rels/.rels",
+                '<?xml version="1.0" encoding="UTF-8"?>'
+                '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">'
+                '<Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/>'
+                '</Relationships>',
+            )
+            docx.writestr(
+                "word/document.xml",
+                '<?xml version="1.0" encoding="UTF-8"?>'
+                '<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main">'
+                '<w:body><w:p><w:r><w:t>legacy protection fixture</w:t></w:r></w:p><w:sectPr/></w:body></w:document>',
+            )
+        source_request = EditWordDocumentRequest(
+            config=parse_word_config(base64.b64encode(
+                '<word-document status="edit"/>'.encode("utf-8")
+            ).decode("ascii")),
+            document_bytes=archive.getvalue(),
+            sign_data_text="",
+            extra_parameters={},
+        )
+        with tempfile.TemporaryDirectory(prefix="emwat-legacy-protection-") as directory:
+            protected_path = Path(directory) / "protected-legacy.doc"
+            first_adapter = LibreOfficeAdapter(
+                headless=True,
+                connect_timeout_seconds=30,
+                close_timeout_seconds=15,
+                recovery_interval_seconds=100,
+            )
+            first = None
+            try:
+                first = first_adapter.open_document(
+                    source_request, on_modified=lambda: 1, on_saved=lambda: None
+                )
+                settings = first.document.createInstance(
+                    "com.sun.star.document.Settings"
+                )
+                settings.setPropertyValue("ProtectForm", True)
+                hash_property = uno.createUnoStruct("com.sun.star.beans.PropertyValue")
+                hash_property.Name = "FormPasswordHash"
+                hash_property.Value = 123456789
+                existing_bag = tuple(first.document.getPropertyValue("InteropGrabBag"))
+                first.document.setPropertyValue(
+                    "InteropGrabBag", existing_bag + (hash_property,)
+                )
+                filter_property = uno.createUnoStruct("com.sun.star.beans.PropertyValue")
+                filter_property.Name = "FilterName"
+                filter_property.Value = "MS Word 97"
+                overwrite_property = uno.createUnoStruct("com.sun.star.beans.PropertyValue")
+                overwrite_property.Name = "Overwrite"
+                overwrite_property.Value = True
+                first.document.storeToURL(
+                    protected_path.resolve().as_uri(),
+                    (filter_property, overwrite_property),
+                )
+                self.assertTrue(protected_path.is_file())
+                self.assertTrue(protected_path.read_bytes().startswith(_CFB_SIGNATURE))
+                first.document.close(True)
+                first_adapter.wait_for_close(first)
+                first_adapter._cleanup(first)
+            finally:
+                if first is not None and not first.closed.is_set():
+                    try:
+                        first.document.close(True)
+                        first_adapter.wait_for_close(first)
+                        first_adapter._cleanup(first)
+                    except Exception:
+                        pass
+                first_adapter.shutdown()
+
+            protected_bytes = protected_path.read_bytes()
+            protected_request = EditWordDocumentRequest(
+                config=source_request.config,
+                document_bytes=protected_bytes,
+                sign_data_text="",
+                extra_parameters={},
+            )
+            second_adapter = LibreOfficeAdapter(
+                headless=True,
+                connect_timeout_seconds=30,
+                close_timeout_seconds=15,
+                recovery_interval_seconds=100,
+            )
+            second = None
+            try:
+                second = second_adapter.open_document(
+                    protected_request, on_modified=lambda: 1, on_saved=lambda: None
+                )
+                self.assertTrue(second.word_protection_report.is_protected)
+                self.assertIn("writer_protect_form", second.word_protection_report.sources)
+                self.assertIn(
+                    "legacy_doc_form_password_hash",
+                    second.word_protection_report.sources,
+                )
+                self.assertEqual(second.word_config_apply_error, "document_protected")
+                self.assertEqual(second.saved_document_path.read_bytes(), protected_bytes)
+                second.document.close(True)
+                second_adapter.wait_for_close(second)
+                returned = second_adapter.export_final_document(second)
+                self.assertEqual(returned, protected_bytes)
+            finally:
+                if second is not None and not second.closed.is_set():
+                    try:
+                        second.document.close(True)
+                        second_adapter.wait_for_close(second)
+                        second_adapter.export_final_document(second)
+                    except Exception:
+                        try:
+                            second_adapter._cleanup(second)
+                        except Exception:
+                            pass
+                second_adapter.shutdown()
+
+    def test_word_document_protection_overrides_edit_status_for_auto_field_writes(self):
+        archive = io.BytesIO()
+        with zipfile.ZipFile(archive, "w", zipfile.ZIP_DEFLATED) as docx:
+            docx.writestr(
+                "[Content_Types].xml",
+                '<?xml version="1.0" encoding="UTF-8"?>'
+                '<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">'
+                '<Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>'
+                '<Default Extension="xml" ContentType="application/xml"/>'
+                '<Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/>'
+                '<Override PartName="/word/settings.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.settings+xml"/>'
+                '</Types>',
+            )
+            docx.writestr(
+                "_rels/.rels",
+                '<?xml version="1.0" encoding="UTF-8"?>'
+                '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">'
+                '<Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/>'
+                '</Relationships>',
+            )
+            docx.writestr(
+                "word/_rels/document.xml.rels",
+                '<?xml version="1.0" encoding="UTF-8"?>'
+                '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">'
+                '<Relationship Id="rIdSettings" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/settings" Target="settings.xml"/>'
+                '</Relationships>',
+            )
+            docx.writestr(
+                "word/settings.xml",
+                '<?xml version="1.0" encoding="UTF-8"?>'
+                '<w:settings xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main">'
+                '<w:documentProtection w:edit="readOnly" w:enforcement="1"/>'
+                '</w:settings>',
+            )
+            docx.writestr(
+                "word/document.xml",
+                '<?xml version="1.0" encoding="UTF-8"?>'
+                '<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main">'
+                '<w:body><w:p><w:bookmarkStart w:id="0" w:name="Subject"/>'
+                '<w:r><w:t>original protected subject</w:t></w:r>'
+                '<w:bookmarkEnd w:id="0"/></w:p><w:sectPr/></w:body></w:document>',
+            )
+        original = archive.getvalue()
+        config = parse_word_config(base64.b64encode(
+            '<word-document status="edit">'
+            '<fields><field id="Subject" mimetype="text/plain">MUST NOT BE APPLIED</field></fields>'
+            '</word-document>'.encode("utf-8")
+        ).decode("ascii"))
+        self.assertTrue(config.is_editable)
+        request = EditWordDocumentRequest(
+            config=config,
+            document_bytes=original,
+            sign_data_text="",
+            extra_parameters={},
+        )
+        with tempfile.TemporaryDirectory(prefix="emwat-word-protected-edit-") as directory:
+            adapter = LibreOfficeAdapter(
+                headless=True,
+                connect_timeout_seconds=30,
+                close_timeout_seconds=15,
+                recovery_interval_seconds=0.1,
+            )
+            handle = None
+            try:
+                handle = adapter.open_document(
+                    request, on_modified=lambda: 1, on_saved=lambda: None
+                )
+                self.assertFalse(handle.read_only)
+                self.assertTrue(handle.word_protection_report.inspection_available)
+                self.assertTrue(handle.word_protection_report.is_protected)
+                self.assertEqual(handle.word_protection_report.mode, "readOnly")
+                self.assertEqual(handle.word_config_apply_error, "document_protected")
+                self.assertIsNone(handle.word_config_apply_report)
+                self.assertIsNone(handle.recovery_thread)
+                self.assertIn(
+                    "original protected subject",
+                    handle.document.getText().getString(),
+                )
+                self.assertNotIn(
+                    "MUST NOT BE APPLIED",
+                    handle.document.getText().getString(),
+                )
+                # A protected document is not round-tripped just to create its
+                # initial baseline; preserve the exact input until a user save.
+                self.assertEqual(handle.saved_document_path.read_bytes(), original)
+                handle.document.close(True)
+                adapter.wait_for_close(handle)
+                returned = adapter.export_final_document(handle)
+                self.assertEqual(returned, original)
+            finally:
+                if handle is not None and not handle.closed.is_set():
+                    try:
+                        handle.document.close(True)
+                        adapter.wait_for_close(handle)
+                        adapter.export_final_document(handle)
+                    except Exception:
+                        try:
+                            adapter._cleanup(handle)
+                        except Exception:
+                            pass
+                adapter.shutdown()
+
     def test_protected_or_unknown_state_is_view_only_and_returns_original_word_bytes(self):
         archive = io.BytesIO()
         with zipfile.ZipFile(archive, "w", zipfile.ZIP_DEFLATED) as docx:
