@@ -1,3 +1,59 @@
+# Current release acceptance status — 2026-12-19 (authoritative)
+
+**Decision: integration candidate; NOT production-approved.** This section supersedes every older status statement below it. Historical sections are retained as audit history and must not be interpreted as current implementation status.
+
+## Repository and exact tested code
+
+- Repository: `meicamghe/EMWAT-Linux`
+- Integration branch: `integration/reconcile-main-20261215`
+- Exact integration code commit: `cd5cb24a2e4235a43fff912c276c283be0a5e543`
+- Latest docs-only integration branch commit: `9ce72552c1577a34f1a167bc73ff1f5a310b6558`
+- `main`: `81414472e7b1a4e401e59d301d4b7c3d76841bdc` (unchanged)
+- PR #47: open, Draft, not merged.
+- PR #78: merged into the integration branch.
+
+## Exact-head hosted CI — 8/8 successful
+
+All eight workflows ran against exact code commit `cd5cb24a2e4235a43fff912c276c283be0a5e543` and all jobs/steps completed successfully:
+
+| Workflow | Run ID | Result |
+|---|---:|---|
+| Integration tree integrity | 50396361181 | success |
+| Ubuntu preview installer checks | 50396361111 | success |
+| Python bridge transport | 50396361185 | success |
+| GTK desktop smoke test | 50396361174 | success |
+| Native image core | 50396361108 | success |
+| Linux application Debian package | 50396361204 | success |
+| LibreOffice UNO integration | 50396361277 | success |
+| Ubuntu 26.04 offline installer | 50396361133 | success |
+
+The Ubuntu 26.04 offline job built the dependency-complete amd64 bundle, installed and exercised the package/service in a clean container with networking disabled, verified the installed `uno` module, verified exact supported binding package metadata for LibreOffice 26.2.6.3 and 26.2.5.2, and checked that printer/scanner management commands are present. Command availability is not physical-device acceptance.
+
+Offline artifact:
+- Name: `emwat-linux-offline-ubuntu-26.04-amd64`
+- Artifact ID: `17271540087`
+- Size: 126,158,698 bytes
+- SHA-256: `5113a04750edc84a0698345a9c730aab887f4146e9e76eaf0c331b4e8497cdb5`
+- Retention: 30 days (expires 2027-01-17)
+- Run: https://github.com/meicamghe/EMWAT-Linux/actions/runs/50396361133
+
+Hosted CI is not equivalent to real Ubuntu VM, Almas, physical printer/scanner, or reboot-repeatability acceptance.
+
+## Four active engineering tracks and remaining acceptance
+
+1. **Integration/lifecycle:** PRs #48, #69, #75, #76 and #78 are merged into the integration candidate. PR #47 still needs full diff/provenance review and target acceptance. Do not merge based on green CI alone.
+2. **LibreOffice primary profile:** production composition uses `LibreOfficeAdapter(use_primary_profile=True)`. One owned persistent LibreOffice process uses the real per-user profile, one private loopback UNO listener, an inter-process profile ownership lock, and per-document leases. The manager fails closed when another desktop process/lock may own the profile; it does not attach to or terminate an unrelated desktop instance. Still required on target Ubuntu 26.04: saved interface/menu/language/toolbars persistence, sequential and overlapping Almas documents, close-one-while-another-open, desktop-conflict behavior, bridge restart, and repeat reboot/first-request tests. Issue #23 remains open.
+3. **Word fields/signature images:** PR #78 adds case-insensitive Writer twin-marker presence reporting. The normal open path still does not automatically decode/apply signData images. The separate letterImages schema/attachment route and same-document native field → Writer graphic/anchor crosswalk remain unresolved. Never infer mapping by order, signer slot, or guessed name. Keep raw captures/signature bytes local; obtain sanitized metadata-only reports for each letter independently. Issue #31 remains open.
+4. **Protection/Recovery:** the protection guard preserves original Word bytes and avoids open-time mutation for non-editable/protected inputs. Native password-on-explicit-edit/unlock/reprotect parity is not yet proven. Cross-process active Recovery leases and retention/discard protection are implemented and hosted CI-green, but installed interrupted-session restore and real UI acceptance remain open. Issue #37 remains open.
+
+Issue #24 also remains open: one successful first Almas request after reboot is user-verified, but repeat requests and a second reboot cycle are not yet accepted. Physical printer/scanner operation remains untested. Repository provenance/licensing review (#44) remains required before public release.
+
+## Release gate
+
+Do not merge PR #47 to `main`, publish the offline installer as a production release, close acceptance issues, or claim complete Almas parity until the remaining target-machine and same-document evidence gates pass. Preserve the current `main` branch and user LibreOffice profile.
+
+---
+
 # Latest exact-head verification — 2026-12-16 13:48 +03:30
 
 This section supersedes earlier head/CI status statements below.
