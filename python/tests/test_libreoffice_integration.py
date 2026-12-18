@@ -22,7 +22,7 @@ from emwat_linux.protocol import WORD_RESPONSE_CONTENT_TYPE
 
 from emwat_linux.editword_request import EditWordDocumentRequest
 from emwat_linux.libreoffice_adapter import LibreOfficeAdapter, _CFB_SIGNATURE, _OfficeHandle, _stop_process
-from emwat_linux.recovery_store import RecoverySnapshotStore
+from emwat_linux.recovery_store import RecoverySnapshotStore, RecoveryStoreError
 from emwat_linux.office_adapter import CloseDisposition
 from emwat_linux.word_config import WordDocumentConfig, parse_word_config
 from emwat_linux.primary_profile_probe import PrimaryProfileProbe, probe_primary_profile
@@ -195,6 +195,16 @@ class LibreOfficeIntegrationTests(unittest.TestCase):
                 first = adapter.open_document(
                     request, on_modified=lambda: 1, on_saved=lambda: None
                 )
+                recovery_reader = RecoverySnapshotStore()
+                active_entry = next(
+                    item for item in recovery_reader.list_snapshots()
+                    if item.session_id == first.recovery_session_id
+                )
+                self.assertTrue(active_entry.active)
+                with self.assertRaisesRegex(
+                    RecoveryStoreError, "recovery_session_active"
+                ):
+                    recovery_reader.remove_session(first.recovery_session_id)
                 second = adapter.open_document(
                     request, on_modified=lambda: 1, on_saved=lambda: None
                 )
@@ -208,6 +218,10 @@ class LibreOfficeIntegrationTests(unittest.TestCase):
                 first.document.close(True)
                 adapter.wait_for_close(first)
                 adapter.export_final_document(first)
+                self.assertNotIn(
+                    first.recovery_session_id,
+                    {item.session_id for item in recovery_reader.list_snapshots()},
+                )
                 self.assertEqual(manager.active_session_count, 1)
                 self.assertTrue(
                     manager.is_process_alive(second.process),
