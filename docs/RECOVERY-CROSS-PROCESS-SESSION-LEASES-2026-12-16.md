@@ -1,0 +1,45 @@
+# Recovery cross-process active-session protection — 2026-12-16
+
+## Problem
+
+The GTK recovery picker runs in a different process from the systemd-owned
+bridge. The previous recovery store used only an in-process Python lock, so
+the picker could discard a snapshot while Writer was still open and the
+bridge's periodic recovery worker was still updating it.
+
+## Contract
+
+- The bridge acquires a per-session POSIX `flock(LOCK_EX|LOCK_NB)` lease
+  immediately after creating the recovery session and before publishing the
+  first snapshot.
+- The lock descriptor stays open for the lifetime of the live document.
+  Kernel process teardown releases the lock after a bridge crash.
+- The recovery catalog exposes a boolean `active` field. The GTK picker
+  labels active entries as in-use and disables their Discard action.
+- The store independently rejects discard of a leased session with
+  `recovery_session_active`; UI state is not treated as an authorization
+  boundary.
+- The adapter may remove its own active session only during its explicit
+  document cleanup/finalization path. Ordinary service/UI/retention callers
+  cannot remove a live session.
+- Retention ignores active sessions and remains opt-in. No default cleanup
+  policy is enabled.
+- After the document closes without a successful final export, the adapter
+  releases the lease but retains the snapshot for recovery.
+- After a successful final export, the adapter removes the session and
+  releases its lease.
+
+## Validation
+
+- Store tests use a separate process to hold the lease and verify that another
+  process sees the active state and cannot delete the session.
+- Service tests verify active state is exposed and discard is rejected.
+- Retention tests verify active Writer sessions are never pruned.
+- Real UNO integration verifies a live document's recovery snapshot is marked
+  active, cannot be discarded through another store instance, and disappears
+  after successful final export.
+
+This is Linux-native recovery lifecycle protection. It does not claim
+compatibility with the Windows `.easz` archive or its password format.
+Installed Ubuntu/Almas interrupted-save and restore acceptance remains
+required.
