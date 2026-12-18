@@ -72,8 +72,10 @@ def inspect_word_image_mapping(
     graphic_details = {
         item.name: item for item in catalog.graphic_object_details
     }
+    # Native Word matching uses Delphi CompareText, so twin-marker
+    # presence must be case-insensitive as well as graphic-name matching.
     writer_docinfo_field_names = {
-        field.custom_property_name
+        field.custom_property_name.casefold()
         for field in catalog.text_fields
         if field.custom_property_name is not None
     }
@@ -104,8 +106,8 @@ def inspect_word_image_mapping(
         ):
             native_sign_end_indices.append(field_index)
         if identifier.first and identifier.second:
-            start_present = identifier.first in writer_docinfo_field_names
-            end_present = identifier.second in writer_docinfo_field_names
+            start_present = identifier.first.casefold() in writer_docinfo_field_names
+            end_present = identifier.second.casefold() in writer_docinfo_field_names
             twin_presence.append(ImageTwinFieldPresence(
                 field_index=field_index,
                 field_id=field.field_id,
