@@ -85,6 +85,20 @@ class WordImageMappingTests(unittest.TestCase):
             ],
         )
 
+    def test_reports_twin_marker_presence_case_insensitively(self):
+        report = inspect_word_image_mapping(
+            config(
+                "<field id='SignOfSignerStart0†SignOfSignerEnd0' mimetype='image/png'/>",
+            ),
+            catalog(
+                field_names=("signofsignerstart0", "SIGNOFSIGNEREND0")
+            ),
+        )
+        self.assertEqual(len(report.twin_field_presence), 1)
+        self.assertTrue(report.twin_field_presence[0].start_present)
+        self.assertTrue(report.twin_field_presence[0].end_present)
+        self.assertTrue(report.twin_field_presence[0].pair_present)
+
     def test_maps_graphic_by_exact_indexed_signer_anchor_marker(self):
         report = inspect_word_image_mapping(
             config(
