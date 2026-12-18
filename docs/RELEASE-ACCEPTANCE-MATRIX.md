@@ -7,7 +7,6 @@
 - Repository: `meicamghe/EMWAT-Linux`
 - Integration branch: `integration/reconcile-main-20261215`
 - Exact integration code commit: `cd5cb24a2e4235a43fff912c276c283be0a5e543`
-- Latest docs-only integration branch commit: `9ce72552c1577a34f1a167bc73ff1f5a310b6558`
 - `main`: `81414472e7b1a4e401e59d301d4b7c3d76841bdc` (unchanged)
 - PR #47: open, Draft, not merged.
 - PR #78: merged into the integration branch.
