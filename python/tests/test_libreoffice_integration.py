@@ -508,7 +508,7 @@ class LibreOfficeIntegrationTests(unittest.TestCase):
                 overwrite_property.Name = "Overwrite"
                 overwrite_property.Value = True
                 first.document.storeToURL(
-                    _file_url(protected_path),
+                    protected_path.resolve().as_uri(),
                     (filter_property, overwrite_property),
                 )
                 self.assertTrue(protected_path.is_file())
