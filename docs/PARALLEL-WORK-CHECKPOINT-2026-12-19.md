@@ -1,0 +1,76 @@
+# EMWAT-Linux parallel work checkpoint — 2026-12-19
+
+This checkpoint records the verified repository state after PR #78 was merged. It is an integration-only engineering checkpoint, not a production release approval.
+
+## Repository state
+
+- Repository: `meicamghe/EMWAT-Linux`
+- Integration branch: `integration/reconcile-main-20261215`
+- Latest integration commit from PR #78: `cd5cb24a2e4235a43fff912c276c283be0a5e543`
+- Central integration PR #47 remains Draft and open.
+- `main` has not been changed by this work.
+- No installer is approved for production publication.
+
+## Verified merges and CI
+
+- PR #48 — LibreOffice lifecycle PID/process-group correlation and cleanup-failure evidence: merged.
+- PR #69 — protected Word import handling and preservation of original bytes before user modification: merged after its five exact-head workflows passed.
+- PR #75 — Library evidence reconciliation for Word fields and signature-image mapping: merged.
+- PR #76 — cross-process active Recovery Session leases, store-level discard protection, GTK active-state handling and retention exclusion: merged after all five combined-head workflows passed. Its offline installer workflow installed in a clean container with networking disabled and verified supported UNO binding metadata. Candidate artifact: `emwat-linux-offline-ubuntu-26.04-amd64`, artifact ID `17270480944`, 126,155,548 bytes.
+- PR #78 — case-insensitive Writer DocInfo twin-marker presence inventory: merged as `cd5cb24a2e4235a43fff912c276c283be0a5e543`. Exact head `eee6a790bf2a689d5a2cb52cd32e1b535d61b2ff` passed all three applicable workflows: Python bridge transport, Debian application package lifecycle, and Ubuntu 26.04 offline installer including clean no-network installation and UNO metadata verification.
+
+PR #77 contains the earlier duplicate of the PR #78 diagnostic change and is not the authoritative rebased integration result. Preserve its branch/history unless explicitly reviewed for cleanup.
+
+## Track 1 — Integration and lifecycle
+
+PR #48 is integrated. The lifecycle trace can now correlate an EMWAT-owned LibreOffice process group using PID/PGID and record a fixed `cleanup_failed` event. Failed teardown preserves the temporary profile rather than deleting it while a process may still use it.
+
+PR #76 is integrated. Active recovery sessions are leased across processes; the GTK picker exposes active state and disables discard, while the store independently rejects deletion. Active sessions are excluded from retention. The real installed interrupted-session restore flow remains a target acceptance gate.
+
+## Track 2 — LibreOffice primary-profile architecture
+
+Production composition explicitly constructs `LibreOfficeAdapter(use_primary_profile=True)`. The primary-profile manager owns one persistent LibreOffice process using the standard per-user profile, a private loopback UNO listener and a per-profile inter-process startup lock. Document sessions lease the shared UNO context; closing one document does not terminate the shared process.
+
+The read-only conflict probe fails closed when a desktop process/lock may already own the profile. The manager does not attach to, kill, or take over an unrelated desktop LibreOffice process.
+
+Implemented code and unit/integration coverage do not yet prove every target scenario. Still required on the Ubuntu 26.04 VM:
+1. First use with a clean profile and persistence of first-run/interface preferences.
+2. Two sequential and two overlapping Almas documents; close one while the other remains open.
+3. Start bridge while normal desktop LibreOffice already owns the profile; verify safe conflict reporting and no damage.
+4. Stop/restart the bridge after all documents close; verify only the manager-owned process is stopped.
+5. Repeat after a full reboot and verify no orphaned process/profile accumulation.
+
+The user's successful post-reboot first Almas request remains valid evidence for one tested session, not full repeatability acceptance.
+
+## Track 3 — Word fields and signature images
+
+The field/image inventory now compares Writer custom-property names case-insensitively, matching the native Delphi `CompareText` behavior. The mixed-case regression is covered by PR #78.
+
+Payload integrity checks from PR #73 validate declared image MIME against file signatures and reject malformed or ambiguous updates before UNO mutation. The native `signData` path remains distinct: decoded segments are path/string candidates consumed by ImageGear `IG_load_file(path)`, not raw image bytes. `letterImages` remains a separate unresolved JSON/list/TIFF route and must not be decoded using the signData rules.
+
+No automatic signature insertion is enabled. The exact same-document crosswalk from native input/temporary source file to Word field and imported Writer graphic/anchor remains unproven. Do not map by image order, field index, signer slot, guessed graphic name, or data from another letter.
+
+Required local evidence:
+- Capture the complete signed letter and the unsigned/unregistered letter independently using the opt-in local capture facility.
+- Keep raw payloads, documents and signature bytes local; share only metadata-only reports.
+- Establish exact field/parameter IDs, segment and image metadata, native anchor, Writer graphic identity and final Windows output for the same document.
+- Confirm the second letter stays without images/letter number when its own request has none; no cross-document state or cache may fill missing values.
+- Separately complete exact date/registration/letter-number/recipient/signer field destinations and RTL layout checks.
+
+Remember the field distinction: `letterId` is the upper-left final letter number; `LetterRegistrationNo` is a separate bottom-left identifier.
+
+## Track 4 — Protection and Recovery
+
+The merged protection guard detects Writer/OOXML/legacy protection metadata without reading or logging hashes or credentials. When protection is detected, automatic WordConfig writes are skipped and the original incoming Word bytes remain the baseline until a real user modification/save.
+
+The current implementation preserves read-only letters without an open-time mutation. It does not yet prove the native Almas password-on-edit prompt/unlock/reprotect lifecycle for the supplied legacy `.doc` fixture. The user's invariant remains: view without a password, request a password only on an explicit edit attempt, and allow user-created letters to be edited.
+
+Recovery active-session lease protection is merged and hosted CI-green. Installed Ubuntu restore UX, interrupted-session recovery, retention behavior and user acceptance remain open.
+
+## User-side acceptance still needed
+
+The next target-machine evidence should be limited to the four tracks above. On Ubuntu 26.04, run the primary-profile scenarios and repeat the first-request-after-reboot test. For Word semantics, provide sanitized metadata-only capture reports from the two independent Almas letters and test the read-only and user-created editable letter pair. Physical printer/scanner acceptance and other broader release checks remain separate; PDF-only printing does not prove a physical device.
+
+## Release decision
+
+The integration candidate has substantial merged implementation and passing hosted CI, but it is not production-approved. PR #47 remains Draft. Do not merge it to `main`, publish the offline installer, or claim signature-image/password-on-edit parity until the remaining target-machine and same-document evidence gates pass.
