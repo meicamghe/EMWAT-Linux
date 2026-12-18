@@ -75,7 +75,7 @@ jobs:
       - name: Prepare offline test images with existing LibreOffice Writer ABIs
         run: |
           docker build --platform linux/amd64 -t emwat-offline-test:ubuntu-26.04-lo-26.2.7.3 - <<'DOCKERFILE'
-          FROM ubuntu:26.04
+          FROM public.ecr.aws/docker/library/ubuntu:26.04
           RUN apt-get update && DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends libreoffice-writer && rm -rf /var/lib/apt/lists/*
           DOCKERFILE
 
