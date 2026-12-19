@@ -7,7 +7,6 @@ user share structural evidence without sharing customer documents.
 from __future__ import annotations
 
 import argparse
-import hashlib
 import json
 from pathlib import Path
 import re
@@ -26,6 +25,13 @@ _IMPORTANT_FIELDS = (
     "LetterRegistrationDate",
     "ProduceDate",
 )
+_SAFE_WORD_SETTING_NAMES = frozenset({"Direction"})
+_SAFE_EXTERNAL_PARAMETER_NAMES = frozenset({
+    "wordConfig",
+    "wordBody",
+    "signData",
+    "letterImages",
+})
 
 
 class CaptureReportError(ValueError):
@@ -35,10 +41,12 @@ class CaptureReportError(ValueError):
 def _file_metadata(manifest: dict[str, Any], filename: str) -> dict[str, Any]:
     files = manifest.get("files", {})
     item = files.get(filename, {}) if isinstance(files, dict) else {}
+    # Do not expose payload digests in a shareable report. Stable hashes of
+    # documents or signature files can be used to correlate private material
+    # across letters even when the bytes themselves are omitted.
     return {
         "present": filename in files,
         "size_bytes": item.get("size_bytes") if isinstance(item, dict) else None,
-        "sha256": item.get("sha256") if isinstance(item, dict) else None,
     }
 
 
@@ -176,18 +184,21 @@ def summarize_capture(capture_dir: str | Path) -> dict[str, Any]:
     external_parameter_metadata: list[dict[str, Any]] = []
     for name, value in sorted(extra_parameters.items()):
         if isinstance(value, str):
-            encoded = value.encode("utf-8")
             length = len(value)
         else:
-            encoded = json.dumps(
+            length = len(json.dumps(
                 value, ensure_ascii=False, sort_keys=True, separators=(",", ":")
-            ).encode("utf-8")
-            length = len(encoded)
+            ).encode("utf-8"))
+        # Parameter keys are request-controlled too. Expose only the four
+        # protocol names observed in the supported EditWordDocument envelope;
+        # omit deterministic value hashes because low-entropy values can be
+        # recovered with an offline dictionary attack.
+        known_name = name in _SAFE_EXTERNAL_PARAMETER_NAMES
         external_parameter_metadata.append({
-            "name": name,
+            "name": name if known_name else "unrecognized",
+            "name_recognized": known_name,
             "present": True,
             "value_length": length,
-            "sha256": hashlib.sha256(encoded).hexdigest(),
         })
 
     external_bindings: list[dict[str, Any]] = []
@@ -241,6 +252,31 @@ def summarize_capture(capture_dir: str | Path) -> dict[str, Any]:
         "created_at_utc": manifest.get("created_at_utc"),
         "local_session_id": manifest.get("local_session_id"),
         "final_document_returned": manifest.get("final_document_returned"),
+        "word_document_metadata": {
+            "root_attribute_names": sorted(config.root_attributes),
+            "status_present": "status" in config.root_attributes,
+            # Do not echo arbitrary XML attribute text into a shareable report.
+            # The only observed positive state is "edit"; all other present
+            # values are intentionally collapsed to the fail-closed category.
+            "status": (
+                "edit"
+                if config.is_editable
+                else "unrecognized"
+                if "status" in config.root_attributes
+                else None
+            ),
+            "permission_attribute_names": sorted(config.permissions),
+            # setting.name is an XML attribute value and may be arbitrary user data.
+            # Report only protocol names already verified by fixtures.
+            "setting_names": sorted(
+                {setting.name for setting in config.settings}
+                & _SAFE_WORD_SETTING_NAMES
+            ),
+            "unrecognized_setting_count": sum(
+                setting.name not in _SAFE_WORD_SETTING_NAMES
+                for setting in config.settings
+            ),
+        },
         "important_fields": {
             name: important_fields.get(name, {"present": False, "value_length_chars": 0, "occurrence_count": 0})
             for name in _IMPORTANT_FIELDS
@@ -268,6 +304,7 @@ def summarize_capture(capture_dir: str | Path) -> dict[str, Any]:
         "privacy": {
             "contains_raw_values": False,
             "contains_word_config_values": False,
+            "contains_word_config_protocol_state": True,
             "contains_external_parameter_values": False,
             "contains_sign_data_value": False,
             "contains_document_bytes": False,
@@ -290,6 +327,7 @@ def compare_capture_summaries(summaries: list[dict[str, Any]]) -> dict[str, Any]
         "signer_slots",
         "external_parameters",
         "decoded_sign_data_segments",
+        "word_document_metadata",
     )
     differences: dict[str, Any] = {}
     for key in keys:
