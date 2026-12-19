@@ -13,14 +13,14 @@ Reviewed against integration head `49818826cff1fc220a36afc6595ebef4af750a2e`.
 
 ## Native signData contract
 
-The decoded `signData` segment is an opaque path/name string consumed by the
-native image path through `EmbedTextToImage` and `IG_load_file(path)`. It is
-not established as raw JPEG/PNG bytes. Do not write the decoded segment
-directly to an image file or pass it to Writer as image bytes.
-
-The decoder's byte length and native minimum-size check are byte-oriented;
-they do not prove Unicode code-unit length for non-ASCII paths. The actual
-path encoding, producer, staging directory and lifetime remain unresolved.
+The decoded `signData` segment is image-payload data. Native
+`GetCaptionItemFont` applies the configured `separator` and `encryption`
+rules, then writes qualifying decoded payloads to temporary files through
+`0x004C17CC`. The generated `.jpg`-suffixed path is later consumed by
+`EmbedTextToImage` and `IG_load_file(path)`. The suffix does not establish
+the encoded payload format. Linux now stages the accepted payloads in a
+private office-session directory; native caption rasterization and the final
+Writer graphic/anchor association remain unresolved.
 
 ## Safety boundary
 
@@ -43,8 +43,8 @@ automatic insertion/replacement is permitted.
 
 - Preserve exact source field index, parameter ID, segment index, MIME type
   and payload size in value-free diagnostics.
-- Keep path-like decoded `signData` segments opaque until the native path
-  producer/staging contract is proven.
+- Decode configured `signData` segments and stage accepted image payloads in
+  private request-scoped files, matching the native materialization boundary.
 - Keep `letterImages` unresolved until its own grammar and real fixture are
   documented.
 - Enforce per-image and aggregate size bounds for actual inline image bytes.
@@ -238,9 +238,9 @@ by UTF-8-decoding guessed path strings, treating segments as image bytes,
 mapping by signer/field order, or inserting new graphics at guessed anchors.
 
 The next safe production slice is not generic Writer insertion. It is to
-recover and implement the native path-token-to-source-file contract, then
-the exact generated-JPEG-to-Word-target association. Until both are proven,
-the adapter must keep external signature images unresolved and fail closed.
+complete the native caption rasterization/output stage and prove the exact
+Word-field-to-Writer-graphic association. Until those are proven, the adapter
+must not mutate or replace Writer graphics.
 
 
 ## Follow-up native boundary audit — CreateImageFile and Word COM — 2026-12-19
