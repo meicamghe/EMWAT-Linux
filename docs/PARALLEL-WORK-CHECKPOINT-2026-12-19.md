@@ -532,7 +532,7 @@ This artifact is not a production release. PR #80 remains Draft and separate fro
 
 ### PR #79 — recovery restore picker
 
-Draft PR [#79](https://github.com/meicamghe/EMWAT-Linux/pull/79), head `c69f01c08950e66c3d721ff4a89c3f0885752a5f), passed all four affected workflows: Python bridge transport, GTK desktop smoke, Debian package, and Ubuntu 26.04 offline installer. The fix maps the recovery store's stable destination-exists, extension-mismatch, and missing-directory errors to actionable Persian UI messages. Its CI artifact is a preview only; PR #79 remains unmerged.
+Draft PR [#79](https://github.com/meicamghe/EMWAT-Linux/pull/79), head `c69f01c08950e66c3d721ff4a89c3f0885752a5f`, passed all four affected workflows: Python bridge transport, GTK desktop smoke, Debian package, and Ubuntu 26.04 offline installer. The fix maps the recovery store's stable destination-exists, extension-mismatch, and missing-directory errors to actionable Persian UI messages. Its CI artifact is a preview only; PR #79 remains unmerged.
 
 ### Primary LibreOffice profile and shutdown
 
@@ -546,7 +546,7 @@ Recovery snapshots still default to owner-only plaintext (`0700` directories, `0
 
 ### Integration and release disposition
 
-- PR #47 remains open and Draft at integration head `12ec538c7c177618b7e990bc66d86f522a1b0de6`; all 8 exact-head PR workflows passed.
+- PR #47 remains open and Draft. This checkpoint refresh is included in the integration branch and receives its own fresh eight-workflow PR validation; use the PR #47 checks for the exact current head.
 - PR #79 and PR #80 remain Draft and unmerged.
 - `main` remains unchanged at `81414472e7b1a4e401e59d301d4b7c3d76841bdc`.
 - No production release is approved. Independent review, Recovery confidentiality decision, target-VM/Almas acceptance, real image roundtrips, physical printer/scanner validation, and provenance/licensing checks remain release gates.
