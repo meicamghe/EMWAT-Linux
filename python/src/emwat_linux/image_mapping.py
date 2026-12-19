@@ -33,6 +33,10 @@ class ImageTwinFieldPresence:
     start_present: bool
     end_present: bool
     pair_present: bool
+    start_field_indices: tuple[int, ...] = ()
+    end_field_indices: tuple[int, ...] = ()
+    ordered_pair: tuple[int, int] | None = None
+    range_status: str = "unresolved"
 
 
 @dataclass(frozen=True)
@@ -79,6 +83,15 @@ def inspect_word_image_mapping(
         for field in catalog.text_fields
         if field.custom_property_name is not None
     }
+    writer_text_field_indices: dict[str, list[int]] = {}
+    for text_field in catalog.text_fields:
+        if (
+            text_field.custom_property_name is not None
+            and text_field.enumeration_index is not None
+        ):
+            writer_text_field_indices.setdefault(
+                text_field.custom_property_name.casefold(), []
+            ).append(text_field.enumeration_index)
     by_folded: dict[str, list[str]] = {}
     for name in graphic_names:
         by_folded.setdefault(name.casefold(), []).append(name)
@@ -108,6 +121,26 @@ def inspect_word_image_mapping(
         if identifier.first and identifier.second:
             start_present = identifier.first.casefold() in writer_docinfo_field_names
             end_present = identifier.second.casefold() in writer_docinfo_field_names
+            start_indices = tuple(sorted(set(
+                writer_text_field_indices.get(identifier.first.casefold(), ())
+            )))
+            end_indices = tuple(sorted(set(
+                writer_text_field_indices.get(identifier.second.casefold(), ())
+            )))
+            ordered_pair = None
+            if len(start_indices) > 1 or len(end_indices) > 1:
+                range_status = "ambiguous"
+            elif not start_indices and not end_indices:
+                range_status = "missing_both"
+            elif not start_indices:
+                range_status = "missing_start"
+            elif not end_indices:
+                range_status = "missing_end"
+            elif start_indices[0] < end_indices[0]:
+                range_status = "ordered"
+                ordered_pair = (start_indices[0], end_indices[0])
+            else:
+                range_status = "reversed"
             twin_presence.append(ImageTwinFieldPresence(
                 field_index=field_index,
                 field_id=field.field_id,
@@ -116,6 +149,10 @@ def inspect_word_image_mapping(
                 start_present=start_present,
                 end_present=end_present,
                 pair_present=start_present and end_present,
+                start_field_indices=start_indices,
+                end_field_indices=end_indices,
+                ordered_pair=ordered_pair,
+                range_status=range_status,
             ))
         matches: list[ImageStructureCandidate] = []
         field_ambiguous = False
