@@ -96,6 +96,11 @@ jobs:
         run: |
           python tools/scan_pe_delphi_strings.py analysis-input/EmwatMethods.bpl1 0x004A0000 0x004D0000 --max-length 200 > bpl-analysis/EmwatMethods-word-field-static-strings.md
           grep -Ei 'include.?picture|picture|image|field|update|link|shape' bpl-analysis/EmwatMethods-word-field-static-strings.md > bpl-analysis/EmwatMethods-word-field-static-strings-filtered.md || true
+      - name: Trace native temp-directory selection and file cleanup
+        run: |
+          python tools/trace_pe_target.py analysis-input/EmwatMethods.bpl1 0x0044A998 bpl-analysis/EmwatMethods-GetTempPathW-wrapper-44A998.md 100
+          python tools/trace_pe_target.py analysis-input/EmwatMethods.bpl1 0x004028A0 bpl-analysis/EmwatMethods-temp-name-helper-4028A0.md 100
+          python tools/scan_pe_iat_callers.py analysis-input/EmwatMethods.bpl1 0x0062F100 0x0062F160 0x0062F15C 0x0062F29C 0x0062F2B8 > bpl-analysis/EmwatMethods-temp-file-api-callers.md
       - uses: actions/upload-artifact@v4
         with:
           name: emwat-signature-materialization-trace
