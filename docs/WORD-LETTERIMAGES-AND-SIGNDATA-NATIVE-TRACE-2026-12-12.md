@@ -264,7 +264,7 @@ The previously analyzed Almas JSON sample provides a useful fixture boundary for
 
 - It contained two active signature field pairs: `SignOfSenderStart/SignOfSenderEnd` and `SignOfSignerStart0/SignOfSignerEnd0`.
 - It described 24 configured image fields and one graphic object (`Image1`) plus one frame (`Frame1`). The sample did not prove that `Image1` was the signature image or that it was attached to either active signature pair.
-- The Linux report preserved `letterImages` under `extra_parameters` but did not process it. `signData` was separately split/Base64-decoded into temporary JPG candidates for chunks meeting the 1,024-byte native threshold.
+- The Linux report preserved `letterImages` under `extra_parameters` but did not process it. The earlier description of `signData` chunks as temporary JPG candidates is superseded by the corrected native path trace: each decoded segment is a path/name string consumed by `IG_load_file(path)`, not image-file bytes and not a JPG candidate. The 1,024-byte check is a native segment-length gate; it does not establish image payload length or file format.
 - The native trace now confirms that `signData` is the outer parameter gate, qualifying segments enter the image-list/WordConfig field route, and `signText` supplies caption text/style data used by the rasterization pipeline. The exact segment-to-signature-pair and segment-to-Writer-anchor mappings remain unproven.
 - `LetterRegistrationDate` and `LetterRegistrationNo` exist in the Writer document, but the sample analysis did not record their actual values or prove their source mapping. `letterId` remains a distinct letter-number target and must not be conflated with `LetterRegistrationNo`.
 
