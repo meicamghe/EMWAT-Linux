@@ -165,6 +165,48 @@ class WordImageMappingTests(unittest.TestCase):
 
 
 
+
+
+    def test_maps_signature_graphic_by_exact_twin_end_anchor_offset(self):
+        report = inspect_word_image_mapping(
+            config("<field id='SignOfSignerStart0†SignOfSignerEnd0' mimetype='image/png'/>"),
+            catalog(
+                "Image1",
+                field_names=("SignOfSignerStart0", "SignOfSignerEnd0"),
+                field_offsets={"SignOfSignerStart0": 100, "SignOfSignerEnd0": 180},
+                graphic_offsets={"Image1": 180},
+            ),
+        )
+        self.assertEqual(len(report.candidates), 1)
+        self.assertEqual(report.candidates[0].writer_graphic_name, "Image1")
+        self.assertEqual(report.candidates[0].matched_member, "SignOfSignerEnd0")
+        self.assertEqual(report.candidates[0].match_kind, "twin_end_anchor_offset")
+
+    def test_maps_unique_graphic_inside_exact_twin_range_as_review_candidate(self):
+        report = inspect_word_image_mapping(
+            config("<field id='SignOfSignerStart0†SignOfSignerEnd0' mimetype='image/png'/>"),
+            catalog(
+                "Image1",
+                field_names=("SignOfSignerStart0", "SignOfSignerEnd0"),
+                field_offsets={"SignOfSignerStart0": 100, "SignOfSignerEnd0": 180},
+                graphic_offsets={"Image1": 140},
+            ),
+        )
+        self.assertEqual(report.candidates[0].match_kind, "twin_range_anchor")
+
+    def test_multiple_graphics_inside_twin_range_remain_ambiguous(self):
+        report = inspect_word_image_mapping(
+            config("<field id='SignOfSignerStart0†SignOfSignerEnd0' mimetype='image/png'/>"),
+            catalog(
+                "Image1", "Image2",
+                field_names=("SignOfSignerStart0", "SignOfSignerEnd0"),
+                field_offsets={"SignOfSignerStart0": 100, "SignOfSignerEnd0": 180},
+                graphic_offsets={"Image1": 140, "Image2": 150},
+            ),
+        )
+        self.assertEqual(report.candidates, ())
+        self.assertEqual(report.ambiguous_image_field_indices, (0,))
+
     def test_signature_twin_start_marker_is_not_a_graphic_target(self):
         report = inspect_word_image_mapping(
             config(
