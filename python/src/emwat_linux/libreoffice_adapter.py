@@ -42,6 +42,7 @@ from emwat_linux.writer_inspector import (
     WriterProtectionReport,
     inspect_writer_document,
     inspect_writer_protection,
+    protection_allows_automatic_writes,
 )
 from emwat_linux.writer_properties import set_custom_document_properties
 from emwat_linux.template_mapping import (
