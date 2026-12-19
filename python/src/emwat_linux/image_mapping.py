@@ -181,7 +181,7 @@ def inspect_word_image_mapping(
                     field_ambiguous = True
         if not matches and not field_ambiguous:
             anchor_matches: list[ImageStructureCandidate] = []
-            for member in members:
+            for member in mapping_members:
                 marker_kind = _anchor_marker_kind(member)
                 if marker_kind is None:
                     continue
