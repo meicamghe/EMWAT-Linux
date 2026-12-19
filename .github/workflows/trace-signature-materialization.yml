@@ -126,6 +126,9 @@ jobs:
         run: |
           python tools/trace_td32_procedure.py analysis-input/EmwatMethods.bpl1 0x004C8BD5 bpl-analysis/EmwatMethods-deletefile-owner-4C8BD5-full.md --skip-data
           python tools/trace_td32_procedure.py analysis-input/EmwatMethods.bpl1 0x004B9E18 bpl-analysis/EmwatMethods-deletefile-owner-4B9E18-full.md --skip-data
+      - name: Trace native Word Field.Update caller procedure
+        run: |
+          python tools/trace_td32_procedure.py analysis-input/EmwatMethods.bpl1 0x004CE9C9 bpl-analysis/EmwatMethods-DocFieldUpdate-owner-4CE9C9.md --skip-data
       - uses: actions/upload-artifact@v4
         with:
           name: emwat-signature-materialization-trace
