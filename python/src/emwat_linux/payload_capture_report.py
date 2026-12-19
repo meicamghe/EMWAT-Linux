@@ -250,7 +250,7 @@ def summarize_capture(capture_dir: str | Path) -> dict[str, Any]:
             "status": (
                 "edit"
                 if config.is_editable
-                else "non_edit"
+                else "unrecognized"
                 if "status" in config.root_attributes
                 else None
             ),
