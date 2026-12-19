@@ -509,3 +509,44 @@ The integration branch / PR #47 head remains `74dd161d2ec1cdce868119d6d4ea76d017
 - Expiry: 2027-01-18.
 
 This is a CI preview artifact, not a production release. The 12 commits since product-code head `2a159b3` modify only the three existing documentation files. PR #47 remains Draft; `main` remains unchanged at `81414472e7b1a4e401e59d301d4b7c3d76841bdc`.
+
+
+## 2026-12-19 — latest parallel-work refresh (supersedes earlier status blocks)
+
+### PR #80 — value-free WordConfig and capture-report privacy
+
+Draft PR [#80](https://github.com/meicamghe/EMWAT-Linux/pull/80) is at exact head `196d829015b87f5ea4477161e59f0c68436bf5f3`. It extends metadata-only capture reports with WordConfig root/status/permission/setting structure while redacting unknown setting and external-parameter names. A second privacy review found deterministic hashes in external-parameter metadata and captured-file metadata could enable offline guessing or correlate private documents/signatures. The report now omits those hashes and retains only file presence and size for this comparison surface. Regression coverage was added for unknown parameter-name redaction and for absence of external-parameter and payload-file hashes.
+
+All three exact-head workflows passed:
+- Python bridge transport: run `50473270181`.
+- Debian package lifecycle: run `50473270157`.
+- Ubuntu 26.04 offline installer: run `50473270169`.
+
+Exact-head CI preview artifact:
+- ID `17303573571`, `emwat-linux-offline-ubuntu-26.04-amd64`
+- Size `126157495` bytes
+- SHA-256 `034407c8e733dd7d246a6d056321b1033a324c0326952d40b21f5a839d1482bf`
+- Expires 2027-01-18.
+
+This artifact is not a production release. PR #80 remains Draft and separate from PR #47.
+
+### PR #79 — recovery restore picker
+
+Draft PR [#79](https://github.com/meicamghe/EMWAT-Linux/pull/79), head `c69f01c08950e66c3d721ff4a89c3f0885752a5f), passed all four affected workflows: Python bridge transport, GTK desktop smoke, Debian package, and Ubuntu 26.04 offline installer. The fix maps the recovery store's stable destination-exists, extension-mismatch, and missing-directory errors to actionable Persian UI messages. Its CI artifact is a preview only; PR #79 remains unmerged.
+
+### Primary LibreOffice profile and shutdown
+
+A focused source review rechecked the persistent primary-profile manager, its per-document leases, inter-process ownership lock, process-group ownership, and fail-closed refusal to stop unowned processes. The production service unit has `TimeoutStopSec=infinity` and the runtime drains accepted document requests before invoking the manager's shutdown callback. The systemd unit also keeps LibreOffice descendants inside the service cgroup. This supports graceful shutdown while a document request remains active; it does not replace target-VM coexistence and preference-persistence acceptance.
+
+### Word fields, signature images, and Recovery boundaries
+
+No new same-document evidence was obtained for the mapping from Almas `signData`/`letterImages` inputs to Writer graphic anchors. The implementation therefore continues to avoid guessed signer order, field index, graphic name, or automatic image insertion. The confirmed lifecycle remains three distinct cases: editable unsigned draft; finalized image-signature letter with image and read-only state; finalized non-image-signature letter without image and read-only state. Date transformation remains disabled until the native gate is directly evidenced.
+
+Recovery snapshots still default to owner-only plaintext (`0700` directories, `0600` files). AES-256-GCM/Secret Service support is explicit opt-in and not yet composed through one shared key provider in both the bridge and GTK picker. No silent plaintext fallback or default-policy change was made; the project still needs an explicit confidentiality decision.
+
+### Integration and release disposition
+
+- PR #47 remains open and Draft at integration head `12ec538c7c177618b7e990bc66d86f522a1b0de6`; all 8 exact-head PR workflows passed.
+- PR #79 and PR #80 remain Draft and unmerged.
+- `main` remains unchanged at `81414472e7b1a4e401e59d301d4b7c3d76841bdc`.
+- No production release is approved. Independent review, Recovery confidentiality decision, target-VM/Almas acceptance, real image roundtrips, physical printer/scanner validation, and provenance/licensing checks remain release gates.
