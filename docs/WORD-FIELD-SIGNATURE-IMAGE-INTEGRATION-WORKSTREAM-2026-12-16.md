@@ -172,7 +172,18 @@ known-good Windows final document, plus the corresponding Writer catalog.
 
 ## Caption-pipeline artifact review — 2026-12-19
 
-The 62-file native caption geometry trace has now been reviewed. Its call sequence and remaining implementation gates are recorded in [WORD-CAPTION-IMAGE-PIPELINE-ARTIFACT-REVIEW-2026-12-19.md](WORD-CAPTION-IMAGE-PIPELINE-ARTIFACT-REVIEW-2026-12-19.md). The artifact confirms the `signText` caption key, `signData` path input, source-path validation and `TImageEnIO.SaveToFileJpeg` output stage. Caller-level control flow is now corrected: `ProcessWords` returns zero on the traced success path, while nonzero statuses `6` and `0x0A` are observed on separate error paths; `GetCaptionItemFont` exits early on any nonzero status and calls `FillMSWFields` only after zero. The exact `0x0A` size-guard metric, generated-JPEG handoff to the Word target, source-path production/lifetime and Word-field-to-Writer-anchor crosswalk remain unresolved; automatic insertion remains disabled.
+The 62-file native caption geometry trace has now been reviewed. Its call
+sequence and remaining implementation gates are recorded in
+[WORD-CAPTION-IMAGE-PIPELINE-ARTIFACT-REVIEW-2026-12-19.md](WORD-CAPTION-IMAGE-PIPELINE-ARTIFACT-REVIEW-2026-12-19.md).
+The artifact confirms the `signText` caption key, `signData` path input,
+source-path validation and `TImageEnIO.SaveToFileJpeg` output stage.
+Caller-level control flow is now corrected: `ProcessWords` returns zero on
+the traced success path, while nonzero statuses `6` and `0x0A` are observed
+on separate error paths; `GetCaptionItemFont` exits early on any nonzero
+status and calls `FillMSWFields` only after zero. The exact `0x0A`
+size-guard metric, generated-JPEG handoff to the Word target, source-path
+production/lifetime and Word-field-to-Writer-anchor crosswalk remain
+unresolved; automatic insertion remains disabled.
 
 
 ### Word field-value path is not a picture insertion path — 2026-12-19
@@ -194,3 +205,39 @@ Keep these paths separate:
 This narrows the implementation target but does not close the Writer graphic
 crosswalk. The new detailed evidence and exact call sites are in
 [WORD-CAPTION-IMAGE-PIPELINE-ARTIFACT-REVIEW-2026-12-19.md](WORD-CAPTION-IMAGE-PIPELINE-ARTIFACT-REVIEW-2026-12-19.md).
+
+
+## Linux adapter external-signData application gap — 2026-12-19
+
+A source audit of the exact PR #81 head
+(`761986efbc9504e33138c785699fd58c2711e9dd`) establishes the following:
+
+1. `resolve_external_parameter_bindings()` binds each WordConfig `paramId`
+   to the exact outer request parameter. `decode_external_parameter_segments()`
+   returns bounded opaque segment bytes. It does not interpret those bytes
+   as a filesystem path, open a file, stage a source image, or generate a
+   captioned JPEG.
+2. `inspect_word_assets()` preserves an external image reference as an
+   `ExternalImageParameterReference` and an empty-data `WordImageAsset`.
+   It does not resolve the external parameter into image bytes.
+3. `build_writer_graphic_updates()` rejects an empty external asset with
+   `external_image_parameter_unresolved`. It only constructs updates from
+   inline image bytes whose MIME signature matches the declared image type.
+4. `LibreOfficeAdapter.open_document()` inventories image fields and
+   records Writer structure as diagnostics; it does not call
+   `apply_word_image_fields()` or `apply_writer_graphic_updates()`.
+   The explicit apply methods require a caller-supplied field-index-to-existing
+   graphic-name mapping and cannot resolve `signData` themselves.
+
+Therefore the current adapter has no executable bridge from the external
+`signData` reference to a staged captioned JPEG and then to a Writer graphic.
+This is a confirmed implementation gap, not a proven cause for every missing
+signature: the original Windows source-path producer/lifetime and the exact
+Word-field-to-Writer-anchor association are still unknown. Do not patch this
+by UTF-8-decoding guessed path strings, treating segments as image bytes,
+mapping by signer/field order, or inserting new graphics at guessed anchors.
+
+The next safe production slice is not generic Writer insertion. It is to
+recover and implement the native path-token-to-source-file contract, then
+the exact generated-JPEG-to-Word-target association. Until both are proven,
+the adapter must keep external signature images unresolved and fail closed.
