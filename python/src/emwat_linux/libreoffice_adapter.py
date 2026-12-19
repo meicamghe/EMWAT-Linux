@@ -27,6 +27,12 @@ from typing import Callable, Mapping
 
 from emwat_linux.close_trace import CloseLifecycleEvent, CloseLifecycleTrace
 from emwat_linux.editword_request import EditWordDocumentRequest
+from emwat_linux.word_external_parameters import (
+    ExternalParameterResolutionError,
+    StagedExternalParameterSegment,
+    decode_external_parameter_segments,
+    stage_external_parameter_segments,
+)
 from emwat_linux.office_adapter import CloseDisposition, OfficeCloseEvent
 from emwat_linux.recovery_store import RecoverySnapshotStore
 from emwat_linux.writer_fields import refresh_writer_text_fields, set_writer_text_ranges
@@ -35,6 +41,7 @@ from emwat_linux.word_assets import (
     WriterAssetMappingError,
     apply_writer_graphic_updates,
     build_writer_graphic_updates,
+    build_staged_writer_graphic_updates,
     inspect_word_assets,
 )
 from emwat_linux.writer_inspector import (
@@ -78,6 +85,31 @@ from emwat_linux.word_writer_evidence import (
 
 _CFB_SIGNATURE = bytes.fromhex("D0CF11E0A1B11AE1")
 _ZIP_SIGNATURES = (b"PK\x03\x04", b"PK\x05\x06", b"PK\x07\x08")
+_SAFE_SIGNATURE_GRAPHIC_ERROR_CODES = frozenset({
+    "invalid_staged_signature_segment",
+    "unexpected_staged_external_parameter",
+    "staged_signature_field_not_in_word_config",
+    "staged_signature_field_not_external_image",
+    "staged_signature_field_has_no_twin_end",
+    "signature_twin_occurrence_not_unique",
+    "signature_twin_candidate_mismatch",
+    "signature_graphic_target_missing",
+    "duplicate_writer_graphic_target",
+    "staged_signature_image_unavailable",
+    "signature_segment_occurrence_gap",
+    "signature_twin_candidate_count_mismatch",
+    "duplicate_signature_segment_occurrence",
+    "unsupported_image_payload_format",
+    "unsupported_image_mimetype",
+    "writer_graphic_payload_mimetype_mismatch",
+    "writer_graphic_container_unavailable",
+    "writer_graphic_update_failed",
+    "writer_graphic_update_failed_and_rollback_incomplete",
+    "unsupported_writer_graphic_mimetype",
+    "signature_graphic_target_not_found",
+    "signature_graphic_update_failed",
+})
+
 _SAFE_ASSET_INVENTORY_ERROR_CODES = frozenset({
     "unsupported_image_mimetype",
     "unsupported_image_payload_format",
@@ -421,6 +453,11 @@ class _OfficeHandle:
         self.word_config_field_catalog_error: str | None = None
         self.word_config_apply_report: WordConfigApplyReport | None = None
         self.word_config_apply_error: str | None = None
+        self.staged_signature_segments: tuple[StagedExternalParameterSegment, ...] = ()
+        self.signature_staging_error: str | None = None
+        self.signature_graphic_application_status = "not_attempted"
+        self.signature_graphic_application_error: str | None = None
+        self.signature_graphic_application_targets: tuple[str, ...] = ()
 
     def mark_closed(self) -> None:
         if not self._closed_once:
@@ -582,6 +619,33 @@ class LibreOfficeAdapter:
         Ambiguous/unmapped fields and all image/signData fields remain untouched.
         """
         work_dir = Path(tempfile.mkdtemp(prefix="emwat-lo-"))
+        staged_signature_segments: list[StagedExternalParameterSegment] = []
+        signature_staging_error: str | None = None
+        # The native caller decodes each signData segment, writes qualifying
+        # payload bytes to a temporary .jpg-suffixed file, then passes that
+        # path to ImageGear. Stage the same bounded input in this session's
+        # private work directory. This does not yet assign a Writer graphic:
+        # the same-document Word-field-to-Writer-anchor crosswalk is separate.
+        for binding in request.external_parameter_bindings:
+            if binding.parameter_id != "signData":
+                continue
+            if not (binding.mimetype or "").casefold().startswith("image/"):
+                continue
+            try:
+                decoded_segments = decode_external_parameter_segments(binding)
+                staged_signature_segments.extend(
+                    stage_external_parameter_segments(
+                        decoded_segments,
+                        work_dir / "signature-assets" / f"field-{binding.field_index}",
+                    )
+                )
+            except (ExternalParameterResolutionError, OSError, TypeError, ValueError):
+                for staged in staged_signature_segments:
+                    staged.path.unlink(missing_ok=True)
+                staged_signature_segments.clear()
+                signature_staging_error = "external_signature_staging_unavailable"
+                break
+
         process: subprocess.Popen[bytes] | None = None
         lease: OfficeProcessLease | None = None
         document: object | None = None
@@ -728,15 +792,17 @@ class LibreOfficeAdapter:
             handle.word_config_apply_report = word_config_apply_report
             handle.word_config_apply_error = word_config_apply_error
             handle.word_protection_report = protection_report
+            handle.staged_signature_segments = tuple(staged_signature_segments)
+            handle.signature_staging_error = signature_staging_error
             set_modified = getattr(document, "setModified", None)
             if callable(set_modified):
                 try:
                     set_modified(False)
                 except Exception:
                     pass
-            # Stage-A WordConfig/Writer inventory is read-only. A catalog failure
-            # must never prevent opening the user's document; retain only a
-            # value-free status code for diagnostics.
+            # Stage-A inventories are read-only. A separate exact-end-anchor
+            # signature materialization may update only an existing graphic
+            # transiently; any mapping failure must never block document open.
             self._capture_word_writer_evidence(
                 handle,
                 request.config,
@@ -990,7 +1056,7 @@ class LibreOfficeAdapter:
         external_parameter_bindings: tuple[object, ...] = (),
         auxiliary_parameters: Mapping[str, str] | None = None,
     ) -> None:
-        """Attach a value-free Stage-A inventory without blocking document open."""
+        """Capture value-free inventories and apply only exact transient signature graphics."""
         handle.word_writer_evidence = None
         handle.word_writer_evidence_error = None
         handle.template_mapping_inventory = None
@@ -1055,6 +1121,8 @@ class LibreOfficeAdapter:
             except Exception:
                 handle.word_image_mapping_inventory_error = "word_image_mapping_inventory_unavailable"
 
+        self._apply_staged_signature_graphics(handle)
+
         # Local, metadata-only, and best-effort; report even when Writer inspection fails.
         if self._diagnostics is not None:
             try:
@@ -1075,11 +1143,87 @@ class LibreOfficeAdapter:
                     external_parameter_bindings=external_parameter_bindings,
                     word_config_fields=config.fields,
                     auxiliary_parameters=auxiliary_parameters,
+                    signature_image_application_status=handle.signature_graphic_application_status,
+                    signature_image_application_error=handle.signature_graphic_application_error,
+                    signature_image_targets=handle.signature_graphic_application_targets,
                 )
             except Exception:
                 handle.word_writer_evidence_error = (
                     handle.word_writer_evidence_error or "local_diagnostic_write_failed"
                 )
+
+    def _apply_staged_signature_graphics(self, handle: _OfficeHandle) -> None:
+        """Materialize only images with a unique, exact Writer twin-end anchor.
+
+        This is a transient in-memory display update. The incoming Word bytes
+        remain the export baseline for read-only sessions; no image is saved
+        back unless a later, explicit user save occurs in an editable session.
+        """
+        handle.signature_graphic_application_targets = ()
+        handle.signature_graphic_application_error = None
+        if handle.signature_staging_error is not None:
+            handle.signature_graphic_application_status = "staging_failed"
+            handle.signature_graphic_application_error = "signature_staging_failed"
+            return
+        if not handle.staged_signature_segments:
+            handle.signature_graphic_application_status = "no_staged_segments"
+            return
+        # The native helper stores actual Word Fields indices beside its path
+        # list. Do not equate accepted segment order with Writer twin occurrence
+        # order until GetDocFieldIndex has been fully cross-walked.
+        handle.signature_graphic_application_status = "skipped_no_exact_mapping"
+        handle.signature_graphic_application_error = (
+            "signature_segment_occurrence_mapping_unverified"
+        )
+        return
+        if (
+            handle.word_asset_inventory is None
+            or handle.word_image_mapping_inventory is None
+        ):
+            handle.signature_graphic_application_status = "inventory_unavailable"
+            handle.signature_graphic_application_error = "signature_inventory_unavailable"
+            return
+        try:
+            updates = build_staged_writer_graphic_updates(
+                handle.staged_signature_segments,
+                handle.word_image_mapping_inventory.candidates,
+                handle.word_asset_inventory,
+            )
+            if not updates:
+                handle.signature_graphic_application_status = "skipped_no_exact_mapping"
+                return
+            with handle.snapshot_lock:
+                targets = apply_writer_graphic_updates(
+                    handle.document,
+                    updates,
+                    handle.work_dir / "mapped-assets",
+                )
+                set_modified = getattr(handle.document, "setModified", None)
+                if callable(set_modified):
+                    set_modified(False)
+            handle.signature_graphic_application_targets = tuple(targets)
+            handle.signature_graphic_application_status = "applied_transiently"
+        except WriterAssetMappingError as exc:
+            code = str(exc)
+            handle.signature_graphic_application_status = (
+                "skipped_no_exact_mapping"
+                if code.startswith("signature_twin_")
+                or code in {
+                    "signature_segment_occurrence_gap",
+                    "signature_twin_candidate_count_mismatch",
+                }
+                else "failed"
+            )
+            handle.signature_graphic_application_error = (
+                code if code in _SAFE_SIGNATURE_GRAPHIC_ERROR_CODES
+                else "signature_graphic_update_failed"
+            )
+        except KeyError:
+            handle.signature_graphic_application_status = "failed"
+            handle.signature_graphic_application_error = "signature_graphic_target_not_found"
+        except Exception:
+            handle.signature_graphic_application_status = "failed"
+            handle.signature_graphic_application_error = "signature_graphic_update_failed"
 
     def audit_word_writer_evidence(
         self,

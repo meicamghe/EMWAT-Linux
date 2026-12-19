@@ -1,9 +1,9 @@
 """Read-only candidate matching for WordConfig image fields to Writer graphics.
 
-Candidates use exact names or exact known anchor markers. Twin-field presence
-is reported separately from graphic mapping. Candidates are never applied
-automatically; duplicate IDs and multi-target matches stay ambiguous until a
-fixture-backed registry resolves them.
+Candidates use exact names, exact end-member anchor markers, or a unique
+graphic position inside an exact Writer twin-field range. Candidates are
+never applied automatically; duplicate IDs and multi-target matches stay
+ambiguous until a fixture-backed registry resolves them.
 """
 from __future__ import annotations
 
@@ -22,6 +22,9 @@ class ImageStructureCandidate:
     matched_member: str
     writer_graphic_name: str
     match_kind: str
+    occurrence_index: int | None = None
+    twin_start_field_index: int | None = None
+    twin_end_field_index: int | None = None
 
 
 @dataclass(frozen=True)
@@ -33,6 +36,13 @@ class ImageTwinFieldPresence:
     start_present: bool
     end_present: bool
     pair_present: bool
+    start_field_indices: tuple[int, ...] = ()
+    end_field_indices: tuple[int, ...] = ()
+    ordered_pair: tuple[int, int] | None = None
+    candidate_pairs: tuple[tuple[int, int], ...] = ()
+    unmatched_start_field_indices: tuple[int, ...] = ()
+    unmatched_end_field_indices: tuple[int, ...] = ()
+    range_status: str = "unresolved"
 
 
 @dataclass(frozen=True)
@@ -79,6 +89,18 @@ def inspect_word_image_mapping(
         for field in catalog.text_fields
         if field.custom_property_name is not None
     }
+    writer_text_field_indices: dict[str, list[int]] = {}
+    writer_text_fields_by_index = {
+        text_field.enumeration_index: text_field for text_field in catalog.text_fields
+    }
+    for text_field in catalog.text_fields:
+        if (
+            text_field.custom_property_name is not None
+            and text_field.enumeration_index is not None
+        ):
+            writer_text_field_indices.setdefault(
+                text_field.custom_property_name.casefold(), []
+            ).append(text_field.enumeration_index)
     by_folded: dict[str, list[str]] = {}
     for name in graphic_names:
         by_folded.setdefault(name.casefold(), []).append(name)
@@ -94,20 +116,71 @@ def inspect_word_image_mapping(
             continue
         image_count += 1
         identifier = parse_word_field_identifier(field.field_id)
+        candidate_pairs: tuple[tuple[int, int], ...] = ()
         members = tuple(dict.fromkeys(
             member for member in (identifier.first, identifier.second) if member
         ))
         # Native FillImgFldsForPrint selects sign-end Word fields using
         # ^sign.*end[0-2]?[0-9]?$; retain that field-aware selection as
         # metadata, without guessing which image payload belongs to it.
-        if any(
+        is_native_sign_end = any(
             re.fullmatch(r"sign.*end[0-2]?[0-9]?", member, re.IGNORECASE)
             for member in members
-        ):
+        )
+        if is_native_sign_end:
             native_sign_end_indices.append(field_index)
+        # Native FillImgFldsForPrint selects the sign-end Word field, not the
+        # start marker. For signature twin pairs, only the end member is a
+        # valid graphic-name/anchor candidate; start remains a range boundary.
+        mapping_members = (
+            (identifier.second,)
+            if is_native_sign_end and identifier.second
+            else members
+        )
         if identifier.first and identifier.second:
             start_present = identifier.first.casefold() in writer_docinfo_field_names
             end_present = identifier.second.casefold() in writer_docinfo_field_names
+            start_indices = tuple(sorted(set(
+                writer_text_field_indices.get(identifier.first.casefold(), ())
+            )))
+            end_indices = tuple(sorted(set(
+                writer_text_field_indices.get(identifier.second.casefold(), ())
+            )))
+            candidate_pairs_list: list[tuple[int, int]] = []
+            unmatched_starts: list[int] = []
+            unmatched_ends: list[int] = []
+            end_cursor = 0
+            for start_index in start_indices:
+                while (
+                    end_cursor < len(end_indices)
+                    and end_indices[end_cursor] <= start_index
+                ):
+                    unmatched_ends.append(end_indices[end_cursor])
+                    end_cursor += 1
+                if end_cursor < len(end_indices):
+                    candidate_pairs_list.append(
+                        (start_index, end_indices[end_cursor])
+                    )
+                    end_cursor += 1
+                else:
+                    unmatched_starts.append(start_index)
+            unmatched_ends.extend(end_indices[end_cursor:])
+            candidate_pairs = tuple(candidate_pairs_list)
+            ordered_pair = candidate_pairs[0] if len(candidate_pairs) == 1 else None
+            if not start_indices and not end_indices:
+                range_status = "missing_both"
+            elif not start_indices:
+                range_status = "missing_start"
+            elif not end_indices:
+                range_status = "missing_end"
+            elif candidate_pairs and (unmatched_starts or unmatched_ends):
+                range_status = "partial_candidates"
+            elif len(candidate_pairs) == 1:
+                range_status = "ordered_candidate"
+            elif len(candidate_pairs) > 1:
+                range_status = "multiple_ordered_candidates"
+            else:
+                range_status = "reversed"
             twin_presence.append(ImageTwinFieldPresence(
                 field_index=field_index,
                 field_id=field.field_id,
@@ -116,10 +189,17 @@ def inspect_word_image_mapping(
                 start_present=start_present,
                 end_present=end_present,
                 pair_present=start_present and end_present,
+                start_field_indices=start_indices,
+                end_field_indices=end_indices,
+                ordered_pair=ordered_pair,
+                candidate_pairs=candidate_pairs,
+                unmatched_start_field_indices=tuple(unmatched_starts),
+                unmatched_end_field_indices=tuple(unmatched_ends),
+                range_status=range_status,
             ))
         matches: list[ImageStructureCandidate] = []
         field_ambiguous = False
-        for member in members:
+        for member in mapping_members:
             exact = tuple(name for name in graphic_names if name == member)
             if len(exact) == 1:
                 matches.append(ImageStructureCandidate(
@@ -133,9 +213,76 @@ def inspect_word_image_mapping(
                     ))
                 elif len(folded) > 1:
                     field_ambiguous = True
-        if not matches and not field_ambiguous:
+        if (
+            not matches
+            and not field_ambiguous
+            and is_native_sign_end
+            and identifier.second
+            and candidate_pairs
+        ):
+            range_candidates: list[ImageStructureCandidate] = []
+            unresolved_occurrences = False
+            for occurrence_index, (start_index, end_index) in enumerate(candidate_pairs):
+                start_field = writer_text_fields_by_index.get(start_index)
+                end_field = writer_text_fields_by_index.get(end_index)
+                start_offset = (
+                    start_field.anchor_start_offset if start_field is not None else None
+                )
+                end_offset = (
+                    end_field.anchor_start_offset if end_field is not None else None
+                )
+                if (
+                    start_offset is None
+                    or end_offset is None
+                    or start_offset >= end_offset
+                ):
+                    unresolved_occurrences = True
+                    continue
+                range_graphics = tuple(
+                    detail
+                    for detail in graphic_details.values()
+                    if detail.anchor_start_offset is not None
+                    and start_offset < detail.anchor_start_offset <= end_offset
+                )
+                if len(range_graphics) > 1:
+                    field_ambiguous = True
+                    break
+                if not range_graphics:
+                    unresolved_occurrences = True
+                    continue
+                detail = range_graphics[0]
+                match_kind = (
+                    "twin_end_anchor_offset"
+                    if detail.anchor_start_offset == end_offset
+                    else "twin_range_anchor"
+                )
+                range_candidates.append(ImageStructureCandidate(
+                    field_index,
+                    field.field_id,
+                    identifier.second,
+                    detail.name,
+                    match_kind,
+                    occurrence_index,
+                    start_index,
+                    end_index,
+                ))
+            if not field_ambiguous:
+                if (
+                    range_candidates
+                    and not unresolved_occurrences
+                    and len(range_candidates) == len(candidate_pairs)
+                ):
+                    matches.extend(range_candidates)
+                elif range_candidates:
+                    field_ambiguous = True
+
+        if (
+            not matches
+            and not field_ambiguous
+            and len(candidate_pairs) <= 1
+        ):
             anchor_matches: list[ImageStructureCandidate] = []
-            for member in members:
+            for member in mapping_members:
                 marker_kind = _anchor_marker_kind(member)
                 if marker_kind is None:
                     continue
@@ -152,10 +299,15 @@ def inspect_word_image_mapping(
                     ))
             matches.extend(anchor_matches)
 
-        if field_ambiguous or len(matches) > 1:
+        if field_ambiguous:
             ambiguous.append(field_index)
-        elif len(matches) == 1:
-            candidates.append(matches[0])
+        elif matches:
+            if len(matches) == 1 or all(
+                match.occurrence_index is not None for match in matches
+            ):
+                candidates.extend(matches)
+            else:
+                ambiguous.append(field_index)
         else:
             unmatched.append(field_index)
 

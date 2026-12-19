@@ -19,11 +19,15 @@ class FakeContainer:
 
 
 class FakeAnchor:
-    def __init__(self, text):
+    def __init__(self, text, offset=0):
         self.text = text
+        self.offset = offset
 
     def getString(self):
         return self.text
+
+    def getStart(self):
+        return self
 
 
 class FakeSize:
@@ -56,7 +60,7 @@ class FakeGraphic:
         return values[name]
 
     def getAnchor(self):
-        return FakeAnchor("signature")
+        return FakeAnchor("signature", 30)
 
 
 class FakeEnumeration:
@@ -84,7 +88,7 @@ class FakeField:
         return "com.sun.star.text.TextField.DateTime"
 
     def getAnchor(self):
-        return FakeAnchor("date")
+        return FakeAnchor("date", 10)
 
     def getSupportedServiceNames(self):
         return ("com.sun.star.text.TextField.DateTime",)
@@ -110,7 +114,7 @@ class FakeCustomPropertyField:
         return "com.sun.star.comp.Writer.SwXTextField"
 
     def getAnchor(self):
-        return FakeAnchor("letter-number")
+        return FakeAnchor("letter-number", 20)
 
     def getSupportedServiceNames(self):
         return ("com.sun.star.text.TextField.DocInfo.Custom",)
@@ -175,7 +179,7 @@ class FakeFrame:
         return values[name]
 
     def getAnchor(self):
-        return FakeAnchor("frame-anchor")
+        return FakeAnchor("frame-anchor", 40)
 
     def getText(self):
         return type("FakeText", (), {"getString": lambda _self: "signature placeholder"})()
@@ -186,7 +190,26 @@ class FakeFrameContainer(FakeContainer):
         return FakeFrame()
 
 
+class FakeDocumentTextCursor:
+    def __init__(self):
+        self.position = 0
+
+    def gotoRange(self, anchor, _expand):
+        self.position = anchor.offset
+
+    def getString(self):
+        return "x" * self.position
+
+
+class FakeDocumentText:
+    def createTextCursor(self):
+        return FakeDocumentTextCursor()
+
+
 class FakeDocument:
+    def getText(self):
+        return FakeDocumentText()
+
     def getBookmarks(self):
         return FakeContainer(["LetterSubject", "LetterNumber"])
 
@@ -482,6 +505,7 @@ class WriterInspectorTests(unittest.TestCase):
         self.assertTrue(graphic.graphic_data_available)
         self.assertTrue(graphic.anchor_present)
         self.assertEqual(graphic.anchor_text_length_chars, len("signature"))
+        self.assertEqual(graphic.anchor_start_offset, 30)
         self.assertIsNone(graphic.anchor_marker_kind)
         self.assertNotIn("secret-image-id", repr(graphic))
         self.assertEqual(len(catalog.text_frame_details), 1)
@@ -491,6 +515,7 @@ class WriterInspectorTests(unittest.TestCase):
         self.assertEqual((frame.width, frame.height), (2540, 1270))
         self.assertTrue(frame.visible)
         self.assertEqual(frame.anchor_text_length_chars, len("frame-anchor"))
+        self.assertEqual(frame.anchor_start_offset, 40)
         self.assertEqual(frame.text_length_chars, len("signature placeholder"))
         self.assertEqual(len(catalog.text_fields), 2)
         self.assertEqual(
@@ -510,6 +535,7 @@ class WriterInspectorTests(unittest.TestCase):
         self.assertEqual(catalog.text_fields[1].enumeration_index, 1)
         self.assertTrue(catalog.text_fields[1].anchor_present)
         self.assertEqual(catalog.text_fields[1].anchor_text_length_chars, len("letter-number"))
+        self.assertEqual(catalog.text_fields[1].anchor_start_offset, 20)
         self.assertEqual(
             catalog.custom_document_properties,
             ("EMWATLetterNumber", "EMWATSubject"),

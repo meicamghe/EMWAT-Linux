@@ -8,6 +8,7 @@ from emwat_linux.word_assets import (
     WriterGraphicUpdate,
     apply_writer_graphic_updates,
     build_writer_graphic_updates,
+    build_staged_writer_graphic_updates,
     inspect_word_assets,
 )
 from emwat_linux.word_config import parse_word_config
@@ -201,6 +202,95 @@ class WordAssetMappingTests(unittest.TestCase):
         ):
             build_writer_graphic_updates(inventory, {0: "SignatureGraphic"})
 
+
+
+    def test_builds_staged_sign_data_updates_only_for_exact_end_anchor_candidates(self):
+        from types import SimpleNamespace
+        inventory = inspect_word_assets(config(
+            "<word-document><fields>"
+            "<field id='SignsStart&#8224;SignsEnd' mimetype='image/*' "
+            "paramId='signData' encryption='base64'/>"
+            "</fields></word-document>"
+        ))
+        candidate = SimpleNamespace(
+            field_index=0,
+            field_id="SignsStart†SignsEnd",
+            matched_member="SignsEnd",
+            writer_graphic_name="Image1",
+            match_kind="twin_end_anchor_offset",
+            occurrence_index=0,
+            twin_start_field_index=0,
+            twin_end_field_index=1,
+        )
+        with tempfile.TemporaryDirectory() as temp:
+            path = Path(temp) / "staged.jpg"
+            path.write_bytes(PNG_PAYLOAD)
+            segment = SimpleNamespace(
+                field_index=0,
+                field_id="SignsStart†SignsEnd",
+                parameter_id="signData",
+                segment_index=0,
+                path=path,
+            )
+            updates = build_staged_writer_graphic_updates(
+                (segment,), (candidate,), inventory
+            )
+        self.assertEqual(len(updates), 1)
+        self.assertEqual(updates[0].target_name, "Image1")
+        self.assertEqual(updates[0].mimetype, "image/png")
+        self.assertEqual(updates[0].occurrence_index, 0)
+        self.assertEqual(updates[0].data, PNG_PAYLOAD)
+
+    def test_staged_sign_data_rejects_range_only_or_wrong_occurrence_candidates(self):
+        from types import SimpleNamespace
+        inventory = inspect_word_assets(config(
+            "<word-document><fields>"
+            "<field id='SignsStart&#8224;SignsEnd' mimetype='image/*' "
+            "paramId='signData' encryption='base64'/>"
+            "</fields></word-document>"
+        ))
+        with tempfile.TemporaryDirectory() as temp:
+            path = Path(temp) / "staged.jpg"
+            path.write_bytes(PNG_PAYLOAD)
+            segment = SimpleNamespace(
+                field_index=0,
+                field_id="SignsStart†SignsEnd",
+                parameter_id="signData",
+                segment_index=0,
+                path=path,
+            )
+            for match_kind, occurrence in (("twin_range_anchor", 0), ("twin_end_anchor_offset", 1)):
+                candidate = SimpleNamespace(
+                    field_index=0,
+                    field_id="SignsStart†SignsEnd",
+                    matched_member="SignsEnd",
+                    writer_graphic_name="Image1",
+                    match_kind=match_kind,
+                    occurrence_index=occurrence,
+                    twin_start_field_index=0,
+                    twin_end_field_index=1,
+                )
+                with self.subTest(match_kind=match_kind, occurrence=occurrence):
+                    with self.assertRaises(WriterAssetMappingError):
+                        build_staged_writer_graphic_updates(
+                            (segment,), (candidate,), inventory
+                        )
+
+    def test_applies_multiple_occurrence_updates_with_unique_files(self):
+        document = FakeDocument({
+            "sig0": FakeGraphic("file:///old0.png"),
+            "sig1": FakeGraphic("file:///old1.png"),
+        })
+        updates = (
+            WriterGraphicUpdate(0, "Signature", "sig0", "image/png", PNG_PAYLOAD, 0),
+            WriterGraphicUpdate(0, "Signature", "sig1", "image/png", PNG_PAYLOAD, 1),
+        )
+        with tempfile.TemporaryDirectory() as temp:
+            result = apply_writer_graphic_updates(document, updates, Path(temp))
+            self.assertEqual(result, ("sig0", "sig1"))
+            self.assertTrue(document.graphics.values["sig0"].url.endswith("emwat-image-0-0.png"))
+            self.assertTrue(document.graphics.values["sig1"].url.endswith("emwat-image-0-1.png"))
+
     def test_writer_payload_gate_accepts_supported_format_signatures(self):
         cases = (
             ("image/png", PNG_PAYLOAD),
@@ -268,7 +358,7 @@ class WordAssetMappingTests(unittest.TestCase):
             result = apply_writer_graphic_updates(document, (update,), Path(tmp))
             self.assertEqual(result, ("sig",))
             graphic = document.graphics.values["sig"]
-            self.assertTrue(graphic.url.endswith("emwat-image-0.png"))
+            self.assertTrue(graphic.url.endswith("emwat-image-0-0.png"))
             self.assertEqual(graphic.calls, 1)
 
     def test_validates_all_targets_before_mutation(self):

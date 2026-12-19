@@ -1,0 +1,702 @@
+# Native caption/image pipeline artifact review — 2026-12-19
+
+## Source and scope
+
+Reviewed the 62-file `emwat-caption-geometry-trace` artifact from workflow run
+`48982356868` (artifact `16620605747`). This note records static control-flow
+from the supplied native binary trace. It does not claim live runtime parity or
+a completed Linux implementation.
+
+## Confirmed call sequence
+
+1. `AddImagesToDoc` compares the WordConfig field MIME against the exact
+   `image/*` marker and calls `GetCaptionItemFont` for that route.
+2. `GetCaptionItemFont` inspects the caption XML item and uses the exact
+   `signText` key to select caption text. This is distinct from the outer
+   request parameter `signData`, which supplies external image payload data.
+3. The routine enumerates configured caption items/fields, validates the
+   image-file path, and emits the native `Image file not found` diagnostic
+   when a referenced file is absent.
+4. Qualifying decoded `signData` segments are image payload bytes. The
+   `GetCaptionItemFont` caller passes each accepted decoded buffer to
+   `0x004C17CC`, which creates a temporary path with a `.jpg` suffix,
+   opens it through `TFileStream.Create` in create mode, and writes the
+   buffer. The generated path—not the decoded bytes—is appended to the
+   image-path list and later passed to `IG_load_file(path)`.
+5. `EmbedTextToImage` loads the source image, reads its resolution and applies
+   the native resolution handling. It is not, by itself, the text rasterizer.
+6. `ProcessWords` performs caption layout and wrapping, calculates font scale
+   using image resolution and Word PPI, resizes the bitmap canvas, sets output
+   DPI, and calls `TImageEnIO.SaveToFileJpeg` for the generated captioned
+   image.
+7. `ProcessWords` returns a status byte. It initializes to `0`; the trace
+   assigns `6` in an exception/error handler and `0x0A` in a separate
+   pre-processing size-guard/dialog path. At the call site in
+   `GetCaptionItemFont`, any nonzero status takes the early cleanup/exit path.
+   Only zero continues into `FillMSWFields` at `0x004C009C`. Thus
+   `FillMSWFields` is reached after `ProcessWords` reports success, not as a
+   fallback after a failed `ProcessWords` call. The `FillMSWFields` body writes
+   Word field values into its internal field structures; it is not evidence of
+   direct inline-picture insertion. The exact semantic meaning of the
+   size-guard metric is not yet proven, so the `0x0A` branch must not be
+   reimplemented as a guessed pixel-width rule.
+
+## Additional helper/caller cross-check
+
+The trace resolves a potentially misleading helper at VA `0x00455108`:
+it is Delphi `StringToWideString` conversion, not the image-file writer.
+The actual SignData materializer is the separately traced
+`0x004C17CC` routine. The unrelated `CreateImageFile` symbol in the
+`Createtiff` unit remains unconnected to this SignData path.
+
+## Caption-item metadata recovered
+
+The `GetCaptionItems` trace reads font/style properties including font name,
+font size, bold, italic, underline and strikeout. It defaults the font family
+to Tahoma and the size to 8 when those values are absent. The exact complete
+`TCaptionItem` record layout and every geometry/unit selector are not yet
+proven; do not encode a guessed record schema in production.
+
+The artifact also confirms the inch conversion constants used in
+`EmbedTextToImage` are 39.37 and 0.3937. These are unit-conversion constants,
+not Writer anchor coordinates. The active unit branch still requires caller
+context.
+
+## What this resolves
+
+- The captioned output format is JPEG, with DPI set before save.
+- The output-save calls are `TImageEnIO.SaveToFileJpeg`; the nearby modal
+  dialog helper is not the save operation.
+- `signText` is caption text/style metadata; `signData` is the external
+  image-path parameter.
+- Source image loading, caption rasterization, and Word-field population are
+  distinct stages.
+- Missing source files are explicitly detected by the native path.
+
+## ProcessWords JPEG destination — caller/argument trace completed
+
+A fresh cross-check of artifact `16983008110` with the import-resolution
+artifact `16983690212` resolves the JPEG save destination passed into
+`ProcessWords`:
+
+1. At the `GetCaptionItemFont` call site (`0x004C2244–0x004C2259`),
+   the caller invokes a VMT method on the current caption/field item with
+   index `ebx`; its output is written to local `[ebp-0x10C]`.
+   The caller then passes that local in `EDX` to `ProcessWords` at
+   `0x004C2259`.
+2. `ProcessWords` saves its incoming `EDX` string into local
+   `[ebp-0x1C]` near its prologue. At the end of the successful path,
+   it copies that string to `[ebp-0xE4]` at
+   `0x004C566D–0x004C5676`.
+3. It passes the resulting WideString as `EDX` and its `TImageEnIO`
+   instance as `EAX` to helper `0x004B030C` at
+   `0x004C5684`. The helper is an import thunk for
+   `PKIECtrl23.bpl!TImageEnIO.SaveToFileJpeg` (IAT
+   `0x00630EC8`), as independently recorded in
+   `EmwatMethods-imaging-import-callers.md` (artifact
+   `16983690212`).
+4. On return, `ProcessWords` completes cleanup and returns its status
+   byte. The caller only continues to `FillMSWFields` when that status
+   is zero.
+
+This proves that the output filename is supplied to `ProcessWords` by
+the caption/field item's indexed getter and is used as the JPEG destination.
+It does **not** yet prove that the same filename is passed as a value to
+`FillMSWFields`: the latter receives a separate set of field/array
+arguments at `0x004C2271–0x004C2294`. The exact relation between the
+saved JPEG destination, the Word field target, and the final Word graphic
+object remains open. Do not equate the indexed getter's result with a
+signer identity or a Writer graphic index.
+
+## FillMSWFields internal map structure — second-pass trace
+
+The full TD32 body for `FillMSWFields` at `0x004C009C–0x004C02EB`
+was rechecked against the PE import table and its downstream reader:
+
+- `+0xE8` is used as a dynamic array of 16-byte records. The routine
+  increments its length, writes a UnicodeString pointer at record offset
+  `+0`, a byte flag at `+4`, a second UnicodeString pointer at `+8`,
+  and a byte/index at `+12`. The record stride is 16 bytes
+  (`index * 2 * 8` in the generated code).
+- `CollectFieldsSets` at `0x004CB5E4` iterates the `+0xE8` array and
+  compares each record's first string against the supplied string through
+  the string comparison helper at `0x00403248`. This confirms that at
+  least the first string is a lookup key/name, not an image byte buffer.
+- `+0xEC` is also extended as a dynamic array of 16-byte records. On the
+  branch where the incoming flag is 1, the routine stores a string at
+  record `+0`, a byte at `+4`, and an object pointer at `+8`.
+  The object is constructed from the imported class reference at IAT
+  `0x0062F810`, independently resolved as
+  `System.Classes.TStringList`. It then invokes the incoming Word
+  `Fields` interface at vtable slot `+0x1C` and invokes a method on
+  the newly created list object at slot `+0x30`. A further string buffer
+  is allocated at record `+0xC` and populated from the supplied string
+  argument.
+- The exact semantic names of the flags, second string and interface
+  methods are not recovered by this trace alone. The safe conclusion is
+  that `FillMSWFields` builds a keyed field map with per-entry string-list
+  state and associated text values. It is not a direct picture insertion
+  routine.
+- The post-rasterization caller at `0x004C2294` passes the successful
+  `ProcessWords` result context, caption/field strings and a Word
+  `Fields` interface into `FillMSWFields`. The call is real; an earlier
+  caller-index report incorrectly grouped the call under the neighboring
+  `GetDocFieldIndex` symbol. The TD32-bounded procedure body and the
+  caller body identify the call site as `GetCaptionItemFont`.
+
+### InlineShapes and picture-insertion search status
+
+The available artifacts contain the `TWordDocument.Get_InlineShapes`
+COM wrapper at `0x0042CA99/0x0042CAB1`, but the wrapper only retrieves
+the property through its interface dispatch. No caller that uses the
+returned collection to call `AddPicture` or another insertion method is
+present in the current artifact set. The string/import scans likewise
+show no Word `InlineShapes.AddPicture` symbol. This is a bounded negative
+result for these artifacts, not proof that the original application never
+inserts a picture: another Word automation wrapper, a different binary
+module, or a method resolved dynamically may be involved.
+
+The native image-control imports include `TImageEnMView.InsertImage`,
+but its presence alone does not connect it to the Word document or to the
+caption JPEG output. Do not treat it as the missing Word insertion call
+without a caller chain.
+
+## Additional image-control import cross-check
+
+The import-caller inventory resolves the native
+`TImageEnMView.InsertImage` entry (IAT `0x00630DDC`) only to
+`TfrmImageTools.FreeRotate` at `0x00508C2D` in the available trace.
+It is therefore an image-editor operation, not evidence of insertion into
+the Word document. The other nearby image-view methods are likewise called
+from the image-tools form. This removes a tempting but incorrect candidate
+for the missing Word picture insertion route.
+
+## Still unresolved — implementation blockers
+
+- The exact native temporary-directory selection and cleanup/lifetime of
+  each staged SignData file.
+- The exact relationship between each path/list item, caption item and native
+  Word field pair.
+- The exact relationship between the JPEG destination returned by the indexed
+  caption/field-item getter and the keyed map / `TStringList` state built by
+  `FillMSWFields`; the saved output path and field-map structure are proven,
+  but their association with the final Word image/field target is not.
+- The semantic unit and threshold meaning behind the `0x0A` size-guard branch.
+- The exact native Word field to LibreOffice Writer graphic/anchor crosswalk
+  for the same document, including the two-signer case.
+- Full `TCaptionItem` layout and the selected unit mode for each template.
+
+## Linux implementation gate
+
+Do not write decoded `signData` bytes as image files. Do not assign segments
+to signers by order, payload length, WordConfig index, or Writer graphic
+enumeration. Do not create or replace a Writer graphic until the same-document
+source-path, native-field and Writer-anchor relationship is established.
+
+The Linux implementation must eventually stage the actual source image within
+the private office-session directory, reproduce the caption rasterization and
+DPI behavior, and apply the result only to an exact existing Writer target.
+
+
+## Confirmed request-to-WordViewer signData handoff (additional artifact cross-check)
+
+A second artifact set, `emwat-word-image-field-path` (artifact
+`16983470455`), includes the complete TD32 procedure traces for
+`TScanDocument.PerformMethod` at `0x005EE82C` and
+`TWordViwer.LoadDocument` at `0x004B7724`. Together they close an important
+part of the request-to-consumer chain:
+
+1. `PerformMethod` looks up the exact request key `signData` at
+   `0x005EE917–0x005EE91E` and stores the resulting string in its local
+   `[ebp-0x10]`.
+2. Immediately before calling `LoadDocument`, it pushes that local at
+   `0x005EE949–0x005EE961` as a stack argument.
+3. In `LoadDocument`, `[ebp+0x10]` is copied into the object field at
+   offset `+0xF4`: `mov eax,[ebp-0x24]`; `add eax,0xF4`;
+   `mov edx,[ebp+0x10]`; `call 0x401250` (`0x004B78FF–0x004B790A`).
+4. `GetCaptionItemFont` later checks `[esi+0xF4]` and, on the
+   `signData`-specific branch, copies that field into its local working
+   string at `0x004C1A18` and `0x004C1B0B–0x004C1B16`.
+5. The same branch obtains a caption-item string, calls the RTL
+   `Pos` helper (`0x00401398`, resolved to
+   `rtl230.bpl!@System@Pos$qqrx20System@UnicodeStringt1i`) against the
+   `signData` working string, and uses `UStrCopy` / `UStrDelete`
+   (`0x00401388` / `0x00401390`) while iterating. This proves that the
+   native consumer parses the `signData` string in relation to caption-item
+   data. The caption-item VMT getters have now been identified as the
+   `encryption` (`+0xB4`) and `separator` (`+0xB8`) attributes. The
+   extracted value is decoded by `SetFieldValue`, then materialized by
+   `0x004C17CC` as a temporary image file. The exact segment-to-signer and
+   final Word graphic associations remain open.
+
+### Reclassification of CreateImageFile lead
+
+The separate `EmwatMethods` static-analysis artifact lists a global
+`CreateImageFile` procedure under the `Createtiff` unit (TD32 segment 1,
+offset `0x0009FBA8`, size `0x2E0`). The image-field artifact's RTL caller
+inventory labels helper calls around `0x004A0BF8–0x004A0C7E` as belonging
+to `CreateImageFile`, but does not include that procedure's full body.
+The same `Createtiff` symbol neighborhood contains `SeparteImages`,
+`TiffOut`, `PrintWordDoc`, and `THidePrintingThread.Execute`. These
+artifacts do not establish that this TIFF/print helper creates any of the
+paths supplied through `signData`; it is therefore not an implementation
+basis and must not be treated as the confirmed signData producer.
+
+## Next native trace target
+
+The caption-item attribute names and the payload-to-temp-file
+materializer are now resolved. Continue from the generated path and caption
+item through the successful JPEG rewrite and native Word document save/
+automation boundary. The final Word graphic and Writer anchor association
+remains unproven. Do not infer signer order from string order.
+
+
+## Caption-item token parsing and SetFieldValue handoff
+
+The same `GetCaptionItemFont` branch can be followed one step further:
+
+- It compares the caption item's property at `0x004C1AEB–0x004C1B01` with
+  the literal `signData`. On this branch, it copies the WordViewer field
+  `+0xF4` into a working string.
+- It obtains another caption-item string through the item's VMT slot
+  `+0xB8`, then calls `Pos` at `0x004C1B3F–0x004C1B4C` to search for that
+  string in the working `signData` string.
+- When found, the prefix before the match is copied with `UStrCopy`
+  (`0x00401388`). The routine obtains a second caption-item value through
+  VMT slot `+0xB4` and calls `TWordViwer.SetFieldValue` at
+  `0x004C1B87–0x004C1B8F` with the extracted prefix and caption-item data.
+  It then removes a prefix from the working string with `UStrDelete`
+  (`0x00401390`) and repeats the search loop.
+- `SetFieldValue` at `0x004BFDB0` is a distinct field-value routine. Its
+  body explicitly recognizes the encoding labels `urlencoded` and
+  `base64` (`0x004BFDE0` and `0x004BFE49`) and follows different conversion
+  paths before writing the resulting value to its target. This confirms
+  that the extracted `signData` substring is routed as a field value, not
+  passed as raw image bytes to a Writer graphic.
+
+This is stronger than merely knowing that `signData` is stored in
+`TWordViwer +0xF4`: the consumer matches caption-item metadata against the
+string, extracts a value, and sends that value through the native field
+setter. The `+0xB8` and `+0xB4` properties resolve to `separator` and
+`encryption` respectively. The exact token-to-caption/field association and
+the mapping to the final Word/Writer graphic are still not established. The subsequent path from the
+field value to the final image target still needs to be tied to the
+`AddImagesToDoc` / `FillImageField` / Word field call chain.
+
+
+
+## Separate Word field-writing routine: FillImageField is not image insertion
+
+The complete TD32 trace for `TWordViwer.FillImageField` at
+`0x004BC30C–0x004BC97F` is available in artifact
+`16983470455`. Its body does not call `IG_load_file`, Word
+`InlineShapes.AddPicture`, or an equivalent graphic insertion API. Instead,
+it branches between two Word field-value destinations:
+
+- At `0x004BC3A2–0x004BC4CA`, it reads the supplied string and writes it
+  through the custom-document-property collection. The associated native
+  diagnostic literal at `0x004BC82C` is
+  `"%s" field value stored in CustomDocumentProperties[%d]`.
+- At `0x004BC4CF–0x004BC5DB`, it accesses the supplied Word Field's
+  `Result` object and writes text there. The exact diagnostic literal at
+  `0x004BC8A8` is `field value stored on Field.Result.Text area.` The
+  routine then checks/sets the field lock state (literal at `0x004BC910`).
+
+The method name `FillImageField` is therefore not evidence that it inserts
+an image. It fills a Word field's textual result or a custom document
+property with a value. Mapping this routine directly to Writer graphic
+replacement would be incorrect.
+
+### Its caller is a distinct print-time field workflow
+
+`FillImgFldsForPrint` at `0x004CCDC8–0x004CD153` enumerates the native
+Word field collection and selects field identifiers matching the native
+sign-end pattern. It then uses the Word field index / per-field arrays and
+calls `FillImageField` (e.g. at `0x004CCF04`, `0x004CCF5B`, and the
+other call sites listed in artifact `16981748929`). The field arrays at
+object offsets `+0xE8` and `+0xEC` hold per-field metadata and values used
+by this print path. This print-time operation is separate from the
+`AddImagesToDoc → GetCaptionItemFont → ProcessWords → FillMSWFields`
+caption/image-processing path.
+
+### Consequence for the Linux port
+
+There are now two proven native paths, but neither proves the missing
+same-document Writer graphic crosswalk:
+
+1. `signData → GetCaptionItemFont` parses the external string against
+   caption-item metadata, extracts values, and calls `SetFieldValue`.
+2. `FillImgFldsForPrint → FillImageField` writes values to Word field
+   result text or custom document properties; it does not insert pictures.
+
+The native caption path loads image files and rasterizes/embeds caption text
+through ImageGear, but the available call traces still do not identify a
+Word inline-shape insertion operation or a stable relationship between its
+output and a particular Writer graphic/anchor. Do not route the print-time
+field text into Writer GraphicURL. Next trace the Word document's inline
+shape collection access at `0x0042CA99/0x0042CAB1` and its surrounding
+caller to establish whether that path performs image enumeration or
+insertion, and separately continue the `ProcessWords` output handoff.
+
+
+## Source-image load path — EmbedTextToImage caller and ImageGear cross-check
+
+A fresh caller-chain review of artifact `16983470455` and the bounded
+procedure inventory in artifact `16983690212` resolves the actual caller of
+the ImageGear file-load import:
+
+1. Inside `GetCaptionItemFont`, the current indexed item is queried through
+   the object at `[ebp-0x24]`. At `0x004C2171–0x004C2178`, the caller passes
+   index `ebx` to that object's VMT slot `+0x0C`, receiving a string in
+   `[ebp-0xFC]`.
+2. That returned string is passed as `EDX` to
+   `TWordViwer.EmbedTextToImage` at `0x004C2186`. The caller also passes
+   `[ebp-0x28]` as an output parameter through `ECX`.
+3. In `EmbedTextToImage` (`0x004C436C–0x004C4653`), the incoming string is
+   retained, converted from Unicode to the ANSI path form used by the
+   ImageGear call, and passed to `IG_load_file` through thunk
+   `0x004AFE88` at `0x004C43C7`. The method then reads image resolution
+   through `IG_image_resolution_get` at `0x004C43EE`; depending on the
+   returned unit selector, it converts the four resolution/dimension values
+   using the constants at `0x004C4590` and `0x004C459C`. It sets the
+   adjusted resolution through `IG_image_resolution_set` at
+   `0x004C44D7`, then deletes the temporary ImageGear image handle through
+   `IG_image_delete` at `0x004C44E0`.
+4. The method reports its result through the caller-provided output slot.
+   This is a source-image load/metadata-normalization operation. It does not
+   call a Word document collection, `InlineShapes.AddPicture`, or a Writer
+   graphic API; it must not be mistaken for the missing insertion operation.
+
+### Paired indexed getter remains unresolved
+
+The same `GetCaptionItemFont` loop invokes VMT slot `+0x0C` on the same
+object and with the same index `ebx` again at `0x004C2244–0x004C224B`.
+That second returned string is placed in `[ebp-0x10C]` and passed to
+`ProcessWords` at `0x004C2259`, where the previously traced call chain uses
+it as the JPEG output destination for `SaveToFileJpeg`.
+
+The two call sites therefore establish two distinct uses of the indexed
+getter result in the surrounding pipeline: one is supplied to
+`EmbedTextToImage` as an input image path, and the later one is supplied to
+`ProcessWords` as its output JPEG path. The static artifacts do not capture
+the runtime string values or explain why repeated calls to the same VMT slot
+and index yield the respective values. Do not assign semantic names to the
+getter, infer signer identity from `ebx`, or assume that either path is the
+final Word graphic target until the getter implementation and its backing
+object state are traced.
+
+### ImageGear import attribution correction
+
+The resolved import/caller table in artifact `16983690212` attributes
+`IG_load_file` (IAT `0x00630D34`) only to
+`TWordViwer.EmbedTextToImage` at `0x004C43C7` within the bounded procedure
+set. This is distinct from `IG_load_FD` (IAT `0x00630D2C`), whose callers
+belong to scanner and image-processing workflows. The helper thunk at
+`0x004AFE88` is the `IG_load_file` thunk; `0x004AFE90` is not that API.
+
+
+## Same indexed signData path is reused as source and JPEG destination
+
+A further cross-check of the complete `GetCaptionItemFont` body resolves the
+previously open question about the two indexed getter calls:
+
+- The object stored in local `[ebp-0x24]` is constructed at
+  `0x004C1AC2` from the class reference at IAT `0x0062F810`, which the
+  import/type trace resolves as `System.Classes.TStringList`.
+- The loop obtains its count from that object at `0x004C207B–0x004C208D`.
+  It retrieves item `ebx` through VMT slot `+0x0C` at
+  `0x004C2171–0x004C2178`; the returned string is passed to
+  `EmbedTextToImage` as the source-image path.
+- Later in the same loop, the same object, same VMT slot and same index
+  `ebx` are used again at `0x004C2244–0x004C224B`. That returned
+  `TStringList[ebx]` value is passed to `ProcessWords`, and the separately
+  traced successful save path passes it to `SaveToFileJpeg` as the JPEG
+  destination.
+- No write to this `TStringList` entry appears between those two reads in
+  the bounded caller trace. The evidence therefore supports that the native
+  caption path uses the same indexed path value first as the ImageGear source
+  image and then as the captioned JPEG output destination. This is consistent
+  with an in-place update of the staged image file; the artifacts do not show
+  the runtime filesystem operation or prove whether the ImageEn library uses
+  a temporary/atomic replacement internally.
+
+This narrows the source/output handoff substantially: the unresolved problem
+is no longer whether the two getter results are intended to identify the same
+indexed item. They are the same `TStringList` object, same index and same
+getter, with no intervening list mutation in the traced loop. What remains
+unproven is how that resulting staged JPEG is subsequently bound to a native
+Word graphic/field and, in Linux, to the exact Writer graphic object/anchor.
+This finding still does not authorize automatic Writer graphic replacement.
+
+
+## Indexed path-list lifecycle — list creation, append, source load and JPEG rewrite
+
+The surrounding control flow in the full `GetCaptionItemFont` procedure
+(`0x004C19C0–0x004C2B1F`) gives a stronger identity proof for the staged
+image path:
+
+1. The routine constructs the local list object at `0x004C1AC2` from the
+   class reference at IAT `0x0062F810`. The PE import/type inventory resolves
+   this class reference as `System.Classes.TStringList`.
+2. In the `signData` parsing loop, after extracting a segment and passing it
+   through `SetFieldValue`, the code calls the list's virtual method at
+   `0x004C1BFF–0x004C1C01` with the parsed path string. This is the append
+   point for the per-item path list. The code then removes the consumed token
+   from the working `signData` string and repeats.
+3. The later processing loop uses the same list object and loop index
+   `ebx`. At `0x004C2171–0x004C2178`, it reads that indexed string and
+   passes it to `EmbedTextToImage` as the ImageGear source path.
+4. At `0x004C2244–0x004C224B`, before leaving the same loop iteration, it
+   reads the same indexed string again from the same object and passes it as
+   the `ProcessWords` output-path argument. The successful path then calls
+   `TImageEnIO.SaveToFileJpeg` with that path at `0x004C5684`.
+5. There is no append, delete, replace or index change to this list entry
+   between the two reads in the bounded procedure body. The source path and
+   JPEG destination are therefore the same stored list value for that
+   iteration, not two independent getter results.
+
+This proves an in-place-path rewrite at the application data-flow level:
+the staged source image path is reused as the destination name for the
+captioned JPEG. It does not prove the lower-level file replacement strategy
+inside ImageEn (direct overwrite versus internal temporary file/rename), nor
+does it prove how the resulting file is represented in the Word document.
+
+## Word picture-insertion search — stronger bounded negative result
+
+The Word wrapper scan was rechecked across all currently supplied artifacts:
+
+- `TWordDocument.Get_InlineShapes` at `0x0042CA99` is a generated
+  COM-property getter wrapper. Its body dispatches the property retrieval
+  through the generic automation helper and returns the resulting interface.
+  The only references in the supplied call-site inventories are the wrapper
+  implementation's own property-result cleanup calls; no caller in the
+  available TD32 procedure set consumes the returned collection.
+- `TWordDocument.Get_Shapes` has the same getter-wrapper pattern. Its
+  observed references are likewise confined to the wrapper implementation;
+  no subsequent `AddPicture`, `AddShape`, `Add`, or equivalent image
+  creation call is present in the available bounded call graph.
+- A whole-artifact text/symbol scan finds no `AddPicture`,
+  `InlineShape`, or `InlineShapes` insertion method symbol. The scan is
+  not proof against late-bound COM dispatch or code in an unprovided module,
+  but it rules out claiming that the current trace has found a native
+  `InlineShapes.AddPicture` call.
+
+The present evidence now supports this exact boundary: the native caption
+routine stages/re-writes image files and updates Word field/value structures;
+the current artifacts do not expose the subsequent Word graphic insertion
+or attachment mechanism. Linux must not emulate an imagined
+`InlineShapes.AddPicture` step or treat a Writer text-field/custom-property
+value as a graphic. The next evidence target is the Word automation boundary
+outside this bounded module set (including any dynamically dispatched
+method or document-save/import side effect), followed by same-document
+Writer graphic/anchor identification.
+
+
+## Linux adapter audit — current open path deliberately does not apply image fields
+
+The current PR branch source was re-read after the native trace update:
+
+- `LibreOfficeAdapter.open_document` applies only exact, unique text fields
+  through `apply_exact_word_config_fields`. Its own contract explicitly
+  leaves ambiguous/unmapped fields and all image/`signData` fields untouched.
+- The open path subsequently builds `inspect_word_image_mapping` as a
+  read-only inventory and writes it into local diagnostics. It does not call
+  `apply_word_image_fields` or `apply_writer_graphic_updates`.
+- `apply_word_image_fields` is a separate explicit operation requiring a
+  caller-supplied field-index-to-existing-graphic-name mapping. The adapter
+  does not infer a target from field names, signer slots or image position.
+- `word_assets.inspect_word_assets` distinguishes inline Base64 image bytes
+  from image fields that refer to an outer parameter such as `signData`.
+  External references are preserved as unresolved references in the asset
+  inventory. The separate `word_external_parameters` decoder now correctly
+  returns image-payload bytes, and `stage_external_parameter_segments`
+  writes native-qualified payloads to private session-owned `.jpg`-suffixed
+  files.
+- `LibreOfficeAdapter.open_document` now decodes and stages exact
+  `signData` bindings in the office session work directory. It does not yet
+  bind those staged files to Writer graphics or mutate any graphic object.
+
+### Implementation consequence
+
+The Linux open path now has the first executable native-equivalent payload
+materialization step: qualifying decoded `signData` bytes are written to
+private, request-scoped temporary image files. This is not yet a completed
+signature-image fix. The remaining gates are (a) the exact caption-item and
+native Word field association for each staged file, (b) the generated JPEG
+output/Word graphic handoff, and (c) the same-document Writer graphic/anchor
+crosswalk. No automatic Writer graphic replacement is enabled.
+
+### Verification status
+
+This pass is a source and static-artifact audit only. The repository branch
+is available through GitHub source inspection, but no local checkout/Ubuntu
+LibreOffice test environment was used in this pass. No runtime test, CI
+success, or fixed-signature claim is made.
+
+
+## Native signData payload materialization — corrected trace (2026-12-19)
+
+A focused caller and helper trace supersedes the earlier path-string
+interpretation:
+
+- WordConfig XML getter slot `+0xB4` resolves to the attribute name
+  `encryption`; slot `+0xB8` resolves to `separator`. The corresponding
+  request-XML getters use the same attribute names. The native
+  `GetCaptionItemFont` routine therefore obtains the exact segment delimiter
+  and decoder label from the caption item, then calls `SetFieldValue`.
+- After `SetFieldValue` returns and the decoded value reaches the native
+  `0x400` length gate, `GetCaptionItemFont` calls `0x004C17CC` at
+  `0x004C1BD9` / `0x004C1CAA`, passing the decoded buffer and an output
+  path pointer.
+- `0x004C17CC` obtains a generated path using the `.jpg` extension constant
+  at `0x004C1924` and helper `0x00454B9C`. It constructs
+  `TFileStream` through the resolved `0x004041BC` thunk with mode
+  `0xFF00` (`fmCreate`), then invokes the stream write method with the
+  decoded buffer and its length. It returns the generated path to the caller.
+- The caller appends that path to its `TStringList`; the same indexed path is
+  later used as the ImageGear source and as the destination passed to
+  `TImageEnIO.SaveToFileJpeg` after caption rasterization.
+
+The temporary filename suffix is `.jpg`; this does not prove that the
+original payload's encoded format is JPEG. WordConfig MIME metadata and the
+ImageGear loader remain relevant. The exact native temp-directory selection
+and cleanup lifetime are still under investigation.
+
+The Linux implementation now mirrors the bounded materialization boundary:
+`decode_external_parameter_segments` decodes the configured segment and
+`stage_external_parameter_segments` writes accepted payloads to unique
+0600 files under a 0700 office-session subdirectory. Files are removed with
+the office session. This staging does not select or modify a Writer graphic.
+
+### Current implementation boundary
+
+- **Implemented:** Exact `signData` binding, configured separator/encryption
+decoding, native 1024-byte gate, and private temporary-file staging.
+
+**Not implemented:** Native caption rasterization parity, Word field/graphic
+association, and Writer anchor replacement.
+
+The Python bridge CI result and the remaining integration checks are recorded
+separately; this section is not a claim that the signature is visible in Writer.
+
+
+## Native Word field refresh boundary (2026-12-19)
+
+A second trace pass identifies a field-driven Word handoff after image-file
+materialization:
+
+- `TWordViwer.FillImageField` (`0x004BC30C`) does not create an inline
+  picture. It writes the image field's value either to
+  `CustomDocumentProperties[index]` or to the supplied Word
+  `Field.Result.Text` area. The native diagnostic strings distinguish those
+  two branches.
+- `TEmwatDocPrintHandler.GetDocFieldName` (`0x004A8F78`) searches Word
+  field code text for the literal `DOCPROPERTY` and extracts its property
+  name. This is consistent with custom document properties being the key
+  store for pre-existing document fields.
+- `TWordViwer.WordAppDocumentBeforePrintBGPrint` (procedure
+  `0x004CE030–0x004CF157`) obtains the document's Fields collection, invokes
+  its update operation, then emits the `Doc.Field.Update` log entry. The
+  log is after the call; it is not itself the update operation.
+- The corresponding BeforeSave handler at `0x004CD154` does not show the
+  same Fields.Update call in its bounded trace. The positively identified
+  update is on the before-print path.
+
+This establishes a native field-refresh boundary, not a direct
+`InlineShapes.AddPicture` call. A pre-existing Word field could reference a
+custom document property (including a nested image field), but the actual
+DOCX field code is not present in the supplied report, and the binary string
+inventory contains no literal `INCLUDEPICTURE` token. Therefore the exact
+Word field-code/image rendering mechanism remains a hypothesis, not a proven
+fact.
+
+The 2026-12-10 report contains custom property names
+`SignOfSenderStart/End` and `SignOfSignerStart0/End0`, while the Writer
+inventory reports a generic graphic object named `Image1`. That report does
+not include the graphic's anchor text/marker, so it cannot establish that
+`Image1` belongs to signer 0. Current Linux diagnostics can recognize exact
+indexed signer anchor markers and return a candidate mapping, but those
+candidates remain read-only and are never applied automatically.
+
+### Implication for the remaining implementation
+
+The next step is to prove the chain:
+
+`caption item / WordConfig field ID → CustomDocumentProperties or Field.Result
+→ Word Fields.Update → same-document Writer anchor/graphic`.
+
+Do not replace this with a guessed AddPicture call, positional signer mapping,
+or an unconditional insertion at the end of the document.
+
+
+## Native twin-field resolver and image coordinator (2026-12-19)
+
+The dedicated trace of `TWordViwer.FillTwinFields` and
+`TWordViwer.AddImagesToDoc` resolves the native field-selection contract:
+
+- `FillTwinFields` (`0x004C02EC`) iterates the Word document's Fields
+  collection, reads each field's Code.Text, calls the native
+  `GetDocFieldName` parser, and compares the extracted DOCPROPERTY name with
+  the requested twin-field member. It returns the actual matching Word field
+  index; this is name-based resolution, not field-order or signer-order
+  inference.
+- `GetDocFieldIndex` (`0x004C0550`) resolves the twin-field members through
+  that helper. If a required member is missing, it takes the native
+  `Err_20006` error path: `Field "%s" of Twin fields not found in Doc.`
+- `AddImagesToDoc` (`0x004C0410`) checks the XML field MIME type. For
+  image fields it calls `GetCaptionItemFont` with the resolved Word field
+  object and the associated XML field/configuration. It does not call a
+  named `InlineShapes.AddPicture` API.
+- The image path then flows through the previously traced payload materializer,
+  caption/JPEG processing, and `FillImageField`'s CustomDocumentProperties
+  or Field.Result.Text branch. The before-print Fields.Update refresh follows.
+
+This proves that native target selection is based on exact twin-member field
+names extracted from Word field codes. It does not prove which imported Writer
+graphic object corresponds to a given twin pair. The existing Linux
+`image_mapping` inventory already uses the exact twin member names and
+anchor markers; it remains diagnostic-only until the actual same-document
+graphic anchor is uniquely established.
+
+The older Windows diagnostic report lists custom properties for both
+`SignOfSenderStart/End` and `SignOfSignerStart0/End0`, but only a generic
+graphic name `Image1` and no anchor-text details. It cannot safely decide
+which pair owns that graphic. Do not bind `Image1` to signer 0 by elimination.
+
+
+## Linux twin-field diagnostics tightened (2026-12-19)
+
+The read-only Writer image inventory now mirrors the native twin lookup more
+closely: it records the exact Writer text-field enumeration indices for each
+configured twin start/end member and reports ordered, reversed, missing, or
+ambiguous pairs. This is diagnostic evidence only; enumeration order is not
+treated as a graphic insertion instruction.
+
+For native signature fields selected by the sign-end rule, graphic candidates
+are now restricted to the configured end member. A graphic anchored only to
+the start marker is explicitly rejected as a signature target. Exact end
+anchor matches remain review candidates and are not applied automatically.
+
+
+The native FillTwinFields helper accepts a starting field index and searches
+forward for the next exact DOCPROPERTY member. Writer diagnostics therefore
+now retain repeated twin-field occurrences as ordered candidate pairs rather
+than treating every duplicate name as ambiguous. Unmatched starts/ends and
+reversed sequences are reported explicitly. This mirrors native sequential
+name resolution but does not infer a signer identity or apply a graphic.
+
+
+## Same-document Writer anchor-position mapping (2026-12-19)
+
+Writer inspection now records only the character offset of each text-field,
+graphic, and text-frame anchor from the beginning of the document. The
+selected text is discarded; only its length is retained. The image mapper
+uses the exact ordered twin-field pair to locate a unique graphic whose
+anchor falls between the start and end field offsets. An anchor exactly at
+the end field is classified separately from a graphic merely inside the
+range. Multiple graphics in the same range remain ambiguous.
+
+This supplies the missing structural evidence without exposing document text
+or modifying the document. The resulting candidates are still read-only;
+automatic GraphicURL replacement remains disabled until a real fixture
+confirms the field-to-graphic association and segment cardinality.

@@ -13,14 +13,14 @@ Reviewed against integration head `49818826cff1fc220a36afc6595ebef4af750a2e`.
 
 ## Native signData contract
 
-The decoded `signData` segment is an opaque path/name string consumed by the
-native image path through `EmbedTextToImage` and `IG_load_file(path)`. It is
-not established as raw JPEG/PNG bytes. Do not write the decoded segment
-directly to an image file or pass it to Writer as image bytes.
-
-The decoder's byte length and native minimum-size check are byte-oriented;
-they do not prove Unicode code-unit length for non-ASCII paths. The actual
-path encoding, producer, staging directory and lifetime remain unresolved.
+The decoded `signData` segment is image-payload data. Native
+`GetCaptionItemFont` applies the configured `separator` and `encryption`
+rules, then writes qualifying decoded payloads to temporary files through
+`0x004C17CC`. The generated `.jpg`-suffixed path is later consumed by
+`EmbedTextToImage` and `IG_load_file(path)`. The suffix does not establish
+the encoded payload format. Linux now stages the accepted payloads in a
+private office-session directory; native caption rasterization and the final
+Writer graphic/anchor association remain unresolved.
 
 ## Safety boundary
 
@@ -43,8 +43,8 @@ automatic insertion/replacement is permitted.
 
 - Preserve exact source field index, parameter ID, segment index, MIME type
   and payload size in value-free diagnostics.
-- Keep path-like decoded `signData` segments opaque until the native path
-  producer/staging contract is proven.
+- Decode configured `signData` segments and stage accepted image payloads in
+  private request-scoped files, matching the native materialization boundary.
 - Keep `letterImages` unresolved until its own grammar and real fixture are
   documented.
 - Enforce per-image and aggregate size bounds for actual inline image bytes.
@@ -119,13 +119,12 @@ before any UNO document access.
 
 ## Native signData and image-source boundary — 2026-12-17
 
-The 2026-12-16 path-contract trace supersedes any interpretation of decoded
-signData segments as image-file bytes. Each decoded segment is a path/string
-candidate consumed by ImageGear `IG_load_file(path)`; its byte length is not
-an image length. The Windows path encoding, producer, staging location and
-file lifetime are still unknown. The Linux decoder therefore remains
-metadata/opaque-byte only and must not write segments to image files or pass
-them to Writer graphic insertion.
+This 2026-12-17 interpretation is superseded by the 2026-12-19 native
+caller/helper trace. Each qualifying decoded signData segment is image-payload
+data written by `0x004C17CC` to a generated `.jpg`-suffixed temporary file;
+the generated path is then consumed by ImageGear `IG_load_file(path)`.
+Linux now mirrors this bounded materialization step in a private office-session
+directory. This still does not authorize Writer graphic insertion.
 
 The separate `letterImages` route is a JSON/image-list and TIFF/print-worker
 path. It must not be decoded using signData's Base64/urlencoded rules. The
@@ -168,3 +167,175 @@ It does not complete the native-to-Writer signature mapping or claim that
 signature images are now inserted. The remaining crosswalk requires a
 same-document sanitized source Word body, its exact WordConfig and a
 known-good Windows final document, plus the corresponding Writer catalog.
+
+
+## Caption-pipeline artifact review — 2026-12-19
+
+The 62-file native caption geometry trace has now been reviewed. Its call
+sequence and remaining implementation gates are recorded in
+[WORD-CAPTION-IMAGE-PIPELINE-ARTIFACT-REVIEW-2026-12-19.md](WORD-CAPTION-IMAGE-PIPELINE-ARTIFACT-REVIEW-2026-12-19.md).
+The artifact confirms the `signText` caption key, `signData` path input,
+source-path validation and `TImageEnIO.SaveToFileJpeg` output stage.
+Caller-level control flow is now corrected: `ProcessWords` returns zero on
+the traced success path, while nonzero statuses `6` and `0x0A` are observed
+on separate error paths; `GetCaptionItemFont` exits early on any nonzero
+status and calls `FillMSWFields` only after zero. The exact `0x0A`
+size-guard metric, generated-JPEG handoff to the Word target, source-path
+production/lifetime and Word-field-to-Writer-anchor crosswalk remain
+unresolved; automatic insertion remains disabled.
+
+
+### Word field-value path is not a picture insertion path — 2026-12-19
+
+A further TD32 trace cross-check establishes that `TWordViwer.FillImageField`
+(`0x004BC30C`) writes text to either a Word field's `Result.Text` or a
+custom document property; its method body does not insert a graphic.
+`FillImgFldsForPrint` is a separate print-time sign-end-field workflow that
+calls this value writer. It must not be used as the native image insertion
+contract or mapped to Writer `GraphicURL`.
+
+Keep these paths separate:
+
+- `signData → GetCaptionItemFont → SetFieldValue → ProcessWords → FillMSWFields`
+  is the caption/source-image processing path.
+- `FillImgFldsForPrint → FillImageField` is the Word field text/custom
+  property update path.
+
+This narrows the implementation target but does not close the Writer graphic
+crosswalk. The new detailed evidence and exact call sites are in
+[WORD-CAPTION-IMAGE-PIPELINE-ARTIFACT-REVIEW-2026-12-19.md](WORD-CAPTION-IMAGE-PIPELINE-ARTIFACT-REVIEW-2026-12-19.md).
+
+
+## Linux adapter external-signData application gap — 2026-12-19
+
+A source audit of the exact PR #81 head
+(`761986efbc9504e33138c785699fd58c2711e9dd`) establishes the following:
+
+1. `resolve_external_parameter_bindings()` binds each WordConfig `paramId`
+   to the exact outer request parameter. `decode_external_parameter_segments()`
+   returns bounded opaque segment bytes. It does not interpret those bytes
+   as a filesystem path, open a file, stage a source image, or generate a
+   captioned JPEG.
+2. `inspect_word_assets()` preserves an external image reference as an
+   `ExternalImageParameterReference` and an empty-data `WordImageAsset`.
+   It does not resolve the external parameter into image bytes.
+3. `build_writer_graphic_updates()` rejects an empty external asset with
+   `external_image_parameter_unresolved`. It only constructs updates from
+   inline image bytes whose MIME signature matches the declared image type.
+4. `LibreOfficeAdapter.open_document()` inventories image fields and
+   records Writer structure as diagnostics; it does not call
+   `apply_word_image_fields()` or `apply_writer_graphic_updates()`.
+   The explicit apply methods require a caller-supplied field-index-to-existing
+   graphic-name mapping and cannot resolve `signData` themselves.
+
+The adapter now decodes and stages the external `signData` payloads in
+private session-owned temporary files. This is a confirmed implementation
+slice, not a proven cause for every missing signature and not a completed
+display fix. The remaining blockers are the native caption rasterization
+parity and the exact Word-field-to-Writer-anchor association. Do not map by
+signer/field order or insert/replace graphics at guessed anchors.
+
+The next production slice is to reproduce the native captioned-JPEG output
+stage and prove the exact Word-field-to-Writer-graphic association. Until
+those are proven, the adapter must not mutate or replace Writer graphics.
+
+
+## Follow-up native boundary audit — CreateImageFile and Word COM — 2026-12-19
+
+A second-pass search across the supplied TD32 symbol/call-site artifacts was
+used to test two tempting shortcuts.
+
+### CreateImageFile is not yet a proven signData source producer
+
+- The symbol inventory places the global `CreateImageFile` procedure in the
+  `Createtiff` unit, adjacent to `SeparteImages`, `PrintWordDoc` and
+  `THidePrintingThread.Execute`.
+- Its visible call-site neighborhood is in the TIFF/print-related address
+  region. The available caller snippets show string conversion and path/
+  formatting operations, but not a body that consumes the outer
+  `signData` parameter or creates the source file later opened by
+  `IG_load_file(path)`.
+- The procedure body is not included in the supplied disassembly set.
+  Therefore the name `CreateImageFile` is not sufficient evidence that it
+  produces signData source files. Keep this lead separate from the confirmed
+  `GetCaptionItemFont` path-list lifecycle.
+
+### COM insertion remains outside the supplied call graph
+
+- The Word `Get_InlineShapes` and `Get_Shapes` wrappers remain property
+  getters only in the inspected bodies/call-site inventories.
+- The broad TD32 symbol and string inventories contain no
+  `InlineShapes.AddPicture`, `AddPicture`, or equivalent named insertion
+  method in the available modules.
+- This remains a bounded negative finding: it does not exclude a late-bound
+  `IDispatch` call, a method in an unprovided module, or an import/document
+  side effect. No such dynamic call has yet been positively identified.
+
+### Consequence for the next implementation decision
+
+Do not wire `CreateImageFile` into `signData` merely because of its name,
+and do not substitute a guessed Word COM method. The remaining evidence task
+is to obtain the missing procedure/module body or a same-session runtime
+trace that links (1) the exact `signData` token, (2) the source file opened
+by ImageGear, (3) the JPEG rewrite path, and (4) the native Word field/graphic
+target. The Linux-to-Writer anchor mapping remains a separate final link.
+
+No production code change is justified by this pass. It is a static-artifact
+audit only; no Ubuntu runtime test or signature-image fix is claimed.
+
+
+## 2026-12-19 field-refresh follow-up
+
+The native image handoff is not a named AddPicture API in the bounded
+disassembly. The new trace shows a distinct field-based path:
+
+1. FillImageField stores the generated image path in a custom document
+   property or Word Field.Result.Text.
+2. GetDocFieldName recognizes DOCPROPERTY field codes.
+3. The before-print Word event obtains Document.Fields and invokes its update
+   operation, then logs Doc.Field.Update.
+
+This is evidence for a field-driven refresh mechanism; it does not prove the
+actual template field code is INCLUDEPICTURE, because the exact DOCX field
+code is not available in the sample and the binary contains no literal
+INCLUDEPICTURE token. The Writer equivalent still requires a same-document
+anchor/graphic crosswalk. The existing anchor-marker candidate inventory is
+the right diagnostic surface, but it must remain non-mutating until a real
+fixture proves the match.
+
+
+## 2026-12-19 exact twin-field matching result
+
+The native FillTwinFields helper resolves Word Fields by reading Code.Text,
+extracting the DOCPROPERTY name, and matching it case-insensitively to each
+configured twin-field member. GetDocFieldIndex requires the twin members and
+reports Err_20006 if a required member is missing. AddImagesToDoc then routes
+image-MIME fields through GetCaptionItemFont using the matched Word Field
+object. This confirms exact name-based twin resolution and rules out
+positional/signature-order mapping.
+
+Linux already inventories the matching Writer custom text fields and exact
+signer anchor markers. The remaining unresolved fact is which existing Writer
+graphic object is anchored to the corresponding twin-field range in the
+real document. The historical diagnostic report only records Image1 without
+its anchor text; therefore automatic graphic mutation remains disabled.
+
+
+The Linux twin-field inventory now records Writer text-field enumeration
+indices for both members and flags the pair as ordered/reversed/missing/
+ambiguous. For native sign-end signature fields, only the end member can
+produce a graphic candidate; the start member remains a boundary marker.
+This narrows candidate mapping without enabling automatic mutation.
+
+
+Repeated Writer twin-field members are now paired as ordered candidate
+occurrences, following the native helper's forward scan from a starting field
+index. Partial/reversed sequences remain diagnostic failures; no image update
+is applied from occurrence order alone.
+
+
+Writer diagnostics now record value-free anchor offsets for twin fields and
+graphics. A unique graphic anchored at the twin end field, or uniquely inside
+the exact twin range, can be surfaced as a candidate. Multiple graphics,
+missing offsets, repeated pairs, or incomplete pairs remain non-applicable.
+No graphic mutation is enabled by this diagnostic.
