@@ -188,3 +188,58 @@ identifier) is not yet established, so the wire grammar must not be
 reimplemented from names or ordering alone. The subsequent path from the
 field value to the final image target still needs to be tied to the
 `AddImagesToDoc` / `FillImageField` / Word field call chain.
+
+
+
+## Separate Word field-writing routine: FillImageField is not image insertion
+
+The complete TD32 trace for `TWordViwer.FillImageField` at
+`0x004BC30C–0x004BC97F` is available in artifact
+`16983470455`. Its body does not call `IG_load_file`, Word
+`InlineShapes.AddPicture`, or an equivalent graphic insertion API. Instead,
+it branches between two Word field-value destinations:
+
+- At `0x004BC3A2–0x004BC4CA`, it reads the supplied string and writes it
+  through the custom-document-property collection. The associated native
+  diagnostic literal at `0x004BC82C` is
+  `"%s" field value stored in CustomDocumentProperties[%d]`.
+- At `0x004BC4CF–0x004BC5DB`, it accesses the supplied Word Field's
+  `Result` object and writes text there. The exact diagnostic literal at
+  `0x004BC8A8` is `field value stored on Field.Result.Text area.` The
+  routine then checks/sets the field lock state (literal at `0x004BC910`).
+
+The method name `FillImageField` is therefore not evidence that it inserts
+an image. It fills a Word field's textual result or a custom document
+property with a value. Mapping this routine directly to Writer graphic
+replacement would be incorrect.
+
+### Its caller is a distinct print-time field workflow
+
+`FillImgFldsForPrint` at `0x004CCDC8–0x004CD153` enumerates the native
+Word field collection and selects field identifiers matching the native
+sign-end pattern. It then uses the Word field index / per-field arrays and
+calls `FillImageField` (e.g. at `0x004CCF04`, `0x004CCF5B`, and the
+other call sites listed in artifact `16981748929`). The field arrays at
+object offsets `+0xE8` and `+0xEC` hold per-field metadata and values used
+by this print path. This print-time operation is separate from the
+`AddImagesToDoc → GetCaptionItemFont → ProcessWords → FillMSWFields`
+caption/image-processing path.
+
+### Consequence for the Linux port
+
+There are now two proven native paths, but neither proves the missing
+same-document Writer graphic crosswalk:
+
+1. `signData → GetCaptionItemFont` parses the external string against
+   caption-item metadata, extracts values, and calls `SetFieldValue`.
+2. `FillImgFldsForPrint → FillImageField` writes values to Word field
+   result text or custom document properties; it does not insert pictures.
+
+The native caption path loads image files and rasterizes/embeds caption text
+through ImageGear, but the available call traces still do not identify a
+Word inline-shape insertion operation or a stable relationship between its
+output and a particular Writer graphic/anchor. Do not route the print-time
+field text into Writer GraphicURL. Next trace the Word document's inline
+shape collection access at `0x0042CA99/0x0042CAB1` and its surrounding
+caller to establish whether that path performs image enumeration or
+insertion, and separately continue the `ProcessWords` output handoff.
