@@ -223,9 +223,11 @@ part of the request-to-consumer chain:
    `signData` working string, and uses `UStrCopy` / `UStrDelete`
    (`0x00401388` / `0x00401390`) while iterating. This proves that the
    native consumer parses the `signData` string in relation to caption-item
-   data; it is not treating the request value as raw image bytes. The exact
-   delimiter/key grammar and path-to-signer association still require the
-   remaining call/data-flow crosswalk.
+   data. The caption-item VMT getters have now been identified as the
+   `encryption` (`+0xB4`) and `separator` (`+0xB8`) attributes. The
+   extracted value is decoded by `SetFieldValue`, then materialized by
+   `0x004C17CC` as a temporary image file. The exact segment-to-signer and
+   final Word graphic associations remain open.
 
 ### Reclassification of CreateImageFile lead
 
@@ -242,13 +244,11 @@ basis and must not be treated as the confirmed signData producer.
 
 ## Next native trace target
 
-Continue from the confirmed `TWordViwer +0xF4` field into the caption-item
-property that is passed as the `Pos` search string, then follow each
-`UStrCopy` result through the subsequent field lookup and
-`IG_load_file(path)` call. This is the shortest evidenced route to establish
-the exact token grammar, path-to-caption mapping, and whether the same
-mapping reaches the final Word image target. Do not infer signer order from
-string order.
+The caption-item attribute names and the payload-to-temp-file
+materializer are now resolved. Continue from the generated path and caption
+item through the successful JPEG rewrite and native Word document save/
+automation boundary. The final Word graphic and Writer anchor association
+remains unproven. Do not infer signer order from string order.
 
 
 ## Caption-item token parsing and SetFieldValue handoff
@@ -277,10 +277,9 @@ The same `GetCaptionItemFont` branch can be followed one step further:
 This is stronger than merely knowing that `signData` is stored in
 `TWordViwer +0xF4`: the consumer matches caption-item metadata against the
 string, extracts a value, and sends that value through the native field
-setter. The exact semantic role of the `+0xB8` and `+0xB4` caption-item
-properties (including whether the former is a delimiter/token or a field
-identifier) is not yet established, so the wire grammar must not be
-reimplemented from names or ordering alone. The subsequent path from the
+setter. The `+0xB8` and `+0xB4` properties resolve to `separator` and
+`encryption` respectively. The exact token-to-caption/field association and
+the mapping to the final Word/Writer graphic are still not established. The subsequent path from the
 field value to the final image target still needs to be tied to the
 `AddImagesToDoc` / `FillImageField` / Word field call chain.
 
@@ -571,11 +570,11 @@ the office session. This staging does not select or modify a Writer graphic.
 
 ### Current implementation boundary
 
-- <badge color="success">Implemented</badge> Exact `signData` binding,
-  configured separator/encryption decoding, native 1024-byte gate, and
-  private temporary-file staging.
-- <badge color="warning">Not implemented</badge> Native caption rasterization
-  parity, Word field/graphic association, and Writer anchor replacement.
+- **Implemented:** Exact `signData` binding, configured separator/encryption
+decoding, native 1024-byte gate, and private temporary-file staging.
+
+**Not implemented:** Native caption rasterization parity, Word field/graphic
+association, and Writer anchor replacement.
 
 The Python bridge CI result and the remaining integration checks are recorded
 separately; this section is not a claim that the signature is visible in Writer.
