@@ -175,6 +175,9 @@ jobs:
         run: |
           python tools/scan_pe_pointer_refs.py analysis-input/EmwatMethods.bpl1 0x00449C58 bpl-analysis/EmwatMethods-TwinField-Err20006-refs.md
           python tools/scan_pe_pointer_refs.py analysis-input/EmwatMethods.bpl1 0x004C1558 bpl-analysis/EmwatMethods-TwinField-Abort-refs.md
+      - name: Resolve caption item and XML field interface types
+        run: |
+          python tools/find_td32_class_procedures.py analysis-input/EmwatMethods.bpl1 TCaptionItem TXMLFieldType TXMLCaptionType TXMLCaptionsType > bpl-analysis/EmwatMethods-caption-item-type-procedures.md
       - uses: actions/upload-artifact@v4
         with:
           name: emwat-signature-materialization-trace
