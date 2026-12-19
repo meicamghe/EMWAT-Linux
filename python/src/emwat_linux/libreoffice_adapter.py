@@ -611,6 +611,9 @@ class LibreOfficeAdapter:
                     )
                 )
             except (ExternalParameterResolutionError, OSError, TypeError, ValueError):
+                for staged in staged_signature_segments:
+                    staged.path.unlink(missing_ok=True)
+                staged_signature_segments.clear()
                 signature_staging_error = "external_signature_staging_unavailable"
                 break
 
