@@ -327,3 +327,28 @@ workflow-scope review before merge. PR #47 remains Draft; `main` is unchanged.
 No repeated target-VM test is requested here. Continue static/source review,
 workflow audit and automated regression work; do not merge or publish solely
 because hosted CI is green.
+
+## 2026-12-19 — documentation consolidation after 8/8 CI
+
+The code/integration head `2a159b3a8bee9125c9fabd43dfe36a7351a3972d`
+completed 8/8 PR workflows successfully and produced offline CI candidate
+artifact `17295993417` (126,156,379 bytes,
+SHA-256 `d44c51833c6c60167761bd4ba16d1accdb6e489e74fc0ecaf79979e86884732b`).
+The artifact is tied to that exact code head, not later documentation commits.
+
+The second-pass PR audit and release matrix were updated in commits
+`e84840b40bd16453f6ae2bc164cbb51946d1dbd5` and
+`0a004560be2b8451f2cc3ba5a3ab0bfe31e8874d`. The branch head at this
+checkpoint is `0a004560be2b8451f2cc3ba5a3ab0bfe31e8874d`, PR #47 still
+Draft, 443 files / 125 commits, and `main` unchanged at
+`81414472e7b1a4e401e59d301d4b7c3d76841bdc`.
+
+The documentation-only updates triggered a fresh PR workflow cycle on this
+newer head. At checkpoint time: Integration tree integrity and Ubuntu 26.04
+offline installer were queued; Linux application Debian package, Ubuntu
+preview installer checks, Python bridge transport and GTK desktop smoke were
+in progress; Native image core and LibreOffice UNO integration were pending.
+These results are not inherited from the earlier 8/8 code head. Recheck exact
+head workflows before stating the current CI result.
+
+PR #47 remains open and Draft. No merge or production release is authorized.
