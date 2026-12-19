@@ -21,6 +21,12 @@ jobs:
           python-version: '3.12'
       - run: pip install pefile capstone
       - run: mkdir -p bpl-analysis
+      - name: Decode caption item attribute keys
+        run: |
+          python tools/inspect_pe_va.py analysis-input/EmwatMethods.bpl1 0x004C2D68 --before 0x10 --after 0x50 > bpl-analysis/EmwatMethods-GetCaptionItems-key-1.md
+          python tools/inspect_pe_va.py analysis-input/EmwatMethods.bpl1 0x004C2D84 --before 0x10 --after 0x50 > bpl-analysis/EmwatMethods-GetCaptionItems-key-2.md
+          python tools/inspect_pe_va.py analysis-input/EmwatMethods.bpl1 0x004C2DA4 --before 0x10 --after 0x50 > bpl-analysis/EmwatMethods-GetCaptionItems-key-3.md
+          python tools/inspect_pe_va.py analysis-input/EmwatMethods.bpl1 0x004C2DC8 --before 0x10 --after 0x50 > bpl-analysis/EmwatMethods-GetCaptionItems-key-4.md
       - name: Trace caption item construction and field association
         run: |
           python tools/trace_pe_target.py analysis-input/EmwatMethods.bpl1 0x004C2B20 bpl-analysis/EmwatMethods-GetCaptionItems-4C2B20.md 340
