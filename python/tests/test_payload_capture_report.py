@@ -151,6 +151,7 @@ class PayloadCaptureReportTests(unittest.TestCase):
                     "status": "edit",
                     "permission_attribute_names": ["allowSave"],
                     "setting_names": ["Direction"],
+                    "unrecognized_setting_count": 0,
                 },
             )
             self.assertFalse(second_summary["word_document_metadata"]["status_present"])
