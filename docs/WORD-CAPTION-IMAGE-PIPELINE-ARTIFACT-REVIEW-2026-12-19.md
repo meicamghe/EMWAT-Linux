@@ -112,6 +112,59 @@ saved JPEG destination, the Word field target, and the final Word graphic
 object remains open. Do not equate the indexed getter's result with a
 signer identity or a Writer graphic index.
 
+## FillMSWFields internal map structure — second-pass trace
+
+The full TD32 body for `FillMSWFields` at `0x004C009C–0x004C02EB`
+was rechecked against the PE import table and its downstream reader:
+
+- `+0xE8` is used as a dynamic array of 16-byte records. The routine
+  increments its length, writes a UnicodeString pointer at record offset
+  `+0`, a byte flag at `+4`, a second UnicodeString pointer at `+8`,
+  and a byte/index at `+12`. The record stride is 16 bytes
+  (`index * 2 * 8` in the generated code).
+- `CollectFieldsSets` at `0x004CB5E4` iterates the `+0xE8` array and
+  compares each record's first string against the supplied string through
+  the string comparison helper at `0x00403248`. This confirms that at
+  least the first string is a lookup key/name, not an image byte buffer.
+- `+0xEC` is also extended as a dynamic array of 16-byte records. On the
+  branch where the incoming flag is 1, the routine stores a string at
+  record `+0`, a byte at `+4`, and an object pointer at `+8`.
+  The object is constructed from the imported class reference at IAT
+  `0x0062F810`, independently resolved as
+  `System.Classes.TStringList`. It then invokes the incoming Word
+  `Fields` interface at vtable slot `+0x1C` and invokes a method on
+  the newly created list object at slot `+0x30`. A further string buffer
+  is allocated at record `+0xC` and populated from the supplied string
+  argument.
+- The exact semantic names of the flags, second string and interface
+  methods are not recovered by this trace alone. The safe conclusion is
+  that `FillMSWFields` builds a keyed field map with per-entry string-list
+  state and associated text values. It is not a direct picture insertion
+  routine.
+- The post-rasterization caller at `0x004C2294` passes the successful
+  `ProcessWords` result context, caption/field strings and a Word
+  `Fields` interface into `FillMSWFields`. The call is real; an earlier
+  caller-index report incorrectly grouped the call under the neighboring
+  `GetDocFieldIndex` symbol. The TD32-bounded procedure body and the
+  caller body identify the call site as `GetCaptionItemFont`.
+
+### InlineShapes and picture-insertion search status
+
+The available artifacts contain the `TWordDocument.Get_InlineShapes`
+COM wrapper at `0x0042CA99/0x0042CAB1`, but the wrapper only retrieves
+the property through its interface dispatch. No caller that uses the
+returned collection to call `AddPicture` or another insertion method is
+present in the current artifact set. The string/import scans likewise
+show no Word `InlineShapes.AddPicture` symbol. This is a bounded negative
+result for these artifacts, not proof that the original application never
+inserts a picture: another Word automation wrapper, a different binary
+module, or a method resolved dynamically may be involved.
+
+The native image-control imports include `TImageEnMView.InsertImage`,
+but its presence alone does not connect it to the Word document or to the
+caption JPEG output. Do not treat it as the missing Word insertion call
+without a caller chain.
+
 ## Still unresolved — implementation blockers
 
 - The Windows-side producer of each `signData` path, path encoding, staging
@@ -119,9 +172,9 @@ signer identity or a Writer graphic index.
 - The exact relationship between each path/list item, caption item and native
   Word field pair.
 - The exact relationship between the JPEG destination returned by the indexed
-  caption/field-item getter and the separate field/array arguments passed to
-  `FillMSWFields`; the saved output path is now proven, but its association
-  with the final Word image/field target is not.
+  caption/field-item getter and the keyed map / `TStringList` state built by
+  `FillMSWFields`; the saved output path and field-map structure are proven,
+  but their association with the final Word image/field target is not.
 - The semantic unit and threshold meaning behind the `0x0A` size-guard branch.
 - The exact native Word field to LibreOffice Writer graphic/anchor crosswalk
   for the same document, including the two-signer case.
