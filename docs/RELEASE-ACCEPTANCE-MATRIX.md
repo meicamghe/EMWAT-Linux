@@ -666,3 +666,27 @@ verify no orphaned EMWAT-owned LibreOffice processes/profiles accumulate, and
 repeat the same first-request test after a second full reboot. Therefore Issue
 #24 is substantially advanced / partially user-verified, but is not closed.
 No claim is made about document save/reopen roundtrip or other release gates.
+
+## 2026-12-19 — exact integration-head CI candidate
+
+Integration head `2a159b3a8bee9125c9fabd43dfe36a7351a3972d` completed all
+eight pull-request workflows successfully. The successful set includes
+Python bridge, LibreOffice UNO, GTK desktop, Native image core (build/test,
+sanitizer and Debian package lifecycle), Linux application Debian package,
+Ubuntu preview installer, integration tree integrity and Ubuntu 26.04 offline
+installer.
+
+The exact-head Ubuntu 26.04 workflow generated candidate artifact
+`emwat-linux-offline-ubuntu-26.04-amd64`:
+- Artifact ID: `17295993417`
+- Size: 126,156,379 bytes
+- SHA-256: `d44c51833c6c60167761bd4ba16d1accdb6e489e74fc0ecaf79979e86884732b`
+- Workflow run: `50454560824`
+- Exact tested head: `2a159b3a8bee9125c9fabd43dfe36a7351a3972d`
+- Expires: 2027-01-18.
+
+This artifact is a CI preview candidate only. It does not authorize production
+release and does not replace acceptance on the target Ubuntu installation,
+including real Almas first/subsequent requests, primary-profile preference
+persistence/coexistence, Recovery restore after interruption, or physical
+printer/scanner devices. PR #47 remains Draft and `main` remains unchanged.
