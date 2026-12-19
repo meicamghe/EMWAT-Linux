@@ -23,11 +23,17 @@ def _format_timestamp(timestamp: float) -> str:
 def _restore_error_message(error: RecoveryStoreError) -> str:
     """Translate stable store error codes into actionable picker feedback."""
     messages = {
-        "recovery_restore_destination_exists": "فایل مقصد از قبل وجود دارد؛ نام دیگری انتخاب کنید.",
-        "recovery_restore_extension_mismatch": "پسوند فایل مقصد با نوع سند بازیابی‌شده سازگار نیست.",
+        "recovery_restore_destination_exists": (
+            "فایل مقصد از قبل وجود دارد؛ نام دیگری انتخاب کنید."
+        ),
+        "recovery_restore_extension_mismatch": (
+            "پسوند فایل مقصد با نوع سند بازیابی‌شده سازگار نیست."
+        ),
         "recovery_restore_directory_missing": "پوشه مقصد وجود ندارد.",
     }
-    return messages.get(str(error), "بازیابی انجام نشد. مقصد و نسخه انتخاب‌شده را بررسی کنید.")
+    return messages.get(
+        str(error), "بازیابی انجام نشد. مقصد و نسخه انتخاب‌شده را بررسی کنید."
+    )
 
 
 def _show_error(Gtk: Any, parent: Any, message: str) -> None:
