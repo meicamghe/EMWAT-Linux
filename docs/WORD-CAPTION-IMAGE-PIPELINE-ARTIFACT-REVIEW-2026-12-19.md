@@ -398,3 +398,37 @@ The resolved import/caller table in artifact `16983690212` attributes
 set. This is distinct from `IG_load_FD` (IAT `0x00630D2C`), whose callers
 belong to scanner and image-processing workflows. The helper thunk at
 `0x004AFE88` is the `IG_load_file` thunk; `0x004AFE90` is not that API.
+
+
+## Same indexed signData path is reused as source and JPEG destination
+
+A further cross-check of the complete `GetCaptionItemFont` body resolves the
+previously open question about the two indexed getter calls:
+
+- The object stored in local `[ebp-0x24]` is constructed at
+  `0x004C1AC2` from the class reference at IAT `0x0062F810`, which the
+  import/type trace resolves as `System.Classes.TStringList`.
+- The loop obtains its count from that object at `0x004C207B–0x004C208D`.
+  It retrieves item `ebx` through VMT slot `+0x0C` at
+  `0x004C2171–0x004C2178`; the returned string is passed to
+  `EmbedTextToImage` as the source-image path.
+- Later in the same loop, the same object, same VMT slot and same index
+  `ebx` are used again at `0x004C2244–0x004C224B`. That returned
+  `TStringList[ebx]` value is passed to `ProcessWords`, and the separately
+  traced successful save path passes it to `SaveToFileJpeg` as the JPEG
+  destination.
+- No write to this `TStringList` entry appears between those two reads in
+  the bounded caller trace. The evidence therefore supports that the native
+  caption path uses the same indexed path value first as the ImageGear source
+  image and then as the captioned JPEG output destination. This is consistent
+  with an in-place update of the staged image file; the artifacts do not show
+  the runtime filesystem operation or prove whether the ImageEn library uses
+  a temporary/atomic replacement internally.
+
+This narrows the source/output handoff substantially: the unresolved problem
+is no longer whether the two getter results are intended to identify the same
+indexed item. They are the same `TStringList` object, same index and same
+getter, with no intervening list mutation in the traced loop. What remains
+unproven is how that resulting staged JPEG is subsequently bound to a native
+Word graphic/field and, in Linux, to the exact Writer graphic object/anchor.
+This finding still does not authorize automatic Writer graphic replacement.
