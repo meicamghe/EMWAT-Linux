@@ -481,3 +481,31 @@ This materially closes the source-PR reconciliation for the 30 PRs created again
 - PR #47: open, Draft, 443 changed files, 132 commits, GitHub reports mergeable.
 - `main`: unchanged at `81414472e7b1a4e401e59d301d4b7c3d76841bdc`.
 - No production release approval. Keep Draft pending independent review, final workflow-retention/action-pin decisions, remaining target acceptance, and licensing/provenance checks.
+
+
+## 2026-12-19 — Recovery privacy review and focused picker correction
+
+### Recovery snapshot confidentiality decision
+
+A production-composition review found an important distinction between filesystem privacy and encryption at rest:
+- `create_libreoffice_bridge_server` defaults `encrypt_recovery=False`; `deployment.create_default_bridge_supervisor` does not override it.
+- The default `RecoverySnapshotStore` therefore writes plaintext document snapshots. The store protects the recovery root/session directories with owner-only `0700` permissions and snapshot/manifest files with `0600`; SHA-256 provides integrity checking, not confidentiality.
+- AES-256-GCM support exists behind the explicit `encrypt_recovery=True` option and a strict freedesktop Secret Service key provider. The keyring dependency is optional and plaintext keyring backends are rejected.
+- The default GTK picker currently constructs its own plain `RecoverySnapshotStore()`. Enabling encryption only in the bridge service would make the picker unable to read the encrypted catalog unless both compositions obtain the same stable Secret Service key.
+
+No automatic configuration change was made. Before production approval, explicitly decide whether owner-only plaintext recovery is acceptable or whether encryption is mandatory. If encryption is selected, wire the same key provider into both service and GTK recovery composition and prove key persistence plus service/picker behavior when Secret Service is locked, unavailable, or first initialized. Do not silently fail over to plaintext.
+
+### Recovery restore-picker defect and PR #79
+
+Static review found that `RecoverySnapshotStore.restore_snapshot` converts destination collisions into `RecoveryStoreError("recovery_restore_destination_exists")`, while GTK caught `FileExistsError`. The specific collision message was therefore unreachable and users received only the generic restore error. A focused Draft fix is in [PR #79](https://github.com/meicamghe/EMWAT-Linux/pull/79): it maps the store's stable error codes for existing destination, extension mismatch and missing directory to actionable Persian messages, with headless regression tests. On PR #79 head `c69f01c`, Python bridge, GTK smoke and Debian package workflows succeeded; the Ubuntu 26.04 offline installer was still running at this checkpoint. No merge is claimed.
+
+### Latest exact integration-head validation
+
+The integration branch / PR #47 head remains `74dd161d2ec1cdce868119d6d4ea76d017569d56`, with 443 changed files and 134 commits. All eight PR workflows succeeded on this exact head (runs 50464874034, 50464874060, 50464874093, 50464874026, 50464874051, 50464874018, 50464874011, 50464874045). The exact-head Ubuntu 26.04 workflow produced:
+- Artifact ID: `17300472275`
+- Size: `126,156,434` bytes
+- SHA-256: `68842a67f7c7b4727c33e28547bce56b5d02674affcb52e42eebeca5832a2ef3`
+- Workflow run: `50464874034`
+- Expiry: 2027-01-18.
+
+This is a CI preview artifact, not a production release. The 12 commits since product-code head `2a159b3` modify only the three existing documentation files. PR #47 remains Draft; `main` remains unchanged at `81414472e7b1a4e401e59d301d4b7c3d76841bdc`.
