@@ -332,3 +332,10 @@ Repeated Writer twin-field members are now paired as ordered candidate
 occurrences, following the native helper's forward scan from a starting field
 index. Partial/reversed sequences remain diagnostic failures; no image update
 is applied from occurrence order alone.
+
+
+Writer diagnostics now record value-free anchor offsets for twin fields and
+graphics. A unique graphic anchored at the twin end field, or uniquely inside
+the exact twin range, can be surfaced as a candidate. Multiple graphics,
+missing offsets, repeated pairs, or incomplete pairs remain non-applicable.
+No graphic mutation is enabled by this diagnostic.
