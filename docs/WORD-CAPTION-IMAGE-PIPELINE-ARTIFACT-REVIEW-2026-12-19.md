@@ -154,3 +154,37 @@ property that is passed as the `Pos` search string, then follow each
 the exact token grammar, path-to-caption mapping, and whether the same
 mapping reaches the final Word image target. Do not infer signer order from
 string order.
+
+
+## Caption-item token parsing and SetFieldValue handoff
+
+The same `GetCaptionItemFont` branch can be followed one step further:
+
+- It compares the caption item's property at `0x004C1AEB–0x004C1B01` with
+  the literal `signData`. On this branch, it copies the WordViewer field
+  `+0xF4` into a working string.
+- It obtains another caption-item string through the item's VMT slot
+  `+0xB8`, then calls `Pos` at `0x004C1B3F–0x004C1B4C` to search for that
+  string in the working `signData` string.
+- When found, the prefix before the match is copied with `UStrCopy`
+  (`0x00401388`). The routine obtains a second caption-item value through
+  VMT slot `+0xB4` and calls `TWordViwer.SetFieldValue` at
+  `0x004C1B87–0x004C1B8F` with the extracted prefix and caption-item data.
+  It then removes a prefix from the working string with `UStrDelete`
+  (`0x00401390`) and repeats the search loop.
+- `SetFieldValue` at `0x004BFDB0` is a distinct field-value routine. Its
+  body explicitly recognizes the encoding labels `urlencoded` and
+  `base64` (`0x004BFDE0` and `0x004BFE49`) and follows different conversion
+  paths before writing the resulting value to its target. This confirms
+  that the extracted `signData` substring is routed as a field value, not
+  passed as raw image bytes to a Writer graphic.
+
+This is stronger than merely knowing that `signData` is stored in
+`TWordViwer +0xF4`: the consumer matches caption-item metadata against the
+string, extracts a value, and sends that value through the native field
+setter. The exact semantic role of the `+0xB8` and `+0xB4` caption-item
+properties (including whether the former is a delimiter/token or a field
+identifier) is not yet established, so the wire grammar must not be
+reimplemented from names or ordering alone. The subsequent path from the
+field value to the final image target still needs to be tied to the
+`AddImagesToDoc` / `FillImageField` / Word field call chain.
