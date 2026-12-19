@@ -646,6 +646,14 @@ class LibreOfficeAdapter:
                 raise RuntimeError("libreoffice_failed_to_open_document")
             self._record_lifecycle(recovery_session_id, "document_loaded")
             protection_report = inspect_writer_protection(document)
+            # A failed/incomplete inspection is not proof that the document is
+            # unprotected. Fail closed: preserve the incoming Word bytes and
+            # never perform automatic WordConfig writes until protection state
+            # is positively established as unprotected.
+            protection_allows_automatic_writes = (
+                protection_report.inspection_available
+                and not protection_report.is_protected
+            )
 
             snapshot_properties = (
                 self._property(uno, "FilterName", "MS Word 97"),
@@ -653,11 +661,15 @@ class LibreOfficeAdapter:
             )
             word_config_apply_report = None
             word_config_apply_error = None
-            if request.config.is_editable and protection_report.is_protected:
+            if request.config.is_editable and not protection_allows_automatic_writes:
                 # Word's Restrict Editing / legacy ProtectForm state is separate
                 # from the EMWAT status and the file-open ReadOnly flag. Do not
                 # bypass it with automatic WordConfig field writes.
-                word_config_apply_error = "document_protected"
+                word_config_apply_error = (
+                    "document_protection_unknown"
+                    if not protection_report.inspection_available
+                    else "document_protected"
+                )
             elif request.config.is_editable:
                 try:
                     writer_catalog = inspect_writer_document(document)
@@ -678,7 +690,7 @@ class LibreOfficeAdapter:
             # evidence-backed initial field fill. Read-only/unknown-state
             # sessions must never be saved or re-serialized by Writer: retain
             # the exact incoming Word bytes and return them unchanged on close.
-            if request.config.is_editable and not protection_report.is_protected:
+            if request.config.is_editable and protection_allows_automatic_writes:
                 document.storeToURL(_file_url(saved_state_path), snapshot_properties)
                 if not saved_state_path.is_file():
                     raise RuntimeError("libreoffice_initial_saved_state_missing")
@@ -707,7 +719,7 @@ class LibreOfficeAdapter:
             handle.snapshot_properties = snapshot_properties
             handle.saved_document_path = saved_state_path
             handle.saved_state_is_original = (
-                not request.config.is_editable or protection_report.is_protected
+                not request.config.is_editable or not protection_allows_automatic_writes
             )
             handle.word_config_apply_report = word_config_apply_report
             handle.word_config_apply_error = word_config_apply_error
@@ -741,8 +753,8 @@ class LibreOfficeAdapter:
                 try:
                     return on_modified()
                 finally:
-                    if request.config.is_editable and protection_report.is_protected:
-                        # Protected documents are not reserialized just to
+                    if request.config.is_editable and not protection_allows_automatic_writes:
+                        # Protected or unknown-state documents are not reserialized just to
                         # create a baseline. Start periodic recovery only after
                         # Writer reports a real user modification (for example,
                         # after the user unlocks or fills an allowed form field).
@@ -789,7 +801,7 @@ class LibreOfficeAdapter:
             handle.source_path = source_path
             handle.profile_path = profile_path
             handle.context = context
-            if request.config.is_editable and not protection_report.is_protected:
+            if request.config.is_editable and protection_allows_automatic_writes:
                 self._start_recovery_worker(handle)
             return handle
         except Exception:
