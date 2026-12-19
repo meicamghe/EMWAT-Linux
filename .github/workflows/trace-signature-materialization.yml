@@ -129,6 +129,15 @@ jobs:
       - name: Trace native Word Field.Update caller procedure
         run: |
           python tools/trace_td32_procedure.py analysis-input/EmwatMethods.bpl1 0x004CE9C9 bpl-analysis/EmwatMethods-DocFieldUpdate-owner-4CE9C9.md --skip-data
+      - name: Trace WordConfig caption field ID and output-link properties
+        run: |
+          python tools/trace_td32_callers.py analysis-input/EmwatMethods.bpl1 0x00478444 bpl-analysis/EmwatMethods-callers-XMLField-GetId.md
+          python tools/trace_td32_callers.py analysis-input/EmwatMethods.bpl1 0x00478568 bpl-analysis/EmwatMethods-callers-XMLField-GetMimetype.md
+          python tools/trace_td32_callers.py analysis-input/EmwatMethods.bpl1 0x004786A4 bpl-analysis/EmwatMethods-callers-XMLField-GetEncryption.md
+          python tools/trace_td32_callers.py analysis-input/EmwatMethods.bpl1 0x004787F0 bpl-analysis/EmwatMethods-callers-XMLField-GetSeparator.md
+          python tools/trace_td32_callers.py analysis-input/EmwatMethods.bpl1 0x0047893C bpl-analysis/EmwatMethods-callers-XMLField-GetConcator.md
+          python tools/trace_td32_callers.py analysis-input/EmwatMethods.bpl1 0x00478A84 bpl-analysis/EmwatMethods-callers-XMLField-GetParamId.md
+          python tools/trace_td32_callers.py analysis-input/EmwatMethods.bpl1 0x00478BC8 bpl-analysis/EmwatMethods-callers-XMLField-GetIsNew.md
       - uses: actions/upload-artifact@v4
         with:
           name: emwat-signature-materialization-trace
