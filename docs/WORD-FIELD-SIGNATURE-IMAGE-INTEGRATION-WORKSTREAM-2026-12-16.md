@@ -241,3 +241,47 @@ The next safe production slice is not generic Writer insertion. It is to
 recover and implement the native path-token-to-source-file contract, then
 the exact generated-JPEG-to-Word-target association. Until both are proven,
 the adapter must keep external signature images unresolved and fail closed.
+
+
+## Follow-up native boundary audit — CreateImageFile and Word COM — 2026-12-19
+
+A second-pass search across the supplied TD32 symbol/call-site artifacts was
+used to test two tempting shortcuts.
+
+### CreateImageFile is not yet a proven signData source producer
+
+- The symbol inventory places the global `CreateImageFile` procedure in the
+  `Createtiff` unit, adjacent to `SeparteImages`, `PrintWordDoc` and
+  `THidePrintingThread.Execute`.
+- Its visible call-site neighborhood is in the TIFF/print-related address
+  region. The available caller snippets show string conversion and path/
+  formatting operations, but not a body that consumes the outer
+  `signData` parameter or creates the source file later opened by
+  `IG_load_file(path)`.
+- The procedure body is not included in the supplied disassembly set.
+  Therefore the name `CreateImageFile` is not sufficient evidence that it
+  produces signData source files. Keep this lead separate from the confirmed
+  `GetCaptionItemFont` path-list lifecycle.
+
+### COM insertion remains outside the supplied call graph
+
+- The Word `Get_InlineShapes` and `Get_Shapes` wrappers remain property
+  getters only in the inspected bodies/call-site inventories.
+- The broad TD32 symbol and string inventories contain no
+  `InlineShapes.AddPicture`, `AddPicture`, or equivalent named insertion
+  method in the available modules.
+- This remains a bounded negative finding: it does not exclude a late-bound
+  `IDispatch` call, a method in an unprovided module, or an import/document
+  side effect. No such dynamic call has yet been positively identified.
+
+### Consequence for the next implementation decision
+
+Do not wire `CreateImageFile` into `signData` merely because of its name,
+and do not substitute a guessed Word COM method. The remaining evidence task
+is to obtain the missing procedure/module body or a same-session runtime
+trace that links (1) the exact `signData` token, (2) the source file opened
+by ImageGear, (3) the JPEG rewrite path, and (4) the native Word field/graphic
+target. The Linux-to-Writer anchor mapping remains a separate final link.
+
+No production code change is justified by this pass. It is a static-artifact
+audit only; no Ubuntu runtime test or signature-image fix is claimed.
