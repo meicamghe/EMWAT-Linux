@@ -553,6 +553,10 @@ class RecoverySnapshotStoreTests(unittest.TestCase):
                 RecoveryStoreError, "recovery_session_active"
             ):
                 writer.remove_session(session_id)
+            with self.assertRaisesRegex(
+                RecoveryStoreError, "recovery_session_active_override_forbidden"
+            ):
+                writer.remove_session(session_id, allow_active=True)
 
             entries = reader.list_snapshots()
             self.assertEqual(len(entries), 1)
