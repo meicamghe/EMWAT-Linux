@@ -26,7 +26,7 @@ The SeparteImages routine also calls `THidePrintingThread.Execute` at `0x004A0E8
 
 `signData` is retrieved separately by `TScanDocument.PerformMethod` and passed as a separate stack argument to the load routine. WordConfig image fields can refer to it through `paramId='signData'`.
 
-The Linux helper `word_external_parameters.py` already preserves the field binding metadata and has a metadata-safe decoder for the verified signData segment rules: split by the field's `separator`, then URL-decode or Base64-decode each segment according to `encryption`. It reports decoded lengths and the native 1,024-byte acceptance threshold without including payload bytes. This helper does not yet stage image files or insert images into Writer.
+The Linux helper `word_external_parameters.py` already preserves the field binding metadata and has a metadata-safe decoder for the verified signData segment rules: split by the field's `separator`, then URL-decode or Base64-decode each segment according to `encryption`. It reports decoded lengths and the native 1,024-byte acceptance threshold without including payload bytes. The Linux adapter now stages qualifying decoded payloads as private temporary image files in the office-session directory. It does not yet insert images into Writer.
 
 ## What this means for the Linux implementation
 
