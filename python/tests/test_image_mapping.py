@@ -16,8 +16,16 @@ def config(*fields):
     return parse_word_config(base64.b64encode(xml.encode()).decode())
 
 
-def catalog(*names, field_names=(), anchor_markers=None):
+def catalog(
+    *names,
+    field_names=(),
+    anchor_markers=None,
+    field_offsets=None,
+    graphic_offsets=None,
+):
     anchor_markers = anchor_markers or {}
+    field_offsets = field_offsets or {}
+    graphic_offsets = graphic_offsets or {}
     text_fields = tuple(
         WriterTextFieldInfo(
             implementation_name="DocInfoCustom",
@@ -25,6 +33,7 @@ def catalog(*names, field_names=(), anchor_markers=None):
             supported_services=("com.sun.star.text.TextField.DocInfo.Custom",),
             custom_property_name=name,
             enumeration_index=index,
+            anchor_start_offset=field_offsets.get(name),
         )
         for index, name in enumerate(field_names)
     )
@@ -33,6 +42,7 @@ def catalog(*names, field_names=(), anchor_markers=None):
             name=name,
             property_names=("AnchorType",),
             anchor_marker_kind=anchor_markers.get(name),
+            anchor_start_offset=graphic_offsets.get(name),
         )
         for name in names
     )
