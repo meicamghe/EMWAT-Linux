@@ -27,6 +27,12 @@ _IMPORTANT_FIELDS = (
     "ProduceDate",
 )
 _SAFE_WORD_SETTING_NAMES = frozenset({"Direction"})
+_SAFE_EXTERNAL_PARAMETER_NAMES = frozenset({
+    "wordConfig",
+    "wordBody",
+    "signData",
+    "letterImages",
+})
 
 
 class CaptureReportError(ValueError):
@@ -177,18 +183,21 @@ def summarize_capture(capture_dir: str | Path) -> dict[str, Any]:
     external_parameter_metadata: list[dict[str, Any]] = []
     for name, value in sorted(extra_parameters.items()):
         if isinstance(value, str):
-            encoded = value.encode("utf-8")
             length = len(value)
         else:
-            encoded = json.dumps(
+            length = len(json.dumps(
                 value, ensure_ascii=False, sort_keys=True, separators=(",", ":")
-            ).encode("utf-8")
-            length = len(encoded)
+            ).encode("utf-8"))
+        # Parameter keys are request-controlled too. Expose only the four
+        # protocol names observed in the supported EditWordDocument envelope;
+        # omit deterministic value hashes because low-entropy values can be
+        # recovered with an offline dictionary attack.
+        known_name = name in _SAFE_EXTERNAL_PARAMETER_NAMES
         external_parameter_metadata.append({
-            "name": name,
+            "name": name if known_name else "unrecognized",
+            "name_recognized": known_name,
             "present": True,
             "value_length": length,
-            "sha256": hashlib.sha256(encoded).hexdigest(),
         })
 
     external_bindings: list[dict[str, Any]] = []
