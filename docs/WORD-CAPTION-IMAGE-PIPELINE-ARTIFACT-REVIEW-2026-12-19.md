@@ -676,3 +676,11 @@ For native signature fields selected by the sign-end rule, graphic candidates
 are now restricted to the configured end member. A graphic anchored only to
 the start marker is explicitly rejected as a signature target. Exact end
 anchor matches remain review candidates and are not applied automatically.
+
+
+The native FillTwinFields helper accepts a starting field index and searches
+forward for the next exact DOCPROPERTY member. Writer diagnostics therefore
+now retain repeated twin-field occurrences as ordered candidate pairs rather
+than treating every duplicate name as ambiguous. Unmatched starts/ends and
+reversed sequences are reported explicitly. This mirrors native sequential
+name resolution but does not infer a signer identity or apply a graphic.
