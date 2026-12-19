@@ -1,11 +1,15 @@
 import base64
+import os
 import unittest
+from pathlib import Path
+from tempfile import TemporaryDirectory
 
 from emwat_linux.word_config import parse_word_config
 from emwat_linux.word_external_parameters import (
     ExternalParameterResolutionError,
     decode_external_parameter_segments,
     resolve_external_parameter_bindings,
+    stage_external_parameter_segments,
 )
 
 
@@ -132,6 +136,68 @@ class ExternalParameterBindingTests(unittest.TestCase):
             ExternalParameterResolutionError, "unsupported_external_parameter_encryption"
         ):
             decode_external_parameter_segments(unknown)
+
+
+
+    def test_stages_native_qualified_segments_as_private_jpg_suffixed_files(self):
+        payload = b"\\xff\\xd8\\xff" + (b"signature-image" * 100)
+        parsed = config(
+            "<word-document><fields><field id='SignsStart&#8224;SignsEnd' "
+            "paramId='signData' mimetype='image/jpeg' encryption='base64' "
+            "separator='|'/></fields></word-document>"
+        )
+        binding = resolve_external_parameter_bindings(
+            parsed, {"signData": base64.b64encode(payload).decode("ascii")}
+        )[0]
+        segments = decode_external_parameter_segments(binding)
+        with TemporaryDirectory() as temp:
+            root = Path(temp) / "signature-assets"
+            staged = stage_external_parameter_segments(segments, root)
+            self.assertEqual(len(staged), 1)
+            item = staged[0]
+            self.assertEqual(item.field_index, 0)
+            self.assertEqual(item.segment_index, 0)
+            self.assertEqual(item.path.suffix, ".jpg")
+            self.assertEqual(item.path.read_bytes(), payload)
+            self.assertEqual(item.payload_length_bytes, len(payload))
+            self.assertEqual(os.stat(item.path).st_mode & 0o777, 0o600)
+            self.assertEqual(os.stat(root).st_mode & 0o777, 0o700)
+
+    def test_staging_skips_segments_below_native_minimum(self):
+        parsed = config(
+            "<word-document><fields><field id='A' paramId='signData' "
+            "encryption='base64'/></fields></word-document>"
+        )
+        binding = resolve_external_parameter_bindings(
+            parsed, {"signData": base64.b64encode(b"short").decode("ascii")}
+        )[0]
+        with TemporaryDirectory() as temp:
+            self.assertEqual(
+                stage_external_parameter_segments(
+                    decode_external_parameter_segments(binding), Path(temp) / "assets"
+                ),
+                (),
+            )
+
+    def test_staging_rejects_non_private_existing_directory(self):
+        parsed = config(
+            "<word-document><fields><field id='A' paramId='signData' "
+            "encryption='base64'/></fields></word-document>"
+        )
+        binding = resolve_external_parameter_bindings(
+            parsed, {"signData": base64.b64encode(b"X" * 1024).decode("ascii")}
+        )[0]
+        with TemporaryDirectory() as temp:
+            root = Path(temp) / "assets"
+            root.mkdir(mode=0o755)
+            root.chmod(0o755)
+            with self.assertRaisesRegex(
+                ExternalParameterResolutionError,
+                "external_parameter_stage_directory_not_private",
+            ):
+                stage_external_parameter_segments(
+                    decode_external_parameter_segments(binding), root
+                )
 
     def test_rejects_invalid_base64_and_decoded_size_overflow(self):
         parsed = config(
