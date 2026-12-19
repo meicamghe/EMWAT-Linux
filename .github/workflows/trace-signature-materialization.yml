@@ -147,6 +147,13 @@ jobs:
           python tools/scan_pe_delphi_strings.py analysis-input/EmwatMethods.bpl1 0x00600000 0x00640000 --max-length 200 > bpl-analysis/EmwatMethods-rdata-delphi-strings.md
           grep -inE 'Twin fields|Err_20006|insert sign to word|Field.*not found' bpl-analysis/EmwatMethods-rdata-delphi-strings.md > bpl-analysis/EmwatMethods-twin-field-error-strings.md || true
           python tools/scan_td32_indirect_vtable_calls.py analysis-input/EmwatMethods.bpl1 bpl-analysis/EmwatMethods-all-modules-vmt-twin-field-slots.md 0xAC 0xB0 0xB4 0xB8 0xBC 0xC0 0xC4 0xC8 0xCC 0xD0 0xD4
+      - name: Trace native twin-field resolver and image insertion coordinator
+        run: |
+          python tools/trace_pe_target.py analysis-input/EmwatMethods.bpl1 0x004C02EC bpl-analysis/EmwatMethods-FindTwinField-4C02EC.md 520
+          python tools/trace_pe_target.py analysis-input/EmwatMethods.bpl1 0x004C0410 bpl-analysis/EmwatMethods-AddImagesToDoc-4C0410.md 360
+          python tools/trace_pe_target.py analysis-input/EmwatMethods.bpl1 0x004BFC18 bpl-analysis/EmwatMethods-ResolveTwinFieldHelper-4BFC18.md 260
+          python tools/trace_td32_callers.py analysis-input/EmwatMethods.bpl1 0x004C02EC bpl-analysis/EmwatMethods-callers-FindTwinField-4C02EC.md
+          python tools/trace_td32_callers.py analysis-input/EmwatMethods.bpl1 0x004C0410 bpl-analysis/EmwatMethods-callers-AddImagesToDoc-4C0410.md
       - uses: actions/upload-artifact@v4
         with:
           name: emwat-signature-materialization-trace
