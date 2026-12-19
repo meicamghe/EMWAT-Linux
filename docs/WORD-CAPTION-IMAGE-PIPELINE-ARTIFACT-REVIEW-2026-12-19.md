@@ -13,13 +13,16 @@ a completed Linux implementation.
    `image/*` marker and calls `GetCaptionItemFont` for that route.
 2. `GetCaptionItemFont` inspects the caption XML item and uses the exact
    `signText` key to select caption text. This is distinct from the outer
-   request parameter `signData`, which selects the external image-path input.
+   request parameter `signData`, which supplies external image payload data.
 3. The routine enumerates configured caption items/fields, validates the
    image-file path, and emits the native `Image file not found` diagnostic
    when a referenced file is absent.
-4. Qualifying decoded `signData` segments are passed through the native
-   `PrintWordDoc` helper into a string-list/path workflow. The decoded segment
-   is a path/name string consumed by `IG_load_file(path)`, not image bytes.
+4. Qualifying decoded `signData` segments are image payload bytes. The
+   `GetCaptionItemFont` caller passes each accepted decoded buffer to
+   `0x004C17CC`, which creates a temporary path with a `.jpg` suffix,
+   opens it through `TFileStream.Create` in create mode, and writes the
+   buffer. The generated path—not the decoded bytes—is appended to the
+   image-path list and later passed to `IG_load_file(path)`.
 5. `EmbedTextToImage` loads the source image, reads its resolution and applies
    the native resolution handling. It is not, by itself, the text rasterizer.
 6. `ProcessWords` performs caption layout and wrapping, calculates font scale
@@ -40,18 +43,11 @@ a completed Linux implementation.
 
 ## Additional helper/caller cross-check
 
-The trace also resolves a potentially misleading shared helper at VA
-`0x00455108`: it is Delphi `StringToWideString` (AnsiString-to-UnicodeString
-conversion), not a temporary-image writer or source-path producer. The
-`SetFieldValue` and `CreateImageFile` call sites both use this conversion
-helper. The latter is a useful next native target, but this artifact contains
-only its call-site context (around `0x004A0C59`), not the body of
-`CreateImageFile`; therefore its filename generation, directory selection,
-and file lifetime cannot yet be inferred.
-
-This also narrows the source-path investigation: follow the body of
-`CreateImageFile` and the input passed to it, rather than treating
-`StringToWideString` as the missing file producer.
+The trace resolves a potentially misleading helper at VA `0x00455108`:
+it is Delphi `StringToWideString` conversion, not the image-file writer.
+The actual SignData materializer is the separately traced
+`0x004C17CC` routine. The unrelated `CreateImageFile` symbol in the
+`Createtiff` unit remains unconnected to this SignData path.
 
 ## Caption-item metadata recovered
 
@@ -177,8 +173,8 @@ for the missing Word picture insertion route.
 
 ## Still unresolved — implementation blockers
 
-- The Windows-side producer of each `signData` path, path encoding, staging
-  directory and file lifetime.
+- The exact native temporary-directory selection and cleanup/lifetime of
+  each staged SignData file.
 - The exact relationship between each path/list item, caption item and native
   Word field pair.
 - The exact relationship between the JPEG destination returned by the indexed
@@ -512,23 +508,24 @@ The current PR branch source was re-read after the native trace update:
   does not infer a target from field names, signer slots or image position.
 - `word_assets.inspect_word_assets` distinguishes inline Base64 image bytes
   from image fields that refer to an outer parameter such as `signData`.
-  External references are preserved as unresolved references; their decoded
-  path strings are not treated as image bytes. This agrees with the native
-  `IG_load_file(path)` evidence.
-- `word_external_parameters.decode_external_parameter_segments` returns
-  decoded opaque string-segment bytes only. Its contract correctly forbids
-  writing those bytes as image files or loading them as images.
+  External references are preserved as unresolved references in the asset
+  inventory. The separate `word_external_parameters` decoder now correctly
+  returns image-payload bytes, and `stage_external_parameter_segments`
+  writes native-qualified payloads to private session-owned `.jpg`-suffixed
+  files.
+- `LibreOfficeAdapter.open_document` now decodes and stages exact
+  `signData` bindings in the office session work directory. It does not yet
+  bind those staged files to Writer graphics or mutate any graphic object.
 
 ### Implementation consequence
 
-The present Linux open path has no automatic signature-graphic application
-step. This is intentional safety behavior while the same-document mapping
-is unproven, not a completed signature-image fix. A safe implementation
-requires both (a) resolving each external path segment to its exact WordConfig
-image field/caption item and (b) resolving that field to the existing Writer
-graphic object in the same opened document. The current native artifacts
-establish the staged-file path lifecycle but not either complete crosswalk.
-No production code change is justified by the present evidence alone.
+The Linux open path now has the first executable native-equivalent payload
+materialization step: qualifying decoded `signData` bytes are written to
+private, request-scoped temporary image files. This is not yet a completed
+signature-image fix. The remaining gates are (a) the exact caption-item and
+native Word field association for each staged file, (b) the generated JPEG
+output/Word graphic handoff, and (c) the same-document Writer graphic/anchor
+crosswalk. No automatic Writer graphic replacement is enabled.
 
 ### Verification status
 
@@ -536,3 +533,49 @@ This pass is a source and static-artifact audit only. The repository branch
 is available through GitHub source inspection, but no local checkout/Ubuntu
 LibreOffice test environment was used in this pass. No runtime test, CI
 success, or fixed-signature claim is made.
+
+
+## Native signData payload materialization — corrected trace (2026-12-19)
+
+A focused caller and helper trace supersedes the earlier path-string
+interpretation:
+
+- WordConfig XML getter slot `+0xB4` resolves to the attribute name
+  `encryption`; slot `+0xB8` resolves to `separator`. The corresponding
+  request-XML getters use the same attribute names. The native
+  `GetCaptionItemFont` routine therefore obtains the exact segment delimiter
+  and decoder label from the caption item, then calls `SetFieldValue`.
+- After `SetFieldValue` returns and the decoded value reaches the native
+  `0x400` length gate, `GetCaptionItemFont` calls `0x004C17CC` at
+  `0x004C1BD9` / `0x004C1CAA`, passing the decoded buffer and an output
+  path pointer.
+- `0x004C17CC` obtains a generated path using the `.jpg` extension constant
+  at `0x004C1924` and helper `0x00454B9C`. It constructs
+  `TFileStream` through the resolved `0x004041BC` thunk with mode
+  `0xFF00` (`fmCreate`), then invokes the stream write method with the
+  decoded buffer and its length. It returns the generated path to the caller.
+- The caller appends that path to its `TStringList`; the same indexed path is
+  later used as the ImageGear source and as the destination passed to
+  `TImageEnIO.SaveToFileJpeg` after caption rasterization.
+
+The temporary filename suffix is `.jpg`; this does not prove that the
+original payload's encoded format is JPEG. WordConfig MIME metadata and the
+ImageGear loader remain relevant. The exact native temp-directory selection
+and cleanup lifetime are still under investigation.
+
+The Linux implementation now mirrors the bounded materialization boundary:
+`decode_external_parameter_segments` decodes the configured segment and
+`stage_external_parameter_segments` writes accepted payloads to unique
+0600 files under a 0700 office-session subdirectory. Files are removed with
+the office session. This staging does not select or modify a Writer graphic.
+
+### Current implementation boundary
+
+- <badge color="success">Implemented</badge> Exact `signData` binding,
+  configured separator/encryption decoding, native 1024-byte gate, and
+  private temporary-file staging.
+- <badge color="warning">Not implemented</badge> Native caption rasterization
+  parity, Word field/graphic association, and Writer anchor replacement.
+
+The Python bridge CI result and the remaining integration checks are recorded
+separately; this section is not a claim that the signature is visible in Writer.
