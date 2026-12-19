@@ -195,3 +195,13 @@ The latest source review confirms the following boundaries on implementation hea
 For code head `f13efaf077ba89b8dd9796dc0454f755b28d1ae6`, the latest pull-request workflow runs returned six successes and two cancellations: tree integrity, Python bridge transport, GTK desktop smoke, Debian package, Ubuntu 26.04 offline installer, and Ubuntu preview installer succeeded; Native image core and LibreOffice UNO integration were cancelled. The cancelled runs exposed no jobs to inspect or retry through the available GitHub job endpoint. This is **not** an 8/8 pass. The earlier 8/8 result on `cd08a895...` remains evidence for that older exact commit only.
 
 The branch documentation head is `f87eff9a36ba8440da38622e29a4468cdc9a0fb6`; this audit is a documentation-only update. `main` remains unchanged and PR #47 remains Draft.
+
+## 2026-12-19 — PR #47 first-pass scope/provenance audit
+
+Created `docs/PR-47-PROVENANCE-AND-SCOPE-AUDIT-2026-12-19.md` at commit `1dc9df44cebd533353efc630b8a06d2301e6ca35`.
+
+The GitHub PR API reports 442 changed files and 117 commits (100 + 17 pages). The diff spans the four active workstreams but also GTK/service, printer/scanner, native image, installer/packaging and a large reverse-engineering corpus. This is a first-pass scope audit, not a line-by-line review. PR #47 must remain Draft until all changed paths and commit provenance are reconciled and each affected subsystem has its own acceptance evidence.
+
+At audited head `b51986cd3f1f10a258348d969dc351067be23f54`, PR checks were seven completed successes and the Ubuntu 26.04 offline installer still in progress. Do not claim 8/8 until that exact-head workflow completes successfully. The new documentation commits are not code changes; their own CI status must be checked separately.
+
+Additional source audit confirms `WordDocumentConfig.is_editable` is currently derived only from exact root attribute `status=\"edit\"`; it is not a finalization or signature-mode classifier. The native request-schema evidence includes a captured `status=\"edit\"` sample but does not establish a finalization/signature-mode request key. Automatic signature-image insertion remains disabled. `signData` path segments and `letterImages` TIFF/file-list processing remain distinct.
