@@ -176,3 +176,19 @@ code review approvals.
 Disposition: the PR has a CI-green product-code ancestor and a useful static
 workflow audit, but no independent formal review and no complete commit-to-
 source-PR provenance map. Keep Draft until those review gaps are addressed.
+
+## Commit-count refresh — 2026-12-19
+
+The PR has advanced to 129 commits at head
+`58630db60924e914b83a19be7e8e78969a7c8e71`. All 129 commit records map to
+the same GitHub account login `meicamghe`. Only seven commit subjects contain
+explicit PR-number references and none uses a conventional GitHub
+`Merge pull request` marker. This does not imply the remaining commits are
+unreviewed or invalid; it means origin-PR attribution must be reconstructed
+from the integration history and the previously recorded merge/reconciliation
+notes rather than assumed from commit subjects.
+
+The API still reports zero formal reviews and zero inline review comments.
+The latest commit-count and review-state check therefore reinforces the
+existing decision: do not mark the PR ready for review/merge until an
+independent reviewer and complete source-PR provenance map are available.
