@@ -30,6 +30,7 @@ def _request(
     include_permission: bool = False,
     include_setting: bool = False,
     setting_name: str = "Direction",
+    custom_parameter_name: str | None = None,
 ):
     fields = [
         f'<field id="letterId" mimetype="text/plain">{letter_id}</field>',
@@ -66,6 +67,8 @@ def _request(
     }
     if letter_images is not None:
         parameters["letterImages"] = letter_images
+    if custom_parameter_name is not None:
+        parameters[custom_parameter_name] = "PRIVATE-EXTRA-PARAMETER-VALUE"
     call = MethodCall(
         "EditWordDocument",
         MappingProxyType(parameters),
@@ -218,6 +221,30 @@ class PayloadCaptureReportTests(unittest.TestCase):
             )
             self.assertNotIn("PRIVATE-SETTING-NAME-SENTINEL", output)
             self.assertNotIn("PRIVATE-SETTING-VALUE", output)
+
+    def test_capture_report_redacts_unrecognized_external_parameter_names_and_hashes(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            capture = LocalPayloadCapture(Path(temporary) / "captures").capture(
+                _request(
+                    letter_id="",
+                    registration_no="REG",
+                    signature=None,
+                    letter_images=None,
+                    custom_parameter_name="PRIVATE-EXTRA-PARAMETER-NAME",
+                ),
+                session_id="unknown-extra-parameter-session",
+            )
+            summary = summarize_capture(capture)
+            output = json.dumps(summary, ensure_ascii=False)
+            unknown = [
+                item for item in summary["external_parameters"]
+                if item["name_recognized"] is False
+            ]
+            self.assertEqual(len(unknown), 1)
+            self.assertEqual(unknown[0]["name"], "unrecognized")
+            self.assertNotIn("PRIVATE-EXTRA-PARAMETER-NAME", output)
+            self.assertNotIn("PRIVATE-EXTRA-PARAMETER-VALUE", output)
+            self.assertTrue(all("sha256" not in item for item in summary["external_parameters"]))
 
     def test_capture_report_rejects_invalid_directory_and_capture_id_mismatch(self):
         with tempfile.TemporaryDirectory() as temporary:
