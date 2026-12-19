@@ -42,6 +42,14 @@ jobs:
           python tools/inspect_pe_va.py analysis-input/EmwatMethods.bpl1 0x004C1924 --before 0x10 --after 0x50 > bpl-analysis/EmwatMethods-signature-temp-path-constant-4C1924.md
           python tools/inspect_pe_va.py analysis-input/EmwatMethods.bpl1 0x004A0DE8 --before 0x10 --after 0x50 > bpl-analysis/EmwatMethods-tiff-temp-path-constant-4A0DE8.md
           python tools/inspect_pe_va.py analysis-input/EmwatMethods.bpl1 0x0062F800 --before 0x20 --after 0x60 > bpl-analysis/EmwatMethods-signature-stream-class-global-62F800.md
+      - name: Trace captioned JPEG rewrite and Word field handoff
+        run: |
+          python tools/trace_pe_target.py analysis-input/EmwatMethods.bpl1 0x004C4DBC bpl-analysis/EmwatMethods-ProcessWords-4C4DBC.md 420
+          python tools/trace_pe_target.py analysis-input/EmwatMethods.bpl1 0x004C009C bpl-analysis/EmwatMethods-FillMSWFields-4C009C.md 280
+          python tools/trace_pe_target.py analysis-input/EmwatMethods.bpl1 0x004CCDC8 bpl-analysis/EmwatMethods-FillImgFldsForPrint-4CCDC8.md 260
+          python tools/trace_pe_target.py analysis-input/EmwatMethods.bpl1 0x004BE1EB bpl-analysis/EmwatMethods-GetXmlFieldInfo-4BE1EB.md 320
+          python tools/trace_td32_callers.py analysis-input/EmwatMethods.bpl1 0x004C4DBC bpl-analysis/EmwatMethods-callers-ProcessWords-4C4DBC.md
+          python tools/trace_td32_callers.py analysis-input/EmwatMethods.bpl1 0x004C009C bpl-analysis/EmwatMethods-callers-FillMSWFields-4C009C.md
       - uses: actions/upload-artifact@v4
         with:
           name: emwat-signature-materialization-trace
