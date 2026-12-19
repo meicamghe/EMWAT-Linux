@@ -26,10 +26,14 @@ a completed Linux implementation.
    using image resolution and Word PPI, resizes the bitmap canvas, sets output
    DPI, and calls `TImageEnIO.SaveToFileJpeg` for the generated captioned
    image.
-7. In `GetCaptionItemFont`, a successful `ProcessWords` return takes the
-   handled/cleanup exit. If it returns false, the routine falls back to
-   `FillMSWFields`. This is a real branch distinction; do not model both paths
-   as unconditional sequential steps.
+7. `ProcessWords` returns a status byte: it initializes to `0` and the traced
+   error handler sets it to `6`. At the call site in `GetCaptionItemFont`, a
+   nonzero status takes the early cleanup/exit path. A zero status continues
+   into `FillMSWFields` at `0x004C009C`. Thus `FillMSWFields` is reached after
+   `ProcessWords` reports success, not as a fallback after a failed
+   `ProcessWords` call. The `FillMSWFields` body writes Word field values into
+   its internal field structures; it is not evidence of direct inline-picture
+   insertion.
 
 ## Caption-item metadata recovered
 
@@ -61,8 +65,9 @@ context.
   directory and file lifetime.
 - The exact relationship between each path/list item, caption item and native
   Word field pair.
-- The exact semantics and insertion behavior of the successful
-  `ProcessWords` branch versus the `FillMSWFields` fallback.
+- The exact output-path handoff from the successful `ProcessWords` rasterization
+  into the subsequent `FillMSWFields` call, and how the generated JPEG is
+  ultimately associated with the Word image/field target.
 - The exact native Word field to LibreOffice Writer graphic/anchor crosswalk
   for the same document, including the two-signer case.
 - Full `TCaptionItem` layout and the selected unit mode for each template.
