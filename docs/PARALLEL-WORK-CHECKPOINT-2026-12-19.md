@@ -438,3 +438,46 @@ No new offline artifact is claimed for this head. The older candidate artifact r
 ### Decision
 
 Continue monitoring the one outstanding offline-installer workflow, reconcile all merged and abandoned source PRs against the 131-commit ancestry, and obtain an independent review. No merge to `main`, no production release, and no new target-VM test request.
+
+
+## 2026-12-19 — current-head CI completion and source-PR ancestry reconciliation
+
+### Exact current-head validation
+
+The live GitHub branch and PR #47 now point to `b0f0cbd27f7c0d472fd3fcc84d56f26451f17636`. All eight pull-request workflows completed successfully on this exact head:
+
+| Workflow | Run ID | Result |
+|---|---:|---|
+| Ubuntu 26.04 offline installer | 50455974849 | success |
+| Integration tree integrity | 50455974876 | success |
+| LibreOffice UNO integration | 50455974884 | success |
+| GTK desktop smoke test | 50455974903 | success |
+| Ubuntu preview installer checks | 50455974848 | success |
+| Python bridge transport | 50455974898 | success |
+| Linux application Debian package | 50455974869 | success |
+| Native image core | 50455974846 | success |
+
+The offline installer job completed all steps, including dependency-complete bundle construction, clean-container installation with networking disabled, supported Ubuntu 26.04 UNO binding metadata verification, and artifact upload. Exact-head candidate artifact:
+- Name: `emwat-linux-offline-ubuntu-26.04-amd64`
+- Artifact ID: `17296797764`
+- Size: `126,156,357` bytes
+- SHA-256: `da4c25ea425674dd772bde02adc9d6dda674b723d69ae967504993d40f29c5a2`
+- Workflow run: `50455974849`
+- Expiry: 2027-01-18.
+
+This artifact is a hosted CI candidate, not a production release. The exact current head is documentation-only relative to the tested product-code head `2a159b3a8bee9125c9fabd43dfe36a7351a3972d`; the compare API reports ten commits ahead and changes in only three documentation files. No runtime source, tests, packaging, native code or workflows changed in that interval. The current head's own 8/8 PR workflows nevertheless now provide fresh exact-head validation.
+
+### Source-PR ancestry reconciliation
+
+The PR #47 commit endpoint returned all 132 commits (100 + 32). The closed-PR list targeting `integration/reconcile-main-20261215` returned 30 source PRs (#48–#78, excluding gaps). Comparing their GitHub merge commit SHAs with the exact 132-commit PR #47 history produced:
+- **21 merged source PRs:** every one of their recorded merge commit SHAs is present in PR #47's commit history. These are #48, #54, #56–#63, #65–#66, and #69–#78 (with the precise set #48, #54, #56, #57, #58, #59, #60, #61, #62, #63, #65, #66, #69, #70, #71, #72, #73, #74, #75, #76, #78).
+- **9 closed without merge:** #49, #50, #51, #52, #53, #55, #64, #67, #68. Neither their PR head SHA nor their reported merge-commit field appears in the PR #47 commit list. Their work must not be assumed included merely because a similarly titled PR was closed.
+- The 132 commit records still map to one GitHub author login (`meicamghe`); 21 use `web-flow` as committer. Only one commit has multiple parents: the PR #78 merge commit. The remaining integrated PR merge commits are represented as single-parent commits in the consolidated history.
+
+This materially closes the source-PR reconciliation for the 30 PRs created against the current integration branch. It does **not** fully attribute every direct integration commit in the 132-commit chain to a separately reviewed patch or prove independent authorship. PR #47 still has zero submitted formal reviews and zero inline review comments. Independent formal review remains a merge gate.
+
+### Live disposition
+
+- PR #47: open, Draft, 443 changed files, 132 commits, GitHub reports mergeable.
+- `main`: unchanged at `81414472e7b1a4e401e59d301d4b7c3d76841bdc`.
+- No production release approval. Keep Draft pending independent review, final workflow-retention/action-pin decisions, remaining target acceptance, and licensing/provenance checks.
