@@ -4,6 +4,31 @@
 
 - Repository: `meicamghe/EMWAT-Linux`
 - Branch: `integration/reconcile-main-20261215`
+- Current implementation head remains `f13efaf077ba89b8dd9796dc0454f755b28d1ae6`; latest documentation-only commit records the three-letter lifecycle comparison.
+- `main` remains `81414472e7b1a4e401e59d301d4b7c3d76841bdc`; unchanged.
+- PR #47 remains open and Draft. No release approval.
+- New metadata-only evidence note: `docs/WINDOWS-WORD-THREE-LETTER-LIFECYCLE-COMPARISON-2026-12-19.md`.
+
+## New Windows Word evidence — three lifecycle states
+
+- The third captured letter was authored by the user and was **not finally signed** at capture time. It is a draft, not a finalized letter missing signature images.
+- The three samples now classify separately: (A) finalized/read-only without signature images; (B) finalized/read-only with two inline signature images; (C) user-authored unsigned draft, with no registration number/date and no inline signature images.
+- The presence of four `SignOf...` body fields is not sufficient to predict signature images: both B and C have those fields, but only B has images.
+- Sample C has a footer letter identifier despite blank registration number/date. Keep letter identity separate from final registration metadata.
+- Word `ReadOnly=False` and raw `ProtectionType` values do not independently establish Almas edit permissions or lifecycle state.
+- The comparison is metadata-only; it does not contain document text, signature bytes, personal names, registration values, or document identifiers.
+- The reports capture resulting Word state, not actual Almas-to-EMWAT ingress or EMWAT-to-Almas egress. Exact signing trigger and same-document image source/mapping remain unproven.
+- Implementation/test matrix must keep three states distinct: unsigned draft; finalized read-only without signature images; finalized signed read-only with signature images. Do not insert images based solely on `SignOf...` fields or borrow registration/image state across documents.
+
+## New evidence follow-up
+
+1. Compare the same draft before and after its actual final-signing action to isolate the transition.
+2. Correlate native image source, metadata, Word field/anchor and final Word graphic within the same signed document.
+3. Instrument actual EMWAT request-handler ingress and response serialization; Word COM snapshots alone cannot reveal the round trip.
+
+---
+- Repository: `meicamghe/EMWAT-Linux`
+- Branch: `integration/reconcile-main-20261215`
 - Current code head before this documentation update: `f13efaf077ba89b8dd9796dc0454f755b28d1ae6`
 - `main` remains `81414472e7b1a4e401e59d301d4b7c3d76841bdc`; unchanged.
 - PR #47 remains open and Draft. No release approval.
