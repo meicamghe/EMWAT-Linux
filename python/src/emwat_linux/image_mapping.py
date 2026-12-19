@@ -87,6 +87,9 @@ def inspect_word_image_mapping(
         if field.custom_property_name is not None
     }
     writer_text_field_indices: dict[str, list[int]] = {}
+    writer_text_fields_by_index = {
+        text_field.enumeration_index: text_field for text_field in catalog.text_fields
+    }
     for text_field in catalog.text_fields:
         if (
             text_field.custom_property_name is not None
@@ -206,6 +209,50 @@ def inspect_word_image_mapping(
                     ))
                 elif len(folded) > 1:
                     field_ambiguous = True
+        if (
+            not matches
+            and not field_ambiguous
+            and is_native_sign_end
+            and identifier.second
+            and len(candidate_pairs) == 1
+        ):
+            start_index, end_index = candidate_pairs[0]
+            start_field = writer_text_fields_by_index.get(start_index)
+            end_field = writer_text_fields_by_index.get(end_index)
+            start_offset = (
+                start_field.anchor_start_offset if start_field is not None else None
+            )
+            end_offset = (
+                end_field.anchor_start_offset if end_field is not None else None
+            )
+            if (
+                start_offset is not None
+                and end_offset is not None
+                and start_offset < end_offset
+            ):
+                range_graphics = tuple(
+                    detail
+                    for detail in graphic_details.values()
+                    if detail.anchor_start_offset is not None
+                    and start_offset < detail.anchor_start_offset <= end_offset
+                )
+                if len(range_graphics) > 1:
+                    field_ambiguous = True
+                elif len(range_graphics) == 1:
+                    detail = range_graphics[0]
+                    match_kind = (
+                        "twin_end_anchor_offset"
+                        if detail.anchor_start_offset == end_offset
+                        else "twin_range_anchor"
+                    )
+                    matches.append(ImageStructureCandidate(
+                        field_index,
+                        field.field_id,
+                        identifier.second,
+                        detail.name,
+                        match_kind,
+                    ))
+
         if not matches and not field_ambiguous:
             anchor_matches: list[ImageStructureCandidate] = []
             for member in mapping_members:
