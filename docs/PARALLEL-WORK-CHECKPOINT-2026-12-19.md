@@ -352,3 +352,28 @@ These results are not inherited from the earlier 8/8 code head. Recheck exact
 head workflows before stating the current CI result.
 
 PR #47 remains open and Draft. No merge or production release is authorized.
+
+## 2026-12-19 — complete PR workflow configuration scan
+
+All 80 changed GitHub Actions workflow files were statically scanned:
+- no `pull_request_target` or `workflow_run` trigger;
+- no explicit write permission or `write-all`;
+- one `secrets.GITHUB_TOKEN` reference, paired with read-only
+  `contents: read` and `actions: read` for artifact download;
+- 72 workflows upload artifacts; 9 explicitly set retention days and 63
+  inherit the repository default;
+- one mutable action reference `dtolnay/rust-toolchain@stable` in
+  `delphi-rtti-probe.yml`; the other observed action references use major
+  version tags.
+
+This did not reveal a direct high-privilege trigger/write-token defect. It did
+identify a consistency gap against the documented 30-day artifact-retention
+objective: 63 artifact-producing workflows have no local retention override.
+The audit records this as a pre-merge decision, not an automatic mass edit.
+The moving Rust toolchain action reference should also be pinned to a reviewed
+immutable revision before approval.
+
+The latest audit update is commit
+`0d4d365486a7a9c1491c694d1cce18e10c86dff8`. All changes since the tested
+product-code head `2a159b3` remain documentation-only. PR #47 stays Draft;
+`main` remains unchanged.
