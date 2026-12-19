@@ -840,7 +840,8 @@ class LibreOfficeAdapter:
                     )
                     if callable(release_recovery_lease):
                         release_recovery_lease(recovery_session_id)
-                    self._recovery_store.remove_session(recovery_session_id)
+                    if not self._recovery_store.has_snapshot(recovery_session_id):
+                        self._recovery_store.remove_session(recovery_session_id)
                 except Exception:
                     pass
             self._record_lifecycle(
