@@ -38,6 +38,21 @@ a completed Linux implementation.
    size-guard metric is not yet proven, so the `0x0A` branch must not be
    reimplemented as a guessed pixel-width rule.
 
+## Additional helper/caller cross-check
+
+The trace also resolves a potentially misleading shared helper at VA
+`0x00455108`: it is Delphi `StringToWideString` (AnsiString-to-UnicodeString
+conversion), not a temporary-image writer or source-path producer. The
+`SetFieldValue` and `CreateImageFile` call sites both use this conversion
+helper. The latter is a useful next native target, but this artifact contains
+only its call-site context (around `0x004A0C59`), not the body of
+`CreateImageFile`; therefore its filename generation, directory selection,
+and file lifetime cannot yet be inferred.
+
+This also narrows the source-path investigation: follow the body of
+`CreateImageFile` and the input passed to it, rather than treating
+`StringToWideString` as the missing file producer.
+
 ## Caption-item metadata recovered
 
 The `GetCaptionItems` trace reads font/style properties including font name,
