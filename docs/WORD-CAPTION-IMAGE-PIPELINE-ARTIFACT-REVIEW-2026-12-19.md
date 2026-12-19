@@ -342,3 +342,59 @@ field text into Writer GraphicURL. Next trace the Word document's inline
 shape collection access at `0x0042CA99/0x0042CAB1` and its surrounding
 caller to establish whether that path performs image enumeration or
 insertion, and separately continue the `ProcessWords` output handoff.
+
+
+## Source-image load path — EmbedTextToImage caller and ImageGear cross-check
+
+A fresh caller-chain review of artifact `16983470455` and the bounded
+procedure inventory in artifact `16983690212` resolves the actual caller of
+the ImageGear file-load import:
+
+1. Inside `GetCaptionItemFont`, the current indexed item is queried through
+   the object at `[ebp-0x24]`. At `0x004C2171–0x004C2178`, the caller passes
+   index `ebx` to that object's VMT slot `+0x0C`, receiving a string in
+   `[ebp-0xFC]`.
+2. That returned string is passed as `EDX` to
+   `TWordViwer.EmbedTextToImage` at `0x004C2186`. The caller also passes
+   `[ebp-0x28]` as an output parameter through `ECX`.
+3. In `EmbedTextToImage` (`0x004C436C–0x004C4653`), the incoming string is
+   retained, converted from Unicode to the ANSI path form used by the
+   ImageGear call, and passed to `IG_load_file` through thunk
+   `0x004AFE88` at `0x004C43C7`. The method then reads image resolution
+   through `IG_image_resolution_get` at `0x004C43EE`; depending on the
+   returned unit selector, it converts the four resolution/dimension values
+   using the constants at `0x004C4590` and `0x004C459C`. It sets the
+   adjusted resolution through `IG_image_resolution_set` at
+   `0x004C44D7`, then deletes the temporary ImageGear image handle through
+   `IG_image_delete` at `0x004C44E0`.
+4. The method reports its result through the caller-provided output slot.
+   This is a source-image load/metadata-normalization operation. It does not
+   call a Word document collection, `InlineShapes.AddPicture`, or a Writer
+   graphic API; it must not be mistaken for the missing insertion operation.
+
+### Paired indexed getter remains unresolved
+
+The same `GetCaptionItemFont` loop invokes VMT slot `+0x0C` on the same
+object and with the same index `ebx` again at `0x004C2244–0x004C224B`.
+That second returned string is placed in `[ebp-0x10C]` and passed to
+`ProcessWords` at `0x004C2259`, where the previously traced call chain uses
+it as the JPEG output destination for `SaveToFileJpeg`.
+
+The two call sites therefore establish two distinct uses of the indexed
+getter result in the surrounding pipeline: one is supplied to
+`EmbedTextToImage` as an input image path, and the later one is supplied to
+`ProcessWords` as its output JPEG path. The static artifacts do not capture
+the runtime string values or explain why repeated calls to the same VMT slot
+and index yield the respective values. Do not assign semantic names to the
+getter, infer signer identity from `ebx`, or assume that either path is the
+final Word graphic target until the getter implementation and its backing
+object state are traced.
+
+### ImageGear import attribution correction
+
+The resolved import/caller table in artifact `16983690212` attributes
+`IG_load_file` (IAT `0x00630D34`) only to
+`TWordViwer.EmbedTextToImage` at `0x004C43C7` within the bounded procedure
+set. This is distinct from `IG_load_FD` (IAT `0x00630D2C`), whose callers
+belong to scanner and image-processing workflows. The helper thunk at
+`0x004AFE88` is the `IG_load_file` thunk; `0x004AFE90` is not that API.
