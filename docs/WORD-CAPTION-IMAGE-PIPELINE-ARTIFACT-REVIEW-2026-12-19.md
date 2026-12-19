@@ -432,3 +432,66 @@ getter, with no intervening list mutation in the traced loop. What remains
 unproven is how that resulting staged JPEG is subsequently bound to a native
 Word graphic/field and, in Linux, to the exact Writer graphic object/anchor.
 This finding still does not authorize automatic Writer graphic replacement.
+
+
+## Indexed path-list lifecycle — list creation, append, source load and JPEG rewrite
+
+The surrounding control flow in the full `GetCaptionItemFont` procedure
+(`0x004C19C0–0x004C2B1F`) gives a stronger identity proof for the staged
+image path:
+
+1. The routine constructs the local list object at `0x004C1AC2` from the
+   class reference at IAT `0x0062F810`. The PE import/type inventory resolves
+   this class reference as `System.Classes.TStringList`.
+2. In the `signData` parsing loop, after extracting a segment and passing it
+   through `SetFieldValue`, the code calls the list's virtual method at
+   `0x004C1BFF–0x004C1C01` with the parsed path string. This is the append
+   point for the per-item path list. The code then removes the consumed token
+   from the working `signData` string and repeats.
+3. The later processing loop uses the same list object and loop index
+   `ebx`. At `0x004C2171–0x004C2178`, it reads that indexed string and
+   passes it to `EmbedTextToImage` as the ImageGear source path.
+4. At `0x004C2244–0x004C224B`, before leaving the same loop iteration, it
+   reads the same indexed string again from the same object and passes it as
+   the `ProcessWords` output-path argument. The successful path then calls
+   `TImageEnIO.SaveToFileJpeg` with that path at `0x004C5684`.
+5. There is no append, delete, replace or index change to this list entry
+   between the two reads in the bounded procedure body. The source path and
+   JPEG destination are therefore the same stored list value for that
+   iteration, not two independent getter results.
+
+This proves an in-place-path rewrite at the application data-flow level:
+the staged source image path is reused as the destination name for the
+captioned JPEG. It does not prove the lower-level file replacement strategy
+inside ImageEn (direct overwrite versus internal temporary file/rename), nor
+does it prove how the resulting file is represented in the Word document.
+
+## Word picture-insertion search — stronger bounded negative result
+
+The Word wrapper scan was rechecked across all currently supplied artifacts:
+
+- `TWordDocument.Get_InlineShapes` at `0x0042CA99` is a generated
+  COM-property getter wrapper. Its body dispatches the property retrieval
+  through the generic automation helper and returns the resulting interface.
+  The only references in the supplied call-site inventories are the wrapper
+  implementation's own property-result cleanup calls; no caller in the
+  available TD32 procedure set consumes the returned collection.
+- `TWordDocument.Get_Shapes` has the same getter-wrapper pattern. Its
+  observed references are likewise confined to the wrapper implementation;
+  no subsequent `AddPicture`, `AddShape`, `Add`, or equivalent image
+  creation call is present in the available bounded call graph.
+- A whole-artifact text/symbol scan finds no `AddPicture`,
+  `InlineShape`, or `InlineShapes` insertion method symbol. The scan is
+  not proof against late-bound COM dispatch or code in an unprovided module,
+  but it rules out claiming that the current trace has found a native
+  `InlineShapes.AddPicture` call.
+
+The present evidence now supports this exact boundary: the native caption
+routine stages/re-writes image files and updates Word field/value structures;
+the current artifacts do not expose the subsequent Word graphic insertion
+or attachment mechanism. Linux must not emulate an imagined
+`InlineShapes.AddPicture` step or treat a Writer text-field/custom-property
+value as a graphic. The next evidence target is the Word automation boundary
+outside this bounded module set (including any dynamically dispatched
+method or document-save/import side effect), followed by same-document
+Writer graphic/anchor identification.
