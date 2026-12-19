@@ -139,16 +139,33 @@ class WordImageMappingTests(unittest.TestCase):
             ),
             catalog(
                 "Image1",
-                anchor_markers={"Image1": "signer_start_0"},
+                anchor_markers={"Image1": "signer_end_0"},
                 field_names=("SignOfSignerStart0", "SignOfSignerEnd0"),
             ),
         )
         self.assertEqual(
             [(item.field_index, item.matched_member, item.writer_graphic_name, item.match_kind)
              for item in report.candidates],
-            [(0, "SignOfSignerStart0", "Image1", "anchor_marker")],
+            [(0, "SignOfSignerEnd0", "Image1", "anchor_marker")],
         )
         self.assertEqual(report.unmatched_image_field_indices, (1,))
+        self.assertEqual(report.ambiguous_image_field_indices, ())
+
+
+
+    def test_signature_twin_start_marker_is_not_a_graphic_target(self):
+        report = inspect_word_image_mapping(
+            config(
+                "<field id='SignOfSignerStart0†SignOfSignerEnd0' mimetype='image/png'/>",
+            ),
+            catalog(
+                "Image1",
+                anchor_markers={"Image1": "signer_start_0"},
+                field_names=("SignOfSignerStart0", "SignOfSignerEnd0"),
+            ),
+        )
+        self.assertEqual(report.candidates, ())
+        self.assertEqual(report.unmatched_image_field_indices, (0,))
         self.assertEqual(report.ambiguous_image_field_indices, ())
 
     def test_reports_native_sign_end_fields_for_multiple_signers(self):
