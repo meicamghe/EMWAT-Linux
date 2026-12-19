@@ -25,9 +25,14 @@ class GtkRecoveryViewImportTests(unittest.TestCase):
         }
         for code, expected in cases.items():
             with self.subTest(code=code):
-                self.assertEqual(_restore_error_message(RecoveryStoreError(code)), expected)
+                self.assertEqual(
+                    _restore_error_message(RecoveryStoreError(code)), expected
+                )
 
-        self.assertIn("بازیابی انجام نشد", _restore_error_message(RecoveryStoreError("recovery_restore_failed")))
+        fallback = _restore_error_message(
+            RecoveryStoreError("recovery_restore_failed")
+        )
+        self.assertIn("بازیابی انجام نشد", fallback)
 
 
 if __name__ == "__main__":
