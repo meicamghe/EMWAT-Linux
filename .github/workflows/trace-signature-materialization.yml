@@ -61,6 +61,12 @@ jobs:
           python tools/trace_pe_target.py analysis-input/EmwatMethods.bpl1 0x004C5334 bpl-analysis/EmwatMethods-ProcessWords-tail-4C5334.md 420
           python tools/trace_pe_target.py analysis-input/EmwatMethods.bpl1 0x004C5684 bpl-analysis/EmwatMethods-ProcessWords-save-jpeg-4C5684.md 160
           python tools/trace_pe_target.py analysis-input/EmwatMethods.bpl1 0x004C436C bpl-analysis/EmwatMethods-EmbedTextToImage-4C436C.md 240
+      - name: Trace Word field-code parsing and image field assignment
+        run: |
+          python tools/trace_pe_target.py analysis-input/EmwatMethods.bpl1 0x004BB81C bpl-analysis/EmwatMethods-GetDocFieldName-4BB81C.md 520
+          python tools/trace_pe_target.py analysis-input/EmwatMethods.bpl1 0x004BB77C bpl-analysis/EmwatMethods-PrepareDocument-4BB77C.md 180
+          python tools/trace_pe_target.py analysis-input/EmwatMethods.bpl1 0x004BC30C bpl-analysis/EmwatMethods-FillImageField-4BC30C.md 280
+          python tools/trace_td32_callers.py analysis-input/EmwatMethods.bpl1 0x004BB81C bpl-analysis/EmwatMethods-callers-GetDocFieldName-4BB81C.md
       - uses: actions/upload-artifact@v4
         with:
           name: emwat-signature-materialization-trace
