@@ -302,3 +302,20 @@ INCLUDEPICTURE token. The Writer equivalent still requires a same-document
 anchor/graphic crosswalk. The existing anchor-marker candidate inventory is
 the right diagnostic surface, but it must remain non-mutating until a real
 fixture proves the match.
+
+
+## 2026-12-19 exact twin-field matching result
+
+The native FillTwinFields helper resolves Word Fields by reading Code.Text,
+extracting the DOCPROPERTY name, and matching it case-insensitively to each
+configured twin-field member. GetDocFieldIndex requires the twin members and
+reports Err_20006 if a required member is missing. AddImagesToDoc then routes
+image-MIME fields through GetCaptionItemFont using the matched Word Field
+object. This confirms exact name-based twin resolution and rules out
+positional/signature-order mapping.
+
+Linux already inventories the matching Writer custom text fields and exact
+signer anchor markers. The remaining unresolved fact is which existing Writer
+graphic object is anchored to the corresponding twin-field range in the
+real document. The historical diagnostic report only records Image1 without
+its anchor text; therefore automatic graphic mutation remains disabled.
