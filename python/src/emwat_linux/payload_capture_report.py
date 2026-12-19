@@ -26,6 +26,7 @@ _IMPORTANT_FIELDS = (
     "LetterRegistrationDate",
     "ProduceDate",
 )
+_SAFE_WORD_SETTING_NAMES = frozenset({"Direction"})
 
 
 class CaptureReportError(ValueError):
@@ -255,7 +256,16 @@ def summarize_capture(capture_dir: str | Path) -> dict[str, Any]:
                 else None
             ),
             "permission_attribute_names": sorted(config.permissions),
-            "setting_names": sorted(setting.name for setting in config.settings),
+            # setting.name is an XML attribute value and may be arbitrary user data.
+            # Report only protocol names already verified by fixtures.
+            "setting_names": sorted(
+                {setting.name for setting in config.settings}
+                & _SAFE_WORD_SETTING_NAMES
+            ),
+            "unrecognized_setting_count": sum(
+                setting.name not in _SAFE_WORD_SETTING_NAMES
+                for setting in config.settings
+            ),
         },
         "important_fields": {
             name: important_fields.get(name, {"present": False, "value_length_chars": 0, "occurrence_count": 0})
