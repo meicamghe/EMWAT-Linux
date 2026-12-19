@@ -191,7 +191,7 @@ class PayloadCaptureReportTests(unittest.TestCase):
             summary = summarize_capture(capture)
             output = json.dumps(summary, ensure_ascii=False)
             self.assertTrue(summary["word_document_metadata"]["status_present"])
-            self.assertEqual(summary["word_document_metadata"]["status"], "non_edit")
+            self.assertEqual(summary["word_document_metadata"]["status"], "unrecognized")
             self.assertNotIn("PRIVATE-STATUS-SENTINEL", output)
             self.assertTrue(summary["privacy"]["contains_word_config_protocol_state"])
 
