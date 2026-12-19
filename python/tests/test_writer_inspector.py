@@ -446,6 +446,16 @@ class WriterInspectorTests(unittest.TestCase):
         self.assertFalse(report.is_protected)
         self.assertFalse(protection_allows_automatic_writes(report))
 
+    def test_partial_protection_probe_failure_is_not_treated_as_unprotected(self):
+        class PartialProtectionDocument(UnprotectedWriterDocument):
+            def createInstance(self, _service_name):
+                raise RuntimeError("settings service unavailable")
+
+        report = inspect_writer_protection(PartialProtectionDocument())
+        self.assertFalse(report.inspection_available)
+        self.assertFalse(report.is_protected)
+        self.assertFalse(protection_allows_automatic_writes(report))
+
     def test_only_confirmed_unprotected_state_allows_automatic_writes(self):
         report = inspect_writer_protection(UnprotectedWriterDocument())
         self.assertTrue(protection_allows_automatic_writes(report))
