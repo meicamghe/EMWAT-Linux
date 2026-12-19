@@ -819,5 +819,226 @@ class LibreOfficeAdapterUnitTests(unittest.TestCase):
             adapter._record_lifecycle("session-123", "process_started")
 
 
+
+
+    def test_exact_twin_end_anchor_applies_staged_signature_transiently(self):
+        import base64
+        from emwat_linux.image_mapping import inspect_word_image_mapping
+        from emwat_linux.word_assets import inspect_word_assets
+        from emwat_linux.word_external_parameters import StagedExternalParameterSegment
+        from emwat_linux.writer_inspector import (
+            WriterGraphicObjectInfo,
+            WriterTextFieldInfo,
+        )
+
+        xml = (
+            "<word-document><fields>"
+            "<field id='SignsStart&#8224;SignsEnd' mimetype='image/*' "
+            "paramId='signData' encryption='base64' separator='&amp;'/>"
+            "</fields></word-document>"
+        )
+        config = parse_word_config(base64.b64encode(xml.encode()).decode())
+        catalog = WriterDocumentCatalog(
+            bookmarks=(),
+            named_ranges=(),
+            text_sections=(),
+            text_tables=(),
+            text_frames=(),
+            graphic_objects=("Image1",),
+            document_indexes=(),
+            text_fields=(
+                WriterTextFieldInfo(
+                    implementation_name="DocInfoCustom",
+                    property_names=("Name",),
+                    supported_services=("com.sun.star.text.TextField.DocInfo.Custom",),
+                    custom_property_name="SignsStart",
+                    enumeration_index=0,
+                    anchor_start_offset=100,
+                ),
+                WriterTextFieldInfo(
+                    implementation_name="DocInfoCustom",
+                    property_names=("Name",),
+                    supported_services=("com.sun.star.text.TextField.DocInfo.Custom",),
+                    custom_property_name="SignsEnd",
+                    enumeration_index=1,
+                    anchor_start_offset=180,
+                ),
+            ),
+            custom_document_properties=(),
+            custom_document_properties_in_info_order=(),
+            inspection_warnings=(),
+            graphic_object_details=(
+                WriterGraphicObjectInfo(
+                    name="Image1",
+                    property_names=("GraphicURL", "AnchorType"),
+                    anchor_start_offset=180,
+                ),
+            ),
+            text_frame_details=(),
+        )
+        inventory = inspect_word_assets(config)
+        mapping = inspect_word_image_mapping(config, catalog)
+
+        class Graphic:
+            def __init__(self):
+                self.url = "file:///old-signature.png"
+
+            def getPropertyValue(self, name):
+                if name != "GraphicURL":
+                    raise KeyError(name)
+                return self.url
+
+            def setPropertyValue(self, name, value):
+                if name != "GraphicURL":
+                    raise KeyError(name)
+                self.url = value
+
+        class Container:
+            def __init__(self):
+                self.values = {"Image1": Graphic()}
+
+            def getElementNames(self):
+                return tuple(self.values)
+
+            def getByName(self, name):
+                return self.values[name]
+
+        class Document:
+            def __init__(self):
+                self.graphics = Container()
+                self.modified_values = []
+
+            def getGraphicObjects(self):
+                return self.graphics
+
+            def setModified(self, value):
+                self.modified_values.append(value)
+
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            staged_path = root / "source.jpg"
+            staged_path.write_bytes(b"\x89PNG\r\n\x1a\n" + b"\x00" * 8)
+            staged = StagedExternalParameterSegment(
+                field_index=0,
+                field_id="SignsStart†SignsEnd",
+                parameter_id="signData",
+                segment_index=0,
+                path=staged_path,
+                payload_length_bytes=16,
+                source_segment_index=0,
+            )
+            document = Document()
+            handle = _OfficeHandle(
+                process=FakeProcess(),
+                document=document,
+                close_listener=None,
+                work_dir=root,
+                recovery_session_id="signature-transient",
+            )
+            handle.word_asset_inventory = inventory
+            handle.word_image_mapping_inventory = mapping
+            handle.staged_signature_segments = (staged,)
+            adapter = LibreOfficeAdapter()
+
+            adapter._apply_staged_signature_graphics(handle)
+
+            self.assertEqual(handle.signature_graphic_application_status, "applied_transiently")
+            self.assertEqual(handle.signature_graphic_application_targets, ("Image1",))
+            self.assertEqual(document.modified_values, [False])
+            self.assertTrue(document.graphics.values["Image1"].url.endswith("emwat-image-0-0.png"))
+            self.assertTrue((root / "mapped-assets" / "emwat-image-0-0.png").is_file())
+
+    def test_inside_range_only_signature_candidate_is_not_mutated(self):
+        import base64
+        from emwat_linux.image_mapping import inspect_word_image_mapping
+        from emwat_linux.word_assets import inspect_word_assets
+        from emwat_linux.word_external_parameters import StagedExternalParameterSegment
+        from emwat_linux.writer_inspector import (
+            WriterGraphicObjectInfo,
+            WriterTextFieldInfo,
+        )
+
+        xml = (
+            "<word-document><fields>"
+            "<field id='SignsStart&#8224;SignsEnd' mimetype='image/*' "
+            "paramId='signData' encryption='base64' separator='&amp;'/>"
+            "</fields></word-document>"
+        )
+        config = parse_word_config(base64.b64encode(xml.encode()).decode())
+        catalog = WriterDocumentCatalog(
+            bookmarks=(), named_ranges=(), text_sections=(), text_tables=(),
+            text_frames=(), graphic_objects=("Image1",), document_indexes=(),
+            text_fields=(
+                WriterTextFieldInfo(
+                    implementation_name="DocInfoCustom", property_names=("Name",),
+                    supported_services=("com.sun.star.text.TextField.DocInfo.Custom",),
+                    custom_property_name="SignsStart", enumeration_index=0,
+                    anchor_start_offset=100,
+                ),
+                WriterTextFieldInfo(
+                    implementation_name="DocInfoCustom", property_names=("Name",),
+                    supported_services=("com.sun.star.text.TextField.DocInfo.Custom",),
+                    custom_property_name="SignsEnd", enumeration_index=1,
+                    anchor_start_offset=180,
+                ),
+            ),
+            custom_document_properties=(), custom_document_properties_in_info_order=(),
+            inspection_warnings=(),
+            graphic_object_details=(
+                WriterGraphicObjectInfo(
+                    name="Image1", property_names=("GraphicURL",),
+                    anchor_start_offset=140,
+                ),
+            ),
+            text_frame_details=(),
+        )
+        inventory = inspect_word_assets(config)
+        mapping = inspect_word_image_mapping(config, catalog)
+
+        class Graphic:
+            def __init__(self):
+                self.url = "file:///old.png"
+            def getPropertyValue(self, name):
+                return self.url
+            def setPropertyValue(self, name, value):
+                self.url = value
+
+        class Container:
+            def __init__(self):
+                self.values = {"Image1": Graphic()}
+            def getElementNames(self):
+                return tuple(self.values)
+            def getByName(self, name):
+                return self.values[name]
+
+        class Document:
+            def __init__(self):
+                self.graphics = Container()
+                self.modified_values = []
+            def getGraphicObjects(self):
+                return self.graphics
+            def setModified(self, value):
+                self.modified_values.append(value)
+
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            staged_path = root / "source.jpg"
+            staged_path.write_bytes(b"\x89PNG\r\n\x1a\n" + b"\x00" * 8)
+            staged = StagedExternalParameterSegment(
+                0, "SignsStart†SignsEnd", "signData", 0, staged_path, 16, 0
+            )
+            document = Document()
+            handle = _OfficeHandle(
+                process=FakeProcess(), document=document, close_listener=None,
+                work_dir=root, recovery_session_id="signature-range-only",
+            )
+            handle.word_asset_inventory = inventory
+            handle.word_image_mapping_inventory = mapping
+            handle.staged_signature_segments = (staged,)
+            LibreOfficeAdapter()._apply_staged_signature_graphics(handle)
+            self.assertEqual(handle.signature_graphic_application_status, "skipped_no_exact_mapping")
+            self.assertEqual(document.graphics.values["Image1"].url, "file:///old.png")
+            self.assertEqual(document.modified_values, [])
+
 if __name__ == "__main__":
     unittest.main()
