@@ -209,3 +209,45 @@ Additional source audit confirms `WordDocumentConfig.is_editable` is currently d
 ## 2026-12-19 — primary-profile documentation correction
 
 Updated the `LibreOfficeAdapter` class docstring in `python/src/emwat_linux/libreoffice_adapter.py` at commit `83208571483ada5c3e97eb767b35eb97d66746ab`. The old text incorrectly described only one isolated process/profile per document, while production composition explicitly enables a single bridge-owned primary-profile process shared through document leases. The new docstring now distinguishes the isolated default/test mode from production primary-profile mode. This is a documentation-only source change; the exact commit currently has no workflow runs/status checks visible through the GitHub API, so no test pass is claimed. The change does not alter runtime behavior.
+
+## 2026-12-19 — current-head CI and PR metadata refresh
+
+A fresh GitHub API read confirms the integration branch and PR #47 both point to
+`01c80b00ac0f830c9385a1d6ed1e55e50d6f16a3`. The base `main` remains
+`81414472e7b1a4e401e59d301d4b7c3d76841bdc`.
+
+PR #47 is still open, Draft and reported mergeable. Its current GitHub metadata
+reports **443 changed files and 121 commits**. Mergeability does not satisfy
+review, provenance or release acceptance. The PR description's authoritative
+status block was corrected to reflect this exact head and the current CI state.
+
+Pull-request workflow state for exact head `01c80b0` at this check:
+- Success (6): Python bridge transport; Integration tree integrity; Ubuntu
+  preview installer checks; GTK desktop smoke; Linux application Debian
+  package; LibreOffice UNO integration.
+- In progress (2): Native image core; Ubuntu 26.04 offline installer.
+- Native image core build/test and sanitizer jobs have passed, while its
+  Debian package lifecycle job was still in progress at inspection time.
+- The Ubuntu offline workflow had completed installer-script validation and
+  bundle construction; it was preparing existing LibreOffice Writer ABI test
+  images. Clean offline installation, UNO metadata verification and artifact
+  upload had not yet run.
+- Therefore this exact head is **6/8 completed workflows**, not 8/8. No new
+  artifact or production release is approved. The previously recorded artifact
+  ID `17271540087` belongs to the older exact code head `cd5cb24`, not this
+  head.
+
+The current branch head still contains the four active workstreams:
+1. PR #47 integration/provenance review — Draft retained; no merge to main.
+2. LibreOffice primary-profile ownership and document leases — implementation
+   and hosted tests exist; target profile coexistence/persistence remains open.
+3. Word fields/signature images — no proven same-document signer-to-graphic
+   mapping or finalization/signature-mode request key; automatic insertion stays
+   disabled.
+4. Protection and Recovery — fail-closed protection and active-session lease
+   safeguards are implemented; native password-on-explicit-edit parity and
+   installed restore acceptance remain open.
+
+No repeated Ubuntu target-VM test is requested by this checkpoint. Continue
+with repository review and hosted validation until the two in-progress
+workflows settle; keep `main` unchanged and PR #47 Draft.
