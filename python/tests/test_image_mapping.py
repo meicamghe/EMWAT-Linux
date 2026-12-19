@@ -204,6 +204,48 @@ class WordImageMappingTests(unittest.TestCase):
         )
         self.assertEqual(report.candidates[0].match_kind, "twin_range_anchor")
 
+
+
+    def test_maps_repeated_twin_ranges_to_distinct_graphics_by_occurrence(self):
+        report = inspect_word_image_mapping(
+            config("<field id='SignOfSignerStart0†SignOfSignerEnd0' mimetype='image/png'/>"),
+            catalog(
+                "Image1", "Image2",
+                field_names=(
+                    "SignOfSignerStart0", "SignOfSignerEnd0",
+                    "SignOfSignerStart0", "SignOfSignerEnd0",
+                ),
+                field_offsets={"SignOfSignerStart0": 100, "SignOfSignerEnd0": 180},
+                graphic_offsets={"Image1": 140, "Image2": 220},
+            ),
+        )
+        self.assertEqual(len(report.candidates), 2)
+        self.assertEqual(
+            [(item.occurrence_index, item.writer_graphic_name) for item in report.candidates],
+            [(0, "Image1"), (1, "Image2")],
+        )
+        self.assertEqual(
+            [(item.twin_start_field_index, item.twin_end_field_index) for item in report.candidates],
+            [(0, 1), (2, 3)],
+        )
+        self.assertEqual(report.ambiguous_image_field_indices, ())
+
+    def test_partial_repeated_twin_graphic_mapping_is_not_applied_as_candidate(self):
+        report = inspect_word_image_mapping(
+            config("<field id='SignOfSignerStart0†SignOfSignerEnd0' mimetype='image/png'/>"),
+            catalog(
+                "Image1",
+                field_names=(
+                    "SignOfSignerStart0", "SignOfSignerEnd0",
+                    "SignOfSignerStart0", "SignOfSignerEnd0",
+                ),
+                field_offsets={"SignOfSignerStart0": 100, "SignOfSignerEnd0": 180},
+                graphic_offsets={"Image1": 140},
+            ),
+        )
+        self.assertEqual(report.candidates, ())
+        self.assertEqual(report.ambiguous_image_field_indices, (0,))
+
     def test_multiple_graphics_inside_twin_range_remain_ambiguous(self):
         report = inspect_word_image_mapping(
             config("<field id='SignOfSignerStart0†SignOfSignerEnd0' mimetype='image/png'/>"),
