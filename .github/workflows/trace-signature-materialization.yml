@@ -106,6 +106,12 @@ jobs:
           python tools/scan_pe_pointer_refs.py analysis-input/EmwatMethods.bpl1 0x004CF0C0 bpl-analysis/EmwatMethods-DocFieldUpdate-string-refs.md
           python tools/scan_pe_pointer_refs.py analysis-input/EmwatMethods.bpl1 0x004A8F78 bpl-analysis/EmwatMethods-GetDocFieldName-refs.md
           python tools/scan_pe_pointer_refs.py analysis-input/EmwatMethods.bpl1 0x004BC30C bpl-analysis/EmwatMethods-FillImageField-refs.md
+      - name: Decode Word field-code parsing tokens and update message
+        run: |
+          python tools/inspect_pe_va.py analysis-input/EmwatMethods.bpl1 0x004A9098 --before 0x10 --after 0x50 > bpl-analysis/EmwatMethods-GetDocFieldName-token-1.md
+          python tools/inspect_pe_va.py analysis-input/EmwatMethods.bpl1 0x004A90BC --before 0x10 --after 0x50 > bpl-analysis/EmwatMethods-GetDocFieldName-token-2.md
+          python tools/inspect_pe_va.py analysis-input/EmwatMethods.bpl1 0x004A90D0 --before 0x10 --after 0x50 > bpl-analysis/EmwatMethods-GetDocFieldName-token-3.md
+          python tools/inspect_pe_va.py analysis-input/EmwatMethods.bpl1 0x004CF0C0 --before 0x20 --after 0x80 > bpl-analysis/EmwatMethods-DocFieldUpdate-message.md
       - uses: actions/upload-artifact@v4
         with:
           name: emwat-signature-materialization-trace
