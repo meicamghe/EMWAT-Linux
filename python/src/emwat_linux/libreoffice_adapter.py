@@ -421,6 +421,8 @@ class _OfficeHandle:
         self.word_config_field_catalog_error: str | None = None
         self.word_config_apply_report: WordConfigApplyReport | None = None
         self.word_config_apply_error: str | None = None
+        self.staged_signature_segments: tuple[StagedExternalParameterSegment, ...] = ()
+        self.signature_staging_error: str | None = None
 
     def mark_closed(self) -> None:
         if not self._closed_once:
@@ -582,6 +584,30 @@ class LibreOfficeAdapter:
         Ambiguous/unmapped fields and all image/signData fields remain untouched.
         """
         work_dir = Path(tempfile.mkdtemp(prefix="emwat-lo-"))
+        staged_signature_segments: list[StagedExternalParameterSegment] = []
+        signature_staging_error: str | None = None
+        # The native caller decodes each signData segment, writes qualifying
+        # payload bytes to a temporary .jpg-suffixed file, then passes that
+        # path to ImageGear. Stage the same bounded input in this session's
+        # private work directory. This does not yet assign a Writer graphic:
+        # the same-document Word-field-to-Writer-anchor crosswalk is separate.
+        for binding in request.external_parameter_bindings:
+            if binding.parameter_id != "signData":
+                continue
+            if not (binding.mimetype or "").casefold().startswith("image/"):
+                continue
+            try:
+                decoded_segments = decode_external_parameter_segments(binding)
+                staged_signature_segments.extend(
+                    stage_external_parameter_segments(
+                        decoded_segments,
+                        work_dir / "signature-assets" / f"field-{binding.field_index}",
+                    )
+                )
+            except (ExternalParameterResolutionError, OSError, TypeError, ValueError):
+                signature_staging_error = "external_signature_staging_unavailable"
+                break
+
         process: subprocess.Popen[bytes] | None = None
         lease: OfficeProcessLease | None = None
         document: object | None = None
@@ -728,6 +754,8 @@ class LibreOfficeAdapter:
             handle.word_config_apply_report = word_config_apply_report
             handle.word_config_apply_error = word_config_apply_error
             handle.word_protection_report = protection_report
+            handle.staged_signature_segments = tuple(staged_signature_segments)
+            handle.signature_staging_error = signature_staging_error
             set_modified = getattr(document, "setModified", None)
             if callable(set_modified):
                 try:
