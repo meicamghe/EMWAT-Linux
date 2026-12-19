@@ -178,6 +178,12 @@ jobs:
       - name: Resolve caption item and XML field interface types
         run: |
           python tools/find_td32_class_procedures.py analysis-input/EmwatMethods.bpl1 TCaptionItem TXMLFieldType TXMLCaptionType TXMLCaptionsType > bpl-analysis/EmwatMethods-caption-item-type-procedures.md
+      - name: Decode Word image-field dispatch literals
+        run: |
+          python tools/inspect_pe_va.py analysis-input/EmwatMethods.bpl1 0x004BC6D4 --before 0x10 --after 0x50 > bpl-analysis/EmwatMethods-FillImageField-literal-1.md
+          python tools/inspect_pe_va.py analysis-input/EmwatMethods.bpl1 0x004BC710 --before 0x10 --after 0x50 > bpl-analysis/EmwatMethods-FillImageField-literal-2.md
+          python tools/inspect_pe_va.py analysis-input/EmwatMethods.bpl1 0x004BC748 --before 0x10 --after 0x50 > bpl-analysis/EmwatMethods-FillImageField-literal-3.md
+          python tools/inspect_pe_va.py analysis-input/EmwatMethods.bpl1 0x004BCA70 --before 0x10 --after 0x50 > bpl-analysis/EmwatMethods-FillTextField-literal.md
       - uses: actions/upload-artifact@v4
         with:
           name: emwat-signature-materialization-trace
