@@ -101,3 +101,56 @@ source-path, native-field and Writer-anchor relationship is established.
 The Linux implementation must eventually stage the actual source image within
 the private office-session directory, reproduce the caption rasterization and
 DPI behavior, and apply the result only to an exact existing Writer target.
+
+
+## Confirmed request-to-WordViewer signData handoff (additional artifact cross-check)
+
+A second artifact set, `emwat-word-image-field-path` (artifact
+`16983470455`), includes the complete TD32 procedure traces for
+`TScanDocument.PerformMethod` at `0x005EE82C` and
+`TWordViwer.LoadDocument` at `0x004B7724`. Together they close an important
+part of the request-to-consumer chain:
+
+1. `PerformMethod` looks up the exact request key `signData` at
+   `0x005EE917–0x005EE91E` and stores the resulting string in its local
+   `[ebp-0x10]`.
+2. Immediately before calling `LoadDocument`, it pushes that local at
+   `0x005EE949–0x005EE961` as a stack argument.
+3. In `LoadDocument`, `[ebp+0x10]` is copied into the object field at
+   offset `+0xF4`: `mov eax,[ebp-0x24]`; `add eax,0xF4`;
+   `mov edx,[ebp+0x10]`; `call 0x401250` (`0x004B78FF–0x004B790A`).
+4. `GetCaptionItemFont` later checks `[esi+0xF4]` and, on the
+   `signData`-specific branch, copies that field into its local working
+   string at `0x004C1A18` and `0x004C1B0B–0x004C1B16`.
+5. The same branch obtains a caption-item string, calls the RTL
+   `Pos` helper (`0x00401398`, resolved to
+   `rtl230.bpl!@System@Pos$qqrx20System@UnicodeStringt1i`) against the
+   `signData` working string, and uses `UStrCopy` / `UStrDelete`
+   (`0x00401388` / `0x00401390`) while iterating. This proves that the
+   native consumer parses the `signData` string in relation to caption-item
+   data; it is not treating the request value as raw image bytes. The exact
+   delimiter/key grammar and path-to-signer association still require the
+   remaining call/data-flow crosswalk.
+
+### Reclassification of CreateImageFile lead
+
+The separate `EmwatMethods` static-analysis artifact lists a global
+`CreateImageFile` procedure under the `Createtiff` unit (TD32 segment 1,
+offset `0x0009FBA8`, size `0x2E0`). The image-field artifact's RTL caller
+inventory labels helper calls around `0x004A0BF8–0x004A0C7E` as belonging
+to `CreateImageFile`, but does not include that procedure's full body.
+The same `Createtiff` symbol neighborhood contains `SeparteImages`,
+`TiffOut`, `PrintWordDoc`, and `THidePrintingThread.Execute`. These
+artifacts do not establish that this TIFF/print helper creates any of the
+paths supplied through `signData`; it is therefore not an implementation
+basis and must not be treated as the confirmed signData producer.
+
+## Next native trace target
+
+Continue from the confirmed `TWordViwer +0xF4` field into the caption-item
+property that is passed as the `Pos` search string, then follow each
+`UStrCopy` result through the subsequent field lookup and
+`IG_load_file(path)` call. This is the shortest evidenced route to establish
+the exact token grammar, path-to-caption mapping, and whether the same
+mapping reaches the final Word image target. Do not infer signer order from
+string order.
