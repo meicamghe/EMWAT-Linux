@@ -1,3 +1,20 @@
+# Latest code and acceptance checkpoint — 2026-12-19 (authoritative)
+
+**Decision: integration candidate; NOT production-approved.** This section supersedes earlier code-head and CI-status claims below.
+
+- Latest code head before this documentation update: `f13efaf077ba89b8dd9796dc0454f755b28d1ae6`
+- The earlier recovery fix commit `cd08a89553a3e2734147efd234bb01c725cbdf12` passed all eight hosted workflows, including real UNO roundtrip and Ubuntu 26.04 offline installer.
+- Protection fail-closed hardening was committed after that CI head. Its exact-head CI is pending; earlier 8/8 evidence must not be attributed to this newer code.
+- The protection inspector requires successful inspection of legacy `ProtectForm`, `InteropGrabBag`, and protected text sections before declaring an editable document unprotected. Unknown/partially unavailable inspection blocks automatic WordConfig writes and preserves the incoming Word bytes.
+- Regression tests cover unknown and partial-probe-failure states, as well as confirmed protected/unprotected states.
+- Recovery cleanup now removes a snapshot only after successful final export; failure or ambiguous close retains recovery data.
+- `main` remains `81414472e7b1a4e401e59d301d4b7c3d76841bdc`; PR #47 remains open Draft.
+- No physical printer/scanner acceptance, repeatable reboot/Almas acceptance, native password-on-edit parity, or same-document signature-image mapping is claimed.
+
+**Release gate:** do not merge PR #47 or publish a production installer until exact-head CI, PR provenance review, and remaining target acceptance are complete.
+
+---
+
 # Current release acceptance status — 2026-12-19 (authoritative)
 
 **Decision: integration candidate; NOT production-approved.** This section supersedes every older status statement below it. Historical sections are retained as audit history and must not be interpreted as current implementation status.
