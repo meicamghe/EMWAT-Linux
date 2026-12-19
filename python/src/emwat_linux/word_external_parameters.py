@@ -12,6 +12,9 @@ from __future__ import annotations
 
 import base64
 import binascii
+import os
+from pathlib import Path
+import tempfile
 from collections.abc import Mapping
 from dataclasses import dataclass, field
 from urllib.parse import unquote_to_bytes
@@ -43,12 +46,11 @@ class ExternalParameterBinding:
 
 @dataclass(frozen=True)
 class DecodedExternalParameterSegment:
-    """One decoded SignData string segment, not an image-file byte buffer.
+    """One decoded SignData image-payload segment before native file staging.
 
-    The native consumer converts the segment to a string/path for ImageGear
-    loading. The byte representation here is intentionally opaque because the
-    Windows path encoding and request-scoped file producer/lifetime are not
-    yet established.
+    The native caller passes qualifying decoded data to a helper that creates
+    a temporary .jpg-suffixed file with TFileStream and writes the buffer.
+    ImageGear subsequently loads that generated file path.
     """
 
     field_index: int
@@ -77,16 +79,15 @@ def decode_external_parameter_segments(
     """Decode one external SignData parameter into opaque string-segment bytes.
 
     Static analysis confirms the native path splits by the caption-item
-    delimiter, then applies urlencoded decoding (including plus-to-space) or
-    Base64 decoding to each segment. The native 0x400 gate is recorded here as
-    a decoded-byte-length diagnostic; equivalence to UnicodeString code-unit
-    length for non-ASCII paths is not established.
+    separator, then applies URL decoding (including plus-to-space) or Base64
+    decoding according to encryption. The native 0x400 gate is applied to
+    the decoded segment length.
 
-    Important: native tracing shows the decoded value is passed as a filename/
-    path to ImageGear IG_load_file. It is not the image file's contents. This
-    helper therefore never writes segments to .jpg files and never loads them.
-    The Windows-side path producer, encoding, staging directory and lifetime
-    remain unresolved.
+    Qualifying decoded segments are image payload data, not path strings.
+    Native code writes each accepted buffer to a newly created temporary file
+    with a .jpg suffix; the generated path is then passed to ImageGear.
+    This function only decodes and bounds the data. Use
+    stage_external_parameter_segments to create request-scoped files.
 
     concater and concator are intentionally not used here; they remain
     distinct metadata because the verified SignData split uses its caption
@@ -139,6 +140,76 @@ def decode_external_parameter_segments(
             payload=payload,
         ))
     return tuple(decoded)
+
+
+@dataclass(frozen=True)
+class StagedExternalParameterSegment:
+    """A native-compatible temporary image file owned by one office session."""
+
+    field_index: int
+    field_id: str
+    parameter_id: str
+    segment_index: int
+    path: Path
+    payload_length_bytes: int
+
+
+def stage_external_parameter_segments(
+    segments: tuple[DecodedExternalParameterSegment, ...],
+    directory: str | Path,
+) -> tuple[StagedExternalParameterSegment, ...]:
+    """Write native-qualified image payloads to private .jpg temp files.
+
+    Native GetCaptionItemFont calls its file writer only after the decoded
+    segment reaches 0x400 bytes. The writer creates a new file and writes the
+    decoded buffer; it does not interpret the buffer as a filesystem path.
+    Files created here are placed in the office session's private work
+    directory and are removed with that session.
+    """
+    if not isinstance(segments, tuple) or any(
+        not isinstance(item, DecodedExternalParameterSegment) for item in segments
+    ):
+        raise TypeError("invalid_external_parameter_segments")
+    root = Path(directory)
+    root.mkdir(mode=0o700, parents=True, exist_ok=True)
+    if root.is_symlink() or not root.is_dir():
+        raise ExternalParameterResolutionError("external_parameter_stage_directory_invalid")
+    if root.stat().st_mode & 0o077:
+        raise ExternalParameterResolutionError("external_parameter_stage_directory_not_private")
+
+    staged: list[StagedExternalParameterSegment] = []
+    try:
+        for item in segments:
+            if not item.meets_native_minimum_size:
+                continue
+            descriptor, filename = tempfile.mkstemp(
+                prefix="emwat-signature-", suffix=".jpg", dir=root
+            )
+            path = Path(filename)
+            try:
+                with os.fdopen(descriptor, "wb") as stream:
+                    stream.write(item.payload)
+                    stream.flush()
+                staged.append(StagedExternalParameterSegment(
+                    field_index=item.field_index,
+                    field_id=item.field_id,
+                    parameter_id=item.parameter_id,
+                    segment_index=item.segment_index,
+                    path=path,
+                    payload_length_bytes=item.payload_length_bytes,
+                ))
+            except Exception:
+                path.unlink(missing_ok=True)
+                raise
+    except Exception as exc:
+        for item in staged:
+            item.path.unlink(missing_ok=True)
+        if isinstance(exc, (TypeError, ValueError)):
+            raise
+        raise ExternalParameterResolutionError(
+            "external_parameter_stage_failed"
+        ) from exc
+    return tuple(staged)
 
 
 def resolve_external_parameter_bindings(
@@ -207,8 +278,10 @@ def resolve_external_parameter_bindings(
 
 __all__ = [
     "DecodedExternalParameterSegment",
+    "StagedExternalParameterSegment",
     "ExternalParameterBinding",
     "ExternalParameterResolutionError",
     "decode_external_parameter_segments",
+    "stage_external_parameter_segments",
     "resolve_external_parameter_bindings",
 ]
