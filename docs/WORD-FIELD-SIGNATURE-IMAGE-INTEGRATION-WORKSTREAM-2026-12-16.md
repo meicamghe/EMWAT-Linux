@@ -168,3 +168,8 @@ It does not complete the native-to-Writer signature mapping or claim that
 signature images are now inserted. The remaining crosswalk requires a
 same-document sanitized source Word body, its exact WordConfig and a
 known-good Windows final document, plus the corresponding Writer catalog.
+
+
+## Caption-pipeline artifact review — 2026-12-19
+
+The 62-file native caption geometry trace has now been reviewed. Its call sequence and remaining implementation gates are recorded in [WORD-CAPTION-IMAGE-PIPELINE-ARTIFACT-REVIEW-2026-12-19.md](WORD-CAPTION-IMAGE-PIPELINE-ARTIFACT-REVIEW-2026-12-19.md). The artifact confirms the `signText` caption key, `signData` path input, source-path validation, `TImageEnIO.SaveToFileJpeg` output stage and the `ProcessWords` success versus `FillMSWFields` fallback branch. It does not resolve source-path production/lifetime or the exact Word-field-to-Writer-anchor crosswalk; automatic insertion remains disabled.
