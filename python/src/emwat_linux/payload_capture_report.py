@@ -42,10 +42,12 @@ class CaptureReportError(ValueError):
 def _file_metadata(manifest: dict[str, Any], filename: str) -> dict[str, Any]:
     files = manifest.get("files", {})
     item = files.get(filename, {}) if isinstance(files, dict) else {}
+    # Do not expose payload digests in a shareable report. Stable hashes of
+    # documents or signature files can be used to correlate private material
+    # across letters even when the bytes themselves are omitted.
     return {
         "present": filename in files,
         "size_bytes": item.get("size_bytes") if isinstance(item, dict) else None,
-        "sha256": item.get("sha256") if isinstance(item, dict) else None,
     }
 
 
