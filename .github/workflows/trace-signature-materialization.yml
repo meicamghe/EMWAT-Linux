@@ -67,6 +67,18 @@ jobs:
           python tools/trace_pe_target.py analysis-input/EmwatMethods.bpl1 0x004BB77C bpl-analysis/EmwatMethods-PrepareDocument-4BB77C.md 180
           python tools/trace_pe_target.py analysis-input/EmwatMethods.bpl1 0x004BC30C bpl-analysis/EmwatMethods-FillImageField-4BC30C.md 280
           python tools/trace_td32_callers.py analysis-input/EmwatMethods.bpl1 0x004BB81C bpl-analysis/EmwatMethods-callers-GetDocFieldName-4BB81C.md
+      - name: Resolve native SignData byte writer and caption metadata names
+        run: |
+          python tools/trace_pe_target.py analysis-input/EmwatMethods.bpl1 0x00401240 bpl-analysis/EmwatMethods-Delphi-helper-401240.md 60
+          python tools/trace_pe_target.py analysis-input/EmwatMethods.bpl1 0x004012F8 bpl-analysis/EmwatMethods-Delphi-helper-4012F8.md 80
+          python tools/trace_pe_target.py analysis-input/EmwatMethods.bpl1 0x00401270 bpl-analysis/EmwatMethods-Delphi-helper-401270.md 60
+          python tools/trace_pe_target.py analysis-input/EmwatMethods.bpl1 0x00401348 bpl-analysis/EmwatMethods-Delphi-helper-401348.md 60
+          python tools/trace_pe_target.py analysis-input/EmwatMethods.bpl1 0x00401390 bpl-analysis/EmwatMethods-Delphi-helper-401390.md 60
+          python tools/inspect_pe_va.py analysis-input/EmwatMethods.bpl1 0x0061A824 --before 0x10 --after 0x60 > bpl-analysis/EmwatMethods-WordRequestXML-property-B4-name.md
+          python tools/inspect_pe_va.py analysis-input/EmwatMethods.bpl1 0x0061A974 --before 0x10 --after 0x60 > bpl-analysis/EmwatMethods-WordRequestXML-property-B8-name.md
+          python tools/inspect_pe_va.py analysis-input/EmwatMethods.bpl1 0x004787D8 --before 0x10 --after 0x60 > bpl-analysis/EmwatMethods-WordConfigXML-property-B4-name.md
+          python tools/inspect_pe_va.py analysis-input/EmwatMethods.bpl1 0x00478928 --before 0x10 --after 0x60 > bpl-analysis/EmwatMethods-WordConfigXML-property-B8-name.md
+          python tools/inspect_pe_va.py analysis-input/EmwatMethods.bpl1 0x00478BB8 --before 0x10 --after 0x60 > bpl-analysis/EmwatMethods-WordConfigXML-property-C0-name.md
       - uses: actions/upload-artifact@v4
         with:
           name: emwat-signature-materialization-trace
