@@ -241,6 +241,13 @@ def summarize_capture(capture_dir: str | Path) -> dict[str, Any]:
         "created_at_utc": manifest.get("created_at_utc"),
         "local_session_id": manifest.get("local_session_id"),
         "final_document_returned": manifest.get("final_document_returned"),
+        "word_document_metadata": {
+            "root_attribute_names": sorted(config.root_attributes),
+            "status_present": "status" in config.root_attributes,
+            "status": config.root_attributes.get("status"),
+            "permission_attribute_names": sorted(config.permissions),
+            "setting_names": sorted(setting.name for setting in config.settings),
+        },
         "important_fields": {
             name: important_fields.get(name, {"present": False, "value_length_chars": 0, "occurrence_count": 0})
             for name in _IMPORTANT_FIELDS
@@ -268,6 +275,7 @@ def summarize_capture(capture_dir: str | Path) -> dict[str, Any]:
         "privacy": {
             "contains_raw_values": False,
             "contains_word_config_values": False,
+            "contains_word_config_protocol_state": True,
             "contains_external_parameter_values": False,
             "contains_sign_data_value": False,
             "contains_document_bytes": False,
@@ -290,6 +298,7 @@ def compare_capture_summaries(summaries: list[dict[str, Any]]) -> dict[str, Any]
         "signer_slots",
         "external_parameters",
         "decoded_sign_data_segments",
+        "word_document_metadata",
     )
     differences: dict[str, Any] = {}
     for key in keys:
