@@ -627,3 +627,38 @@ The next step is to prove the chain:
 
 Do not replace this with a guessed AddPicture call, positional signer mapping,
 or an unconditional insertion at the end of the document.
+
+
+## Native twin-field resolver and image coordinator (2026-12-19)
+
+The dedicated trace of `TWordViwer.FillTwinFields` and
+`TWordViwer.AddImagesToDoc` resolves the native field-selection contract:
+
+- `FillTwinFields` (`0x004C02EC`) iterates the Word document's Fields
+  collection, reads each field's Code.Text, calls the native
+  `GetDocFieldName` parser, and compares the extracted DOCPROPERTY name with
+  the requested twin-field member. It returns the actual matching Word field
+  index; this is name-based resolution, not field-order or signer-order
+  inference.
+- `GetDocFieldIndex` (`0x004C0550`) resolves the twin-field members through
+  that helper. If a required member is missing, it takes the native
+  `Err_20006` error path: `Field "%s" of Twin fields not found in Doc.`
+- `AddImagesToDoc` (`0x004C0410`) checks the XML field MIME type. For
+  image fields it calls `GetCaptionItemFont` with the resolved Word field
+  object and the associated XML field/configuration. It does not call a
+  named `InlineShapes.AddPicture` API.
+- The image path then flows through the previously traced payload materializer,
+  caption/JPEG processing, and `FillImageField`'s CustomDocumentProperties
+  or Field.Result.Text branch. The before-print Fields.Update refresh follows.
+
+This proves that native target selection is based on exact twin-member field
+names extracted from Word field codes. It does not prove which imported Writer
+graphic object corresponds to a given twin pair. The existing Linux
+`image_mapping` inventory already uses the exact twin member names and
+anchor markers; it remains diagnostic-only until the actual same-document
+graphic anchor is uniquely established.
+
+The older Windows diagnostic report lists custom properties for both
+`SignOfSenderStart/End` and `SignOfSignerStart0/End0`, but only a generic
+graphic name `Image1` and no anchor-text details. It cannot safely decide
+which pair owns that graphic. Do not bind `Image1` to signer 0 by elimination.
