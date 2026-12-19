@@ -116,6 +116,7 @@ def inspect_word_image_mapping(
             continue
         image_count += 1
         identifier = parse_word_field_identifier(field.field_id)
+        candidate_pairs: tuple[tuple[int, int], ...] = ()
         members = tuple(dict.fromkeys(
             member for member in (identifier.first, identifier.second) if member
         ))
