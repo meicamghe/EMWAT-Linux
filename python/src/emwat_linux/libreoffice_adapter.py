@@ -1231,11 +1231,8 @@ class LibreOfficeAdapter:
             ):
                 raise RuntimeError("libreoffice_export_not_supported_word_container")
             self._record_lifecycle(handle.recovery_session_id, "export_completed")
-            try:
-                self._recovery_store.remove_session(handle.recovery_session_id, allow_active=True)
-            except Exception as exc:
-                # A cleanup failure must not suppress a valid final document response.
-                handle.recovery_error = exc
+            # Recovery lease release and empty-session removal are centralized
+            # in _cleanup, after the document/process lease is safely closed.
             return payload
         finally:
             self._cleanup(handle)
@@ -1281,25 +1278,22 @@ class LibreOfficeAdapter:
                 )
                 raise
         shutil.rmtree(handle.work_dir, ignore_errors=True)
+        # The document is confirmed closed and its office-process lease has
+        # been released/stopped above. Drop the recovery lease before attempting
+        # ordinary removal; never bypass the store's active-session invariant.
+        release_recovery_lease = getattr(
+            self._recovery_store, "release_session_lease", None
+        )
+        if callable(release_recovery_lease):
+            try:
+                release_recovery_lease(handle.recovery_session_id)
+            except Exception as exc:
+                handle.recovery_error = exc
         try:
             if not self._recovery_store.has_snapshot(handle.recovery_session_id):
-                self._recovery_store.remove_session(
-                    handle.recovery_session_id, allow_active=True
-                )
+                self._recovery_store.remove_session(handle.recovery_session_id)
         except Exception as exc:
             handle.recovery_error = exc
-        finally:
-            # The document is closed at this point. Release the live lease even
-            # if the manifest is damaged or session removal failed, so retained
-            # recovery data can still be inspected or discarded.
-            release_recovery_lease = getattr(
-                self._recovery_store, "release_session_lease", None
-            )
-            if callable(release_recovery_lease):
-                try:
-                    release_recovery_lease(handle.recovery_session_id)
-                except Exception as exc:
-                    handle.recovery_error = exc
         self._record_lifecycle(
             handle.recovery_session_id, "cleanup_completed", process=process
         )
