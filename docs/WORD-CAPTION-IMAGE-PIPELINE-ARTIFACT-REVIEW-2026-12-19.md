@@ -662,3 +662,17 @@ The older Windows diagnostic report lists custom properties for both
 `SignOfSenderStart/End` and `SignOfSignerStart0/End0`, but only a generic
 graphic name `Image1` and no anchor-text details. It cannot safely decide
 which pair owns that graphic. Do not bind `Image1` to signer 0 by elimination.
+
+
+## Linux twin-field diagnostics tightened (2026-12-19)
+
+The read-only Writer image inventory now mirrors the native twin lookup more
+closely: it records the exact Writer text-field enumeration indices for each
+configured twin start/end member and reports ordered, reversed, missing, or
+ambiguous pairs. This is diagnostic evidence only; enumeration order is not
+treated as a graphic insertion instruction.
+
+For native signature fields selected by the sign-end rule, graphic candidates
+are now restricted to the configured end member. A graphic anchored only to
+the start marker is explicitly rejected as a signature target. Exact end
+anchor matches remain review candidates and are not applied automatically.
