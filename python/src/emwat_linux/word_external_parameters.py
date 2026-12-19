@@ -1,12 +1,11 @@
-"""Resolve and decode WordConfig external parameters using verified native rules.
+"""Resolve, decode and safely stage WordConfig external image parameters.
 
-The native GetCaptionItemFont path selects paramId=signData, splits its value
-by the caption-item delimiter, decodes each segment, and passes the result
-through SetFieldValue into image/caption processing. Later native tracing shows
-that the decoded segment is consumed as an image filename/path by IG_load_file,
-not as raw image-file bytes. This module only returns bounded decoded bytes; it
-does not interpret a path, read an image, or stage/insert an image.
-Binding remains metadata-only by default; decoding is an explicit operation.
+Native GetCaptionItemFont selects paramId=signData, splits by the caption-item
+separator, decodes each segment according to encryption, and writes qualifying
+image-payload bytes to a temporary .jpg-suffixed file. ImageGear then opens the
+generated path. This module keeps decoding bounded and stages files only in an
+explicit caller-provided private office-session directory. It does not insert
+or map Writer graphics.
 """
 from __future__ import annotations
 
