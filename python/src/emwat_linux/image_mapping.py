@@ -36,6 +36,9 @@ class ImageTwinFieldPresence:
     start_field_indices: tuple[int, ...] = ()
     end_field_indices: tuple[int, ...] = ()
     ordered_pair: tuple[int, int] | None = None
+    candidate_pairs: tuple[tuple[int, int], ...] = ()
+    unmatched_start_field_indices: tuple[int, ...] = ()
+    unmatched_end_field_indices: tuple[int, ...] = ()
     range_status: str = "unresolved"
 
 
@@ -136,18 +139,39 @@ def inspect_word_image_mapping(
             end_indices = tuple(sorted(set(
                 writer_text_field_indices.get(identifier.second.casefold(), ())
             )))
-            ordered_pair = None
-            if len(start_indices) > 1 or len(end_indices) > 1:
-                range_status = "ambiguous"
-            elif not start_indices and not end_indices:
+            candidate_pairs_list: list[tuple[int, int]] = []
+            unmatched_starts: list[int] = []
+            unmatched_ends: list[int] = []
+            end_cursor = 0
+            for start_index in start_indices:
+                while (
+                    end_cursor < len(end_indices)
+                    and end_indices[end_cursor] <= start_index
+                ):
+                    unmatched_ends.append(end_indices[end_cursor])
+                    end_cursor += 1
+                if end_cursor < len(end_indices):
+                    candidate_pairs_list.append(
+                        (start_index, end_indices[end_cursor])
+                    )
+                    end_cursor += 1
+                else:
+                    unmatched_starts.append(start_index)
+            unmatched_ends.extend(end_indices[end_cursor:])
+            candidate_pairs = tuple(candidate_pairs_list)
+            ordered_pair = candidate_pairs[0] if len(candidate_pairs) == 1 else None
+            if not start_indices and not end_indices:
                 range_status = "missing_both"
             elif not start_indices:
                 range_status = "missing_start"
             elif not end_indices:
                 range_status = "missing_end"
-            elif start_indices[0] < end_indices[0]:
-                range_status = "ordered"
-                ordered_pair = (start_indices[0], end_indices[0])
+            elif candidate_pairs and (unmatched_starts or unmatched_ends):
+                range_status = "partial_candidates"
+            elif len(candidate_pairs) == 1:
+                range_status = "ordered_candidate"
+            elif len(candidate_pairs) > 1:
+                range_status = "multiple_ordered_candidates"
             else:
                 range_status = "reversed"
             twin_presence.append(ImageTwinFieldPresence(
@@ -161,6 +185,9 @@ def inspect_word_image_mapping(
                 start_field_indices=start_indices,
                 end_field_indices=end_indices,
                 ordered_pair=ordered_pair,
+                candidate_pairs=candidate_pairs,
+                unmatched_start_field_indices=tuple(unmatched_starts),
+                unmatched_end_field_indices=tuple(unmatched_ends),
                 range_status=range_status,
             ))
         matches: list[ImageStructureCandidate] = []
