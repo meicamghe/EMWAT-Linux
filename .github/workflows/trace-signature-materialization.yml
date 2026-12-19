@@ -1,0 +1,42 @@
+name: Trace EMWAT signature materialization
+on:
+  push:
+    paths:
+      - '.github/workflows/trace-signature-materialization.yml'
+      - 'analysis-input/EmwatMethods.bpl1'
+      - 'tools/trace_pe_target.py'
+      - 'tools/trace_td32_callers.py'
+      - 'tools/inspect_pe_va.py'
+permissions:
+  contents: read
+jobs:
+  trace:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pip install pefile capstone
+      - run: mkdir -p bpl-analysis
+      - name: Trace signData materializer and neighboring TIFF helper
+        run: |
+          python tools/trace_pe_target.py analysis-input/EmwatMethods.bpl1 0x004C17CC bpl-analysis/EmwatMethods-signature-PrintWordDoc-4C17CC.md 180
+          python tools/trace_pe_target.py analysis-input/EmwatMethods.bpl1 0x004A0A68 bpl-analysis/EmwatMethods-PrintWordDoc-4A0A68.md 100
+          python tools/trace_pe_target.py analysis-input/EmwatMethods.bpl1 0x004A0BA8 bpl-analysis/EmwatMethods-CreateImageFile-4A0BA8.md 180
+          python tools/trace_td32_callers.py analysis-input/EmwatMethods.bpl1 0x004C17CC bpl-analysis/EmwatMethods-callers-PrintWordDoc-4C17CC.md
+          python tools/trace_td32_callers.py analysis-input/EmwatMethods.bpl1 0x004A0BA8 bpl-analysis/EmwatMethods-callers-CreateImageFile-4A0BA8.md
+      - name: Resolve caption field interface methods
+        run: |
+          python tools/trace_pe_target.py analysis-input/EmwatMethods.bpl1 0x0061A77C bpl-analysis/EmwatMethods-WordRequestXML-slot-B4-61A77C.md 80
+          python tools/trace_pe_target.py analysis-input/EmwatMethods.bpl1 0x0061A8CC bpl-analysis/EmwatMethods-WordRequestXML-slot-B8-61A8CC.md 80
+          python tools/trace_pe_target.py analysis-input/EmwatMethods.bpl1 0x0061A5B4 bpl-analysis/EmwatMethods-WordRequestXML-slot-C0-61A5B4.md 80
+          python tools/trace_pe_target.py analysis-input/EmwatMethods.bpl1 0x00478730 bpl-analysis/EmwatMethods-WordConfigXML-slot-B4-478730.md 80
+          python tools/trace_pe_target.py analysis-input/EmwatMethods.bpl1 0x00478880 bpl-analysis/EmwatMethods-WordConfigXML-slot-B8-478880.md 80
+          python tools/trace_pe_target.py analysis-input/EmwatMethods.bpl1 0x00478B10 bpl-analysis/EmwatMethods-WordConfigXML-slot-C0-478B10.md 80
+          python tools/inspect_pe_va.py analysis-input/EmwatMethods.bpl1 0x0062FB64 --before 0x20 --after 0x60 > bpl-analysis/EmwatMethods-caption-factory-global-62FB64.md
+      - uses: actions/upload-artifact@v4
+        with:
+          name: emwat-signature-materialization-trace
+          path: bpl-analysis/*.md
+          if-no-files-found: error
