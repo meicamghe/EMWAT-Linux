@@ -412,3 +412,29 @@ The store enforces active-session protection independently of the GTK UI, includ
 ### Current decision
 
 No source-code mutation was justified by this review pass; changing behavior without the missing Almas protocol evidence would create guesswork. Continue with PR provenance/independent review, current-head workflow recheck, and evidence collection for finalization/signature mode and recovery restore. Keep PR #47 Draft and `main` unchanged. No repeated target-VM test is requested in this checkpoint.
+
+
+## 2026-12-19 — PR #47 commit-attribution and live CI second refresh
+
+The complete PR commits endpoint was fetched in both pages (100 + 31), then identities and parent counts were aggregated:
+- 131/131 commit records report GitHub author login `meicamghe`.
+- Committer login: `meicamghe` on 110 and `web-flow` on 21.
+- Exactly one commit in the 131 has multiple parents: `cd5cb24a2e`, titled `Merge PR #78: case-insensitive Writer image twin markers`.
+- Only seven commit subjects explicitly mention PR numbers (#60, #61, #62, #63, #65, #66, #78). Other PR-to-commit attribution must be reconstructed from PR head/base/merge metadata and ancestry, not inferred from subject text.
+- PR #47 has zero formal reviews and zero inline review comments at this refresh.
+
+This confirms the earlier attribution limitation more precisely: the branch history is predominantly linear and authored under one GitHub account, with web-flow used as committer on 21 records. That does not prove the changes are incorrect, but it does not provide independent authorship/review evidence either. Preserve the Draft state until independent review and origin-PR reconciliation are completed.
+
+### Live workflow refresh for exact PR head `869cfa8917acb16d6d3fb111ab60f709c2c48330`
+
+A second query of the live Actions API shows **7/8 PR workflows successful, 1/8 in progress**:
+- Success: integration tree integrity (`50455837061`), Ubuntu preview installer (`50455837071`), Python bridge transport (`50455837095`), LibreOffice UNO integration (`50455837030`), GTK desktop smoke (`50455837020`), Linux application Debian package (`50455837048`), Native image core (`50455837080`).
+- In progress: Ubuntu 26.04 offline installer (`50455837017`). Script validation has passed; dependency-complete bundle build is still in progress. Clean offline install, UNO metadata checks and artifact upload have not yet completed.
+- The Debian package job has now completed successfully; the earlier 6/8 snapshot is superseded by this 7/8 refresh.
+- A separate push tree-integrity run (`50455832725`) also succeeded.
+
+No new offline artifact is claimed for this head. The older candidate artifact remains tied only to code head `2a159b3a8bee9125c9fabd43dfe36a7351a3972d`. The current head's nine commits since that code head are documentation-only across three files; no runtime source or test change was introduced by them.
+
+### Decision
+
+Continue monitoring the one outstanding offline-installer workflow, reconcile all merged and abandoned source PRs against the 131-commit ancestry, and obtain an independent review. No merge to `main`, no production release, and no new target-VM test request.
