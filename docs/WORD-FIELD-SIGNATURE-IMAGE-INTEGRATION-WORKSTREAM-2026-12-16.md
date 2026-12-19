@@ -282,3 +282,23 @@ target. The Linux-to-Writer anchor mapping remains a separate final link.
 
 No production code change is justified by this pass. It is a static-artifact
 audit only; no Ubuntu runtime test or signature-image fix is claimed.
+
+
+## 2026-12-19 field-refresh follow-up
+
+The native image handoff is not a named AddPicture API in the bounded
+disassembly. The new trace shows a distinct field-based path:
+
+1. FillImageField stores the generated image path in a custom document
+   property or Word Field.Result.Text.
+2. GetDocFieldName recognizes DOCPROPERTY field codes.
+3. The before-print Word event obtains Document.Fields and invokes its update
+   operation, then logs Doc.Field.Update.
+
+This is evidence for a field-driven refresh mechanism; it does not prove the
+actual template field code is INCLUDEPICTURE, because the exact DOCX field
+code is not available in the sample and the binary contains no literal
+INCLUDEPICTURE token. The Writer equivalent still requires a same-document
+anchor/graphic crosswalk. The existing anchor-marker candidate inventory is
+the right diagnostic surface, but it must remain non-mutating until a real
+fixture proves the match.
