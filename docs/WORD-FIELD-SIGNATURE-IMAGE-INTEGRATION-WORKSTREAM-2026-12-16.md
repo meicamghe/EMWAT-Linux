@@ -319,3 +319,10 @@ signer anchor markers. The remaining unresolved fact is which existing Writer
 graphic object is anchored to the corresponding twin-field range in the
 real document. The historical diagnostic report only records Image1 without
 its anchor text; therefore automatic graphic mutation remains disabled.
+
+
+The Linux twin-field inventory now records Writer text-field enumeration
+indices for both members and flags the pair as ordered/reversed/missing/
+ambiguous. For native sign-end signature fields, only the end member can
+produce a graphic candidate; the start member remains a boundary marker.
+This narrows candidate mapping without enabling automatic mutation.
