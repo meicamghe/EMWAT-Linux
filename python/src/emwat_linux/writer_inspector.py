@@ -133,7 +133,9 @@ def inspect_writer_protection(document: object) -> WriterProtectionReport:
     """
     warnings: list[str] = []
     sources: set[str] = set()
-    known = False
+    protect_form_known = False
+    interop_known = False
+    sections_known = False
     protected = False
     mode: str | None = None
     enforced: bool | None = None
@@ -147,7 +149,7 @@ def inspect_writer_protection(document: object) -> WriterProtectionReport:
             value = settings.getPropertyValue("ProtectForm")
             if isinstance(value, bool):
                 protect_form = value
-                known = True
+                protect_form_known = True
                 if value:
                     protected = True
                     mode = "forms"
@@ -161,7 +163,7 @@ def inspect_writer_protection(document: object) -> WriterProtectionReport:
     if callable(get_property):
         try:
             grab_bag = _property_sequence_map(get_property("InteropGrabBag"))
-            known = True
+            interop_known = True
             form_hash_present = "FormPasswordHash" in grab_bag
             document_protection = _property_sequence_map(
                 grab_bag.get("DocumentProtection", ())
@@ -186,7 +188,7 @@ def inspect_writer_protection(document: object) -> WriterProtectionReport:
         try:
             sections = get_sections()
             names = tuple(sections.getElementNames())
-            known = True
+            sections_known = True
             for name in names:
                 section = sections.getByName(name)
                 try:
@@ -201,6 +203,10 @@ def inspect_writer_protection(document: object) -> WriterProtectionReport:
         except Exception:
             warnings.append("writer_protected_sections_unavailable")
 
+    # A clean result is trustworthy only when every independent protection
+    # surface was inspected. A positive detection remains protected even if
+    # another probe failed; otherwise any missing probe makes state unknown.
+    known = protect_form_known and interop_known and sections_known
     return WriterProtectionReport(
         inspection_available=known,
         is_protected=protected,
