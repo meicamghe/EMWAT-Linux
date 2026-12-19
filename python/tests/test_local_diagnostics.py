@@ -39,6 +39,65 @@ def test_writes_private_metadata_only_report(tmp_path):
     assert tmp_path.stat().st_mode & 0o777 == 0o700
 
 
+
+
+def test_reports_transient_signature_graphic_application_without_payload_or_url(tmp_path):
+    collector = LocalDiagnosticCollector(tmp_path)
+    path = collector.write_open_report(
+        session_id="signature-display-session",
+        evidence=None,
+        evidence_error=None,
+        template_mapping=None,
+        template_mapping_error=None,
+        image_mapping=None,
+        image_mapping_error=None,
+        asset_inventory=None,
+        asset_inventory_error=None,
+        field_catalog=None,
+        field_catalog_error=None,
+        signature_image_application_status="applied_transiently",
+        signature_image_application_error=None,
+        signature_image_targets=("Image1", "Image2"),
+    )
+    encoded = path.read_text(encoding="utf-8")
+    report = json.loads(encoded)
+    application = report["capture"]["signature_image_application"]
+    assert application == {
+        "status": "applied_transiently",
+        "error": None,
+        "targets": ["Image1", "Image2"],
+        "payload_bytes_included": False,
+        "graphic_urls_included": False,
+    }
+    assert report["privacy"]["signature_graphic_targets_included"] is True
+    assert report["privacy"]["signature_graphic_payloads_included"] is False
+    assert "file:///" not in encoded
+    assert "signature.png" not in encoded
+
+
+def test_rejects_unallowlisted_signature_application_error(tmp_path):
+    collector = LocalDiagnosticCollector(tmp_path)
+    try:
+        collector.write_open_report(
+            session_id="signature-invalid-error",
+            evidence=None,
+            evidence_error=None,
+            template_mapping=None,
+            template_mapping_error=None,
+            image_mapping=None,
+            image_mapping_error=None,
+            asset_inventory=None,
+            asset_inventory_error=None,
+            field_catalog=None,
+            field_catalog_error=None,
+            signature_image_application_status="failed",
+            signature_image_application_error="private-document-path",
+        )
+    except ValueError as exc:
+        assert "invalid_signature_image_application_error" in str(exc)
+    else:
+        raise AssertionError("unallowlisted signature error was accepted")
+
 def test_retention_is_bounded(tmp_path):
     collector = LocalDiagnosticCollector(tmp_path, retain=2)
     for index in range(3):
