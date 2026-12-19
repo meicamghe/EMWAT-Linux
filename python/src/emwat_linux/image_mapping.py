@@ -113,11 +113,20 @@ def inspect_word_image_mapping(
         # Native FillImgFldsForPrint selects sign-end Word fields using
         # ^sign.*end[0-2]?[0-9]?$; retain that field-aware selection as
         # metadata, without guessing which image payload belongs to it.
-        if any(
+        is_native_sign_end = any(
             re.fullmatch(r"sign.*end[0-2]?[0-9]?", member, re.IGNORECASE)
             for member in members
-        ):
+        )
+        if is_native_sign_end:
             native_sign_end_indices.append(field_index)
+        # Native FillImgFldsForPrint selects the sign-end Word field, not the
+        # start marker. For signature twin pairs, only the end member is a
+        # valid graphic-name/anchor candidate; start remains a range boundary.
+        mapping_members = (
+            (identifier.second,)
+            if is_native_sign_end and identifier.second
+            else members
+        )
         if identifier.first and identifier.second:
             start_present = identifier.first.casefold() in writer_docinfo_field_names
             end_present = identifier.second.casefold() in writer_docinfo_field_names
@@ -156,7 +165,7 @@ def inspect_word_image_mapping(
             ))
         matches: list[ImageStructureCandidate] = []
         field_ambiguous = False
-        for member in members:
+        for member in mapping_members:
             exact = tuple(name for name in graphic_names if name == member)
             if len(exact) == 1:
                 matches.append(ImageStructureCandidate(
