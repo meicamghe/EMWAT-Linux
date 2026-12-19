@@ -21,6 +21,11 @@ jobs:
           python-version: '3.12'
       - run: pip install pefile capstone
       - run: mkdir -p bpl-analysis
+      - name: Inspect caption XML VMT dispatch tables
+        run: |
+          python tools/inspect_pe_va.py analysis-input/EmwatMethods.bpl1 0x0061861C --before 0x20 --after 0x120 > bpl-analysis/EmwatMethods-TXMLCaptionType-VMT-61861C.md
+          python tools/inspect_pe_va.py analysis-input/EmwatMethods.bpl1 0x00476704 --before 0x20 --after 0x120 > bpl-analysis/EmwatMethods-TXMLCaptionType-VMT-476704.md
+          python tools/inspect_pe_va.py analysis-input/EmwatMethods.bpl1 0x004751E4 --before 0x20 --after 0x140 > bpl-analysis/EmwatMethods-TXMLFieldType-VMT-4751E4.md
       - name: Decode caption item attribute keys
         run: |
           python tools/inspect_pe_va.py analysis-input/EmwatMethods.bpl1 0x004C2D68 --before 0x10 --after 0x50 > bpl-analysis/EmwatMethods-GetCaptionItems-key-1.md
