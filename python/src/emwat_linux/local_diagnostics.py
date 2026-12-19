@@ -377,6 +377,9 @@ class LocalDiagnosticCollector:
         word_config_apply_report: object | None = None,
         word_config_apply_error: str | None = None,
         auxiliary_parameters: Mapping[str, str] | None = None,
+        signature_image_application_status: str | None = None,
+        signature_image_application_error: str | None = None,
+        signature_image_targets: tuple[str, ...] = (),
     ) -> Path:
         self.root.mkdir(mode=0o700, parents=True, exist_ok=True)
         try:
@@ -384,6 +387,47 @@ class LocalDiagnosticCollector:
         except OSError:
             pass
         created = datetime.now(timezone.utc).isoformat()
+        allowed_signature_statuses = frozenset({
+            "not_attempted",
+            "no_staged_segments",
+            "staging_failed",
+            "inventory_unavailable",
+            "skipped_no_exact_mapping",
+            "applied_transiently",
+            "failed",
+        })
+        allowed_signature_errors = frozenset({
+            "invalid_staged_signature_segment",
+            "unexpected_staged_external_parameter",
+            "staged_signature_field_not_in_word_config",
+            "staged_signature_field_not_external_image",
+            "staged_signature_field_has_no_twin_end",
+            "signature_twin_occurrence_not_unique",
+            "signature_twin_candidate_mismatch",
+            "signature_graphic_target_missing",
+            "duplicate_writer_graphic_target",
+            "staged_signature_image_unavailable",
+            "signature_segment_occurrence_gap",
+            "signature_twin_candidate_count_mismatch",
+            "duplicate_signature_segment_occurrence",
+            "unsupported_image_payload_format",
+            "unsupported_image_mimetype",
+            "writer_graphic_payload_mimetype_mismatch",
+            "writer_graphic_container_unavailable",
+            "writer_graphic_update_failed",
+            "writer_graphic_update_failed_and_rollback_incomplete",
+            "unsupported_writer_graphic_mimetype",
+            "signature_graphic_target_not_found",
+            "signature_graphic_update_failed",
+        })
+        if signature_image_application_status is not None and signature_image_application_status not in allowed_signature_statuses:
+            raise ValueError("invalid_signature_image_application_status")
+        if signature_image_application_error is not None and signature_image_application_error not in allowed_signature_errors:
+            raise ValueError("invalid_signature_image_application_error")
+        if not isinstance(signature_image_targets, tuple) or any(
+            not isinstance(name, str) or not name for name in signature_image_targets
+        ):
+            raise TypeError("invalid_signature_image_targets")
         report = {
             "schema": "emwat-linux-open-diagnostic-v1",
             "created_utc": created,
@@ -405,6 +449,8 @@ class LocalDiagnosticCollector:
                 "word_config_values_included": False,
                 "auxiliary_parameter_values_included": False,
                 "letter_images_parameter_metadata_included": auxiliary_parameters is not None,
+                "signature_graphic_targets_included": bool(signature_image_targets),
+                "signature_graphic_payloads_included": False,
             },
             "capture": {
                 "word_writer_evidence": _metadata(evidence) if evidence is not None else None,
@@ -422,6 +468,13 @@ class LocalDiagnosticCollector:
                 "letter_images_parameter_metadata": _letter_images_parameter_metadata(
                     auxiliary_parameters
                 ),
+                "signature_image_application": {
+                    "status": signature_image_application_status or "not_attempted",
+                    "error": signature_image_application_error,
+                    "targets": list(signature_image_targets),
+                    "payload_bytes_included": False,
+                    "graphic_urls_included": False,
+                },
                 "asset_inventory_error": asset_inventory_error,
                 "field_catalog": _metadata(field_catalog) if field_catalog is not None else None,
                 "field_catalog_error": field_catalog_error,
