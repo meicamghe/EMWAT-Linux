@@ -29,6 +29,7 @@ def _request(
     status: str | None = None,
     include_permission: bool = False,
     include_setting: bool = False,
+    setting_name: str = "Direction",
 ):
     fields = [
         f'<field id="letterId" mimetype="text/plain">{letter_id}</field>',
@@ -45,7 +46,7 @@ def _request(
     root_status = f' status="{status}"' if status is not None else ""
     permission_xml = '<permission allowSave="true"/>' if include_permission else ""
     settings_xml = (
-        '<settings><setting name="Direction">PRIVATE-SETTING-VALUE</setting></settings>'
+        f'<settings><setting name="{setting_name}">PRIVATE-SETTING-VALUE</setting></settings>'
         if include_setting
         else ""
     )
@@ -194,6 +195,28 @@ class PayloadCaptureReportTests(unittest.TestCase):
             self.assertEqual(summary["word_document_metadata"]["status"], "unrecognized")
             self.assertNotIn("PRIVATE-STATUS-SENTINEL", output)
             self.assertTrue(summary["privacy"]["contains_word_config_protocol_state"])
+
+    def test_capture_report_redacts_unrecognized_setting_names(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            capture = LocalPayloadCapture(Path(temporary) / "captures").capture(
+                _request(
+                    letter_id="",
+                    registration_no="REG",
+                    signature=None,
+                    letter_images=None,
+                    include_setting=True,
+                    setting_name="PRIVATE-SETTING-NAME-SENTINEL",
+                ),
+                session_id="unknown-setting-session",
+            )
+            summary = summarize_capture(capture)
+            output = json.dumps(summary, ensure_ascii=False)
+            self.assertEqual(summary["word_document_metadata"]["setting_names"], [])
+            self.assertEqual(
+                summary["word_document_metadata"]["unrecognized_setting_count"], 1
+            )
+            self.assertNotIn("PRIVATE-SETTING-NAME-SENTINEL", output)
+            self.assertNotIn("PRIVATE-SETTING-VALUE", output)
 
     def test_capture_report_rejects_invalid_directory_and_capture_id_mismatch(self):
         with tempfile.TemporaryDirectory() as temporary:
