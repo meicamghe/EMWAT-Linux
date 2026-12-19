@@ -169,6 +169,10 @@ class PayloadCaptureReportTests(unittest.TestCase):
                 "private-signature-image",
             ):
                 self.assertNotIn(secret, output)
+            self.assertTrue(all(
+                "sha256" not in item
+                for item in first_summary["capture_files"].values()
+            ))
             self.assertFalse(first_summary["privacy"]["contains_signature_bytes"])
             self.assertFalse(first_summary["privacy"]["contains_document_bytes"])
             self.assertTrue(first_summary["privacy"]["contains_word_config_protocol_state"])
