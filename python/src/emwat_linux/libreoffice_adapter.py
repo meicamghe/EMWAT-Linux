@@ -405,6 +405,7 @@ class _OfficeHandle:
         self.saved_state_is_original = False
         self.saved_snapshot_error: Exception | None = None
         self.saved_snapshot_in_progress = False
+        self.export_succeeded = False
         self._closed_once = False
         self.close_trace = CloseLifecycleTrace()
         self.word_writer_evidence: WordWriterEvidenceReport | None = None
@@ -1237,6 +1238,7 @@ class LibreOfficeAdapter:
             ):
                 raise RuntimeError("libreoffice_export_not_supported_word_container")
             self._record_lifecycle(handle.recovery_session_id, "export_completed")
+            handle.export_succeeded = True
             # Recovery lease release and empty-session removal are centralized
             # in _cleanup, after the document/process lease is safely closed.
             return payload
@@ -1296,7 +1298,12 @@ class LibreOfficeAdapter:
             except Exception as exc:
                 handle.recovery_error = exc
         try:
-            if not self._recovery_store.has_snapshot(handle.recovery_session_id):
+            # A successfully returned final document makes its periodic
+            # recovery snapshot obsolete. On every failed/ambiguous close or
+            # export path, retain a real snapshot for the Recovery UI.
+            if handle.export_succeeded or not self._recovery_store.has_snapshot(
+                handle.recovery_session_id
+            ):
                 self._recovery_store.remove_session(handle.recovery_session_id)
         except Exception as exc:
             handle.recovery_error = exc
