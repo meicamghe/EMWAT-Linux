@@ -18,6 +18,19 @@ The third sample was authored by the user and had **not yet reached final signin
 
 ReadOnly=False is the Word object's property and must not be interpreted as proof that the Almas letter is editable. ProtectionType is recorded as raw Word metadata; it is not, by itself, a complete description of Almas permissions or lifecycle state.
 
+## User-confirmed finalization and signature-mode rule
+
+The user has now clarified the actual Almas workflow rule: **when a letter is finalized, if its signature mode is configured as an image signature, the signature image is inserted and the letter becomes read-only.** This is stronger evidence than the earlier three-sample correlation and changes how the states must be interpreted.
+
+Consequences:
+- Finalization and signature mode are separate conditions. Image presence is expected only when the letter reaches finalization **and** the applicable signature mode is image-based.
+- A finalized read-only letter without an image is not necessarily a failure: its signature mode may not be image-based (or it may have a different signer/signature configuration).
+- An unsigned draft has no final-signature image yet, even if its template already contains `SignOf...` fields.
+- The read-only transition is part of the finalization behavior described by the user; do not infer it from Word's `ReadOnly` property alone. Preserve the observed Almas behavior and separately inspect Word protection metadata.
+- Implementation must not insert images based solely on `SignOf...` field presence. It must use the actual finalization/signature-mode data from the same document/request once that boundary is instrumented.
+
+Accordingly, sample A (finalized/read-only, no image) and sample B (finalized/read-only, two images) should be treated as two finalized outcomes with potentially different signature modes/configurations. Sample C remains an unfinalized user-authored draft.
+
 ## Findings supported by the captures
 
 1. **The presence of the four SignOf... body fields is not sufficient to predict signature images.** Samples B and C both contain the four sign-related fields, while only B contains inline images. Sample A has neither those four fields nor inline images.
@@ -41,14 +54,14 @@ ReadOnly=False is the Word object's property and must not be interpreted as proo
 
 ## Remaining evidence needed
 
-1. Capture the same draft before and after its actual final-signing action, using a fresh per-document report, to isolate which fields, registration metadata, and image objects change at finalization.
+1. If practical, capture the same draft immediately before and after its actual final-signing action, recording the selected signature mode and the read-only transition, to verify the precise field and image changes.
 2. For the signed sample, correlate the same document's native input/temporary image source, image metadata, Word field/anchor, and final Word graphic. Keep raw documents and signature bytes local; share metadata-only evidence.
 3. Instrument the actual EMWAT request handler and response serialization to record Almas-to-EMWAT ingress and EMWAT-to-Almas egress. Word COM snapshots alone cannot provide these.
 4. Keep each open document in an independent capture session and finalize its report when that document closes, so multiple simultaneously open letters cannot be mixed.
 
 ## Status
 
-- **Confirmed by user:** Sample C is user-authored and was not finally signed at capture time.
+- **Confirmed by user:** Sample C is user-authored and was not finally signed at capture time. On finalization, an image is inserted when the selected signature mode is image-based, and the letter becomes read-only.
 - **Observed in reports:** the structural counts and metadata summarized above.
 - **Supported interpretation:** the three samples represent different letter lifecycle states.
-- **Not yet proven:** the exact final-signing transition, signature-image source/mapping, and actual Almas/EMWAT request-response contents.
+- **Not yet proven:** the exact native signature-mode/request fields, image source and signer-to-image mapping, and actual Almas/EMWAT request-response contents.
