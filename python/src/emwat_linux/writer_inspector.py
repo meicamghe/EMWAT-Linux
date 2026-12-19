@@ -19,6 +19,7 @@ class WriterTextFieldInfo:
     anchor_present: bool = False
     anchor_text_length_chars: int | None = None
     anchor_marker_kind: str | None = None
+    anchor_start_offset: int | None = None
     paragraph_adjustment: str | None = None
     paragraph_writing_mode: str | None = None
     paragraph_last_line_adjustment: str | None = None
@@ -38,6 +39,7 @@ class WriterGraphicObjectInfo:
     anchor_present: bool = False
     anchor_text_length_chars: int | None = None
     anchor_marker_kind: str | None = None
+    anchor_start_offset: int | None = None
 
 
 @dataclass(frozen=True)
@@ -52,6 +54,7 @@ class WriterTextFrameInfo:
     anchor_text_length_chars: int | None = None
     text_length_chars: int | None = None
     anchor_marker_kind: str | None = None
+    anchor_start_offset: int | None = None
 
 
 @dataclass(frozen=True)
@@ -296,31 +299,58 @@ def _known_anchor_marker_kind(text: str) -> str | None:
     return None
 
 
+def _anchor_document_offset(
+    document: object, anchor: object, warning_prefix: str, warnings: list[str]
+) -> int | None:
+    """Return a text-only offset for an anchor; never retain the selected text."""
+    try:
+        text = document.getText()
+        cursor = text.createTextCursor()
+        start = anchor.getStart()
+        cursor.gotoRange(start, True)
+        selected_text = cursor.getString()
+    except Exception:
+        warnings.append(f"{warning_prefix}_anchor_position_unavailable")
+        return None
+    return len(selected_text) if isinstance(selected_text, str) else None
+
+
 def _anchor_metadata(
-    content: object, warning_prefix: str, warnings: list[str]
-) -> tuple[bool, int | None, str | None]:
+    document: object, content: object, warning_prefix: str, warnings: list[str]
+) -> tuple[bool, int | None, str | None, int | None]:
     getter = getattr(content, "getAnchor", None)
     if not callable(getter):
         warnings.append(f"{warning_prefix}_anchor_unavailable")
-        return False, None, None
+        return False, None, None, None
     try:
         anchor = getter()
     except Exception:
         warnings.append(f"{warning_prefix}_anchor_unavailable")
-        return False, None, None
+        return False, None, None, None
     if anchor is None:
-        return False, None, None
+        return False, None, None, None
     get_string = getattr(anchor, "getString", None)
     if not callable(get_string):
-        return True, None, None
+        return True, None, None, _anchor_document_offset(
+            document, anchor, warning_prefix, warnings
+        )
     try:
         anchor_text = get_string()
     except Exception:
         warnings.append(f"{warning_prefix}_anchor_text_length_unavailable")
-        return True, None, None
+        return True, None, None, _anchor_document_offset(
+            document, anchor, warning_prefix, warnings
+        )
     if not isinstance(anchor_text, str):
-        return True, None, None
-    return True, len(anchor_text), _known_anchor_marker_kind(anchor_text)
+        return True, None, None, _anchor_document_offset(
+            document, anchor, warning_prefix, warnings
+        )
+    return (
+        True,
+        len(anchor_text),
+        _known_anchor_marker_kind(anchor_text),
+        _anchor_document_offset(document, anchor, warning_prefix, warnings),
+    )
 
 
 
@@ -364,11 +394,12 @@ def _paragraph_layout(
     )
 
 def _shape_metadata(
+    document: object,
     content: object,
     property_names: tuple[str, ...],
     warning_prefix: str,
     warnings: list[str],
-) -> tuple[str | None, int | None, int | None, bool | None, str | None, bool | None, bool, int | None, str | None]:
+) -> tuple[str | None, int | None, int | None, bool | None, str | None, bool | None, bool, int | None, str | None, int | None]:
     def read(name: str) -> object | None:
         if name not in property_names:
             return None
@@ -407,12 +438,13 @@ def _shape_metadata(
             graphic_url_kind = "private"
         else:
             graphic_url_kind = "other"
-    anchor_present, anchor_text_length, anchor_marker_kind = _anchor_metadata(
-        content, warning_prefix, warnings
+    anchor_present, anchor_text_length, anchor_marker_kind, anchor_start_offset = _anchor_metadata(
+        document, content, warning_prefix, warnings
     )
     return (
         anchor_type, width, height, visible, graphic_url_kind,
         graphic_data_available, anchor_present, anchor_text_length, anchor_marker_kind,
+        anchor_start_offset,
     )
 
 
@@ -459,8 +491,8 @@ def _text_fields(document: object, warnings: list[str]) -> tuple[WriterTextField
             except Exception:
                 custom_property_name = None
                 warnings.append("custom_text_field_name_unavailable")
-        anchor_present, anchor_text_length, anchor_marker_kind = _anchor_metadata(
-            field, "text_field", warnings
+        anchor_present, anchor_text_length, anchor_marker_kind, anchor_start_offset = _anchor_metadata(
+            document, field, "text_field", warnings
         )
         (
             paragraph_adjustment,
@@ -478,6 +510,7 @@ def _text_fields(document: object, warnings: list[str]) -> tuple[WriterTextField
                 anchor_present=anchor_present,
                 anchor_text_length_chars=anchor_text_length,
                 anchor_marker_kind=anchor_marker_kind,
+                anchor_start_offset=anchor_start_offset,
                 paragraph_adjustment=paragraph_adjustment,
                 paragraph_writing_mode=paragraph_writing_mode,
                 paragraph_last_line_adjustment=paragraph_last_line_adjustment,
@@ -510,7 +543,8 @@ def _graphic_object_details(
             (
                 anchor_type, width, height, visible, graphic_url_kind,
                 graphic_data_available, anchor_present, anchor_text_length, anchor_marker_kind,
-            ) = _shape_metadata(graphic, properties, "graphic_object", warnings)
+                anchor_start_offset,
+            ) = _shape_metadata(document, graphic, properties, "graphic_object", warnings)
             details.append(WriterGraphicObjectInfo(
                 name=name,
                 property_names=properties,
@@ -523,6 +557,7 @@ def _graphic_object_details(
                 anchor_present=anchor_present,
                 anchor_text_length_chars=anchor_text_length,
                 anchor_marker_kind=anchor_marker_kind,
+                anchor_start_offset=anchor_start_offset,
             ))
         except Exception:
             warnings.append("graphic_object_properties_unavailable")
@@ -550,7 +585,8 @@ def _text_frame_details(
             (
                 anchor_type, width, height, visible, _url_kind,
                 _graphic_data_available, anchor_present, anchor_length, anchor_marker_kind,
-            ) = _shape_metadata(frame, properties, "text_frame", warnings)
+                anchor_start_offset,
+            ) = _shape_metadata(document, frame, properties, "text_frame", warnings)
             text_length = None
             get_text = getattr(frame, "getText", None)
             if callable(get_text):
@@ -570,6 +606,7 @@ def _text_frame_details(
                 anchor_text_length_chars=anchor_length,
                 text_length_chars=text_length,
                 anchor_marker_kind=anchor_marker_kind,
+                anchor_start_offset=anchor_start_offset,
             ))
         except Exception:
             warnings.append("text_frame_properties_unavailable")
