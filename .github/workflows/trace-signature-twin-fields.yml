@@ -1,0 +1,34 @@
+name: Trace EMWAT signature twin-field handoff
+on:
+  push:
+    paths:
+      - '.github/workflows/trace-signature-twin-fields.yml'
+      - 'analysis-input/EmwatMethods.bpl1'
+      - 'tools/trace_pe_target.py'
+      - 'tools/trace_td32_procedure.py'
+      - 'tools/trace_td32_callers.py'
+permissions:
+  contents: read
+jobs:
+  trace:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pip install pefile capstone
+      - run: mkdir -p bpl-analysis
+      - name: Trace twin-field resolver and image coordinator
+        run: |
+          python tools/trace_pe_target.py analysis-input/EmwatMethods.bpl1 0x004C02EC bpl-analysis/EmwatMethods-FindTwinField-4C02EC.md 520
+          python tools/trace_pe_target.py analysis-input/EmwatMethods.bpl1 0x004C0410 bpl-analysis/EmwatMethods-AddImagesToDoc-4C0410.md 360
+          python tools/trace_td32_procedure.py analysis-input/EmwatMethods.bpl1 0x004C02EC bpl-analysis/EmwatMethods-FindTwinField-full-4C02EC.md --skip-data
+          python tools/trace_td32_procedure.py analysis-input/EmwatMethods.bpl1 0x004C0410 bpl-analysis/EmwatMethods-AddImagesToDoc-full-4C0410.md --skip-data
+          python tools/trace_td32_callers.py analysis-input/EmwatMethods.bpl1 0x004C02EC bpl-analysis/EmwatMethods-callers-FindTwinField-4C02EC.md
+          python tools/trace_td32_callers.py analysis-input/EmwatMethods.bpl1 0x004C0410 bpl-analysis/EmwatMethods-callers-AddImagesToDoc-4C0410.md
+      - uses: actions/upload-artifact@v4
+        with:
+          name: emwat-signature-twin-field-trace
+          path: bpl-analysis/*.md
+          if-no-files-found: error
