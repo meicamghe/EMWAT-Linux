@@ -429,11 +429,15 @@ class _OfficeHandle:
 
 
 class LibreOfficeAdapter:
-    """Launch an isolated visible LibreOffice process for each document.
+    """Manage LibreOffice document sessions in isolated or primary-profile mode.
 
-    A private profile and private loopback UNO port prevent cross-session
-    document/profile collisions. The adapter expects python-uno to be available
-    to the Python interpreter running this bridge (usually via distro packages).
+    The default mode launches an isolated process/profile per document. The
+    production application explicitly enables primary-profile mode, where one
+    bridge-owned process and UNO desktop serve multiple document leases while
+    the user's standard LibreOffice profile remains under exclusive ownership.
+    Both modes use a private loopback UNO listener. The adapter expects
+    python-uno to be available to the bridge interpreter (normally via distro
+    packages).
     """
 
     def __init__(
