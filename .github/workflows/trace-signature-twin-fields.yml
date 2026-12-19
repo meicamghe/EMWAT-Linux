@@ -32,6 +32,11 @@ jobs:
           python tools/inspect_pe_va.py analysis-input/EmwatMethods.bpl1 0x004C2D84 --before 0x10 --after 0x50 > bpl-analysis/EmwatMethods-GetCaptionItems-key-2.md
           python tools/inspect_pe_va.py analysis-input/EmwatMethods.bpl1 0x004C2DA4 --before 0x10 --after 0x50 > bpl-analysis/EmwatMethods-GetCaptionItems-key-3.md
           python tools/inspect_pe_va.py analysis-input/EmwatMethods.bpl1 0x004C2DC8 --before 0x10 --after 0x50 > bpl-analysis/EmwatMethods-GetCaptionItems-key-4.md
+      - name: Trace caption-to-Word-field index resolver
+        run: |
+          python tools/trace_pe_target.py analysis-input/EmwatMethods.bpl1 0x004C2EFC bpl-analysis/EmwatMethods-GetDocFieldIndexForCaption-4C2EFC.md 420
+          python tools/trace_td32_procedure.py analysis-input/EmwatMethods.bpl1 0x004C2EFC bpl-analysis/EmwatMethods-GetDocFieldIndexForCaption-full-4C2EFC.md --skip-data
+          python tools/trace_td32_callers.py analysis-input/EmwatMethods.bpl1 0x004C2EFC bpl-analysis/EmwatMethods-callers-GetDocFieldIndexForCaption-4C2EFC.md
       - name: Trace native per-field image-list retrieval
         run: |
           python tools/trace_pe_target.py analysis-input/EmwatMethods.bpl1 0x004CCBBC bpl-analysis/EmwatMethods-GetTwinImageListItem-4CCBBC.md 260
