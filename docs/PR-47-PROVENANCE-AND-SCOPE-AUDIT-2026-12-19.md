@@ -192,3 +192,60 @@ The API still reports zero formal reviews and zero inline review comments.
 The latest commit-count and review-state check therefore reinforces the
 existing decision: do not mark the PR ready for review/merge until an
 independent reviewer and complete source-PR provenance map are available.
+
+
+## 2026-12-19 — source PR ancestry reconciliation (live API)
+
+A fresh read of PR #47's commit endpoint returned 132 commits across two pages. A separate closed-PR query scoped to base branch `integration/reconcile-main-20261215` returned 30 source PRs. Their GitHub `merged_at`, `merge_commit_sha`, and `head.sha` values were compared against the exact PR #47 commit list.
+
+### Confirmed merged source PRs — 21
+
+For each PR below, GitHub reports a non-null `merged_at` and its recorded `merge_commit_sha` is present in the 132-commit PR #47 history:
+
+| PR | Topic |
+|---:|---|
+| 48 | LibreOffice owned process-group lifecycle correlation |
+| 54 | Safe signData and multi-signer diagnostics |
+| 56 | Shared LibreOffice primary-profile lifecycle |
+| 57 | Windows live Word signature capture evidence |
+| 58 | Cross-reference Windows signature capture and native image path |
+| 59 | Protected-letter Writer roundtrip test |
+| 60 | SignData decoded segments are image paths |
+| 61 | Failed document-open cleanup with shared LibreOffice |
+| 62 | Shared-profile and SignData merge checkpoint |
+| 63 | LibreOffice profile-lock symlink handling |
+| 65 | Safe initialization of missing primary profile |
+| 66 | Sanitized Word/signature evidence reconciliation |
+| 69 | Preserve protected Word documents before automatic field updates |
+| 70 | Public ECR mirror for Ubuntu 26.04 installer tests |
+| 71 | Reject group-writable LibreOffice profile paths |
+| 72 | Primary-profile CI/offline artifact evidence |
+| 73 | Image payload integrity validation before Writer insertion |
+| 74 | Image payload integrity CI evidence |
+| 75 | Library evidence reconciliation for Word/signature mapping |
+| 76 | Cross-process active Writer Recovery leases |
+| 78 | Case-insensitive Writer image twin markers |
+
+### Closed without merge — 9
+
+The following PRs have null `merged_at`. Their head SHA and reported merge-commit field are both absent from the PR #47 commit list, so their contents are **not** counted as integrated on the basis of their PR records:
+
+| PR | Topic | Disposition |
+|---:|---|---|
+| 49 | Draft primary-profile session-owner design | closed, not merged |
+| 50 | Draft Word field/signature integration workstream | closed, not merged |
+| 51 | Keep letterImages opaque in diagnostics | closed, not merged |
+| 52 | Two-signer live Word capture evidence | closed, not merged |
+| 53 | Discover indexed signer field pairs | closed, not merged |
+| 55 | Primary-profile office-manager foundation | closed, not merged |
+| 64 | Earlier safe primary-profile bootstrap attempt | closed, not merged |
+| 67 | Earlier Recovery active-snapshot protection attempt | closed, not merged |
+| 68 | Earlier Recovery active-snapshot protection attempt | closed, not merged |
+
+The 21/9 reconciliation closes the source-PR mapping for all 30 PRs created against this integration base. It is not a complete attribution of every direct commit in the 132-commit integration chain. All 132 commit records still report author login `meicamghe`; 21 report `web-flow` as committer; exactly one commit has multiple parents (the PR #78 merge commit). Only seven commit subjects explicitly mention PR numbers. Do not equate this attribution evidence with independent code review.
+
+### Exact current-head CI and review status
+
+At exact head `b0f0cbd27f7c0d472fd3fcc84d56f26451f17636`, all eight PR workflows succeeded (run IDs: 50455974849, 50455974876, 50455974884, 50455974903, 50455974848, 50455974898, 50455974869, 50455974846). The offline installer run installed in a clean container with networking disabled, verified supported Ubuntu 26.04 UNO binding metadata, and uploaded candidate artifact 17296797764 (126,156,357 bytes; SHA-256 `da4c25ea425674dd772bde02adc9d6dda674b723d69ae967504993d40f29c5a2`). This is CI evidence, not production approval.
+
+PR #47 remains open and Draft with 443 changed files and 132 commits. GitHub reports zero formal reviews and zero inline review comments. `main` remains unchanged at `81414472e7b1a4e401e59d301d4b7c3d76841bdc`. Keep Draft until independent review and remaining target acceptance/licensing gates are complete.
