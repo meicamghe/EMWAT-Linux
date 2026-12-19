@@ -12,6 +12,7 @@ TARGET_CLASSES = (
     "TSetOfSinglePageImages", "TProcessResult", "TScanCommand",
     "TEmwatMethod", "TEditWordDocument", "TScanDocument", "TWordViwer", "TEDPController",
     "TXMLResponseScanType", "TXMLScanedImageType", "TXMLConfigType", "TXMLOutputType",
+    "TXMLFieldType", "TXMLCaptionType", "TXMLCaptionsType", "TXMLItemType",
     "TEmwatDocPrintHandler", "TWordDocument", "TWordFields", "TWordField",
     "TWordFieldCollection", "TCaptionItem", "T7zArchive", "T7zPlugin", "T7zInArchive", "T7zOutArchive",
 )
