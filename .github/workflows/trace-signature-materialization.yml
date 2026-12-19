@@ -149,7 +149,7 @@ jobs:
           pe = pefile.PE("analysis-input/EmwatMethods.bpl1")
           image_base = pe.OPTIONAL_HEADER.ImageBase
           for index, section in enumerate(pe.sections):
-              name = section.Name.rstrip(b"\\0").decode("ascii", "replace")
+              name = section.Name.decode("ascii", "replace").replace(chr(0), "")
               start = image_base + section.VirtualAddress
               end = start + section.SizeOfRawData
               if not section.SizeOfRawData:
