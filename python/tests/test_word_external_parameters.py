@@ -163,6 +163,29 @@ class ExternalParameterBindingTests(unittest.TestCase):
             self.assertEqual(os.stat(item.path).st_mode & 0o777, 0o600)
             self.assertEqual(os.stat(root).st_mode & 0o777, 0o700)
 
+
+
+    def test_staged_segment_indices_follow_native_accepted_path_list(self):
+        parsed = config(
+            "<word-document><fields><field id='A' paramId='signData' "
+            "encryption='base64' separator='|'/></fields></word-document>"
+        )
+        short_payload = b"short"
+        valid_payload = b"V" * 1024
+        value = "|".join((
+            base64.b64encode(short_payload).decode("ascii"),
+            base64.b64encode(valid_payload).decode("ascii"),
+        ))
+        binding = resolve_external_parameter_bindings(parsed, {"signData": value})[0]
+        decoded = decode_external_parameter_segments(binding)
+        self.assertEqual([item.segment_index for item in decoded], [0, 1])
+        with TemporaryDirectory() as temp:
+            staged = stage_external_parameter_segments(decoded, Path(temp) / "assets")
+            self.assertEqual(len(staged), 1)
+            self.assertEqual(staged[0].segment_index, 0)
+            self.assertEqual(staged[0].source_segment_index, 1)
+            self.assertEqual(staged[0].path.read_bytes(), valid_payload)
+
     def test_staging_skips_segments_below_native_minimum(self):
         parsed = config(
             "<word-document><fields><field id='A' paramId='signData' "
