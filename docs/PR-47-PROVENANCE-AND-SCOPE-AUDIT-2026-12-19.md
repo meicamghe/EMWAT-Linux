@@ -121,3 +121,40 @@ paths, a full review of 121/122 individual commit patches, or a full audit of
 all 80 workflow definitions. PR #47 remains open and Draft; `main` remains
 unchanged. Do not merge until the remaining scope, provenance, workflow and
 acceptance reviews are explicitly closed.
+
+## Complete static scan of all 80 changed workflow files — 2026-12-19
+
+All 80 workflow files in the PR changed-file set were fetched and scanned for
+trigger types, token permissions, secret references, action references and
+artifact retention settings. Results:
+
+- `pull_request_target`: **0** occurrences.
+- `workflow_run`: **0** occurrences.
+- Explicit write permissions / `write-all`: **0** occurrences.
+- Secret references: **1**, to `secrets.GITHUB_TOKEN` in
+  `analyze-emwat-service-dispatch.yml`; that workflow declares
+  `contents: read` and `actions: read` to download a preserved run artifact.
+  No other named secret reference was found.
+- Workflows uploading artifacts: **72**.
+- Uploading workflows with explicit `retention-days`: **9**.
+- Uploading workflows without an explicit retention override: **63**; these
+  inherit the repository's configured default retention. The static scan does
+  not establish the repository-level default value.
+- Action references are predominantly major-version tags such as
+  `actions/checkout@v4`, `actions/setup-python@v5` and
+  `actions/upload-artifact@v4`. One workflow,
+  `delphi-rtti-probe.yml`, references `dtolnay/rust-toolchain@stable`,
+  a moving channel rather than an immutable commit SHA.
+
+No direct high-privilege trigger or write-token issue was found in this
+workflow scan. However, artifact-retention consistency is a concrete review
+item: the historical 30-day retention objective is not uniformly expressed
+across the 72 artifact-producing workflows. Before merge, decide whether the
+63 workflows should receive an explicit bounded retention (for example 30
+days), and pin the one moving `@stable` action reference to a reviewed
+immutable revision. This audit records findings only; it does not change
+workflow behavior or artifact settings.
+
+This is a static configuration scan, not execution-level proof of all
+third-party action behavior, repository-level token policy, or artifact
+audience/access settings.
