@@ -684,3 +684,19 @@ now retain repeated twin-field occurrences as ordered candidate pairs rather
 than treating every duplicate name as ambiguous. Unmatched starts/ends and
 reversed sequences are reported explicitly. This mirrors native sequential
 name resolution but does not infer a signer identity or apply a graphic.
+
+
+## Same-document Writer anchor-position mapping (2026-12-19)
+
+Writer inspection now records only the character offset of each text-field,
+graphic, and text-frame anchor from the beginning of the document. The
+selected text is discarded; only its length is retained. The image mapper
+uses the exact ordered twin-field pair to locate a unique graphic whose
+anchor falls between the start and end field offsets. An anchor exactly at
+the end field is classified separately from a graphic merely inside the
+range. Multiple graphics in the same range remain ambiguous.
+
+This supplies the missing structural evidence without exposing document text
+or modifying the document. The resulting candidates are still read-only;
+automatic GraphicURL replacement remains disabled until a real fixture
+confirms the field-to-graphic association and segment cardinality.
