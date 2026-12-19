@@ -21,10 +21,12 @@ def catalog(
     field_names=(),
     anchor_markers=None,
     field_offsets=None,
+    field_offsets_by_index=None,
     graphic_offsets=None,
 ):
     anchor_markers = anchor_markers or {}
     field_offsets = field_offsets or {}
+    field_offsets_by_index = field_offsets_by_index or {}
     graphic_offsets = graphic_offsets or {}
     text_fields = tuple(
         WriterTextFieldInfo(
@@ -33,7 +35,7 @@ def catalog(
             supported_services=("com.sun.star.text.TextField.DocInfo.Custom",),
             custom_property_name=name,
             enumeration_index=index,
-            anchor_start_offset=field_offsets.get(name),
+            anchor_start_offset=field_offsets_by_index.get(index, field_offsets.get(name)),
         )
         for index, name in enumerate(field_names)
     )
@@ -198,7 +200,7 @@ class WordImageMappingTests(unittest.TestCase):
             catalog(
                 "Image1",
                 field_names=("SignOfSignerStart0", "SignOfSignerEnd0"),
-                field_offsets={"SignOfSignerStart0": 100, "SignOfSignerEnd0": 180},
+                field_offsets_by_index={0: 100, 1: 180, 2: 200, 3: 280},
                 graphic_offsets={"Image1": 140},
             ),
         )
@@ -215,8 +217,8 @@ class WordImageMappingTests(unittest.TestCase):
                     "SignOfSignerStart0", "SignOfSignerEnd0",
                     "SignOfSignerStart0", "SignOfSignerEnd0",
                 ),
-                field_offsets={"SignOfSignerStart0": 100, "SignOfSignerEnd0": 180},
-                graphic_offsets={"Image1": 140, "Image2": 220},
+                field_offsets_by_index={0: 100, 1: 180, 2: 200, 3: 280},
+                graphic_offsets={"Image1": 140, "Image2": 240},
             ),
         )
         self.assertEqual(len(report.candidates), 2)
