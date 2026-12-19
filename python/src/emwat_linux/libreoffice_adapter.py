@@ -1168,6 +1168,14 @@ class LibreOfficeAdapter:
         if not handle.staged_signature_segments:
             handle.signature_graphic_application_status = "no_staged_segments"
             return
+        # The native helper stores actual Word Fields indices beside its path
+        # list. Do not equate accepted segment order with Writer twin occurrence
+        # order until GetDocFieldIndex has been fully cross-walked.
+        handle.signature_graphic_application_status = "skipped_no_exact_mapping"
+        handle.signature_graphic_application_error = (
+            "signature_segment_occurrence_mapping_unverified"
+        )
+        return
         if (
             handle.word_asset_inventory is None
             or handle.word_image_mapping_inventory is None
