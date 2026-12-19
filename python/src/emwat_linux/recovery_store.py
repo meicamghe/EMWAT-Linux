@@ -513,6 +513,11 @@ class RecoverySnapshotStore:
         folder = self._session_dir(session_id)
         if type(allow_active) is not bool:
             raise TypeError("allow_active_must_be_boolean")
+        # An active Writer document must never be discarded, even by an
+        # internal caller attempting to bypass the cross-process lease.
+        # Keep the keyword for compatibility, but fail closed when requested.
+        if allow_active:
+            raise RecoveryStoreError("recovery_session_active_override_forbidden")
         if folder.is_symlink():
             raise RecoveryStoreError("recovery_session_symlink_rejected")
         if not folder.exists():
@@ -522,7 +527,7 @@ class RecoverySnapshotStore:
             raise RecoveryStoreError("recovery_session_not_directory")
 
         descriptor = self._active_session_fds.get(session_id)
-        if descriptor is not None and not allow_active:
+        if descriptor is not None:
             raise RecoveryStoreError("recovery_session_active")
         acquired_here = descriptor is None
         if descriptor is None:
