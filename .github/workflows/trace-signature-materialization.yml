@@ -122,6 +122,10 @@ jobs:
           python tools/trace_td32_procedure.py analysis-input/EmwatMethods.bpl1 0x004B78A8 bpl-analysis/EmwatMethods-deletefile-owner-4B78A8.md
           python tools/trace_td32_procedure.py analysis-input/EmwatMethods.bpl1 0x004B804C bpl-analysis/EmwatMethods-deletefile-owner-4B804C.md
           python tools/trace_td32_procedure.py analysis-input/EmwatMethods.bpl1 0x0044A59C bpl-analysis/EmwatMethods-temp-path-fallback-44A59C.md
+      - name: Complete cleanup procedures across embedded data blocks
+        run: |
+          python tools/trace_td32_procedure.py analysis-input/EmwatMethods.bpl1 0x004C8BD5 bpl-analysis/EmwatMethods-deletefile-owner-4C8BD5-full.md --skip-data
+          python tools/trace_td32_procedure.py analysis-input/EmwatMethods.bpl1 0x004B9E18 bpl-analysis/EmwatMethods-deletefile-owner-4B9E18-full.md --skip-data
       - uses: actions/upload-artifact@v4
         with:
           name: emwat-signature-materialization-trace
