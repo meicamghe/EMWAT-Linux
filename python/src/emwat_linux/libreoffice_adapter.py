@@ -651,9 +651,8 @@ class LibreOfficeAdapter:
             # unprotected. Fail closed: preserve the incoming Word bytes and
             # never perform automatic WordConfig writes until protection state
             # is positively established as unprotected.
-            protection_allows_automatic_writes = (
-                protection_report.inspection_available
-                and not protection_report.is_protected
+            protection_allows_automatic_writes = protection_allows_automatic_writes(
+                protection_report
             )
 
             snapshot_properties = (
