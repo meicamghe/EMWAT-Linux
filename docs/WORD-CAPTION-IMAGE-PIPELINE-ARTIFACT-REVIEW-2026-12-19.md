@@ -578,3 +578,52 @@ association, and Writer anchor replacement.
 
 The Python bridge CI result and the remaining integration checks are recorded
 separately; this section is not a claim that the signature is visible in Writer.
+
+
+## Native Word field refresh boundary (2026-12-19)
+
+A second trace pass identifies a field-driven Word handoff after image-file
+materialization:
+
+- `TWordViwer.FillImageField` (`0x004BC30C`) does not create an inline
+  picture. It writes the image field's value either to
+  `CustomDocumentProperties[index]` or to the supplied Word
+  `Field.Result.Text` area. The native diagnostic strings distinguish those
+  two branches.
+- `TEmwatDocPrintHandler.GetDocFieldName` (`0x004A8F78`) searches Word
+  field code text for the literal `DOCPROPERTY` and extracts its property
+  name. This is consistent with custom document properties being the key
+  store for pre-existing document fields.
+- `TWordViwer.WordAppDocumentBeforePrintBGPrint` (procedure
+  `0x004CE030–0x004CF157`) obtains the document's Fields collection, invokes
+  its update operation, then emits the `Doc.Field.Update` log entry. The
+  log is after the call; it is not itself the update operation.
+- The corresponding BeforeSave handler at `0x004CD154` does not show the
+  same Fields.Update call in its bounded trace. The positively identified
+  update is on the before-print path.
+
+This establishes a native field-refresh boundary, not a direct
+`InlineShapes.AddPicture` call. A pre-existing Word field could reference a
+custom document property (including a nested image field), but the actual
+DOCX field code is not present in the supplied report, and the binary string
+inventory contains no literal `INCLUDEPICTURE` token. Therefore the exact
+Word field-code/image rendering mechanism remains a hypothesis, not a proven
+fact.
+
+The 2026-12-10 report contains custom property names
+`SignOfSenderStart/End` and `SignOfSignerStart0/End0`, while the Writer
+inventory reports a generic graphic object named `Image1`. That report does
+not include the graphic's anchor text/marker, so it cannot establish that
+`Image1` belongs to signer 0. Current Linux diagnostics can recognize exact
+indexed signer anchor markers and return a candidate mapping, but those
+candidates remain read-only and are never applied automatically.
+
+### Implication for the remaining implementation
+
+The next step is to prove the chain:
+
+`caption item / WordConfig field ID → CustomDocumentProperties or Field.Result
+→ Word Fields.Update → same-document Writer anchor/graphic`.
+
+Do not replace this with a guessed AddPicture call, positional signer mapping,
+or an unconditional insertion at the end of the document.
