@@ -495,3 +495,44 @@ value as a graphic. The next evidence target is the Word automation boundary
 outside this bounded module set (including any dynamically dispatched
 method or document-save/import side effect), followed by same-document
 Writer graphic/anchor identification.
+
+
+## Linux adapter audit — current open path deliberately does not apply image fields
+
+The current PR branch source was re-read after the native trace update:
+
+- `LibreOfficeAdapter.open_document` applies only exact, unique text fields
+  through `apply_exact_word_config_fields`. Its own contract explicitly
+  leaves ambiguous/unmapped fields and all image/`signData` fields untouched.
+- The open path subsequently builds `inspect_word_image_mapping` as a
+  read-only inventory and writes it into local diagnostics. It does not call
+  `apply_word_image_fields` or `apply_writer_graphic_updates`.
+- `apply_word_image_fields` is a separate explicit operation requiring a
+  caller-supplied field-index-to-existing-graphic-name mapping. The adapter
+  does not infer a target from field names, signer slots or image position.
+- `word_assets.inspect_word_assets` distinguishes inline Base64 image bytes
+  from image fields that refer to an outer parameter such as `signData`.
+  External references are preserved as unresolved references; their decoded
+  path strings are not treated as image bytes. This agrees with the native
+  `IG_load_file(path)` evidence.
+- `word_external_parameters.decode_external_parameter_segments` returns
+  decoded opaque string-segment bytes only. Its contract correctly forbids
+  writing those bytes as image files or loading them as images.
+
+### Implementation consequence
+
+The present Linux open path has no automatic signature-graphic application
+step. This is intentional safety behavior while the same-document mapping
+is unproven, not a completed signature-image fix. A safe implementation
+requires both (a) resolving each external path segment to its exact WordConfig
+image field/caption item and (b) resolving that field to the existing Writer
+graphic object in the same opened document. The current native artifacts
+establish the staged-file path lifecycle but not either complete crosswalk.
+No production code change is justified by the present evidence alone.
+
+### Verification status
+
+This pass is a source and static-artifact audit only. The repository branch
+is available through GitHub source inspection, but no local checkout/Ubuntu
+LibreOffice test environment was used in this pass. No runtime test, CI
+success, or fixed-signature claim is made.
