@@ -43,3 +43,8 @@ This is Linux-native recovery lifecycle protection. It does not claim
 compatibility with the Windows `.easz` archive or its password format.
 Installed Ubuntu/Almas interrupted-save and restore acceptance remains
 required.
+
+
+## 2026-12-19 hardening — no active-lease override
+
+The store keeps the historical `allow_active` keyword only for call-site compatibility, but now rejects `allow_active=True` with `recovery_session_active_override_forbidden`. An active Writer document cannot be discarded by an internal caller bypassing the cross-process lease. The regression test exercises this explicit override attempt and verifies the active snapshot remains protected. This is a local store invariant; it does not replace installed Recovery restore acceptance.
