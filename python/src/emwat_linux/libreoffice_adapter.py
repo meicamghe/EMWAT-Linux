@@ -651,7 +651,7 @@ class LibreOfficeAdapter:
             # unprotected. Fail closed: preserve the incoming Word bytes and
             # never perform automatic WordConfig writes until protection state
             # is positively established as unprotected.
-            protection_allows_automatic_writes = protection_allows_automatic_writes(
+            protection_state_safe_for_auto_writes = protection_allows_automatic_writes(
                 protection_report
             )
 
@@ -661,7 +661,7 @@ class LibreOfficeAdapter:
             )
             word_config_apply_report = None
             word_config_apply_error = None
-            if request.config.is_editable and not protection_allows_automatic_writes:
+            if request.config.is_editable and not protection_state_safe_for_auto_writes:
                 # Word's Restrict Editing / legacy ProtectForm state is separate
                 # from the EMWAT status and the file-open ReadOnly flag. Do not
                 # bypass it with automatic WordConfig field writes.
@@ -690,7 +690,7 @@ class LibreOfficeAdapter:
             # evidence-backed initial field fill. Read-only/unknown-state
             # sessions must never be saved or re-serialized by Writer: retain
             # the exact incoming Word bytes and return them unchanged on close.
-            if request.config.is_editable and protection_allows_automatic_writes:
+            if request.config.is_editable and protection_state_safe_for_auto_writes:
                 document.storeToURL(_file_url(saved_state_path), snapshot_properties)
                 if not saved_state_path.is_file():
                     raise RuntimeError("libreoffice_initial_saved_state_missing")
