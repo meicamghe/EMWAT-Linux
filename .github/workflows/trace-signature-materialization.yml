@@ -141,6 +141,7 @@ jobs:
       - name: Scan all XML caption-item VMT getters and setters
         run: |
           python tools/scan_td32_indirect_vtable_calls.py analysis-input/EmwatMethods.bpl1 bpl-analysis/EmwatMethods-ScanRequestXML-vmt-caption-slots.md 0xA8 0xAC 0xB0 0xB4 0xB8 0xBC 0xC0 0xC4 --modules=ScanRequestXML
+          python tools/scan_td32_indirect_vtable_calls.py analysis-input/EmwatMethods.bpl1 bpl-analysis/EmwatMethods-all-modules-vmt-caption-slots.md 0xA8 0xAC 0xB0 0xB4 0xB8 0xBC 0xC0 0xC4
       - uses: actions/upload-artifact@v4
         with:
           name: emwat-signature-materialization-trace
