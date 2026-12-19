@@ -377,3 +377,38 @@ The latest audit update is commit
 `0d4d365486a7a9c1491c694d1cce18e10c86dff8`. All changes since the tested
 product-code head `2a159b3` remain documentation-only. PR #47 stays Draft;
 `main` remains unchanged.
+
+
+## 2026-12-19 — continued parallel source review and exact-head refresh
+
+Fresh GitHub verification after the preceding checkpoint:
+- Integration branch and PR #47 head: `8d711d9318100068e54eec068537dbae73d2375c`.
+- PR #47 remains open and Draft; GitHub reports 443 changed files, 130 commits, and mergeable=true. It has not been merged.
+- `main` remains `81414472e7b1a4e401e59d301d4b7c3d76841bdc`.
+- The exact current-head push workflow `Integration tree integrity`, run `50455598625`, completed successfully. This is the current documentation-head result; it does not replace the 8/8 result attached to product-code head `2a159b3a8bee9125c9fabd43dfe36a7351a3972d`.
+
+### Primary-profile lifecycle source review
+
+Reviewed `primary_profile_manager.py`, its unit tests, production composition in `application.py`, the runtime/supervisor shutdown path, and the adapter's primary-profile lease handling.
+
+- Production composition explicitly enables `use_primary_profile=True` and registers adapter shutdown as the HTTP server close callback.
+- The manager starts one dedicated process group, retains a per-profile inter-process lock, and issues one lease per open document over the same UNO context/Desktop.
+- Individual document release does not stop the shared office process. Manager shutdown rejects active leases and only signals its own process group; it does not escalate to SIGKILL and retains ownership state if shutdown times out.
+- The bridge runtime drains accepted request workers before `server_close()`; only then does the registered adapter shutdown callback run. This ordering prevents normal service shutdown from stopping LibreOffice while an accepted document request is still executing.
+- Unit coverage inspected includes multi-document shared process/context, independent lease release, active-session shutdown refusal, inter-process ownership exclusion, external-profile conflict refusal, first-use bootstrap, unsafe profile permissions, and startup cleanup timeout.
+- This source review does not prove desktop-first attachment (not supported), preference persistence across an installed reboot, or operator recovery from a deliberately retained lease after an unconfirmed close. Those remain explicit acceptance/operations gates.
+
+### Word image and lifecycle boundary review
+
+- `word_assets.py` validates inline image payload type/signature and supports explicit caller-supplied Writer graphic names only.
+- `image_mapping.py` reports conservative exact/case-folded/anchor candidates and ambiguity; it does not apply mappings.
+- `signData` and `letterImages` remain separate opaque inputs. No production finalization/signature-mode key or same-document native-source-to-Writer-anchor mapping was found in the reviewed sources.
+- No automatic signature insertion was enabled. The user's confirmed rule remains: finalization makes a letter read-only; an image is inserted only for image-based signature mode. Finalized non-image signatures legitimately have no signature image.
+
+### Recovery review
+
+The store enforces active-session protection independently of the GTK UI, including cross-process leases and rejection of the historical `allow_active=True` bypass. Adapter cleanup releases the recovery lease only after confirmed document closure and office-lease release; snapshots are retained on ambiguous or failed cleanup. Installed interruption/restore acceptance is still outstanding.
+
+### Current decision
+
+No source-code mutation was justified by this review pass; changing behavior without the missing Almas protocol evidence would create guesswork. Continue with PR provenance/independent review, current-head workflow recheck, and evidence collection for finalization/signature mode and recovery restore. Keep PR #47 Draft and `main` unchanged. No repeated target-VM test is requested in this checkpoint.
