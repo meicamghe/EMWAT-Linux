@@ -419,6 +419,8 @@ class LocalDiagnosticCollector:
             "unsupported_writer_graphic_mimetype",
             "signature_graphic_target_not_found",
             "signature_graphic_update_failed",
+            "signature_staging_failed",
+            "signature_inventory_unavailable",
         })
         if signature_image_application_status is not None and signature_image_application_status not in allowed_signature_statuses:
             raise ValueError("invalid_signature_image_application_status")
