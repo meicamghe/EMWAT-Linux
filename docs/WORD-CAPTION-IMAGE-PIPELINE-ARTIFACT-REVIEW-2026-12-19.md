@@ -77,15 +77,51 @@ context.
   distinct stages.
 - Missing source files are explicitly detected by the native path.
 
+## ProcessWords JPEG destination — caller/argument trace completed
+
+A fresh cross-check of artifact `16983008110` with the import-resolution
+artifact `16983690212` resolves the JPEG save destination passed into
+`ProcessWords`:
+
+1. At the `GetCaptionItemFont` call site (`0x004C2244–0x004C2259`),
+   the caller invokes a VMT method on the current caption/field item with
+   index `ebx`; its output is written to local `[ebp-0x10C]`.
+   The caller then passes that local in `EDX` to `ProcessWords` at
+   `0x004C2259`.
+2. `ProcessWords` saves its incoming `EDX` string into local
+   `[ebp-0x1C]` near its prologue. At the end of the successful path,
+   it copies that string to `[ebp-0xE4]` at
+   `0x004C566D–0x004C5676`.
+3. It passes the resulting WideString as `EDX` and its `TImageEnIO`
+   instance as `EAX` to helper `0x004B030C` at
+   `0x004C5684`. The helper is an import thunk for
+   `PKIECtrl23.bpl!TImageEnIO.SaveToFileJpeg` (IAT
+   `0x00630EC8`), as independently recorded in
+   `EmwatMethods-imaging-import-callers.md` (artifact
+   `16983690212`).
+4. On return, `ProcessWords` completes cleanup and returns its status
+   byte. The caller only continues to `FillMSWFields` when that status
+   is zero.
+
+This proves that the output filename is supplied to `ProcessWords` by
+the caption/field item's indexed getter and is used as the JPEG destination.
+It does **not** yet prove that the same filename is passed as a value to
+`FillMSWFields`: the latter receives a separate set of field/array
+arguments at `0x004C2271–0x004C2294`. The exact relation between the
+saved JPEG destination, the Word field target, and the final Word graphic
+object remains open. Do not equate the indexed getter's result with a
+signer identity or a Writer graphic index.
+
 ## Still unresolved — implementation blockers
 
 - The Windows-side producer of each `signData` path, path encoding, staging
   directory and file lifetime.
 - The exact relationship between each path/list item, caption item and native
   Word field pair.
-- The exact output-path handoff from the successful `ProcessWords` rasterization
-  into the subsequent `FillMSWFields` call, and how the generated JPEG is
-  ultimately associated with the Word image/field target.
+- The exact relationship between the JPEG destination returned by the indexed
+  caption/field-item getter and the separate field/array arguments passed to
+  `FillMSWFields`; the saved output path is now proven, but its association
+  with the final Word image/field target is not.
 - The semantic unit and threshold meaning behind the `0x0A` size-guard branch.
 - The exact native Word field to LibreOffice Writer graphic/anchor crosswalk
   for the same document, including the two-signer case.
