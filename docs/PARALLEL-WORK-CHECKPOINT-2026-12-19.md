@@ -251,3 +251,79 @@ The current branch head still contains the four active workstreams:
 No repeated Ubuntu target-VM test is requested by this checkpoint. Continue
 with repository review and hosted validation until the two in-progress
 workflows settle; keep `main` unchanged and PR #47 Draft.
+
+## 2026-12-19 — final CI completion and artifact for exact integration head
+
+A fresh GitHub check confirms that PR #47's exact head
+`2a159b3a8bee9125c9fabd43dfe36a7351a3972d` completed all **8/8 pull-request
+workflows successfully**:
+
+- Ubuntu preview installer checks — success.
+- Integration tree integrity — success.
+- GTK desktop smoke test — success.
+- Python bridge transport — success.
+- LibreOffice UNO integration — success.
+- Linux application Debian package — success.
+- Native image core — success, including build/test, sanitizer and Debian
+  package lifecycle jobs.
+- Ubuntu 26.04 offline installer — success, single
+  `build-and-install-offline` job.
+
+The Ubuntu 26.04 run produced a fresh CI artifact:
+- Name: `emwat-linux-offline-ubuntu-26.04-amd64`
+- Artifact ID: `17295993417`
+- Size: `126,156,379` bytes
+- SHA-256: `d44c51833c6c60167761bd4ba16d1accdb6e489e74fc0ecaf79979e86884732b`
+- Workflow run: `50454560824`
+- Tested head: `2a159b3a8bee9125c9fabd43dfe36a7351a3972d`
+- Artifact expiry: 2027-01-18.
+
+This is a CI-generated candidate artifact, not a production release. The
+workflow's successful installation in its clean/offline CI environment does
+not close target Ubuntu/Almas acceptance, profile coexistence, Recovery restore,
+physical printer/scanner or provenance/licensing gates.
+
+## 2026-12-19 — second-pass PR #47 scope inventory
+
+The live PR files API returned 443 changed paths. The current top-level
+distribution is:
+
+- 206 documentation files.
+- 80 GitHub Actions workflow files.
+- 49 Python source files and 55 Python test files.
+- 19 reverse-engineering/tool files and 2 scripts.
+- 17 packaging files.
+- 10 native source/header/test files.
+- 5 other/root files.
+
+The workflow inventory includes many analysis/reverse-engineering lanes as
+well as the eight product CI workflows. Sampled analysis workflows declare
+`contents: read`, use `push` path filters and/or manual dispatch, and upload
+analysis artifacts; sampled product workflows also declare read-only contents
+permissions. No `pull_request_target` trigger or write-token permission was
+found in the sampled workflow files. This is a sampled review, not yet a
+complete security audit of all 80 workflow files.
+
+This inventory explains why PR #47's broad file count is not a direct measure
+of runtime feature scope. It still requires a full path/provenance and
+workflow-scope review before merge. PR #47 remains Draft; `main` is unchanged.
+
+## 2026-12-19 — current four-track status after exact-head CI
+
+1. **PR/integration:** 8/8 hosted workflows green at the exact head; PR #47
+   stays Draft pending full provenance and scope review.
+2. **LibreOffice primary profile:** production wiring and ownership/lease
+   lifecycle are present; hosted UNO tests pass. Real desktop-profile
+   coexistence, persistent user preferences and repeated reboot acceptance
+   remain outside hosted CI.
+3. **Word fields/signature images:** finalization and signature mode remain
+   separate state variables. No verified request key or same-document
+   signer-to-image mapping has been established; automatic insertion remains
+   disabled.
+4. **Protection/Recovery:** fail-closed protection and active-session lease
+   protections are present; hosted tests pass. Installed crash-recovery restore
+   acceptance and native password-on-explicit-edit parity remain open.
+
+No repeated target-VM test is requested here. Continue static/source review,
+workflow audit and automated regression work; do not merge or publish solely
+because hosted CI is green.
