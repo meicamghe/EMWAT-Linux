@@ -835,7 +835,12 @@ class LibreOfficeAdapter:
             shutil.rmtree(work_dir, ignore_errors=True)
             if recovery_session_id is not None:
                 try:
-                    self._recovery_store.remove_session(recovery_session_id, allow_active=True)
+                    release_recovery_lease = getattr(
+                        self._recovery_store, "release_session_lease", None
+                    )
+                    if callable(release_recovery_lease):
+                        release_recovery_lease(recovery_session_id)
+                    self._recovery_store.remove_session(recovery_session_id)
                 except Exception:
                     pass
             self._record_lifecycle(
