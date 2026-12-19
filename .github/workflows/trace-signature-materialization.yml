@@ -56,6 +56,11 @@ jobs:
           python tools/trace_pe_target.py analysis-input/EmwatMethods.bpl1 0x004C0E17 bpl-analysis/EmwatMethods-GetDocFieldIndex-continuation-4C0E17.md 360
           python tools/trace_pe_target.py analysis-input/EmwatMethods.bpl1 0x004CD154 bpl-analysis/EmwatMethods-WordAppDocumentBeforeSave-4CD154.md 360
           python tools/trace_pe_target.py analysis-input/EmwatMethods.bpl1 0x004CB638 bpl-analysis/EmwatMethods-FillPrintDocFields-4CB638.md 650
+      - name: Trace full captioned JPEG image transformation
+        run: |
+          python tools/trace_pe_target.py analysis-input/EmwatMethods.bpl1 0x004C5334 bpl-analysis/EmwatMethods-ProcessWords-tail-4C5334.md 420
+          python tools/trace_pe_target.py analysis-input/EmwatMethods.bpl1 0x004C5684 bpl-analysis/EmwatMethods-ProcessWords-save-jpeg-4C5684.md 160
+          python tools/trace_pe_target.py analysis-input/EmwatMethods.bpl1 0x004C436C bpl-analysis/EmwatMethods-EmbedTextToImage-4C436C.md 240
       - uses: actions/upload-artifact@v4
         with:
           name: emwat-signature-materialization-trace
