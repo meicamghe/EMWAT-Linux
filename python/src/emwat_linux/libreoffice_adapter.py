@@ -27,6 +27,12 @@ from typing import Callable, Mapping
 
 from emwat_linux.close_trace import CloseLifecycleEvent, CloseLifecycleTrace
 from emwat_linux.editword_request import EditWordDocumentRequest
+from emwat_linux.word_external_parameters import (
+    ExternalParameterResolutionError,
+    StagedExternalParameterSegment,
+    decode_external_parameter_segments,
+    stage_external_parameter_segments,
+)
 from emwat_linux.office_adapter import CloseDisposition, OfficeCloseEvent
 from emwat_linux.recovery_store import RecoverySnapshotStore
 from emwat_linux.writer_fields import refresh_writer_text_fields, set_writer_text_ranges
