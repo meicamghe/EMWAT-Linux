@@ -244,6 +244,15 @@ jobs:
           python tools/trace_pe_target.py analysis-input/EmwatMethods.bpl1 0x0049F148 bpl-analysis/EmwatMethods-signature-SeparteImages-49F148.md 420
           python tools/trace_td32_callers.py analysis-input/EmwatMethods.bpl1 0x004C17CC bpl-analysis/EmwatMethods-callers-signature-PrintWordDoc-4C17CC.md
           python tools/trace_td32_callers.py analysis-input/EmwatMethods.bpl1 0x004A0BA8 bpl-analysis/EmwatMethods-callers-signature-CreateImageFile-4A0BA8.md
+      - name: Resolve caption field interface method slots
+        run: |
+          python tools/trace_pe_target.py analysis-input/EmwatMethods.bpl1 0x0061A77C bpl-analysis/EmwatMethods-WordRequestXML-slot-B4-61A77C.md 80
+          python tools/trace_pe_target.py analysis-input/EmwatMethods.bpl1 0x0061A8CC bpl-analysis/EmwatMethods-WordRequestXML-slot-B8-61A8CC.md 80
+          python tools/trace_pe_target.py analysis-input/EmwatMethods.bpl1 0x0061A5B4 bpl-analysis/EmwatMethods-WordRequestXML-slot-C0-61A5B4.md 80
+          python tools/trace_pe_target.py analysis-input/EmwatMethods.bpl1 0x00478730 bpl-analysis/EmwatMethods-WordConfigXML-slot-B4-478730.md 80
+          python tools/trace_pe_target.py analysis-input/EmwatMethods.bpl1 0x00478880 bpl-analysis/EmwatMethods-WordConfigXML-slot-B8-478880.md 80
+          python tools/trace_pe_target.py analysis-input/EmwatMethods.bpl1 0x00478B10 bpl-analysis/EmwatMethods-WordConfigXML-slot-C0-478B10.md 80
+          python tools/inspect_pe_va.py analysis-input/EmwatMethods.bpl1 0x0062FB64 --before 0x20 --after 0x60 > bpl-analysis/EmwatMethods-caption-factory-global-62FB64.md
       - uses: actions/upload-artifact@v4
         with:
           name: emwat-bpl-static-analysis
@@ -435,4 +444,11 @@ jobs:
             bpl-analysis/EmwatMethods-signature-SeparteImages-49F148.md
             bpl-analysis/EmwatMethods-callers-signature-PrintWordDoc-4C17CC.md
             bpl-analysis/EmwatMethods-callers-signature-CreateImageFile-4A0BA8.md
+            bpl-analysis/EmwatMethods-WordRequestXML-slot-B4-61A77C.md
+            bpl-analysis/EmwatMethods-WordRequestXML-slot-B8-61A8CC.md
+            bpl-analysis/EmwatMethods-WordRequestXML-slot-C0-61A5B4.md
+            bpl-analysis/EmwatMethods-WordConfigXML-slot-B4-478730.md
+            bpl-analysis/EmwatMethods-WordConfigXML-slot-B8-478880.md
+            bpl-analysis/EmwatMethods-WordConfigXML-slot-C0-478B10.md
+            bpl-analysis/EmwatMethods-caption-factory-global-62FB64.md
           if-no-files-found: error
