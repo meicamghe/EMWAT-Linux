@@ -58,7 +58,7 @@ context.
   dialog helper is not the save operation.
 - `signText` is caption text/style metadata; `signData` is the external
   image-path parameter.
-- Source image loading, caption rasterization, and Word field fallback are
+- Source image loading, caption rasterization, and Word-field population are
   distinct stages.
 - Missing source files are explicitly detected by the native path.
 
