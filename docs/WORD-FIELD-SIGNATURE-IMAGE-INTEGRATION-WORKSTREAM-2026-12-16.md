@@ -326,3 +326,9 @@ indices for both members and flags the pair as ordered/reversed/missing/
 ambiguous. For native sign-end signature fields, only the end member can
 produce a graphic candidate; the start member remains a boundary marker.
 This narrows candidate mapping without enabling automatic mutation.
+
+
+Repeated Writer twin-field members are now paired as ordered candidate
+occurrences, following the native helper's forward scan from a starting field
+index. Partial/reversed sequences remain diagnostic failures; no image update
+is applied from occurrence order alone.
