@@ -1,14 +1,22 @@
 name: Python bridge transport
 on:
   push:
+    branches:
+      - main
     paths:
       - 'python/**'
       - '.github/workflows/python-bridge.yml'
+      - 'packaging/**'
   pull_request:
     paths:
       - 'python/**'
+      - 'packaging/**'
       - '.github/workflows/python-bridge.yml'
   workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}-${{ github.sha }}
+  cancel-in-progress: false
 
 permissions:
   contents: read
@@ -16,12 +24,71 @@ permissions:
 jobs:
   test:
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
-      - name: Run bridge transport tests
+      - name: Install Python dependencies
+        working-directory: python
+        run: python -m pip install -r requirements.txt '.[test]'
+      - name: Install bridge package and verify console entrypoint
         working-directory: python
         run: |
-          PYTHONPATH=src python -m unittest discover -s tests -v
+          python -m pip install --no-deps .
+          emwat-linux-doctor --help
+          emwat-linux --help
+          emwat-linux-desktop-entry --help
+      - name: Validate service packaging and build application deb
+        run: |
+          set -eu
+          sh -n packaging/install-user-service.sh
+          sh -n packaging/uninstall-user-service.sh
+          sh -n packaging/install-desktop-entry.sh
+          sh -n packaging/install-offline-bundle.sh
+          sh -n packaging/build-offline-bundle.sh
+          sh -n packaging/build-application-package.sh
+          test -s packaging/systemd/emwat-linux-bridge.service
+          test -s packaging/systemd/bridge.env.example
+          test -s packaging/emwat-linux-session-start.sh
+          mkdir -p dist
+          sh packaging/build-application-package.sh 0.1.0 dist
+          dpkg-deb --contents dist/emwat-linux_0.1.0_all.deb | grep -F 'usr/lib/emwat-linux/systemd/emwat-linux-bridge.service'
+          dpkg-deb --contents dist/emwat-linux_0.1.0_all.deb | grep -F 'usr/lib/emwat-linux/systemd/bridge.env.example'
+          dpkg-deb --contents dist/emwat-linux_0.1.0_all.deb | grep -F 'usr/bin/emwat-linux-install-user-service'
+      - name: Run bridge transport tests
+        working-directory: python
+        shell: bash
+        run: |
+          set -o pipefail
+          timeout --kill-after=30s 12m python -u - <<'PY' 2>&1 | tee bridge-test.log
+          import faulthandler
+          import unittest
+
+          faulthandler.dump_traceback_later(300, repeat=True)
+
+          class StreamingResult(unittest.TextTestResult):
+              def startTest(self, test):
+                  super().startTest(test)
+                  self.stream.flush()
+
+              def stopTest(self, test):
+                  self.stream.flush()
+                  super().stopTest(test)
+
+          suite = unittest.defaultTestLoader.discover("tests")
+          result = unittest.TextTestRunner(
+              verbosity=2,
+              resultclass=StreamingResult,
+          ).run(suite)
+          raise SystemExit(not result.wasSuccessful())
+          PY
+      - name: Upload Python bridge diagnostics
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: python-bridge-diagnostics-${{ github.run_id }}
+          path: python/bridge-test.log
+          if-no-files-found: warn
+          retention-days: 7

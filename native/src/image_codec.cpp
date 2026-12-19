@@ -525,7 +525,9 @@ void save_image_file(const std::vector<ImagePage>& pages, const std::filesystem:
             set_tiff_field(tif.get(), TIFFTAG_PLANARCONFIG, PLANARCONFIG_CONTIG);
             set_tiff_field(tif.get(), TIFFTAG_PHOTOMETRIC, p.format == PixelFormat::Gray8 ? PHOTOMETRIC_MINISBLACK : PHOTOMETRIC_RGB);
             set_tiff_field(tif.get(), TIFFTAG_COMPRESSION, COMPRESSION_LZW);
-            set_tiff_field(tif.get(), TIFFTAG_ROWSPERSTRIP, TIFFDefaultStripSize(tif.get(), 0));
+            // EMWAT's Windows image.ini specifies "Each page as a single strip".
+            // Match that output contract instead of libtiff's default strip sizing.
+            set_tiff_field(tif.get(), TIFFTAG_ROWSPERSTRIP, p.height);
             if (p.format == PixelFormat::RGBA8) {
                 std::uint16_t extra = EXTRASAMPLE_UNASSALPHA;
                 set_tiff_field(tif.get(), TIFFTAG_EXTRASAMPLES, static_cast<std::uint16_t>(1), &extra);

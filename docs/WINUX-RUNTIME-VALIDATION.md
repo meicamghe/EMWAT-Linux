@@ -295,3 +295,24 @@ For the Windows compatibility research harness only, evaluate Winux ServiceManag
 Do not make this integration a prerequisite for the native EMWAT-Linux product. The final product remains a native Linux bridge and Writer workflow, with Linux-native process/service management chosen according to its own lifecycle requirements.
 
 **Test-count boundary:** the previously reported 216 passing Winux tests came from the separate local working-tree report. It is not inferred from these source commits and is not an EMWAT integration test. Use the Winux repository's actual CI result for any public test-count claim.
+
+
+## کاربرگ جدید: اجرای EMWAT و وضعیت Writer — 2026-11-29
+
+کاربر در 2026-11-29 گزارش کرد که با اجرای EMWAT تحت Wine، پیام «سرویس EMWAT در حال اجرا نیست» دیگر نمایش داده نمی‌شود؛ با این حال LibreOffice باز نمی‌شود.
+
+### نتیجه قابل ثبت
+
+- اجرای EMWAT تحت Wine تا حدی باعث رفع پیام وضعیت سرویس در رابط شده است.
+- در همان سناریو، بازشدن LibreOffice/Writer موفق نبوده است.
+- این گزارش، بدون لاگ درخواست/پاسخ یا trace پردازش، علت فنی رفع پیام را مشخص نمی‌کند؛ بنابراین نباید نتیجه گرفت که اجرای EMWAT حتماً Agent یا Service را به شکل صحیح راه‌اندازی کرده است.
+- این مشاهده فقط یک سرنخ برای فهم رفتار نسخه Windows است و **هیچ پیشرفتی در محصول بومی EMWAT-Linux یا پذیرش LibreOffice از طریق UNO محسوب نمی‌شود**.
+
+### تصمیم معماری و اثر بر مسیر پروژه
+
+- Wine فقط ابزار اختیاری آزمایش و مقایسه رفتار نسخه Windows باقی می‌ماند؛ وابستگی runtime، پیش‌نیاز نصب یا راه‌حل محصول نهایی نیست.
+- محصول باید سرویس loopback و قرارداد HTTP را به‌صورت native در Linux پیاده کند و سند را مستقیماً با LibreOffice UNO باز کند.
+- خطای بازنشدن Writer در این اجرای Wine نباید با نقص یا شکست adapter بومی UNO یکی گرفته شود؛ این دو مسیر مستقل‌اند.
+- برای پذیرش محصول، معیار اصلی همچنان اجرای سناریوی واقعی Almas → پل HTTP بومی → LibreOffice Writer → پاسخ سند به Almas است.
+
+**محدودیت شواهد:** این بخش صرفاً گزارش کاربر است؛ هیچ تست جدیدی روی سیستم کاربر اجرا نشده و هیچ رفتار جدیدی به‌عنوان تأیید مستقل ثبت نمی‌شود.

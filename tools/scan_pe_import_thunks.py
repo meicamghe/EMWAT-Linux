@@ -32,11 +32,11 @@ def main() -> None:
         base_va = image_base + section.VirtualAddress
         for i in range(max(0, len(blob) - 5)):
             opcode = blob[i:i + 2]
-            if opcode not in (b"\\xff\\x25", b"\\xff\\x15"):
+            if opcode not in (b"\xff\x25", b"\xff\x15"):
                 continue
             operand = struct.unpack_from("<I", blob, i + 2)[0]
             if operand in targets:
-                kind = "JMP [IAT]" if opcode == b"\\xff\\x25" else "CALL [IAT]"
+                kind = "JMP [IAT]" if opcode == b"\xff\x25" else "CALL [IAT]"
                 rows.append((operand, base_va + i, kind, section.Name.rstrip(bytes([0])).decode("ascii", "replace")))
 
     print(f"# Exact PE import thunk instruction scan\n\n- Input: `{source}`\n- Image base: `0x{image_base:08X}`\n")

@@ -1,0 +1,38 @@
+name: Integration tree integrity
+
+on:
+  push:
+    branches:
+      - integration/reconcile-main-20261215
+  pull_request:
+    branches:
+      - main
+
+permissions:
+  contents: read
+
+jobs:
+  required-source-tree:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Verify core source tree is present
+        shell: bash
+        run: |
+          set -euo pipefail
+          required=(
+            "python/src/emwat_linux/libreoffice_adapter.py"
+            "python/src/emwat_linux/word_config.py"
+            "python/src/emwat_linux/word_config_apply.py"
+            "python/src/emwat_linux/recovery_store.py"
+            "python/src/emwat_linux/recovery_service.py"
+            "python/src/emwat_linux/primary_profile_probe.py"
+            "native/src/image_codec.cpp"
+            "docs/RELEASE-ACCEPTANCE-MATRIX.md"
+          )
+          for path in "${required[@]}"; do
+            test -s "$path" || { echo "Missing required integration path: $path" >&2; exit 1; }
+          done
+          tracked_count="$(git ls-files | wc -l)"
+          echo "Tracked files: $tracked_count"
+          test "$tracked_count" -ge 100

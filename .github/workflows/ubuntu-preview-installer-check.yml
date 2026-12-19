@@ -1,0 +1,39 @@
+name: Ubuntu preview installer checks
+
+on:
+  pull_request:
+    paths:
+      - "packaging/install-ubuntu-preview.sh"
+      - "packaging/uninstall-ubuntu-preview.sh"
+      - "docs/UBUNTU-PREVIEW-INSTALLER.md"
+      - ".github/workflows/ubuntu-preview-installer-check.yml"
+  push:
+    branches:
+      - "release/ubuntu-installer-preview"
+    paths:
+      - "packaging/install-ubuntu-preview.sh"
+      - "packaging/uninstall-ubuntu-preview.sh"
+      - ".github/workflows/ubuntu-preview-installer-check.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  shell-and-package-check:
+    strategy:
+      fail-fast: false
+      matrix:
+        ubuntu: ["22.04", "24.04"]
+    runs-on: ubuntu-${{ matrix.ubuntu }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Validate installer shell syntax
+        run: |
+          bash -n packaging/install-ubuntu-preview.sh
+          bash -n packaging/uninstall-ubuntu-preview.sh
+      - name: Check required Ubuntu package names
+        run: |
+          sudo apt-get update
+          for package in python3-venv python3-gi python3-uno gir1.2-gtk-4.0 libreoffice-writer; do
+            apt-cache show "$package" >/dev/null
+          done

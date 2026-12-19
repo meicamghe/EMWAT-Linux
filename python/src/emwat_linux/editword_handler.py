@@ -25,13 +25,21 @@ def create_editword_handler(
     service: EditWordDocumentService,
     *,
     cancel_response_factory: CancelResponseFactory,
+    max_response_bytes: int = 16 * 1024 * 1024,
 ) -> Callable[[MethodCall, BridgeRequest], BridgeResponse]:
     """Create a dispatcher handler with explicit discard/cancel response policy.
 
-    The injected factory is called for both DISCARDED and CANCELLED sessions;
-    their distinct DocumentState values let the caller choose a verified wire
-    response without conflating "No" with "Cancel".
+    The injected factory is called when the coordinator returns an explicit
+    DISCARDED operation outcome. A user's Don't Save close is not this outcome:
+    it is a successful CLOSED session whose latest confirmed saved state is
+    returned. A distinct terminal CANCELLED outcome is not currently emitted
+    by the coordinator and must not be inferred from a vetoed close attempt.
     """
+
+    if not callable(cancel_response_factory):
+        raise ValueError("cancel_response_factory must be callable")
+    if type(max_response_bytes) is not int or max_response_bytes <= 0:
+        raise ValueError("max_response_bytes must be a positive integer")
 
     def handle(call: MethodCall, request: BridgeRequest) -> BridgeResponse:
         result = service.process(call)
@@ -42,7 +50,10 @@ def create_editword_handler(
             return response
 
         return BridgeResponse(
-            body=serialize_word_document_response(result.payload),
+            body=serialize_word_document_response(
+                result.payload,
+                max_response_bytes=max_response_bytes,
+            ),
             content_type=WORD_RESPONSE_CONTENT_TYPE,
             status=200,
         )

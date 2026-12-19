@@ -1,0 +1,30 @@
+[Unit]
+Description=EMWAT native Linux bridge for Almas
+After=graphical-session.target
+StartLimitIntervalSec=0
+
+[Service]
+Type=simple
+EnvironmentFile=-%h/.config/emwat-linux/bridge.env
+Environment=PYTHONUNBUFFERED=1
+UMask=0077
+ExecStartPre=/usr/bin/python3 -c "import uno, unohelper"
+ExecStart=/usr/bin/python3 -m emwat_linux.service
+Restart=on-failure
+RestartSec=15
+# Do not force-kill Writer while an active EditWordDocument request is open.
+# The production runtime drains accepted document requests before exit.
+TimeoutStopSec=infinity
+# LibreOffice may spawn oosplash and soffice.bin descendants. Keep them in
+# the unit cgroup so a bridge restart/shutdown cannot leave stale UNO servers.
+KillMode=control-group
+KillSignal=SIGTERM
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=full
+ProtectKernelTunables=true
+ProtectControlGroups=true
+RestrictAddressFamilies=AF_UNIX AF_INET
+
+[Install]
+WantedBy=default.target
