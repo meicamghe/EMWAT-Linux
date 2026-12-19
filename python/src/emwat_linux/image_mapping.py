@@ -22,6 +22,9 @@ class ImageStructureCandidate:
     matched_member: str
     writer_graphic_name: str
     match_kind: str
+    occurrence_index: int | None = None
+    twin_start_field_index: int | None = None
+    twin_end_field_index: int | None = None
 
 
 @dataclass(frozen=True)
@@ -214,22 +217,26 @@ def inspect_word_image_mapping(
             and not field_ambiguous
             and is_native_sign_end
             and identifier.second
-            and len(candidate_pairs) == 1
+            and candidate_pairs
         ):
-            start_index, end_index = candidate_pairs[0]
-            start_field = writer_text_fields_by_index.get(start_index)
-            end_field = writer_text_fields_by_index.get(end_index)
-            start_offset = (
-                start_field.anchor_start_offset if start_field is not None else None
-            )
-            end_offset = (
-                end_field.anchor_start_offset if end_field is not None else None
-            )
-            if (
-                start_offset is not None
-                and end_offset is not None
-                and start_offset < end_offset
-            ):
+            range_candidates: list[ImageStructureCandidate] = []
+            unresolved_occurrences = False
+            for occurrence_index, (start_index, end_index) in enumerate(candidate_pairs):
+                start_field = writer_text_fields_by_index.get(start_index)
+                end_field = writer_text_fields_by_index.get(end_index)
+                start_offset = (
+                    start_field.anchor_start_offset if start_field is not None else None
+                )
+                end_offset = (
+                    end_field.anchor_start_offset if end_field is not None else None
+                )
+                if (
+                    start_offset is None
+                    or end_offset is None
+                    or start_offset >= end_offset
+                ):
+                    unresolved_occurrences = True
+                    continue
                 range_graphics = tuple(
                     detail
                     for detail in graphic_details.values()
@@ -238,22 +245,41 @@ def inspect_word_image_mapping(
                 )
                 if len(range_graphics) > 1:
                     field_ambiguous = True
-                elif len(range_graphics) == 1:
-                    detail = range_graphics[0]
-                    match_kind = (
-                        "twin_end_anchor_offset"
-                        if detail.anchor_start_offset == end_offset
-                        else "twin_range_anchor"
-                    )
-                    matches.append(ImageStructureCandidate(
-                        field_index,
-                        field.field_id,
-                        identifier.second,
-                        detail.name,
-                        match_kind,
-                    ))
+                    break
+                if not range_graphics:
+                    unresolved_occurrences = True
+                    continue
+                detail = range_graphics[0]
+                match_kind = (
+                    "twin_end_anchor_offset"
+                    if detail.anchor_start_offset == end_offset
+                    else "twin_range_anchor"
+                )
+                range_candidates.append(ImageStructureCandidate(
+                    field_index,
+                    field.field_id,
+                    identifier.second,
+                    detail.name,
+                    match_kind,
+                    occurrence_index,
+                    start_index,
+                    end_index,
+                ))
+            if not field_ambiguous:
+                if (
+                    range_candidates
+                    and not unresolved_occurrences
+                    and len(range_candidates) == len(candidate_pairs)
+                ):
+                    matches.extend(range_candidates)
+                elif range_candidates:
+                    field_ambiguous = True
 
-        if not matches and not field_ambiguous:
+        if (
+            not matches
+            and not field_ambiguous
+            and len(candidate_pairs) <= 1
+        ):
             anchor_matches: list[ImageStructureCandidate] = []
             for member in mapping_members:
                 marker_kind = _anchor_marker_kind(member)
@@ -272,10 +298,15 @@ def inspect_word_image_mapping(
                     ))
             matches.extend(anchor_matches)
 
-        if field_ambiguous or len(matches) > 1:
+        if field_ambiguous:
             ambiguous.append(field_index)
-        elif len(matches) == 1:
-            candidates.append(matches[0])
+        elif matches:
+            if len(matches) == 1 or all(
+                match.occurrence_index is not None for match in matches
+            ):
+                candidates.extend(matches)
+            else:
+                ambiguous.append(field_index)
         else:
             unmatched.append(field_index)
 
