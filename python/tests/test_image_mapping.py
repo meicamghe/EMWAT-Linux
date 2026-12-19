@@ -99,23 +99,35 @@ class WordImageMappingTests(unittest.TestCase):
         self.assertEqual(twin.start_field_indices, (0,))
         self.assertEqual(twin.end_field_indices, (2,))
         self.assertEqual(twin.ordered_pair, (0, 2))
-        self.assertEqual(twin.range_status, "ordered")
+        self.assertEqual(twin.range_status, "ordered_candidate")
+        self.assertEqual(twin.candidate_pairs, ((0, 2),))
 
-    def test_reports_reversed_and_duplicate_twin_field_ranges_without_guessing(self):
+    def test_reports_reversed_and_sequential_twin_field_occurrences(self):
         reversed_report = inspect_word_image_mapping(
             config("<field id='AStart†AEnd' mimetype='image/png'/>"),
             catalog(field_names=("AEnd", "AStart")),
         )
         self.assertEqual(reversed_report.twin_field_presence[0].range_status, "reversed")
         self.assertIsNone(reversed_report.twin_field_presence[0].ordered_pair)
+        self.assertEqual(reversed_report.twin_field_presence[0].candidate_pairs, ())
 
-        duplicate_report = inspect_word_image_mapping(
+        repeated_report = inspect_word_image_mapping(
             config("<field id='AStart†AEnd' mimetype='image/png'/>"),
-            catalog(field_names=("AStart", "AStart", "AEnd")),
+            catalog(field_names=("AStart", "AEnd", "AStart", "AEnd")),
         )
-        self.assertEqual(duplicate_report.twin_field_presence[0].range_status, "ambiguous")
-        self.assertEqual(duplicate_report.twin_field_presence[0].start_field_indices, (0, 1))
-        self.assertIsNone(duplicate_report.twin_field_presence[0].ordered_pair)
+        repeated = repeated_report.twin_field_presence[0]
+        self.assertEqual(repeated.range_status, "multiple_ordered_candidates")
+        self.assertEqual(repeated.candidate_pairs, ((0, 1), (2, 3)))
+        self.assertIsNone(repeated.ordered_pair)
+
+        partial_report = inspect_word_image_mapping(
+            config("<field id='AStart†AEnd' mimetype='image/png'/>"),
+            catalog(field_names=("AStart", "AEnd", "AStart")),
+        )
+        partial = partial_report.twin_field_presence[0]
+        self.assertEqual(partial.range_status, "partial_candidates")
+        self.assertEqual(partial.candidate_pairs, ((0, 1),))
+        self.assertEqual(partial.unmatched_start_field_indices, (2,))
 
     def test_reports_twin_marker_presence_case_insensitively(self):
         report = inspect_word_image_mapping(
