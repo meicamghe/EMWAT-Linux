@@ -180,6 +180,31 @@ class LibreOfficeAdapterUnitTests(unittest.TestCase):
                 str(handle.recovery_error), "recovery_manifest_unreadable"
             )
 
+    def test_closed_session_releases_recovery_lease_before_removal(self):
+        with tempfile.TemporaryDirectory(prefix="emwat-recovery-release-order-") as directory:
+            store = Mock()
+            store.has_snapshot.return_value = False
+            handle = _OfficeHandle(
+                process=FakeProcess(),
+                document=object(),
+                close_listener=None,
+                work_dir=Path(directory),
+                recovery_session_id="closed-session",
+            )
+            handle.mark_closed()
+            adapter = LibreOfficeAdapter()
+            adapter._recovery_store = store
+
+            with patch("emwat_linux.libreoffice_adapter._stop_process"):
+                adapter._cleanup(handle)
+
+            self.assertEqual(
+                [call[0] for call in store.method_calls],
+                ["release_session_lease", "has_snapshot", "remove_session"],
+            )
+            store.release_session_lease.assert_called_once_with("closed-session")
+            store.remove_session.assert_called_once_with("closed-session")
+
     def test_shared_cleanup_keeps_lease_when_document_close_is_unconfirmed(self):
         with tempfile.TemporaryDirectory(prefix="emwat-shared-open-") as directory:
             lease = object()
