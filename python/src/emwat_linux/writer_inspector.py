@@ -113,6 +113,15 @@ def _protection_truth(value: object) -> bool | None:
     return None
 
 
+def protection_allows_automatic_writes(report: WriterProtectionReport) -> bool:
+    """Only a positively inspected, unprotected document may be auto-mutated."""
+    return (
+        isinstance(report, WriterProtectionReport)
+        and report.inspection_available
+        and not report.is_protected
+    )
+
+
 def inspect_writer_protection(document: object) -> WriterProtectionReport:
     """Detect imported Word document protection without reading password data.
 
