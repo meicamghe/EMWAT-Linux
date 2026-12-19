@@ -51,3 +51,73 @@ This is seven completed successes and one running workflow at the time of this s
 ## Decision
 
 **Keep PR #47 open and Draft. Do not merge.** The current review is a first-pass scope/provenance audit, not a complete line-by-line review of all 442 files. `main` remains unchanged.
+
+## Second-pass live inventory — 2026-12-19
+
+A fresh pull-files API read at integration head
+`2a159b3a8bee9125c9fabd43dfe36a7351a3972d` returned 443 unique changed paths.
+The current category distribution is:
+
+| Category | Files |
+|---|---:|
+| Documentation | 206 |
+| GitHub Actions workflows | 80 |
+| Python source | 49 |
+| Python tests | 55 |
+| Reverse-engineering/tool files | 19 |
+| Packaging | 17 |
+| Native source/header/tests | 10 |
+| Other/root | 5 |
+| **Total** | **443** |
+
+The 80 workflow files are not all product CI. They include a substantial
+number of analysis/reverse-engineering lanes alongside the product CI
+workflows. Sampled workflows (the two largest parallel analysis workflows,
+one legacy analysis workflow, and the product CI workflows for Python,
+LibreOffice, GTK, native code, application packaging and offline packaging)
+show:
+
+- explicit `permissions: contents: read`;
+- analysis lanes generally use path-filtered `push` triggers and/or
+  `workflow_dispatch`;
+- sampled workflows upload analysis or build artifacts;
+- no `pull_request_target` trigger or write-token permission was found in
+  the sampled files.
+
+This is only a sampled workflow-security review. All 80 workflow definitions
+still need a complete trigger/permission/action-reference/artifact-retention
+inventory before PR approval. In particular, workflow volume and retained
+analysis artifacts should be reviewed for operational noise, cost and
+unintended exposure of repository analysis inputs. No conclusion that all
+workflows are safe is made here.
+
+## Exact-head CI and candidate artifact — 2026-12-19
+
+At exact head `2a159b3a8bee9125c9fabd43dfe36a7351a3972d`, all eight PR
+workflows completed successfully: Ubuntu preview installer checks,
+Integration tree integrity, GTK desktop smoke test, Python bridge transport,
+LibreOffice UNO integration, Linux application Debian package, Native image
+core (including sanitizer and package lifecycle jobs), and Ubuntu 26.04
+offline installer.
+
+The offline workflow produced:
+- Artifact: `emwat-linux-offline-ubuntu-26.04-amd64`
+- Artifact ID: `17295993417`
+- Size: 126,156,379 bytes
+- SHA-256: `d44c51833c6c60167761bd4ba16d1accdb6e489e74fc0ecaf79979e86884732b`
+- Run: `50454560824`
+- Expiry: 2027-01-18
+- Exact tested head: `2a159b3a8bee9125c9fabd43dfe36a7351a3972d`
+
+This is a CI candidate, not a production release. The success does not close
+real target Ubuntu/Almas, primary-profile coexistence, Recovery restore,
+physical printer/scanner or licensing/provenance acceptance.
+
+## Review disposition
+
+The second pass improves the file inventory and exact-head validation
+evidence but does not constitute a complete line-by-line review of all 443
+paths, a full review of 121/122 individual commit patches, or a full audit of
+all 80 workflow definitions. PR #47 remains open and Draft; `main` remains
+unchanged. Do not merge until the remaining scope, provenance, workflow and
+acceptance reviews are explicitly closed.
