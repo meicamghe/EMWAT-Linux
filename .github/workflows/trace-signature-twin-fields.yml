@@ -21,6 +21,11 @@ jobs:
           python-version: '3.12'
       - run: pip install pefile capstone
       - run: mkdir -p bpl-analysis
+      - name: Trace caption item construction and field association
+        run: |
+          python tools/trace_pe_target.py analysis-input/EmwatMethods.bpl1 0x004C2B20 bpl-analysis/EmwatMethods-GetCaptionItems-4C2B20.md 340
+          python tools/trace_td32_procedure.py analysis-input/EmwatMethods.bpl1 0x004C2B20 bpl-analysis/EmwatMethods-GetCaptionItems-full-4C2B20.md --skip-data
+          python tools/trace_td32_callers.py analysis-input/EmwatMethods.bpl1 0x004C2B20 bpl-analysis/EmwatMethods-callers-GetCaptionItems-4C2B20.md
       - name: Trace twin-field resolver and image coordinator
         run: |
           python tools/trace_pe_target.py analysis-input/EmwatMethods.bpl1 0x004C02EC bpl-analysis/EmwatMethods-FindTwinField-4C02EC.md 520
