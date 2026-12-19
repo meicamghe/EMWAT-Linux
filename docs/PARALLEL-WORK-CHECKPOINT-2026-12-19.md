@@ -4,6 +4,23 @@
 
 - Repository: `meicamghe/EMWAT-Linux`
 - Branch: `integration/reconcile-main-20261215`
+- Implementation head remains `f13efaf077ba89b8dd9796dc0454f755b28d1ae6`; subsequent commits in this sequence are documentation-only.
+- Latest documentation records: three-letter lifecycle comparison and the user-confirmed finalization/signature-mode rule.
+- `main` remains `81414472e7b1a4e401e59d301d4b7c3d76841bdc`; unchanged.
+- PR #47 remains open and Draft. No release approval.
+
+## Latest Windows Word workflow clarification
+
+- User-confirmed Almas behavior: when a letter is finalized, if its signature mode is image-based, the signature image is inserted and the letter becomes read-only.
+- Thus image insertion requires the finalization state and image-signature mode; the presence of `SignOf...` fields alone is not sufficient.
+- A finalized read-only letter without an image can be a valid outcome under a non-image signature mode/configuration. It must not automatically be classified as a missing-image defect.
+- The third sample remains an unsigned, user-authored draft. The first and second are finalized/read-only outcomes; they differ in image presence and may have different signature modes/configurations.
+- Keep finalization, signature mode, image insertion, and read-only/protection state as distinct but related dimensions in code and tests. Do not infer the Almas state from Word `ReadOnly` or `ProtectionType` alone.
+- Exact request fields, image source, signer-to-image mapping, and actual EMWAT ingress/egress are still unobserved. The metadata-only comparison is in `docs/WINDOWS-WORD-THREE-LETTER-LIFECYCLE-COMPARISON-2026-12-19.md`.
+
+---
+- Repository: `meicamghe/EMWAT-Linux`
+- Branch: `integration/reconcile-main-20261215`
 - Current implementation head remains `f13efaf077ba89b8dd9796dc0454f755b28d1ae6`; latest documentation-only commit records the three-letter lifecycle comparison.
 - `main` remains `81414472e7b1a4e401e59d301d4b7c3d76841bdc`; unchanged.
 - PR #47 remains open and Draft. No release approval.
