@@ -84,6 +84,18 @@ jobs:
           python tools/list_pe_imports.py analysis-input/EmwatMethods.bpl1 bpl-analysis/EmwatMethods-all-imports.md
           grep -E '0x0062ECDC|0x0062ED20|0x0062ED38|0x0062F670' bpl-analysis/EmwatMethods-all-imports.md > bpl-analysis/EmwatMethods-signature-relevant-imports.md
           python tools/scan_pe_import_thunks.py analysis-input/EmwatMethods.bpl1 0x0062ECDC 0x0062ED20 0x0062ED38 0x0062F670 > bpl-analysis/EmwatMethods-signature-relevant-thunks.md
+      - name: Trace Word field population and print-time field handler
+        run: |
+          python tools/trace_pe_target.py analysis-input/EmwatMethods.bpl1 0x004A5F68 bpl-analysis/EmwatMethods-TEmwatDocPrintHandler-FillField-4A5F68.md 360
+          python tools/trace_pe_target.py analysis-input/EmwatMethods.bpl1 0x004A8F78 bpl-analysis/EmwatMethods-TEmwatDocPrintHandler-GetDocFieldName-4A8F78.md 180
+          python tools/trace_pe_target.py analysis-input/EmwatMethods.bpl1 0x0042B55C bpl-analysis/EmwatMethods-TWordDocument-GetFields-42B55C.md 100
+          python tools/trace_pe_target.py analysis-input/EmwatMethods.bpl1 0x00436FCC bpl-analysis/EmwatMethods-TWordDocument-ResetFormFields-436FCC.md 180
+          python tools/trace_td32_callers.py analysis-input/EmwatMethods.bpl1 0x004A5F68 bpl-analysis/EmwatMethods-callers-PrintHandler-FillField-4A5F68.md
+          python tools/trace_td32_callers.py analysis-input/EmwatMethods.bpl1 0x004A8F78 bpl-analysis/EmwatMethods-callers-PrintHandler-GetDocFieldName-4A8F78.md
+      - name: Scan Word field automation strings
+        run: |
+          python tools/scan_pe_delphi_strings.py analysis-input/EmwatMethods.bpl1 0x004A0000 0x004D0000 --max-length 200 > bpl-analysis/EmwatMethods-word-field-static-strings.md
+          grep -Ei 'include.?picture|picture|image|field|update|link|shape' bpl-analysis/EmwatMethods-word-field-static-strings.md > bpl-analysis/EmwatMethods-word-field-static-strings-filtered.md || true
       - uses: actions/upload-artifact@v4
         with:
           name: emwat-signature-materialization-trace
