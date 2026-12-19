@@ -24,8 +24,9 @@ def catalog(*names, field_names=(), anchor_markers=None):
             property_names=("Name",),
             supported_services=("com.sun.star.text.TextField.DocInfo.Custom",),
             custom_property_name=name,
+            enumeration_index=index,
         )
-        for name in field_names
+        for index, name in enumerate(field_names)
     )
     details = tuple(
         WriterGraphicObjectInfo(
@@ -84,6 +85,37 @@ class WordImageMappingTests(unittest.TestCase):
                 ("SignOfSignerStart1†SignOfSignerEnd1", False),
             ],
         )
+
+
+
+    def test_reports_exact_twin_field_range_in_writer_enumeration_order(self):
+        report = inspect_word_image_mapping(
+            config(
+                "<field id='SignOfSignerStart0†SignOfSignerEnd0' mimetype='image/png'/>",
+            ),
+            catalog(field_names=("SignOfSignerStart0", "OtherField", "SignOfSignerEnd0")),
+        )
+        twin = report.twin_field_presence[0]
+        self.assertEqual(twin.start_field_indices, (0,))
+        self.assertEqual(twin.end_field_indices, (2,))
+        self.assertEqual(twin.ordered_pair, (0, 2))
+        self.assertEqual(twin.range_status, "ordered")
+
+    def test_reports_reversed_and_duplicate_twin_field_ranges_without_guessing(self):
+        reversed_report = inspect_word_image_mapping(
+            config("<field id='AStart†AEnd' mimetype='image/png'/>"),
+            catalog(field_names=("AEnd", "AStart")),
+        )
+        self.assertEqual(reversed_report.twin_field_presence[0].range_status, "reversed")
+        self.assertIsNone(reversed_report.twin_field_presence[0].ordered_pair)
+
+        duplicate_report = inspect_word_image_mapping(
+            config("<field id='AStart†AEnd' mimetype='image/png'/>"),
+            catalog(field_names=("AStart", "AStart", "AEnd")),
+        )
+        self.assertEqual(duplicate_report.twin_field_presence[0].range_status, "ambiguous")
+        self.assertEqual(duplicate_report.twin_field_presence[0].start_field_indices, (0, 1))
+        self.assertIsNone(duplicate_report.twin_field_presence[0].ordered_pair)
 
     def test_reports_twin_marker_presence_case_insensitively(self):
         report = inspect_word_image_mapping(
