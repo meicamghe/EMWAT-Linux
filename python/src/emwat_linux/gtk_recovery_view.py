@@ -9,6 +9,8 @@ from datetime import datetime
 from pathlib import Path
 from typing import Any
 
+from emwat_linux.recovery_store import RecoveryStoreError
+
 
 def _format_timestamp(timestamp: float) -> str:
     """Format catalog timestamps without allowing extreme values to crash GTK."""
@@ -16,6 +18,16 @@ def _format_timestamp(timestamp: float) -> str:
         return datetime.fromtimestamp(timestamp).astimezone().strftime("%Y-%m-%d %H:%M")
     except (OverflowError, OSError, ValueError):
         return "زمان نامعتبر"
+
+
+def _restore_error_message(error: RecoveryStoreError) -> str:
+    """Translate stable store error codes into actionable picker feedback."""
+    messages = {
+        "recovery_restore_destination_exists": "فایل مقصد از قبل وجود دارد؛ نام دیگری انتخاب کنید.",
+        "recovery_restore_extension_mismatch": "پسوند فایل مقصد با نوع سند بازیابی‌شده سازگار نیست.",
+        "recovery_restore_directory_missing": "پوشه مقصد وجود ندارد.",
+    }
+    return messages.get(str(error), "بازیابی انجام نشد. مقصد و نسخه انتخاب‌شده را بررسی کنید.")
 
 
 def _show_error(Gtk: Any, parent: Any, message: str) -> None:
@@ -183,8 +195,8 @@ def build_recovery_picker(application: Any, controller: Any) -> Any:
                         raise ValueError("invalid_restore_destination")
                     controller.restore(session_id, destination)
                     status.set_text("سند بازیابی شد.")
-            except FileExistsError:
-                _show_error(Gtk, window, "فایل مقصد از قبل وجود دارد؛ نام دیگری انتخاب کنید.")
+            except RecoveryStoreError as exc:
+                _show_error(Gtk, window, _restore_error_message(exc))
             except Exception:
                 _show_error(Gtk, window, "بازیابی انجام نشد. مقصد و نسخه انتخاب‌شده را بررسی کنید.")
             finally:
