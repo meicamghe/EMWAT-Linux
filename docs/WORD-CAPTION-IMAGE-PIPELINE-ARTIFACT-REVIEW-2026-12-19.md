@@ -1,0 +1,79 @@
+# Native caption/image pipeline artifact review — 2026-12-19
+
+## Source and scope
+
+Reviewed the 62-file `emwat-caption-geometry-trace` artifact from workflow run
+`48982356868` (artifact `16620605747`). This note records static control-flow
+from the supplied native binary trace. It does not claim live runtime parity or
+a completed Linux implementation.
+
+## Confirmed call sequence
+
+1. `AddImagesToDoc` compares the WordConfig field MIME against the exact
+   `image/*` marker and calls `GetCaptionItemFont` for that route.
+2. `GetCaptionItemFont` inspects the caption XML item and uses the exact
+   `signText` key to select caption text. This is distinct from the outer
+   request parameter `signData`, which selects the external image-path input.
+3. The routine enumerates configured caption items/fields, validates the
+   image-file path, and emits the native `Image file not found` diagnostic
+   when a referenced file is absent.
+4. Qualifying decoded `signData` segments are passed through the native
+   `PrintWordDoc` helper into a string-list/path workflow. The decoded segment
+   is a path/name string consumed by `IG_load_file(path)`, not image bytes.
+5. `EmbedTextToImage` loads the source image, reads its resolution and applies
+   the native resolution handling. It is not, by itself, the text rasterizer.
+6. `ProcessWords` performs caption layout and wrapping, calculates font scale
+   using image resolution and Word PPI, resizes the bitmap canvas, sets output
+   DPI, and calls `TImageEnIO.SaveToFileJpeg` for the generated captioned
+   image.
+7. In `GetCaptionItemFont`, a successful `ProcessWords` return takes the
+   handled/cleanup exit. If it returns false, the routine falls back to
+   `FillMSWFields`. This is a real branch distinction; do not model both paths
+   as unconditional sequential steps.
+
+## Caption-item metadata recovered
+
+The `GetCaptionItems` trace reads font/style properties including font name,
+font size, bold, italic, underline and strikeout. It defaults the font family
+to Tahoma and the size to 8 when those values are absent. The exact complete
+`TCaptionItem` record layout and every geometry/unit selector are not yet
+proven; do not encode a guessed record schema in production.
+
+The artifact also confirms the inch conversion constants used in
+`EmbedTextToImage` are 39.37 and 0.3937. These are unit-conversion constants,
+not Writer anchor coordinates. The active unit branch still requires caller
+context.
+
+## What this resolves
+
+- The captioned output format is JPEG, with DPI set before save.
+- The output-save calls are `TImageEnIO.SaveToFileJpeg`; the nearby modal
+  dialog helper is not the save operation.
+- `signText` is caption text/style metadata; `signData` is the external
+  image-path parameter.
+- Source image loading, caption rasterization, and Word field fallback are
+  distinct stages.
+- Missing source files are explicitly detected by the native path.
+
+## Still unresolved — implementation blockers
+
+- The Windows-side producer of each `signData` path, path encoding, staging
+  directory and file lifetime.
+- The exact relationship between each path/list item, caption item and native
+  Word field pair.
+- The exact semantics and insertion behavior of the successful
+  `ProcessWords` branch versus the `FillMSWFields` fallback.
+- The exact native Word field to LibreOffice Writer graphic/anchor crosswalk
+  for the same document, including the two-signer case.
+- Full `TCaptionItem` layout and the selected unit mode for each template.
+
+## Linux implementation gate
+
+Do not write decoded `signData` bytes as image files. Do not assign segments
+to signers by order, payload length, WordConfig index, or Writer graphic
+enumeration. Do not create or replace a Writer graphic until the same-document
+source-path, native-field and Writer-anchor relationship is established.
+
+The Linux implementation must eventually stage the actual source image within
+the private office-session directory, reproduce the caption rasterization and
+DPI behavior, and apply the result only to an exact existing Writer target.
