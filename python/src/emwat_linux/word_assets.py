@@ -89,6 +89,7 @@ class WriterGraphicUpdate:
     target_name: str
     mimetype: str
     data: bytes
+    occurrence_index: int = 0
 
 
 _IMAGE_EXTENSIONS = {
@@ -401,6 +402,130 @@ def build_writer_graphic_updates(
     return tuple(updates)
 
 
+def build_staged_writer_graphic_updates(
+    staged_segments: Sequence[object],
+    mapping_candidates: Sequence[object],
+    inventory: WordAssetInventory,
+) -> tuple[WriterGraphicUpdate, ...]:
+    """Bind staged signData files to exact end-anchor occurrences.
+
+    Only a same-document graphic whose anchor offset exactly equals the
+    corresponding Writer twin end-field offset is eligible. A merely
+    inside-range candidate is diagnostic, not sufficient for mutation.
+    Segment indices are the native accepted-path-list indices and must match
+    the ordered twin occurrence indices one-to-one.
+    """
+    if not isinstance(staged_segments, Sequence):
+        raise TypeError("staged_signature_segments_must_be_sequence")
+    if not isinstance(mapping_candidates, Sequence):
+        raise TypeError("image_mapping_candidates_must_be_sequence")
+    if not isinstance(inventory, WordAssetInventory):
+        raise TypeError("invalid_word_asset_inventory")
+    if not staged_segments:
+        return ()
+
+    assets_by_index = {asset.field_index: asset for asset in inventory.images}
+    if len(assets_by_index) != len(inventory.images):
+        raise WriterAssetMappingError("duplicate_image_field_index")
+
+    candidates_by_key: dict[tuple[int, int], list[object]] = {}
+    for candidate in mapping_candidates:
+        if getattr(candidate, "match_kind", None) != "twin_end_anchor_offset":
+            continue
+        field_index = getattr(candidate, "field_index", None)
+        occurrence_index = getattr(candidate, "occurrence_index", None)
+        if (
+            type(field_index) is not int
+            or type(occurrence_index) is not int
+            or occurrence_index < 0
+        ):
+            continue
+        candidates_by_key.setdefault(
+            (field_index, occurrence_index), []
+        ).append(candidate)
+
+    staged_by_field: dict[int, set[int]] = {}
+    updates: list[WriterGraphicUpdate] = []
+    seen_targets: set[str] = set()
+    for segment in staged_segments:
+        field_index = getattr(segment, "field_index", None)
+        field_id = getattr(segment, "field_id", None)
+        parameter_id = getattr(segment, "parameter_id", None)
+        occurrence_index = getattr(segment, "segment_index", None)
+        path_value = getattr(segment, "path", None)
+        if (
+            type(field_index) is not int
+            or type(occurrence_index) is not int
+            or occurrence_index < 0
+            or not isinstance(field_id, str)
+            or not isinstance(parameter_id, str)
+            or not isinstance(path_value, (str, Path))
+        ):
+            raise WriterAssetMappingError("invalid_staged_signature_segment")
+        if parameter_id.casefold() != "signdata":
+            raise WriterAssetMappingError("unexpected_staged_external_parameter")
+        asset = assets_by_index.get(field_index)
+        if asset is None or asset.field_id != field_id:
+            raise WriterAssetMappingError("staged_signature_field_not_in_word_config")
+        if (asset.external_parameter or "").casefold() != "signdata":
+            raise WriterAssetMappingError("staged_signature_field_not_external_image")
+        if not asset.end_field_id:
+            raise WriterAssetMappingError("staged_signature_field_has_no_twin_end")
+
+        candidate_matches = candidates_by_key.get(
+            (field_index, occurrence_index), ()
+        )
+        if len(candidate_matches) != 1:
+            raise WriterAssetMappingError("signature_twin_occurrence_not_unique")
+        candidate = candidate_matches[0]
+        if (
+            getattr(candidate, "field_id", None) != field_id
+            or getattr(candidate, "matched_member", None) != asset.end_field_id
+            or getattr(candidate, "twin_start_field_index", None) is None
+            or getattr(candidate, "twin_end_field_index", None) is None
+        ):
+            raise WriterAssetMappingError("signature_twin_candidate_mismatch")
+        target_name = getattr(candidate, "writer_graphic_name", None)
+        if not isinstance(target_name, str) or not target_name:
+            raise WriterAssetMappingError("signature_graphic_target_missing")
+        if target_name in seen_targets:
+            raise WriterAssetMappingError("duplicate_writer_graphic_target")
+        seen_targets.add(target_name)
+
+        try:
+            data = Path(path_value).read_bytes()
+        except OSError as exc:
+            raise WriterAssetMappingError("staged_signature_image_unavailable") from exc
+        mimetype = _resolve_image_mimetype(asset.mimetype, data)
+        _validate_writer_graphic_payload(mimetype, data)
+        updates.append(WriterGraphicUpdate(
+            field_index=field_index,
+            field_id=field_id,
+            target_name=target_name,
+            mimetype=mimetype,
+            data=data,
+            occurrence_index=occurrence_index,
+        ))
+        staged_by_field.setdefault(field_index, set()).add(occurrence_index)
+
+    for field_index, occurrence_indices in staged_by_field.items():
+        expected = set(range(len(occurrence_indices)))
+        if occurrence_indices != expected:
+            raise WriterAssetMappingError("signature_segment_occurrence_gap")
+        matching_candidate_indices = {
+            occurrence_index
+            for candidate_field, occurrence_index in candidates_by_key
+            if candidate_field == field_index
+        }
+        if matching_candidate_indices != occurrence_indices:
+            raise WriterAssetMappingError("signature_twin_candidate_count_mismatch")
+
+    update_keys = {(item.field_index, item.occurrence_index) for item in updates}
+    if len(update_keys) != len(updates):
+        raise WriterAssetMappingError("duplicate_signature_segment_occurrence")
+    return tuple(sorted(updates, key=lambda item: (item.field_index, item.occurrence_index)))
+
+
 def apply_writer_graphic_updates(
     document: object,
     updates: Sequence[WriterGraphicUpdate],
@@ -422,6 +547,11 @@ def apply_writer_graphic_updates(
     names = tuple(item.target_name for item in updates)
     if len(set(names)) != len(names):
         raise WriterAssetMappingError("duplicate_writer_graphic_target")
+    occurrence_keys = {
+        (item.field_index, item.occurrence_index) for item in updates
+    }
+    if len(occurrence_keys) != len(updates):
+        raise WriterAssetMappingError("duplicate_signature_segment_occurrence")
     # Validate the complete batch before querying or mutating UNO objects.
     for item in updates:
         _validate_writer_graphic_payload(item.mimetype, item.data)
@@ -446,7 +576,9 @@ def apply_writer_graphic_updates(
             extension = _IMAGE_EXTENSIONS.get(update.mimetype.casefold())
             if extension is None:
                 raise WriterAssetMappingError("unsupported_writer_graphic_mimetype")
-            path = directory / f"emwat-image-{update.field_index}{extension}"
+            path = directory / (
+                f"emwat-image-{update.field_index}-{update.occurrence_index}{extension}"
+            )
             path.write_bytes(update.data)
             url = path.resolve().as_uri()
             graphic = container.getByName(update.target_name)
@@ -484,5 +616,6 @@ __all__ = [
     "WriterGraphicUpdate",
     "apply_writer_graphic_updates",
     "build_writer_graphic_updates",
+    "build_staged_writer_graphic_updates",
     "inspect_word_assets",
 ]
