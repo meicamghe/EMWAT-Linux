@@ -1,3 +1,40 @@
+# Latest engineering checkpoint — 2026-12-19 (authoritative)
+
+**State: integration candidate; not production-approved.** This section supersedes earlier head and test-status statements below.
+
+- Repository: `meicamghe/EMWAT-Linux`
+- Branch: `integration/reconcile-main-20261215`
+- Current code head before this documentation update: `f13efaf077ba89b8dd9796dc0454f755b28d1ae6`
+- `main` remains `81414472e7b1a4e401e59d301d4b7c3d76841bdc`; unchanged.
+- PR #47 remains open and Draft. No release approval.
+- The previous recovery cleanup regression was corrected in `cd08a89553a3e2734147efd234bb01c725cbdf12`: a successful final export marks the recovery snapshot obsolete; failed/ambiguous close or export keeps recovery data. On that exact commit, all eight workflows completed successfully, including LibreOffice UNO integration and Ubuntu 26.04 offline installer.
+- Subsequent protection hardening is newer than that 8/8 CI head and is awaiting its own exact-head workflow results. Do not transfer the earlier green status to the newer commits.
+
+## New protection hardening
+
+- `inspect_writer_protection` now considers protection state known only when all three independent Writer surfaces were successfully inspected: legacy `ProtectForm`, `InteropGrabBag`, and protected text sections.
+- Added `protection_allows_automatic_writes`: only a positively inspected, unprotected document permits automatic WordConfig mutation.
+- An unavailable or partially failing probe now fails closed. The adapter preserves original incoming Word bytes, skips automatic field writes, and does not start periodic Writer snapshots before a real user modification.
+- Added regression coverage for completely unknown and partially unavailable protection inspection, plus positive unprotected and protected cases.
+- Latest implementation commits include `ecc1f9e`, `0c53f8c`, `d03140b`, `46b808a`, `dd227fe`, `83e29c6`, `d53eee4`, `f13efaf`. The branch history is authoritative; short hashes here are for navigation only.
+
+## Recovery cleanup regression correction
+
+- The cross-process active-session override remains forbidden.
+- Normal close releases the recovery lease only after document closure and office lease release.
+- Partial-open failure releases the lease only after safe document/process cleanup; a valid recovery snapshot is retained.
+- A successfully exported final document sets an explicit success flag. Only that confirmed path may remove the now-obsolete recovery snapshot. Failed or ambiguous paths retain it.
+- Exact-head CI for `cd08a89553a3e2734147efd234bb01c725cbdf12`: all eight workflows succeeded, including real UNO roundtrip, offline installer, native image sanitizer, Debian package lifecycle, GTK, Python transport, preview checks and tree integrity.
+
+## Next automated gates
+
+1. Wait for and inspect every workflow on exact current code head `f13efaf077ba89b8dd9796dc0454f755b28d1ae6`; do not claim pass until complete.
+2. Continue static review of primary-profile ownership, recovery retention/discard races, and the same-document Word field/image evidence boundary.
+3. Keep PR #47 Draft and `main` unchanged until full provenance review and the four target acceptance tracks are complete.
+
+
+---
+
 # EMWAT-Linux parallel work checkpoint — 2026-12-19
 
 This checkpoint records the verified repository state after PR #78 was merged and the full integration-head CI was re-audited. It is an integration-only engineering checkpoint, not a production release approval.
