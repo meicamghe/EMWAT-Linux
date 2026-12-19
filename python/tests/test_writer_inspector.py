@@ -3,6 +3,7 @@ import unittest
 from emwat_linux.writer_inspector import (
     inspect_writer_document,
     inspect_writer_protection,
+    protection_allows_automatic_writes,
 )
 
 
@@ -438,6 +439,18 @@ class WriterInspectorTests(unittest.TestCase):
         self.assertTrue(report.inspection_available)
         self.assertFalse(report.is_protected)
         self.assertEqual(report.sources, ())
+
+    def test_unknown_protection_state_fails_closed_for_automatic_writes(self):
+        report = inspect_writer_protection(object())
+        self.assertFalse(report.inspection_available)
+        self.assertFalse(report.is_protected)
+        self.assertFalse(protection_allows_automatic_writes(report))
+
+    def test_only_confirmed_unprotected_state_allows_automatic_writes(self):
+        report = inspect_writer_protection(UnprotectedWriterDocument())
+        self.assertTrue(protection_allows_automatic_writes(report))
+        protected = inspect_writer_protection(ProtectedLegacyDoc())
+        self.assertFalse(protection_allows_automatic_writes(protected))
 
     def test_returns_sorted_structural_metadata_without_document_text(self):
         catalog = inspect_writer_document(FakeDocument())
