@@ -50,6 +50,12 @@ jobs:
           python tools/trace_pe_target.py analysis-input/EmwatMethods.bpl1 0x004BE1EB bpl-analysis/EmwatMethods-GetXmlFieldInfo-4BE1EB.md 320
           python tools/trace_td32_callers.py analysis-input/EmwatMethods.bpl1 0x004C4DBC bpl-analysis/EmwatMethods-callers-ProcessWords-4C4DBC.md
           python tools/trace_td32_callers.py analysis-input/EmwatMethods.bpl1 0x004C009C bpl-analysis/EmwatMethods-callers-FillMSWFields-4C009C.md
+      - name: Trace document field population and save hooks
+        run: |
+          python tools/trace_pe_target.py analysis-input/EmwatMethods.bpl1 0x004C0550 bpl-analysis/EmwatMethods-GetDocFieldIndex-4C0550.md 700
+          python tools/trace_pe_target.py analysis-input/EmwatMethods.bpl1 0x004C0E17 bpl-analysis/EmwatMethods-GetDocFieldIndex-continuation-4C0E17.md 360
+          python tools/trace_pe_target.py analysis-input/EmwatMethods.bpl1 0x004CD154 bpl-analysis/EmwatMethods-WordAppDocumentBeforeSave-4CD154.md 360
+          python tools/trace_pe_target.py analysis-input/EmwatMethods.bpl1 0x004CB638 bpl-analysis/EmwatMethods-FillPrintDocFields-4CB638.md 650
       - uses: actions/upload-artifact@v4
         with:
           name: emwat-signature-materialization-trace
