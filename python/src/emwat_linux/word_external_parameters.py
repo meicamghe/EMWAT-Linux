@@ -151,6 +151,7 @@ class StagedExternalParameterSegment:
     segment_index: int
     path: Path
     payload_length_bytes: int
+    source_segment_index: int | None = None
 
 
 def stage_external_parameter_segments(
@@ -177,6 +178,7 @@ def stage_external_parameter_segments(
         raise ExternalParameterResolutionError("external_parameter_stage_directory_not_private")
 
     staged: list[StagedExternalParameterSegment] = []
+    accepted_indices_by_field: dict[int, int] = {}
     try:
         for item in segments:
             if not item.meets_native_minimum_size:
@@ -189,13 +191,16 @@ def stage_external_parameter_segments(
                 with os.fdopen(descriptor, "wb") as stream:
                     stream.write(item.payload)
                     stream.flush()
+                accepted_index = accepted_indices_by_field.get(item.field_index, 0)
+                accepted_indices_by_field[item.field_index] = accepted_index + 1
                 staged.append(StagedExternalParameterSegment(
                     field_index=item.field_index,
                     field_id=item.field_id,
                     parameter_id=item.parameter_id,
-                    segment_index=item.segment_index,
+                    segment_index=accepted_index,
                     path=path,
                     payload_length_bytes=item.payload_length_bytes,
+                    source_segment_index=item.segment_index,
                 ))
             except Exception:
                 path.unlink(missing_ok=True)
