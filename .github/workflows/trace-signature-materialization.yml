@@ -171,6 +171,10 @@ jobs:
           python tools/trace_pe_target.py analysis-input/EmwatMethods.bpl1 0x004BFC18 bpl-analysis/EmwatMethods-ResolveTwinFieldHelper-4BFC18.md 260
           python tools/trace_td32_callers.py analysis-input/EmwatMethods.bpl1 0x004C02EC bpl-analysis/EmwatMethods-callers-FindTwinField-4C02EC.md
           python tools/trace_td32_callers.py analysis-input/EmwatMethods.bpl1 0x004C0410 bpl-analysis/EmwatMethods-callers-AddImagesToDoc-4C0410.md
+      - name: Locate twin-field abort and error branches
+        run: |
+          python tools/scan_pe_pointer_refs.py analysis-input/EmwatMethods.bpl1 0x00449C58 bpl-analysis/EmwatMethods-TwinField-Err20006-refs.md
+          python tools/scan_pe_pointer_refs.py analysis-input/EmwatMethods.bpl1 0x004C1558 bpl-analysis/EmwatMethods-TwinField-Abort-refs.md
       - uses: actions/upload-artifact@v4
         with:
           name: emwat-signature-materialization-trace
