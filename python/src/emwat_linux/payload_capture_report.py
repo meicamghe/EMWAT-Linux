@@ -244,7 +244,16 @@ def summarize_capture(capture_dir: str | Path) -> dict[str, Any]:
         "word_document_metadata": {
             "root_attribute_names": sorted(config.root_attributes),
             "status_present": "status" in config.root_attributes,
-            "status": config.root_attributes.get("status"),
+            # Do not echo arbitrary XML attribute text into a shareable report.
+            # The only observed positive state is "edit"; all other present
+            # values are intentionally collapsed to the fail-closed category.
+            "status": (
+                "edit"
+                if config.is_editable
+                else "non_edit"
+                if "status" in config.root_attributes
+                else None
+            ),
             "permission_attribute_names": sorted(config.permissions),
             "setting_names": sorted(setting.name for setting in config.settings),
         },
