@@ -7,6 +7,8 @@ on:
       - 'tools/trace_pe_target.py'
       - 'tools/trace_td32_procedure.py'
       - 'tools/trace_td32_callers.py'
+      - 'tools/find_td32_class_procedures.py'
+      - 'tools/analyze_emwat_td32.py'
 permissions:
   contents: read
 jobs:
@@ -27,6 +29,7 @@ jobs:
           python tools/trace_td32_procedure.py analysis-input/EmwatMethods.bpl1 0x004C0410 bpl-analysis/EmwatMethods-AddImagesToDoc-full-4C0410.md --skip-data
           python tools/trace_td32_callers.py analysis-input/EmwatMethods.bpl1 0x004C02EC bpl-analysis/EmwatMethods-callers-FindTwinField-4C02EC.md
           python tools/trace_td32_callers.py analysis-input/EmwatMethods.bpl1 0x004C0410 bpl-analysis/EmwatMethods-callers-AddImagesToDoc-4C0410.md
+          python tools/find_td32_class_procedures.py analysis-input/EmwatMethods.bpl1 TCaptionItem TXMLFieldType TXMLCaptionType TXMLCaptionsType > bpl-analysis/EmwatMethods-caption-item-type-procedures.md
       - uses: actions/upload-artifact@v4
         with:
           name: emwat-signature-twin-field-trace
