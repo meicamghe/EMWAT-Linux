@@ -719,7 +719,7 @@ class LibreOfficeAdapter:
             handle.snapshot_properties = snapshot_properties
             handle.saved_document_path = saved_state_path
             handle.saved_state_is_original = (
-                not request.config.is_editable or not protection_allows_automatic_writes
+                not request.config.is_editable or not protection_state_safe_for_auto_writes
             )
             handle.word_config_apply_report = word_config_apply_report
             handle.word_config_apply_error = word_config_apply_error
@@ -753,7 +753,7 @@ class LibreOfficeAdapter:
                 try:
                     return on_modified()
                 finally:
-                    if request.config.is_editable and not protection_allows_automatic_writes:
+                    if request.config.is_editable and not protection_state_safe_for_auto_writes:
                         # Protected or unknown-state documents are not reserialized just to
                         # create a baseline. Start periodic recovery only after
                         # Writer reports a real user modification (for example,
@@ -801,7 +801,7 @@ class LibreOfficeAdapter:
             handle.source_path = source_path
             handle.profile_path = profile_path
             handle.context = context
-            if request.config.is_editable and protection_allows_automatic_writes:
+            if request.config.is_editable and protection_state_safe_for_auto_writes:
                 self._start_recovery_worker(handle)
             return handle
         except Exception:
