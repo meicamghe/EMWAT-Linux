@@ -79,6 +79,11 @@ jobs:
           python tools/inspect_pe_va.py analysis-input/EmwatMethods.bpl1 0x004787D8 --before 0x10 --after 0x60 > bpl-analysis/EmwatMethods-WordConfigXML-property-B4-name.md
           python tools/inspect_pe_va.py analysis-input/EmwatMethods.bpl1 0x00478928 --before 0x10 --after 0x60 > bpl-analysis/EmwatMethods-WordConfigXML-property-B8-name.md
           python tools/inspect_pe_va.py analysis-input/EmwatMethods.bpl1 0x00478BB8 --before 0x10 --after 0x60 > bpl-analysis/EmwatMethods-WordConfigXML-property-C0-name.md
+      - name: Resolve RTL byte-string and stream write helpers
+        run: |
+          python tools/list_pe_imports.py analysis-input/EmwatMethods.bpl1 bpl-analysis/EmwatMethods-all-imports.md
+          grep -E '0x0062ECDC|0x0062ED20|0x0062ED38|0x0062F670' bpl-analysis/EmwatMethods-all-imports.md > bpl-analysis/EmwatMethods-signature-relevant-imports.md
+          python tools/scan_pe_import_thunks.py analysis-input/EmwatMethods.bpl1 0x0062ECDC 0x0062ED20 0x0062ED38 0x0062F670 > bpl-analysis/EmwatMethods-signature-relevant-thunks.md
       - uses: actions/upload-artifact@v4
         with:
           name: emwat-signature-materialization-trace
