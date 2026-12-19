@@ -20,7 +20,16 @@ from emwat_linux.protocol import MethodCall
 from emwat_linux.editword_request import parse_editword_request
 
 
-def _request(*, letter_id: str, registration_no: str, signature: bytes | None, letter_images: str | None):
+def _request(
+    *,
+    letter_id: str,
+    registration_no: str,
+    signature: bytes | None,
+    letter_images: str | None,
+    status: str | None = None,
+    include_permission: bool = False,
+    include_setting: bool = False,
+):
     fields = [
         f'<field id="letterId" mimetype="text/plain">{letter_id}</field>',
         f'<field id="LetterRegistrationNo" mimetype="text/plain">{registration_no}</field>',
@@ -33,8 +42,20 @@ def _request(*, letter_id: str, registration_no: str, signature: bytes | None, l
             'mimetype="image/jpeg" encryption="base64" separator=";"/>'
         )
         sign_data = base64.b64encode(signature).decode("ascii")
+    root_status = f' status="{status}"' if status is not None else ""
+    permission_xml = '<permission allowSave="true"/>' if include_permission else ""
+    settings_xml = (
+        '<settings><setting name="Direction">PRIVATE-SETTING-VALUE</setting></settings>'
+        if include_setting
+        else ""
+    )
     config_xml = (
-        '<word-document><fields>' + "".join(fields) + '</fields></word-document>'
+        f'<word-document{root_status}>'
+        + permission_xml
+        + settings_xml
+        + '<fields>'
+        + "".join(fields)
+        + '</fields></word-document>'
     ).encode("utf-8")
     document = bytes.fromhex("d0cf11e0a1b11ae1") + b"synthetic-cfb-document"
     parameters = {
@@ -64,6 +85,9 @@ class PayloadCaptureReportTests(unittest.TestCase):
                     registration_no="PRIVATE-REGISTRATION-001",
                     signature=signature_bytes,
                     letter_images="PRIVATE-LETTER-IMAGES-001",
+                    status="edit",
+                    include_permission=True,
+                    include_setting=True,
                 ),
                 session_id="signed-letter-session",
             )
@@ -117,18 +141,32 @@ class PayloadCaptureReportTests(unittest.TestCase):
             )
             self.assertIn("important_fields", comparison["differences"])
             self.assertIn("decoded_sign_data_segments", comparison["differences"])
+            self.assertIn("word_document_metadata", comparison["differences"])
+            self.assertEqual(
+                first_summary["word_document_metadata"],
+                {
+                    "root_attribute_names": ["status"],
+                    "status_present": True,
+                    "status": "edit",
+                    "permission_attribute_names": ["allowSave"],
+                    "setting_names": ["Direction"],
+                },
+            )
+            self.assertFalse(second_summary["word_document_metadata"]["status_present"])
 
             for secret in (
                 "PRIVATE-LETTER-ID-001",
                 "PRIVATE-REGISTRATION-001",
                 "PRIVATE-REGISTRATION-002",
                 "PRIVATE-LETTER-IMAGES-001",
+                "PRIVATE-SETTING-VALUE",
                 signature_bytes.decode("latin1"),
                 "private-signature-image",
             ):
                 self.assertNotIn(secret, output)
             self.assertFalse(first_summary["privacy"]["contains_signature_bytes"])
             self.assertFalse(first_summary["privacy"]["contains_document_bytes"])
+            self.assertTrue(first_summary["privacy"]["contains_word_config_protocol_state"])
 
             output_stream = StringIO()
             with patch("sys.stdout", output_stream):
