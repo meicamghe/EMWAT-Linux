@@ -119,13 +119,12 @@ before any UNO document access.
 
 ## Native signData and image-source boundary — 2026-12-17
 
-The 2026-12-16 path-contract trace supersedes any interpretation of decoded
-signData segments as image-file bytes. Each decoded segment is a path/string
-candidate consumed by ImageGear `IG_load_file(path)`; its byte length is not
-an image length. The Windows path encoding, producer, staging location and
-file lifetime are still unknown. The Linux decoder therefore remains
-metadata/opaque-byte only and must not write segments to image files or pass
-them to Writer graphic insertion.
+This 2026-12-17 interpretation is superseded by the 2026-12-19 native
+caller/helper trace. Each qualifying decoded signData segment is image-payload
+data written by `0x004C17CC` to a generated `.jpg`-suffixed temporary file;
+the generated path is then consumed by ImageGear `IG_load_file(path)`.
+Linux now mirrors this bounded materialization step in a private office-session
+directory. This still does not authorize Writer graphic insertion.
 
 The separate `letterImages` route is a JSON/image-list and TIFF/print-worker
 path. It must not be decoded using signData's Base64/urlencoded rules. The
@@ -229,18 +228,16 @@ A source audit of the exact PR #81 head
    The explicit apply methods require a caller-supplied field-index-to-existing
    graphic-name mapping and cannot resolve `signData` themselves.
 
-Therefore the current adapter has no executable bridge from the external
-`signData` reference to a staged captioned JPEG and then to a Writer graphic.
-This is a confirmed implementation gap, not a proven cause for every missing
-signature: the original Windows source-path producer/lifetime and the exact
-Word-field-to-Writer-anchor association are still unknown. Do not patch this
-by UTF-8-decoding guessed path strings, treating segments as image bytes,
-mapping by signer/field order, or inserting new graphics at guessed anchors.
+The adapter now decodes and stages the external `signData` payloads in
+private session-owned temporary files. This is a confirmed implementation
+slice, not a proven cause for every missing signature and not a completed
+display fix. The remaining blockers are the native caption rasterization
+parity and the exact Word-field-to-Writer-anchor association. Do not map by
+signer/field order or insert/replace graphics at guessed anchors.
 
-The next safe production slice is not generic Writer insertion. It is to
-complete the native caption rasterization/output stage and prove the exact
-Word-field-to-Writer-graphic association. Until those are proven, the adapter
-must not mutate or replace Writer graphics.
+The next production slice is to reproduce the native captioned-JPEG output
+stage and prove the exact Word-field-to-Writer-graphic association. Until
+those are proven, the adapter must not mutate or replace Writer graphics.
 
 
 ## Follow-up native boundary audit — CreateImageFile and Word COM — 2026-12-19
