@@ -158,3 +158,21 @@ workflow behavior or artifact settings.
 This is a static configuration scan, not execution-level proof of all
 third-party action behavior, repository-level token policy, or artifact
 audience/access settings.
+
+## Commit identity and review-state check — 2026-12-19
+
+The live PR commits API returned 128 commits. GitHub associates all 128 with
+the same account login, `meicamghe`. This is consistent with a consolidated
+integration branch maintained by one integrator, but it does not independently
+establish the original source PR or author provenance of every change. Commit
+identity therefore cannot replace the planned mapping of each commit/path to
+its originating PR, branch or explicit integration decision.
+
+The PR currently has **zero submitted formal reviews and zero inline review
+comments** in the GitHub API. There are eight issue-level comments, all posted
+by the repository owner/integrator; these are status notes, not independent
+code review approvals.
+
+Disposition: the PR has a CI-green product-code ancestor and a useful static
+workflow audit, but no independent formal review and no complete commit-to-
+source-PR provenance map. Keep Draft until those review gaps are addressed.
