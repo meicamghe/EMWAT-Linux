@@ -165,6 +165,16 @@ but its presence alone does not connect it to the Word document or to the
 caption JPEG output. Do not treat it as the missing Word insertion call
 without a caller chain.
 
+## Additional image-control import cross-check
+
+The import-caller inventory resolves the native
+`TImageEnMView.InsertImage` entry (IAT `0x00630DDC`) only to
+`TfrmImageTools.FreeRotate` at `0x00508C2D` in the available trace.
+It is therefore an image-editor operation, not evidence of insertion into
+the Word document. The other nearby image-view methods are likewise called
+from the image-tools form. This removes a tempting but incorrect candidate
+for the missing Word picture insertion route.
+
 ## Still unresolved — implementation blockers
 
 - The Windows-side producer of each `signData` path, path encoding, staging
