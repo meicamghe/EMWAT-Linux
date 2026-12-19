@@ -178,3 +178,20 @@ The next target-machine evidence should be limited to the four tracks above. On 
 ## Release decision
 
 The integration candidate has substantial merged implementation and all eight hosted integration workflows passing on the exact code commit, but it is not production-approved. PR #47 remains Draft. Do not merge it to `main`, publish the offline installer, or claim signature-image/password-on-edit parity until the remaining target-machine and same-document evidence gates pass.
+
+## 2026-12-19 — lifecycle/signature-mode implementation audit
+
+The latest source review confirms the following boundaries on implementation head `f13efaf077ba89b8dd9796dc0454f755b28d1ae6`:
+
+- `WordDocumentConfig.is_editable` recognizes only the explicitly observed root attribute `status="edit"`; all other or missing values fail closed to read-only. This is an edit-permission gate, not a finalized/draft classifier.
+- `parse_editword_request` retains `signData` and binds external parameters to exact `paramId` fields, but deliberately does not decode segments, stage image files, or insert Writer graphics.
+- `letterImages` remains a separate opaque parameter; it is not decoded using the `signData` rules.
+- `image_mapping.py` remains inventory/candidate-only. `word_assets.py` inventories inline image fields and supports only caller-supplied explicit graphic targets; neither provides a verified automatic signer-image destination map.
+- No source evidence currently establishes a request field for finalization state or signature mode. Do not infer either from `SignOf...` fields, image count, registration metadata, Word `ReadOnly`, or Word `ProtectionType`.
+- Therefore automatic signature insertion remains disabled. The correct next implementation gate is to identify the exact same-request finalization/signature-mode source and correlate it with the same document's image segment, Word field pair, Writer graphic/anchor, and returned document. Until that is proven, retain the current no-guess behavior.
+
+### Exact-head CI recheck
+
+For code head `f13efaf077ba89b8dd9796dc0454f755b28d1ae6`, the latest pull-request workflow runs returned six successes and two cancellations: tree integrity, Python bridge transport, GTK desktop smoke, Debian package, Ubuntu 26.04 offline installer, and Ubuntu preview installer succeeded; Native image core and LibreOffice UNO integration were cancelled. The cancelled runs exposed no jobs to inspect or retry through the available GitHub job endpoint. This is **not** an 8/8 pass. The earlier 8/8 result on `cd08a895...` remains evidence for that older exact commit only.
+
+The branch documentation head is `f87eff9a36ba8440da38622e29a4468cdc9a0fb6`; this audit is a documentation-only update. `main` remains unchanged and PR #47 remains Draft.
