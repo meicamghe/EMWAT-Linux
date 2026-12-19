@@ -54,3 +54,6 @@ The adapter's normal close path was updated in the same hardening sequence: afte
 
 
 The partial-open failure path follows the same rule: once any partially opened document is confirmed closed and its office lease is released, the adapter releases the recovery lease before ordinary session removal. If document closure or office-lease release fails, cleanup stops and the recovery lease remains held rather than risking deletion of a live document's recovery state.
+
+
+Partial-open cleanup also checks for an existing recovery snapshot after releasing the lease. It removes only an empty session; if a snapshot was captured before the open attempt failed, that data is retained for recovery instead of being deleted with the temporary office directory.
