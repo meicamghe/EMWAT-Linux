@@ -51,3 +51,6 @@ The store keeps the historical `allow_active` keyword only for call-site compati
 
 
 The adapter's normal close path was updated in the same hardening sequence: after confirmed document closure and office-process lease release, it releases the recovery lease and then calls ordinary `remove_session(session_id)`. Final export no longer attempts early removal with an active lease. This preserves the store invariant while still removing empty sessions; snapshots with recovery content remain retained. Regression coverage asserts the exact release → inspect → remove order.
+
+
+The partial-open failure path follows the same rule: once any partially opened document is confirmed closed and its office lease is released, the adapter releases the recovery lease before ordinary session removal. If document closure or office-lease release fails, cleanup stops and the recovery lease remains held rather than risking deletion of a live document's recovery state.
