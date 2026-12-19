@@ -173,3 +173,24 @@ known-good Windows final document, plus the corresponding Writer catalog.
 ## Caption-pipeline artifact review — 2026-12-19
 
 The 62-file native caption geometry trace has now been reviewed. Its call sequence and remaining implementation gates are recorded in [WORD-CAPTION-IMAGE-PIPELINE-ARTIFACT-REVIEW-2026-12-19.md](WORD-CAPTION-IMAGE-PIPELINE-ARTIFACT-REVIEW-2026-12-19.md). The artifact confirms the `signText` caption key, `signData` path input, source-path validation and `TImageEnIO.SaveToFileJpeg` output stage. Caller-level control flow is now corrected: `ProcessWords` returns zero on the traced success path, while nonzero statuses `6` and `0x0A` are observed on separate error paths; `GetCaptionItemFont` exits early on any nonzero status and calls `FillMSWFields` only after zero. The exact `0x0A` size-guard metric, generated-JPEG handoff to the Word target, source-path production/lifetime and Word-field-to-Writer-anchor crosswalk remain unresolved; automatic insertion remains disabled.
+
+
+### Word field-value path is not a picture insertion path — 2026-12-19
+
+A further TD32 trace cross-check establishes that `TWordViwer.FillImageField`
+(`0x004BC30C`) writes text to either a Word field's `Result.Text` or a
+custom document property; its method body does not insert a graphic.
+`FillImgFldsForPrint` is a separate print-time sign-end-field workflow that
+calls this value writer. It must not be used as the native image insertion
+contract or mapped to Writer `GraphicURL`.
+
+Keep these paths separate:
+
+- `signData → GetCaptionItemFont → SetFieldValue → ProcessWords → FillMSWFields`
+  is the caption/source-image processing path.
+- `FillImgFldsForPrint → FillImageField` is the Word field text/custom
+  property update path.
+
+This narrows the implementation target but does not close the Writer graphic
+crosswalk. The new detailed evidence and exact call sites are in
+[WORD-CAPTION-IMAGE-PIPELINE-ARTIFACT-REVIEW-2026-12-19.md](WORD-CAPTION-IMAGE-PIPELINE-ARTIFACT-REVIEW-2026-12-19.md).
