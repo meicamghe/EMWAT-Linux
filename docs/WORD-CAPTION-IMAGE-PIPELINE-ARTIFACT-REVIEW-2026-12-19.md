@@ -26,14 +26,17 @@ a completed Linux implementation.
    using image resolution and Word PPI, resizes the bitmap canvas, sets output
    DPI, and calls `TImageEnIO.SaveToFileJpeg` for the generated captioned
    image.
-7. `ProcessWords` returns a status byte: it initializes to `0` and the traced
-   error handler sets it to `6`. At the call site in `GetCaptionItemFont`, a
-   nonzero status takes the early cleanup/exit path. A zero status continues
-   into `FillMSWFields` at `0x004C009C`. Thus `FillMSWFields` is reached after
-   `ProcessWords` reports success, not as a fallback after a failed
-   `ProcessWords` call. The `FillMSWFields` body writes Word field values into
-   its internal field structures; it is not evidence of direct inline-picture
-   insertion.
+7. `ProcessWords` returns a status byte. It initializes to `0`; the trace
+   assigns `6` in an exception/error handler and `0x0A` in a separate
+   pre-processing size-guard/dialog path. At the call site in
+   `GetCaptionItemFont`, any nonzero status takes the early cleanup/exit path.
+   Only zero continues into `FillMSWFields` at `0x004C009C`. Thus
+   `FillMSWFields` is reached after `ProcessWords` reports success, not as a
+   fallback after a failed `ProcessWords` call. The `FillMSWFields` body writes
+   Word field values into its internal field structures; it is not evidence of
+   direct inline-picture insertion. The exact semantic meaning of the
+   size-guard metric is not yet proven, so the `0x0A` branch must not be
+   reimplemented as a guessed pixel-width rule.
 
 ## Caption-item metadata recovered
 
@@ -68,6 +71,7 @@ context.
 - The exact output-path handoff from the successful `ProcessWords` rasterization
   into the subsequent `FillMSWFields` call, and how the generated JPEG is
   ultimately associated with the Word image/field target.
+- The semantic unit and threshold meaning behind the `0x0A` size-guard branch.
 - The exact native Word field to LibreOffice Writer graphic/anchor crosswalk
   for the same document, including the two-signer case.
 - Full `TCaptionItem` layout and the selected unit mode for each template.
