@@ -176,6 +176,25 @@ class PayloadCaptureReportTests(unittest.TestCase):
             self.assertNotIn("PRIVATE-LETTER-IMAGES-001", cli_output)
             self.assertEqual(len(json.loads(cli_output)["captures"]), 2)
 
+    def test_capture_report_never_emits_unknown_status_attribute_value(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            capture = LocalPayloadCapture(Path(temporary) / "captures").capture(
+                _request(
+                    letter_id="",
+                    registration_no="REG",
+                    signature=None,
+                    letter_images=None,
+                    status="PRIVATE-STATUS-SENTINEL",
+                ),
+                session_id="unknown-status-session",
+            )
+            summary = summarize_capture(capture)
+            output = json.dumps(summary, ensure_ascii=False)
+            self.assertTrue(summary["word_document_metadata"]["status_present"])
+            self.assertEqual(summary["word_document_metadata"]["status"], "non_edit")
+            self.assertNotIn("PRIVATE-STATUS-SENTINEL", output)
+            self.assertTrue(summary["privacy"]["contains_word_config_protocol_state"])
+
     def test_capture_report_rejects_invalid_directory_and_capture_id_mismatch(self):
         with tempfile.TemporaryDirectory() as temporary:
             invalid = Path(temporary) / "not-a-capture"
