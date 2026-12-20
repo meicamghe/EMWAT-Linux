@@ -204,6 +204,14 @@ jobs:
             python tools/scan_pe_pointer_refs.py analysis-input/EmwatMethods.bpl1 \
               "$target" "parallel-re/signature-xml/pointers-$suffix.md" || true
           done
+          # Several TD32 procedures contain embedded data or jump tables that
+          # stop a linear Capstone pass. Re-run the key field/image/event bodies
+          # with skipdata so later code blocks remain visible for review.
+          for target in 0x004BC30C 0x004C0550 0x004CB1B4 0x004CE030; do
+            suffix="${target#0x}"
+            python tools/trace_td32_procedure.py analysis-input/EmwatMethods.bpl1 \
+              "$target" "parallel-re/signature-xml/procedure-$suffix-skipdata.md" --skip-data || true
+          done
       - name: Resolve native Word field update methods
         shell: bash
         run: |
