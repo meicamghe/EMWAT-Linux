@@ -569,8 +569,8 @@ def apply_writer_graphic_updates(
 
     directory = Path(asset_directory)
     directory.mkdir(mode=0o700, parents=True, exist_ok=True)
-    staged: list[tuple[object, str, str]] = []
-    attempted: list[tuple[object, str]] = []
+    staged: list[tuple[object, object | None, str | None, str]] = []
+    attempted: list[tuple[object, object | None, str | None]] = []
     try:
         for update in updates:
             extension = _IMAGE_EXTENSIONS.get(update.mimetype.casefold())
@@ -582,17 +582,34 @@ def apply_writer_graphic_updates(
             path.write_bytes(update.data)
             url = path.resolve().as_uri()
             graphic = container.getByName(update.target_name)
-            previous_url = str(graphic.getPropertyValue("GraphicURL"))
-            staged.append((graphic, previous_url, url))
+            # Imported DOCX graphics expose GraphicURL as write-only in some
+            # LibreOffice builds. Snapshot the XGraphic payload first; retain
+            # the URL as a more exact rollback option when it is readable.
+            try:
+                previous_graphic = graphic.getPropertyValue("Graphic")
+            except Exception:
+                previous_graphic = None
+            try:
+                previous_url = str(graphic.getPropertyValue("GraphicURL"))
+            except Exception:
+                previous_url = None
+            if previous_graphic is None and previous_url is None:
+                raise WriterAssetMappingError("writer_graphic_snapshot_unavailable")
+            staged.append((graphic, previous_graphic, previous_url, url))
 
-        for graphic, previous_url, url in staged:
-            attempted.append((graphic, previous_url))
+        for graphic, previous_graphic, previous_url, url in staged:
+            attempted.append((graphic, previous_graphic, previous_url))
             graphic.setPropertyValue("GraphicURL", url)
     except Exception as exc:
         rollback_failed = False
-        for graphic, previous_url in reversed(attempted):
+        for graphic, previous_graphic, previous_url in reversed(attempted):
             try:
-                graphic.setPropertyValue("GraphicURL", previous_url)
+                if previous_url is not None:
+                    graphic.setPropertyValue("GraphicURL", previous_url)
+                elif previous_graphic is not None:
+                    graphic.setPropertyValue("Graphic", previous_graphic)
+                else:
+                    rollback_failed = True
             except Exception:
                 rollback_failed = True
         if rollback_failed:
