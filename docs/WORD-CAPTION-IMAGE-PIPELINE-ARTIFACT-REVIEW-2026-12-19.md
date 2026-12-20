@@ -862,3 +862,26 @@ path and must not be added to the six-slot sequence by assumption. The
 `Set_Id` interface entry is present at slot 43. The asymmetry is recorded
 as unresolved interface metadata, not interpreted as proof that the XML
 `id` attribute is absent or write-only.
+
+
+## Separate XML-tree walk for signText (2026-12-20)
+
+Do not interpret every `+0xC0` call in `GetCaptionItemFont` as the
+`IXMLFieldType.ParamId` getter. The first call at `0x004C1AF3` is made
+through the interface pointer stored in the first field of the
+`TCaptionItem` record and reads `paramId`; it compares that value with
+`signData`.
+
+A later sequence beginning at `0x004C1D6F` is different: it starts from
+`TWordViwer+0x40`, calls `+0xC0` to obtain another interface, calls
+`+0xAC` on that result to obtain a count, then iterates with another
+`+0xC0` and reads each returned node through `+0xAC`. The string
+literal at `0x004C287C` is UTF-16 `signText`, and the returned node
+identifier is compared against it at `0x004C1DD4`. This is an XML-tree
+child enumeration for the optional `signText` metadata, not the
+`paramId="signData"` selection and not the image-to-Word-field join.
+
+The expanded interface trace now includes `IXMLNode`, `IXMLNodeList`
+and `IXMLNamedNodeMap` RTTI so the `TWordViwer+0x40` and child-list
+interface slots can be named from their concrete vtables. This distinction
+is required before reproducing optional text embedding in the Linux path.
