@@ -63,7 +63,7 @@ jobs:
           python tools/scan_td32_indirect_vtable_calls.py analysis-input/EmwatMethods.bpl1 \
             parallel-re/signature-xml/wordviewer-indirect-slots.md \
             0xAC 0xB0 0xB4 0xB8 0xBC 0xC0 0xC4 0xC8 0xD8 \
-            --modules=Wordviewer
+            --modules=ScanRequestXML
           # Trace the native document/selection and WordBasic call surfaces used
           # while the signature image field is being positioned.
           python tools/scan_td32_indirect_vtable_calls.py analysis-input/EmwatMethods.bpl1 \
