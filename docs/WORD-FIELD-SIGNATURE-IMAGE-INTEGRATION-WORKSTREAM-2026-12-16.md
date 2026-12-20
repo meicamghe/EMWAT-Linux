@@ -691,7 +691,7 @@ This resolves the parser's delimiter/encoding behavior, but it does not resolve 
 
 ### FillMSWFields record layout and per-path invocation
 
-The call at `GetCaptionItemFont+0x8D8` (`0x004C2294`) is made inside the
+The call at `GetCaptionItemFont+0x8D4` (`0x004C2294`) is made inside the
 per-image processing loop, after the current path has passed
 `ProcessWords` and its resolution value has been appended. It is not a
 single post-loop call. Each successful loop iteration calls
