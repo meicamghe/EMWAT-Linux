@@ -124,3 +124,33 @@ does not read `paramId`; it reaches XMLRTL helper `0x0044B5B8`.
 The actual `paramId` reader is `+0xC0`. The TD32 procedure labels for
 these generated accessors are shifted/misleading, so body literals and
 interface thunks—not symbol names alone—are the reliable evidence.
+
+
+## Interface-vtable crosswalk — 2026-12-20
+
+The parallel Delphi VMT/interface trace (workflow run
+[50611103279](https://github.com/meicamghe/EMWAT-Linux/actions/runs/50611103279),
+artifact `17360355730`) now identifies the `TXMLFieldType` interface
+vtable candidate at `0x00475084`. Its setter entries occupy slots 43–49:
+`Set_Id`, `Set_Mimetype`, `Set_Encryption`, `Set_Separator`,
+`Set_Concator`, `Set_ParamId`, and `Set_IsNew`. Getter entries 50–55
+map to `Get_Mimetype`, `Get_Encryption`, `Get_Separator`,
+`Get_Concator`, `Get_ParamId`, and `Get_IsNew`, respectively.
+
+This is the actual interface method-to-procedure crosswalk; it confirms that
+the getter bodies with shifted attribute literals are reachable through the
+generated interface slots, rather than merely being unused TD32 symbols.
+The literal mismatch therefore remains a genuine static inconsistency in
+the interface implementation and must be resolved against the XML binding
+runtime/fixture before changing the Linux parser.
+
+The `Get_Id` procedure at `0x00478444` was not found in any of the 128
+entries scanned in this interface vtable, although `Set_Id` is present at
+slot 43. Its separate XML-node/helper path remains unresolved. Do not
+infer a getter slot for it.
+
+The `GetXmlFieldInfo` call at `0x004BE6DB` is now separately resolved:
+interface slot `+0x34` is inherited `IXMLNode.FindNamespaceDecl`, not
+`Get_ParamId`. The preceding class VMT slot `+0x164` resolves to
+`TXMLNode.CreateChildNode`. This namespace/child-node work does not
+establish the staged SignData path association.
