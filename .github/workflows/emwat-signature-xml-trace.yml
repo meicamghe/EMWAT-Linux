@@ -171,6 +171,17 @@ jobs:
           python tools/list_td32_symbols.py analysis-input/EmwatMethods.bpl1 \
             Get_InlineShapes AddPicture InsertPicture InlineShape \
             > parallel-re/signature-xml/word-inline-picture-symbols.md
+      - name: Trace native Word InlineShapes acquisition and consumers
+        shell: bash
+        run: |
+          python tools/trace_td32_procedure.py analysis-input/EmwatMethods.bpl1 \
+            0x0042CA50 parallel-re/signature-xml/procedure-0042CA50-get-inlineshapes.md
+          python tools/trace_td32_callers.py analysis-input/EmwatMethods.bpl1 \
+            0x0042CA50 parallel-re/signature-xml/callers-0042CA50-get-inlineshapes.md
+          python tools/scan_td32_indirect_vtable_calls.py analysis-input/EmwatMethods.bpl1 \
+            parallel-re/signature-xml/word-inline-shapes-consumer-slots.md \
+            0x1C 0x20 0x24 0x28 0x2C 0x30 0x34 0x38 0x3C 0x40 0x44 0x48 0x4C 0x50 \
+            0x54 0x58 0x5C 0x60 0x64 0x68 0x6C 0x70 0x74 0x78 --modules=EmwatConsts
       - name: Trace Word picture insertion interface calls
         shell: bash
         run: |
