@@ -320,7 +320,7 @@ def main():
                             elif method_raw is not None and blob[method_raw:method_raw + 2] == b"\xFF\x25":
                                 iat_va = u32(blob, method_raw + 2)
                                 resolved = f"jmp [0x{iat_va:08X}]"
-                            if method_index < 3 or method_names or resolved:
+                            if method_index < 3 or method_index in (13, 44, 89) or method_names or resolved:
                                 suffix = f"; {', '.join(method_names)}" if method_names else ""
                                 if resolved:
                                     suffix += f"; {resolved}"
@@ -328,6 +328,13 @@ def main():
                                     f"    - VTable slot {method_index} (+0x{method_index * 4:X}): "
                                     f"0x{method_va:08X}{suffix}"
                                 )
+                                if method_index in (13, 44, 89) and method_raw is not None:
+                                    slot_code = blob[method_raw:method_raw + 32]
+                                    slot_insns = list(md.disasm(slot_code, method_va))
+                                    for ins in slot_insns[:8]:
+                                        lines.append(
+                                            f"      - 0x{ins.address:08X}: {ins.mnemonic} {ins.op_str}"
+                                        )
                 else:
                     lines.append("  - Entry count outside safety bound; table not expanded")
             for slot in SLOTS:
