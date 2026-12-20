@@ -635,3 +635,14 @@ current image buffer → temporary `.jpg` file via `TFileStream.WriteBuffer` →
 ### Separate TIFF export helper: do not conflate with signature image insertion
 
 The other procedure named `CreateImageFile` at `0x004A0BA8` has only one direct caller in the available TD32 scan: `Createtiff.SeparteImages` at `0x004A02FB`. Its local string parsing uses the literal `&`, and the procedure contains a `.jpg` extension and a `[GetImagesFromXML]` diagnostic prefix. This is evidence for a TIFF/export-side image extraction path, not evidence that the final-letter signature display path inserts Writer graphics. Keep it separate from the `GetCaptionItemFont` → `TFileStream` path above unless a further caller/data-flow trace joins them.
+
+### Encoding-to-file buffer crosswalk correction
+
+The preceding materialization trace can now be tightened using the complete `SetFieldValue` body (`0x004BFDB0`) and its exact caller stack setup.
+
+- `GetCaptionItemFont` passes the extracted segment, the caption item's encoding descriptor, and a pointer to a caller-local output string to `SetFieldValue` (`0x004C1B6D–0x004C1B8F`).
+- `SetFieldValue` compares the descriptor against the literal `urlencoded` (`0x004BFDE0)) and `base64` (`0x004BFE49`). The matching branches decode/convert the incoming value and write the result through the caller-supplied output-string pointer; the fallback copies the input unchanged.
+- Immediately after the call, `GetCaptionItemFont` assigns that output string back to its working buffer with `UStrLAsg` (`0x004C1B94–0x004C1B9A`; thunk `0x00401248`).
+- The length gate at `0x004C1BA2–0x004C1BAC` and the later `TFileStream.WriteBuffer` path therefore operate on the post-`SetFieldValue` working buffer, not the untouched original segment.
+
+This closes an important ambiguity: for the recognized `base64` and `urlencoded` descriptors, the temporary JPEG writer receives the converted output buffer. It still does not prove that the converted payload is a structurally valid JPEG, nor that the extension alone guarantees its actual encoding. The field-to-Writer-graphic ownership and one-to-one cardinality questions remain open.
