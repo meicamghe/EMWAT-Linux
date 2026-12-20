@@ -1331,3 +1331,38 @@ The new symbol scan finds the generated `TWordDocument.Get_InlineShapes` wrapper
 Do not treat `FillImageField` as proof that Word inserts a new inline picture, and do not translate its `Field.Result`/custom-property values into Writer `GraphicURL`. Keep the current no-mutation gate. The next trace must finish the full `FillImageField` body and resolve the two field-interface vtable calls around `0x004BC541` and `0x004BC5B6`; then follow the selected field's value through the Word automation boundary. Separately, prove how the resulting Word-rendered graphic is represented in the imported Writer document before applying any image update.
 
 **Status:** field-aware print-time dispatch is better established; Word picture insertion and the same-document Writer graphic crosswalk remain unproven. No signature-fix claim is made.
+
+
+## Writer anchor endpoint correction (2026-12-20)
+
+A synthetic DOCX was built with the Word field structure
+`INCLUDEPICTURE "{ DOCPROPERTY SignOfSenderEnd }" \\d`, a preceding
+`DOCPROPERTY SignOfSenderStart` marker, and a cached inline picture as the
+outer field result. On LibreOffice 25.2.3.2 UNO import, the observed offsets
+were:
+
+- `SignOfSenderStart`: anchor start 7, anchor text length 3, end 10.
+- `SignOfSenderEnd`: anchor start 10, anchor text length 31, end 41.
+- Cached graphic: anchor start 41.
+
+This is the concrete native-compatible structure: the cached picture is
+anchored at the **end** of the inner `DOCPROPERTY SignOfSenderEnd` result.
+The previous mapper used only `end_field.anchor_start_offset` as the upper
+bound (10), excluding the graphic at 41. The mapper now derives the end
+boundary as `anchor_start_offset + anchor_text_length_chars` when the
+length is available, while retaining the prior fallback when length metadata
+is unavailable. It still accepts only an exact end-anchor match for staged
+graphic updates; a merely in-range graphic remains review-only.
+
+The unit regression test
+`test_maps_cached_includepicture_graphic_at_end_of_docproperty_result`
+passes in CI (Python Bridge: 529 tests, 15 skipped). A real UNO integration
+test was also changed to insert at the named field result end and verify that
+the graphic remains anchored there after DOCX export/reopen; that CI result
+is pending at the time of this note.
+
+**Scope remains intentionally limited:** `LibreOfficeAdapter` is still
+diagnostic-only for signature image mapping. The end-anchor correction
+repairs candidate discovery; it does not yet prove that each staged
+`signData` segment index maps to the correct repeated signer occurrence.
+No automatic production graphic update has been enabled.
