@@ -165,6 +165,11 @@ jobs:
               subprocess.run(args,stdout=out,stderr=subprocess.STDOUT,check=True)
           print(f"XMLRTL package import IAT targets: {len(targets)}")
           PY
+      - name: Resolve XML lookup object initializer
+        shell: bash
+        run: |
+          python tools/trace_pe_target.py analysis-input/EmwatMethods.bpl1 \
+            0x00403550 parallel-re/signature-xml/rtl-helper-00403550.md 64 ret || true
       - name: Trace native Word image-field update routines
         shell: bash
         run: |
