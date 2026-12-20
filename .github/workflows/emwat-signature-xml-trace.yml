@@ -115,7 +115,7 @@ jobs:
           targets=set()
           for path in Path("parallel-re/signature-xml").glob("xmlrtl-helper-*.md"):
               text=path.read_text(errors="replace")
-              for match in re.finditer(r"jmp dword ptr \\[0x([0-9A-Fa-f]+)\\]", text):
+              for match in re.finditer(r"jmp dword ptr \[0x([0-9A-Fa-f]+)\]", text):
                   targets.add(int(match.group(1),16))
           args=["python","tools/scan_bpl_package_imports.py","analysis-input/EmwatMethods.bpl1"]
           args.extend(f"0x{x:08X}" for x in sorted(targets))
