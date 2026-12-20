@@ -794,3 +794,53 @@ compared with `signData`. The unresolved join is how the caption item
 identifier and its other properties pair each staged JPEG path with the
 native Word Field result. No Writer graphic update is enabled until that
 join is proven.
+
+
+## Resolved the indirect XML interface slot used by GetXmlFieldInfo (2026-12-20)
+
+Evidence: parallel trace workflow run
+[50611103279](https://github.com/meicamghe/EMWAT-Linux/actions/runs/50611103279),
+artifact `emwat-signature-xml-trace` (artifact ID `17360355730`),
+file `delphi-vmt-interface-map.md`.
+
+The previous unresolved `GetXmlFieldInfo` call at
+`0x004BE6DB` is now resolved at the thunk/import level:
+
+- The `TXMLFieldType` Delphi VMT candidate is `0x004751E4`, with a
+  self-pointer match, instance size `0x5C`, parent class metadata for
+  `TXMLNode`, and one interface-table entry.
+- That interface entry has vtable `0x00475084`. Its slot 13 (byte offset
+  `+0x34`) points to thunk `0x00474F75`.
+- The thunk adjusts the interface pointer by `-0x50` and jumps to
+  `0x0044B5B8`, which is an import thunk through IAT `0x006302A4`.
+  The import table resolves that IAT slot to
+  `rtl230.bpl!TXMLNode.FindNamespaceDecl(UnicodeString)`.
+- The same VMT's slot 89 (byte offset `+0x164`) points to
+  `0x0044B500`, an import thunk through IAT `0x006302B0`, resolved to
+  `rtl230.bpl!TXMLNode.CreateChildNode(IDOMNode)`.
+
+Therefore the `+0x34` call in the `GetXmlFieldInfo` item loop is **not**
+`Get_ParamId` and is not a generated field-property getter. It is the
+inherited XML-node `FindNamespaceDecl` operation. The preceding
+`+0x164` dispatch resolves to the XML-node child-creation operation.
+This corrects the earlier hypothesis and removes the supposed
+`+0x34 = ParamId` join path from the mapping model.
+
+The generated property getter interface methods are elsewhere in the
+interface vtable: slots 50–55 map, in order, to the TD32 procedures
+`Get_Mimetype`, `Get_Encryption`, `Get_Separator`, `Get_Concator`,
+`Get_ParamId`, and `Get_IsNew`. The corresponding setters occupy
+slots 43–49, with `Set_Id` first, then the five remaining setters.
+This vtable order is a stronger method-to-interface mapping than relying
+on TD32 symbol names alone. The getter bodies still contain the shifted
+attribute literals documented above; that mismatch must be investigated
+separately rather than assigning the `+0x34` namespace method as a
+property getter.
+
+### Impact on signature-image mapping
+
+This closes one false lead but does not yet establish how an XML field item
+is joined to the staged SignData image paths or to a Word Field result.
+The separate staged `TStringList` remains distinct; the native Word field
+selection and the exact Writer graphic ownership mapping are still open.
+No production image mutation is enabled by this trace.
