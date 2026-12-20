@@ -821,7 +821,7 @@ class LibreOfficeAdapterUnitTests(unittest.TestCase):
 
 
 
-    def test_exact_twin_end_anchor_applies_staged_signature_transiently(self):
+    def test_exact_twin_end_anchor_does_not_apply_without_native_occurrence_crosswalk(self):
         import base64
         from emwat_linux.image_mapping import inspect_word_image_mapping
         from emwat_linux.word_assets import inspect_word_assets
@@ -933,7 +933,7 @@ class LibreOfficeAdapterUnitTests(unittest.TestCase):
                 document=document,
                 close_listener=None,
                 work_dir=root,
-                recovery_session_id="signature-transient",
+                recovery_session_id="signature-crosswalk-unverified",
             )
             handle.word_asset_inventory = inventory
             handle.word_image_mapping_inventory = mapping
@@ -942,11 +942,12 @@ class LibreOfficeAdapterUnitTests(unittest.TestCase):
 
             adapter._apply_staged_signature_graphics(handle)
 
-            self.assertEqual(handle.signature_graphic_application_status, "applied_transiently")
-            self.assertEqual(handle.signature_graphic_application_targets, ("Image1",))
-            self.assertEqual(document.modified_values, [False])
-            self.assertTrue(document.graphics.values["Image1"].url.endswith("emwat-image-0-0.png"))
-            self.assertTrue((root / "mapped-assets" / "emwat-image-0-0.png").is_file())
+            self.assertEqual(handle.signature_graphic_application_status, "skipped_no_exact_mapping")
+            self.assertEqual(handle.signature_graphic_application_targets, ())
+            self.assertEqual(document.modified_values, [])
+            self.assertEqual(document.graphics.values["Image1"].url, "file:///old-signature.png")
+            self.assertFalse((root / "mapped-assets").exists())
+            self.assertEqual(handle.signature_graphic_application_error, "signature_segment_occurrence_mapping_unverified")
 
     def test_inside_range_only_signature_candidate_is_not_mutated(self):
         import base64
