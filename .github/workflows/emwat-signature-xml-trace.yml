@@ -165,6 +165,14 @@ jobs:
               subprocess.run(args,stdout=out,stderr=subprocess.STDOUT,check=True)
           print(f"XMLRTL package import IAT targets: {len(targets)}")
           PY
+      - name: Resolve XML item-to-node conversion and lookup slots
+        shell: bash
+        run: |
+          python tools/trace_pe_target.py analysis-input/EmwatMethods.bpl1 \
+            0x00401358 parallel-re/signature-xml/rtl-helper-00401358.md 64 ret || true
+          python tools/scan_td32_indirect_vtable_calls.py analysis-input/EmwatMethods.bpl1 \
+            parallel-re/signature-xml/xml-node-and-list-call-slots.md \
+            0x20 0x3C 0x88 0x8C 0x144 0x164 --modules=ScanRequestXML
       - name: Trace signData segment-to-temporary-file helper
         shell: bash
         run: |
