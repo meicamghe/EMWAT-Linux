@@ -1849,5 +1849,156 @@ class LibreOfficeIntegrationTests(unittest.TestCase):
                     adapter._cleanup(handle)
 
 
+    def test_import_cached_includepicture_graphic_at_named_docproperty_result_end(self):
+        from emwat_linux.image_mapping import inspect_word_image_mapping
+        from emwat_linux.word_config import parse_word_config
+
+        with tempfile.TemporaryDirectory(prefix="emwat-cached-includepicture-") as directory:
+            root = Path(directory)
+            png_payload = base64.b64decode(
+                "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII="
+            )
+            png_path = root / "signature.png"
+            png_path.write_bytes(png_payload)
+            image_uri = png_path.as_uri()
+
+            archive = io.BytesIO()
+            with zipfile.ZipFile(archive, "w", zipfile.ZIP_DEFLATED) as docx:
+                docx.writestr(
+                    "[Content_Types].xml",
+                    '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
+                    '<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">'
+                    '<Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>'
+                    '<Default Extension="xml" ContentType="application/xml"/>'
+                    '<Default Extension="png" ContentType="image/png"/>'
+                    '<Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/>'
+                    '<Override PartName="/docProps/custom.xml" ContentType="application/vnd.openxmlformats-officedocument.custom-properties+xml"/>'
+                    '</Types>',
+                )
+                docx.writestr(
+                    "_rels/.rels",
+                    '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
+                    '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">'
+                    '<Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/>'
+                    '<Relationship Id="rId2" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/custom-properties" Target="docProps/custom.xml"/>'
+                    '</Relationships>',
+                )
+                docx.writestr(
+                    "word/_rels/document.xml.rels",
+                    '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
+                    '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">'
+                    '<Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/image" Target="media/image1.png"/>'
+                    '</Relationships>',
+                )
+                docx.writestr(
+                    "word/media/image1.png",
+                    png_payload,
+                )
+                docx.writestr(
+                    "word/document.xml",
+                    '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
+                    '<w:document '
+                    'xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main" '
+                    'xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships" '
+                    'xmlns:wp="http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing" '
+                    'xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" '
+                    'xmlns:pic="http://schemas.openxmlformats.org/drawingml/2006/picture">'
+                    '<w:body><w:p>'
+                    '<w:r><w:t>Before </w:t></w:r>'
+                    '<w:r><w:fldChar w:fldCharType="begin"/></w:r>'
+                    '<w:r><w:instrText xml:space="preserve"> DOCPROPERTY SignOfSenderStart </w:instrText></w:r>'
+                    '<w:r><w:fldChar w:fldCharType="separate"/></w:r>'
+                    '<w:r><w:t>STA</w:t></w:r>'
+                    '<w:r><w:fldChar w:fldCharType="end"/></w:r>'
+                    '<w:r><w:fldChar w:fldCharType="begin"/></w:r>'
+                    '<w:r><w:instrText xml:space="preserve"> INCLUDEPICTURE "</w:instrText></w:r>'
+                    '<w:r><w:fldChar w:fldCharType="begin"/></w:r>'
+                    '<w:r><w:instrText xml:space="preserve"> DOCPROPERTY SignOfSenderEnd </w:instrText></w:r>'
+                    '<w:r><w:fldChar w:fldCharType="separate"/></w:r>'
+                    f'<w:r><w:t>{image_uri}</w:t></w:r>'
+                    '<w:r><w:fldChar w:fldCharType="end"/></w:r>'
+                    '<w:r><w:instrText xml:space="preserve">" \\d</w:instrText></w:r>'
+                    '<w:r><w:fldChar w:fldCharType="separate"/></w:r>'
+                    '<w:r><w:drawing><wp:inline>'
+                    '<wp:extent cx="1270000" cy="254000"/>'
+                    '<wp:docPr id="1" name="Picture 1"/>'
+                    '<wp:cNvGraphicFramePr><a:graphicFrameLocks noChangeAspect="1"/></wp:cNvGraphicFramePr>'
+                    '<a:graphic><a:graphicData uri="http://schemas.openxmlformats.org/drawingml/2006/picture">'
+                    '<pic:pic><pic:nvPicPr><pic:cNvPr id="0" name="signature.png"/><pic:cNvPicPr/></pic:nvPicPr>'
+                    '<pic:blipFill><a:blip r:embed="rId1"/><a:stretch><a:fillRect/></a:stretch></pic:blipFill>'
+                    '<pic:spPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="1270000" cy="254000"/></a:xfrm>'
+                    '<a:prstGeom prst="rect"/></pic:spPr></pic:pic>'
+                    '</a:graphicData></a:graphic></wp:inline></w:drawing></w:r>'
+                    '<w:r><w:fldChar w:fldCharType="end"/></w:r>'
+                    '<w:r><w:t> After</w:t></w:r>'
+                    '</w:p><w:sectPr/></w:body></w:document>',
+                )
+                docx.writestr(
+                    "docProps/custom.xml",
+                    '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
+                    '<Properties xmlns="http://schemas.openxmlformats.org/officeDocument/2006/custom-properties" '
+                    'xmlns:vt="http://schemas.openxmlformats.org/officeDocument/2006/docPropsVTypes">'
+                    '<property fmtid="{D5CDD505-2E9C-101B-9397-08002B2CF9AE}" pid="2" name="SignOfSenderStart">'
+                    '<vt:lpwstr>STA</vt:lpwstr></property>'
+                    f'<property fmtid="{{D5CDD505-2E9C-101B-9397-08002B2CF9AE}}" pid="3" name="SignOfSenderEnd">'
+                    f'<vt:lpwstr>{image_uri}</vt:lpwstr></property></Properties>',
+                )
+
+            config_xml = (
+                "<word-document><fields>"
+                "<field id='SignOfSenderStart†SignOfSenderEnd' "
+                "mimetype='image/png' paramId='signData' encryption='base64' separator='|'/>"
+                "</fields></word-document>"
+            )
+            config = parse_word_config(base64.b64encode(config_xml.encode()).decode())
+            request = EditWordDocumentRequest(
+                config=config,
+                document_bytes=archive.getvalue(),
+                sign_data_text="",
+                extra_parameters={},
+            )
+            adapter = LibreOfficeAdapter(
+                headless=True,
+                connect_timeout_seconds=30,
+                close_timeout_seconds=15,
+            )
+            handle = adapter.open_document(
+                request, on_modified=lambda: 1, on_saved=lambda: None
+            )
+            try:
+                catalog = adapter.inspect_document(handle)
+                end_field = next(
+                    item for item in catalog.text_fields
+                    if item.custom_property_name == "SignOfSenderEnd"
+                )
+                self.assertIsNotNone(end_field.anchor_start_offset)
+                self.assertIsNotNone(end_field.anchor_text_length_chars)
+                self.assertEqual(len(catalog.graphic_object_details), 1)
+                cached_graphic = catalog.graphic_object_details[0]
+                self.assertTrue(cached_graphic.anchor_present)
+                self.assertEqual(cached_graphic.anchor_type, "AS_CHARACTER")
+                self.assertTrue(cached_graphic.graphic_data_available)
+                self.assertEqual(
+                    cached_graphic.anchor_start_offset,
+                    end_field.anchor_start_offset + end_field.anchor_text_length_chars,
+                    "imported_cached_graphic_not_at_docproperty_result_end",
+                )
+
+                mapping = inspect_word_image_mapping(config, catalog)
+                self.assertEqual(len(mapping.candidates), 1)
+                self.assertEqual(mapping.candidates[0].matched_member, "SignOfSenderEnd")
+                self.assertEqual(
+                    mapping.candidates[0].match_kind,
+                    "twin_end_anchor_offset",
+                )
+                self.assertEqual(
+                    mapping.candidates[0].writer_graphic_name,
+                    cached_graphic.name,
+                )
+            finally:
+                if handle.process.poll() is None:
+                    adapter._cleanup(handle)
+
+
 if __name__ == "__main__":
     unittest.main()
