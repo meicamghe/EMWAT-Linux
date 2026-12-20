@@ -179,7 +179,7 @@ jobs:
           python tools/inspect_delphi_vmt_address.py analysis-input/EmwatMethods.bpl1 \
             0x004B05A8 parallel-re/signature-xml/document-cproperty-vmt.md
           python tools/inspect_delphi_vmt_address.py analysis-input/EmwatMethods.bpl1 \
-            0x004B068C parallel-re/signature-xml/xml-word-config-field-vmt.md
+            0x004B06E8 parallel-re/signature-xml/xml-word-config-field-vmt.md
           python tools/inspect_delphi_vmt_address.py analysis-input/EmwatMethods.bpl1 \
             0x004B0774 parallel-re/signature-xml/xml-word-config-twin-field-vmt.md
           python tools/scan_td32_class_field_refs.py analysis-input/EmwatMethods.bpl1 \
