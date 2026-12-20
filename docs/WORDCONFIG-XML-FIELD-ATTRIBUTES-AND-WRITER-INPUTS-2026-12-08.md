@@ -91,3 +91,12 @@ overload invokes.
 A new parallel trace now locates the Delphi VMT for `TXMLFieldType` and
 dumps its interface table and method slots, with bounded reads. Its artifact
 must be reviewed before updating the native property-to-interface map.
+
+
+The same shifted literal pattern was independently checked in the
+`GScanPreview.Wordrequestxml.TXMLFieldType` class for the four shared
+getter symbols: Get_Mimetype passes `id`, Get_Encryption passes
+`mimetype`, Get_Separator passes `encryption`, and Get_Concator passes
+`separator`. This cross-module repetition makes a one-off disassembly
+labeling accident less likely, but still does not identify which generated
+interface implementation is reached at each `GetXmlFieldInfo` callsite.
