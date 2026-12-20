@@ -1113,25 +1113,21 @@ The code is querying paragraph reading order, not inserting a file.
 No production Writer graphic mutation is enabled on this evidence alone.
 
 
-### Follow-on Paragraphs/ReadingOrder crosswalk
+### Candidate Paragraphs/ReadingOrder crosswalk (receiver unresolved)
 
-The sequence at `0x004BEA65–0x004BEA90` resolves as follows using the same
-Word XP type-library method order:
+The sequence at `0x004BEA65–0x004BEA90` has this shape:
 
-1. Helper `0x0043EC28` returns an interface into local
-   `[ebp-0x4D8]`; this is the current per-item Word selection/range helper
-   and is being traced separately.
-2. Interface offset `+0x78` on that receiver maps to
-   `Word.Selection.Get_Paragraphs()`.
-3. The out-interface local `[ebp-0x4D4]` is then called at offset
-   `+0x18C`; on the returned `Word.Paragraphs` interface this maps to
-   `Word.Paragraphs.Get_ReadingOrder()`.
+1. Helper `0x0043EC28` writes an interface into local
+   `[ebp-0x4D8]`.
+2. The caller invokes interface offset `+0x78` on that local, with
+   `[ebp-0x4D4]` prepared as an out-interface destination.
+3. It then invokes offset `+0x18C` on the resulting
+   `[ebp-0x4D4]` interface.
 
-This distinction matters because `+0x18C` means different methods on
-different Word interfaces: `Selection.InsertFile` on Selection, but
-`Paragraphs.Get_ReadingOrder` on Paragraphs. The observed sequence is
-consistent with `Selection.Get_Paragraphs` followed by
-`Paragraphs.Get_ReadingOrder`, but helper `0x0043EC28` has not yet been
-proven to return a `Word.Selection`. Therefore the receiver identity and
-`+0x18C` method remain provisional; do not label it `InsertFile` or
-`Get_ReadingOrder` as a confirmed fact.
+If helper `0x0043EC28` returns `Word.Selection`, the first call would be
+`Selection.Get_Paragraphs()` and the second would be
+`Paragraphs.Get_ReadingOrder()`. This is a plausible direction/layout
+query, but the helper's returned interface type has not been resolved yet.
+Because `+0x18C` maps to different methods on different Word interfaces
+(including `Selection.InsertFile`), neither method name is confirmed until
+the helper's output type is established.
