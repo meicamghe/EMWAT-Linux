@@ -832,3 +832,37 @@ artifact, not yet as a specific embedded graphic object. The next required
 native evidence is the consumer that reads the grouped `+0xEC` record and
 materializes or refreshes the corresponding Word field result; the Writer
 adapter remains read-only for inferred signature candidates.
+
+### Corrected argument-boundary trace for both GetXmlFieldInfo calls (2026-12-20)
+
+The two direct calls from `GetCaptionItemFont` were compared against the
+complete caller disassembly, rather than treating the callee's
+`[ebp+0x10]` object as the staged signData list.
+
+- The first call at `0x004C1A82` occurs on the early branch, before the
+  local `TStringList` is constructed at `0x004C1AC2`. Therefore the
+  object enumerated by the callee's `[ebp+0x10]` Count/Item loop cannot
+  be identified as that invocation's newly-created staged-image list.
+- The second call at `0x004C2329` occurs after the per-segment
+  `ProcessWords` loop and the `FillMSWFields` call at
+  `0x004C2294`. Its caller pushes the local staged-list object
+  (`[ebp-0x24]`) as a separate stack argument, while the callee's
+  `[ebp+0x10]` collection argument is sourced from the caller's incoming
+  parameter (`[ebp+0x0C])). The callee's reverse Count/Item loop therefore
+  must not be described as iterating the newly-created staged-list object.
+- The callee also receives the staged-list object and additional field/
+  resolution context in separate arguments. The exact internal operation
+  that consumes each staged path and binds it to a Word Field remains
+  unresolved; the current trace does not justify equating the reverse
+  collection loop index with a signData segment index or a Writer graphic
+  occurrence.
+- This corrects the overly broad inference that the reverse loop itself
+  selects signData JPEG paths. The established facts are only that the
+  function reverse-enumerates its `[ebp+0x10]` collection and that the
+  second call additionally supplies the local staged-list object after
+  image processing. Keep automatic Writer graphic mutation disabled.
+
+The next trace should identify the actual type and producer of the
+incoming collection passed at `[ebp+0x10]`, then follow the separate
+staged-list argument through the downstream interface calls until the
+Word Field result is updated.
