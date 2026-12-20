@@ -1780,6 +1780,43 @@ class LibreOfficeIntegrationTests(unittest.TestCase):
                     ),
                 )
 
+                # Exercise the production replacement primitive on the
+                # existing graphic: it must change the payload without
+                # moving the imported Word picture away from the field end.
+                from emwat_linux.word_assets import (
+                    WriterGraphicUpdate,
+                    apply_writer_graphic_updates,
+                )
+                replacement_payload = base64.b64decode(
+                    "iVBORw0KGgoAAAANSUhEUgAAAHgAAAAoCAIAAAC6iKlyAAAAZElEQVR4nO3QAQkAIADAMEMYzLAGtIXCHTzA2Zhr60Lj+cEngQbdCjToVqBBtwINuhVo0K1Ag24FGnQr0KBbgQbdCjToVqBBtwINuhVo0K1Ag24FGnQr0KBbgQbdCjToVqBBtzrNcIMtKeWPjwAAAABJRU5ErkJggg=="
+                )
+                updated_names = apply_writer_graphic_updates(
+                    handle.document,
+                    (
+                        WriterGraphicUpdate(
+                            field_index=0,
+                            field_id="SignOfSenderEnd",
+                            target_name=inserted.name,
+                            mimetype="image/png",
+                            data=replacement_payload,
+                            occurrence_index=0,
+                        ),
+                    ),
+                    Path(handle.work_dir) / "signature-assets",
+                )
+                self.assertEqual(updated_names, (inserted.name,))
+                after_update = adapter.inspect_document(handle)
+                updated_graphic = next(
+                    item for item in after_update.graphic_object_details
+                    if item.name == inserted.name
+                )
+                self.assertEqual(
+                    updated_graphic.anchor_start_offset,
+                    inserted.anchor_start_offset,
+                    "graphic_update_moved_existing_anchor",
+                )
+                self.assertTrue(updated_graphic.graphic_data_available)
+
                 handle.document.store()
                 handle.document.close(True)
                 adapter.wait_for_close(handle)
