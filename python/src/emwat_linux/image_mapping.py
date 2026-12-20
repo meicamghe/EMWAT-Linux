@@ -68,6 +68,20 @@ def _anchor_marker_kind(field_name: str) -> str | None:
     }.get(compact)
 
 
+def _field_anchor_end_offset(field) -> int | None:
+    """Return the end of a Writer field's anchor range when available.
+
+    For imported INCLUDEPICTURE/DOCPROPERTY fields, Writer anchors the cached
+    graphic at the end of the inner DOCPROPERTY result range. The field's
+    anchor_start_offset alone is therefore not the twin range's end.
+    """
+    start = field.anchor_start_offset
+    if start is None:
+        return None
+    length = field.anchor_text_length_chars
+    return start if length is None else start + length
+
+
 def inspect_word_image_mapping(
     config: WordDocumentConfig,
     catalog: WriterDocumentCatalog,
@@ -228,8 +242,12 @@ def inspect_word_image_mapping(
                 start_offset = (
                     start_field.anchor_start_offset if start_field is not None else None
                 )
+                # INCLUDEPICTURE's cached graphic is anchored after the
+                # nested DOCPROPERTY result. Use the end of the end-field
+                # anchor range, not the beginning of that field's text.
                 end_offset = (
-                    end_field.anchor_start_offset if end_field is not None else None
+                    _field_anchor_end_offset(end_field)
+                    if end_field is not None else None
                 )
                 if (
                     start_offset is None
