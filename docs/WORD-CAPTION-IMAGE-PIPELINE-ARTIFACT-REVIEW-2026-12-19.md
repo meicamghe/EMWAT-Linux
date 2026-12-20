@@ -777,19 +777,23 @@ The call at `GetXmlFieldInfo+0x004BE6DB` is therefore not a ParamId read:
 it invokes the inherited XML interface method at slot `+0x34`. Its
 XMLRTL helper import name is being resolved in the expanded trace workflow.
 
-The `TCaptionItem` argument is a record whose first field is the
-`IXMLFieldType` interface pointer: `GetCaptionItemFont` loads
-`[ebp+8]`, then dereferences its first field before calling the interface
-vtable. Thus its `+0xC0` call at `0x004C1AF3` is the same
-`IXMLFieldType` ParamId getter established above. The returned
-`paramId` is compared with literal `signData`; on a match, the method
-uses the external parameter stored in `TWordViwer+0xF4`. The same
-interface is queried at `+0xB8` for `separator` and `+0xB4` for
-`encryption`, which are then used while parsing the external parameter.
-This confirms that `paramId="signData"` selects the outer payload path.
-The remaining work in `GetCaptionItems` is to establish the record's
-other fields and preserve the identity of each selected XML field through
-staging and Word Field result updates.
+The caller `AddImagesToDoc` pushes its `IXMLFieldType` interface
+argument (`esi`) as the first stack argument to `GetCaptionItemFont`.
+Accordingly, `GetCaptionItemFont` reads that interface at `[ebp+8]`;
+its `+0xC0` call at `0x004C1AF3` is the `IXMLFieldType` ParamId getter.
+The returned `paramId` is compared with literal `signData`; on a match,
+the method uses the external parameter stored in `TWordViwer+0xF4`.
+The same interface is queried at `+0xB8` for `separator` and `+0xB4`
+for `encryption`, which are then used while parsing the external
+parameter. This confirms that `paramId="signData"` selects the outer
+payload path.
+
+Correction to the earlier record-layout hypothesis: this callsite proves
+that the interface pointer is passed separately as a stack argument; it
+does **not** prove that it is the first field of the `TCaptionItem`
+record. The separate `GetCaptionItems` procedure at `0x004C2B20`
+copies an eight-DWORD record and constructs a font object; the exact
+`TCaptionItem` field layout is still being recovered.
 
 ### Remaining mapping boundary
 
