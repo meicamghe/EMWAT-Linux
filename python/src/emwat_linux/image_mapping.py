@@ -71,9 +71,9 @@ def _anchor_marker_kind(field_name: str) -> str | None:
 def _field_anchor_end_offset(field) -> int | None:
     """Return the end of a Writer field's anchor range when available.
 
-    For imported INCLUDEPICTURE/DOCPROPERTY fields, Writer anchors the cached
-    graphic at the end of the inner DOCPROPERTY result range. The field's
-    anchor_start_offset alone is therefore not the twin range's end.
+    The end offset is a candidate boundary only when Writer reports both
+    the field start and its result length. A separate native-import fixture
+    must establish how a cached INCLUDEPICTURE graphic relates to this range.
     """
     start = field.anchor_start_offset
     if start is None:
