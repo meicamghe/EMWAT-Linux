@@ -198,6 +198,10 @@ jobs:
             0x004CDC2C
             0x004CE030
             0x004CD154
+            0x004D348C
+            0x004D34B0
+            0x004D3D2C
+            0x004D3DF8
           )
           for target in "${targets[@]}"; do
             suffix="${target#0x}"
