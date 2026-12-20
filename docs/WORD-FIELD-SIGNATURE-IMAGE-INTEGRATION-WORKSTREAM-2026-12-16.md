@@ -549,3 +549,31 @@ Before enabling it, the native path must show whether each local path is
 materialized as a distinct field-result graphic, multiple graphics inside
 one field result, or a single composed/replaced graphic. The current bounded
 trace does not decide among those cases.
+
+### Newly traced consumer of the +0xE8/+0xEC image records
+
+The available native artifact also includes the full `FillImgFldsForPrint`
+(`0x004CCDC8`) and `WordAppDocumentBeforeClose`
+(`0x004CCBBC`) procedures. Their bounded call graph adds an important
+consumer to the earlier `FillMSWFields` analysis:
+
+- `FillImgFldsForPrint` enumerates Word Fields, normalizes each candidate
+  field code through `0x004BC170`, and uses `CollectFieldsSets`
+  (`0x004CB5E4`) to find the corresponding `+0xE8` record.
+- For a flagged record, it follows that record's byte index into the
+  `+0xEC` array, obtains the associated `TStringList`, and checks its
+  count before calling `WordAppDocumentBeforeClose` with both the record
+  index and the current Word Fields enumeration index.
+- `WordAppDocumentBeforeClose` then reads the selected `+0xE8` and
+  `+0xEC` record members and calls `GetXmlFieldInfo`
+  (`0x004BCA88`) to resolve the XML field information for the current
+  field-processing operation.
+
+This confirms that the image-path/caption records populated by
+`FillMSWFields` are later consumed by a real Word-field processing path;
+they are not dead diagnostic state. It still does not expose a proven
+one-to-one mapping from each local staged path-list item to an imported
+Writer graphic. The next native trace should resolve the exact meaning of
+the byte index passed to `WordAppDocumentBeforeClose` and the selected
+`TStringList` item as it flows through `GetXmlFieldInfo` and
+`FillImageField`. The no-mutation guard remains in place.
