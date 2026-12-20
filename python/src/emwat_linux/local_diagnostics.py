@@ -408,6 +408,7 @@ class LocalDiagnosticCollector:
             "duplicate_writer_graphic_target",
             "staged_signature_image_unavailable",
             "signature_segment_occurrence_gap",
+            "signature_segment_occurrence_mapping_unverified",
             "signature_twin_candidate_count_mismatch",
             "duplicate_signature_segment_occurrence",
             "unsupported_image_payload_format",
