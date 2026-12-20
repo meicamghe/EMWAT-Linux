@@ -400,3 +400,23 @@ These hosted checks validate the branch's regression and packaging
 contracts. They do **not** contain the missing real Almas signature-image
 fixture or demonstrate that a signature image appears in a final letter.
 Automatic signature graphic replacement remains disabled.
+
+### Follow-up: generated JPEG path enters the native field map
+
+The full `GetCaptionItemFont` call-site trace was cross-checked against the
+`FillMSWFields` procedure body at `0x004C009C`. After a successful
+`ProcessWords` call, the caller passes both the current path-list object
+(`TStringList`) and a dynamic array of 16-bit values into `FillMSWFields`,
+alongside the Word `Fields` interface and caption-item context. The callee
+stores keyed records in its `+0xE8` and `+0xEC` arrays; on the flagged
+branch it constructs per-entry `TStringList` state and invokes methods on
+the supplied Word `Fields` interface.
+
+This narrows the native handoff: the captioned-JPEG path list is not merely
+discarded after rasterization; it is supplied to the native field-map
+population routine. However, the available bounded body still does not
+identify which exact Word Field/DOCPROPERTY name receives each list item, nor
+which imported Writer graphic represents its evaluated result. The next
+native trace target is the consumer of the `+0xEC` records and its connection
+to the Word field refresh/update path. Do not equate the array's 16-bit values
+with Writer field indices without tracing that consumer.
