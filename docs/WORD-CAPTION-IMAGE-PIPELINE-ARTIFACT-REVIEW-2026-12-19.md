@@ -949,3 +949,34 @@ SignData path list and then to a concrete Word Field is still unresolved.
 This narrows the next trace target to the XML-node attribute/value branches
 and the point where their results are combined with the distinct staged
 `TStringList`; it does not justify Writer graphic mutation.
+
+
+## Image-field loop's native marker and unresolved target interface (2026-12-20)
+
+The `GetXmlFieldInfo` image branch contains explicit diagnostics:
+`Fill image fileds called.`, `image count: %d`,
+`image[%d] added.`, `document protected.`,
+`document unprotected.`, and `Fill image fileds succeed.`.
+The reverse `IXMLFieldType` collection loop begins at
+`0x004BE63A`; it obtains each item through collection slot `+0x0C`,
+converts/wraps the item through the XML-node path, and reads its node name
+through `IXMLNode.GetNodeName` at `0x004BE6DB`.
+
+For the item branch at `0x004BE6F0–0x004BE746`, the trace shows:
+- an `IXMLNode.HasAttributeNS` check through interface slot `+0x8C`;
+- `IXMLNode.GetDOMNode` through slot `+0x20`;
+- `IXMLNode.GetNodeValue` through slot `+0x3C`;
+- a subsequent indirect call through a separate local interface at
+  `[ebp-0x14] + 0x144`;
+- the argument string at `0x004BFA0C` is exactly U+0020 SPACE followed
+  by U+200F RIGHT-TO-LEFT MARK;
+- the next diagnostic formats `image[%d] added.`.
+
+This proves the image branch consumes XML node/DOM-node data and applies a
+separate interface operation with an RTL marker before logging the item as
+added. It does **not** yet identify the `[ebp-0x14]` interface or prove
+that the operation inserts a picture. The new expanded interface-table
+trace is targeting this `+0x144` method to identify its owning interface
+and concrete method name. Keep the distinction between XML image-field
+registration, the staged JPEG path list, and actual Word/Writer graphic
+insertion until that method is resolved.
