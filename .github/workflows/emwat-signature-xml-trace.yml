@@ -10,6 +10,7 @@ on:
       - 'tools/trace_td32_procedure.py'
       - 'tools/trace_td32_callers.py'
       - 'tools/scan_pe_pointer_refs.py'
+      - 'tools/resolve_delphi_vmt_slots.py'
   pull_request:
   workflow_dispatch:
 
@@ -37,6 +38,9 @@ jobs:
             TXMLFieldType TXMLFieldsType IXMLFieldType TWordViwer \
             GetXmlFieldInfo FillField AddImagesToDoc GetCaptionItemFont \
             > parallel-re/signature-xml/symbol-index.md
+
+          python tools/resolve_delphi_vmt_slots.py analysis-input/EmwatMethods.bpl1 \
+            parallel-re/signature-xml/delphi-vmt-interface-map.md
       - name: Trace XML field getters, collection accessors, and field consumers in parallel
         shell: bash
         run: |
