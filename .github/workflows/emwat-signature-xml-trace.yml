@@ -187,6 +187,7 @@ jobs:
         shell: bash
         run: |
           targets=(
+            0x004C5FF8
             0x004CB638
             0x004CB1B4
             0x004CB108
