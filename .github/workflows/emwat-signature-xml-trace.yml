@@ -129,7 +129,7 @@ jobs:
       - name: Resolve XML interface helper imports
         shell: bash
         run: |
-          for helper in 0x0044B500 0x0044B5B8 0x0044B5A0 0x0044B570 0x0044B5D0 0x0044B5E0 0x0044B5C0 0x0044B5F0 0x0044B560 0x0044B590 0x0044B4B0 0x0044B488 0x0044B4D8 0x0044B4C0; do
+          for helper in 0x0044B648 0x0044B650 0x0044B500 0x0044B5B8 0x0044B5A0 0x0044B570 0x0044B5D0 0x0044B5E0 0x0044B5C0 0x0044B5F0 0x0044B560 0x0044B590 0x0044B4B0 0x0044B488 0x0044B4D8 0x0044B4C0; do
             safe=${helper#0x}
             python tools/trace_pe_target.py analysis-input/EmwatMethods.bpl1 "$helper" \
               "parallel-re/signature-xml/xmlrtl-helper-$safe.md" 48 || true
