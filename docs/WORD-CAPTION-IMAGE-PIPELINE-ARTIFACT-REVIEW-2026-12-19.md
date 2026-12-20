@@ -818,30 +818,27 @@ The previous unresolved `GetXmlFieldInfo` call at
 - That interface entry has vtable `0x00475084`. Its slot 13 (byte offset
   `+0x34`) points to thunk `0x00474F75`.
 - The thunk adjusts the interface pointer by `-0x50` and jumps to
-  `0x0044B5B8`, which is an import thunk through IAT `0x006302A4`.
+  `0x0044B5B8`, which is an import thunk through IAT `0x00630254`.
   The import table resolves that IAT slot to
-  `rtl230.bpl!TXMLNode.GetNodeName(UnicodeString)`.
+  `rtl230.bpl!TXMLNode.GetNodeName()`.
 - The same VMT's slot 89 (byte offset `+0x164`) points to
   `0x0044B500`, an import thunk through IAT `0x006302B0`, resolved to
   `rtl230.bpl!TXMLNode.CreateChildNode(IDOMNode)`.
 
 Therefore the `+0x34` call in the `GetXmlFieldInfo` item loop is **not**
 `Get_ParamId` and is not a generated field-property getter. It is the
-inherited XML-node `FindNamespaceDecl` operation. The preceding
-`+0x164` dispatch resolves to the XML-node child-creation operation.
-This corrects the earlier hypothesis and removes the supposed
-`+0x34 = ParamId` join path from the mapping model.
+inherited XML-node `GetNodeName()` operation. The preceding `+0x164`
+dispatch resolves to the XML-node child-creation operation. This removes
+the supposed `+0x34 = ParamId` join path from the mapping model.
 
-The generated property getter interface methods are elsewhere in the
-interface vtable: slots 50–55 map, in order, to the TD32 procedures
-`Get_Mimetype`, `Get_Encryption`, `Get_Separator`, `Get_Concator`,
-`Get_ParamId`, and `Get_IsNew`. The corresponding setters occupy
-slots 43–49, with `Set_Id` first, then the five remaining setters.
-This vtable order is a stronger method-to-interface mapping than relying
-on TD32 symbol names alone. The getter bodies still contain the shifted
-attribute literals documented above; that mismatch must be investigated
-separately rather than assigning the `+0x34` namespace method as a
-property getter.
+The interface vtable slots 43–55 map to the listed TD32 procedures, but
+those procedure labels do not establish the semantic direction of each
+method. In particular, the six TD32-labelled `Get_*` bodies call
+`TXMLNode.SetAttribute(UnicodeString, OleVariant)` through import thunk
+`0x0044B4C0` / IAT `0x006302D0`, using the shifted literals documented
+below. They are setter-shaped at that callsite. Do not treat slots 50–55
+as proven property getters until the full method return/value flow and
+interface RTTI are reconciled.
 
 ### Impact on signature-image mapping
 
