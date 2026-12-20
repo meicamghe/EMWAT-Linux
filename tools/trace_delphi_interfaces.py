@@ -162,6 +162,8 @@ def main():
     lines += ["## Selected interface RTTI decode", ""]
     ii_hits=[]
     interface_names=("IIPEditor","IImageProcessor","IResultImage","IResultImageUnit","IProcessResult","Fields","Field","_Document","Document","Range","_Range","StoryRanges","StoryRange","FormFields","FormField","Selection","Tables","IXMLFieldType","IXMLFieldsType","IXMLWordConfig","IXMLWordConfigType","IXMLWord","IXMLWordType","IXMLDocument","IXMLDocumentType","IXMLNode","IXMLNodeList","IXMLNamedNodeMap","IXMLNodeCollection","IXMLRoot","IXMLWordDocument","IXMLWordDocumentType",
+        "WordRange","WordRangeDisp","WordSelection","WordSelectionDisp",
+        "WordFields","WordField","Documents","DocumentsDisp","Words","WordsDisp",
         "IDOMNode","IDOMNodeList","IDOMNamedNodeMap","IDOMAttr","IDOMText",
         "IDOMElement","IDOMDocument","IDOMDocumentFragment","IDOMCharacterData",
         "IInArchive","IOutArchive","IInStream","IOutStream","ISequentialInStream","ISequentialOutStream")
@@ -209,7 +211,7 @@ def main():
                 "Selection", "Tables",
             )
             slot_count = (
-                100 if interface_name in word_collection_interfaces or interface_name.startswith("IDOM")
+                100 if interface_name in word_collection_interfaces or interface_name.startswith(("IDOM", "WordRange", "WordSelection"))
                 else 60 if interface_name.startswith((
                     "IXMLField", "IXMLFields", "IXMLWord", "IXMLDocument",
                     "IXMLNode", "IXMLNamedNodeMap", "IXMLNodeCollection", "IXMLRoot",
