@@ -700,3 +700,45 @@ This supplies the missing structural evidence without exposing document text
 or modifying the document. The resulting candidates are still read-only;
 automatic GraphicURL replacement remains disabled until a real fixture
 confirms the field-to-graphic association and segment cardinality.
+
+
+## XML field getter/literal mismatch found in the response-XML class (2026-12-20)
+
+The focused XML trace artifact from workflow run `50608470692`
+(artifact `17358602623`) exposed a mismatch between several TD32 getter
+symbols and the UTF-16 attribute-name literals passed by their bodies to
+the XML attribute reader:
+
+| TD32 getter symbol | Literal passed by its body |
+|---|---|
+| `TXMLFieldType.Get_Mimetype` at `0x00478568` | `id` |
+| `TXMLFieldType.Get_Encryption` at `0x004786A4` | `mimetype` |
+| `TXMLFieldType.Get_Separator` at `0x004787F0` | `encryption` |
+| `TXMLFieldType.Get_Concator` at `0x0047893C` | `separator` |
+| `TXMLFieldType.Get_ParamId` at `0x00478A84` | `concator` |
+| `TXMLFieldType.Get_IsNew` at `0x00478BC8` | `paramId` |
+
+The corresponding setters use their own named literals (for example,
+`Set_ParamId` at `0x00478B10` passes `paramId`, and `Set_IsNew`
+passes `IsNew`). This is a static disassembly finding; it is not yet
+evidence that the runtime dispatch used by `GetXmlFieldInfo` reaches these
+concrete getter bodies. The interface vtable-to-implementation map must be
+resolved before assigning a property name to an indirect slot.
+
+In the reverse collection loop, `GetXmlFieldInfo` obtains Count through
+slot `+0x14`, retrieves each `IXMLFieldType` item through slot `+0x0C`,
+and calls slot `+0x34` on a separately obtained interface reference at
+`0x004BE6DB`. The current trace does **not** prove that this slot is
+`Get_ParamId`; the getter/literal mismatch makes that assumption unsafe.
+The separate staged `TStringList` argument remains distinct from this
+XML-field collection.
+
+### Consequence
+
+Do not use the `+0x34` return value as a `paramId` join key, nor assume
+that the native mapping is based on `ParamId`, until the interface
+implementation table and the actual WordConfig XML property values are
+cross-checked. The next trace task is to resolve the exact interface
+implementation for the `+0x164`/ `+0x34` calls and compare the
+response-XML and request-XML class mappings. No production code change or
+Writer graphic mutation is justified by this finding.
