@@ -909,3 +909,43 @@ setter-shaped at this callsite; do not describe them as proven attribute
 reads. The TD32 symbols and the interface-vtable targets are established,
 but the generated accessor semantics/return-value path still need
 reconciliation before changing the Linux XML parser.
+
+
+## GetXmlFieldInfo is traversing IXMLNode, not invoking the field-property getters (2026-12-20)
+
+The `TXMLFieldType` interface vtable also exposes the inherited
+`IXMLNode` method slots. Decoding the complete slot table maps the
+repeated calls in `GetXmlFieldInfo` to XML-node operations:
+
+| Interface offset | Resolved method |
+|---|---|
+| `+0x1C` | `TXMLNode.GetCollection()` |
+| `+0x20` | `TXMLNode.GetDOMNode()` |
+| `+0x28` | `TXMLNode.GetIsTextElement()` |
+| `+0x30` | `TXMLNode.GetNamespaceURI()` |
+| `+0x34` | `TXMLNode.GetNodeName()` |
+| `+0x38` | `TXMLNode.GetNodeType()` |
+| `+0x3C` | `TXMLNode.GetNodeValue()` |
+| `+0x40` | `TXMLNode.GetOwnerDocument()` |
+| `+0x48` | `TXMLNode.GetPrefix()` |
+| `+0x50` | `TXMLNode.GetText()` |
+| `+0x70` | `TXMLNode.AddChild()` |
+| `+0x78` | `TXMLNode.CloneNode()` |
+| `+0x88` | `TXMLNode.HasAttribute(UnicodeString)` |
+| `+0x8C` | `TXMLNode.HasAttribute(UnicodeString, namespace)` |
+| `+0x94` | `TXMLNode.Normalize()` |
+
+The procedure has repeated calls through these inherited XML-node offsets,
+including the `+0x34` node-name read. It has **no indirect call** to the
+six later TD32-labelled property-accessor targets at interface offsets
+`+0xC8` through `+0xDC`. Consequently, the shifted `Get_*` method
+bodies are not the mechanism by which this particular
+`GetXmlFieldInfo` walk reads the XML field attributes.
+
+The item loop converts/enumerates XML node interfaces, reads node names,
+node types/values, namespace and attribute presence, and traverses child
+nodes. The exact join from this XML tree walk to the separate staged
+SignData path list and then to a concrete Word Field is still unresolved.
+This narrows the next trace target to the XML-node attribute/value branches
+and the point where their results are combined with the distinct staged
+`TStringList`; it does not justify Writer graphic mutation.
