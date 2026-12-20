@@ -1366,3 +1366,29 @@ diagnostic-only for signature image mapping. The end-anchor correction
 repairs candidate discovery; it does not yet prove that each staged
 `signData` segment index maps to the correct repeated signer occurrence.
 No automatic production graphic update has been enabled.
+
+
+## 2026-12-20 evidence correction — synthetic insertion is not native import
+
+A review of `test_insert_inline_graphic_at_named_docproperty_field_result_end`
+in `python/tests/test_libreoffice_integration.py` found that the test imports
+a DOCX containing a plain `DOCPROPERTY SignOfSenderEnd` field, then creates a
+new `TextGraphicObject` and inserts it manually with a cursor collapsed to
+the field anchor's end. It verifies the UNO insertion coordinate and that the
+graphic survives a Writer export/reopen round-trip.
+
+That test does **not** contain an `INCLUDEPICTURE` field or a cached graphic
+inside an imported Word field result. Likewise,
+`test_maps_graphic_at_end_of_docproperty_result_range` uses a synthetic
+`WriterDocumentCatalog`; it verifies arithmetic/matching behavior only.
+Neither test establishes where LibreOffice imports a cached Word
+`INCLUDEPICTURE` graphic.
+
+Accordingly, the end-of-DOCPROPERTY result rule remains a candidate matching
+hypothesis, not a proven native-import contract. The read-only matcher may
+report a candidate for diagnostics, but this evidence does not authorize
+activating staged signature-graphic mutation. The missing regression fixture
+must contain an actual nested `INCLUDEPICTURE`/ `DOCPROPERTY` field and an
+embedded cached image, then inspect the imported Writer graphic's anchor
+before any manual insertion. Segment-to-native-field association remains a
+separate unresolved gate.
