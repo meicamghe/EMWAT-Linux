@@ -687,7 +687,7 @@ The previously unknown caption-item virtual calls in `GetCaptionItemFont` can no
 The bounded per-segment sequence is therefore:
 `signData` source → split by the caption item's delimiter → decode according to its encoding descriptor → replace the working segment with the decoded output → reject/log a segment shorter than 1024 characters → write the accepted long segment to a temporary `.jpg` using `TFileStream.WriteBuffer` → append its path to the invocation-local image list.
 
-This resolves the parser's delimiter/encoding behavior, but it does not resolve the key remaining cardinality question: one `signData` parameter invocation can iterate multiple segments and build multiple staged JPEG paths before one later `FillMSWFields` call. The native evidence still does not establish whether those paths become separate Word field-result graphics, multiple graphics inside one field result, or a composed image. Keep the Writer mutation guard enabled.
+This resolves the parser's delimiter/encoding behavior. The subsequent path loop processes each staged path separately and calls `FillMSWFields` for each successful `ProcessWords` iteration; the corrected per-path record layout is detailed below. What remains unresolved is how the print callback selects the appropriate item from the shared path list and how that native field/path association maps to an existing Writer graphic. Keep the Writer mutation guard enabled.
 
 ### FillMSWFields record layout and per-path invocation
 
@@ -772,13 +772,12 @@ their surrounding control flow, rather than treated as interchangeable:
   `0x004C1A8F`. The resolver receives EAX=self (WordViewer), EDX=the
   WordViewer `+0x48` string, and ECX=the local string built at
   `[ebp-0x40]`; its AL result is stored at `[ebp-0x1D]`.
-- At `0x004C2329`, execution is later in the signData path, after the
-  per-segment loop and the call to `FillMSWFields` at `0x004C2294`.
-  It again passes EAX=self and EDX=WordViewer `+0x48`, but ECX now points
-  to a different local string, `[ebp-0x114]`. Its AL result is stored in
-  the same local status byte. This second resolver is reached after the
-  per-path loop has completed; each successful loop iteration had already
-  called `FillMSWFields` before advancing to the next path.
+- At `0x004C2329`, execution reaches the resolver after the signData
+  path-processing loop has completed. Each successful loop iteration had
+  already called `FillMSWFields` at `0x004C2294` before advancing to the
+  next path. The resolver again passes EAX=self and EDX=WordViewer
+  `+0x48`, but ECX now points to a different local string,
+  `[ebp-0x114]`. Its AL result is stored in the same local status byte.
 - The print callback at `0x004CCCC9` is a third context: it loads two
   strings from the callback frame and invokes the same resolver, then
   returns its result to `FillImgFldsForPrint`. It must remain distinct from
