@@ -618,3 +618,20 @@ normal open/display path executes the same routine. The missing Linux
 crosswalk remains: native Word field identity → imported Writer field
 result → owned existing Writer graphic. Automatic graphic mutation remains
 disabled.
+
+### Native image-payload materialization: confirmed TFileStream write
+
+A second native branch inside `GetCaptionItemFont` now has a concrete file-materialization trace.
+
+- At `0x004C1BD9` and `0x004C1CAA`, the caller passes the current string buffer and an output-path slot to helper `0x004C17CC`, but only after the current buffer length passes the `0x400` (1024) threshold. The short-buffer branch reports the observed length through the diagnostic string at `0x004C2730`; it does not call the writer helper.
+- `0x004C17CC` asks helper `0x00454B9C` for a temporary path using the literal extension `.jpg` at `0x004C1801–0x004C1809`. The path helper uses the system temp-path wrapper `0x0044A998` and a generated name component; the output is a temp JPEG path.
+- At `0x004C1827–0x004C1835`, it constructs a `TFileStream` through the imported `rtl230.bpl!TFileStream.Create(UnicodeString, Word)` thunk (`0x004041BC`, IAT `0x0062F670`).
+- At `0x004C184B–0x004C185D`, it obtains the input buffer length, passes the original buffer pointer and length to the stream object's virtual write method at VMT slot `+0x10`. The PE import table independently identifies `TStream.WriteBuffer(const Buffer; Count)` at IAT `0x0062F678`; the call's receiver/argument shape matches that write operation.
+- On a successful helper return, `GetCaptionItemFont` appends the generated temp path to its local image-path list (the list later supplies the same indexed paths to `EmbedTextToImage` and `ProcessWords`). The error return exits the current processing path.
+
+This establishes a real data-to-file materialization route for the long-buffer branch:
+current image buffer → temporary `.jpg` file via `TFileStream.WriteBuffer` → local image-path list → ImageGear load/normalization → JPEG save/rewrite. It does **not** establish that every `signData` item takes this branch, that the buffer is already a valid JPEG byte sequence, or that one resulting file necessarily corresponds to one Writer graphic. Those remain separate proof obligations.
+
+### Separate TIFF export helper: do not conflate with signature image insertion
+
+The other procedure named `CreateImageFile` at `0x004A0BA8` has only one direct caller in the available TD32 scan: `Createtiff.SeparteImages` at `0x004A02FB`. Its local string parsing uses the literal `&`, and the procedure contains a `.jpg` extension and a `[GetImagesFromXML]` diagnostic prefix. This is evidence for a TIFF/export-side image extraction path, not evidence that the final-letter signature display path inserts Writer graphics. Keep it separate from the `GetCaptionItemFont` → `TFileStream` path above unless a further caller/data-flow trace joins them.
