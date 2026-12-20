@@ -10,6 +10,7 @@ on:
       - 'tools/trace_td32_procedure.py'
       - 'tools/trace_td32_callers.py'
       - 'tools/scan_pe_pointer_refs.py'
+  pull_request:
   workflow_dispatch:
 
 permissions:
