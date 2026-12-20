@@ -1087,19 +1087,23 @@ order maps the relevant byte offsets as follows:
 | `+0x144` | `InsertAfter(const Text: WideString)` | `0x004BE740`, `0x004BEDD9` |
 | `+0x164` | `MoveWhile(var Cset, var Count)` | `0x004BE5C4`, `0x004BE607`, `0x004BE6C7`, `0x004BE979`, `0x004BE9BC`, `0x004BED60` |
 | `+0x17C` | `Cut()` | `0x004BEA4A` |
-| `+0x180` | `Copy()` | `0x004BE528` |
+| `+0x180` | `Copy()` | `0x004BE528` (receiver/stack arguments still need confirmation) |
 | `+0x2A0` | `RtlPara()` | `0x004BEB12` |
 
 The `+0x144` calls pass the exact string U+0020 SPACE followed by
 U+200F RIGHT-TO-LEFT MARK. The byte offset and one-string call signature
-match `Word.Selection.InsertAfter` exactly in the referenced Word XP
-interface declaration. This is a strong candidate mapping, **not yet a
-confirmed receiver identity**: the local interface at `[ebp-0x14]` has not
-been traced back to a `WordSelection` value, and this procedure also calls
-XML-node interfaces through other locals. Do not treat the matching slot
-alone as proof that the marker is inserted into the Word document. The
-repeated `MoveWhile`, `Cut`/`Copy`, and `RtlPara` offsets likewise remain
-candidate Word.Selection mappings until their receiver locals are resolved.
+match `Word.Selection.InsertAfter` exactly. Separately, helper
+`0x0043EC28` and its caller at `0x004BEA71` establish a Word.Selection-like
+interface chain from the `TWordViewer +0x44` helper object: the returned
+interface is called at `+0x78` with an out-interface destination, matching
+`Selection.Get_Paragraphs`, and the returned Paragraphs interface is then
+called at `+0x18C`, matching `Paragraphs.Get_ReadingOrder`. A sibling call
+at `0x004BEB12` uses `+0x2A0`, matching `Selection.RtlPara`. Together these
+cross-checks strongly support that the routine is actively navigating and
+formatting Word selections and paragraphs. The `[ebp-0x14]` receiver of the
+marker call is still not directly tied to the helper-returned Selection,
+so the exact marker receiver remains a high-confidence, not fully proven,
+assignment. The `+0x180` call also retains unresolved stack arguments.
 
 This is the first concrete native insertion-position primitive found for
 the signature-image path. It gives a deterministic text-marker anchor to
