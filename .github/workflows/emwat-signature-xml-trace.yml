@@ -165,6 +165,12 @@ jobs:
               subprocess.run(args,stdout=out,stderr=subprocess.STDOUT,check=True)
           print(f"XMLRTL package import IAT targets: {len(targets)}")
           PY
+      - name: Enumerate Word inline-picture methods
+        shell: bash
+        run: |
+          python tools/list_td32_symbols.py analysis-input/EmwatMethods.bpl1 \
+            Get_InlineShapes AddPicture InsertPicture InlineShape \
+            > parallel-re/signature-xml/word-inline-picture-symbols.md
       - name: Trace Word picture insertion interface calls
         shell: bash
         run: |
