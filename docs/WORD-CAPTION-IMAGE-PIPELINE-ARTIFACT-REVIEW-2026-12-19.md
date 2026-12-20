@@ -1221,3 +1221,13 @@ crosswalk rather than a fully typed proof.
 This selection output is separate from the `WordApp.Get_WordBasic` path
 through `TWordViewer +0x44`. The latter provides WordBasic operations;
 the former supplies the Selection-like interface that receives the marker.
+
+
+The second output local `[ebp-0x4AC]` is called at slot `+0x3C` with
+no explicit arguments immediately after the EmwatDocument method returns.
+That slot is consistent with `Word.Range.Get_Font` (and also appears on
+Selection), so the most plausible pair is `Word.Selection` in
+`[ebp-0x14]` plus a related `Word.Range`/formatting interface in
+`[ebp-0x4AC]`. The second interface identity remains provisional; the
+important confirmed behavior is that the first output is used for the RTL
+marker insertion.
