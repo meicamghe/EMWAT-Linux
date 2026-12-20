@@ -742,3 +742,55 @@ cross-checked. The next trace task is to resolve the exact interface
 implementation for the `+0x164`/ `+0x34` calls and compare the
 response-XML and request-XML class mappings. No production code change or
 Writer graphic mutation is justified by this finding.
+
+
+## IXMLFieldType vtable crosswalk — correction to the +0x34 hypothesis (2026-12-20)
+
+The earlier interface-table artifact (workflow run `50610882125`, artifact
+`17359244695`) provides the actual `WordConfigRequestXML.IXMLFieldType`
+implementation map:
+
+- Interface IID: `cbe7001d-902b-4edd-80a7-048e49c6bbd6`.
+- Implementing class VMT: `0x004751E4`.
+- Interface VTable: `0x00475084`; interface offset `0x50`.
+- Interface slot `+0x34` is wrapper `0x00474F75`, which adjusts the
+  interface pointer by `-0x50` and jumps to XMLRTL helper `0x0044B5B8`.
+  It is **not** the ParamId property getter.
+- Interface slot `+0xB0` maps to `0x004785E8`. Although TD32 labels that
+  procedure `Set_Mimetype`, its body reads the XML `mimetype` attribute
+  into the caller's output string. This is independently confirmed by
+  `AddImagesToDoc` calling slot `+0xB0` at `0x004C0452` with an output
+  string address.
+- Slot `+0xB4` maps to the body reading `encryption`; `+0xB8` reads
+  `separator`; `+0xBC` reads `concator`; `+0xC0` maps to
+  `0x00478B10`, whose body reads `paramId`; `+0xC4` maps to
+  `0x00478C50`, whose body reads `IsNew`; `+0xC8` maps to
+  `0x00478568`, whose body reads `id`.
+
+This establishes the actual property-reader slots from both the interface
+thunks and the target method bodies. TD32 accessor names alone were
+misleading: for example, the interface's ParamId reader is slot `+0xC0`
+and reaches the procedure symbol `Set_ParamId`; the procedure symbol
+`Get_ParamId` reached at slot `+0xD8` reads `concator`.
+
+The call at `GetXmlFieldInfo+0x004BE6DB` is therefore not a ParamId read:
+it invokes the inherited XML interface method at slot `+0x34`. Its
+XMLRTL helper import name is being resolved in the expanded trace workflow.
+
+A separate but important distinction: `GetCaptionItemFont` at
+`0x004C1AF3` also calls slot `+0xC0`, then compares the returned string
+with literal `signData`. That call is made on the `TCaptionItem`
+argument at `[ebp+8]`, not on the `IXMLFieldType` instance above. The
+matching slot number does not make the interfaces interchangeable. The
+record/interface layout of `TCaptionItem` and the builder
+`GetCaptionItems` are now included in the parallel trace targets.
+
+### Remaining mapping boundary
+
+We have now separated three things that were previously conflated:
+(1) `IXMLFieldType` property access, (2) inherited XML-node interface
+calls inside `GetXmlFieldInfo`, and (3) the `TCaptionItem` property
+compared with `signData`. The unresolved join is how the caption item
+identifier and its other properties pair each staged JPEG path with the
+native Word Field result. No Writer graphic update is enabled until that
+join is proven.
