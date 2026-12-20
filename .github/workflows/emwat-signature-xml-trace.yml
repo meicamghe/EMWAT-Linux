@@ -125,6 +125,11 @@ jobs:
                   print(f"traced {address} {symbol}")
           print(f"signature XML targets traced: {len(selected)}")
           PY
+          # Trace the helper that obtains the per-image Word range/selection.
+          python tools/trace_td32_procedure.py analysis-input/EmwatMethods.bpl1 \
+            0x0043EC28 parallel-re/signature-xml/procedure-0043EC28.md
+          python tools/trace_td32_callers.py analysis-input/EmwatMethods.bpl1 \
+            0x0043EC28 parallel-re/signature-xml/callers-0043EC28.md
 
       - name: Resolve XML interface helper imports
         shell: bash
