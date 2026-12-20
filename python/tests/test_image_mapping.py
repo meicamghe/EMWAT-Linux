@@ -212,11 +212,9 @@ class WordImageMappingTests(unittest.TestCase):
         self.assertEqual(report.unmatched_image_field_indices, (0,))
         self.assertEqual(report.ambiguous_image_field_indices, ())
 
-    def test_maps_cached_includepicture_graphic_at_end_of_docproperty_result(self):
-        # A nested Word field of the form
-        # INCLUDEPICTURE "{ DOCPROPERTY SignOfSignerEnd0 }" \d
-        # imports into Writer with the graphic anchored at the end of the
-        # DOCPROPERTY result range, not at its start.
+    def test_maps_graphic_at_end_of_docproperty_result_range(self):
+        # Synthetic catalog fixture only: it checks the range-matching rule.
+        # It does not import a cached INCLUDEPICTURE graphic from DOCX/Word.
         report = inspect_word_image_mapping(
             config("<field id='SignOfSignerStart0†SignOfSignerEnd0' mimetype='image/png'/>"),
             catalog(
