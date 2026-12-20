@@ -120,7 +120,10 @@ and the actual body behavior:
 | `+0xC8` | `0x00478568` | `id` |
 
 Thus `GetXmlFieldInfo+0x004BE6DB` calling interface slot `+0x34`
-does not read `paramId`; it reaches XMLRTL helper `0x0044B5B8`.
+does not read `paramId`; it reaches
+`xmlrtl230.bpl!TXMLNode.GetNodeName` through helper `0x0044B5B8`.
+The same interface's slot `+0x164` reaches
+`xmlrtl230.bpl!TXMLNode.CreateChildNode` through helper `0x0044B500`.
 The actual `paramId` reader is `+0xC0`. The TD32 procedure labels for
 these generated accessors are shifted/misleading, so body literals and
 interface thunks—not symbol names alone—are the reliable evidence.
