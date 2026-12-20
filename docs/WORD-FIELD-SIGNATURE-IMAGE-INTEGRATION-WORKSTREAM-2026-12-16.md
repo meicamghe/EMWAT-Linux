@@ -646,3 +646,16 @@ The preceding materialization trace can now be tightened using the complete `Set
 - The length gate at `0x004C1BA2–0x004C1BAC` and the later `TFileStream.WriteBuffer` path therefore operate on the post-`SetFieldValue` working buffer, not the untouched original segment.
 
 This closes an important ambiguity: for the recognized `base64` and `urlencoded` descriptors, the temporary JPEG writer receives the converted output buffer. It still does not prove that the converted payload is a structurally valid JPEG, nor that the extension alone guarantees its actual encoding. The field-to-Writer-graphic ownership and one-to-one cardinality questions remain open.
+
+### signData segment grammar: delimiter and encoding roles resolved by use
+
+The previously unknown caption-item virtual calls in `GetCaptionItemFont` can now be described by their actual data-flow roles without assigning unverified property names:
+
+- The value returned by the call through `+0xC0` is compared with the literal `signData`. On equality, the parser's source string is copied from `TWordViwer+0xF4`; otherwise it reads the ordinary field value through the other branch. This confirms that `signData` is a distinguished external parameter selector.
+- The value returned through `+0xB8` is passed as the delimiter to Delphi `Pos` (`0x004C1B23–0x004C1B4C`). The loop copies the segment preceding that delimiter and removes the consumed prefix before continuing. This is the actual segment boundary used by the parser.
+- The value returned through `+0xB4` is passed as the encoding descriptor to `SetFieldValue`. That routine recognizes the exact strings `urlencoded` and `base64`; its result is copied back into the current segment buffer before the length check and temporary-file write.
+
+The bounded per-segment sequence is therefore:
+`signData` source → split by the caption item's delimiter → decode according to its encoding descriptor → replace the working segment with the decoded output → reject/log a segment shorter than 1024 characters → write the accepted long segment to a temporary `.jpg` using `TFileStream.WriteBuffer` → append its path to the invocation-local image list.
+
+This resolves the parser's delimiter/encoding behavior, but it does not resolve the key remaining cardinality question: one `signData` parameter invocation can iterate multiple segments and build multiple staged JPEG paths before one later `FillMSWFields` call. The native evidence still does not establish whether those paths become separate Word field-result graphics, multiple graphics inside one field result, or a composed image. Keep the Writer mutation guard enabled.
