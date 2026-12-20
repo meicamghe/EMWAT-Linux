@@ -165,6 +165,14 @@ jobs:
               subprocess.run(args,stdout=out,stderr=subprocess.STDOUT,check=True)
           print(f"XMLRTL package import IAT targets: {len(targets)}")
           PY
+      - name: Trace Word picture insertion interface calls
+        shell: bash
+        run: |
+          python tools/trace_pe_target.py analysis-input/EmwatMethods.bpl1 \
+            0x0043EC28 parallel-re/signature-xml/rtl-helper-0043EC28.md 64 ret || true
+          python tools/scan_td32_indirect_vtable_calls.py analysis-input/EmwatMethods.bpl1 \
+            parallel-re/signature-xml/word-picture-interface-slots.md \
+            0x78 0x17C 0x18C 0x2A0 0x2C8 0x2EC 0x2F0 --modules=ScanRequestXML
       - name: Resolve XML lookup object initializer
         shell: bash
         run: |
