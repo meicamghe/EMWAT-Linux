@@ -79,7 +79,9 @@ def _field_anchor_end_offset(field) -> int | None:
     if start is None:
         return None
     length = field.anchor_text_length_chars
-    return start if length is None else start + length
+    # Without the result length, the field's end is unknown. Treat it as
+    # unresolved instead of silently assuming a zero-length result.
+    return None if length is None else start + length
 
 
 def inspect_word_image_mapping(
