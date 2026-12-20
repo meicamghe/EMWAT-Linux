@@ -338,7 +338,7 @@ jobs:
             0x00401358 parallel-re/signature-xml/rtl-helper-00401358.md 64 ret || true
           python tools/trace_pe_target.py analysis-input/EmwatMethods.bpl1 \
             0x00401260 parallel-re/signature-xml/rtl-helper-00401260.md 64 ret || true
-          python tools.trace_pe_target.py analysis-input/EmwatMethods.bpl1 \
+          python tools/trace_pe_target.py analysis-input/EmwatMethods.bpl1 \
             0x004013E8 parallel-re/signature-xml/rtl-helper-004013E8.md 64 ret || true
       - name: Trace native Word image-field update routines
         shell: bash
