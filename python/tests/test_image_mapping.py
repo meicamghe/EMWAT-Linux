@@ -189,6 +189,7 @@ class WordImageMappingTests(unittest.TestCase):
                 "Image1",
                 field_names=("SignOfSignerStart0", "SignOfSignerEnd0"),
                 field_offsets={"SignOfSignerStart0": 100, "SignOfSignerEnd0": 180},
+                field_anchor_lengths={"SignOfSignerEnd0": 0},
                 graphic_offsets={"Image1": 180},
             ),
         )
@@ -196,6 +197,20 @@ class WordImageMappingTests(unittest.TestCase):
         self.assertEqual(report.candidates[0].writer_graphic_name, "Image1")
         self.assertEqual(report.candidates[0].matched_member, "SignOfSignerEnd0")
         self.assertEqual(report.candidates[0].match_kind, "twin_end_anchor_offset")
+
+    def test_missing_docproperty_result_length_does_not_guess_end_anchor(self):
+        report = inspect_word_image_mapping(
+            config("<field id='SignOfSignerStart0†SignOfSignerEnd0' mimetype='image/png'/>"),
+            catalog(
+                "Image1",
+                field_names=("SignOfSignerStart0", "SignOfSignerEnd0"),
+                field_offsets={"SignOfSignerStart0": 100, "SignOfSignerEnd0": 180},
+                graphic_offsets={"Image1": 180},
+            ),
+        )
+        self.assertEqual(report.candidates, ())
+        self.assertEqual(report.unmatched_image_field_indices, (0,))
+        self.assertEqual(report.ambiguous_image_field_indices, ())
 
     def test_maps_cached_includepicture_graphic_at_end_of_docproperty_result(self):
         # A nested Word field of the form
@@ -224,6 +239,7 @@ class WordImageMappingTests(unittest.TestCase):
                 "Image1",
                 field_names=("SignOfSignerStart0", "SignOfSignerEnd0"),
                 field_offsets_by_index={0: 100, 1: 180, 2: 200, 3: 280},
+                field_anchor_lengths={"SignOfSignerEnd0": 0},
                 graphic_offsets={"Image1": 140},
             ),
         )
@@ -241,6 +257,7 @@ class WordImageMappingTests(unittest.TestCase):
                     "SignOfSignerStart0", "SignOfSignerEnd0",
                 ),
                 field_offsets_by_index={0: 100, 1: 180, 2: 200, 3: 280},
+                field_anchor_lengths={"SignOfSignerEnd0": 0},
                 graphic_offsets={"Image1": 140, "Image2": 240},
             ),
         )
@@ -265,6 +282,7 @@ class WordImageMappingTests(unittest.TestCase):
                     "SignOfSignerStart0", "SignOfSignerEnd0",
                 ),
                 field_offsets={"SignOfSignerStart0": 100, "SignOfSignerEnd0": 180},
+                field_anchor_lengths={"SignOfSignerEnd0": 0},
                 graphic_offsets={"Image1": 140},
             ),
         )
@@ -278,6 +296,7 @@ class WordImageMappingTests(unittest.TestCase):
                 "Image1", "Image2",
                 field_names=("SignOfSignerStart0", "SignOfSignerEnd0"),
                 field_offsets={"SignOfSignerStart0": 100, "SignOfSignerEnd0": 180},
+                field_anchor_lengths={"SignOfSignerEnd0": 0},
                 graphic_offsets={"Image1": 140, "Image2": 150},
             ),
         )
