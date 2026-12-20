@@ -533,10 +533,11 @@ def apply_writer_graphic_updates(
 ) -> tuple[str, ...]:
     """Replace existing named Writer graphic objects without changing anchors.
 
-    Image files are staged in a private session directory. Existing GraphicURL
-    values are captured and restored in reverse order if any UNO setter fails.
-    The caller owns the directory lifetime; the LibreOffice session workdir is
-    an appropriate owner.
+    Image files are staged in a private session directory. Existing XGraphic
+    values are captured for rollback; a readable GraphicURL is preferred when
+    available, otherwise the XGraphic is restored. The caller owns the
+    directory lifetime; the LibreOffice session workdir is an appropriate
+    owner.
     """
     if not isinstance(updates, Sequence):
         raise TypeError("graphic_updates_must_be_sequence")
