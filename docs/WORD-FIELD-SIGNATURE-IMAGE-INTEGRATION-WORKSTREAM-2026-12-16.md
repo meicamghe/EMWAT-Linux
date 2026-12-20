@@ -672,3 +672,48 @@ The call site at `GetCaptionItemFont+0x8D4` (`0x004C2294`) occurs after the segm
 Thus the native data model is explicitly **one grouped image-path list per FillMSWFields invocation**, not one `+0xEC` record per staged JPEG. Since one `GetCaptionItemFont` invocation can parse multiple `signData` segments before this single call, the path list can contain multiple staged JPEGs under one grouped record. The later print callback has to resolve how that group is related to one or more Word fields; the existence of the group is now established, but the per-path-to-Word-field assignment is not.
 
 This confirms why equating the path-list ordinal with the Writer twin-field occurrence ordinal is unsafe. Do not enable the staged Writer graphic builder until the callback's use of the grouped list is traced through its complete iteration and the target graphic ownership rule is established.
+
+
+### Fresh full-body review of GetXmlFieldInfo (2026-12-20)
+
+The complete TD32 procedure for `GetXmlFieldInfo` was re-opened from the
+`emwat-caption-geometry-trace` workflow artifact
+(`16620605747`). Its bounded range is
+`0x004BCA88–0x004BFC17` (12,688 bytes; 3,149 decoded instructions,
+11,984 bytes decoded by the artifact).
+
+The direct-call inventory in that same artifact identifies exactly three
+call sites:
+
+- `GetCaptionItemFont` at `0x004C1A82`;
+- `GetCaptionItemFont` again at `0x004C2329`;
+- `WordAppDocumentBeforeClose` at `0x004CCCC9`.
+
+The two caption-path call sites store the returned AL byte in the caller's
+local status byte. The print callback also receives the function result and
+returns it to its caller. This means the same resolver is shared by the
+caption/image path and the separate before-close/print-field callback; its
+name alone must not be used to assume that every invocation performs the
+same image operation.
+
+Within the opening block, `GetXmlFieldInfo` makes two direct calls to
+`FillTextField` (`0x004BCB1E` and `0x004BCB38`). Later in the procedure,
+two further direct calls occur at `0x004BE89C` and `0x004BE8B6`.
+The body also initializes and iterates multiple XML-interface collections,
+normalizes field-code text through `0x004BC170`, and compares extracted
+names against supplied string arguments. The procedure is therefore a
+substantial field-resolution/population routine, not a single list-item
+getter.
+
+This review does **not** show a direct call to Writer, a Word
+`InlineShapes.AddPicture` operation, or a direct graphic replacement inside
+`GetXmlFieldInfo`. It also does not by itself identify which item from the
+grouped `TStringList` becomes which image-bearing field result. The
+previously documented grouped-list cardinality risk therefore remains.
+
+**Next native trace:** resolve the exact argument values and branch outcomes
+at the two `GetCaptionItemFont` call sites separately from the
+`WordAppDocumentBeforeClose` call site; then follow the successful
+`ProcessWords` JPEG output into the Word document/field refresh boundary.
+Do not enable Writer graphic mutation based on the shared resolver or the
+print callback.
