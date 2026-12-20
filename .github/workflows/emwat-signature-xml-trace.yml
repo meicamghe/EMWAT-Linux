@@ -224,6 +224,7 @@ jobs:
             0x004D34B0
             0x004D3D2C
             0x004D3DF8
+            0x004D1148
           )
           for target in "${targets[@]}"; do
             suffix="${target#0x}"
