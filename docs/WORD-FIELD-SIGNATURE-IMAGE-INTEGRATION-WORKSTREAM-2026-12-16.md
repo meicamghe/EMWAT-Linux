@@ -420,3 +420,42 @@ which imported Writer graphic represents its evaluated result. The next
 native trace target is the consumer of the `+0xEC` records and its connection
 to the Word field refresh/update path. Do not equate the array's 16-bit values
 with Writer field indices without tracing that consumer.
+
+### Native twin-field lookup: algorithm now reconstructed
+
+A separate artifact set containing the complete `FillTwinFields` body
+(`0x004C02EC–0x004C040D`), its only direct caller, and the helper
+`0x004BC170` resolves the native Word-side lookup more precisely:
+
+- `GetDocFieldIndex` (`0x004C0550`) walks the live Word `Fields`
+  collection using its 1-based `Item(index)` accessors. For each candidate
+  it obtains the field's code/result data and normalizes the field-code
+  string through `0x004BC170`.
+- `0x004BC170` explicitly recognizes the `DOCPROPERTY` token and extracts
+  the property-name portion. The resulting name is compared case-insensitively
+  by `0x00403248` (`System.SysUtils.CompareText`).
+- `FillTwinFields` receives the live Word Fields collection, a starting
+  index, and the expected field name. It walks forward through that
+  collection, normalizes each candidate's field code with `0x004BC170`,
+  compares the extracted property name, and returns the matching Word field
+  index (or zero when no match is found).
+- `GetDocFieldIndex` passes that returned index directly to
+  `AddImagesToDoc` (`0x004C0410`). The latter reads the XML field MIME
+  value and enters `GetCaptionItemFont` only for `image/*`.
+
+This is stronger than an anchor-position heuristic: the native application
+selects a concrete Word Field by its DOCPROPERTY name and then passes that
+Word collection index into its image-caption processing path. It gives us a
+native identity key to preserve across import: the exact custom-property
+field name, with case-insensitive comparison semantics and the field's
+occurrence in the live collection.
+
+It still does **not** make a Writer graphic target deterministic by itself.
+The Linux inspector currently records Writer `DocInfo.Custom` text fields
+and their UNO text-field enumeration indices, plus graphic names and anchor
+offsets. Those are different collections and there is no evidence that their
+indices equal Word's 1-based Fields indices. The next safe implementation
+step is to correlate the exact DOCPROPERTY name and its occurrence with the
+imported Writer custom-field instance, then prove which existing graphic is
+owned by that field in the same loaded document. Until that relation is
+observed and unique, the adapter must retain its no-mutation guard.
