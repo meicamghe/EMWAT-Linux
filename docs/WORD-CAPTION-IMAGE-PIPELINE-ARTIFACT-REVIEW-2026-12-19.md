@@ -1005,21 +1005,27 @@ The Word-side identity key is now also established:
 1. `GetDocFieldIndex` / `FillTwinFields` normalize the live Word
    `Field.Code.Text`, extract the `DOCPROPERTY` property name and compare
    it case-insensitively.
-2. `AddImagesToDoc` passes the selected field/property name into
+2. `AddImagesToDoc` is called with the selected Word field index and the
+   field-name string, then passes its arguments into
    `GetCaptionItemFont`.
-3. `FillMSWFields` stores that string as the key in 16-byte records in
+3. `FillMSWFields` stores a string key in 16-byte records in
    `TWordViwer+0xE8`, with a corresponding entry in `+0xEC` holding the
    per-field `TStringList` and associated values.
-4. `CollectFieldsSets` compares the stored key to the current
+4. `CollectFieldsSets` compares that stored key to the current
    `DOCPROPERTY` name using `System.SysUtils.CompareText`.
-5. `WordAppDocumentBeforeClose` uses that record to recover the correct
-   list and calls `GetXmlFieldInfo` for the current Word Field index.
+5. `WordAppDocumentBeforeClose` uses the matched record to recover the
+   correct list and calls `GetXmlFieldInfo` for the current Word Field
+   index.
 
-This proves the native mapping is keyed by the exact Word
+This proves that the native association is keyed by the exact Word
 `DOCPROPERTY` property name (case-insensitive), with per-key list state;
-it is not a global image-order guess. The Linux Writer port must preserve
-that key and occurrence association. It must not reuse Word's 1-based
-Fields index as a Writer UNO index.
+it is not a global image-order guess. The exact register/stack source of
+the `FillMSWFields` key is still being reconciled with the
+`AddImagesToDoc`/`GetCaptionItemFont` argument flow, so the key is not
+yet claimed to be a particular `IXMLFieldType.Id` value. The Linux
+Writer port must preserve the property-name key and occurrence
+association. It must not reuse Word's 1-based Fields index as a Writer
+UNO index.
 
 ### Remaining Linux/Writer boundary
 
