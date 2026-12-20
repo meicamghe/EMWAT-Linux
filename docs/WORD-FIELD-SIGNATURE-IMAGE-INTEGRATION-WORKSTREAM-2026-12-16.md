@@ -529,3 +529,23 @@ and each corresponding graphic had the matching field-result start offset
 (6 and 18). This supports occurrence-order pairing for repeated property
 names in this controlled DOCX shape; it does not prove that every Almas
 template uses that shape.
+
+### Remaining cardinality risk: staged path-list index is not yet a twin occurrence
+
+The `GetCaptionItemFont` trace shows that one invocation builds a local
+`TStringList` of staged image paths, iterates that list, and processes each
+path with a caption entry before making one `FillMSWFields` call with the
+whole list and its per-image resolution array. This means the accepted path
+index is certainly an index within that invocation's local image list; it is
+not, on current evidence, a Word Fields collection index.
+
+The adapter's staged-update builder currently requires those per-field
+accepted path indices to equal the ordered Writer twin-occurrence indices
+one-to-one. The new `FillTwinFields` and UNO experiments establish the
+field-name/field-result identity rule, but they do **not** prove this
+cardinality equivalence for one field carrying multiple signData paths.
+Therefore that builder remains disconnected from automatic application.
+Before enabling it, the native path must show whether each local path is
+materialized as a distinct field-result graphic, multiple graphics inside
+one field result, or a single composed/replaced graphic. The current bounded
+trace does not decide among those cases.
