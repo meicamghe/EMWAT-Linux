@@ -67,9 +67,12 @@ def main():
         if table_va:
             table_raw = va_raw(pe, table_va)
             if table_raw is not None:
-                sample = blob[table_raw:table_raw + 512]
+                # Delphi field tables can contain dozens of entries; 512 bytes
+                # often truncates the later TWordViewer fields that carry the
+                # signature/configuration maps. Keep a larger bounded window.
+                sample = blob[table_raw:table_raw + 4096]
                 ascii_view = "".join(chr(x) if 32 <= x < 127 else "." for x in sample)
-                lines += ["", f"- {table_key} target bytes (first 512): {sample.hex(' ')}",
+                lines += ["", f"- {table_key} target bytes (first 4096): {sample.hex(' ')}",
                           f"- {table_key} ASCII view: {ascii_view}"]
                 if table_key == "Method-table field" and len(sample) >= 2:
                     count = struct.unpack_from("<H", sample, 0)[0]
