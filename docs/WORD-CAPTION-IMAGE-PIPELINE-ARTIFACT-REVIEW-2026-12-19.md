@@ -144,6 +144,38 @@ was rechecked against the PE import table and its downstream reader:
   `GetDocFieldIndex` symbol. The TD32-bounded procedure body and the
   caller body identify the call site as `GetCaptionItemFont`.
 
+## Native twin-field lookup to image-processing handoff — 2026-12-20
+
+The completed TD32 trace artifact `17364082578` (workflow run
+`50621830251`) closes the native field-selection path more precisely:
+
+1. `FillTwinFields` at `0x004C02EC` enumerates the Word `Fields`
+   collection from the caller-supplied starting index. For each item it reads
+   `Code.Text`, parses the `DOCPROPERTY` member through `0x004BC170`, and
+   compares the parsed name against the requested twin member with
+   `0x00403248`.
+2. Its direct caller is `GetDocFieldIndex` at `0x004C0550`
+   (`0x004C0A17`). The caller initializes the collection index to 1; a
+   positive return is retained as the matching Word Fields index, while
+   zero/non-positive means no match.
+3. On a positive match, `GetDocFieldIndex` calls `AddImagesToDoc` at
+   `0x004C0410` (`0x004C0A5D`) and passes that same index. The latter
+   reads the XML field metadata, checks the image MIME route, and calls
+   `GetCaptionItemFont` for the selected field.
+
+This proves that the native pipeline can resolve a configured twin member to
+a specific Word Fields collection index by the field's parsed
+`DOCPROPERTY` name; it does not rely on signer order or the graphic
+enumeration order. It also identifies the precise handoff from field lookup
+to the image-processing routine. It still does **not** prove which final
+Word graphic object receives the captioned JPEG or how that graphic maps to
+the imported Writer shape.
+
+A separate helper, `CollectFieldsSets` at `0x004CB5E4`, scans the
+`TWordViwer+0xE8` keyed records and returns the matching record index. Its
+call from `FillImgFldsForPrint` is at `0x004CCEB8`. This is a keyed
+field-map lookup, not a picture-insertion call.
+
 ### InlineShapes and picture-insertion search status
 
 The available artifacts contain the `TWordDocument.Get_InlineShapes`
