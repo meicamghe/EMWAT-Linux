@@ -171,6 +171,55 @@ jobs:
           python tools/list_td32_symbols.py analysis-input/EmwatMethods.bpl1 \
             Get_InlineShapes AddPicture InsertPicture InlineShape \
             > parallel-re/signature-xml/word-inline-picture-symbols.md
+      - name: Resolve native Word field update methods
+        shell: bash
+        run: |
+          python tools/list_td32_symbols.py analysis-input/EmwatMethods.bpl1 \
+            TWordField TWordFields Get_Fields Get_Result Set_Result Update \
+            Get_InlineShapes AddPicture IncludePicture \
+            > parallel-re/signature-xml/word-field-update-symbols.md
+          python - <<'PY'
+          from concurrent.futures import ThreadPoolExecutor, as_completed
+          from pathlib import Path
+          import re, subprocess, sys
+          binary = "analysis-input/EmwatMethods.bpl1"
+          source = Path("parallel-re/signature-xml/word-field-update-symbols.md").read_text()
+          pattern = re.compile(r"^\|\s*\x60(0x[0-9A-Fa-f]+)\x60\s*\|\s*(\d+)\s*\|[^|]*\|\s*\d+\s*\|\s*\x60([^\x60]+)\x60\s*\|")
+          selected = []
+          for line in source.splitlines():
+              m = pattern.match(line)
+              if not m:
+                  continue
+              address, size, symbol = m.groups()
+              if any(x.lower() in symbol.lower() for x in (
+                  "TWordField@", "TWordFields@", "Get_Fields",
+                  "Get_InlineShapes", "Update$qqrv", "Update$qqr"
+              )):
+                  selected.append((address, symbol))
+          selected = sorted(set(selected))
+          out = Path("parallel-re/signature-xml")
+          def trace(item):
+              address, symbol = item
+              safe = address.replace("0x", "")
+              for script, suffix in (
+                  ("tools/trace_td32_procedure.py", "procedure"),
+                  ("tools/trace_td32_callers.py", "callers"),
+                  ("tools/scan_pe_pointer_refs.py", "pointers"),
+              ):
+                  subprocess.run([sys.executable, script, binary, address,
+                                  str(out / f"word-{suffix}-{safe}.md")], check=True)
+              return address, symbol
+          with ThreadPoolExecutor(max_workers=8) as pool:
+              futures = [pool.submit(trace, item) for item in selected]
+              for f in as_completed(futures):
+                  print("traced", *f.result())
+          print(f"Word field/update targets traced: {len(selected)}")
+          PY
+          python tools/scan_td32_indirect_vtable_calls.py analysis-input/EmwatMethods.bpl1 \
+            parallel-re/signature-xml/word-field-interface-slots.md \
+            0x40 0x44 0x48 0x4C 0x50 0x54 0x58 0x5C 0x60 0x64 0x68 0x6C \
+            0x70 0x74 0x78 0x7C 0x80 0x84 0x88 0x8C --modules=ScanRequestXML
+
       - name: Trace native Word InlineShapes acquisition and consumers
         shell: bash
         run: |
