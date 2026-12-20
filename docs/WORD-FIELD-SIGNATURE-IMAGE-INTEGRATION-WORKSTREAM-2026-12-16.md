@@ -833,33 +833,28 @@ native evidence is the consumer that reads the grouped `+0xEC` record and
 materializes or refreshes the corresponding Word field result; the Writer
 adapter remains read-only for inferred signature candidates.
 
-### Corrected argument-boundary trace for both GetXmlFieldInfo calls (2026-12-20)
+### Identified the reverse-enumerated collection as IXMLFieldType (2026-12-20)
 
-The two direct calls from `GetCaptionItemFont` were compared against the
-complete caller disassembly. This prevents conflating the collection loop
-inside `GetXmlFieldInfo` with the local staged-image list.
+The caller chain now identifies the collection that `GetXmlFieldInfo`
+reverse-enumerates:
 
-- The first call at `0x004C1A82` occurs on the early branch, before the
-  local `TStringList` is constructed at `0x004C1AC2`. Its corresponding
-  collection argument is explicitly passed as zero, so the callee skips
-  the later Count/Item collection loop on this call.
-- The second call at `0x004C2329` occurs after the per-segment
-  `ProcessWords` loop and the `FillMSWFields` call at
-  `0x004C2294`. Its caller supplies the local staged-list object
-  (`[ebp-0x24]`) as a separate argument, and also supplies a non-null
-  collection argument. The callee then executes its Count/Item loop,
-  iterating that collection from `Count-1` down to zero.
-- The callee's collection argument and the separately supplied staged-list
-  argument occupy distinct argument positions. The available bounded trace
-  does not yet prove that the reverse-enumerated collection is the staged
-  signData list, nor which exact downstream operation consumes each staged
-  path and binds it to a Word Field.
-- Therefore the reverse loop must not be described as selecting signature
-  JPEGs or as a Writer occurrence index. What is proven is that the
-  post-processing call supplies both the staged-list object and a
-  non-null collection, and that `GetXmlFieldInfo` reverse-enumerates the
-  latter. Keep automatic Writer graphic mutation disabled.
+- `AddImagesToDoc` has an explicit `IXMLFieldType` argument in its
+  TD32 signature and passes it through to `GetCaptionItemFont`.
+- At the early `GetXmlFieldInfo` call (`0x004C1A82`), the argument
+  occupying the callee's collection slot is explicitly zero. The
+  Count/Item loop is therefore skipped.
+- At the post-processing call (`0x004C2329`), that same argument slot
+  receives the caller's `IXMLFieldType` interface. In the callee,
+  `GetXmlFieldInfo` obtains its Count through VMT slot `+0x14`,
+  initializes the index to `Count-1`, obtains each item through VMT
+  slot `+0x0C`, and decrements the index until it reaches zero.
+- The local staged-image `TStringList` created by
+  `GetCaptionItemFont` is passed in a different argument slot. Thus
+  the reverse loop is an enumeration of XML field definitions/items,
+  not a reverse enumeration of signData JPEG paths.
 
-The next trace should resolve the runtime/type identity of the non-null
-collection argument and follow the separate staged-list argument through
-the downstream interface calls until the Word Field result is updated.
+This closes the earlier collection-identity ambiguity. It still does not
+show which XML field item is paired with which staged JPEG path, nor the
+exact downstream Word Field result/graphic update. The remaining trace
+must follow the per-item XML interface calls and the separate staged-list
+argument together. No Writer graphic mutation is enabled.
