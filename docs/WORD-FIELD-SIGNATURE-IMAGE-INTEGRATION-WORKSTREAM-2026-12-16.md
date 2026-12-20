@@ -339,3 +339,24 @@ graphics. A unique graphic anchored at the twin end field, or uniquely inside
 the exact twin range, can be surfaced as a candidate. Multiple graphics,
 missing offsets, repeated pairs, or incomplete pairs remain non-applicable.
 No graphic mutation is enabled by this diagnostic.
+
+## Signature application guard correction — 2026-12-20
+
+The adapter's signature application method now stops explicitly after staging
+and value-free Writer inventory. It records
+`skipped_no_exact_mapping` with
+`signature_segment_occurrence_mapping_unverified` whenever staged SignData
+segments exist but the native accepted-path-list index has not been proven to
+identify the same occurrence as a Writer twin-field pair.
+
+An unreachable implementation block that previously followed this unconditional
+guard has been removed. The adapter no longer contains a latent path that could
+replace a Writer graphic merely because a candidate's anchor offset equals a
+twin end-field offset. The exact-anchor fixture now asserts non-mutation until
+the native occurrence crosswalk is established.
+
+The diagnostic allowlist now accepts the explicit unresolved-crosswalk code,
+so the local report can preserve the reason instead of silently degrading to a
+diagnostic-write failure. This is a safety and test-contract correction, **not**
+a signature-image display fix. No Ubuntu/UNO integration test has been run for
+this update, and automatic graphic replacement remains disabled.
