@@ -521,3 +521,11 @@ is therefore resolution metadata, **not** a Word/Writer field index. The
 Word-side destination lookup is the separate
 `GetDocFieldIndex → FillTwinFields → AddImagesToDoc` path described above.
 No field-index mapping should be derived from that 16-bit array.
+
+The same local UNO probe was repeated with **two** occurrences of the same
+`DOCPROPERTY SignEnd0` field, each containing its own inline graphic.
+UNO enumerated the two custom fields in document order (offsets 6 and 18),
+and each corresponding graphic had the matching field-result start offset
+(6 and 18). This supports occurrence-order pairing for repeated property
+names in this controlled DOCX shape; it does not prove that every Almas
+template uses that shape.
