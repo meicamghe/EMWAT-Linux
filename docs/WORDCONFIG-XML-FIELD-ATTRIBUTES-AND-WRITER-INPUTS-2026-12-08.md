@@ -150,7 +150,25 @@ slot 43. Its separate XML-node/helper path remains unresolved. Do not
 infer a getter slot for it.
 
 The `GetXmlFieldInfo` call at `0x004BE6DB` is now separately resolved:
-interface slot `+0x34` is inherited `IXMLNode.FindNamespaceDecl`, not
+interface slot `+0x34` is inherited `IXMLNode.GetNodeName`, not
 `Get_ParamId`. The preceding class VMT slot `+0x164` resolves to
 `TXMLNode.CreateChildNode`. This namespace/child-node work does not
 establish the staged SignData path association.
+
+
+### Import-thunk semantic correction
+
+The exact IAT resolution shows that `IXMLFieldType` slot `+0x34`
+reaches `rtl230.bpl!TXMLNode.GetNodeName()` through IAT
+`0x00630254`; it does not reach FindNamespaceDecl. The preceding
+class-VMT slot `+0x164` reaches
+`rtl230.bpl!TXMLNode.CreateChildNode(IDOMNode)`.
+
+Additionally, the six TD32-labelled `Get_*` bodies at the mapped
+addresses call `TXMLNode.SetAttribute(UnicodeString, OleVariant)`
+through `0x0044B4C0` / IAT `0x006302D0`, with the shifted literals
+`id`, `mimetype`, `encryption`, `separator`, `concator`, and
+`paramId`. These bodies are therefore setter-shaped at that callsite;
+their labels alone do not prove getter semantics. Keep the interface
+slot-to-procedure map separate from the semantic interpretation until
+the full return/value flow is resolved.
