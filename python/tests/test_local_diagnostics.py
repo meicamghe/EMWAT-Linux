@@ -75,6 +75,30 @@ def test_reports_transient_signature_graphic_application_without_payload_or_url(
     assert "signature.png" not in encoded
 
 
+
+def test_reports_unverified_native_occurrence_crosswalk(tmp_path):
+    collector = LocalDiagnosticCollector(tmp_path)
+    path = collector.write_open_report(
+        session_id="signature-crosswalk-unverified",
+        evidence=None,
+        evidence_error=None,
+        template_mapping=None,
+        template_mapping_error=None,
+        image_mapping=None,
+        image_mapping_error=None,
+        asset_inventory=None,
+        asset_inventory_error=None,
+        field_catalog=None,
+        field_catalog_error=None,
+        signature_image_application_status="skipped_no_exact_mapping",
+        signature_image_application_error="signature_segment_occurrence_mapping_unverified",
+    )
+    report = json.loads(path.read_text(encoding="utf-8"))
+    assert report["capture"]["signature_image_application"]["error"] == (
+        "signature_segment_occurrence_mapping_unverified"
+    )
+
+
 def test_rejects_unallowlisted_signature_application_error(tmp_path):
     collector = LocalDiagnosticCollector(tmp_path)
     try:
