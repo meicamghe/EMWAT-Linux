@@ -1365,6 +1365,39 @@ Do not treat `FillImageField` as proof that Word inserts a new inline picture, a
 **Status:** field-aware print-time dispatch is better established; Word picture insertion and the same-document Writer graphic crosswalk remain unproven. No signature-fix claim is made.
 
 
+## Print-time field dispatcher — 2026-12-20
+
+The completed trace artifact `17364167879` adds the next orchestration
+layer:
+
+- `GetFieldIndexInList` at `0x004CB1B4` has one direct caller:
+  `BGPrintWithGamPrintOptions` at `0x004C6F3F`. The caller supplies one
+  string from its indexed list; this is a print-options path.
+- `GetFieldIndexInList` calls `FillPrintDocFields` at
+  `0x004CB638`, receives a dynamic array, and iterates that array. Each
+  element is passed to `FillImgFldsForPrint` at `0x004CCDC8` together
+  with the original input string and the WordViewer context.
+- On the completed path it invokes a method on the Word `Fields` collection
+  through interface slot `+0xDC`, passing `-1`, then marks
+  `TWordViwer+0x5E` true. The slot's exact method name is not established by
+  the current interface map, so this is not labelled as `Fields.Update`.
+- `FillPrintDocFields` enumerates the supplied Word fields and repeatedly
+  parses field code text through `0x004BC170`; it constructs the array
+  consumed by the dispatcher. It does not directly call
+  `FillImageField` or a named `InlineShapes.AddPicture` method.
+
+This establishes a concrete print-time chain:
+`BGPrintWithGamPrintOptions` → `GetFieldIndexInList` →
+`FillPrintDocFields` → per-entry `FillImgFldsForPrint` →
+`FillTextField`/conditional `FillImageField`.
+
+It narrows the native investigation to how `FillImageField` updates the
+selected Word Field and how Word materializes the image result. The bounded
+trace still has not identified a direct `AddPicture`/InlineShapes consumer,
+nor the exact Word Field interface method names at the unresolved slots.
+This path is print-time; it must not be assumed to be the same as the
+saved-document view path without further event/caller evidence.
+
 ## Writer anchor endpoint investigation (2026-12-20)
 
 An earlier analysis note recorded an ad-hoc synthetic DOCX import experiment
