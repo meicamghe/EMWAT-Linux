@@ -248,7 +248,14 @@ def _safe_enum_name(value: object) -> str | None:
     if isinstance(name, str):
         return name
     enum_value = getattr(value, "value", None)
-    if isinstance(enum_value, (str, int)):
+    if isinstance(enum_value, str):
+        # pyuno represents IDL enums as uno.Enum objects whose value is
+        # already the canonical enum member name (for example AS_CHARACTER).
+        # Keep the public inventory stable and omit the Python wrapper class.
+        if type(value).__name__ == "Enum":
+            return enum_value
+        return f"{type(value).__name__}:{enum_value}"
+    if isinstance(enum_value, int):
         return f"{type(value).__name__}:{enum_value}"
     return type(value).__name__ if value is not None else None
 
