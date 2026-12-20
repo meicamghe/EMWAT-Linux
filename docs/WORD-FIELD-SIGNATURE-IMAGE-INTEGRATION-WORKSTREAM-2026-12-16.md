@@ -489,3 +489,35 @@ stronger UNO relationship than coincident anchor offsets (for example,
 a field result range or a stable text-range/object relation). If UNO exposes
 no such ownership relation, retain exact-name + unique same-range evidence
 as diagnostics only and do not silently promote it to a write target.
+
+### Local LibreOffice anchor experiment and correction to the 16-bit handoff
+
+A local headless LibreOffice 25.2.3.2 experiment used a minimal DOCX containing
+a real `DOCPROPERTY SignEnd0` field, a matching custom document property,
+and a one-pixel inline drawing. The document was imported through UNO and
+inspected using the same `getTextFields()`, `getGraphicObjects()`,
+`getAnchor()`, and cursor-offset approach used by the project inspector.
+
+- When the inline drawing was placed **inside the DOCPROPERTY field result**,
+  UNO reported the custom field anchor start and graphic anchor start at the
+  same document offset (6).
+- When the same drawing was placed **after the field result**, UNO reported
+  field offset 6 and graphic offset 16.
+
+This confirms on the local LibreOffice build that exact anchor-start equality
+distinguishes an inline graphic embedded in a field result from a nearby
+graphic after that result. It strengthens the `twin_end_anchor_offset`
+candidate as a diagnostic and potential write-target rule. It is still a
+synthetic DOCX experiment, not an observation of an actual Almas letter or
+the Ubuntu 26.04 CI Writer ABI, so it does not by itself authorize enabling
+production replacement.
+
+The same trace also corrects the interpretation of the 16-bit dynamic-array
+argument passed from `GetCaptionItemFont` to `FillMSWFields`: immediately
+before the array write, `EmbedTextToImage` stores its first normalized
+ImageGear resolution component through the caller's output pointer
+(`[ebp-8]` after unit normalization). The value copied into the 16-bit array
+is therefore resolution metadata, **not** a Word/Writer field index. The
+Word-side destination lookup is the separate
+`GetDocFieldIndex → FillTwinFields → AddImagesToDoc` path described above.
+No field-index mapping should be derived from that 16-bit array.
