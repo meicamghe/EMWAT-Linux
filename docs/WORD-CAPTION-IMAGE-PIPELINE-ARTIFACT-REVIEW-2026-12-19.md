@@ -1231,3 +1231,27 @@ Selection), so the most plausible pair is `Word.Selection` in
 `[ebp-0x4AC]`. The second interface identity remains provisional; the
 important confirmed behavior is that the first output is used for the RTL
 marker insertion.
+
+
+## Correction to the XML getter hypothesis (2026-12-20)
+
+The earlier table of getter-name/literal pairs is a valid observation about
+the individual TD32 procedure bodies, but it does **not** establish that the
+image resolver calls those getters or that the mismatch causes signature
+loss. In particular:
+
+- The `TXMLFieldType` Delphi interface map places a base XML-node thunk at
+  interface slot `+0x34`; it is not a direct pointer to the TD32
+  `Get_ParamId` body. The interface map is in artifact
+  `signature-xml-vmt-trace.zip`, section `TXMLFieldType`.
+- At `0x004BE6DB`, `GetXmlFieldInfo` calls `+0x34` on a separately
+  obtained interface in local `[ebp-0x4A8]`, not directly on the item
+  interface in `[ebp-0x4A4]`. The preceding call at `0x004BE6C7`
+  obtains that interface through another object's `+0x164` method.
+- Therefore the prior assumption that `+0x34` is `Get_ParamId` is
+  withdrawn. The literal mismatch must remain a static anomaly, not a
+  causal explanation or implementation key, until the `+0x164` receiver,
+  returned interface type, and interface method contract are resolved.
+
+This also means no change to signature mapping policy: no Writer graphic
+mutation is enabled from this trace alone.
