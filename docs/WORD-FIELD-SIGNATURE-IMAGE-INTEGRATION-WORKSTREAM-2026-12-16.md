@@ -836,33 +836,30 @@ adapter remains read-only for inferred signature candidates.
 ### Corrected argument-boundary trace for both GetXmlFieldInfo calls (2026-12-20)
 
 The two direct calls from `GetCaptionItemFont` were compared against the
-complete caller disassembly, rather than treating the callee's
-`[ebp+0x10]` object as the staged signData list.
+complete caller disassembly. This prevents conflating the collection loop
+inside `GetXmlFieldInfo` with the local staged-image list.
 
 - The first call at `0x004C1A82` occurs on the early branch, before the
-  local `TStringList` is constructed at `0x004C1AC2`. Therefore the
-  object enumerated by the callee's `[ebp+0x10]` Count/Item loop cannot
-  be identified as that invocation's newly-created staged-image list.
+  local `TStringList` is constructed at `0x004C1AC2`. Its corresponding
+  collection argument is explicitly passed as zero, so the callee skips
+  the later Count/Item collection loop on this call.
 - The second call at `0x004C2329` occurs after the per-segment
   `ProcessWords` loop and the `FillMSWFields` call at
-  `0x004C2294`. Its caller pushes the local staged-list object
-  (`[ebp-0x24]`) as a separate stack argument, while the callee's
-  `[ebp+0x10]` collection argument is sourced from the caller's incoming
-  parameter (`[ebp+0x0C])). The callee's reverse Count/Item loop therefore
-  must not be described as iterating the newly-created staged-list object.
-- The callee also receives the staged-list object and additional field/
-  resolution context in separate arguments. The exact internal operation
-  that consumes each staged path and binds it to a Word Field remains
-  unresolved; the current trace does not justify equating the reverse
-  collection loop index with a signData segment index or a Writer graphic
-  occurrence.
-- This corrects the overly broad inference that the reverse loop itself
-  selects signData JPEG paths. The established facts are only that the
-  function reverse-enumerates its `[ebp+0x10]` collection and that the
-  second call additionally supplies the local staged-list object after
-  image processing. Keep automatic Writer graphic mutation disabled.
+  `0x004C2294`. Its caller supplies the local staged-list object
+  (`[ebp-0x24]`) as a separate argument, and also supplies a non-null
+  collection argument. The callee then executes its Count/Item loop,
+  iterating that collection from `Count-1` down to zero.
+- The callee's collection argument and the separately supplied staged-list
+  argument occupy distinct argument positions. The available bounded trace
+  does not yet prove that the reverse-enumerated collection is the staged
+  signData list, nor which exact downstream operation consumes each staged
+  path and binds it to a Word Field.
+- Therefore the reverse loop must not be described as selecting signature
+  JPEGs or as a Writer occurrence index. What is proven is that the
+  post-processing call supplies both the staged-list object and a
+  non-null collection, and that `GetXmlFieldInfo` reverse-enumerates the
+  latter. Keep automatic Writer graphic mutation disabled.
 
-The next trace should identify the actual type and producer of the
-incoming collection passed at `[ebp+0x10]`, then follow the separate
-staged-list argument through the downstream interface calls until the
-Word Field result is updated.
+The next trace should resolve the runtime/type identity of the non-null
+collection argument and follow the separate staged-list argument through
+the downstream interface calls until the Word Field result is updated.
