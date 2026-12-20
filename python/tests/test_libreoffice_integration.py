@@ -1649,5 +1649,166 @@ class LibreOfficeIntegrationTests(unittest.TestCase):
                 adapter._cleanup(handle)
 
 
+    def test_insert_inline_graphic_at_named_docproperty_field_anchor(self):
+        import uno
+
+        archive = io.BytesIO()
+        with zipfile.ZipFile(archive, "w", zipfile.ZIP_DEFLATED) as docx:
+            docx.writestr(
+                "[Content_Types].xml",
+                '<?xml version="1.0" encoding="UTF-8"?>'
+                '<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">'
+                '<Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>'
+                '<Default Extension="xml" ContentType="application/xml"/>'
+                '<Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/>'
+                '<Override PartName="/docProps/custom.xml" ContentType="application/vnd.openxmlformats-officedocument.custom-properties+xml"/>'
+                '</Types>',
+            )
+            docx.writestr(
+                "_rels/.rels",
+                '<?xml version="1.0" encoding="UTF-8"?>'
+                '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">'
+                '<Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/>'
+                '<Relationship Id="rId2" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/custom-properties" Target="docProps/custom.xml"/>'
+                '</Relationships>',
+            )
+            docx.writestr(
+                "word/document.xml",
+                '<?xml version="1.0" encoding="UTF-8"?>'
+                '<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main">'
+                '<w:body><w:p><w:r><w:t>Before signature </w:t></w:r>'
+                '<w:r><w:fldChar w:fldCharType="begin"/></w:r>'
+                '<w:r><w:instrText xml:space="preserve"> DOCPROPERTY SignOfSenderEnd \\* MERGEFORMAT </w:instrText></w:r>'
+                '<w:r><w:fldChar w:fldCharType="separate"/></w:r>'
+                '<w:r><w:t>image-placeholder</w:t></w:r>'
+                '<w:r><w:fldChar w:fldCharType="end"/></w:r>'
+                '<w:r><w:t> after signature</w:t></w:r></w:p>'
+                '<w:sectPr/></w:body></w:document>',
+            )
+            docx.writestr(
+                "docProps/custom.xml",
+                '<?xml version="1.0" encoding="UTF-8"?>'
+                '<Properties xmlns="http://schemas.openxmlformats.org/officeDocument/2006/custom-properties" '
+                'xmlns:vt="http://schemas.openxmlformats.org/officeDocument/2006/docPropsVTypes">'
+                '<property fmtid="{D5CDD505-2E9C-101B-9397-08002B2CF9AE}" pid="2" name="SignOfSenderEnd">'
+                '<vt:lpwstr>image-placeholder</vt:lpwstr></property></Properties>',
+            )
+
+        config = WordDocumentConfig(
+            root_attributes={"status": "edit"},
+            permissions={},
+            settings=(),
+            fields=(),
+            optional_attributes=(),
+            requested_types=(),
+        )
+        request = EditWordDocumentRequest(
+            config=config,
+            document_bytes=archive.getvalue(),
+            sign_data_text="",
+            extra_parameters={},
+        )
+        with tempfile.TemporaryDirectory(prefix="emwat-signature-anchor-") as directory:
+            png_path = Path(directory) / "signature.png"
+            png_path.write_bytes(base64.b64decode(
+                "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII="
+            ))
+            adapter = LibreOfficeAdapter(
+                headless=True,
+                connect_timeout_seconds=30,
+                close_timeout_seconds=15,
+            )
+            handle = adapter.open_document(
+                request, on_modified=lambda: 1, on_saved=lambda: None
+            )
+            try:
+                fields = handle.document.getTextFields().createEnumeration()
+                target = None
+                while fields.hasMoreElements():
+                    candidate = fields.nextElement()
+                    if (
+                        "com.sun.star.text.TextField.DocInfo.Custom"
+                        in tuple(candidate.getSupportedServiceNames())
+                        and candidate.getPropertyValue("Name") == "SignOfSenderEnd"
+                    ):
+                        target = candidate
+                        break
+                self.assertIsNotNone(target, "named_docproperty_field_not_imported")
+                anchor = target.getAnchor()
+                self.assertIsNotNone(anchor, "named_docproperty_field_anchor_missing")
+                before = adapter.inspect_document(handle)
+                field_before = next(
+                    item for item in before.text_fields
+                    if item.custom_property_name == "SignOfSenderEnd"
+                )
+                self.assertTrue(field_before.anchor_present)
+
+                graphic = handle.document.createInstance(
+                    "com.sun.star.text.TextGraphicObject"
+                )
+                graphic.setPropertyValue("GraphicURL", png_path.as_uri())
+                graphic.setPropertyValue(
+                    "AnchorType",
+                    uno.Enum("com.sun.star.text.TextContentAnchorType", "AS_CHARACTER"),
+                )
+                graphic.setPropertyValue("Width", 1000)
+                graphic.setPropertyValue("Height", 1000)
+                cursor = handle.document.getText().createTextCursorByRange(anchor)
+                cursor.collapseToStart()
+                handle.document.getText().insertTextContent(cursor, graphic, False)
+
+                after = adapter.inspect_document(handle)
+                self.assertEqual(len(after.graphic_object_details), 1)
+                inserted = after.graphic_object_details[0]
+                self.assertTrue(inserted.anchor_present)
+                self.assertEqual(inserted.anchor_type, "AS_CHARACTER")
+                self.assertTrue(inserted.visible)
+                self.assertTrue(inserted.graphic_data_available)
+                self.assertEqual(
+                    inserted.anchor_start_offset,
+                    field_before.anchor_start_offset,
+                    "graphic_not_inserted_at_named_field_start",
+                )
+                self.assertIn(
+                    "SignOfSenderEnd",
+                    tuple(
+                        item.custom_property_name
+                        for item in after.text_fields
+                        if item.custom_property_name is not None
+                    ),
+                )
+
+                handle.document.store()
+                handle.document.close(True)
+                adapter.wait_for_close(handle)
+                exported = adapter.export_final_document(handle)
+                reopened = adapter.open_document(
+                    EditWordDocumentRequest(
+                        config=config,
+                        document_bytes=exported,
+                        sign_data_text="",
+                        extra_parameters={},
+                    ),
+                    on_modified=lambda: 1,
+                    on_saved=lambda: None,
+                )
+                try:
+                    reopened_catalog = adapter.inspect_document(reopened)
+                    self.assertEqual(
+                        len(reopened_catalog.graphic_object_details),
+                        1,
+                        "inline_signature_graphic_lost_on_legacy_word_roundtrip",
+                    )
+                    self.assertTrue(
+                        reopened_catalog.graphic_object_details[0].graphic_data_available
+                    )
+                finally:
+                    if reopened.process.poll() is None:
+                        adapter._cleanup(reopened)
+            finally:
+                if handle.process.poll() is None:
+                    adapter._cleanup(handle)
+
+
 if __name__ == "__main__":
     unittest.main()
