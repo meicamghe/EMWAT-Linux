@@ -1071,3 +1071,38 @@ corresponding start/end marker families. This is consistent with the
 two-level native model, but the exact per-segment-to-end-field crosswalk
 still needs to be read from the caller arguments and actual Writer anchor
 inventory before enabling automatic mutation.
+
+
+## Word Selection method crosswalk: native RTL marker insertion (2026-12-20)
+
+The high-offset calls in `GetXmlFieldInfo` were cross-checked against the
+Word XP type-library interface declaration in
+[WordXP.pas](https://github.com/rfriedr1/SAMS/blob/47cc131e99b5bb3c7ae7de57022bb2a54601516a/Worddriver/WordXP/WordXP.pas).
+The BPL's `WordSelection` interface typeinfo carries the Word Selection
+IID `00020975-0000-0000-C000-000000000046`. In that interface, the method
+order maps the relevant byte offsets as follows:
+
+| Interface offset | Word.Selection method | Callsite in GetXmlFieldInfo |
+|---|---|---|
+| `+0x144` | `InsertAfter(const Text: WideString)` | `0x004BE740`, `0x004BEDD9` |
+| `+0x164` | `MoveWhile(var Cset, var Count)` | `0x004BE5C4`, `0x004BE607`, `0x004BE6C7`, `0x004BE979`, `0x004BE9BC`, `0x004BED60` |
+| `+0x17C` | `Cut()` | `0x004BEA4A` |
+| `+0x180` | `Copy()` | `0x004BE528` |
+| `+0x2A0` | `RtlPara()` | `0x004BEB12` |
+
+The `+0x144` calls pass the exact string U+0020 SPACE followed by
+U+200F RIGHT-TO-LEFT MARK. This strongly identifies the operation as
+`Word.Selection.InsertAfter`: the native application inserts a dedicated
+RTL marker after the current selection while it processes each image-field
+item. The repeated `MoveWhile` calls, followed by `Cut`/`Copy` and
+`RtlPara`, show that this routine actively navigates and edits Word
+selection text; it is not merely collecting XML metadata.
+
+This is the first concrete native insertion-position primitive found for
+the signature-image path. It gives a deterministic text-marker anchor to
+investigate on the Linux side. The local interface variable's provenance
+and the exact mapping from each XML item/staged JPEG path to the selected
+Word range are still being traced. The separate `+0x18C` call at
+`0x004BEA90` is deliberately not labelled `Selection.InsertFile` yet:
+its receiver and argument setup do not match that method unambiguously.
+No production Writer graphic mutation is enabled on this evidence alone.
