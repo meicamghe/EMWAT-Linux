@@ -64,6 +64,11 @@ jobs:
             parallel-re/signature-xml/wordviewer-indirect-slots.md \
             0xAC 0xB0 0xB4 0xB8 0xBC 0xC0 0xC4 0xC8 0xD8 \
             --modules=Wordviewer
+          # Resolve whether XML field accessor slots are actually called anywhere
+          # in the native application, rather than inferring usage from symbols.
+          python tools/scan_td32_indirect_vtable_calls.py analysis-input/EmwatMethods.bpl1 \
+            parallel-re/signature-xml/all-module-xml-field-accessor-calls.md \
+            0xAC 0xB0 0xB4 0xB8 0xBC 0xC0 0xC4 0xC8 0xCC 0xD0 0xD4 0xD8 0xDC
       - name: Trace XML field getters, collection accessors, and field consumers in parallel
         shell: bash
         run: |
