@@ -777,23 +777,29 @@ The call at `GetXmlFieldInfo+0x004BE6DB` is therefore not a ParamId read:
 it invokes the inherited XML interface method at slot `+0x34`. Its
 XMLRTL helper import name is being resolved in the expanded trace workflow.
 
-A separate but important distinction: `GetCaptionItemFont` at
-`0x004C1AF3` also calls slot `+0xC0`, then compares the returned string
-with literal `signData`. That call is made on the `TCaptionItem`
-argument at `[ebp+8]`, not on the `IXMLFieldType` instance above. The
-matching slot number does not make the interfaces interchangeable. The
-record/interface layout of `TCaptionItem` and the builder
-`GetCaptionItems` are now included in the parallel trace targets.
+The `TCaptionItem` argument is a record whose first field is the
+`IXMLFieldType` interface pointer: `GetCaptionItemFont` loads
+`[ebp+8]`, then dereferences its first field before calling the interface
+vtable. Thus its `+0xC0` call at `0x004C1AF3` is the same
+`IXMLFieldType` ParamId getter established above. The returned
+`paramId` is compared with literal `signData`; on a match, the method
+uses the external parameter stored in `TWordViwer+0xF4`. The same
+interface is queried at `+0xB8` for `separator` and `+0xB4` for
+`encryption`, which are then used while parsing the external parameter.
+This confirms that `paramId="signData"` selects the outer payload path.
+The remaining work in `GetCaptionItems` is to establish the record's
+other fields and preserve the identity of each selected XML field through
+staging and Word Field result updates.
 
 ### Remaining mapping boundary
 
-We have now separated three things that were previously conflated:
-(1) `IXMLFieldType` property access, (2) inherited XML-node interface
-calls inside `GetXmlFieldInfo`, and (3) the `TCaptionItem` property
-compared with `signData`. The unresolved join is how the caption item
-identifier and its other properties pair each staged JPEG path with the
-native Word Field result. No Writer graphic update is enabled until that
-join is proven.
+We have now separated two things that were previously conflated:
+(1) `IXMLFieldType` property access, including the `paramId="signData"`
+selection and its `separator`/`encryption` parsing settings, and
+(2) inherited XML-node interface calls inside `GetXmlFieldInfo`. The
+unresolved join is how each staged JPEG path is paired with the specific
+XML field item and native Word Field result. No Writer graphic update is
+enabled until that join is proven.
 
 
 ## Resolved the indirect XML interface slot used by GetXmlFieldInfo (2026-12-20)
