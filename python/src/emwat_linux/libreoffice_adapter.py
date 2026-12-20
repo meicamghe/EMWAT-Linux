@@ -41,7 +41,6 @@ from emwat_linux.word_assets import (
     WriterAssetMappingError,
     apply_writer_graphic_updates,
     build_writer_graphic_updates,
-    build_staged_writer_graphic_updates,
     inspect_word_assets,
 )
 from emwat_linux.writer_inspector import (
@@ -97,6 +96,7 @@ _SAFE_SIGNATURE_GRAPHIC_ERROR_CODES = frozenset({
     "duplicate_writer_graphic_target",
     "staged_signature_image_unavailable",
     "signature_segment_occurrence_gap",
+    "signature_segment_occurrence_mapping_unverified",
     "signature_twin_candidate_count_mismatch",
     "duplicate_signature_segment_occurrence",
     "unsupported_image_payload_format",
@@ -1153,11 +1153,12 @@ class LibreOfficeAdapter:
                 )
 
     def _apply_staged_signature_graphics(self, handle: _OfficeHandle) -> None:
-        """Materialize only images with a unique, exact Writer twin-end anchor.
+        """Keep SignData images staged but unapplied until the native crosswalk is proven.
 
-        This is a transient in-memory display update. The incoming Word bytes
-        remain the export baseline for read-only sessions; no image is saved
-        back unless a later, explicit user save occurs in an editable session.
+        The native accepted-path-list index has not been proven equivalent to a
+        Writer twin-field occurrence index. Exact anchor equality alone does
+        not establish that the staged image belongs to that graphic. Therefore
+        no existing Writer graphic is mutated in this build.
         """
         handle.signature_graphic_application_targets = ()
         handle.signature_graphic_application_error = None
@@ -1168,14 +1169,6 @@ class LibreOfficeAdapter:
         if not handle.staged_signature_segments:
             handle.signature_graphic_application_status = "no_staged_segments"
             return
-        # The native helper stores actual Word Fields indices beside its path
-        # list. Do not equate accepted segment order with Writer twin occurrence
-        # order until GetDocFieldIndex has been fully cross-walked.
-        handle.signature_graphic_application_status = "skipped_no_exact_mapping"
-        handle.signature_graphic_application_error = (
-            "signature_segment_occurrence_mapping_unverified"
-        )
-        return
         if (
             handle.word_asset_inventory is None
             or handle.word_image_mapping_inventory is None
@@ -1183,47 +1176,10 @@ class LibreOfficeAdapter:
             handle.signature_graphic_application_status = "inventory_unavailable"
             handle.signature_graphic_application_error = "signature_inventory_unavailable"
             return
-        try:
-            updates = build_staged_writer_graphic_updates(
-                handle.staged_signature_segments,
-                handle.word_image_mapping_inventory.candidates,
-                handle.word_asset_inventory,
-            )
-            if not updates:
-                handle.signature_graphic_application_status = "skipped_no_exact_mapping"
-                return
-            with handle.snapshot_lock:
-                targets = apply_writer_graphic_updates(
-                    handle.document,
-                    updates,
-                    handle.work_dir / "mapped-assets",
-                )
-                set_modified = getattr(handle.document, "setModified", None)
-                if callable(set_modified):
-                    set_modified(False)
-            handle.signature_graphic_application_targets = tuple(targets)
-            handle.signature_graphic_application_status = "applied_transiently"
-        except WriterAssetMappingError as exc:
-            code = str(exc)
-            handle.signature_graphic_application_status = (
-                "skipped_no_exact_mapping"
-                if code.startswith("signature_twin_")
-                or code in {
-                    "signature_segment_occurrence_gap",
-                    "signature_twin_candidate_count_mismatch",
-                }
-                else "failed"
-            )
-            handle.signature_graphic_application_error = (
-                code if code in _SAFE_SIGNATURE_GRAPHIC_ERROR_CODES
-                else "signature_graphic_update_failed"
-            )
-        except KeyError:
-            handle.signature_graphic_application_status = "failed"
-            handle.signature_graphic_application_error = "signature_graphic_target_not_found"
-        except Exception:
-            handle.signature_graphic_application_status = "failed"
-            handle.signature_graphic_application_error = "signature_graphic_update_failed"
+        handle.signature_graphic_application_status = "skipped_no_exact_mapping"
+        handle.signature_graphic_application_error = (
+            "signature_segment_occurrence_mapping_unverified"
+        )
 
     def audit_word_writer_evidence(
         self,
