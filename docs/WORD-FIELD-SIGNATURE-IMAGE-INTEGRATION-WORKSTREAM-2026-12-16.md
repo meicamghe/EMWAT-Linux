@@ -577,3 +577,44 @@ Writer graphic. The next native trace should resolve the exact meaning of
 the byte index passed to `WordAppDocumentBeforeClose` and the selected
 `TStringList` item as it flows through `GetXmlFieldInfo` and
 `FillImageField`. The no-mutation guard remains in place.
+
+### Full nested callback trace: print-time lookup is field-indexed, not graphic insertion
+
+The complete TD32 artifact for `0x004CCBBC–0x004CCDC7` resolves the nested
+callback called by `FillImgFldsForPrint`. Its TD32 symbol is
+`WordAppDocumentBeforeClose`; the recent analysis artifact labels the
+same address as `GetTwinImageListItem` because it was traced as the
+callback's functional role. These are not two different procedures.
+
+The call path is now bounded precisely:
+
+1. `FillImgFldsForPrint` enumerates the live Word `Fields` collection
+   starting at ordinal 1. For each field it extracts the DOCPROPERTY key
+   using `0x004BC170`, then calls `CollectFieldsSets` (`0x004CB5E4`)
+   to resolve the matching `+0xE8` record.
+2. When that record is flagged and its linked `+0xEC` list has entries,
+   the loop calls the nested callback with the `+0xE8` record index in
+   EAX and the current 1-based Word Fields ordinal in DL.
+3. The callback follows `+0xE8[record].byte(+0x0C)` to the corresponding
+   `+0xEC` record. It reads the associated byte at `+0x04`, passes that
+   value to the live Word Fields collection's indexed accessor (VMT slot
+   `+0x38`), and also accesses the current loop ordinal through the same
+   collection. It then supplies the resolved values and per-record data to
+   `GetXmlFieldInfo` (`0x004BCA88`).
+4. The callback returns the `GetXmlFieldInfo` result to
+   `FillImgFldsForPrint`; it does not call Writer, does not create a
+   Word `InlineShape`, and does not directly replace a graphic.
+
+This is stronger evidence that the native print-time pipeline carries a
+per-record link into a specific Word Fields collection entry, rather than
+blindly zipping all staged paths against every signature marker. However,
+the bounded callback still ends at XML field metadata resolution. It does
+not show the resulting XML value being materialized as an inline Word
+picture, nor identify the corresponding imported Writer graphic.
+
+**Scope correction:** `FillImgFldsForPrint` is a print-field routine.
+Its existence must not be used as proof that the final read-only letter's
+normal open/display path executes the same routine. The missing Linux
+crosswalk remains: native Word field identity → imported Writer field
+result → owned existing Writer graphic. Automatic graphic mutation remains
+disabled.
