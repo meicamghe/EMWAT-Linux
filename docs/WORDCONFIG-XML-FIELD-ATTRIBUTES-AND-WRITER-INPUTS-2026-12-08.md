@@ -69,3 +69,25 @@ not in the observed dispatcher. Do not infer that reaching
 Static TD32 symbol inventory and disassembly only. Runtime XML serialization,
 all template variants, actual Almas field values, and LibreOffice UNO
 equivalence remain untested. No production code or mapping changed.
+
+
+## Correction — TD32 accessor names are not attribute-value proof (2026-12-20)
+
+The focused response-XML trace found that several procedure bodies pass a
+different UTF-16 attribute literal from the TD32 getter name. For example,
+the procedure symbol `TXMLFieldType.Get_ParamId` at `0x00478A84` passes
+the literal `concator`, while the setter symbol `Set_ParamId` at
+`0x00478B10` passes `paramId`. Similar one-property shifts appear in
+the Mimetype, Encryption, Separator, Concator and IsNew getter bodies.
+
+Accordingly, the table above is an inventory of TD32 accessor symbols only.
+It must not be used as proof that an indirect interface slot reads the
+same-named XML attribute. The exact interface vtable entry and its concrete
+implementation must be resolved first. The captured WordConfig fixture's
+literal `paramId="signData"` remains a fixture fact; it does not by itself
+prove which getter implementation the native long `GetXmlFieldInfo`
+overload invokes.
+
+A new parallel trace now locates the Delphi VMT for `TXMLFieldType` and
+dumps its interface table and method slots, with bounded reads. Its artifact
+must be reviewed before updating the native property-to-interface map.
