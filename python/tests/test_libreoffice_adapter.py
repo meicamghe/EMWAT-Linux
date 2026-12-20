@@ -833,7 +833,7 @@ class LibreOfficeAdapterUnitTests(unittest.TestCase):
 
         xml = (
             "<word-document><fields>"
-            "<field id='SignsStart&#8224;SignsEnd' mimetype='image/*' "
+            "<field id='SignOfSignerStart0&#8224;SignOfSignerEnd0' mimetype='image/*' "
             "paramId='signData' encryption='base64' separator='&amp;'/>"
             "</fields></word-document>"
         )
@@ -851,7 +851,7 @@ class LibreOfficeAdapterUnitTests(unittest.TestCase):
                     implementation_name="DocInfoCustom",
                     property_names=("Name",),
                     supported_services=("com.sun.star.text.TextField.DocInfo.Custom",),
-                    custom_property_name="SignsStart",
+                    custom_property_name="SignOfSignerStart0",
                     enumeration_index=0,
                     anchor_start_offset=100,
                 ),
@@ -859,7 +859,7 @@ class LibreOfficeAdapterUnitTests(unittest.TestCase):
                     implementation_name="DocInfoCustom",
                     property_names=("Name",),
                     supported_services=("com.sun.star.text.TextField.DocInfo.Custom",),
-                    custom_property_name="SignsEnd",
+                    custom_property_name="SignOfSignerEnd0",
                     enumeration_index=1,
                     anchor_start_offset=180,
                 ),
@@ -920,7 +920,7 @@ class LibreOfficeAdapterUnitTests(unittest.TestCase):
             staged_path.write_bytes(b"\x89PNG\r\n\x1a\n" + b"\x00" * 8)
             staged = StagedExternalParameterSegment(
                 field_index=0,
-                field_id="SignsStart†SignsEnd",
+                field_id="SignOfSignerStart0†SignOfSignerEnd0",
                 parameter_id="signData",
                 segment_index=0,
                 path=staged_path,
@@ -960,7 +960,7 @@ class LibreOfficeAdapterUnitTests(unittest.TestCase):
 
         xml = (
             "<word-document><fields>"
-            "<field id='SignsStart&#8224;SignsEnd' mimetype='image/*' "
+            "<field id='SignOfSignerStart0&#8224;SignOfSignerEnd0' mimetype='image/*' "
             "paramId='signData' encryption='base64' separator='&amp;'/>"
             "</fields></word-document>"
         )
@@ -972,13 +972,13 @@ class LibreOfficeAdapterUnitTests(unittest.TestCase):
                 WriterTextFieldInfo(
                     implementation_name="DocInfoCustom", property_names=("Name",),
                     supported_services=("com.sun.star.text.TextField.DocInfo.Custom",),
-                    custom_property_name="SignsStart", enumeration_index=0,
+                    custom_property_name="SignOfSignerStart0", enumeration_index=0,
                     anchor_start_offset=100,
                 ),
                 WriterTextFieldInfo(
                     implementation_name="DocInfoCustom", property_names=("Name",),
                     supported_services=("com.sun.star.text.TextField.DocInfo.Custom",),
-                    custom_property_name="SignsEnd", enumeration_index=1,
+                    custom_property_name="SignOfSignerEnd0", enumeration_index=1,
                     anchor_start_offset=180,
                 ),
             ),
@@ -1025,7 +1025,7 @@ class LibreOfficeAdapterUnitTests(unittest.TestCase):
             staged_path = root / "source.jpg"
             staged_path.write_bytes(b"\x89PNG\r\n\x1a\n" + b"\x00" * 8)
             staged = StagedExternalParameterSegment(
-                0, "SignsStart†SignsEnd", "signData", 0, staged_path, 16, 0
+                0, "SignOfSignerStart0†SignOfSignerEnd0", "signData", 0, staged_path, 16, 0
             )
             document = Document()
             handle = _OfficeHandle(
