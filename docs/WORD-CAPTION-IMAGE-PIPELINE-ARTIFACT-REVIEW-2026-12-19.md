@@ -1131,3 +1131,30 @@ query, but the helper's returned interface type has not been resolved yet.
 Because `+0x18C` maps to different methods on different Word interfaces
 (including `Selection.InsertFile`), neither method name is confirmed until
 the helper's output type is established.
+
+
+### Helper 0x0043EC28 and the Selection/Paragraphs candidate chain
+
+The helper at `0x0043EC28` was disassembled directly. It obtains an
+interface held by the object passed in EAX (through helper
+`0x0043E210`), calls that interface's vtable slot `+0x3C`, then copies
+the same interface to the caller's out location. It does not itself select
+an image path or insert a picture.
+
+At `0x004BEA71`, the caller supplies `TWordViewer +0x44` as that object
+and receives the interface in `[ebp-0x4D8]`. The following calls are
+consistent with this being a Word Selection:
+- `+0x3C` on the held interface: `Selection.Get_Font` (the helper's
+  probe call);
+- `+0x78` on the returned interface: `Selection.Get_Paragraphs`;
+- `+0x18C` on the resulting out-interface: `Paragraphs.Get_ReadingOrder`.
+
+This gives a coherent explanation for the `+0x18C` call as a paragraph
+reading-order query rather than `Selection.InsertFile`. It also links
+the per-item helper object at `TWordViewer +0x44` to a likely Word
+Selection/paragraph-formatting path. The identity of the interface stored
+at the helper object's `+0x124` field has not yet been confirmed from its
+constructor/field writes, so this remains a high-confidence candidate
+crosswalk, not a fully proven type assignment. The separate
+`[ebp-0x14]` receiver for the `+0x144` marker call is still not
+independently tied to this interface.
