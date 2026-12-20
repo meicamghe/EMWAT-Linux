@@ -58,12 +58,18 @@ jobs:
 
           python tools/scan_td32_class_field_refs.py analysis-input/EmwatMethods.bpl1 \
             TWordViwer parallel-re/signature-xml/twordviewer-field-refs.md \
-            --offsets 0x40 0x48 0xF4
+            --offsets 0x40 0x44 0x48 0xF4
 
           python tools/scan_td32_indirect_vtable_calls.py analysis-input/EmwatMethods.bpl1 \
             parallel-re/signature-xml/wordviewer-indirect-slots.md \
             0xAC 0xB0 0xB4 0xB8 0xBC 0xC0 0xC4 0xC8 0xD8 \
             --modules=Wordviewer
+          # Trace the native document/selection and WordBasic call surfaces used
+          # while the signature image field is being positioned.
+          python tools/scan_td32_indirect_vtable_calls.py analysis-input/EmwatMethods.bpl1 \
+            parallel-re/signature-xml/wordviewer-image-vtable-calls.md \
+            0x20 0x38 0x3C 0x78 0x94 0x144 0x164 0x17C 0x180 0x18C \
+            0x2A0 0x2C8 0x2EC 0x2F0 --modules=Wordviewer
           # Resolve whether XML field accessor slots are actually called anywhere
           # in the native application, rather than inferring usage from symbols.
           python tools/scan_td32_indirect_vtable_calls.py analysis-input/EmwatMethods.bpl1 \
@@ -130,6 +136,12 @@ jobs:
             0x0043EC28 parallel-re/signature-xml/procedure-0043EC28.md
           python tools/trace_td32_callers.py analysis-input/EmwatMethods.bpl1 \
             0x0043EC28 parallel-re/signature-xml/callers-0043EC28.md
+          python tools/trace_td32_procedure.py analysis-input/EmwatMethods.bpl1 \
+            0x004CD54C parallel-re/signature-xml/procedure-004CD54C-wordapp-new-document.md
+          python tools/trace_td32_callers.py analysis-input/EmwatMethods.bpl1 \
+            0x004CD54C parallel-re/signature-xml/callers-004CD54C-wordapp-new-document.md
+          python tools/trace_td32_procedure.py analysis-input/EmwatMethods.bpl1 \
+            0x0043EBCC parallel-re/signature-xml/procedure-0043EBCC-get-selection.md
 
       - name: Resolve XML interface helper imports
         shell: bash
