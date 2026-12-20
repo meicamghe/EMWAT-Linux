@@ -1035,3 +1035,39 @@ crosswalk the exact custom-field `Name` to its Writer text-field range and
 then prove which existing graphic object belongs to that range. No
 production graphic mutation is enabled until that Writer-side ownership is
 deterministic.
+
+
+## Two-key association inside GetCaptionItemFont (2026-12-20)
+
+The detailed loop after the `paramId="signData"` check establishes a second
+identity, distinct from the Word field-result key:
+
+- The method enumerates the XML child nodes under `TWordViwer+0x40`.
+  It finds a child whose node name is `signText`.
+- For each matching `signText` node, it reads that node's value and
+  compares it with `IXMLFieldType.Id` (interface slot `+0xAC`) from the
+  current image-field descriptor. This binds the text metadata to the
+  specific XML image field ID.
+- It enumerates the nested `signText` entries and checks their count
+  against the staged signData path-list count. The later loop uses the same
+  occurrence index for the path list and corresponding text metadata.
+- For each paired occurrence it calls `EmbedTextToImage` for image
+  resolution normalization and `ProcessWords` to produce the processed
+  JPEG with the corresponding caption/text formatting.
+- The processed per-field path list is then handed to `FillMSWFields`;
+  the Word-side record lookup is separately keyed by the
+  `DOCPROPERTY` property name, as described above.
+
+The native association therefore has two levels:
+(1) `IXMLFieldType.Id` selects the matching `signText` metadata and
+per-field image/text occurrences; (2) the Word `DOCPROPERTY` name selects
+the Word Field result that receives the corresponding path list. These
+keys must not be collapsed into one identifier or replaced with global
+segment order.
+
+For the captured two-signer case, the known XML image IDs are
+`SignOfSender` and `SignOfSigner0`, while the Word body exposes the
+corresponding start/end marker families. This is consistent with the
+two-level native model, but the exact per-segment-to-end-field crosswalk
+still needs to be read from the caller arguments and actual Writer anchor
+inventory before enabling automatic mutation.
