@@ -849,16 +849,19 @@ selection and the exact Writer graphic ownership mapping are still open.
 No production image mutation is enabled by this trace.
 
 
-### Getter-slot boundary
+### TD32-labelled getter-slot boundary
 
-The six getter entries listed above are specifically the interface vtable slots
-50–55. A full scan of all 128 entries in the `TXMLFieldType` interface
-vtable found no direct entry or adjustment thunk to the TD32 procedure
-`Get_Id` at `0x00478444`. That procedure uses a different XML-node/helper
-path and must not be added to the six-slot sequence by assumption. The
-`Set_Id` interface entry is present at slot 43. The asymmetry is recorded
-as unresolved interface metadata, not interpreted as proof that the XML
-`id` attribute is absent or write-only.
+The six interface-vtable entries at slots 50–55 target procedures whose
+TD32 symbols are labelled `Get_Mimetype`, `Get_Encryption`,
+`Get_Separator`, `Get_Concator`, `Get_ParamId`, and `Get_IsNew`. They are
+not yet proven semantic getters: the bodies call `TXMLNode.SetAttribute`
+at the callsite described above. A full scan of all 128 entries in the
+`TXMLFieldType` interface vtable found no direct entry or adjustment thunk
+to the TD32 procedure `Get_Id` at `0x00478444`. That procedure uses a
+different XML-node/helper path and must not be added to the six-slot
+sequence by assumption. The `Set_Id`-labelled procedure is present at slot
+43. This asymmetry is unresolved interface metadata, not proof that the
+XML `id` attribute is absent or write-only.
 
 
 ## Separate XML-tree walk for signText (2026-12-20)
