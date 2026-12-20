@@ -565,10 +565,15 @@ Important limits remain:
 - The resolution array passed at each call is the prefix accumulated through
   the current EBX item.
 - The byte stored at `+0xEC+0x04` comes from the caller's byte argument
-  (`GetCaptionItemFont[ebp+0x14]`); its semantic meaning is not yet proven.
-- The callback uses the `+0xE8` to `+0xEC` record link and that byte while
-  accessing the Word Fields collection, but the trace still does not prove
-  which item from the shared path list is selected for each field result.
+  (`GetCaptionItemFont[ebp+0x14]`). The callback loads it and passes it to
+  the Word Fields collection's indexed accessor (VMT slot `+0x38`), so it
+  is a native Word Fields selector, not a signData path-list ordinal or a
+  Writer occurrence index.
+- The callback separately uses its incoming `DL` value—the current
+  Word-Fields enumeration ordinal—to perform a second indexed lookup on
+  that same collection. It therefore resolves two Word Field objects for
+  the `GetXmlFieldInfo` operation; the reason for the two-object pairing
+  and which field result receives each path still require tracing.
 
 This narrows the cardinality question substantially: path processing and
 native record creation are per successful image iteration, while the path
@@ -623,14 +628,20 @@ The call path is now bounded precisely:
    to resolve the matching `+0xE8` record.
 2. When that record is flagged and its linked `+0xEC` list has entries,
    the loop calls the nested callback with the `+0xE8` record index in
-   EAX and the current 1-based Word Fields ordinal in DL.
+   EAX and the current Word Fields enumeration ordinal in DL.
 3. The callback follows `+0xE8[record].byte(+0x0C)` to the corresponding
-   `+0xEC` record. It reads the associated byte at `+0x04`, passes that
-   value to the live Word Fields collection's indexed accessor (VMT slot
-   `+0x38`), and also accesses the current loop ordinal through the same
-   collection. It then supplies the resolved values and per-record data to
-   `GetXmlFieldInfo` (`0x004BCA88`).
-4. The callback returns the `GetXmlFieldInfo` result to
+   `+0xEC` record. It loads `+0xEC[record].byte(+0x04)` and passes it
+   to the Word Fields collection's indexed accessor (VMT slot `+0x38`).
+   It separately uses the incoming DL ordinal for a second indexed lookup
+   on that same Fields collection. Thus two distinct Word Field objects
+   are obtained.
+4. The callback also passes the `+0xE8` key, the `+0xEC` path-list
+   pointer (`+0`), its associated `TStringList` (`+8`), the resolution
+   array (`+0xC`) and its length, plus the field/string context, into
+   `GetXmlFieldInfo` (`0x004BCA88`). The callback itself does not index
+   the shared path list; the exact path-item selection is delegated to
+   `GetXmlFieldInfo`.
+5. The callback returns the `GetXmlFieldInfo` result to
    `FillImgFldsForPrint`; it does not call Writer, does not create a
    Word `InlineShape`, and does not directly replace a graphic.
 
