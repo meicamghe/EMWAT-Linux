@@ -1102,7 +1102,30 @@ This is the first concrete native insertion-position primitive found for
 the signature-image path. It gives a deterministic text-marker anchor to
 investigate on the Linux side. The local interface variable's provenance
 and the exact mapping from each XML item/staged JPEG path to the selected
-Word range are still being traced. The separate `+0x18C` call at
-`0x004BEA90` is deliberately not labelled `Selection.InsertFile` yet:
-its receiver and argument setup do not match that method unambiguously.
+Word range are still being traced. The separate `+0x18C` call at `0x004BEA90` is **not** `Selection.InsertFile`.
+The preceding `+0x78` call on the selection receiver maps to
+`Word.Selection.Get_Paragraphs`; its out-interface local is then used as
+the receiver for `+0x18C`, which maps to `Word.Paragraphs.Get_ReadingOrder`.
+The code is querying paragraph reading order, not inserting a file.
 No production Writer graphic mutation is enabled on this evidence alone.
+
+
+### Follow-on Paragraphs/ReadingOrder crosswalk
+
+The sequence at `0x004BEA65–0x004BEA90` resolves as follows using the same
+Word XP type-library method order:
+
+1. Helper `0x0043EC28` returns an interface into local
+   `[ebp-0x4D8]`; this is the current per-item Word selection/range helper
+   and is being traced separately.
+2. Interface offset `+0x78` on that receiver maps to
+   `Word.Selection.Get_Paragraphs()`.
+3. The out-interface local `[ebp-0x4D4]` is then called at offset
+   `+0x18C`; on the returned `Word.Paragraphs` interface this maps to
+   `Word.Paragraphs.Get_ReadingOrder()`.
+
+This distinction matters because `+0x18C` means different methods on
+different Word interfaces: `Selection.InsertFile` on Selection, but
+`Paragraphs.Get_ReadingOrder` on Paragraphs. The call receiver here is
+the latter. It is a direction/layout query, not evidence of picture
+insertion.
