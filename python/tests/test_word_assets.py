@@ -39,6 +39,32 @@ class FakeGraphic:
         self.url = value
 
 
+class WriteOnlyGraphicURL(FakeGraphic):
+    def __init__(self, url, graphic, fail_on_set=False):
+        super().__init__(url)
+        self.graphic = graphic
+        self.fail_on_set = fail_on_set
+
+    def getPropertyValue(self, name):
+        if name == "Graphic":
+            return self.graphic
+        if name == "GraphicURL":
+            raise RuntimeError("GraphicURL is write-only")
+        raise KeyError(name)
+
+    def setPropertyValue(self, name, value):
+        if name == "Graphic":
+            self.graphic = value
+            return
+        if name != "GraphicURL":
+            raise KeyError(name)
+        if self.fail_on_set:
+            raise RuntimeError("UNO setter failed")
+        self.calls += 1
+        self.url = value
+        self.graphic = ("updated", value)
+
+
 class FakeGraphicContainer:
     def __init__(self, values):
         self.values = values
@@ -392,6 +418,22 @@ class WordAssetMappingTests(unittest.TestCase):
                 apply_writer_graphic_updates(document, updates, Path(tmp))
         self.assertEqual(document.graphics.values["one"].url, "file:///old-one.png")
         self.assertEqual(document.graphics.values["two"].url, "file:///old-two.png")
+
+    def test_rolls_back_imported_graphics_when_graphic_url_is_write_only(self):
+        first = WriteOnlyGraphicURL("file:///old-one.png", "old-graphic-one")
+        second = WriteOnlyGraphicURL(
+            "file:///old-two.png", "old-graphic-two", fail_on_set=True
+        )
+        document = FakeDocument({"one": first, "two": second})
+        updates = (
+            WriterGraphicUpdate(0, "Sig0", "one", "image/png", PNG_PAYLOAD),
+            WriterGraphicUpdate(1, "Sig1", "two", "image/png", PNG_PAYLOAD),
+        )
+        with tempfile.TemporaryDirectory() as tmp:
+            with self.assertRaisesRegex(WriterAssetMappingError, "update_failed"):
+                apply_writer_graphic_updates(document, updates, Path(tmp))
+        self.assertEqual(first.graphic, "old-graphic-one")
+        self.assertEqual(second.graphic, "old-graphic-two")
 
     def test_rejects_incomplete_rollback(self):
         class BrokenGraphic(FakeGraphic):
