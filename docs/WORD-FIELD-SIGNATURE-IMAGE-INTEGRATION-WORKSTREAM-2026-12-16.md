@@ -659,3 +659,16 @@ The bounded per-segment sequence is therefore:
 `signData` source → split by the caption item's delimiter → decode according to its encoding descriptor → replace the working segment with the decoded output → reject/log a segment shorter than 1024 characters → write the accepted long segment to a temporary `.jpg` using `TFileStream.WriteBuffer` → append its path to the invocation-local image list.
 
 This resolves the parser's delimiter/encoding behavior, but it does not resolve the key remaining cardinality question: one `signData` parameter invocation can iterate multiple segments and build multiple staged JPEG paths before one later `FillMSWFields` call. The native evidence still does not establish whether those paths become separate Word field-result graphics, multiple graphics inside one field result, or a composed image. Keep the Writer mutation guard enabled.
+
+### Confirmed grouping boundary at FillMSWFields
+
+The call site at `GetCaptionItemFont+0x8D4` (`0x004C2294`) occurs after the segment-processing loop has completed. Its arguments include the invocation-local `TStringList` created at `0x004C1AC2` and the accumulated 16-bit per-image resolution array. `FillMSWFields` then:
+
+1. Appends one `+0xE8` record for the current field/update key.
+2. When the image flag is set, appends one `+0xEC` record.
+3. Stores the whole invocation-local `TStringList` object pointer in that `+0xEC` record.
+4. Stores the associated flag/index metadata and copies the full resolution array into the record's auxiliary buffer.
+
+Thus the native data model is explicitly **one grouped image-path list per FillMSWFields invocation**, not one `+0xEC` record per staged JPEG. Since one `GetCaptionItemFont` invocation can parse multiple `signData` segments before this single call, the path list can contain multiple staged JPEGs under one grouped record. The later print callback has to resolve how that group is related to one or more Word fields; the existence of the group is now established, but the per-path-to-Word-field assignment is not.
+
+This confirms why equating the path-list ordinal with the Writer twin-field occurrence ordinal is unsafe. Do not enable the staged Writer graphic builder until the callback's use of the grouped list is traced through its complete iteration and the target graphic ownership rule is established.
