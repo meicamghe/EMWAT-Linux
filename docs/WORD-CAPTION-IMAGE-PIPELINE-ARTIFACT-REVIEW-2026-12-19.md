@@ -1162,3 +1162,32 @@ constructor/field writes, so this remains a high-confidence candidate
 crosswalk, not a fully proven type assignment. The separate
 `[ebp-0x14]` receiver for the `+0x144` marker call is still not
 independently tied to this interface.
+
+
+## Correction: the per-item helper returns WordBasic, not Word.Selection (2026-12-20)
+
+The completed TD32 trace artifact from workflow run `50614217532`
+resolved helper `0x0043EC28` as
+`@Wordxp@TWordApplication@Get_WordBasic`. The TWordViewer class field
+table independently names offset `+0x44` as `WordApp`. Therefore the
+call chain at `0x004BEA71` starts from the `WordApp` wrapper and obtains
+its WordBasic interface; it does **not** establish that the receiver is
+`Word.Selection`.
+
+This supersedes the earlier candidate interpretation of the subsequent
+`+0x78`, `+0x18C`, and `+0x2A0` calls as
+`Selection.Get_Paragraphs`, `Paragraphs.Get_ReadingOrder`, and
+`Selection.RtlPara`. Those offsets must be resolved against the actual
+WordBasic/returned-interface types before assigning method names. The
+`+0x144` call that passes U+0020 SPACE + U+200F RIGHT-TO-LEFT MARK still
+has the same numeric offset and argument shape as
+`Word.Selection.InsertAfter`, but its receiver `[ebp-0x14]` has not been
+proven to be a Word.Selection interface. Keep it as an unresolved
+candidate; do not implement against it yet.
+
+The confirmed progress is narrower but important: the native routine
+obtains WordBasic from the application's WordApp wrapper while processing
+the XML field collection. The next trace must identify the WordBasic
+interface's vtable/type-library contract and the provenance of the
+`[ebp-0x14]` receiver before determining which WordBasic/Word object
+operation inserts the RTL marker or the image.
