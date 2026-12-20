@@ -530,25 +530,54 @@ and each corresponding graphic had the matching field-result start offset
 names in this controlled DOCX shape; it does not prove that every Almas
 template uses that shape.
 
-### Remaining cardinality risk: staged path-list index is not yet a twin occurrence
+### Per-path FillMSWFields records: corrected cardinality boundary
 
-The `GetCaptionItemFont` trace shows that one invocation builds a local
-`TStringList` of staged image paths, iterates that list, and processes each
-path with a caption entry before making one `FillMSWFields` call with the
-whole list and its per-image resolution array. This means the accepted path
-index is certainly an index within that invocation's local image list; it is
-not, on current evidence, a Word Fields collection index.
+A closer instruction-by-instruction review of `GetCaptionItemFont`
+(`0x004C19C0`) corrects the earlier assumption that `FillMSWFields`
+runs once after the complete image-path loop. The call at `0x004C2294`
+is **inside** the loop:
 
-The adapter's staged-update builder currently requires those per-field
-accepted path indices to equal the ordered Writer twin-occurrence indices
-one-to-one. The new `FillTwinFields` and UNO experiments establish the
-field-name/field-result identity rule, but they do **not** prove this
-cardinality equivalence for one field carrying multiple signData paths.
-Therefore that builder remains disconnected from automatic application.
-Before enabling it, the native path must show whether each local path is
-materialized as a distinct field-result graphic, multiple graphics inside
-one field result, or a single composed/replaced graphic. The current bounded
-trace does not decide among those cases.
+1. The method iterates the invocation-local image-path `TStringList`
+   using EBX as the current list index.
+2. It retrieves that indexed path and calls `EmbedTextToImage`
+   (`0x004C2186`), then passes the same path to `ProcessWords`
+   (`0x004C2259`).
+3. On a zero `ProcessWords` status, it appends the current image's
+   resolution value to the 16-bit array at index EBX
+   (`0x004C2215–0x004C223A`).
+4. It then calls `FillMSWFields` at `0x004C2294`, before incrementing EBX
+   and branching back to the next path at `0x004C22A9–0x004C22AD`.
+
+The complete `FillMSWFields` body (`0x004C009C–0x004C02EB`) shows that
+each invocation appends one `+0xE8` record. When its image flag is 1, it
+also appends one `+0xEC` record, links the `+0xE8` record to that
+`+0xEC` record, stores the invocation's path-list pointer in the new
+record, creates an associated `TStringList`, and copies the resolution
+array supplied by the caller. Since the caller invokes it once for each
+successfully processed path, the native trace establishes **one
+FillMSWFields/+0xE8/+0xEC record event per successful ProcessWords loop
+iteration**, not one record for the entire GetCaptionItemFont invocation.
+
+Important limits remain:
+
+- Each per-path record points to the same invocation-local path-list object,
+  which contains the complete staged path group.
+- The resolution array passed at each call is the prefix accumulated through
+  the current EBX item.
+- The byte stored at `+0xEC+0x04` comes from the caller's byte argument
+  (`GetCaptionItemFont[ebp+0x14]`); its semantic meaning is not yet proven.
+- The callback uses the `+0xE8` to `+0xEC` record link and that byte while
+  accessing the Word Fields collection, but the trace still does not prove
+  which item from the shared path list is selected for each field result.
+
+This narrows the cardinality question substantially: path processing and
+native record creation are per successful image iteration, while the path
+list itself is shared across those records. It still does **not** prove that
+the accepted path ordinal equals a Writer twin occurrence, or that one
+processed path corresponds to exactly one existing Writer graphic. Keep the
+staged Writer graphic builder disconnected from automatic application until
+the callback's list-item selection and the same-document Writer graphic
+ownership relation are both proven.
 
 ### Newly traced consumer of the +0xE8/+0xEC image records
 
@@ -660,18 +689,30 @@ The bounded per-segment sequence is therefore:
 
 This resolves the parser's delimiter/encoding behavior, but it does not resolve the key remaining cardinality question: one `signData` parameter invocation can iterate multiple segments and build multiple staged JPEG paths before one later `FillMSWFields` call. The native evidence still does not establish whether those paths become separate Word field-result graphics, multiple graphics inside one field result, or a composed image. Keep the Writer mutation guard enabled.
 
-### Confirmed grouping boundary at FillMSWFields
+### FillMSWFields record layout and per-path invocation
 
-The call site at `GetCaptionItemFont+0x8D4` (`0x004C2294`) occurs after the segment-processing loop has completed. Its arguments include the invocation-local `TStringList` created at `0x004C1AC2` and the accumulated 16-bit per-image resolution array. `FillMSWFields` then:
+The call at `GetCaptionItemFont+0x8D8` (`0x004C2294`) is made inside the
+per-image processing loop, after the current path has passed
+`ProcessWords` and its resolution value has been appended. It is not a
+single post-loop call. Each successful loop iteration calls
+`FillMSWFields` with the shared invocation-local path-list object and the
+resolution-array prefix accumulated through that iteration.
 
-1. Appends one `+0xE8` record for the current field/update key.
-2. When the image flag is set, appends one `+0xEC` record.
-3. Stores the whole invocation-local `TStringList` object pointer in that `+0xEC` record.
-4. Stores the associated flag/index metadata and copies the full resolution array into the record's auxiliary buffer.
+The callee appends one `+0xE8` record on every invocation. With image flag
+1, it appends one `+0xEC` record and links it from the `+0xE8` record.
+The `+0xEC` record stores the shared path-list pointer, a newly constructed
+associated `TStringList`, the caller-supplied byte value, and a copy of the
+resolution-array data passed on that invocation. Consequently, multiple
+`+0xEC` records created during one `GetCaptionItemFont` invocation can
+reference the same full path list while carrying different accumulated
+resolution prefixes and caller-byte values.
 
-Thus the native data model is explicitly **one grouped image-path list per FillMSWFields invocation**, not one `+0xEC` record per staged JPEG. Since one `GetCaptionItemFont` invocation can parse multiple `signData` segments before this single call, the path list can contain multiple staged JPEGs under one grouped record. The later print callback has to resolve how that group is related to one or more Word fields; the existence of the group is now established, but the per-path-to-Word-field assignment is not.
-
-This confirms why equating the path-list ordinal with the Writer twin-field occurrence ordinal is unsafe. Do not enable the staged Writer graphic builder until the callback's use of the grouped list is traced through its complete iteration and the target graphic ownership rule is established.
+The confirmed relationship is therefore **one native record-creation event
+per successfully processed path**, with a shared path-list backing object.
+It is not yet safe to interpret the caller byte as a path ordinal or Writer
+occurrence index. The print callback's use of that byte and its selection
+from the shared path list still need to be resolved before mapping any
+record to a Writer graphic.
 
 
 ### Fresh full-body review of GetXmlFieldInfo (2026-12-20)
@@ -735,9 +776,9 @@ their surrounding control flow, rather than treated as interchangeable:
   per-segment loop and the call to `FillMSWFields` at `0x004C2294`.
   It again passes EAX=self and EDX=WordViewer `+0x48`, but ECX now points
   to a different local string, `[ebp-0x114]`. Its AL result is stored in
-  the same local status byte. The surrounding path reaches this second
-  resolver after the loop's completion path, not from the early null-data
-  branch.
+  the same local status byte. This second resolver is reached after the
+  per-path loop has completed; each successful loop iteration had already
+  called `FillMSWFields` before advancing to the next path.
 - The print callback at `0x004CCCC9` is a third context: it loads two
   strings from the callback frame and invokes the same resolver, then
   returns its result to `FillImgFldsForPrint`. It must remain distinct from
@@ -759,7 +800,9 @@ destination for an image rewrite:
 
 - The caller `GetCaptionItemFont` passes the selected local image-list path
   to `ProcessWords` at `0x004C2259`, and exits the current operation if
-  the returned status byte is nonzero.
+  the returned status byte is nonzero. On each successful iteration, the
+  caller appends the current resolution entry and calls `FillMSWFields`
+  before advancing to the next path.
 - Inside `ProcessWords`, the image-engine object is finalized through
   `0x004B0304` at `0x004C5668`; the saved output path is then loaded from
   the caller's saved string argument and passed to
