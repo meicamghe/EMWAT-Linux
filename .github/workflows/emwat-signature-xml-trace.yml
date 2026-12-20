@@ -187,6 +187,28 @@ jobs:
             --offsets 0x04 0x08 0x0C 0x10 0x14 0x18 0x1C 0x20 0x24 0x28 0x2C
           python tools/trace_delphi_interfaces.py analysis-input/EmwatMethods.bpl1 \
             parallel-re/signature-xml/document-cproperty-interfaces.md
+      - name: Trace TDocumentCProperty and XML field VMT accessors
+        shell: bash
+        run: |
+          targets=(
+            0x004B068C
+            0x004B06E8
+            0x004B069E
+            0x004B06C8
+            0x004B06CE
+            0x004B0774
+            0x004B0810
+            0x004B0796
+            0x004B07EC
+            0x004B07F2
+          )
+          for target in "${targets[@]}"; do
+            suffix="${target#0x}"
+            python tools/trace_td32_procedure.py analysis-input/EmwatMethods.bpl1 \
+              "$target" "parallel-re/signature-xml/vmt-procedure-$suffix.md" || true
+            python tools/trace_td32_callers.py analysis-input/EmwatMethods.bpl1 \
+              "$target" "parallel-re/signature-xml/vmt-callers-$suffix.md" || true
+          done
       - name: Trace native Word field-to-inline-shape update pipeline
         shell: bash
         run: |
