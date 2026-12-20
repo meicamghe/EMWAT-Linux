@@ -1398,6 +1398,28 @@ nor the exact Word Field interface method names at the unresolved slots.
 This path is print-time; it must not be assumed to be the same as the
 saved-document view path without further event/caller evidence.
 
+## LibreOffice 26.2 Graphic snapshot compatibility — 2026-12-20
+
+The UNO integration run `50622766494` exposed that
+`apply_writer_graphic_updates` attempted to read `GraphicURL` from an
+imported `TextGraphicObject`. LibreOffice's API reference documents that
+`GraphicURL` has been deprecated since 6.1, is now set-only, and directs
+clients to use the `Graphic` XGraphic property instead:
+https://api.libreoffice.org/docs/idl/ref/servicecom_1_1sun_1_1star_1_1text_1_1TextGraphicObject.html
+
+The production primitive was corrected in commit
+`8c29a06ba38df59f0a6c2e8df4c1b4b5cb0a6f6b`: it snapshots the existing
+`Graphic` payload, prefers the old URL only when a build exposes it as
+readable, and restores the XGraphic when the URL is write-only. The target
+object still receives the replacement through the supported external-URL
+setter. The subsequent real UNO integration run `50622959664` passed,
+including the existing-anchor replacement and export/reopen test.
+
+This is an API-compatibility correction for the staged update primitive; it
+does not authorize automatic signature mapping. The independent gates for
+native field occurrence mapping and the imported Writer graphic anchor
+remain in force.
+
 ## Writer anchor endpoint investigation (2026-12-20)
 
 An earlier analysis note recorded an ad-hoc synthetic DOCX import experiment
