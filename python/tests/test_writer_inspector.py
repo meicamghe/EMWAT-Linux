@@ -4,6 +4,7 @@ from emwat_linux.writer_inspector import (
     inspect_writer_document,
     inspect_writer_protection,
     protection_allows_automatic_writes,
+    _safe_enum_name,
 )
 
 
@@ -484,6 +485,12 @@ class WriterInspectorTests(unittest.TestCase):
         self.assertTrue(protection_allows_automatic_writes(report))
         protected = inspect_writer_protection(ProtectedLegacyDoc())
         self.assertFalse(protection_allows_automatic_writes(protected))
+
+    def test_pyuno_enum_name_is_normalized_to_member_name(self):
+        class Enum:
+            value = "AS_CHARACTER"
+
+        self.assertEqual(_safe_enum_name(Enum()), "AS_CHARACTER")
 
     def test_returns_sorted_structural_metadata_without_document_text(self):
         catalog = inspect_writer_document(FakeDocument())
