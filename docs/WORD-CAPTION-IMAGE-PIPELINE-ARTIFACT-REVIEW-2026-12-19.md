@@ -1309,3 +1309,25 @@ UnicodeString-to-WideString conversion helper.
 occurrence for a particular Writer graphic object, and the ownership of
 that graphic relative to the imported Writer field range. No automatic
 Writer graphic mutation is enabled until those two links are proven.
+
+
+## 2026-12-20 follow-up — print-time field updater is not picture insertion
+
+Artifact `emwat-signature-xml-trace` from workflow run `50619928490` (artifact ID `17363502665`) adds a bounded call-site cross-check. The artifact is useful for control-flow confirmation, but its `procedure-004BC30C.md` decoder reports only 960 of 1,652 procedure bytes decoded; do not describe that body as a complete disassembly.
+
+### Confirmed caller chain
+
+- `FillImgFldsForPrint` enumerates the native Word field collection and applies the sign-end field-name filter. For the ordinary indexed branch it obtains the corresponding per-field metadata from the `TWordViwer+0xE8` array; a separate branch reads associated state from `+0xEC`.
+- The print routine passes the selected native `Field`, the document context, and the per-document image-path `TStringList` into `FillTextField` (`0x004BC980`). The direct call-site trace records this at `0x004CCF04` and `0x004CCF5B`.
+- `FillTextField` conditionally calls `FillImageField` (`0x004BC30C`) at `0x004BC9CB` and `0x004BCA10`. Its input is therefore field-aware; the path list is not simply enumerated and pasted into Writer graphics.
+- The `FillImageField` signature explicitly includes Word `_Document`, Word `Field`, a UnicodeString, a `TStringList` of image paths, and numeric arguments. The bounded body contains late-bound interface calls and field-result/custom-property handling. It does not expose a proven `InlineShapes.AddPicture` call.
+
+### Inline-shape negative result
+
+The new symbol scan finds the generated `TWordDocument.Get_InlineShapes` wrapper, but the available TD32 call-site scan finds no consumer of the returned collection. The bounded module contains no `AddPicture`, `InsertPicture`, or `InlineShapes` insertion symbol. This is a negative result only for the supplied module/artifact set: it does not rule out late-bound COM dispatch, another module, or an import/save side effect.
+
+### Implementation consequence
+
+Do not treat `FillImageField` as proof that Word inserts a new inline picture, and do not translate its `Field.Result`/custom-property values into Writer `GraphicURL`. Keep the current no-mutation gate. The next trace must finish the full `FillImageField` body and resolve the two field-interface vtable calls around `0x004BC541` and `0x004BC5B6`; then follow the selected field's value through the Word automation boundary. Separately, prove how the resulting Word-rendered graphic is represented in the imported Writer document before applying any image update.
+
+**Status:** field-aware print-time dispatch is better established; Word picture insertion and the same-document Writer graphic crosswalk remain unproven. No signature-fix claim is made.
