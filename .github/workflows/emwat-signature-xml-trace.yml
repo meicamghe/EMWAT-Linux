@@ -12,6 +12,7 @@ on:
       - 'tools/scan_pe_pointer_refs.py'
       - 'tools/resolve_delphi_vmt_slots.py'
       - 'tools/trace_delphi_interfaces.py'
+      - 'tools/inspect_delphi_vmt_address.py'
       - 'tools/trace_pe_target.py'
       - 'tools/scan_bpl_package_imports.py'
   pull_request:
@@ -49,6 +50,9 @@ jobs:
 
           python tools/trace_delphi_interfaces.py analysis-input/EmwatMethods.bpl1 \
             parallel-re/signature-xml/interface-tables.md
+
+          python tools/inspect_delphi_vmt_address.py analysis-input/EmwatMethods.bpl1 \
+            0x004B10A4 parallel-re/signature-xml/twordviewer-vmt.md
       - name: Trace XML field getters, collection accessors, and field consumers in parallel
         shell: bash
         run: |
