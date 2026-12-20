@@ -1333,40 +1333,46 @@ Do not treat `FillImageField` as proof that Word inserts a new inline picture, a
 **Status:** field-aware print-time dispatch is better established; Word picture insertion and the same-document Writer graphic crosswalk remain unproven. No signature-fix claim is made.
 
 
-## Writer anchor endpoint correction (2026-12-20)
+## Writer anchor endpoint investigation (2026-12-20)
 
-A synthetic DOCX was built with the Word field structure
-`INCLUDEPICTURE "{ DOCPROPERTY SignOfSenderEnd }" \\d`, a preceding
-`DOCPROPERTY SignOfSenderStart` marker, and a cached inline picture as the
-outer field result. On LibreOffice 25.2.3.2 UNO import, the observed offsets
-were:
+An earlier analysis note recorded an ad-hoc synthetic DOCX import experiment
+using an `INCLUDEPICTURE "{ DOCPROPERTY SignOfSenderEnd }" \\d` field, a
+preceding `DOCPROPERTY SignOfSignerStart` marker, and a cached inline picture.
+That note reported these LibreOffice 25.2.3.2 offsets:
 
-- `SignOfSenderStart`: anchor start 7, anchor text length 3, end 10.
-- `SignOfSenderEnd`: anchor start 10, anchor text length 31, end 41.
+- `SignOfSenderStart`: anchor start 7, text length 3, end 10.
+- `SignOfSenderEnd`: anchor start 10, text length 31, end 41.
 - Cached graphic: anchor start 41.
 
-This is the concrete native-compatible structure: the cached picture is
-anchored at the **end** of the inner `DOCPROPERTY SignOfSenderEnd` result.
-The previous mapper used only `end_field.anchor_start_offset` as the upper
-bound (10), excluding the graphic at 41. The mapper now derives the end
-boundary as `anchor_start_offset + anchor_text_length_chars` when the
-length is available, while retaining the prior fallback when length metadata
-is unavailable. It still accepts only an exact end-anchor match for staged
-graphic updates; a merely in-range graphic remains review-only.
+However, a repository test audit found that the checked-in UNO test does not
+construct or import that INCLUDEPICTURE fixture: it imports a plain
+`DOCPROPERTY SignOfSenderEnd` field and then manually inserts a new graphic
+at the field anchor's end. The companion unit test uses a synthetic
+`WriterDocumentCatalog` and does not perform UNO import. The ad-hoc fixture
+and its raw observation output are not preserved as a reproducible test in
+the current branch. Therefore, retain the reported offsets as a provisional
+manual observation, not as a CI-verified native-import contract.
 
-The unit regression test
-`test_maps_cached_includepicture_graphic_at_end_of_docproperty_result`
-passes in CI (Python Bridge: 529 tests, 15 skipped). A real UNO integration
-test was also changed to insert at the named field result end and verify that
-the graphic remains anchored there after DOCX export/reopen; that CI result
-is pending at the time of this note.
+The matcher calculates the field result end only when both the start offset
+and result length are available. If the result length is unknown, it now
+returns unresolved rather than assuming a zero-length result. An exact
+end-offset match can be reported as a read-only candidate; a graphic merely
+inside the twin range is also diagnostic/review-only. Neither result enables
+production mutation.
 
-**Scope remains intentionally limited:** `LibreOfficeAdapter` is still
-diagnostic-only for signature image mapping. The end-anchor correction
-repairs candidate discovery; it does not yet prove that each staged
-`signData` segment index maps to the correct repeated signer occurrence.
-No automatic production graphic update has been enabled.
+The reproducible UNO test
+`test_insert_inline_graphic_at_named_docproperty_field_result_end`
+verifies manual insertion at the field result end and export/reopen
+persistence. The synthetic matcher test is named
+`test_maps_graphic_at_end_of_docproperty_result_range` and checks only the
+matching arithmetic. Neither proves how LibreOffice imports a cached
+`INCLUDEPICTURE` graphic.
 
+**Required next fixture:** build a DOCX containing an actual nested
+`INCLUDEPICTURE`/`DOCPROPERTY` field with an embedded cached image, import
+it into Writer, and record the graphic anchor before any manual insertion.
+Keep the no-mutation gate until that result and the independent
+`signData` segment-to-native-field mapping are both established.
 
 ## 2026-12-20 evidence correction — synthetic insertion is not native import
 
