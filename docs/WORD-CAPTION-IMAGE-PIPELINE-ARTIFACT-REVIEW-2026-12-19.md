@@ -1191,3 +1191,33 @@ the XML field collection. The next trace must identify the WordBasic
 interface's vtable/type-library contract and the provenance of the
 `[ebp-0x14]` receiver before determining which WordBasic/Word object
 operation inserts the RTL marker or the image.
+
+
+## EmwatDocument selection output and RTL marker call (2026-12-20)
+
+A byte-level recheck of `0x004BE701–0x004BE746` clarified the receiver
+provenance for the marker insertion:
+
+- `0x004BE701` and `0x004BE709` initialize two interface locals,
+  `[ebp-0x14]` and `[ebp-0x4AC]`.
+- Their addresses are pushed as two output parameters before invoking
+  `[EmwatDocument-interface +0x20]` at `0x004BE71C`.
+- After the call and HRESULT check, the second output
+  `[ebp-0x4AC]` is used as an interface receiver at `+0x3C`.
+- The first output `[ebp-0x14]` is then used at `+0x144` with exactly
+  one WideString argument: the literal U+0020 SPACE + U+200F RIGHT-TO-LEFT
+  MARK.
+
+This is substantially stronger than a bare offset coincidence: the
+`EmwatDocument` method returns two interface objects, and the first
+returned interface is invoked with the exact one-string signature that
+matches `Word.Selection.InsertAfter` in the Word Selection interface.
+The best-supported interpretation is therefore that `[ebp-0x14]` is the
+Word Selection used to insert the RTL marker at the current image-field
+position. The EmwatDocument method's own interface/type name and the
+second returned interface are still unresolved, so this is a high-confidence
+crosswalk rather than a fully typed proof.
+
+This selection output is separate from the `WordApp.Get_WordBasic` path
+through `TWordViewer +0x44`. The latter provides WordBasic operations;
+the former supplies the Selection-like interface that receives the marker.
