@@ -1091,12 +1091,15 @@ order maps the relevant byte offsets as follows:
 | `+0x2A0` | `RtlPara()` | `0x004BEB12` |
 
 The `+0x144` calls pass the exact string U+0020 SPACE followed by
-U+200F RIGHT-TO-LEFT MARK. This strongly identifies the operation as
-`Word.Selection.InsertAfter`: the native application inserts a dedicated
-RTL marker after the current selection while it processes each image-field
-item. The repeated `MoveWhile` calls, followed by `Cut`/`Copy` and
-`RtlPara`, show that this routine actively navigates and edits Word
-selection text; it is not merely collecting XML metadata.
+U+200F RIGHT-TO-LEFT MARK. The byte offset and one-string call signature
+match `Word.Selection.InsertAfter` exactly in the referenced Word XP
+interface declaration. This is a strong candidate mapping, **not yet a
+confirmed receiver identity**: the local interface at `[ebp-0x14]` has not
+been traced back to a `WordSelection` value, and this procedure also calls
+XML-node interfaces through other locals. Do not treat the matching slot
+alone as proof that the marker is inserted into the Word document. The
+repeated `MoveWhile`, `Cut`/`Copy`, and `RtlPara` offsets likewise remain
+candidate Word.Selection mappings until their receiver locals are resolved.
 
 This is the first concrete native insertion-position primitive found for
 the signature-image path. It gives a deterministic text-marker anchor to
@@ -1126,6 +1129,9 @@ Word XP type-library method order:
 
 This distinction matters because `+0x18C` means different methods on
 different Word interfaces: `Selection.InsertFile` on Selection, but
-`Paragraphs.Get_ReadingOrder` on Paragraphs. The call receiver here is
-the latter. It is a direction/layout query, not evidence of picture
-insertion.
+`Paragraphs.Get_ReadingOrder` on Paragraphs. The observed sequence is
+consistent with `Selection.Get_Paragraphs` followed by
+`Paragraphs.Get_ReadingOrder`, but helper `0x0043EC28` has not yet been
+proven to return a `Word.Selection`. Therefore the receiver identity and
+`+0x18C` method remain provisional; do not label it `InsertFile` or
+`Get_ReadingOrder` as a confirmed fact.
