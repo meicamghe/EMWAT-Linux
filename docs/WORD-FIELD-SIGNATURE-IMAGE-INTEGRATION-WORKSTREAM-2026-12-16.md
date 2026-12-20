@@ -360,3 +360,43 @@ so the local report can preserve the reason instead of silently degrading to a
 diagnostic-write failure. This is a safety and test-contract correction, **not**
 a signature-image display fix. No Ubuntu/UNO integration test has been run for
 this update, and automatic graphic replacement remains disabled.
+
+## 2026-12-20 native call-site recheck and exact-head CI
+
+The downloaded `emwat-caption-geometry-trace` artifact (workflow run
+`48982356868`, artifact `16620605747`) was unpacked and the bounded
+`AddImagesToDoc` procedure was re-read directly.
+
+- `AddImagesToDoc` at `0x004C0410–0x004C054F` reads the XML field MIME
+  property through the field interface and compares it with the exact
+  `image/*` marker. Only that branch calls `GetCaptionItemFont` at
+  `0x004C19C0`; other MIME values bypass this caption-image path.
+- The call passes the current Word `Fields` interface, the caller-provided
+  field/index context and the XML field object. This confirms that native
+  caption processing is entered from a field-aware document operation; it
+  does not establish a Linux Writer graphic name or prove that the passed
+  index equals a Writer enumeration index.
+- Inside `GetCaptionItemFont`, the same indexed `TStringList` path item is
+  read for `EmbedTextToImage` and then supplied as the JPEG destination to
+  `ProcessWords`. Successful rasterization is followed by
+  `FillMSWFields`; the bounded call sequence still does not expose a direct
+  picture-insertion operation or prove the generated JPEG's final Word
+  graphic/field association.
+- The missing same-document crosswalk therefore remains the release blocker.
+  No production mapping or graphic mutation is enabled on the basis of this
+  recheck.
+
+Exact-head PR #81 CI for commit `d3c5da474adedd92ed2ff15dd62d3b80b31474d2`
+has now completed successfully:
+
+- Python bridge: 526 tests passed, 14 skipped.
+- LibreOffice UNO round-trip: 50 tests passed, including real Writer
+  document open/export and primary-profile cases.
+- Application package lifecycle: build, install, upgrade and removal passed.
+- Ubuntu 26.04 offline bundle: build, clean-container installation with
+  networking disabled, and UNO binding metadata verification passed.
+
+These hosted checks validate the branch's regression and packaging
+contracts. They do **not** contain the missing real Almas signature-image
+fixture or demonstrate that a signature image appears in a final letter.
+Automatic signature graphic replacement remains disabled.
