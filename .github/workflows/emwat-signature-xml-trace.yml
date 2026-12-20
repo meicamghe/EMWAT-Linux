@@ -1,0 +1,98 @@
+name: EMWAT signature XML field trace
+
+on:
+  push:
+    paths:
+      - '.github/workflows/emwat-signature-xml-trace.yml'
+      - 'analysis-input/EmwatMethods.bpl1'
+      - 'tools/analyze_emwat_td32.py'
+      - 'tools/list_td32_symbols.py'
+      - 'tools/trace_td32_procedure.py'
+      - 'tools/trace_td32_callers.py'
+      - 'tools/scan_pe_pointer_refs.py'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: emwat-signature-xml-${{ github.ref }}-${{ github.sha }}
+  cancel-in-progress: false
+
+jobs:
+  trace-xml-field-contract:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pip install pefile capstone
+      - name: Index XML field and WordViewer symbols
+        run: |
+          mkdir -p parallel-re/signature-xml
+          python tools/list_td32_symbols.py analysis-input/EmwatMethods.bpl1 \
+            TXMLFieldType TXMLFieldsType IXMLFieldType TWordViwer \
+            GetXmlFieldInfo FillField AddImagesToDoc GetCaptionItemFont \
+            > parallel-re/signature-xml/symbol-index.md
+      - name: Trace XML field getters, collection accessors, and field consumers in parallel
+        shell: bash
+        run: |
+          python - <<'PY'
+          from concurrent.futures import ThreadPoolExecutor, as_completed
+          from pathlib import Path
+          import re
+          import subprocess
+          import sys
+
+          binary = "analysis-input/EmwatMethods.bpl1"
+          source = Path("parallel-re/signature-xml/symbol-index.md").read_text()
+          selected = []
+          pattern = re.compile(r"^\|\s*\x60(0x[0-9A-Fa-f]+)\x60\s*\|\s*(\d+)\s*\|[^|]*\|\s*\d+\s*\|\s*\x60([^\x60]+)\x60\s*\|")
+          for line in source.splitlines():
+              match = pattern.match(line)
+              if not match:
+                  continue
+              address, _size, symbol = match.groups()
+              if any(token.lower() in symbol.lower() for token in (
+                  "TXMLFieldType@", "TXMLFieldsType@", "GetXmlFieldInfo",
+                  "FillField", "AddImagesToDoc", "GetCaptionItemFont"
+              )):
+                  selected.append((address, symbol))
+          selected = sorted(set(selected))
+          out = Path("parallel-re/signature-xml")
+          (out / "selected-symbols.txt").write_text(
+              "\n".join(f"{address} {symbol}" for address, symbol in selected) + "\n"
+          )
+          if not selected:
+              raise SystemExit("No XML field/WordViewer TD32 symbols were resolved")
+
+          def trace(item):
+              address, symbol = item
+              safe = address.replace("0x", "")
+              for script, suffix in (
+                  ("tools/trace_td32_procedure.py", "procedure"),
+                  ("tools/trace_td32_callers.py", "callers"),
+                  ("tools/scan_pe_pointer_refs.py", "pointers"),
+              ):
+                  subprocess.run([
+                      sys.executable, script, binary, address,
+                      str(out / f"{suffix}-{safe}.md")
+                  ], check=True)
+              return address, symbol
+
+          with ThreadPoolExecutor(max_workers=8) as pool:
+              futures = [pool.submit(trace, item) for item in selected]
+              for future in as_completed(futures):
+                  address, symbol = future.result()
+                  print(f"traced {address} {symbol}")
+          print(f"signature XML targets traced: {len(selected)}")
+          PY
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          retention-days: 30
+          name: emwat-signature-xml-trace
+          path: parallel-re/signature-xml/
+          if-no-files-found: error
