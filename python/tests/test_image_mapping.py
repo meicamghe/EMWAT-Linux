@@ -22,11 +22,13 @@ def catalog(
     anchor_markers=None,
     field_offsets=None,
     field_offsets_by_index=None,
+    field_anchor_lengths=None,
     graphic_offsets=None,
 ):
     anchor_markers = anchor_markers or {}
     field_offsets = field_offsets or {}
     field_offsets_by_index = field_offsets_by_index or {}
+    field_anchor_lengths = field_anchor_lengths or {}
     graphic_offsets = graphic_offsets or {}
     text_fields = tuple(
         WriterTextFieldInfo(
@@ -36,6 +38,7 @@ def catalog(
             custom_property_name=name,
             enumeration_index=index,
             anchor_start_offset=field_offsets_by_index.get(index, field_offsets.get(name)),
+            anchor_text_length_chars=field_anchor_lengths.get(name),
         )
         for index, name in enumerate(field_names)
     )
@@ -193,6 +196,26 @@ class WordImageMappingTests(unittest.TestCase):
         self.assertEqual(report.candidates[0].writer_graphic_name, "Image1")
         self.assertEqual(report.candidates[0].matched_member, "SignOfSignerEnd0")
         self.assertEqual(report.candidates[0].match_kind, "twin_end_anchor_offset")
+
+    def test_maps_cached_includepicture_graphic_at_end_of_docproperty_result(self):
+        # A nested Word field of the form
+        # INCLUDEPICTURE "{ DOCPROPERTY SignOfSignerEnd0 }" \d
+        # imports into Writer with the graphic anchored at the end of the
+        # DOCPROPERTY result range, not at its start.
+        report = inspect_word_image_mapping(
+            config("<field id='SignOfSignerStart0†SignOfSignerEnd0' mimetype='image/png'/>"),
+            catalog(
+                "Image1",
+                field_names=("SignOfSignerStart0", "SignOfSignerEnd0"),
+                field_offsets={"SignOfSignerStart0": 7, "SignOfSignerEnd0": 10},
+                field_anchor_lengths={"SignOfSignerStart0": 3, "SignOfSignerEnd0": 31},
+                graphic_offsets={"Image1": 41},
+            ),
+        )
+        self.assertEqual(len(report.candidates), 1)
+        self.assertEqual(report.candidates[0].writer_graphic_name, "Image1")
+        self.assertEqual(report.candidates[0].match_kind, "twin_end_anchor_offset")
+        self.assertEqual(report.candidates[0].occurrence_index, 0)
 
     def test_maps_unique_graphic_inside_exact_twin_range_as_review_candidate(self):
         report = inspect_word_image_mapping(
