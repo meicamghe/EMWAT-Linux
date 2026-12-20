@@ -200,7 +200,19 @@ def main():
             lines.append(f"- Implementing class: {name}; VMT: 0x{vmt:08X}; interface VTable: 0x{vt:08X}; IOffset: 0x{ioffset:X}")
             vr=va_raw(vt)
             if vr is None: continue
-            slot_count = 60 if interface_name.startswith(("IXMLField", "IXMLFields", "IXMLWord", "IXMLDocument", "IXMLNode", "IXMLNamedNodeMap", "IXMLNodeCollection", "IXMLRoot")) else 12
+            word_collection_interfaces = (
+                "Fields", "Field", "_Document", "Document", "Range", "_Range",
+                "StoryRanges", "StoryRange", "FormFields", "FormField",
+                "Selection", "Tables",
+            )
+            slot_count = (
+                100 if interface_name in word_collection_interfaces
+                else 60 if interface_name.startswith((
+                    "IXMLField", "IXMLFields", "IXMLWord", "IXMLDocument",
+                    "IXMLNode", "IXMLNamedNodeMap", "IXMLNodeCollection", "IXMLRoot",
+                ))
+                else 12
+            )
             lines.append(f"- Interface vtable slots ({slot_count} entries sampled; slots 0-2 are IUnknown):")
             for slot in range(slot_count):
                 target=u32(blob,vr+slot*4)
