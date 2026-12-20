@@ -100,3 +100,27 @@ getter symbols: Get_Mimetype passes `id`, Get_Encryption passes
 `separator`. This cross-module repetition makes a one-off disassembly
 labeling accident less likely, but still does not identify which generated
 interface implementation is reached at each `GetXmlFieldInfo` callsite.
+
+
+## Follow-up — concrete IXMLFieldType slots resolved (2026-12-20)
+
+The interface table is now decoded. For `WordConfigRequestXML.IXMLFieldType`,
+VMT `0x004751E4` implements interface VTable `0x00475084` (IOffset
+`0x50`). The property-reading slots are established by their thunk targets
+and the actual body behavior:
+
+| Interface slot | Target body | Attribute read |
+|---|---:|---|
+| `+0xB0` | `0x004785E8` | `mimetype` |
+| `+0xB4` | `0x00478730` | `encryption` |
+| `+0xB8` | `0x00478880` | `separator` |
+| `+0xBC` | `0x004789C8` | `concator` |
+| `+0xC0` | `0x00478B10` | `paramId` |
+| `+0xC4` | `0x00478C50` | `IsNew` |
+| `+0xC8` | `0x00478568` | `id` |
+
+Thus `GetXmlFieldInfo+0x004BE6DB` calling interface slot `+0x34`
+does not read `paramId`; it reaches XMLRTL helper `0x0044B5B8`.
+The actual `paramId` reader is `+0xC0`. The TD32 procedure labels for
+these generated accessors are shifted/misleading, so body literals and
+interface thunks—not symbol names alone—are the reliable evidence.
