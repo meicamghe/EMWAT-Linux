@@ -292,7 +292,10 @@ def main():
                             lines.append("    - Interface vtable is not mapped to raw data")
                             continue
                         for method_index in range(128):
-                            method_va = u32(blob, interface_raw + method_index * 4)
+                            method_offset = interface_raw + method_index * 4
+                            if method_offset + 4 > len(blob):
+                                break
+                            method_va = u32(blob, method_offset)
                             method_raw = va_to_raw(pe, method_va)
                             method_names = by_va.get(method_va, [])
                             if not method_names:
