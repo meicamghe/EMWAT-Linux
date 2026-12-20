@@ -820,7 +820,7 @@ The previous unresolved `GetXmlFieldInfo` call at
 - The thunk adjusts the interface pointer by `-0x50` and jumps to
   `0x0044B5B8`, which is an import thunk through IAT `0x006302A4`.
   The import table resolves that IAT slot to
-  `rtl230.bpl!TXMLNode.FindNamespaceDecl(UnicodeString)`.
+  `rtl230.bpl!TXMLNode.GetNodeName(UnicodeString)`.
 - The same VMT's slot 89 (byte offset `+0x164`) points to
   `0x0044B500`, an import thunk through IAT `0x006302B0`, resolved to
   `rtl230.bpl!TXMLNode.CreateChildNode(IDOMNode)`.
@@ -885,3 +885,27 @@ The expanded interface trace now includes `IXMLNode`, `IXMLNodeList`
 and `IXMLNamedNodeMap` RTTI so the `TWordViwer+0x40` and child-list
 interface slots can be named from their concrete vtables. This distinction
 is required before reproducing optional text embedding in the Linux path.
+
+
+### Import-thunk correction: XML node-name lookup and setter-shaped bodies
+
+A second pass decoded the exact import table entries for the interface
+thunks. The `+0x34` thunk target `0x0044B5B8` jumps through IAT
+`0x00630254`, which resolves to
+`rtl230.bpl!TXMLNode.GetNodeName()` (not FindNamespaceDecl).
+The `+0x164` thunk target `0x0044B500` jumps through IAT
+`0x006302B0`, resolving to
+`rtl230.bpl!TXMLNode.CreateChildNode(IDOMNode)`.
+
+The same import crosswalk also changes how the shifted getter-literal
+finding must be described. The TD32-labelled bodies
+`Get_Mimetype`, `Get_Encryption`, `Get_Separator`,
+`Get_Concator`, `Get_ParamId`, and `Get_IsNew` call the import thunk
+`0x0044B4C0`, whose IAT `0x006302D0` is
+`TXMLNode.SetAttribute(UnicodeString, OleVariant)`. Their respective
+UTF-16 name literals are `id`, `mimetype`, `encryption`,
+`separator`, `concator`, and `paramId`. Thus the bodies are
+setter-shaped at this callsite; do not describe them as proven attribute
+reads. The TD32 symbols and the interface-vtable targets are established,
+but the generated accessor semantics/return-value path still need
+reconciliation before changing the Linux XML parser.
