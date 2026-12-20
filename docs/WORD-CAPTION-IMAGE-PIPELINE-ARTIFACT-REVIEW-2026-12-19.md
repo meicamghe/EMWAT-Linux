@@ -1420,6 +1420,31 @@ does not authorize automatic signature mapping. The independent gates for
 native field occurrence mapping and the imported Writer graphic anchor
 remain in force.
 
+## Custom-property record layout — 2026-12-20
+
+The new VMT field-table trace identifies the value type stored in
+`TWordViwer+0x64` (`docCustomDocumentProperties`) as
+`TDocumentCProperty`, in a
+`TDictionary<System.UnicodeString, TDocumentCProperty>`. Its instance size is
+`0x1C`; the published field table identifies:
+
+- `Index: Integer` at object offset `+0x04`.
+- `Prop: OleVariant` at object offset `+0x08`.
+
+This corrects the earlier assumption that the dictionary value was simply an
+image-path string. The native structure is a keyed record carrying an integer
+index and a variant property value. `FillImageField` looks up against the
+`TWordViwer+0x64` dictionary and reads the record's `Index` field before
+continuing through its field-update path.
+
+The raw VMT field table also contains adjacent XML config record layouts:
+`TXmlWordConfigField` has `Index` and `Field`; the twin-field record has
+`Index`, `Field1Name`, and `Field2Name`. Their exact type descriptors
+and the dictionary helper call semantics are being traced separately. Do not
+equate `TDocumentCProperty.Index` with a `signData` segment index until the
+dictionary construction and the `TStringList` path-selection calls are
+closed by the next trace.
+
 ## Writer anchor endpoint investigation (2026-12-20)
 
 An earlier analysis note recorded an ad-hoc synthetic DOCX import experiment
