@@ -1255,3 +1255,57 @@ loss. In particular:
 
 This also means no change to signature mapping policy: no Writer graphic
 mutation is enabled from this trace alone.
+
+
+## Native signData payload-to-Word-field crosswalk (2026-12-20)
+
+The focused helper trace at workflow run `50618110631` establishes the
+payload staging step:
+
+- `PrintWordDoc` at `0x004C17CC` receives the decoded segment string and
+  an output-path variable. It obtains a `.jpg` suffix, creates a
+  `TFileStream` in create mode, writes the segment bytes, and returns a
+  success/failure flag. The caller appends the resulting path to the
+  per-call `TStringList`.
+- This matches the Linux external-parameter staging behavior: decode the
+  segment, write its bytes to a temporary JPEG-suffixed file, and retain
+  the path. Payload staging is not the remaining insertion gap.
+
+The native field selection path is now clearer:
+
+1. `GetDocFieldIndex` normalizes the current Word field code through
+   `0x004BC170`, extracts the `DOCPROPERTY` property name, and tests the
+   exact pattern `^sign.*end[0-2]?[0-9]?$`.
+2. It calls `FillTwinFields` with the expected property name. That routine
+   searches the Word `Fields` collection and compares normalized property
+   names case-insensitively; it returns the concrete matching Word field
+   index.
+3. `AddImagesToDoc` reads the XML field MIME value and enters the image
+   path only for `image/*`. The request-XML interface slot `+0xB0`
+   dispatches to the body at `0x0061A634`, which reads the
+   `mimetype` attribute (the TD32 symbol is named `Set_Mimetype`; its
+   behavior, not its symbol prefix, is authoritative).
+4. `GetCaptionItemFont` reads the field's `paramId` through interface
+   slot `+0xC0`, compares it with `signData`, reads the segment separator
+   through `+0xB8`, and the encoding/encryption descriptor through
+   `+0xB4`. It creates the JPEG path list and calls `FillMSWFields`.
+5. `FillMSWFields` stores a record in the `+0xE8` array keyed by the
+   current Word field's normalized property name. Its linked `+0xEC`
+   record carries the twin/expected field name and a `TStringList` of
+   staged JPEG paths.
+6. `FillImgFldsForPrint` later normalizes each Word field name, uses
+   `CollectFieldsSets` to find the `+0xE8` record, follows its secondary
+   index to the associated `+0xEC` record, and passes that path list into
+   `WordAppDocumentBeforeClose` / `GetXmlFieldInfo`.
+
+This explains why `paramId=signData` need not be present on every
+individual `SignOf...End` field: the native code uses a separate
+field-name/twin-field crosswalk. It also disproves the earlier direct
+`+0x34 = Get_ParamId` assumption: in the XML-node path, `+0x34` on the
+returned interface is `GetNodeName`; `0x00401358` is the
+UnicodeString-to-WideString conversion helper.
+
+**Still not proven:** the exact rule that selects a particular path-list
+occurrence for a particular Writer graphic object, and the ownership of
+that graphic relative to the imported Writer field range. No automatic
+Writer graphic mutation is enabled until those two links are proven.
