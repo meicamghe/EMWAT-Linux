@@ -1649,7 +1649,7 @@ class LibreOfficeIntegrationTests(unittest.TestCase):
                 adapter._cleanup(handle)
 
 
-    def test_insert_inline_graphic_at_named_docproperty_field_anchor(self):
+    def test_insert_inline_graphic_at_named_docproperty_field_result_end(self):
         import uno
 
         archive = io.BytesIO()
@@ -1753,8 +1753,10 @@ class LibreOfficeIntegrationTests(unittest.TestCase):
                 )
                 graphic.setPropertyValue("Width", 1000)
                 graphic.setPropertyValue("Height", 1000)
+                self.assertIsNotNone(field_before.anchor_start_offset)
+                self.assertIsNotNone(field_before.anchor_text_length_chars)
                 cursor = handle.document.getText().createTextCursorByRange(anchor)
-                cursor.collapseToStart()
+                cursor.collapseToEnd()
                 handle.document.getText().insertTextContent(cursor, graphic, False)
 
                 after = adapter.inspect_document(handle)
@@ -1766,8 +1768,8 @@ class LibreOfficeIntegrationTests(unittest.TestCase):
                 self.assertTrue(inserted.graphic_data_available)
                 self.assertEqual(
                     inserted.anchor_start_offset,
-                    field_before.anchor_start_offset,
-                    "graphic_not_inserted_at_named_field_start",
+                    field_before.anchor_start_offset + field_before.anchor_text_length_chars,
+                    "graphic_not_inserted_at_named_field_result_end",
                 )
                 self.assertIn(
                     "SignOfSenderEnd",
