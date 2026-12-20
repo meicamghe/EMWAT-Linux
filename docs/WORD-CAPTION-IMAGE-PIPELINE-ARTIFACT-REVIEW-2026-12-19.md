@@ -984,3 +984,48 @@ trace is targeting this `+0x144` method to identify its owning interface
 and concrete method name. Keep the distinction between XML image-field
 registration, the staged JPEG path list, and actual Word/Writer graphic
 insertion until that method is resolved.
+
+
+## XML node helpers and native Word-field key (2026-12-20)
+
+The XMLRTL package-import scan resolves the two long-overload calls in
+`GetXmlFieldInfo`:
+
+- `IXMLFieldType` slot `+0x164` -> thunk `0x0044B500` ->
+  `xmlrtl230.bpl!TXMLNode.CreateChildNode`.
+- `IXMLFieldType` slot `+0x34` -> thunk `0x0044B5B8` ->
+  `xmlrtl230.bpl!TXMLNode.GetNodeName`.
+
+So the loop is using XML node wrappers and node names; it is not reading
+`ParamId` through `+0x34`. The external parameter selection remains the
+separate `IXMLFieldType+0xC0` read of `paramId="signData"`.
+
+The Word-side identity key is now also established:
+
+1. `GetDocFieldIndex` / `FillTwinFields` normalize the live Word
+   `Field.Code.Text`, extract the `DOCPROPERTY` property name and compare
+   it case-insensitively.
+2. `AddImagesToDoc` passes the selected field/property name into
+   `GetCaptionItemFont`.
+3. `FillMSWFields` stores that string as the key in 16-byte records in
+   `TWordViwer+0xE8`, with a corresponding entry in `+0xEC` holding the
+   per-field `TStringList` and associated values.
+4. `CollectFieldsSets` compares the stored key to the current
+   `DOCPROPERTY` name using `System.SysUtils.CompareText`.
+5. `WordAppDocumentBeforeClose` uses that record to recover the correct
+   list and calls `GetXmlFieldInfo` for the current Word Field index.
+
+This proves the native mapping is keyed by the exact Word
+`DOCPROPERTY` property name (case-insensitive), with per-key list state;
+it is not a global image-order guess. The Linux Writer port must preserve
+that key and occurrence association. It must not reuse Word's 1-based
+Fields index as a Writer UNO index.
+
+### Remaining Linux/Writer boundary
+
+The native Word key is known, but the equivalent Writer graphic ownership
+is not yet proven on the actual Almas template. The safe next step is to
+crosswalk the exact custom-field `Name` to its Writer text-field range and
+then prove which existing graphic object belongs to that range. No
+production graphic mutation is enabled until that Writer-side ownership is
+deterministic.
