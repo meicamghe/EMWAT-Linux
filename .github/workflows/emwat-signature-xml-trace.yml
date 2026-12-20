@@ -165,6 +165,16 @@ jobs:
               subprocess.run(args,stdout=out,stderr=subprocess.STDOUT,check=True)
           print(f"XMLRTL package import IAT targets: {len(targets)}")
           PY
+      - name: Trace native Word image-field update routines
+        shell: bash
+        run: |
+          for target in 0x004BC30C 0x004BC980; do
+            suffix="${target#0x}"
+            python tools/trace_td32_procedure.py analysis-input/EmwatMethods.bpl1 \
+              "$target" "parallel-re/signature-xml/procedure-$suffix.md" || true
+            python tools/trace_td32_callers.py analysis-input/EmwatMethods.bpl1 \
+              "$target" "parallel-re/signature-xml/callers-$suffix.md" || true
+          done
       - name: Resolve XML item-to-node conversion and lookup slots
         shell: bash
         run: |
