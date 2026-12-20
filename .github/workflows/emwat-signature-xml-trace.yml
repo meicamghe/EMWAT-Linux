@@ -39,7 +39,9 @@ jobs:
           mkdir -p parallel-re/signature-xml
           python tools/list_td32_symbols.py analysis-input/EmwatMethods.bpl1 \
             TXMLFieldType TXMLFieldsType IXMLFieldType TWordViwer \
-            GetXmlFieldInfo FillField AddImagesToDoc GetCaptionItemFont \
+            GetXmlFieldInfo FillField AddImagesToDoc GetCaptionItemFont GetCaptionItems \
+            EmbedTextToImage ProcessWords FillMSWFields SetFieldValue FillImgFldsForPrint \
+            WordAppDocumentBeforeClose CollectFieldsSets GetDocFieldIndex FillTwinFields \
             > parallel-re/signature-xml/symbol-index.md
 
           python tools/resolve_delphi_vmt_slots.py analysis-input/EmwatMethods.bpl1 \
@@ -68,7 +70,10 @@ jobs:
               address, _size, symbol = match.groups()
               if any(token.lower() in symbol.lower() for token in (
                   "TXMLFieldType@", "TXMLFieldsType@", "GetXmlFieldInfo",
-                  "FillField", "AddImagesToDoc", "GetCaptionItemFont"
+                  "FillField", "AddImagesToDoc", "GetCaptionItemFont", "GetCaptionItems",
+                  "EmbedTextToImage", "ProcessWords", "FillMSWFields", "SetFieldValue",
+                  "FillImgFldsForPrint", "WordAppDocumentBeforeClose", "CollectFieldsSets",
+                  "GetDocFieldIndex", "FillTwinFields"
               )):
                   selected.append((address, symbol))
           selected = sorted(set(selected))
