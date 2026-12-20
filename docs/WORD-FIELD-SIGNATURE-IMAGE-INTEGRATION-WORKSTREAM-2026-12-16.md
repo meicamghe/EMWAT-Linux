@@ -717,3 +717,65 @@ at the two `GetCaptionItemFont` call sites separately from the
 `ProcessWords` JPEG output into the Word document/field refresh boundary.
 Do not enable Writer graphic mutation based on the shared resolver or the
 print callback.
+
+### Caller-context split for the two caption-path GetXmlFieldInfo calls (2026-12-20)
+
+The two direct calls from `GetCaptionItemFont` have now been compared in
+their surrounding control flow, rather than treated as interchangeable:
+
+- At `0x004C1A82`, execution reaches the resolver from the early branch after
+  the caption-item VMT call at `+0x50` has produced a null output and the
+  WordViewer `+0xF4` external-parameter string is also null. The branch
+  condition is explicit at `0x004C1A12–0x004C1A1F`; when either value is
+  non-null, execution instead jumps to the signData parsing path at
+  `0x004C1A8F`. The resolver receives EAX=self (WordViewer), EDX=the
+  WordViewer `+0x48` string, and ECX=the local string built at
+  `[ebp-0x40]`; its AL result is stored at `[ebp-0x1D]`.
+- At `0x004C2329`, execution is later in the signData path, after the
+  per-segment loop and the call to `FillMSWFields` at `0x004C2294`.
+  It again passes EAX=self and EDX=WordViewer `+0x48`, but ECX now points
+  to a different local string, `[ebp-0x114]`. Its AL result is stored in
+  the same local status byte. The surrounding path reaches this second
+  resolver after the loop's completion path, not from the early null-data
+  branch.
+- The print callback at `0x004CCCC9` is a third context: it loads two
+  strings from the callback frame and invokes the same resolver, then
+  returns its result to `FillImgFldsForPrint`. It must remain distinct from
+  both caption-path calls.
+
+The useful correction is that the two caption-path calls share the same
+WordViewer instance and EDX source string, but **not** the same ECX lookup
+string or control-flow precondition. Treating the second call as a repeat
+of the first would erase the distinction between the empty/no-external-data
+fallback and the post-signData processing branch. The current trace does not
+yet identify the semantic names of either local lookup string or prove that
+either call creates/replaces a graphic. No Writer target mapping follows from
+these calls alone.
+
+### ProcessWords output boundary tightened (2026-12-20)
+
+The successful `ProcessWords` tail confirms the staged path is an output
+destination for an image rewrite:
+
+- The caller `GetCaptionItemFont` passes the selected local image-list path
+  to `ProcessWords` at `0x004C2259`, and exits the current operation if
+  the returned status byte is nonzero.
+- Inside `ProcessWords`, the image-engine object is finalized through
+  `0x004B0304` at `0x004C5668`; the saved output path is then loaded from
+  the caller's saved string argument and passed to
+  `PKIECtrl23.bpl!TImageEnIO.SaveToFileJpeg` through thunk
+  `0x004B030C` at `0x004C5684`.
+- On the normal tail, the procedure returns its status byte at
+  `0x004C57DB–0x004C57E5`. The caller tests that status before advancing
+  to the next path and, after the loop, submits the grouped path list and
+  resolution metadata to `FillMSWFields`.
+
+This closes the file-output boundary as
+`staged JPEG path → ImageEnIO.SaveToFileJpeg(path) → status → grouped
+FillMSWFields record`. It still does not identify a Word `InlineShape`
+creation call or an equivalent UNO graphic operation in this bounded
+procedure. The saved JPEG is therefore confirmed as a processed file
+artifact, not yet as a specific embedded graphic object. The next required
+native evidence is the consumer that reads the grouped `+0xEC` record and
+materializes or refreshes the corresponding Word field result; the Writer
+adapter remains read-only for inferred signature candidates.
