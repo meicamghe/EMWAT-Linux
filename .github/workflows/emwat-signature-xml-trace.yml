@@ -11,6 +11,9 @@ on:
       - 'tools/trace_td32_callers.py'
       - 'tools/scan_pe_pointer_refs.py'
       - 'tools/resolve_delphi_vmt_slots.py'
+      - 'tools/trace_delphi_interfaces.py'
+      - 'tools/trace_pe_target.py'
+      - 'tools/scan_bpl_package_imports.py'
   pull_request:
   workflow_dispatch:
 
@@ -41,6 +44,9 @@ jobs:
 
           python tools/resolve_delphi_vmt_slots.py analysis-input/EmwatMethods.bpl1 \
             parallel-re/signature-xml/delphi-vmt-interface-map.md
+
+          python tools/trace_delphi_interfaces.py analysis-input/EmwatMethods.bpl1 \
+            parallel-re/signature-xml/interface-tables.md
       - name: Trace XML field getters, collection accessors, and field consumers in parallel
         shell: bash
         run: |
@@ -93,6 +99,29 @@ jobs:
                   address, symbol = future.result()
                   print(f"traced {address} {symbol}")
           print(f"signature XML targets traced: {len(selected)}")
+          PY
+
+      - name: Resolve XML interface helper imports
+        shell: bash
+        run: |
+          for helper in 0x0044B5B8 0x0044B5A0 0x0044B570 0x0044B5D0 0x0044B5E0 0x0044B5C0 0x0044B5F0 0x0044B560 0x0044B590 0x0044B4B0 0x0044B488 0x0044B4D8 0x0044B4C0; do
+            safe=${helper#0x}
+            python tools/trace_pe_target.py analysis-input/EmwatMethods.bpl1 "$helper" \
+              "parallel-re/signature-xml/xmlrtl-helper-$safe.md" 48 || true
+          done
+          python - <<'PY'
+          from pathlib import Path
+          import re, subprocess, sys
+          targets=set()
+          for path in Path("parallel-re/signature-xml").glob("xmlrtl-helper-*.md"):
+              text=path.read_text(errors="replace")
+              for match in re.finditer(r"jmp dword ptr \\[0x([0-9A-Fa-f]+)\\]", text):
+                  targets.add(int(match.group(1),16))
+          args=["python","tools/scan_bpl_package_imports.py","analysis-input/EmwatMethods.bpl1"]
+          args.extend(f"0x{x:08X}" for x in sorted(targets))
+          with open("parallel-re/signature-xml/xmlrtl-package-imports.md","w") as out:
+              subprocess.run(args,stdout=out,stderr=subprocess.STDOUT,check=True)
+          print(f"XMLRTL package import IAT targets: {len(targets)}")
           PY
       - uses: actions/upload-artifact@v4
         if: always()
