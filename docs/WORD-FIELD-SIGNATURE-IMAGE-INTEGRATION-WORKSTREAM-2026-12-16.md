@@ -896,3 +896,19 @@ objects, and skip automatic graphic mutation. The next trace targets are
 the XML interface getter implementations called by `GetXmlFieldInfo`,
 the exact companion-record list-item selection, and the Word-side
 `FillImageField` destination operation.
+
+### WordXP field-result setter crosswalk (2026-12-21)
+
+The existing WordXP.pas type-library crosswalk resolves the destination
+semantics of `FillImageField` (0x004BC30C): `Field.Get_Result` at slot
+`+0x40` returns a Range; `Range.Set_Text(value)` at slot `+0x20`
+writes the prepared value; `Field.Set_Locked(True)` at slot `+0x38`
+locks the field. If protection is active, `_Document.Unprotect`
+(`+0x2F0`) and `_Document.Protect` (`+0x2EC`) bracket the same write.
+
+Therefore the native routine is a field-result text setter, not a proven
+`InlineShapes.AddPicture` or graphic replacement call. The upstream
+`GetXmlFieldInfo → FillTextField(ECX=0) → FillImageField` chain is now
+confirmed, but the exact prepared string, subsequent Word field refresh,
+and equivalent Writer range/graphic ownership remain open. The Writer
+adapter remains staged-only and must not mutate graphics by guessed order.
