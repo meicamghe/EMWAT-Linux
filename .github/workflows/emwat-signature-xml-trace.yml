@@ -277,6 +277,10 @@ jobs:
               "0x004C009C", "0x004C02EC", "0x004C0410", "0x004C17CC",
               "0x004C19C0", "0x004C2B20", "0x004C2EFC", "0x004C4DBC", "0x004BFDB0",
               "0x004CB5E4", "0x004CCBBC", "0x004D1148",
+              # The class VMT pointer scan is needed to find the actual
+              # TDocumentCProperty allocator/initializer; its VMT has no
+              # TD32-bounded constructor method.
+              "0x004B05A8",
           )
           skipdata_targets = (
               "0x004BC30C", "0x004BC2C4", "0x004BC980", "0x004BCA88", "0x004BFC18",
