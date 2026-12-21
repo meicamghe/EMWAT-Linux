@@ -1491,34 +1491,35 @@ associated per-field image collection from `ImgFieldsList` at `+0xEC`.
 It passes the selected collection into `FillTextField`; the latter calls
 `FillImageField`. In `FillImageField`, the native code looks up the
 `TDocumentCProperty` record in `docCustomDocumentProperties` at
-`+0x64`, reads its `Index`, and performs collection access using the
-field-name string and that index before invoking the Word Field interface
-through slots `+0x2F0` and `+0x2EC`.
+`+0x64`, reads its `Index`, and uses that ordinal in the Word document's
+field-access/update call chain through the unresolved interface slots
+`+0x2F0` and `+0x2EC`. The routine separately uses the field-name string
+to access the per-field image collection supplied by `ImgFieldsList`.
+The current disassembly does **not** show the Word-field ordinal being passed
+to the image-list accessor; these are two distinct lookups.
 
 This closes the previously missing *structural* join:
-`SignData` entries are paired with XML config-field records; those records
-carry a field name and index; the print updater uses the field-name keyed
-custom-property record and index to retrieve the image value from the
-per-field image collection.
+`SignData` entries are paired with XML config-field records; the print
+updater uses the field-name keyed custom-property record to locate the Word
+field ordinal, while the field-name keyed image collection supplies the
+corresponding image value. Both paths converge in `FillImageField`.
 
 ### Remaining proof boundary
 
 The native chain is now much narrower. `GetDocFieldIndex` initializes its
 XML-field loop counter to `1`, passes that value to the XML-field collection,
-and builds an integer Variant from the same counter before the custom-field
-dictionary insertion path. This establishes a one-based source field ordinal
-at dictionary construction. It does **not** yet prove that the later image
-collection accessor consumes that ordinal unchanged; the `FillImageField`
-collection getter may perform a one-based/zero-based conversion internally.
+and builds the integer ordinal used by the custom-field dictionary path.
+This is a one-based Word-field ordinal; it must not be conflated with the
+index used to retrieve a path from the per-field image collection.
 
 Two details still need exact confirmation before activating automatic Writer
 updates:
 
-1. The complete `SetFieldValue` storage semantics (including whether the
-   config `Index` is copied unchanged into `TDocumentCProperty.Index`,
-   and the exact per-field list mutation).
-2. The exact conversion and ordering between the one-based XML field ordinal,
-   split `SignData` entries, and the per-field image collection accessor.
+1. The complete `SetFieldValue` and custom-property storage semantics,
+   including how the XML config-field identity becomes the key used by
+   `docCustomDocumentProperties`.
+2. The exact ordering/index conversion that joins the `SignData` segments,
+   XML config-field records, and the separate per-field image collection.
 
 The Word Field COM slots are also still unresolved by name. Do not treat
 `+0x2EC`/`+0x2F0` as a named property setter until their interface type
