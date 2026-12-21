@@ -1518,7 +1518,7 @@ The remaining issue is the exact ordinal/key assignment inside the
 through the DOCX import into Writer.
 
 A separate small routine, `FillField` (`0x004BC2C4`), only appends a
-UnicodeString to the `TWordViwer+0x60` `FieldsArray`; it does not mutate a
+UnicodeString to the `TWordViwer+0x60` `ActiveFields`; it does not mutate a
 Word COM Field or a `TDocumentCProperty` record. The XML-field setter
 `SetFieldValue` (`0x004BFDB0`) likewise operates on a
 `TXmlWordConfigField`, not the custom-property dictionary.
