@@ -1995,6 +1995,39 @@ class LibreOfficeIntegrationTests(unittest.TestCase):
                     mapping.candidates[0].writer_graphic_name,
                     cached_graphic.name,
                 )
+
+                # Exercise the actual imported cached INCLUDEPICTURE object,
+                # not a synthetic Writer graphic. The explicit target comes
+                # from this fixture's unique, measured field-result endpoint;
+                # it does not assert native signData occurrence equivalence.
+                from emwat_linux.word_assets import WriterGraphicUpdate
+
+                original_anchor = cached_graphic.anchor_start_offset
+                original_width = cached_graphic.width
+                original_height = cached_graphic.height
+                adapter.apply_writer_graphic_updates(
+                    handle,
+                    (
+                        WriterGraphicUpdate(
+                            field_index=0,
+                            field_id="SignOfSenderStart†SignOfSenderEnd",
+                            target_name=cached_graphic.name,
+                            mimetype="image/png",
+                            data=png_payload,
+                            occurrence_index=0,
+                        ),
+                    ),
+                )
+                updated_catalog = adapter.inspect_document(handle)
+                updated_graphic = next(
+                    item for item in updated_catalog.graphic_object_details
+                    if item.name == cached_graphic.name
+                )
+                self.assertTrue(updated_graphic.graphic_data_available)
+                self.assertEqual(updated_graphic.anchor_start_offset, original_anchor)
+                self.assertEqual(updated_graphic.width, original_width)
+                self.assertEqual(updated_graphic.height, original_height)
+                self.assertEqual(updated_graphic.graphic_url_kind, "file")
             finally:
                 if handle.process.poll() is None:
                     adapter._cleanup(handle)
