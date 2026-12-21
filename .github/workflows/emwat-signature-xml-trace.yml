@@ -458,6 +458,19 @@ jobs:
               "$target" "parallel-re/signature-xml/xml-field-getter-callers-$suffix.md" || true
           done
 
+      - name: Trace Word-side image-field dispatch and COM slots
+        shell: bash
+        run: |
+          python tools/trace_td32_procedure.py analysis-input/EmwatMethods.bpl1 \
+            0x004BC30C parallel-re/signature-xml/FillImageField-4BC30C.md --skip-data || true
+          python tools/trace_td32_callers.py analysis-input/EmwatMethods.bpl1 \
+            0x004BC30C parallel-re/signature-xml/callers-FillImageField-4BC30C.md || true
+          python tools/trace_pe_target.py analysis-input/EmwatMethods.bpl1 \
+            0x004BC30C parallel-re/signature-xml/FillImageField-4BC30C-context.md 260 || true
+          python tools/scan_td32_indirect_vtable_calls.py analysis-input/EmwatMethods.bpl1 \
+            parallel-re/signature-xml/word-image-field-com-dispatch-slots.md \
+            0x2EC 0x2F0 --modules=ScanRequestXML
+
       - uses: actions/upload-artifact@v4
         if: always()
         with:
