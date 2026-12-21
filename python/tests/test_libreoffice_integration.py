@@ -2035,7 +2035,7 @@ class LibreOfficeIntegrationTests(unittest.TestCase):
                 handle.document.close(True)
                 adapter.wait_for_close(handle)
                 roundtrip_payload = adapter.export_final_document(handle)
-                self.assertTrue(roundtrip_payload.startswith(_CFB_SIGNATURE))
+                self.assertTrue(roundtrip_payload.startswith(b"PK\\x03\\x04"))
 
                 roundtrip_request = EditWordDocumentRequest(
                     config=config,
