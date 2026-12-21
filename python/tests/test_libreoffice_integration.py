@@ -1817,6 +1817,7 @@ class LibreOfficeIntegrationTests(unittest.TestCase):
                 )
                 self.assertTrue(updated_graphic.graphic_data_available)
 
+                handle.document.store()
                 handle.document.close(True)
                 adapter.wait_for_close(handle)
                 exported = adapter.export_final_document(handle)
@@ -2031,7 +2032,6 @@ class LibreOfficeIntegrationTests(unittest.TestCase):
                 # the portable post-update assertions.
 
                 # Persist the replacement and reopen the exported document.
-                handle.document.store()
                 handle.document.close(True)
                 adapter.wait_for_close(handle)
                 roundtrip_payload = adapter.export_final_document(handle)
