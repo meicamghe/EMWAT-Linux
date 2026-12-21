@@ -1487,9 +1487,10 @@ The same artifact includes the full caller body for
   image values through the temporary-file helper at `0x004C17CC`.
 - Its later pass traverses the field/config collection at
   `TWordViwer+0x40`, checks field metadata and associated values, and
-  calls helper `0x004C2EFC` with the current loop index and field
-  discriminator to obtain a string result. The exact helper contract
-  remains unresolved.
+  calls `0x004C2EFC`, which TD32 names `StrToAlign`, with the current
+  loop index and a field discriminator. This is a caption/formatting helper;
+  it is **not** evidence that the routine decodes or selects a SignData
+  segment. Its exact contribution to caption rendering remains under review.
 - For a non-empty result, the routine invokes `EmbedTextToImage`
   (`0x004C436C`) and `ProcessWords` (`0x004C4DBC`) to create the
   captioned image output. It accumulates the resulting output paths in a
@@ -1503,9 +1504,22 @@ This confirms the high-level handoff **configured field selection →
 captioned image path(s) → per-field FillMSWFields storage → print-time
 field updater**. It does not yet prove the helper's exact segment extraction
 rules, whether every output path corresponds one-to-one with a twin
-occurrence, or the final Word-to-Writer graphic import anchor. The next
-trace therefore targets `GetCaptionItems`, the `0x004C2EFC` helper
-callsite, `ProcessWords`, and the Word field update methods/callers.
+occurrence, or the final Word-to-Writer graphic import anchor.
+
+A separate small routine, `FillField` (`0x004BC2C4`), only appends a
+UnicodeString to the `TWordViwer+0x60` `FieldsArray`; it does not mutate a
+Word COM Field or a `TDocumentCProperty` record. The XML-field setter
+`SetFieldValue` (`0x004BFDB0`) likewise operates on a
+`TXmlWordConfigField`, not the custom-property dictionary.
+
+The dictionary's true add-or-replace entry point is the separately named
+`AddOrSetValue` (`0x004D3D3C`); its body and direct callers are now
+targeted explicitly. The generated `GetItem`/`SetItem` pair at
+`0x004D348C`/`0x004D34B0` is used by the dictionary lookup path and
+must not be treated as proof of the record's producer. The next trace
+therefore follows `AddOrSetValue` and its internal `DoAdd`/`DoSetValue`
+operations to establish how `TDocumentCProperty.Index` and `Prop` are
+populated.
 
 ### Important correction about SetFieldValue
 
