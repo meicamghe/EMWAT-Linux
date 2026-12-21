@@ -1,0 +1,78 @@
+name: Trace TDocumentCProperty producer and dictionary mutation
+
+on:
+  push:
+    branches:
+      - fix/signature-sign-data-path-contract-20261219
+    paths:
+      - '.github/workflows/trace-twordviewer-document-property-producer.yml'
+      - 'analysis-input/EmwatMethods.bpl1'
+      - 'tools/trace_td32_procedure.py'
+      - 'tools/trace_td32_callers.py'
+      - 'tools/trace_pe_target.py'
+      - 'tools/scan_pe_pointer_refs.py'
+      - 'tools/list_td32_symbols.py'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  trace-property-producer:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install static-analysis dependencies
+        run: pip install pefile capstone
+      - name: Trace dictionary mutation methods and their direct callers in parallel
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p property-producer-trace
+          targets=(004D34F8 004D3564 004D35B4 004D3B38 004D3B78 004D3D3C)
+          pids=()
+          for target in "${targets[@]}"; do
+            (
+              set -e
+              python tools/trace_td32_procedure.py analysis-input/EmwatMethods.bpl1 0x$target "property-producer-trace/procedure-$target.md" --skip-data
+              python tools/trace_td32_callers.py analysis-input/EmwatMethods.bpl1 0x$target "property-producer-trace/callers-$target.md"
+              python tools/scan_pe_pointer_refs.py analysis-input/EmwatMethods.bpl1 0x$target "property-producer-trace/pointers-$target.md"
+            ) &
+            pids+=("$!")
+          done
+          status=0
+          for pid in "${pids[@]}"; do wait "$pid" || status=1; done
+          exit "$status"
+      - name: Trace TDocumentCProperty allocation and Index/Prop assignment sites
+        shell: bash
+        run: |
+          set -euo pipefail
+          python tools/trace_pe_target.py analysis-input/EmwatMethods.bpl1 0x004CB8E8 property-producer-trace/FillPrintDocFields-record-allocation.md 3200 ret
+          python tools/trace_pe_target.py analysis-input/EmwatMethods.bpl1 0x004CB954 property-producer-trace/Index-assignment-helper.md 900 ret
+          python tools/trace_pe_target.py analysis-input/EmwatMethods.bpl1 0x004CBA01 property-producer-trace/Prop-assignment-helper.md 900 ret
+          python tools/trace_pe_target.py analysis-input/EmwatMethods.bpl1 0x004D0F7D property-producer-trace/WordViewer-initialization-fields.md 1800 ret
+      - name: Trace Delphi helpers used to populate the property record
+        shell: bash
+        run: |
+          set -euo pipefail
+          for target in 0x00403498 0x00403528 0x004010D8 0x00403550 0x00403558; do
+            addr=${target#0x}
+            python tools/trace_pe_target.py analysis-input/EmwatMethods.bpl1 "$target" "property-producer-trace/helper-$addr.md" 900 ret
+          done
+      - name: Resolve TDocumentCProperty class reference and VMT xrefs
+        shell: bash
+        run: |
+          set -euo pipefail
+          python tools/scan_pe_pointer_refs.py analysis-input/EmwatMethods.bpl1 0x004B05A8 property-producer-trace/TDocumentCProperty-vmt-references.md
+          python tools/scan_pe_pointer_refs.py analysis-input/EmwatMethods.bpl1 0x004B0550 property-producer-trace/TDocumentCProperty-classref-references.md
+          python tools/list_td32_symbols.py analysis-input/EmwatMethods.bpl1 TDocumentCProperty TWordViwer TXmlWordConfigField TXmlWordConfigTwinField > property-producer-trace/relevant-symbols.md
+      - uses: actions/upload-artifact@v4
+        with:
+          name: emwat-twordviewer-property-producer-trace
+          path: property-producer-trace/
+          if-no-files-found: error
+          retention-days: 90
