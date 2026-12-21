@@ -1911,3 +1911,31 @@ evidence only and must not trigger graphic replacement.
 
 Do not apply images by signer order, segment order, XML field ordinal,
 native descriptor index, companion-record link, or visual position alone.
+
+### Confirmed Word-side image-field dispatch from GetXmlFieldInfo (2026-12-21)
+
+The 2026-12-21 `GetXmlFieldInfo` body closes an important call-chain gap.
+Its opening block calls `FillTextField` (0x004BC980) twice, at
+`0x004BCB1E` and `0x004BCB38`. Both call sites explicitly set
+`ECX=0`. In `FillTextField`, that value selects the zero-branch at
+`0x004BC9C6–0x004BC9D1`, which calls `FillImageField`
+(0x004BC30C) with the parent frame. This is a confirmed native
+Word-side image-field dispatch, not just a possible helper relationship.
+
+The resulting bounded chain is:
+
+`FillImgFldsForPrint` → `WordAppDocumentBeforeClose` →
+`GetXmlFieldInfo` → `FillTextField(ECX=0)` →
+`FillImageField`.
+
+This establishes that the XML-field resolution callback can reach the
+native Word image-field routine. It still does not identify which existing
+Writer graphic corresponds to that Word Field, nor does the bounded
+`FillImageField` body alone establish that its COM dispatch slots are
+equivalent to a Writer UNO operation. The next trace now targets the
+`FillImageField` caller-frame arguments and its Word COM vtable dispatch
+slots `+0x2EC` and `+0x2F0`.
+
+The Linux adapter's no-mutation gate remains required until a same-document
+fixture maps the native field and image-list record to a unique Writer
+graphic and validates the saved/reopened output.
