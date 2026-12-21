@@ -254,7 +254,7 @@ jobs:
           # Several TD32 procedures contain embedded data or jump tables that
           # stop a linear Capstone pass. Re-run the key field/image/event bodies
           # with skipdata so later code blocks remain visible for review.
-          for target in 0x004BC30C 0x004BC980 0x004BCA88 0x004C0550 0x004C5FF8 0x004CB1B4 0x004CB638 0x004CCBBC 0x004CCDC8 0x004CD154 0x004CDC2C 0x004CE030; do
+          for target in 0x004BC30C 0x004BC980 0x004BCA88 0x004BFC18 0x004C0550 0x004C5FF8 0x004CB1B4 0x004CB638 0x004CCBBC 0x004CCDC8 0x004CD154 0x004CDC2C 0x004CE030; do
             suffix="${target#0x}"
             python tools/trace_td32_procedure.py analysis-input/EmwatMethods.bpl1 \
               "$target" "parallel-re/signature-xml/procedure-$suffix-skipdata.md" --skip-data || true
