@@ -116,15 +116,10 @@ jobs:
           def trace(item):
               address, symbol = item
               safe = address.replace("0x", "")
-              for script, suffix in (
-                  ("tools/trace_td32_procedure.py", "procedure"),
-                  ("tools/trace_td32_callers.py", "callers"),
-                  ("tools/scan_pe_pointer_refs.py", "pointers"),
-              ):
-                  subprocess.run([
-                      sys.executable, script, binary, address,
-                      str(out / f"{suffix}-{safe}.md")
-                  ], check=True)
+              subprocess.run([
+                  sys.executable, "tools/trace_td32_procedure.py", binary,
+                  address, str(out / f"procedure-{safe}.md")
+              ], check=True)
               return address, symbol
 
           with ThreadPoolExecutor(max_workers=8) as pool:
@@ -132,6 +127,25 @@ jobs:
               for future in as_completed(futures):
                   address, symbol = future.result()
                   print(f"traced {address} {symbol}")
+          # Caller and pointer scans each parse the full TD32 image too. Keep
+          # those expensive reverse-reference passes on the seven procedures
+          # that form the proven image path; the other selected procedures
+          # only need their bodies for the field/config interpretation.
+          for address in (
+              "0x004BC30C", "0x004BC980", "0x004BFDB0", "0x004C0550",
+              "0x004C19C0", "0x004CB1B4", "0x004CCDC8",
+          ):
+              safe = address.replace("0x", "")
+              python_callers = [
+                  sys.executable, "tools/trace_td32_callers.py", binary,
+                  address, str(out / f"callers-{safe}.md")
+              ]
+              python_pointers = [
+                  sys.executable, "tools/scan_pe_pointer_refs.py", binary,
+                  address, str(out / f"pointers-{safe}.md")
+              ]
+              subprocess.run(python_callers, check=True)
+              subprocess.run(python_pointers, check=True)
           print(f"signature XML targets traced: {len(selected)}")
           PY
           # Trace the helper that obtains the per-image Word range/selection.
