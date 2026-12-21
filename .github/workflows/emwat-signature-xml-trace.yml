@@ -255,37 +255,62 @@ jobs:
       - name: Trace native Word field-to-inline-shape update pipeline
         shell: bash
         run: |
-          targets=(
-            0x004C5FF8
-            0x004CB638
-            0x004CB1B4
-            0x004CB108
-            0x004CDC2C
-            0x004CE030
-            0x004CD154
-            0x004D348C
-            0x004D34B0
-            0x004D3D2C
-            0x004D3DF8
-            0x004D1148
+          python - <<'PY'
+          from concurrent.futures import ThreadPoolExecutor, as_completed
+          from pathlib import Path
+          import subprocess, sys
+          binary = "analysis-input/EmwatMethods.bpl1"
+          out = Path("parallel-re/signature-xml")
+          targets = (
+              "0x004C5FF8", "0x004CB638", "0x004CB1B4", "0x004CB108",
+              "0x004CDC2C", "0x004CE030", "0x004CD154", "0x004D348C",
+              "0x004D34B0", "0x004D3D2C", "0x004D3DF8", "0x004D1148",
           )
-          for target in "${targets[@]}"; do
-            suffix="${target#0x}"
-            python tools/trace_td32_procedure.py analysis-input/EmwatMethods.bpl1 \
-              "$target" "parallel-re/signature-xml/procedure-$suffix.md" || true
-            python tools/trace_td32_callers.py analysis-input/EmwatMethods.bpl1 \
-              "$target" "parallel-re/signature-xml/callers-$suffix.md" || true
-            python tools/scan_pe_pointer_refs.py analysis-input/EmwatMethods.bpl1 \
-              "$target" "parallel-re/signature-xml/pointers-$suffix.md" || true
-          done
-          # Several TD32 procedures contain embedded data or jump tables that
-          # stop a linear Capstone pass. Re-run the key field/image/event bodies
-          # with skipdata so later code blocks remain visible for review.
-          for target in 0x004BC30C 0x004BC980 0x004BCA88 0x004BFC18 0x004BFDB0 0x004BFF1C 0x004C17CC 0x004C19C0 0x004C0550 0x004C5FF8 0x004CB1B4 0x004CB638 0x004CCBBC 0x004CCDC8 0x004CD154 0x004CDC2C 0x004CE030; do
-            suffix="${target#0x}"
-            python tools/trace_td32_procedure.py analysis-input/EmwatMethods.bpl1 \
-              "$target" "parallel-re/signature-xml/procedure-$suffix-skipdata.md" --skip-data || true
-          done
+          reverse_targets = (
+              "0x004C5FF8", "0x004CB1B4", "0x004CB638", "0x004CD154",
+              "0x004CDC2C", "0x004D348C", "0x004D34B0", "0x004D1148",
+          )
+          skipdata_targets = (
+              "0x004BC30C", "0x004BC980", "0x004BCA88", "0x004BFC18",
+              "0x004BFDB0", "0x004BFF1C", "0x004C17CC", "0x004C19C0",
+              "0x004C0550", "0x004C5FF8", "0x004CB1B4", "0x004CB638",
+              "0x004CCBBC", "0x004CCDC8", "0x004CD154", "0x004CDC2C",
+              "0x004CE030",
+          )
+          jobs = []
+          for address in targets:
+              safe = address.replace("0x", "")
+              jobs.append((address, "procedure", "tools/trace_td32_procedure.py",
+                           out / f"procedure-{safe}.md", False))
+          for address in reverse_targets:
+              safe = address.replace("0x", "")
+              jobs.append((address, "callers", "tools/trace_td32_callers.py",
+                           out / f"callers-{safe}.md", False))
+              jobs.append((address, "pointers", "tools/scan_pe_pointer_refs.py",
+                           out / f"pointers-{safe}.md", False))
+          for address in skipdata_targets:
+              safe = address.replace("0x", "")
+              jobs.append((address, "skipdata", "tools/trace_td32_procedure.py",
+                           out / f"procedure-{safe}-skipdata.md", True))
+
+          def run(item):
+              address, kind, script, output, skip_data = item
+              command = [sys.executable, script, binary, address, str(output)]
+              if skip_data:
+                  command.append("--skip-data")
+              result = subprocess.run(command, check=False)
+              return address, kind, result.returncode
+
+          with ThreadPoolExecutor(max_workers=8) as pool:
+              futures = [pool.submit(run, item) for item in jobs]
+              failures = []
+              for future in as_completed(futures):
+                  address, kind, returncode = future.result()
+                  print(f"{kind}: {address} exit={returncode}")
+                  if returncode:
+                      failures.append((address, kind, returncode))
+          print(f"native Word trace jobs: {len(jobs)}; failures: {len(failures)}")
+          PY
       - name: Resolve native Word field update methods
         shell: bash
         run: |
