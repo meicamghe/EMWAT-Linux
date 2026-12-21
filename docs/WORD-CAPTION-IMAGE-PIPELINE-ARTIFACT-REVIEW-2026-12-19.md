@@ -1506,6 +1506,17 @@ field updater**. It does not yet prove the helper's exact segment extraction
 rules, whether every output path corresponds one-to-one with a twin
 occurrence, or the final Word-to-Writer graphic import anchor.
 
+The caller chain is now explicit in the trace:
+`GetDocFieldIndex` calls `AddImagesToDoc` at `0x004C0A5D`;
+`AddImagesToDoc` applies an XML field-type gate and calls
+`GetCaptionItemFont` at `0x004C048C`; `GetCaptionItemFont` then calls
+`FillMSWFields` at `0x004C2294`. Thus the XML config-field processing,
+the selected Word-field context, and the per-field image-list builder are
+connected by native callsites rather than by a guessed global image order.
+The remaining issue is the exact ordinal/key assignment inside the
+`TDocumentCProperty` dictionary and the mapping of its selected graphic
+through the DOCX import into Writer.
+
 A separate small routine, `FillField` (`0x004BC2C4`), only appends a
 UnicodeString to the `TWordViwer+0x60` `FieldsArray`; it does not mutate a
 Word COM Field or a `TDocumentCProperty` record. The XML-field setter
