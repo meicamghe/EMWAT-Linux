@@ -1445,6 +1445,70 @@ equate `TDocumentCProperty.Index` with a `signData` segment index until the
 dictionary construction and the `TStringList` path-selection calls are
 closed by the next trace.
 
+## Follow-up: native field-map construction and SetFieldValue caller context — 2026-12-21
+
+Artifact `17413426338` (workflow run `50743023800`, head
+`aebc3ffa452d1135ff24ab332458b7964e05098e`) adds complete procedure traces
+for `FillMSWFields`, `FillTwinFields`, `GetDocFieldIndex`,
+`GetFieldIndexInList`, and the print-time field walker.
+
+### What the new traces establish
+
+1. `GetDocFieldIndex` walks the XML config-field collection with a
+   one-based loop counter beginning at `1`. It reads field attributes,
+   obtains the configured field identity/type, and calls `FillMSWFields`
+   to populate the per-document lookup structures.
+2. `FillMSWFields` appends records to the `TWordViwer+0xE8` field map.
+   For image-bearing field types it also appends a corresponding
+   `TStringList` record to `TWordViwer+0xEC`, stores the association
+   index back into the field-map record, and copies the supplied image
+   string data into that per-field list. The code uses the field key as
+   the association identity; it does not append all images into one
+   global positional list.
+3. `FillImgFldsForPrint` resolves a field name through
+   `GetFieldIndexInList`. For a normal mapped entry it uses the stored
+   association index in the `+0xE8` record to select the corresponding
+   `+0xEC` image-list object. It then reads the image-list count and
+   invokes `FillTextField` with that field's list. The separate
+   missing-entry branch falls back to the configured default path only
+   for the relevant image field type.
+4. `FillImageField` uses `TDocumentCProperty.Prop` as a key into the
+   document custom-property dictionary and uses the resulting record's
+   `Index` in the Word document field-update call. The dictionary
+   accessor returns the stored record; its key is the textual field
+   identity, not a global image sequence number.
+
+### Important correction about SetFieldValue
+
+The newly traced `SetFieldValue` method is called from
+`GetDocFieldIndex` while XML config-field values are being read. Its
+signature accepts a `TXmlWordConfigField` object and a UnicodeString.
+It performs type-dependent conversion/assignment on that XML field
+object. It is **not** the generic dictionary `SetItem` routine for
+`TDocumentCProperty`; the dictionary has separate generated
+`GetItem`/`SetItem` methods at `0x004D348C`/`0x004D34B0`.
+Therefore the SetFieldValue trace alone does not establish how
+`TDocumentCProperty.Index` is assigned.
+
+### Still required before enabling production mutation
+
+The native per-field image-list association is now established. The
+remaining proof is narrower but still material:
+
+- Trace the producer of each `TDocumentCProperty` record and prove the
+  exact assignments of `Index` and `Prop`.
+- Prove how accepted `signData` segments are partitioned and assigned
+  to each XML field's per-field `TStringList` (including multiple
+  signers and skipped/undersized segments).
+- On the actual Almas-generated DOCX, correlate the selected Word Field
+  object/result with the exact imported Writer graphic anchor.
+
+Until those joins are demonstrated, the Linux implementation must keep
+the production graphic mutation fail-closed. The successful UNO
+round-trip test proves Writer can replace and preserve a graphic at a
+known field-result anchor; it does not prove that the real Almas
+signData-to-field selection is correct.
+
 ## Field-table cross-check of the native signData path — 2026-12-21
 
 Artifact `17365026524` confirms the relevant `TWordViwer` instance layout
