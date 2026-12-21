@@ -1855,9 +1855,26 @@ class LibreOfficeIntegrationTests(unittest.TestCase):
 
         with tempfile.TemporaryDirectory(prefix="emwat-cached-includepicture-") as directory:
             root = Path(directory)
-            png_payload = base64.b64decode(
-                "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII="
-            )
+            import struct
+            import zlib
+
+            def png_pixel(red: int, green: int, blue: int) -> bytes:
+                def chunk(kind: bytes, data: bytes) -> bytes:
+                    body = kind + data
+                    return struct.pack(">I", len(data)) + body + struct.pack(
+                        ">I", zlib.crc32(body) & 0xFFFFFFFF
+                    )
+
+                return (
+                    b"\\x89PNG\\r\\n\\x1a\\n"
+                    + chunk(b"IHDR", struct.pack(">IIBBBBB", 1, 1, 8, 2, 0, 0, 0))
+                    + chunk(b"IDAT", zlib.compress(b"\\x00" + bytes((red, green, blue))))
+                    + chunk(b"IEND", b"")
+                )
+
+            # The imported cached graphic and replacement deliberately differ.
+            png_payload = png_pixel(0, 0, 255)
+            replacement_png_payload = png_pixel(255, 0, 0)
             png_path = root / "signature.png"
             png_path.write_bytes(png_payload)
             image_uri = png_path.as_uri()
@@ -1945,7 +1962,7 @@ class LibreOfficeIntegrationTests(unittest.TestCase):
                 )
 
             config_xml = (
-                "<word-document><fields>"
+                "<word-document status=\"edit\"><fields>"
                 "<field id='SignOfSenderStart†SignOfSenderEnd' "
                 "mimetype='image/png' paramId='signData' encryption='base64' separator='|'/>"
                 "</fields></word-document>"
@@ -2013,11 +2030,33 @@ class LibreOfficeIntegrationTests(unittest.TestCase):
                             field_id="SignOfSenderStart†SignOfSenderEnd",
                             target_name=cached_graphic.name,
                             mimetype="image/png",
-                            data=png_payload,
+                            data=replacement_png_payload,
                             occurrence_index=0,
                         ),
                     ),
                 )
+                def assert_replacement_media(document_handle, destination: Path) -> None:
+                    uno_runtime = adapter._uno_runtime()
+                    document_handle.document.storeToURL(
+                        destination.as_uri(),
+                        (
+                            adapter._property(uno_runtime, "FilterName", "Office Open XML Text"),
+                            adapter._property(uno_runtime, "Overwrite", True),
+                        ),
+                    )
+                    with zipfile.ZipFile(destination, "r") as exported_docx:
+                        media = tuple(
+                            exported_docx.read(name)
+                            for name in exported_docx.namelist()
+                            if name.startswith("word/media/")
+                        )
+                    self.assertIn(
+                        replacement_png_payload,
+                        media,
+                        "replacement_signature_payload_not_embedded",
+                    )
+
+                assert_replacement_media(handle, root / "replacement-check.docx")
                 updated_catalog = adapter.inspect_document(handle)
                 updated_graphic = next(
                     item for item in updated_catalog.graphic_object_details
@@ -2035,7 +2074,7 @@ class LibreOfficeIntegrationTests(unittest.TestCase):
                 handle.document.close(True)
                 adapter.wait_for_close(handle)
                 roundtrip_payload = adapter.export_final_document(handle)
-                self.assertTrue(roundtrip_payload.startswith(b"PK"))
+                self.assertTrue(roundtrip_payload.startswith(_CFB_SIGNATURE))
 
                 roundtrip_request = EditWordDocumentRequest(
                     config=config,
@@ -2049,6 +2088,9 @@ class LibreOfficeIntegrationTests(unittest.TestCase):
                     on_saved=lambda: None,
                 )
                 try:
+                    assert_replacement_media(
+                        roundtrip_handle, root / "roundtrip-check.docx"
+                    )
                     roundtrip_catalog = adapter.inspect_document(roundtrip_handle)
                     self.assertEqual(len(roundtrip_catalog.graphic_object_details), 1)
                     roundtrip_graphic = roundtrip_catalog.graphic_object_details[0]
@@ -2065,6 +2107,8 @@ class LibreOfficeIntegrationTests(unittest.TestCase):
                     )
                     roundtrip_handle.document.close(True)
                     adapter.wait_for_close(roundtrip_handle)
+                    final_roundtrip = adapter.export_final_document(roundtrip_handle)
+                    self.assertTrue(final_roundtrip.startswith(_CFB_SIGNATURE))
                 finally:
                     if roundtrip_handle.process.poll() is None:
                         adapter._cleanup(roundtrip_handle)
