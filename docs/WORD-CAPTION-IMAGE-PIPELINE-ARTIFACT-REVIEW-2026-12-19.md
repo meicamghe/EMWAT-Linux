@@ -1445,13 +1445,13 @@ equate `TDocumentCProperty.Index` with a `signData` segment index until the
 dictionary construction and the `TStringList` path-selection calls are
 closed by the next trace.
 
-## SignData-to-field join — 2026-12-21
+## Field-table cross-check of the native signData path — 2026-12-21
 
-Artifact `17365026524` exposes the missing adjacent data structures and a
-stronger native join between the incoming signature segments and the print
-field updater.
+Artifact `17365026524` confirms the relevant `TWordViwer` instance layout
+and the two distinct native indices already described in the
+`Native signData payload-to-Word-field crosswalk` section above.
 
-### TWordViwer field offsets
+### Confirmed class fields
 
 The decoded Delphi field table reports instance size `0x11C` and these
 relevant offsets:
@@ -1464,68 +1464,47 @@ relevant offsets:
 - `ImgFieldsList`: `+0xEC`
 - `SignData`: `+0xF4`
 
-This makes the earlier `+0xE8`/`+0xEC` values concrete class fields,
-rather than inferred local arrays.
+The record layouts are independently established:
 
-### Incoming segment path
+- `TDocumentCProperty`: `Index: Integer` at `+0x04`,
+  `Prop: OleVariant` at `+0x08`.
+- `TXmlWordConfigField`: `Index: Integer` at `+0x04`,
+  `Field: UnicodeString` at `+0x08`.
 
-`GetCaptionItemFont` at `0x004C19C0` reads `SignData` at `+0xF4`,
-splits the string into entries, and iterates those entries. For each entry it
-obtains a `TXmlWordConfigField` from the XML config collection through its
-interface slot `+0xB4`, then calls
-`TWordViwer.SetFieldValue` at `0x004BFDB0` with that config-field object
-and the current UnicodeString segment. For segments over the observed
-`0x400` length threshold, the path also calls `0x004C17CC`
-(`Createtiff@PrintWordDoc`) to materialize the image payload as a temporary
-file before continuing.
+### Keep the two index domains separate
 
-The config-field record is independently identified as:
-`Index: Integer` at `+0x04` and `Field: UnicodeString` at `+0x08`.
-The corresponding `TDocumentCProperty` record carries `Index: Integer`
-at `+0x04` and `Prop: OleVariant` at `+0x08`.
+`GetDocFieldIndex` starts its Word Fields search at ordinal `1` and
+retains the matching Word Fields index returned by `FillTwinFields`.
+That is the one-based Word-field ordinal. It is not a `signData` segment
+index and must never be reused as a Writer UNO index.
 
-### Print-time consumption path
+Separately, `FillMSWFields` stores a normalized Word `DOCPROPERTY` key
+in the `+0xE8` field map and associates it with the `+0xEC` record
+containing the per-field `TStringList` of staged JPEG paths. The
+`FillImgFldsForPrint`/ `CollectFieldsSets` path resolves that key and
+recovers the associated path list. This is the native name-keyed
+association; it is not a global image-order mapping.
 
-`FillImgFldsForPrint` reads `FieldsList` at `+0xE8` and selects the
-associated per-field image collection from `ImgFieldsList` at `+0xEC`.
-It passes the selected collection into `FillTextField`; the latter calls
-`FillImageField`. In `FillImageField`, the native code looks up the
-`TDocumentCProperty` record in `docCustomDocumentProperties` at
-`+0x64`, reads its `Index`, and uses that ordinal in the Word document's
-field-access/update call chain through the unresolved interface slots
-`+0x2F0` and `+0x2EC`. The routine separately uses the field-name string
-to access the per-field image collection supplied by `ImgFieldsList`.
-The current disassembly does **not** show the Word-field ordinal being passed
-to the image-list accessor; these are two distinct lookups.
-
-This closes the previously missing *structural* join:
-`SignData` entries are paired with XML config-field records; the print
-updater uses the field-name keyed custom-property record to locate the Word
-field ordinal, while the field-name keyed image collection supplies the
-corresponding image value. Both paths converge in `FillImageField`.
+`GetCaptionItemFont` also calls `SetFieldValue` with an XML config-field
+object and a UnicodeString while processing the `SignData` branch. The
+helper's exact storage effect is not inferred from its name: the new trace
+targets its body and callers to determine whether it prepares the
+`TDocumentCProperty` value, mutates the field map, or handles a separate
+XML/config value.
 
 ### Remaining proof boundary
 
-The native chain is now much narrower. `GetDocFieldIndex` initializes its
-XML-field loop counter to `1`, passes that value to the XML-field collection,
-and builds the integer ordinal used by the custom-field dictionary path.
-This is a one-based Word-field ordinal; it must not be conflated with the
-index used to retrieve a path from the per-field image collection.
+The field-table evidence confirms the storage layout and Word-field
+ordinal domain, but does not close the final mapping to a Writer graphic.
+The unresolved joins remain:
 
-Two details still need exact confirmation before activating automatic Writer
-updates:
+1. Exact `SetFieldValue`/custom-property storage semantics and how the
+   XML config-field identity becomes the normalized `DOCPROPERTY` key.
+2. Exact occurrence mapping from the per-field staged JPEG path list to
+   the particular Word field result and then to the imported Writer graphic.
 
-1. The complete `SetFieldValue` and custom-property storage semantics,
-   including how the XML config-field identity becomes the key used by
-   `docCustomDocumentProperties`.
-2. The exact ordering/index conversion that joins the `SignData` segments,
-   XML config-field records, and the separate per-field image collection.
-
-The Word Field COM slots are also still unresolved by name. Do not treat
-`+0x2EC`/`+0x2F0` as a named property setter until their interface type
-library mapping is established. This evidence supports implementing a
-deterministic mapper next, but does not yet justify bypassing the existing
-fail-closed gate.
+No production Writer graphic mutation is enabled until the second join is
+proven on the real template.
 
 ## Writer anchor endpoint investigation (2026-12-20)
 
