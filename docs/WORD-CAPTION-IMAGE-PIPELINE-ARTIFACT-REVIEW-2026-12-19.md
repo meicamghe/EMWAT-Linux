@@ -1475,8 +1475,10 @@ The record layouts are independently established:
 
 `GetDocFieldIndex` starts its Word Fields search at ordinal `1` and
 retains the matching Word Fields index returned by `FillTwinFields`.
-That is the one-based Word-field ordinal. It is not a `signData` segment
-index and must never be reused as a Writer UNO index.
+That is a one-based Word-field ordinal. It is not a `signData` segment
+index and must never be reused as a Writer UNO index. The relationship
+between this return value and `TDocumentCProperty.Index` is still being
+verified; the two values must not be equated by name alone.
 
 `FillMSWFields` stores a normalized Word `DOCPROPERTY` key in the
 `+0xE8` field map and associates it with a `+0xEC` record containing
@@ -1485,13 +1487,17 @@ the per-field `TStringList` of staged JPEG paths. The
 recovers the associated path list. This is the native name-keyed
 association; it is not a global image-order mapping.
 
-The `FillImageField` body further separates the two lookup values in
-`TDocumentCProperty`: it reads `Index` for the Word document field update,
-and extracts the string payload of `Prop` as the lookup key passed to
-`ImgFieldsList` through interface slot `+0x40`. The returned per-field
-collection is then read through slot `+0x20` to obtain the image value.
-The code therefore maps **Word field ordinal (`Index`) + image-list key
-(`Prop`) → image path**, rather than using one number for both lookups.
+The `FillImageField` body separates the two lookup values in
+`TDocumentCProperty`: it extracts the string payload of `Prop` as the
+lookup key passed to `ImgFieldsList` through interface slot `+0x40`, and
+then reads the returned per-field collection through slot `+0x20`. It also
+reads `Index` and passes that numeric value into the Word document update
+call chain. This establishes **image-list key (`Prop`) + numeric field
+selector (`Index`) → image value / Word update**, but the current evidence
+does not yet prove that `TDocumentCProperty.Index` is identical to the
+one-based Word Fields ordinal returned by `GetDocFieldIndex`. Keep those
+numeric domains separate until the `SetFieldValue` and caller data flow is
+closed.
 
 `GetCaptionItemFont` also calls `SetFieldValue` with an XML config-field
 object and a UnicodeString while processing the `SignData` branch. The
@@ -1506,11 +1512,13 @@ The field-table and `FillImageField` evidence confirm the two-key
 native lookup layout, but do not close the final mapping to a Writer graphic.
 The unresolved joins remain:
 
-1. Exact `SetFieldValue`/custom-property storage semantics and how the
-   XML config-field identity becomes the `TDocumentCProperty.Prop` key.
-2. Exact ordering that pairs each `SignData` segment with the XML config
-   field and its per-field staged JPEG list.
-3. Exact occurrence mapping from the selected Word field result to the
+1. Exact `SetFieldValue`/custom-property storage semantics and the
+   data flow that assigns `TDocumentCProperty.Index` and `Prop`.
+2. Whether `TDocumentCProperty.Index` is the Word Fields ordinal from
+   `GetDocFieldIndex`, the XML config-field ordinal, or a separate selector.
+3. Exact ordering that pairs each accepted `SignData` segment with the XML
+   config field and its per-field staged JPEG list.
+4. Exact occurrence mapping from the selected Word field result to the
    imported Writer graphic anchor.
 
 No production Writer graphic mutation is enabled until the second join is
