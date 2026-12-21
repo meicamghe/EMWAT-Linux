@@ -58,7 +58,7 @@ jobs:
 
           python tools/scan_td32_class_field_refs.py analysis-input/EmwatMethods.bpl1 \
             TWordViwer parallel-re/signature-xml/twordviewer-field-refs.md \
-            --offsets 0x40 0x44 0x48 0xF4
+            --offsets 0x40 0x44 0x48 0x60 0x64 0x68 0x6C 0xA4 0xE8 0xEC 0xF4
 
           python tools/scan_td32_indirect_vtable_calls.py analysis-input/EmwatMethods.bpl1 \
             parallel-re/signature-xml/wordviewer-indirect-slots.md \
