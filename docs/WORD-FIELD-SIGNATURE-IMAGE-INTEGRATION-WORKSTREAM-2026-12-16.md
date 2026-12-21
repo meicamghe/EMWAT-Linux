@@ -858,3 +858,41 @@ show which XML field item is paired with which staged JPEG path, nor the
 exact downstream Word Field result/graphic update. The remaining trace
 must follow the per-item XML interface calls and the separate staged-list
 argument together. No Writer graphic mutation is enabled.
+
+### Native descriptor lookup and companion-record crosswalk (2026-12-21)
+
+The 2026-12-21 artifact resolves the previously open `+0xE8/+0xEC`
+lookup boundary:
+
+- `FillMSWFields` (0x004C009C) constructs the two per-document dynamic
+  arrays. The `+0xE8` entries are 16-byte descriptors, and `+0xEC`
+  entries are 16-byte companion records. The descriptor's final byte at
+  `+0x0C` links to a companion-record index; it is not a signer ordinal.
+- `CollectFieldsSets` (0x004CB5E4) linearly compares the requested
+  normalized field name with each descriptor key at `+0x00`, returning
+  the matching zero-based descriptor index or `0xFF`. This is the direct
+  lookup called by `FillImgFldsForPrint`.
+- `FillImgFldsForPrint` branches on descriptor flag `+0x04`. The normal
+  branch reads descriptor string `+0x08) and calls `FillTextField`.
+  The image/sign-data branch follows descriptor byte `+0x0C` into the
+  `+0xEC` companion array and passes the selected record into
+  `WordAppDocumentBeforeClose` (0x004CCBBC).
+- `WordAppDocumentBeforeClose` reads the companion record's flag,
+  interface and string/list-backed members, selects the corresponding
+  local path/list item, and calls `GetXmlFieldInfo` (0x004BCA88) with the
+  selected XML field interface. This is the bridge from the native
+  companion record to the XML caption/field definition collection.
+- `FindFieldInActiveFields` (0x004BC170) is a string-normalization helper
+  with a UnicodeString out parameter. It does not return a numeric field
+  index. `FillTextField` (0x004BC980) is also a text helper, not a graphic
+  mutator. The separate `FillImageField` routine at 0x004BC30C performs
+  Word-side field/image operations, but its final graphic association has
+  not yet been joined to the staged JPEG path.
+
+This evidence strengthens the native field identity chain, but does not yet
+prove which Writer graphic owns a selected staged path. The current Linux
+adapter therefore continues to stage SignData images, inventory Writer
+objects, and skip automatic graphic mutation. The next trace targets are
+the XML interface getter implementations called by `GetXmlFieldInfo`,
+the exact companion-record list-item selection, and the Word-side
+`FillImageField` destination operation.
