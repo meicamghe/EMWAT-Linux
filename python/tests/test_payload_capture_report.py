@@ -20,7 +20,18 @@ from emwat_linux.protocol import MethodCall
 from emwat_linux.editword_request import parse_editword_request
 
 
-def _request(*, letter_id: str, registration_no: str, signature: bytes | None, letter_images: str | None):
+def _request(
+    *,
+    letter_id: str,
+    registration_no: str,
+    signature: bytes | None,
+    letter_images: str | None,
+    status: str | None = None,
+    include_permission: bool = False,
+    include_setting: bool = False,
+    setting_name: str = "Direction",
+    custom_parameter_name: str | None = None,
+):
     fields = [
         f'<field id="letterId" mimetype="text/plain">{letter_id}</field>',
         f'<field id="LetterRegistrationNo" mimetype="text/plain">{registration_no}</field>',
@@ -33,8 +44,20 @@ def _request(*, letter_id: str, registration_no: str, signature: bytes | None, l
             'mimetype="image/jpeg" encryption="base64" separator=";"/>'
         )
         sign_data = base64.b64encode(signature).decode("ascii")
+    root_status = f' status="{status}"' if status is not None else ""
+    permission_xml = '<permission allowSave="true"/>' if include_permission else ""
+    settings_xml = (
+        f'<settings><setting name="{setting_name}">PRIVATE-SETTING-VALUE</setting></settings>'
+        if include_setting
+        else ""
+    )
     config_xml = (
-        '<word-document><fields>' + "".join(fields) + '</fields></word-document>'
+        f'<word-document{root_status}>'
+        + permission_xml
+        + settings_xml
+        + '<fields>'
+        + "".join(fields)
+        + '</fields></word-document>'
     ).encode("utf-8")
     document = bytes.fromhex("d0cf11e0a1b11ae1") + b"synthetic-cfb-document"
     parameters = {
@@ -44,6 +67,8 @@ def _request(*, letter_id: str, registration_no: str, signature: bytes | None, l
     }
     if letter_images is not None:
         parameters["letterImages"] = letter_images
+    if custom_parameter_name is not None:
+        parameters[custom_parameter_name] = "PRIVATE-EXTRA-PARAMETER-VALUE"
     call = MethodCall(
         "EditWordDocument",
         MappingProxyType(parameters),
@@ -64,6 +89,9 @@ class PayloadCaptureReportTests(unittest.TestCase):
                     registration_no="PRIVATE-REGISTRATION-001",
                     signature=signature_bytes,
                     letter_images="PRIVATE-LETTER-IMAGES-001",
+                    status="edit",
+                    include_permission=True,
+                    include_setting=True,
                 ),
                 session_id="signed-letter-session",
             )
@@ -117,18 +145,37 @@ class PayloadCaptureReportTests(unittest.TestCase):
             )
             self.assertIn("important_fields", comparison["differences"])
             self.assertIn("decoded_sign_data_segments", comparison["differences"])
+            self.assertIn("word_document_metadata", comparison["differences"])
+            self.assertEqual(
+                first_summary["word_document_metadata"],
+                {
+                    "root_attribute_names": ["status"],
+                    "status_present": True,
+                    "status": "edit",
+                    "permission_attribute_names": ["allowSave"],
+                    "setting_names": ["Direction"],
+                    "unrecognized_setting_count": 0,
+                },
+            )
+            self.assertFalse(second_summary["word_document_metadata"]["status_present"])
 
             for secret in (
                 "PRIVATE-LETTER-ID-001",
                 "PRIVATE-REGISTRATION-001",
                 "PRIVATE-REGISTRATION-002",
                 "PRIVATE-LETTER-IMAGES-001",
+                "PRIVATE-SETTING-VALUE",
                 signature_bytes.decode("latin1"),
                 "private-signature-image",
             ):
                 self.assertNotIn(secret, output)
+            self.assertTrue(all(
+                "sha256" not in item
+                for item in first_summary["capture_files"].values()
+            ))
             self.assertFalse(first_summary["privacy"]["contains_signature_bytes"])
             self.assertFalse(first_summary["privacy"]["contains_document_bytes"])
+            self.assertTrue(first_summary["privacy"]["contains_word_config_protocol_state"])
 
             output_stream = StringIO()
             with patch("sys.stdout", output_stream):
@@ -137,6 +184,71 @@ class PayloadCaptureReportTests(unittest.TestCase):
             self.assertNotIn("PRIVATE-LETTER-ID-001", cli_output)
             self.assertNotIn("PRIVATE-LETTER-IMAGES-001", cli_output)
             self.assertEqual(len(json.loads(cli_output)["captures"]), 2)
+
+    def test_capture_report_never_emits_unknown_status_attribute_value(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            capture = LocalPayloadCapture(Path(temporary) / "captures").capture(
+                _request(
+                    letter_id="",
+                    registration_no="REG",
+                    signature=None,
+                    letter_images=None,
+                    status="PRIVATE-STATUS-SENTINEL",
+                ),
+                session_id="unknown-status-session",
+            )
+            summary = summarize_capture(capture)
+            output = json.dumps(summary, ensure_ascii=False)
+            self.assertTrue(summary["word_document_metadata"]["status_present"])
+            self.assertEqual(summary["word_document_metadata"]["status"], "unrecognized")
+            self.assertNotIn("PRIVATE-STATUS-SENTINEL", output)
+            self.assertTrue(summary["privacy"]["contains_word_config_protocol_state"])
+
+    def test_capture_report_redacts_unrecognized_setting_names(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            capture = LocalPayloadCapture(Path(temporary) / "captures").capture(
+                _request(
+                    letter_id="",
+                    registration_no="REG",
+                    signature=None,
+                    letter_images=None,
+                    include_setting=True,
+                    setting_name="PRIVATE-SETTING-NAME-SENTINEL",
+                ),
+                session_id="unknown-setting-session",
+            )
+            summary = summarize_capture(capture)
+            output = json.dumps(summary, ensure_ascii=False)
+            self.assertEqual(summary["word_document_metadata"]["setting_names"], [])
+            self.assertEqual(
+                summary["word_document_metadata"]["unrecognized_setting_count"], 1
+            )
+            self.assertNotIn("PRIVATE-SETTING-NAME-SENTINEL", output)
+            self.assertNotIn("PRIVATE-SETTING-VALUE", output)
+
+    def test_capture_report_redacts_unrecognized_external_parameter_names_and_hashes(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            capture = LocalPayloadCapture(Path(temporary) / "captures").capture(
+                _request(
+                    letter_id="",
+                    registration_no="REG",
+                    signature=None,
+                    letter_images=None,
+                    custom_parameter_name="PRIVATE-EXTRA-PARAMETER-NAME",
+                ),
+                session_id="unknown-extra-parameter-session",
+            )
+            summary = summarize_capture(capture)
+            output = json.dumps(summary, ensure_ascii=False)
+            unknown = [
+                item for item in summary["external_parameters"]
+                if item["name_recognized"] is False
+            ]
+            self.assertEqual(len(unknown), 1)
+            self.assertEqual(unknown[0]["name"], "unrecognized")
+            self.assertNotIn("PRIVATE-EXTRA-PARAMETER-NAME", output)
+            self.assertNotIn("PRIVATE-EXTRA-PARAMETER-VALUE", output)
+            self.assertTrue(all("sha256" not in item for item in summary["external_parameters"]))
 
     def test_capture_report_rejects_invalid_directory_and_capture_id_mismatch(self):
         with tempfile.TemporaryDirectory() as temporary:
