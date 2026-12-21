@@ -2055,6 +2055,9 @@ class LibreOfficeIntegrationTests(unittest.TestCase):
                         media,
                         "replacement_signature_payload_not_embedded",
                     )
+                    # storeToURL exports a copy; keep the adapter's own
+                    # MS Word 97 save path marked dirty for close-time capture.
+                    document_handle.document.setModified(True)
 
                 assert_replacement_media(handle, root / "replacement-check.docx")
                 updated_catalog = adapter.inspect_document(handle)
