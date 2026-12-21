@@ -95,8 +95,11 @@ jobs:
                   continue
               address, _size, symbol = match.groups()
               if any(token.lower() in symbol.lower() for token in (
-                  "TXMLFieldType@", "TXMLFieldsType@", "GetXmlFieldInfo",
-                  "FillField", "AddImagesToDoc", "GetCaptionItemFont", "GetCaptionItems",
+                  # XML field-type getters/setters are resolved separately from
+                  # their VMT tables below. Do not retrace every generated
+                  # accessor as an independent full-module TD32 parse here.
+                  "GetXmlFieldInfo", "FillField", "AddImagesToDoc",
+                  "GetCaptionItemFont", "GetCaptionItems",
                   "EmbedTextToImage", "ProcessWords", "FillMSWFields", "SetFieldValue",
                   "FillImgFldsForPrint", "WordAppDocumentBeforeClose", "CollectFieldsSets",
                   "GetDocFieldIndex", "FillTwinFields"
