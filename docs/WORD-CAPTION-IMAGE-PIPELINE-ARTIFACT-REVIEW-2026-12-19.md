@@ -1939,3 +1939,38 @@ slots `+0x2EC` and `+0x2F0`.
 The Linux adapter's no-mutation gate remains required until a same-document
 fixture maps the native field and image-list record to a unique Writer
 graphic and validates the saved/reopened output.
+
+### WordXP type-library correction for FillImageField destination semantics (2026-12-21)
+
+The existing WordXP type-library crosswalk
+(`WORDXP-TYPELIB-FIELD-RANGE-SETTER-TRACE-2026-12-08.md`) resolves the
+two dispatch slots in `FillImageField` (0x004BC30C):
+
+- `Wordxp.Field +0x40` is `Get_Result`, returning a Range interface.
+- Returned `Wordxp.Range +0x20` is `Set_Text(value)`.
+- `Wordxp.Field +0x38` is `Set_Locked(True)`.
+- `Wordxp._Document +0x2F0` is `Unprotect`; `+0x2EC` is `Protect`.
+  These bracket the same field-result text write when the saved protection
+  type is not -1. Both paths reach the shared field-lock operation.
+
+This changes the interpretation of the native image routine: `FillImageField`
+is confirmed to write text into the existing Word field result and lock that
+field. It is **not** proven to call `InlineShapes.AddPicture`, replace an
+inline graphic, or create a new picture object. The prepared text is supplied
+by the parent `FillTextField` frame; its exact content for the selected
+image/signData record and the later Word field refresh/render step remain
+separate proof obligations.
+
+Combined with the new `GetXmlFieldInfo` callsites, the proven native route is
+`GetXmlFieldInfo → FillTextField(ECX=0) → FillImageField →
+Field.Get_Result → Range.Set_Text(value) → Field.Set_Locked(True)`.
+Where protection is active, Word document Unprotect/Protect calls surround
+the write. This gives us the native field-result mutation contract to mirror
+in Writer, but it still does not identify which Writer text range or graphic
+represents that field in a given imported document.
+
+Do not replace an existing Writer graphic solely because a matching twin
+marker or anchor candidate exists. The remaining crosswalk must establish
+whether the source template's signature is represented in Writer as a
+field-result range, an existing graphic object, or both, and then associate
+the processed JPEG path with that exact object/range.
