@@ -264,18 +264,26 @@ jobs:
           targets = (
               "0x004C5FF8", "0x004CB638", "0x004CB1B4", "0x004CB108",
               "0x004CDC2C", "0x004CE030", "0x004CD154", "0x004D348C",
-              "0x004D34B0", "0x004D3D2C", "0x004D3DF8", "0x004D1148",
+              "0x004D34B0", "0x004D35B4", "0x004D3564", "0x004D3D2C",
+              "0x004D3DF8", "0x004D1148", "0x004C2EFC", "0x004C4DBC",
+              "0x004C009C", "0x004C02EC", "0x004C0410", "0x004C17CC",
+              "0x004C19C0", "0x004C436C", "0x004C4D64", "0x004BFDB0",
           )
           reverse_targets = (
               "0x004C5FF8", "0x004CB1B4", "0x004CB638", "0x004CD154",
-              "0x004CDC2C", "0x004D348C", "0x004D34B0", "0x004D1148",
+              "0x004CDC2C", "0x004D348C", "0x004D34B0", "0x004D35B4",
+              "0x004C009C", "0x004C02EC", "0x004C0410", "0x004C17CC",
+              "0x004C19C0", "0x004C2EFC", "0x004C4DBC", "0x004BFDB0",
+              "0x004CB5E4", "0x004CCBBC", "0x004D1148",
           )
           skipdata_targets = (
               "0x004BC30C", "0x004BC980", "0x004BCA88", "0x004BFC18",
-              "0x004BFDB0", "0x004BFF1C", "0x004C17CC", "0x004C19C0",
-              "0x004C0550", "0x004C5FF8", "0x004CB1B4", "0x004CB638",
-              "0x004CCBBC", "0x004CCDC8", "0x004CD154", "0x004CDC2C",
-              "0x004CE030",
+              "0x004BFDB0", "0x004BFF1C", "0x004C009C", "0x004C02EC",
+              "0x004C0410", "0x004C0550", "0x004C17CC", "0x004C19C0",
+              "0x004C2EFC", "0x004C436C", "0x004C4DBC", "0x004C5FF8",
+              "0x004CB1B4", "0x004CB5E4", "0x004CB638", "0x004CCBBC",
+              "0x004CCDC8", "0x004CD154", "0x004CDC2C", "0x004CE030",
+              "0x004D35B4", "0x004D3564",
           )
           jobs = []
           for address in targets:
