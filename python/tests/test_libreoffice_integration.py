@@ -1817,7 +1817,6 @@ class LibreOfficeIntegrationTests(unittest.TestCase):
                 )
                 self.assertTrue(updated_graphic.graphic_data_available)
 
-                handle.document.store()
                 handle.document.close(True)
                 adapter.wait_for_close(handle)
                 exported = adapter.export_final_document(handle)
