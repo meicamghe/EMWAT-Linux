@@ -1823,3 +1823,47 @@ must target the actual `TDocumentCProperty` dictionary insertion callsite
 and the custom-property record construction path, then correlate its
 `Prop` key and `Index` with the per-field `TStringList` and selected
 Word Field. The production Writer mutation gate remains closed.
+
+## Follow-up — native Word field-index handoff cross-check (2026-12-21)
+
+The 2026-12-21 `emwat-signature-xml-trace` artifact adds a useful native
+field-index boundary. This narrows the next investigation but does not yet
+prove a Linux Writer target mapping.
+
+- `FillImgFldsForPrint` (0x004CCDC8) iterates the Word `Fields` collection,
+  reads each field's `Code.Text`, and filters the signature end-field
+  names before continuing. For the matching field it calls
+  `FindFieldInActiveFields` (0x004BC170), rather than using the current
+  collection ordinal as the active-field identity.
+- `FindFieldInActiveFields` is therefore the native name-to-active-field
+  lookup boundary. `FillTwinFields` (0x004C02EC) is separately called from
+  `GetDocFieldIndex` (0x004C0550); its body walks the Word field collection,
+  resolves field-code names, and records the matching active-field index.
+  These are name-based native field lookups, not proof that a payload's
+  ordinal identifies a signer.
+- The image-list helper at 0x004CCBBC reads the per-field structures rooted
+  at `TWordViwer+0xE8` and `TWordViwer+0xEC`, derives an associated list
+  index, and passes the selected record into `4BCA88`. This confirms that
+  native image processing has an intermediate per-field/twin image-list
+  structure. Its full record semantics and the final destination mutation
+  still need a dedicated trace.
+- `GetCaptionItemFont` (0x004C19C0) is called by `AddImagesToDoc`
+  (0x004C0410). Its caption-item loop applies the configured decoding and
+  size gate, materializes qualifying segments through `PrintWordDoc`
+  (0x004C17CC), and continues through the captioned-image path. This remains
+  distinct from the final Writer graphic/anchor association.
+
+### Next exact native trace targets
+
+1. Trace the full body and callers of `FindFieldInActiveFields`
+   (0x004BC170), including its return-index domain.
+2. Trace `4BCA88` and `4BC980` with their callers to identify whether the
+   native image-list record is consumed as a Word field value, a graphic
+   object, or both.
+3. Reconcile those native field identities against a same-document
+   Word/Writer capture containing the source Word body, exact WordConfig,
+   imported Writer fields/graphics, and known-good Windows final document.
+
+Until that crosswalk is established, do not convert the native internal
+array indices into Writer enumeration indices and do not mutate a Writer
+graphic by signer order, segment order, field ordinal, or visual position.
