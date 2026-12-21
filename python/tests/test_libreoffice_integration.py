@@ -2065,7 +2065,6 @@ class LibreOfficeIntegrationTests(unittest.TestCase):
                     )
                     roundtrip_handle.document.close(True)
                     adapter.wait_for_close(roundtrip_handle)
-                    adapter.export_final_document(roundtrip_handle)
                 finally:
                     if roundtrip_handle.process.poll() is None:
                         adapter._cleanup(roundtrip_handle)
