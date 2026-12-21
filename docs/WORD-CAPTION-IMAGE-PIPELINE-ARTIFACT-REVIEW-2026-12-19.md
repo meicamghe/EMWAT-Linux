@@ -1503,15 +1503,22 @@ per-field image collection.
 
 ### Remaining proof boundary
 
-The native chain is now much narrower, but two details still need exact
-confirmation before activating automatic Writer updates:
+The native chain is now much narrower. `GetDocFieldIndex` initializes its
+XML-field loop counter to `1`, passes that value to the XML-field collection,
+and builds an integer Variant from the same counter before the custom-field
+dictionary insertion path. This establishes a one-based source field ordinal
+at dictionary construction. It does **not** yet prove that the later image
+collection accessor consumes that ordinal unchanged; the `FillImageField`
+collection getter may perform a one-based/zero-based conversion internally.
+
+Two details still need exact confirmation before activating automatic Writer
+updates:
 
 1. The complete `SetFieldValue` storage semantics (including whether the
    config `Index` is copied unchanged into `TDocumentCProperty.Index`,
    and the exact per-field list mutation).
-2. The index base/order relationship between the split `SignData` entries,
-   the XML config collection, and the per-field image collection, including
-   the zero/one-based conversion.
+2. The exact conversion and ordering between the one-based XML field ordinal,
+   split `SignData` entries, and the per-field image collection accessor.
 
 The Word Field COM slots are also still unresolved by name. Do not treat
 `+0x2EC`/`+0x2F0` as a named property setter until their interface type
