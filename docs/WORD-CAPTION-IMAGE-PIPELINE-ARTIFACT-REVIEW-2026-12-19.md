@@ -1769,3 +1769,57 @@ has been expanded to decode this routine and scan its callers and pointer
 references, as well as the `TDocumentCProperty` VMT. Do not infer the
 record's index domain from the method name or collection offsets alone;
 wait for the complete producer data flow.
+
+
+## 2026-12-21 complete AddCustomDocPropertiesToDic producer trace — index-domain correction
+
+Artifact `emwat-signature-xml-trace` from workflow run
+`50756477372` (head `e15b298da92c4a0f16694a5d2031bfa34ab0a505`)
+now includes the complete procedure body for
+`TWordViwer.AddCustomDocPropertiesToDic`
+(`0x004D1454–0x004D1807`).
+
+This trace corrects the interpretation of the earlier producer lead:
+
+- `AddCustomDocPropertiesToDic` does **not** instantiate
+  `TDocumentCProperty`. It instantiates the XML configuration record
+  classes: the twin-field record (class reference at global
+  `0x004B071C`, corresponding to `TXmlWordConfigTwinField`) and the
+  single-field record (class reference at global `0x004B0634`,
+  corresponding to `TXmlWordConfigField`).
+- The routine obtains the Word document's CustomDocumentProperties
+  collection through `TWordViwer+0x40`, obtains its count, and loops with
+  a zero-based counter. It writes that loop counter to each created XML
+  config record's `Index` field at object offset `+0x04`.
+- For a two-member property string, the twin record receives the two parsed
+  member names at `+0x08` and `+0x0C`, and the associated field string at
+  `+0x10`; it is inserted into `XmlWordConfigTwinFields` (`+0x6C`).
+  The single-field branch creates a `TXmlWordConfigField`, writes its
+  `Index` at `+0x04` and its `Field` string at `+0x08`, then inserts
+  it into `XmlWordConfigFields` (`+0x68`).
+- `GetXmlFieldInfo` at `0x004BFC18` confirms how those records are
+  consumed: it looks up the requested field name in the single-field
+  dictionary first, returning that record's `Index` and `Field`; if not
+  found, it checks the twin record's two member names and returns the
+  twin record's `Index` and associated `Field`.
+
+Therefore the `Index` written by this routine is a **zero-based
+CustomDocumentProperties enumeration index stored in XML-config field
+records**. It is not a Word Fields collection ordinal, not a SignData
+segment ordinal, and not a Writer UNO index.
+
+Crucially, this routine is **not** the producer of the separate
+`TDocumentCProperty` value type stored in
+`TWordViwer+0x64`. The previous paragraph identifying it as the routine
+that would close `TDocumentCProperty.Index` / `Prop` was too broad and
+is superseded by this distinction. The `TDocumentCProperty` producer and
+the relationship between its `Index` and the XML-config record index
+remain unresolved.
+
+The same run completed all 20 trace steps successfully, including
+`Resolve XML item-to-node conversion and lookup slots` and
+`Trace signData segment-to-temporary-file helper`. The next investigation
+must target the actual `TDocumentCProperty` dictionary insertion callsite
+and the custom-property record construction path, then correlate its
+`Prop` key and `Index` with the per-field `TStringList` and selected
+Word Field. The production Writer mutation gate remains closed.
