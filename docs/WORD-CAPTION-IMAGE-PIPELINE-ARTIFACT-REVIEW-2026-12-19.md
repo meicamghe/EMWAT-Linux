@@ -1756,8 +1756,9 @@ The expanded `TWordViwer` field-reference scan locates the native method
 `AddCustomDocPropertiesToDic` at `0x004D1454`, alongside
 `AddXmlWordConfigFieldsToDic` at `0x004D1148`. The former reads the
 Word document interface stored at `TWordViwer+0x40` and also accesses the
-twin-field collection at `+0x6C`; the latter accesses the XML field
-collection at `+0x44`. The field table independently identifies
+`+0x6C` twin-field collection. The latter reads the XML configuration
+source/interface at `+0x44` and releases/accesses the three field/dictionary
+containers at `+0x64`, `+0x68`, and `+0x6C`. The field table independently identifies
 `docCustomDocumentProperties` at `+0x64`,
 `XmlWordConfigFields` at `+0x68`, and
 `XmlWordConfigTwinFields` at `+0x6C`.
