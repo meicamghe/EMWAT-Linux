@@ -454,3 +454,21 @@ jobs:
           name: emwat-signature-xml-trace
           path: parallel-re/signature-xml/
           if-no-files-found: error
+      - name: Trace XML field getter implementations used by GetXmlFieldInfo
+        shell: bash
+        run: |
+          for target in 0x0044B498 0x0044B4A0 0x0044B4B0 0x0044B4D8 0x0044B488 0x0044B5A0 0x0044B5B0 0x0044B5C8 0x0044B5D0 0x0044B5E0; do
+            suffix="${target#0x}"
+            python tools/trace_td32_procedure.py analysis-input/EmwatMethods.bpl1 \
+              "$target" "parallel-re/signature-xml/xml-field-getter-$suffix.md" --skip-data || true
+            python tools/trace_td32_callers.py analysis-input/EmwatMethods.bpl1 \
+              "$target" "parallel-re/signature-xml/xml-field-getter-callers-$suffix.md" || true
+          done
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          retention-days: 30
+          name: emwat-signature-xml-trace
+          path: parallel-re/signature-xml/
+          if-no-files-found: error
