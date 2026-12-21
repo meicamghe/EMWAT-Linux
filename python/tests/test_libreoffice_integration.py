@@ -2028,6 +2028,46 @@ class LibreOfficeIntegrationTests(unittest.TestCase):
                 self.assertEqual(updated_graphic.width, original_width)
                 self.assertEqual(updated_graphic.height, original_height)
                 self.assertEqual(updated_graphic.graphic_url_kind, "file")
+
+                # Persist the replacement and reopen the exported document.
+                handle.document.store()
+                handle.document.close(True)
+                adapter.wait_for_close(handle)
+                roundtrip_payload = adapter.export_final_document(handle)
+                self.assertTrue(roundtrip_payload.startswith(_CFB_SIGNATURE))
+
+                roundtrip_request = EditWordDocumentRequest(
+                    config=config,
+                    document_bytes=roundtrip_payload,
+                    sign_data_text="",
+                    extra_parameters={},
+                )
+                roundtrip_handle = adapter.open_document(
+                    roundtrip_request,
+                    on_modified=lambda: 1,
+                    on_saved=lambda: None,
+                )
+                try:
+                    roundtrip_catalog = adapter.inspect_document(roundtrip_handle)
+                    self.assertEqual(len(roundtrip_catalog.graphic_object_details), 1)
+                    roundtrip_graphic = roundtrip_catalog.graphic_object_details[0]
+                    self.assertTrue(roundtrip_graphic.graphic_data_available)
+                    roundtrip_end_field = next(
+                        item for item in roundtrip_catalog.text_fields
+                        if item.custom_property_name == "SignOfSenderEnd"
+                    )
+                    self.assertEqual(
+                        roundtrip_graphic.anchor_start_offset,
+                        roundtrip_end_field.anchor_start_offset
+                        + roundtrip_end_field.anchor_text_length_chars,
+                        "cached_includepicture_anchor_changed_after_graphic_replacement",
+                    )
+                    roundtrip_handle.document.close(True)
+                    adapter.wait_for_close(roundtrip_handle)
+                    adapter.export_final_document(roundtrip_handle)
+                finally:
+                    if roundtrip_handle.process.poll() is None:
+                        adapter._cleanup(roundtrip_handle)
             finally:
                 if handle.process.poll() is None:
                     adapter._cleanup(handle)
