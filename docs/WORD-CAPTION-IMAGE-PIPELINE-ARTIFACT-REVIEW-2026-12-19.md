@@ -1824,46 +1824,90 @@ and the custom-property record construction path, then correlate its
 `Prop` key and `Index` with the per-field `TStringList` and selected
 Word Field. The production Writer mutation gate remains closed.
 
-## Follow-up — native Word field-index handoff cross-check (2026-12-21)
+## Follow-up — native Word field and image-list crosswalk (2026-12-21)
 
-The 2026-12-21 `emwat-signature-xml-trace` artifact adds a useful native
-field-index boundary. This narrows the next investigation but does not yet
-prove a Linux Writer target mapping.
+The fresh 2026-12-21 trace resolves the key native structures more precisely.
+It also corrects the earlier interpretation of two helper names: neither
+`FindFieldInActiveFields` nor `FillTextField` is a Writer graphic mutator.
 
-- `FillImgFldsForPrint` (0x004CCDC8) iterates the Word `Fields` collection,
-  reads each field's `Code.Text`, and filters the signature end-field
-  names before continuing. For the matching field it calls
-  `FindFieldInActiveFields` (0x004BC170), rather than using the current
-  collection ordinal as the active-field identity.
-- `FindFieldInActiveFields` is therefore the native name-to-active-field
-  lookup boundary. `FillTwinFields` (0x004C02EC) is separately called from
-  `GetDocFieldIndex` (0x004C0550); its body walks the Word field collection,
-  resolves field-code names, and records the matching active-field index.
-  These are name-based native field lookups, not proof that a payload's
-  ordinal identifies a signer.
-- The image-list helper at 0x004CCBBC reads the per-field structures rooted
-  at `TWordViwer+0xE8` and `TWordViwer+0xEC`, derives an associated list
-  index, and passes the selected record into `4BCA88`. This confirms that
-  native image processing has an intermediate per-field/twin image-list
-  structure. Its full record semantics and the final destination mutation
-  still need a dedicated trace.
-- `GetCaptionItemFont` (0x004C19C0) is called by `AddImagesToDoc`
-  (0x004C0410). Its caption-item loop applies the configured decoding and
-  size gate, materializes qualifying segments through `PrintWordDoc`
-  (0x004C17CC), and continues through the captioned-image path. This remains
-  distinct from the final Writer graphic/anchor association.
+### Proven native flow
+
+- `FillMSWFields` (0x004C009C) builds two parallel dynamic arrays on
+  `TWordViwer`: the field/twin descriptor array at offset `+0xE8`, and
+  the associated image/sign-data record array at `+0xEC`. Each descriptor
+  occupies 16 bytes (the code indexes records as 8-byte units with a
+  doubled logical index). Its fields include a UnicodeString key at
+  `+0x00`, a byte flag at `+0x04`, a UnicodeString at `+0x08`, and a
+  byte link/index at `+0x0C`. The companion record also uses a 16-byte
+  stride and stores its own flag and interface/string-backed payload data.
+  The exact semantic names of every companion member still require tracing
+  its XML interface accessors.
+- `GetFieldIndexInList` (0x004CB1B4) scans the XML field list and compares
+  each field code against the normalized requested field name. It returns
+  a found/not-found result and the selected XML field-list index; it also
+  retains an auxiliary per-field result at `self+0x5E`. Its body includes
+  a normalization step before the comparison, so raw Word field code text
+  must not be compared to XML IDs without the same normalization.
+- `CollectFieldsSets` (0x004CB5E4) scans the `+0xE8` descriptor array,
+  compares each stored key with the supplied field name, and returns the
+  matching zero-based descriptor index as a byte; `0xFF` means no match.
+  This is the direct lookup used by `FillImgFldsForPrint` (0x004CCDC8).
+- `FillImgFldsForPrint` first reads each Word `Field.Code.Text`, normalizes
+  it through `FindFieldInActiveFields` (0x004BC170), checks the native
+  signature end-field predicate, then calls `CollectFieldsSets`. A matched
+  descriptor's flag chooses between a normal text-fill path and the
+  companion image/sign-data record path. In the latter case its `+0x0C`
+  link selects a record in the `+0xEC` array; it is not the signer number
+  and is not the XML config-field index.
+- `WordAppDocumentBeforeClose` (0x004CCBBC) consumes the selected descriptor
+  and companion-record data, then calls `GetXmlFieldInfo` (0x004BCA88).
+  `GetXmlFieldInfo` parses the XML field interface; it is not itself a
+  Writer/Word graphic mutation routine. Likewise `FillTextField`
+  (0x004BC980) is a text-field helper, not the image destination writer.
+- `FillImageField` (0x004BC30C) is a distinct Word field/image helper. Its
+  body branches on field metadata and Word document state and performs
+  native Word-side field operations. Its call sites from `FillTextField`
+  do not prove an equivalent Writer graphic target.
+
+### Corrected interpretation of FindFieldInActiveFields
+
+`FindFieldInActiveFields` (0x004BC170) accepts a UnicodeString and writes a
+UnicodeString result through its out parameter. The disassembly shows string
+search/extraction and replacement using embedded constants; it does not
+return a numeric field index. Its callers include `FillTwinFields`,
+`GetDocFieldIndex`, `FillPrintDocFields`, and `FillImgFldsForPrint`.
+The actual descriptor-index lookup used by the image loop is
+`CollectFieldsSets` (0x004CB5E4).
+
+### Implications for Linux
+
+The current Linux code correctly keeps these domains distinct:
+
+- WordConfig XML field position (`field_index`);
+- accepted signData segment ordinal within that XML field;
+- native `+0xE8` descriptor index;
+- native `+0xEC` companion-record link;
+- Writer text-field enumeration index;
+- Writer graphic object name/anchor.
+
+None may be substituted for another without a same-document fixture-backed
+crosswalk. The current `_apply_staged_signature_graphics` no-mutation gate
+therefore remains correct. Candidate twin-range/anchor matches are diagnostic
+evidence only and must not trigger graphic replacement.
 
 ### Next exact native trace targets
 
-1. Trace the full body and callers of `FindFieldInActiveFields`
-   (0x004BC170), including its return-index domain.
-2. Trace `4BCA88` and `4BC980` with their callers to identify whether the
-   native image-list record is consumed as a Word field value, a graphic
-   object, or both.
-3. Reconcile those native field identities against a same-document
-   Word/Writer capture containing the source Word body, exact WordConfig,
-   imported Writer fields/graphics, and known-good Windows final document.
+1. Trace the XML interface accessors and callers used to populate every
+   `+0xEC` companion-record member in `FillMSWFields`, including the
+   `+0x08` interface and `+0x0C` payload/list member.
+2. Trace the full `GetXmlFieldInfo` branches that materialize the selected
+   image/sign-data item and identify its returned XML field identity.
+3. Trace the Word-side image destination operation in `FillImageField`
+   (0x004BC30C), including the exact Range/InlineShape/Shape property
+   assignments and the data passed into them.
+4. Capture one identical source document through Windows Word and Linux
+   Writer: WordConfig, field codes, XML payload, staged image bytes,
+   Writer text-field catalog, Writer graphics/anchors, and final saved file.
 
-Until that crosswalk is established, do not convert the native internal
-array indices into Writer enumeration indices and do not mutate a Writer
-graphic by signer order, segment order, field ordinal, or visual position.
+Do not apply images by signer order, segment order, XML field ordinal,
+native descriptor index, companion-record link, or visual position alone.
