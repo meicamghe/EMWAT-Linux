@@ -39,6 +39,7 @@ class OptionalAttribute:
     attributes: Mapping[str, str]
     content_attributes: Mapping[str, str]
     content: str
+    has_content_element: bool = False
 
 
 @dataclass(frozen=True)
@@ -49,6 +50,23 @@ class WordDocumentConfig:
     fields: tuple[WordField, ...]
     optional_attributes: tuple[OptionalAttribute, ...]
     requested_types: tuple[Mapping[str, str], ...]
+
+    @property
+    def is_editable(self) -> bool:
+        """Return True only for the explicitly observed user-editable state.
+
+        The captured editable Almas request uses status="edit". Other values,
+        including a missing or unknown status, fail closed: viewing must not
+        trigger WordConfig writes or silently remove document protection.
+        Permission flags such as allowSave/allowCopy/allowPrint are separate
+        capabilities and are deliberately not used as editability signals.
+        """
+        return self.root_attributes.get("status", "").strip().casefold() == "edit"
+
+    @property
+    def open_read_only(self) -> bool:
+        """Unknown and non-edit states are opened read-only until proven otherwise."""
+        return not self.is_editable
 
 
 def _immutable(values: Mapping[str, str]) -> Mapping[str, str]:
@@ -68,8 +86,9 @@ def parse_word_config(
     """
     if not isinstance(encoded, str):
         raise TypeError("encoded wordConfig must be text")
-    if max_encoded_chars <= 0 or max_decoded_bytes <= 0:
-        raise ValueError("size limits must be positive")
+    limits = (max_encoded_chars, max_decoded_bytes)
+    if any(type(limit) is not int or limit <= 0 for limit in limits):
+        raise ValueError("size limits must be positive integers")
     if not encoded or len(encoded) > max_encoded_chars:
         raise WordConfigError("encoded_size_invalid")
 
@@ -144,6 +163,7 @@ def parse_word_config(
                         attributes=_immutable(attribute.attrib),
                         content_attributes=_immutable(content_node.attrib if content_node is not None else {}),
                         content=(content_node.text or "") if content_node is not None else (attribute.text or ""),
+                        has_content_element=content_node is not None,
                     )
                 )
         elif section.tag == "requested-types":

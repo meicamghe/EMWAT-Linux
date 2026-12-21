@@ -1,8 +1,11 @@
 """Optional real LibreOffice UNO integration test (enabled in dedicated CI)."""
 import base64
+import http.client
 import io
 import os
 import shutil
+import socket
+import subprocess
 import tempfile
 import time
 import unittest
@@ -12,22 +15,24 @@ from urllib.parse import unquote, urlparse
 import zipfile
 import xml.etree.ElementTree as ET
 
-from emwat_linux.bridge import BridgeRequest, BridgeResponse
-from emwat_linux.editword_handler import create_editword_handler
-from emwat_linux.editword_service import EditWordDocumentService
-from emwat_linux.protocol import WORD_RESPONSE_CONTENT_TYPE, parse_method_call
+from emwat_linux.application import create_libreoffice_bridge_server
+from emwat_linux.application_runtime import BridgeRuntime
+from emwat_linux.bridge import BridgeResponse
+from emwat_linux.protocol import WORD_RESPONSE_CONTENT_TYPE
 
 from emwat_linux.editword_request import EditWordDocumentRequest
-from emwat_linux.libreoffice_adapter import LibreOfficeAdapter, _CFB_SIGNATURE, _OfficeHandle
-from emwat_linux.recovery_store import RecoverySnapshotStore
+from emwat_linux.libreoffice_adapter import LibreOfficeAdapter, _CFB_SIGNATURE, _OfficeHandle, _stop_process
+from emwat_linux.recovery_store import RecoverySnapshotStore, RecoveryStoreError
 from emwat_linux.office_adapter import CloseDisposition
-from emwat_linux.word_config import WordDocumentConfig
+from emwat_linux.word_config import WordDocumentConfig, parse_word_config
+from emwat_linux.primary_profile_probe import PrimaryProfileProbe, probe_primary_profile
+from emwat_linux.primary_profile_manager import PrimaryProfileConflict, PrimaryProfileOfficeManager
 
 
 
 
 class DocumentCloseListenerRetryTests(unittest.TestCase):
-    def test_snapshot_failure_is_cleared_when_close_is_retried(self):
+    def test_cancelled_close_retries_never_export_live_document(self):
         from threading import Event, Lock
         from emwat_linux.libreoffice_adapter import _DocumentCloseListener
 
@@ -37,27 +42,30 @@ class DocumentCloseListenerRetryTests(unittest.TestCase):
 
             def storeToURL(self, _url, _properties):
                 self.attempts += 1
-                if self.attempts == 1:
-                    raise RuntimeError("simulated_close_attempt_cancelled")
+                raise RuntimeError("must_not_be_called_from_query_closing")
 
         document = FlakyDocument()
+        closed = Event()
         listener = _DocumentCloseListener(
             document,
-            "file:///tmp/emwat-final.doc",
-            lambda: None,
+            "file:///tmp/emwat-last-saved.doc",
+            closed.set,
             (),
             Lock(),
             Event(),
         )
 
         listener.queryClosing(None, False)
-        self.assertIsInstance(listener.snapshot_error, RuntimeError)
-        self.assertTrue(listener.snapshot_ready.is_set())
+        self.assertEqual(document.attempts, 0)
+        self.assertFalse(closed.is_set())
 
+        # A Cancel leaves Writer alive; a subsequent close attempt still must
+        # not export uncommitted document bytes.
         listener.queryClosing(None, False)
-        self.assertIsNone(listener.snapshot_error)
-        self.assertTrue(listener.snapshot_ready.is_set())
-        self.assertEqual(document.attempts, 2)
+        self.assertEqual(document.attempts, 0)
+        self.assertFalse(closed.is_set())
+        listener.notifyClosed(None)
+        self.assertTrue(closed.is_set())
 
 
 class RecoveryWorkerTests(unittest.TestCase):
@@ -99,7 +107,13 @@ class RecoveryWorkerTests(unittest.TestCase):
             try:
                 deadline = time.monotonic() + 3
                 snapshots = store.list_snapshots()
-                while not snapshots and time.monotonic() < deadline:
+                # The worker commits the snapshot before clearing the previous
+                # transient error. Wait for both observable success conditions;
+                # seeing the catalog entry alone can race the error-state update.
+                while (
+                    (not snapshots or handle.recovery_error is not None)
+                    and time.monotonic() < deadline
+                ):
                     time.sleep(0.01)
                     snapshots = store.list_snapshots()
                 self.assertTrue(snapshots, "recovery_worker_did_not_persist_snapshot")
@@ -118,7 +132,996 @@ class RecoveryWorkerTests(unittest.TestCase):
     "LibreOffice integration dependencies are not installed",
 )
 class LibreOfficeIntegrationTests(unittest.TestCase):
-    def test_real_uno_document_flows_through_editword_response_handler(self):
+    def test_primary_profile_adapter_shares_one_office_across_two_documents(self):
+        archive = io.BytesIO()
+        with zipfile.ZipFile(archive, "w", zipfile.ZIP_DEFLATED) as docx:
+            docx.writestr(
+                "[Content_Types].xml",
+                '<?xml version="1.0" encoding="UTF-8"?>'
+                '<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">'
+                '<Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>'
+                '<Default Extension="xml" ContentType="application/xml"/>'
+                '<Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/>'
+                '</Types>',
+            )
+            docx.writestr(
+                "_rels/.rels",
+                '<?xml version="1.0" encoding="UTF-8"?>'
+                '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">'
+                '<Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/>'
+                '</Relationships>',
+            )
+            docx.writestr(
+                "word/document.xml",
+                '<?xml version="1.0" encoding="UTF-8"?>'
+                '<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main">'
+                '<w:body><w:p><w:r><w:t>shared office fixture</w:t></w:r></w:p>'
+                '<w:sectPr/></w:body></w:document>',
+            )
+
+        config = WordDocumentConfig(
+            root_attributes={"status": "edit"},
+            permissions={},
+            settings=(),
+            fields=(),
+            optional_attributes=(),
+            requested_types=(),
+        )
+        request = EditWordDocumentRequest(
+            config=config,
+            document_bytes=archive.getvalue(),
+            sign_data_text="",
+            extra_parameters={},
+        )
+        with tempfile.TemporaryDirectory(prefix="emwat-primary-office-") as directory:
+            profile_root = Path(directory) / "profile"
+
+            def available_probe(_path):
+                return PrimaryProfileProbe(
+                    "available", True, True, True, False, False
+                )
+
+            adapter = LibreOfficeAdapter(
+                headless=True,
+                connect_timeout_seconds=30,
+                close_timeout_seconds=15,
+                use_primary_profile=True,
+                primary_profile_root=profile_root,
+                primary_profile_probe=available_probe,
+            )
+            first = None
+            second = None
+            try:
+                first = adapter.open_document(
+                    request, on_modified=lambda: 1, on_saved=lambda: None
+                )
+                recovery_reader = RecoverySnapshotStore()
+                active_entry = next(
+                    item for item in recovery_reader.list_snapshots()
+                    if item.session_id == first.recovery_session_id
+                )
+                self.assertTrue(active_entry.active)
+                with self.assertRaisesRegex(
+                    RecoveryStoreError, "recovery_session_active"
+                ):
+                    recovery_reader.remove_session(first.recovery_session_id)
+                second = adapter.open_document(
+                    request, on_modified=lambda: 1, on_saved=lambda: None
+                )
+                manager = adapter._primary_profile_manager
+                self.assertIsNotNone(manager)
+                self.assertIs(first.process, second.process)
+                self.assertIs(first.context, second.context)
+                self.assertIs(first.desktop, second.desktop)
+                self.assertEqual(manager.active_session_count, 2)
+
+                first.document.close(True)
+                adapter.wait_for_close(first)
+                adapter.export_final_document(first)
+                self.assertNotIn(
+                    first.recovery_session_id,
+                    {item.session_id for item in recovery_reader.list_snapshots()},
+                )
+                self.assertEqual(manager.active_session_count, 1)
+                self.assertTrue(
+                    manager.is_process_alive(second.process),
+                    "closing the first document stopped the shared office process",
+                )
+                self.assertIn(
+                    "shared office fixture",
+                    second.document.getText().getString(),
+                )
+
+                second.document.close(True)
+                adapter.wait_for_close(second)
+                adapter.export_final_document(second)
+                self.assertEqual(manager.active_session_count, 0)
+                adapter.shutdown()
+                self.assertFalse(manager.is_process_alive())
+            finally:
+                for handle in (first, second):
+                    if handle is not None and not handle.closed.is_set():
+                        try:
+                            handle.document.close(True)
+                            adapter.wait_for_close(handle)
+                            adapter.export_final_document(handle)
+                        except Exception:
+                            try:
+                                adapter._cleanup(handle)
+                            except Exception:
+                                pass
+                try:
+                    adapter.shutdown()
+                except Exception:
+                    pass
+
+    def test_primary_profile_bootstraps_missing_profile_without_resetting_user_data(self):
+        archive = io.BytesIO()
+        with zipfile.ZipFile(archive, "w", zipfile.ZIP_DEFLATED) as docx:
+            docx.writestr(
+                "[Content_Types].xml",
+                '<?xml version="1.0" encoding="UTF-8"?>'
+                '<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">'
+                '<Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>'
+                '<Default Extension="xml" ContentType="application/xml"/>'
+                '<Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/>'
+                '</Types>',
+            )
+            docx.writestr(
+                "_rels/.rels",
+                '<?xml version="1.0" encoding="UTF-8"?>'
+                '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">'
+                '<Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/>'
+                '</Relationships>',
+            )
+            docx.writestr(
+                "word/document.xml",
+                '<?xml version="1.0" encoding="UTF-8"?>'
+                '<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main">'
+                '<w:body><w:p><w:r><w:t>first use profile fixture</w:t></w:r></w:p>'
+                '<w:sectPr/></w:body></w:document>',
+            )
+        config = WordDocumentConfig(
+            root_attributes={"status": "edit"},
+            permissions={}, settings=(), fields=(), optional_attributes=(),
+            requested_types=(),
+        )
+        request = EditWordDocumentRequest(
+            config=config, document_bytes=archive.getvalue(),
+            sign_data_text="", extra_parameters={},
+        )
+        with tempfile.TemporaryDirectory(prefix="emwat-profile-first-use-") as directory:
+            profile_root = Path(directory) / "profile"
+            self.assertFalse(profile_root.exists())
+            adapter = LibreOfficeAdapter(
+                headless=True,
+                connect_timeout_seconds=30,
+                close_timeout_seconds=15,
+                use_primary_profile=True,
+                primary_profile_root=profile_root,
+            )
+            handle = None
+            try:
+                handle = adapter.open_document(
+                    request, on_modified=lambda: 1, on_saved=lambda: None
+                )
+                manager = adapter._primary_profile_manager
+                self.assertTrue(
+                    (profile_root / "user" / "registrymodifications.xcu").is_file(),
+                    "first-use bootstrap did not initialize the primary profile",
+                )
+                self.assertTrue(manager.process_owned)
+                self.assertEqual(manager.active_session_count, 1)
+                self.assertIn("first use profile fixture", handle.document.getText().getString())
+                handle.document.close(True)
+                adapter.wait_for_close(handle)
+                adapter.export_final_document(handle)
+            finally:
+                adapter.shutdown()
+            self.assertFalse(manager.is_process_alive())
+            self.assertFalse(manager.process_owned)
+
+    def test_primary_profile_open_failure_releases_only_failed_document_lease(self):
+        archive = io.BytesIO()
+        with zipfile.ZipFile(archive, "w", zipfile.ZIP_DEFLATED) as invalid_docx:
+            invalid_docx.writestr("not-a-word-document.txt", "invalid fixture")
+        config = WordDocumentConfig(
+            root_attributes={"status": "edit"},
+            permissions={},
+            settings=(),
+            fields=(),
+            optional_attributes=(),
+            requested_types=(),
+        )
+        request = EditWordDocumentRequest(
+            config=config,
+            document_bytes=archive.getvalue(),
+            sign_data_text="",
+            extra_parameters={},
+        )
+        with tempfile.TemporaryDirectory(prefix="emwat-primary-open-failure-") as directory:
+            adapter = LibreOfficeAdapter(
+                headless=True,
+                connect_timeout_seconds=30,
+                close_timeout_seconds=10,
+                use_primary_profile=True,
+                primary_profile_root=Path(directory) / "profile",
+                primary_profile_probe=lambda _path: PrimaryProfileProbe(
+                    "available", True, True, True, False, False
+                ),
+            )
+            manager = adapter._primary_profile_manager
+            self.assertIsNotNone(manager)
+            try:
+                with self.assertRaises(Exception):
+                    adapter.open_document(
+                        request, on_modified=lambda: 1, on_saved=lambda: None
+                    )
+                self.assertEqual(manager.active_session_count, 0)
+                self.assertTrue(manager.process_owned)
+                self.assertTrue(
+                    manager.is_process_alive(),
+                    "failed document open incorrectly stopped the shared office process",
+                )
+            finally:
+                adapter.shutdown()
+            self.assertFalse(manager.is_process_alive())
+            self.assertFalse(manager.process_owned)
+
+    def test_primary_profile_conflict_never_attaches_to_or_stops_existing_office(self):
+        with tempfile.TemporaryDirectory(prefix="emwat-primary-profile-conflict-") as directory:
+            profile_root = Path(directory) / "profile"
+            initialized = subprocess.run(
+                [
+                    "soffice",
+                    "--headless",
+                    "--terminate_after_init",
+                    f"-env:UserInstallation={profile_root.as_uri()}",
+                ],
+                check=False,
+                stdout=subprocess.DEVNULL,
+                stderr=subprocess.DEVNULL,
+                timeout=30,
+            )
+            self.assertEqual(initialized.returncode, 0)
+            self.assertTrue(
+                (profile_root / "user" / "registrymodifications.xcu").is_file(),
+                "LibreOffice did not initialize the isolated primary-profile fixture",
+            )
+
+            with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as listener:
+                listener.bind(("127.0.0.1", 0))
+                port = int(listener.getsockname()[1])
+            accept = (
+                f"--accept=socket,host=127.0.0.1,port={port};urp;StarOffice.ServiceManager"
+            )
+            existing_office = subprocess.Popen(
+                [
+                    "soffice",
+                    "--headless",
+                    "--nodefault",
+                    "--norestore",
+                    accept,
+                    f"-env:UserInstallation={profile_root.as_uri()}",
+                ],
+                stdin=subprocess.DEVNULL,
+                stdout=subprocess.DEVNULL,
+                stderr=subprocess.DEVNULL,
+                start_new_session=True,
+            )
+            try:
+                deadline = time.monotonic() + 15
+                report = probe_primary_profile(profile_root)
+                while (
+                    report.status == "available"
+                    and existing_office.poll() is None
+                    and time.monotonic() < deadline
+                ):
+                    time.sleep(0.05)
+                    report = probe_primary_profile(profile_root)
+                self.assertIsNone(
+                    existing_office.poll(),
+                    "existing LibreOffice process exited before owning the profile",
+                )
+                self.assertIn(
+                    report.status,
+                    {"locked_or_stale", "process_detected"},
+                    f"probe did not detect the existing primary-profile owner: {report.status}",
+                )
+
+                spawned = []
+                manager = PrimaryProfileOfficeManager(
+                    profile_root=profile_root,
+                    process_factory=lambda *args, **kwargs: spawned.append((args, kwargs)),
+                    connector=lambda *_args: self.fail("manager must not connect to an existing office"),
+                    probe=probe_primary_profile,
+                    headless=True,
+                )
+                with self.assertRaises(PrimaryProfileConflict) as raised:
+                    manager.acquire()
+                self.assertIn(
+                    raised.exception.status,
+                    {"locked_or_stale", "process_detected"},
+                )
+                self.assertEqual(spawned, [], "manager spawned a competing office process")
+                self.assertFalse(manager.process_owned)
+                self.assertIsNone(
+                    existing_office.poll(),
+                    "profile conflict handling terminated the existing desktop office",
+                )
+            finally:
+                _stop_process(
+                    existing_office,
+                    terminate_timeout=5,
+                    kill_timeout=5,
+                )
+
+    def test_legacy_doc_protect_form_is_detected_after_real_writer_export(self):
+        import uno
+
+        archive = io.BytesIO()
+        with zipfile.ZipFile(archive, "w", zipfile.ZIP_DEFLATED) as docx:
+            docx.writestr(
+                "[Content_Types].xml",
+                '<?xml version="1.0" encoding="UTF-8"?>'
+                '<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">'
+                '<Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>'
+                '<Default Extension="xml" ContentType="application/xml"/>'
+                '<Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/>'
+                '</Types>',
+            )
+            docx.writestr(
+                "_rels/.rels",
+                '<?xml version="1.0" encoding="UTF-8"?>'
+                '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">'
+                '<Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/>'
+                '</Relationships>',
+            )
+            docx.writestr(
+                "word/document.xml",
+                '<?xml version="1.0" encoding="UTF-8"?>'
+                '<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main">'
+                '<w:body><w:p><w:r><w:t>legacy protection fixture</w:t></w:r></w:p><w:sectPr/></w:body></w:document>',
+            )
+        source_request = EditWordDocumentRequest(
+            config=parse_word_config(base64.b64encode(
+                '<word-document status="edit"/>'.encode("utf-8")
+            ).decode("ascii")),
+            document_bytes=archive.getvalue(),
+            sign_data_text="",
+            extra_parameters={},
+        )
+        with tempfile.TemporaryDirectory(prefix="emwat-legacy-protection-") as directory:
+            protected_path = Path(directory) / "protected-legacy.doc"
+            first_adapter = LibreOfficeAdapter(
+                headless=True,
+                connect_timeout_seconds=30,
+                close_timeout_seconds=15,
+                recovery_interval_seconds=100,
+            )
+            first = None
+            try:
+                first = first_adapter.open_document(
+                    source_request, on_modified=lambda: 1, on_saved=lambda: None
+                )
+                settings = first.document.createInstance(
+                    "com.sun.star.document.Settings"
+                )
+                settings.setPropertyValue("ProtectForm", True)
+                hash_property = uno.createUnoStruct("com.sun.star.beans.PropertyValue")
+                hash_property.Name = "FormPasswordHash"
+                hash_property.Value = 123456789
+                existing_bag = tuple(first.document.getPropertyValue("InteropGrabBag"))
+                first.document.setPropertyValue(
+                    "InteropGrabBag", existing_bag + (hash_property,)
+                )
+                filter_property = uno.createUnoStruct("com.sun.star.beans.PropertyValue")
+                filter_property.Name = "FilterName"
+                filter_property.Value = "MS Word 97"
+                overwrite_property = uno.createUnoStruct("com.sun.star.beans.PropertyValue")
+                overwrite_property.Name = "Overwrite"
+                overwrite_property.Value = True
+                first.document.storeToURL(
+                    protected_path.resolve().as_uri(),
+                    (filter_property, overwrite_property),
+                )
+                self.assertTrue(protected_path.is_file())
+                self.assertTrue(protected_path.read_bytes().startswith(_CFB_SIGNATURE))
+                first.document.close(True)
+                first_adapter.wait_for_close(first)
+                first_adapter._cleanup(first)
+            finally:
+                if first is not None and not first.closed.is_set():
+                    try:
+                        first.document.close(True)
+                        first_adapter.wait_for_close(first)
+                        first_adapter._cleanup(first)
+                    except Exception:
+                        pass
+                first_adapter.shutdown()
+
+            protected_bytes = protected_path.read_bytes()
+            protected_request = EditWordDocumentRequest(
+                config=source_request.config,
+                document_bytes=protected_bytes,
+                sign_data_text="",
+                extra_parameters={},
+            )
+            second_adapter = LibreOfficeAdapter(
+                headless=True,
+                connect_timeout_seconds=30,
+                close_timeout_seconds=15,
+                recovery_interval_seconds=100,
+            )
+            second = None
+            try:
+                second = second_adapter.open_document(
+                    protected_request, on_modified=lambda: 1, on_saved=lambda: None
+                )
+                self.assertTrue(second.word_protection_report.is_protected)
+                self.assertIn("writer_protect_form", second.word_protection_report.sources)
+                self.assertIn(
+                    "legacy_doc_form_password_hash",
+                    second.word_protection_report.sources,
+                )
+                self.assertEqual(second.word_config_apply_error, "document_protected")
+                self.assertEqual(second.saved_document_path.read_bytes(), protected_bytes)
+                second.document.close(True)
+                second_adapter.wait_for_close(second)
+                returned = second_adapter.export_final_document(second)
+                self.assertEqual(returned, protected_bytes)
+            finally:
+                if second is not None and not second.closed.is_set():
+                    try:
+                        second.document.close(True)
+                        second_adapter.wait_for_close(second)
+                        second_adapter.export_final_document(second)
+                    except Exception:
+                        try:
+                            second_adapter._cleanup(second)
+                        except Exception:
+                            pass
+                second_adapter.shutdown()
+
+    def test_word_document_protection_overrides_edit_status_for_auto_field_writes(self):
+        archive = io.BytesIO()
+        with zipfile.ZipFile(archive, "w", zipfile.ZIP_DEFLATED) as docx:
+            docx.writestr(
+                "[Content_Types].xml",
+                '<?xml version="1.0" encoding="UTF-8"?>'
+                '<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">'
+                '<Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>'
+                '<Default Extension="xml" ContentType="application/xml"/>'
+                '<Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/>'
+                '<Override PartName="/word/settings.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.settings+xml"/>'
+                '</Types>',
+            )
+            docx.writestr(
+                "_rels/.rels",
+                '<?xml version="1.0" encoding="UTF-8"?>'
+                '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">'
+                '<Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/>'
+                '</Relationships>',
+            )
+            docx.writestr(
+                "word/_rels/document.xml.rels",
+                '<?xml version="1.0" encoding="UTF-8"?>'
+                '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">'
+                '<Relationship Id="rIdSettings" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/settings" Target="settings.xml"/>'
+                '</Relationships>',
+            )
+            docx.writestr(
+                "word/settings.xml",
+                '<?xml version="1.0" encoding="UTF-8"?>'
+                '<w:settings xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main">'
+                '<w:documentProtection w:edit="readOnly" w:enforcement="1"/>'
+                '</w:settings>',
+            )
+            docx.writestr(
+                "word/document.xml",
+                '<?xml version="1.0" encoding="UTF-8"?>'
+                '<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main">'
+                '<w:body><w:p><w:bookmarkStart w:id="0" w:name="Subject"/>'
+                '<w:r><w:t>original protected subject</w:t></w:r>'
+                '<w:bookmarkEnd w:id="0"/></w:p><w:sectPr/></w:body></w:document>',
+            )
+        original = archive.getvalue()
+        config = parse_word_config(base64.b64encode(
+            '<word-document status="edit">'
+            '<fields><field id="Subject" mimetype="text/plain">MUST NOT BE APPLIED</field></fields>'
+            '</word-document>'.encode("utf-8")
+        ).decode("ascii"))
+        self.assertTrue(config.is_editable)
+        request = EditWordDocumentRequest(
+            config=config,
+            document_bytes=original,
+            sign_data_text="",
+            extra_parameters={},
+        )
+        with tempfile.TemporaryDirectory(prefix="emwat-word-protected-edit-") as directory:
+            adapter = LibreOfficeAdapter(
+                headless=True,
+                connect_timeout_seconds=30,
+                close_timeout_seconds=15,
+                recovery_interval_seconds=0.1,
+            )
+            handle = None
+            try:
+                handle = adapter.open_document(
+                    request, on_modified=lambda: 1, on_saved=lambda: None
+                )
+                self.assertFalse(handle.read_only)
+                self.assertTrue(handle.word_protection_report.inspection_available)
+                self.assertTrue(handle.word_protection_report.is_protected)
+                self.assertEqual(handle.word_protection_report.mode, "readOnly")
+                self.assertEqual(handle.word_config_apply_error, "document_protected")
+                self.assertIsNone(handle.word_config_apply_report)
+                self.assertIsNone(handle.recovery_thread)
+                self.assertIn(
+                    "original protected subject",
+                    handle.document.getText().getString(),
+                )
+                self.assertNotIn(
+                    "MUST NOT BE APPLIED",
+                    handle.document.getText().getString(),
+                )
+                # A protected document is not round-tripped just to create its
+                # initial baseline; preserve the exact input until a user save.
+                self.assertEqual(handle.saved_document_path.read_bytes(), original)
+                handle.document.close(True)
+                adapter.wait_for_close(handle)
+                returned = adapter.export_final_document(handle)
+                self.assertEqual(returned, original)
+            finally:
+                if handle is not None and not handle.closed.is_set():
+                    try:
+                        handle.document.close(True)
+                        adapter.wait_for_close(handle)
+                        adapter.export_final_document(handle)
+                    except Exception:
+                        try:
+                            adapter._cleanup(handle)
+                        except Exception:
+                            pass
+                adapter.shutdown()
+
+    def test_protected_or_unknown_state_is_view_only_and_returns_original_word_bytes(self):
+        archive = io.BytesIO()
+        with zipfile.ZipFile(archive, "w", zipfile.ZIP_DEFLATED) as docx:
+            docx.writestr(
+                "[Content_Types].xml",
+                '<?xml version="1.0" encoding="UTF-8"?>'
+                '<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">'
+                '<Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>'
+                '<Default Extension="xml" ContentType="application/xml"/>'
+                '<Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/>'
+                '</Types>',
+            )
+            docx.writestr(
+                "_rels/.rels",
+                '<?xml version="1.0" encoding="UTF-8"?>'
+                '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">'
+                '<Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/>'
+                '</Relationships>',
+            )
+            docx.writestr(
+                "word/document.xml",
+                '<?xml version="1.0" encoding="UTF-8"?>'
+                '<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main">'
+                '<w:body><w:p><w:r><w:t>protected view fixture</w:t></w:r></w:p>'
+                '<w:sectPr/></w:body></w:document>',
+            )
+        original = archive.getvalue()
+        config = parse_word_config(base64.b64encode(
+            '<word-document status="protected">'
+            '<permission allowSave="true" allowCopy="true" allowPrint="true"/>'
+            '<fields><field id="Subject" mimetype="text/plain">MUST NOT BE APPLIED</field></fields>'
+            '</word-document>'.encode("utf-8")
+        ).decode("ascii"))
+        self.assertTrue(config.open_read_only)
+        request = EditWordDocumentRequest(
+            config=config,
+            document_bytes=original,
+            sign_data_text="",
+            extra_parameters={},
+        )
+        with tempfile.TemporaryDirectory(prefix="emwat-protected-view-") as directory:
+            adapter = LibreOfficeAdapter(
+                headless=True,
+                connect_timeout_seconds=30,
+                close_timeout_seconds=15,
+                use_primary_profile=True,
+                primary_profile_root=Path(directory) / "profile",
+                primary_profile_probe=lambda _path: PrimaryProfileProbe(
+                    "available", True, True, True, False, False
+                ),
+            )
+            handle = None
+            try:
+                handle = adapter.open_document(
+                    request, on_modified=lambda: 1, on_saved=lambda: None
+                )
+                self.assertTrue(handle.read_only)
+                self.assertEqual(handle.word_config_apply_error, "document_read_only")
+                self.assertIn(
+                    "protected view fixture",
+                    handle.document.getText().getString(),
+                )
+                self.assertNotIn(
+                    "MUST NOT BE APPLIED",
+                    handle.document.getText().getString(),
+                )
+                # The read-only path stores the exact incoming payload as its
+                # confirmed state; it must not serialize the document via Writer.
+                self.assertEqual(handle.saved_document_path.read_bytes(), original)
+                handle.document.close(True)
+                adapter.wait_for_close(handle)
+                returned = adapter.export_final_document(handle)
+                self.assertEqual(returned, original)
+            finally:
+                if handle is not None and not handle.closed.is_set():
+                    try:
+                        handle.document.close(True)
+                        adapter.wait_for_close(handle)
+                        adapter.export_final_document(handle)
+                    except Exception:
+                        try:
+                            adapter._cleanup(handle)
+                        except Exception:
+                            pass
+                adapter.shutdown()
+
+    def test_explicit_word_config_text_range_update_on_real_uno_bookmark(self):
+        archive = io.BytesIO()
+        with zipfile.ZipFile(archive, "w", zipfile.ZIP_DEFLATED) as docx:
+            docx.writestr(
+                "[Content_Types].xml",
+                '<?xml version="1.0" encoding="UTF-8"?>'
+                '<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">'
+                '<Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>'
+                '<Default Extension="xml" ContentType="application/xml"/>'
+                '<Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/>'
+                '</Types>',
+            )
+            docx.writestr(
+                "_rels/.rels",
+                '<?xml version="1.0" encoding="UTF-8"?>'
+                '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">'
+                '<Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/>'
+                '</Relationships>',
+            )
+            docx.writestr(
+                "word/document.xml",
+                '<?xml version="1.0" encoding="UTF-8"?>'
+                '<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main">'
+                '<w:body><w:p><w:bookmarkStart w:id="1" w:name="EMWATSubject"/>'
+                '<w:r><w:t>fixture-placeholder</w:t></w:r>'
+                '<w:bookmarkEnd w:id="1"/></w:p><w:sectPr/></w:body></w:document>',
+            )
+
+        config = parse_word_config(base64.b64encode(
+            '<word-document status="edit"><fields><field id="Subject" mimetype="text/plain">'
+            'موضوع آزمایشی</field></fields></word-document>'.encode("utf-8")
+        ).decode("ascii"))
+        request = EditWordDocumentRequest(
+            config=config,
+            document_bytes=archive.getvalue(),
+            sign_data_text="",
+            extra_parameters={},
+        )
+        adapter = LibreOfficeAdapter(
+            headless=True,
+            connect_timeout_seconds=30,
+            close_timeout_seconds=10,
+        )
+        handle = adapter.open_document(
+            request, on_modified=lambda: 1, on_saved=lambda: None
+        )
+        try:
+            bookmark = handle.document.getBookmarks().getByName("EMWATSubject")
+            target_range = bookmark.getAnchor()
+            self.assertEqual(target_range.getString(), "fixture-placeholder")
+
+            applied = adapter.apply_word_config_text_ranges(
+                handle, config, {0: target_range}
+            )
+
+            self.assertEqual(applied, (0,))
+            self.assertEqual(target_range.getString(), "موضوع آزمایشی")
+            self.assertIn("موضوع آزمایشی", handle.document.getText().getString())
+
+            # Confirm the direct XTextRange replacement survives a real Writer
+            # save/export and a fresh reopen, not merely the in-memory proxy.
+            handle.document.store()
+            handle.document.close(True)
+            adapter.wait_for_close(handle)
+            roundtrip_payload = adapter.export_final_document(handle)
+            self.assertTrue(roundtrip_payload.startswith(_CFB_SIGNATURE))
+            self.assertIsNotNone(
+                handle.process.poll(),
+                "libreoffice_process_not_stopped_after_final_export",
+            )
+
+            roundtrip_request = EditWordDocumentRequest(
+                config=config,
+                document_bytes=roundtrip_payload,
+                sign_data_text="",
+                extra_parameters={},
+            )
+            roundtrip_handle = adapter.open_document(
+                roundtrip_request, on_modified=lambda: 1, on_saved=lambda: None
+            )
+            try:
+                self.assertIn(
+                    "موضوع آزمایشی",
+                    roundtrip_handle.document.getText().getString(),
+                )
+                roundtrip_handle.document.close(True)
+                adapter.wait_for_close(roundtrip_handle)
+                adapter.export_final_document(roundtrip_handle)
+                self.assertIsNotNone(
+                    roundtrip_handle.process.poll(),
+                    "libreoffice_process_not_stopped_after_roundtrip_export",
+                )
+            finally:
+                if roundtrip_handle.process.poll() is None:
+                    adapter._cleanup(roundtrip_handle)
+        finally:
+            if handle.process.poll() is None:
+                try:
+                    handle.document.close(True)
+                    adapter.wait_for_close(handle)
+                except Exception:
+                    adapter._cleanup(handle)
+
+
+    def test_native_receivers_result_text_is_written_to_exact_docinfo_anchor(self):
+        from emwat_linux.word_config_apply import apply_exact_word_config_fields
+        from emwat_linux.writer_inspector import inspect_writer_document
+
+        # Start from a minimal DOCX, then create real Writer DocInfo.Custom
+        # fields through UNO. A docProps/custom.xml property by itself does not
+        # guarantee that Writer imports a corresponding DOCPROPERTY field.
+        archive = io.BytesIO()
+        with zipfile.ZipFile(archive, "w", zipfile.ZIP_DEFLATED) as docx:
+            docx.writestr(
+                "[Content_Types].xml",
+                '<?xml version="1.0" encoding="UTF-8"?>'
+                '<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">'
+                '<Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>'
+                '<Default Extension="xml" ContentType="application/xml"/>'
+                '<Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/>'
+                '</Types>',
+            )
+            docx.writestr(
+                "_rels/.rels",
+                '<?xml version="1.0" encoding="UTF-8"?>'
+                '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">'
+                '<Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/>'
+                '</Relationships>',
+            )
+            docx.writestr(
+                "word/document.xml",
+                '<?xml version="1.0" encoding="UTF-8"?>'
+                '<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main">'
+                '<w:body><w:p><w:r><w:t>Writer field fixture</w:t></w:r></w:p>'
+                '<w:sectPr/></w:body></w:document>',
+            )
+
+        config = parse_word_config(base64.b64encode(
+            '<word-document status="edit"><fields><field id="Receivers" mimetype="text/plain">'
+            'نام گیرنده</field><field id="ccReceivers" mimetype="text/plain">'
+            'رونوشت</field><field id="LetterRegistrationDate" mimetype="text/plain">'
+            '1405/09/30</field><field id="LetterRegistrationNo" mimetype="text/plain">'
+            '01-02-1405</field><field id="ProduceDate" mimetype="text/plain">'
+            '1405/09/29</field><field id="LetterProducerName" mimetype="text/plain">'
+            'نام تولیدکننده</field><field id="letterId" mimetype="text/plain">'
+            'A/123</field></fields></word-document>'.encode("utf-8")
+        ).decode("ascii"))
+        empty_config = parse_word_config(base64.b64encode(
+            b'<word-document status="edit"><fields></fields></word-document>'
+        ).decode("ascii"))
+        adapter = LibreOfficeAdapter(
+            headless=True,
+            connect_timeout_seconds=30,
+            close_timeout_seconds=10,
+        )
+        handle = adapter.open_document(
+            EditWordDocumentRequest(
+                config=empty_config,
+                document_bytes=archive.getvalue(),
+                sign_data_text="",
+                extra_parameters={},
+            ),
+            on_modified=lambda: 1,
+            on_saved=lambda: None,
+        )
+        try:
+            user_properties = (
+                handle.document.getDocumentProperties().getUserDefinedProperties()
+            )
+            for name, value in (
+                ("Receivers", "old"),
+                ("ccReceivers", "oldcc"),
+                ("ProduceDate", "oldproducedate"),
+                ("LetterProducerName", "oldproducer"),
+                ("letterId", "oldletterid"),
+                ("rtldate", "1"),
+            ):
+                user_properties.addProperty(name, 0, value)
+
+            text = handle.document.getText()
+            for name in (
+                "Receivers",
+                "ccReceivers",
+                "LetterRegistrationDate",
+                "LetterRegistrationNo",
+                "ProduceDate",
+                "LetterProducerName",
+                "letterId",
+            ):
+                field = handle.document.createInstance(
+                    "com.sun.star.text.TextField.DocInfo.Custom"
+                )
+                field.setPropertyValue("Name", name)
+                cursor = text.createTextCursor()
+                cursor.gotoEnd(False)
+                text.insertTextContent(cursor, field, False)
+                text.insertString(cursor, " ", False)
+
+            initial_catalog = inspect_writer_document(handle.document)
+            names_by_property = {
+                item.custom_property_name: item
+                for item in initial_catalog.text_fields
+                if item.custom_property_name is not None
+            }
+            for field_name in (
+                "Receivers",
+                "ccReceivers",
+                "LetterRegistrationDate",
+                "LetterRegistrationNo",
+                "ProduceDate",
+                "LetterProducerName",
+                "letterId",
+            ):
+                self.assertIn(field_name, names_by_property)
+
+            report = apply_exact_word_config_fields(
+                handle.document, config, initial_catalog
+            )
+            self.assertEqual(
+                report.updated_result_text_field_ids,
+                ("Receivers", "ccReceivers", "LetterRegistrationDate", "LetterRegistrationNo"),
+            )
+            self.assertEqual(
+                report.updated_field_ids,
+                ("ProduceDate", "LetterProducerName", "letterId"),
+            )
+            self.assertIsNone(report.native_result_text_update_error)
+            for field_name in ("Receivers", "ccReceivers"):
+                self.assertIsNotNone(
+                    names_by_property[field_name].paragraph_adjustment
+                )
+                self.assertIsNotNone(
+                    names_by_property[field_name].paragraph_writing_mode
+                )
+
+            rendered = handle.document.getText().getString()
+            self.assertIn("نام گیرنده", rendered)
+            self.assertIn("رونوشت", rendered)
+            # The Writer fixture does not establish the native Windows
+            # RtlDate runtime gate; date and number components must remain
+            # exactly as supplied by Almas.
+            self.assertIn("1405/09/30", rendered)
+            self.assertIn("01-02-1405", rendered)
+            self.assertIn("1405/09/29", rendered)
+            self.assertIn("نام تولیدکننده", rendered)
+            self.assertIn("A/123", rendered)
+            self.assertNotIn("old", rendered)
+
+            # Save through Writer and verify that the returned legacy DOC
+            # preserves the inserted result text across a fresh open.
+            handle.document.store()
+            handle.document.close(True)
+            adapter.wait_for_close(handle)
+            returned = adapter.export_final_document(handle)
+            reopened = adapter.open_document(
+                EditWordDocumentRequest(
+                    config=empty_config,
+                    document_bytes=returned,
+                    sign_data_text="",
+                    extra_parameters={},
+                ),
+                on_modified=lambda: 1,
+                on_saved=lambda: None,
+            )
+            try:
+                reopened_text = reopened.document.getText().getString()
+                for expected in (
+                    "نام گیرنده",
+                    "رونوشت",
+                    "1405/09/30",
+                    "01-02-1405",
+                    "1405/09/29",
+                    "نام تولیدکننده",
+                    "A/123",
+                ):
+                    self.assertIn(expected, reopened_text)
+                # A later Almas invocation may carry changed role selections
+                # and the newly assigned final letter number. Re-apply a second
+                # WordConfig to the returned document and prove the imported
+                # Writer fields remain addressable after the first write/save.
+                second_config = parse_word_config(base64.b64encode(
+                    '<word-document status="edit"><fields><field id="Receivers" mimetype="text/plain">'
+                    'گیرنده دوم</field><field id="ccReceivers" mimetype="text/plain">'
+                    'رونوشت دوم</field><field id="LetterRegistrationDate" mimetype="text/plain">'
+                    '1405/10/01</field><field id="LetterRegistrationNo" mimetype="text/plain">'
+                    '02-03-1405</field><field id="ProduceDate" mimetype="text/plain">'
+                    '1405/10/01</field><field id="LetterProducerName" mimetype="text/plain">'
+                    'تهیه‌کننده دوم</field><field id="letterId" mimetype="text/plain">'
+                    'B/456</field></fields></word-document>'.encode("utf-8")
+                ).decode("ascii"))
+                second_catalog = inspect_writer_document(reopened.document)
+                second_report = apply_exact_word_config_fields(
+                    reopened.document, second_config, second_catalog
+                )
+                self.assertEqual(
+                    second_report.updated_result_text_field_ids,
+                    ("Receivers", "ccReceivers"),
+                )
+                self.assertEqual(
+                    second_report.updated_field_ids,
+                    ("LetterRegistrationDate", "LetterRegistrationNo", "ProduceDate", "LetterProducerName", "letterId"),
+                )
+                second_rendered = reopened.document.getText().getString()
+                for expected in (
+                    "گیرنده دوم", "رونوشت دوم", "1405/10/01",
+                    "02-03-1405", "تهیه‌کننده دوم", "B/456",
+                ):
+                    self.assertIn(expected, second_rendered)
+                for stale in ("نام گیرنده", "نام تولیدکننده", "A/123"):
+                    self.assertNotIn(stale, second_rendered)
+
+                reopened.document.store()
+                reopened.document.close(True)
+                adapter.wait_for_close(reopened)
+                returned_after_second_update = adapter.export_final_document(reopened)
+
+                third_open = adapter.open_document(
+                    EditWordDocumentRequest(
+                        config=empty_config,
+                        document_bytes=returned_after_second_update,
+                        sign_data_text="",
+                        extra_parameters={},
+                    ),
+                    on_modified=lambda: 1,
+                    on_saved=lambda: None,
+                )
+                try:
+                    final_text = third_open.document.getText().getString()
+                    for expected in (
+                        "گیرنده دوم", "رونوشت دوم", "1405/10/01",
+                        "02-03-1405", "تهیه‌کننده دوم", "B/456",
+                    ):
+                        self.assertIn(expected, final_text)
+                    third_open.document.close(True)
+                    adapter.wait_for_close(third_open)
+                    adapter.export_final_document(third_open)
+                finally:
+                    if third_open.process.poll() is None:
+                        adapter._cleanup(third_open)
+            finally:
+                if reopened.process.poll() is None:
+                    adapter._cleanup(reopened)
+        finally:
+            if handle.process.poll() is None:
+                try:
+                    handle.document.close(True)
+                    adapter.wait_for_close(handle)
+                except Exception:
+                    adapter._cleanup(handle)
+
+    def test_real_uno_document_flows_through_loopback_bridge(self):
         class AutoClosingAdapter(LibreOfficeAdapter):
             def wait_for_close(self, handle):
                 handle.document.close(True)
@@ -161,32 +1164,60 @@ class LibreOfficeIntegrationTests(unittest.TestCase):
             '<param name="signData"></param>'
             '</method></emwat>'
         ).encode("utf-8")
-        call = parse_method_call(call_xml)
-        bridge_request = BridgeRequest(
-            path="/",
-            query="invoke=integration-nonce",
-            content_type="text/xml",
-            origin="https://almas.example.test",
-            body=call_xml,
-        )
-
         adapter = AutoClosingAdapter(
             headless=True,
             connect_timeout_seconds=30,
             close_timeout_seconds=10,
         )
-        service = EditWordDocumentService(adapter)
-        handler = create_editword_handler(
-            service,
-            cancel_response_factory=lambda _result, _request: BridgeResponse(
-                b"cancelled", content_type="text/plain", status=409
+        with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as port_socket:
+            port_socket.bind(("127.0.0.1", 0))
+            port = int(port_socket.getsockname()[1])
+        local_origin = f"http://127.0.0.1:{port}"
+        cancel_calls = []
+        server = create_libreoffice_bridge_server(
+            allowed_origins=frozenset({local_origin}),
+            allowed_parent_origins=frozenset({"https://almas.example.test"}),
+            office_adapter=adapter,
+            # This synthetic-only branch must stay unreachable in the known
+            # successful fixture; it is not an Almas cancellation contract.
+            cancel_response_factory=lambda result, request: (
+                cancel_calls.append((result, request))
+                or BridgeResponse(
+                    b"synthetic-cancel",
+                    content_type="text/plain",
+                    status=409,
+                )
             ),
+            port=port,
         )
-        response = handler(call, bridge_request)
-        self.assertEqual(response.status, 200)
-        self.assertEqual(response.content_type, WORD_RESPONSE_CONTENT_TYPE)
+        runtime = BridgeRuntime(server)
+        connection = http.client.HTTPConnection("127.0.0.1", port, timeout=40)
+        try:
+            runtime.start()
+            connection.request(
+                "POST",
+                "/?invoke=54321",
+                body=call_xml,
+                headers={
+                    "Content-Type": "text/plain;charset=UTF-8",
+                    "Origin": local_origin,
+                },
+            )
+            response = connection.getresponse()
+            response_body = response.read()
+            self.assertEqual(response.status, 200)
+            self.assertEqual(
+                response.getheader("Content-Type"), WORD_RESPONSE_CONTENT_TYPE
+            )
+            self.assertEqual(
+                response.getheader("Access-Control-Allow-Origin"), local_origin
+            )
+            self.assertEqual(cancel_calls, [])
+        finally:
+            connection.close()
+            runtime.close()
 
-        root = ET.fromstring(response.body)
+        root = ET.fromstring(response_body)
         self.assertEqual(root.tag, "response-word")
         self.assertEqual(root.attrib.get("status"), "success")
         result_type = root.find("./return-types/type")
@@ -195,6 +1226,74 @@ class LibreOfficeIntegrationTests(unittest.TestCase):
         self.assertEqual(result_type.attrib.get("encryption"), "base64")
         returned_document = base64.b64decode(result_type.text or "", validate=True)
         self.assertTrue(returned_document.startswith(_CFB_SIGNATURE))
+
+    def test_read_only_request_keeps_original_payload_and_does_not_reserialize(self):
+        archive = io.BytesIO()
+        with zipfile.ZipFile(archive, "w", zipfile.ZIP_DEFLATED) as docx:
+            docx.writestr(
+                "[Content_Types].xml",
+                '<?xml version="1.0" encoding="UTF-8"?>'
+                '<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">'
+                '<Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>'
+                '<Default Extension="xml" ContentType="application/xml"/>'
+                '<Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/>'
+                '</Types>',
+            )
+            docx.writestr(
+                "_rels/.rels",
+                '<?xml version="1.0" encoding="UTF-8"?>'
+                '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">'
+                '<Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/>'
+                '</Relationships>',
+            )
+            docx.writestr(
+                "word/document.xml",
+                '<?xml version="1.0" encoding="UTF-8"?>'
+                '<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main">'
+                '<w:body><w:p><w:r><w:t>read-only fixture</w:t></w:r></w:p>'
+                '<w:sectPr/></w:body></w:document>',
+            )
+
+        original_payload = archive.getvalue()
+        config = parse_word_config(base64.b64encode(
+            '<word-document status="view"><permission allowSave="true"/>'
+            '<fields><field id="LetterSubject" mimetype="text/plain">must-not-apply</field>'
+            '</fields></word-document>'.encode("utf-8")
+        ).decode("ascii"))
+        request = EditWordDocumentRequest(
+            config=config,
+            document_bytes=original_payload,
+            sign_data_text="",
+            extra_parameters={},
+        )
+        recovery_temp = tempfile.TemporaryDirectory()
+        self.addCleanup(recovery_temp.cleanup)
+        recovery_store = RecoverySnapshotStore(Path(recovery_temp.name) / "recovery")
+        adapter = LibreOfficeAdapter(
+            headless=True,
+            connect_timeout_seconds=30,
+            close_timeout_seconds=10,
+            recovery_store=recovery_store,
+        )
+        handle = adapter.open_document(
+            request, on_modified=lambda: 1, on_saved=lambda: None
+        )
+        try:
+            self.assertTrue(handle.document.isReadonly())
+            self.assertEqual(handle.saved_document_path.read_bytes(), original_payload)
+            self.assertEqual(
+                recovery_store.load_snapshot(handle.recovery_session_id),
+                original_payload,
+            )
+            self.assertEqual(handle.word_config_apply_error, "document_read_only")
+            self.assertEqual(handle.document.getText().getString(), "read-only fixture")
+            handle.document.close(True)
+            adapter.wait_for_close(handle)
+            returned = adapter.export_final_document(handle)
+            self.assertEqual(returned, original_payload)
+        finally:
+            if handle.process.poll() is None:
+                adapter._cleanup(handle)
 
     def test_open_close_and_export_docx_as_legacy_word(self):
         archive = io.BytesIO()
@@ -242,7 +1341,7 @@ class LibreOfficeIntegrationTests(unittest.TestCase):
 
         request = EditWordDocumentRequest(
             config=WordDocumentConfig(
-                root_attributes={},
+                root_attributes={"status": "edit"},
                 permissions={},
                 settings=(),
                 fields=(),
@@ -270,6 +1369,26 @@ class LibreOfficeIntegrationTests(unittest.TestCase):
             on_saved=lambda: saved_events.append("saved"),
         )
         try:
+            # Recovery must exist immediately after open, before the first
+            # periodic timer tick, so a short-lived failed session is recoverable.
+            immediate_snapshots = recovery_store.list_snapshots()
+            self.assertTrue(immediate_snapshots, "initial_recovery_baseline_missing")
+            self.assertEqual(immediate_snapshots[0].session_id, handle.recovery_session_id)
+            self.assertEqual(
+                recovery_store.load_snapshot(handle.recovery_session_id),
+                handle.saved_document_path.read_bytes(),
+            )
+            self.assertIsNotNone(handle.word_writer_evidence)
+            self.assertIsNone(handle.word_writer_evidence_error)
+            self.assertEqual(handle.word_writer_evidence.fields, ())
+            self.assertIsNotNone(handle.template_mapping_inventory)
+            self.assertIsNone(handle.template_mapping_inventory_error)
+            self.assertFalse(
+                handle.template_mapping_inventory.property_order_equivalence_verified
+            )
+            self.assertEqual(
+                handle.template_mapping_inventory.unassociated_config_field_ids, ()
+            )
             user_properties = handle.document.getDocumentProperties().getUserDefinedProperties()
             self.assertEqual(
                 user_properties.getPropertyValue("EMWATIntegrationMarker"),
@@ -323,6 +1442,15 @@ class LibreOfficeIntegrationTests(unittest.TestCase):
             self.assertEqual(saved_events, [])
             with handle.snapshot_lock:
                 self.assertEqual(handle.document.isModified(), modified_before_recovery)
+
+            # Explicitly save the edited document. The adapter must capture
+            # this confirmed state before the later close handoff.
+            handle.document.store()
+            self.assertEqual(saved_events, ["saved"])
+            self.assertEqual(
+                recovery_store.load_snapshot(handle.recovery_session_id),
+                handle.saved_document_path.read_bytes(),
+            )
             handle.document.close(True)
             close_event = adapter.wait_for_close(handle)
             self.assertEqual(close_event.disposition, CloseDisposition.CLOSED)
@@ -368,6 +1496,154 @@ class LibreOfficeIntegrationTests(unittest.TestCase):
             finally:
                 if roundtrip_handle.process.poll() is None:
                     adapter._cleanup(roundtrip_handle)
+        finally:
+            if handle.process.poll() is None:
+                adapter._cleanup(handle)
+
+
+
+    def test_native_input_field_content_update_preserves_field_object(self):
+        from emwat_linux.word_config_apply import apply_exact_word_config_fields
+        from emwat_linux.writer_inspector import inspect_writer_document
+
+        # A Word Field.Result.Text fallback may import as Writer TextField.Input,
+        # not DocInfo.Custom. Probe the actual UNO Content setter without
+        # enabling a production mapping or guessing a field destination.
+        archive = io.BytesIO()
+        with zipfile.ZipFile(archive, "w", zipfile.ZIP_DEFLATED) as docx:
+            docx.writestr(
+                "[Content_Types].xml",
+                '<?xml version="1.0" encoding="UTF-8"?>'
+                '<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">'
+                '<Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>'
+                '<Default Extension="xml" ContentType="application/xml"/>'
+                '<Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/>'
+                '</Types>',
+            )
+            docx.writestr(
+                "_rels/.rels",
+                '<?xml version="1.0" encoding="UTF-8"?>'
+                '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">'
+                '<Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/>'
+                '</Relationships>',
+            )
+            docx.writestr(
+                "word/document.xml",
+                '<?xml version="1.0" encoding="UTF-8"?>'
+                '<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main">'
+                '<w:body><w:p><w:r><w:t>Input field fixture</w:t></w:r></w:p>'
+                '<w:sectPr/></w:body></w:document>',
+            )
+
+        config = parse_word_config(base64.b64encode(
+            '<word-document status="edit"><fields><field id="LetterRegistrationDate" '
+            'mimetype="text/plain">1405/09/30</field></fields></word-document>'
+            .encode("utf-8")
+        ).decode("ascii"))
+        empty_config = parse_word_config(base64.b64encode(
+            b'<word-document status="edit"><fields></fields></word-document>'
+        ).decode("ascii"))
+        adapter = LibreOfficeAdapter(
+            headless=True,
+            connect_timeout_seconds=30,
+            close_timeout_seconds=10,
+        )
+        handle = adapter.open_document(
+            EditWordDocumentRequest(
+                config=empty_config,
+                document_bytes=archive.getvalue(),
+                sign_data_text="",
+                extra_parameters={},
+            ),
+            on_modified=lambda: 1,
+            on_saved=lambda: None,
+        )
+        try:
+            text = handle.document.getText()
+            input_field = handle.document.createInstance(
+                "com.sun.star.text.TextField.Input"
+            )
+            input_field.setPropertyValue("Content", "LetterRegistrationDate")
+            cursor = text.createTextCursor()
+            cursor.gotoEnd(False)
+            text.insertTextContent(cursor, input_field, False)
+
+            catalog = inspect_writer_document(handle.document)
+            input_metadata = tuple(
+                item for item in catalog.text_fields
+                if "com.sun.star.text.TextField.Input" in item.supported_services
+            )
+            self.assertEqual(len(input_metadata), 1)
+            self.assertIn("Content", input_metadata[0].property_names)
+            self.assertEqual(input_metadata[0].anchor_marker_kind, "letter_registration_date")
+
+            # The current production path must remain diagnostic-only for this
+            # unproven Writer destination. The report must expose the exact,
+            # unique candidate rather than silently updating it.
+            report = apply_exact_word_config_fields(handle.document, config, catalog)
+            self.assertEqual(report.updated_result_text_field_ids, ())
+            self.assertEqual(
+                tuple(item["field_id"] for item in report.native_result_text_candidates),
+                ("LetterRegistrationDate",),
+            )
+            self.assertTrue(report.native_result_text_candidates[0]["content_property_available"])
+
+            # Probe UNO's field-specific Content property (not anchor.setString),
+            # then ensure the field object survives save/export/reopen.
+            enumeration = handle.document.getTextFields().createEnumeration()
+            live_input = None
+            while enumeration.hasMoreElements():
+                candidate = enumeration.nextElement()
+                if "com.sun.star.text.TextField.Input" in tuple(
+                    candidate.getSupportedServiceNames()
+                ):
+                    live_input = candidate
+                    break
+            self.assertIsNotNone(live_input)
+            live_input.setPropertyValue("Content", "1405/09/30")
+            self.assertEqual(live_input.getPropertyValue("Content"), "1405/09/30")
+            self.assertIn("1405/09/30", handle.document.getText().getString())
+            self.assertEqual(
+                sum(
+                    1 for field in inspect_writer_document(handle.document).text_fields
+                    if "com.sun.star.text.TextField.Input" in field.supported_services
+                ),
+                1,
+            )
+
+            handle.document.store()
+            handle.document.close(True)
+            adapter.wait_for_close(handle)
+            returned = adapter.export_final_document(handle)
+            reopened = adapter.open_document(
+                EditWordDocumentRequest(
+                    config=empty_config,
+                    document_bytes=returned,
+                    sign_data_text="",
+                    extra_parameters={},
+                ),
+                on_modified=lambda: 1,
+                on_saved=lambda: None,
+            )
+            try:
+                reopened_inputs = tuple(
+                    field for field in inspect_writer_document(reopened.document).text_fields
+                    if "com.sun.star.text.TextField.Input" in field.supported_services
+                )
+                # LibreOffice's legacy Word export does not preserve this
+                # Input-field service. The visible value survives as document
+                # text, but the field object is flattened; this is not a safe
+                # production mapping for repeated Almas updates.
+                self.assertEqual(reopened_inputs, ())
+                reopened_text = reopened.document.getText().getString()
+                self.assertIn("1405/09/30", reopened_text)
+                self.assertNotIn("LetterRegistrationDate", reopened_text)
+                reopened.document.close(True)
+                adapter.wait_for_close(reopened)
+                adapter.export_final_document(reopened)
+            finally:
+                if reopened.process.poll() is None:
+                    adapter._cleanup(reopened)
         finally:
             if handle.process.poll() is None:
                 adapter._cleanup(handle)

@@ -1,0 +1,129 @@
+name: EMWAT caption geometry and signData trace
+
+on:
+  push:
+    paths:
+      - '.github/workflows/emwat-caption-geometry-trace.yml'
+      - 'analysis-input/EmwatMethods.bpl1'
+      - 'tools/trace_td32_procedure_skipdata.py'
+      - 'tools/trace_pe_target.py'
+      - 'tools/trace_td32_callers.py'
+      - 'tools/decode_pe_strings.py'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: emwat-caption-geometry-${{ github.ref }}-${{ github.sha }}
+  cancel-in-progress: false
+
+jobs:
+  caption-geometry:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pip install pefile capstone
+      - name: Decode caption XML properties and image dispatch strings
+        run: |
+          python tools/decode_pe_strings.py analysis-input/EmwatMethods.bpl1 \
+            0x004C04DC 0x004C0510 0x004C052C \
+            0x004C2844 0x004C287C 0x004C289C 0x004C28DC \
+            0x004C2958 0x004C29B4 0x004C2D3C 0x004C2D4C \
+            0x004C2D68 0x004C2D74 0x004C2D84 0x004C2D94 \
+            0x004C2DA4 0x004C2DB8 0x004C2DC8 0x004C2DDC \
+            0x004BC6D4 0x004BC710 0x004BC748 0x004BC76C \
+            0x004BC78C 0x004BC7B4 0x004BC7D8 0x004BC7F8 \
+            0x004BC804 0x004BC82C 0x004BC8A8 0x004BC910 \
+            0x004BC938 0x004BC95C \
+            0x004CD094 0x004CD0D0 0x004CD0F0 0x004CD12C \
+            0x004C57F4 0x004C5830 0x004C5898 0x004C58E4 0x004C5920 \
+            0x004C59D0 0x004C5A70 0x004C5AC0 0x004C5AD8 0x004C5AF8 \
+            0x004C5B50 0x004C5BB4 0x004C5BF4 0x004C5C48 0x004C5CB0 \
+            0x004C45B4 > caption-xml-properties.md
+      - name: Decode x87 geometry conversion constants as raw 80-bit values
+        run: |
+          python - <<'PY' > caption-geometry-float80.md
+          from pathlib import Path
+          import pefile
+          pe = pefile.PE("analysis-input/EmwatMethods.bpl1", fast_load=False)
+          blob = Path("analysis-input/EmwatMethods.bpl1").read_bytes()
+          print("# EmbedTextToImage x87 constants")
+          for va in (0x004C4590, 0x004C459C):
+              rva = va - pe.OPTIONAL_HEADER.ImageBase
+              off = pe.get_offset_from_rva(rva)
+              raw = blob[off:off+10]
+              significand = int.from_bytes(raw[:8], "little")
+              sign_exp = int.from_bytes(raw[8:10], "little")
+              sign = -1 if sign_exp & 0x8000 else 1
+              exponent = sign_exp & 0x7fff
+              value = sign * (significand / (1 << 63)) * (2 ** (exponent - 16383))
+              print(f"- VA 0x{va:08X}; file offset 0x{off:08X}; raw={raw.hex()}; value={value:.15g}")
+          va = 0x004C5BA4
+          off = pe.get_offset_from_rva(va - pe.OPTIONAL_HEADER.ImageBase)
+          import struct
+          raw = blob[off:off+4]
+          print(f"- VA 0x{va:08X}; file offset 0x{off:08X}; raw={raw.hex()}; float32={struct.unpack('<f', raw)[0]:.15g}")
+          PY
+      - name: Decode complete caption item and image embedding procedures
+        run: |
+          mkdir -p caption-geometry
+          python tools/trace_td32_procedure_skipdata.py analysis-input/EmwatMethods.bpl1 0x004C2B20 caption-geometry/get-caption-items-full.md
+          python tools/trace_td32_procedure_skipdata.py analysis-input/EmwatMethods.bpl1 0x004C436C caption-geometry/embed-text-to-image-full.md
+          python tools/trace_td32_procedure_skipdata.py analysis-input/EmwatMethods.bpl1 0x004C19C0 caption-geometry/get-caption-item-font-full.md
+          python tools/trace_td32_procedure_skipdata.py analysis-input/EmwatMethods.bpl1 0x004C4DBC caption-geometry/process-words-full.md
+          python tools/trace_td32_procedure_skipdata.py analysis-input/EmwatMethods.bpl1 0x004BC30C caption-geometry/fill-image-field-full.md
+          python tools/trace_td32_procedure_skipdata.py analysis-input/EmwatMethods.bpl1 0x004BC980 caption-geometry/fill-text-field-full.md
+          python tools/trace_td32_procedure_skipdata.py analysis-input/EmwatMethods.bpl1 0x004D3DF8 caption-geometry/field-image-metadata-helper.md
+          python tools/trace_td32_procedure_skipdata.py analysis-input/EmwatMethods.bpl1 0x004D34B0 caption-geometry/field-image-property-helper.md
+          python tools/trace_td32_procedure_skipdata.py analysis-input/EmwatMethods.bpl1 0x004CB1B4 caption-geometry/get-field-index-in-list-full.md
+          python tools/trace_td32_procedure_skipdata.py analysis-input/EmwatMethods.bpl1 0x004CCDC8 caption-geometry/fill-image-fields-for-print-full.md
+      - name: Trace field routing and image helper callsites
+        shell: bash
+        run: |
+          targets=(00404504 0040450C 00404514 0040451C 00404524 0040452C 00455108 004B0304 004B030C 004BC980 004D3DF8 004D34B0 004C2DE0 004C468C 004C49EC 004C4D64 004C4DBC 004D2E88 004D2EB4 004BCA88 004C0410 004C009C 004C2EFC 004C4DBC 004AFE88 004AFE90 004AFEC0 004AFEB8 004AFF08 004AFF10 004AFF18)
+          pids=()
+          for target in "${targets[@]}"; do
+            (
+              set -e
+              python tools/trace_td32_procedure.py analysis-input/EmwatMethods.bpl1 0x$target caption-geometry/procedure-$target.md
+              python tools/trace_td32_callers.py analysis-input/EmwatMethods.bpl1 0x$target caption-geometry/callers-$target.md
+            ) &
+            pids+=("$!")
+          done
+          status=0
+          for pid in "${pids[@]}"; do wait "$pid" || status=1; done
+          exit "$status"
+      - name: Trace native Word image-field insertion and error routing
+        shell: bash
+        run: |
+          targets=(004BC30C 004CB1B4 004CCDC8)
+          pids=()
+          for target in "${targets[@]}"; do
+            ( python tools/trace_td32_callers.py analysis-input/EmwatMethods.bpl1 0x$target caption-geometry/callers-$target.md ) &
+            pids+=("$!")
+          done
+          status=0
+          for pid in "${pids[@]}"; do wait "$pid" || status=1; done
+          exit "$status"
+      - name: Locate native sign insertion error references
+        run: |
+          python tools/scan_pe_pointer_refs.py analysis-input/EmwatMethods.bpl1 0x00449BC4 caption-geometry/sign-insert-error-refs.md
+          python tools/scan_pe_pointer_refs.py analysis-input/EmwatMethods.bpl1 0x00449D14 caption-geometry/sign-insert-err20008-refs.md
+      - name: Resolve non-TD32 image output helper thunks
+        run: |
+          python tools/trace_pe_target.py analysis-input/EmwatMethods.bpl1 0x004B0304 caption-geometry/helper-004B0304.md 160 ret
+          python tools/trace_pe_target.py analysis-input/EmwatMethods.bpl1 0x004B030C caption-geometry/helper-004B030C.md 160 ret
+      - name: Upload focused caption geometry trace
+        uses: actions/upload-artifact@v4
+        with:
+          name: emwat-caption-geometry-trace
+          path: |
+            caption-xml-properties.md
+            caption-geometry-float80.md
+            caption-geometry/
+          if-no-files-found: error

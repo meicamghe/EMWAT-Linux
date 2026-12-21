@@ -1,3 +1,483 @@
+# Historical project-status log
+
+> **Current status authority as of 2026-12-15:** [README](../README.md), [user acceptance register](USER-ACCEPTANCE-AND-OPEN-ISSUES-2026-12-13.md), [release acceptance matrix](RELEASE-ACCEPTANCE-MATRIX.md), and [repository-wide audit](REPOSITORY-WIDE-AUDIT-2026-12-15.md). This file preserves chronological evidence and older snapshots. Do not treat a historical heading, branch name, PR state or "current" label below as the live repository state without checking the current authority files and GitHub head.
+
+## Current pointer — 2026-12-15
+
+- Product scope is native Linux; Wine is not part of the final runtime.
+- The user confirmed the GTK management window is visible and one real letter open/save/close smoke test succeeded.
+- Service enabled/active and HTTP health/heartbeat passed in a checked session, but after one reboot the first Almas request did not reliably open Writer; a manual bridge restart restored that occurrence. Issue #24 remains open.
+- Critical open gates: primary LibreOffice profile (#23), post-boot Almas readiness (#24), signature/image path (#31), read-only/protected letter semantics (#37), plus service/UI/process lifecycle issues #33, #35, #39 and #41.
+- A clean integration candidate now exists: `integration/reconcile-main-20261215`, based on current `main`, tracked by Draft PR #47. It consolidates the core stack and selected parallel follow-ups; combined-head CI is pending. `main` remains unchanged and old PRs/branches are intentionally still open until this candidate is validated (Issue #43).
+- No production release is approved. The user's actual-test acceptance gate remains in force.
+
+Older entries below are retained for traceability, not as current instructions or acceptance status.
+---
+
+# Latest engineering status — 2026-11-28 (SignData and TIFF follow-up)
+
+**Branch:** `work/parallel-closure-2026-11-28` (observed head `80b6300e` at this checkpoint). **PR #6:** Open, Draft, not merged. Do not merge without explicit instruction.
+
+## Confirmed SignData path
+
+- `TWordViwer.GetCaptionItemFont` checks the caption key `signData` and reads the external value from `TWordViwer+0xF4`.
+- It gets a delimiter from caption-item interface accessor `+0xB8`, splits the outer string with RTL `Pos` / `UStrCopy` / `UStrDelete`, gets an encoding selector from accessor `+0xB4`, and calls `SetFieldValue` for each segment and the final tail.
+- `SetFieldValue` has body-confirmed URL decoding (`%xx` and `+` → space) and Base64 decoding. The Base64 direction is independently confirmed by the reverse alphabet lookup table at `0x00627F98` and four-input-character to up-to-three-output-byte logic.
+- The decoded segment is converted to UnicodeString, then `EmbedTextToImage` converts it to AnsiString/PChar and passes it to `GEAR32PD.DLL!IG_load_file`. It is therefore consumed as an image filename/path, not as raw PNG bytes.
+- `EmbedTextToImage` then calls `IG_image_resolution_get`, `IG_image_resolution_set`, and `IG_image_delete`. Correct IAT mapping: `0x00630D34=IG_load_file`, `0x00630CF4=IG_image_resolution_get`, `0x00630CF0=IG_image_resolution_set`, `0x00630D1C=IG_image_delete`. Do not use the earlier one-slot-shifted TD32 labels.
+- Still unknown: exact XML property names behind the +0xB4/+0xB8 accessors, producer/staging/lifetime of the decoded image path, and whether every segment uses Base64. No runtime SignData code changed; no live Almas or byte-parity claim.
+
+## TIFF interface progress
+
+- `TCreateTiff.SeparateImages` uses the same image-interface vtable pointer for virtual calls at `+0x48`, `+0x5C`, and `+0x58`.
+- Candidate interface table `0x00484B70` has callable entries at all three offsets: `+0x48→0x004849B1`, `+0x58→0x004849D1`, `+0x5C→0x004849D9`. Its adjustor group applies `this -= 0x18`. The next analysis run traces these exact thunks; do not yet label them Save/SaveAdd/SelectActiveFrame/finalization.
+- The earlier GDI+ API map was corrected: `0x00481C64→GdipSaveImageToFile`, `0x00481C6C→GdipSaveImageToStream`, `0x00481C74→GdipSaveAdd`, `0x00481C7C→GdipSaveAddImage`. Full TIFF page order and finalization remain open.
+
+## Other confirmed findings
+
+- WordConfig `urlencoded` branch is a URL decoder despite the stale TD32 `UrlEncode` label.
+- WordConfig Base64 helper labels are also stale; use body/table evidence rather than TD32 names.
+- XMLRTL `forceSinglePageFiles` routine assigns the absent-attribute output string `no`; this does not prove Boolean lexical parsing.
+- No runtime behavior was changed from static reverse engineering. Installation success is not Almas acceptance; physical printer/scanner behavior remains unverified.
+
+## CI snapshot
+
+- Last fully green core validation known at this checkpoint: commit `27f2ad4d` (Python Bridge, GTK Desktop, Debian package).
+- On commit `5174b38c`, Python Bridge passed; GTK and Debian were still running at last poll.
+- On `87e37039`, Python Bridge was running and the other core jobs queued.
+- Current observed head `80b6300e`: three core workflows queued; parallel closure run `46186705122` queued. These are not green until completed.
+
+See the focused crosswalks: `docs/WORDCONFIG-SIGNDATA-RESOLUTION-2026-11-28.md`, `docs/PRINT-WORKER-TIFF-SIGNDATA-CROSSWALK-2026-11-28.md`, and `docs/XMLRTL-HELPER-AND-SCHEMA-ACCESS-CROSSWALK-2026-11-28.md`.
+
+---
+
+## 2026-11-28 — ForceSinglePageFiles symbol/body correction
+
+- Follow-up analysis run `46182085889` completed all three jobs successfully. It resolves `0x0044B508` as `xmlrtl230.bpl!TXMLNode.RegisterChildNode` and `0x00401448` as `rtl230.bpl!TInterfacedObject.AfterConstruction`.
+- Therefore the TD32-labelled `TXMLOutputType.Get_ForceSinglePageFiles` at `0x004EA760` is not a verified Boolean getter: its body registers the `constraints` child node and calls AfterConstruction. The prior speculative false-default inference is withdrawn. The attribute spelling and setter body at `0x004EA7A8` remain confirmed, but the actual getter/default is still unresolved.
+- The setter's initial string compare helper at `0x00401250` uses IAT slot `0x0062ED30`, which did not resolve to a file-backed module in the first pass. New workflow `46182337714` adds exact IAT import-descriptor and thunk scans for that slot; inspect its artifact before interpreting the `no` literal.
+- Latest completed component CI on head `c00aef1`: Python Bridge, GTK Desktop and Debian package all passed. New helper/IAT analysis and newer docs CI are running; no green claim for those newer heads until completed.
+- Evidence details: `docs/XMLRTL-HELPER-AND-SCHEMA-ACCESS-CROSSWALK-2026-11-28.md`. PR #6 remains Draft/open/unmerged. No live Almas, Windows, printer or scanner acceptance is implied.
+
+---
+
+## 2026-11-28 — Latest authoritative continuation snapshot
+
+- Current PR work branch head when this note was written: `0590ab1f9368d41c74fdc2b6dd11562e410ac418`; PR #6 remains Draft/open/unmerged, targeting `feature/recovery-retention-policy`.
+- Latest fully completed component CI on head `e60ddcf`: Python Bridge, GTK Desktop and Debian package all passed. Newer documentation commits have fresh validation runs; inspect Actions for the latest branch head before claiming those exact commits green.
+- Parallel closure workflow run 1 (`46181285312`) completed XMLRTL, SignData caption and print-worker jobs successfully. Corrected run `46181620053` also completed all three lanes successfully. A further run `46181854187` is tracing the ForceSinglePageFiles getter/setter bodies and expanded string references; inspect its artifacts before resolving the default.
+- Confirmed SignData caption path: `EmbedTextToImage` calls ImageGear `IG_save_file`, `IG_image_resolution_set`, `IG_IP_color_promote`, and `IG_image_is_valid`. `GetCaptionItems` reads `bold`, `italic`, `underline`, and `strikeout` XML attributes. This does not decode the non-empty external signData payload or prove output parity.
+- Confirmed print completion: `THidePrintingThread.Execute` stale-checks, polls, and finally tests `JobFinishes.GAM`; it is not waiting for the `.tif` image. The same procedure contains `Word.Application`, Word print lifecycle diagnostics, and `TIFF Creation Timed Out. Check Doc Margins`. Its timeout recovery kills `zvprtsrv.exe` and restarts the Windows Spooler; this Windows-specific global recovery must not be copied into Linux.
+- Confirmed scanner XML string names: `forceSinglePageFiles`, `constraints`, `colorDepth`, `minResolution`, `maxResolution`, and `maxFileSize`. ForceSinglePageFiles getter/setter locations are known; absent-value default and serialization semantics are pending direct body trace.
+- Current evidence and release gates: [Engineering checkpoint](ENGINEERING-CHECKPOINT-2026-11-28-PR6.md), [SignData/WordConfig resolution](WORDCONFIG-SIGNDATA-RESOLUTION-2026-11-28.md), [XMLRTL crosswalk](XMLRTL-HELPER-AND-SCHEMA-ACCESS-CROSSWALK-2026-11-28.md), [print-worker/TIFF crosswalk](PRINT-WORKER-TIFF-SIGNDATA-CROSSWALK-2026-11-28.md).
+- No live Almas persistence, Windows runtime, physical printer or scanner acceptance has been performed. No merge or release is approved.
+
+---
+
+## 2026-11-28 — parallel CI cancellation fix and REA-assisted analysis plan
+
+- PR #6 work branch: `work/parallel-closure-2026-11-28`. GTK startup composition is implemented, but live Almas persistence is still not verified.
+- Corrected both reverse-engineering workflow concurrency groups to include `github.sha` and set `cancel-in-progress: false`. Previously, each newer push on the same ref cancelled the active reverse-engineering run, which explains the repeated cancelled run 78 / run 51 pattern. The change allows distinct commit runs to proceed independently; it does not guarantee unlimited runner capacity.
+- Python bridge workflow already uses `cancel-in-progress: false`; run 1307 is pending/queued, not a pass.
+- Updated `docs/ALMAS-LIVE-END-TO-END-ACCEPTANCE.md`: the old Run-47 statement that GTK startup injection was absent is now explicitly superseded by the work-branch implementation.
+- REA is documented as an optional analyst-side tool, not an EMWAT runtime dependency. No REA execution against the Windows binary is claimed.
+- No merge to the feature branch or main; PR #6 remains the integration boundary.
+- Detailed tool workflow and evidence gates: `docs/REA-ASSISTED-REVERSE-ENGINEERING-PLAN-2026-11-28.md`.
+
+## 2026-11-28 — isolated GTK bridge startup integration
+
+- New work branch: `work/parallel-closure-2026-11-28`, based on feature HEAD `00bb6a3387dddc7b25d331f879ad5c60db846fa8`.
+- Added `python/src/emwat_linux/deployment.py` with the captured IPv4 loopback bind `127.0.0.1:1984`, exact XHR Origin and init Referer allowlists, fresh server composition per start, and existing bounded request/response limits.
+- Normal `emwat-linux` startup now injects a `BridgeSupervisor` and requests auto-start after required Python, LibreOffice, and UNO dependency checks pass. The existing GTK manual controls and bounded shutdown path remain.
+- Explicit operation-level `DISCARDED` is guarded and returns a local 409/plain-text response. This is explicitly not native Windows response parity; Writer Don't Save and close-prompt Cancel remain separate.
+- Added deployment and GTK entry-point regression tests. No local test/build/hardware run was performed. PR #6 automatically triggered Python, GTK, and Debian package workflows; their status must be checked before claiming validation.
+- PR: https://github.com/meicamghe/EMWAT-Linux/pull/6 (Draft, targets `feature/recovery-retention-policy`). No merge into `main` or the long-lived feature branch has occurred.
+
+## 2026-11-28 — bounded shutdown for pending Writer requests
+
+- The bridge now tracks active HTTP request workers and provides a bounded drain wait before closing its `ThreadingHTTPServer`.
+- `BridgeRuntime` uses a configurable `request_drain_timeout_seconds` (default 5 seconds). A still-open Writer request produces a retryable shutdown failure instead of an unbounded `server_close()` wait.
+- GTK window close is asynchronous when the bridge is active. A drain timeout keeps the window open so the user can close Writer and retry; successful drain closes the bridge before GTK exits.
+- Added transport/runtime and GTK regression tests. **Not executed in this session**; no CI workflow was started.
+- This is lifecycle hardening only. Live Almas browser integration, exact Windows response parity, production origins/configuration, and persisted-document acceptance remain unverified.
+
+## 2026-11-26 — SANE ADF capability boundary documented
+
+- Source/test audit confirms simplex ADF batches are implemented behind explicit source-label detection, capped at 100 pages and 4 GiB. Ambiguous feeder labels are rejected.
+- Duplex ADF remains explicitly unsupported and returns `duplex_adf_batch_not_supported`; no fake one-sided success is reported as duplex.
+- Real scanner/ADF/duplex hardware acceptance remains open. See `docs/SANE-SCANNER-ADF-CAPABILITY-STATUS.md`.
+
+## 2026-11-26 — parallel follow-up: scanner and ImageEn paths separated
+
+- The GEAR32PD scanner path and ImageEn image-tools acquisition path are distinct in the current binary evidence. GEAR32PD exposes `IG_scan_pages`, `IG_scan_source_select`, `IG_load_FD`, `IG_save_FD`, `IG_save_file`, page-count and image-validity APIs. ImageEn `Acquire` is called from `TfrmImageTools.InsertPicture`.
+- `TGearImgProc.ScanToFile` is a file-validation/save path, not the device adapter. The preview `Scan` method processes intermediate page files through Gear handles; the multipage save method contains explicit JPEG/TIFF and edited-image branches.
+- Word/GAM print preparation reaches `THidePrintingThread.Execute` after printer and pause-state checks, but actual spool submission and completion have not yet been resolved.
+- Detailed static evidence and architecture implications: `docs/REVERSE-ENGINEERING-PARALLEL-FOLLOWUP-2026-11-26.md`.
+- Physical scanner, ADF/Duplex, and real printer acceptance remain unverified.
+
+## 2026-11-26 — result-image ownership and serial path clarified
+
+- Base `TResultImage` has distinct location, response-filename, and scan-path fields (`+0x04`, `+0x08`, `+0x10`).
+- Single-page and multipage result implementations are separate. `ShiftSerial(1)` checks whether the next virtual scan-path candidate exists; the next-page command state depends on that result.
+- Preserve separate physical output ownership and response filename in native design. Complete external page numbering and exact filename concatenation remain unverified. See `docs/REVERSE-ENGINEERING-RUN49.md`.
+
+## 2026-11-26 — TScanDocument connector handoff resolved further
+
+- `wordConfig` is explicitly required by `TScanDocument.PerformMethod`; absence triggers a specific request-invalid error.
+- `wordBody`, `letterImages`, and `signData` are also retrieved and forwarded with it to `TWordViewer.LoadDocument` at `0x004B7724`. Value types and optionality remain open.
+- This is static reverse-engineering evidence, not an end-to-end payload acceptance test. See `docs/REVERSE-ENGINEERING-RUN49.md`.
+
+## 2026-11-26 — scanner request constraints and next-page detection clarified
+
+- Follow-up trace of `VerifyConstraints` confirms that `PreviousImageName` is copied to `FPreviousReturnedFileName +0x2C`; a non-empty string sets `FIsNextPageRequest +0x29`. The next-page branch is therefore selected from this request property.
+- Four numeric constraints are identified: `ColorDepth`, `MinResolution`, `MaxResolution`, and `MaxFileSize`, stored in the constraint slots beginning at `TScanCommand +0x08`. `FHasConstraints +0x38` is set when their sum is nonzero.
+- `HasError` shifts the result serial using the previous filename; success maps to command state 2 and failure to state 4. External page-number convention and exact meanings of option literals remain unresolved.
+- See `docs/REVERSE-ENGINEERING-RUN49.md` for exact procedure ranges and caveats.
+## 2026-11-26 — Run 49 all green; scanner and printer static evidence expanded
+
+- Run 49 (`45788814934`) completed successfully across all three CI lanes: Native regression, Word/Printer/COM, and Image/UI/VMT. Native build/regression and Python bridge tests passed.
+- Both Run 49 artifacts were downloaded and inspected. Detailed evidence is recorded in `docs/REVERSE-ENGINEERING-RUN49.md`.
+- `TScanCommand.GetNextPage` deep trace covers 1,340/1,340 bytes using Capstone skipdata, with 16 `.byte` pseudo-instructions. Do not mistake full byte coverage for complete instruction decoding; embedded data and control-flow targets still require validation.
+- Paging evidence confirms the `FIsNextPageRequest` branch, previous filename comparison against `_P`, state updates at offsets `+0x1D/+0x1E`, and `ResultImage` update at `+0x20`. The four-entry table at `0x0062A7F0` and protocol meaning remain unresolved.
+- Response XML names are now backed by class/property traces: `response-scan` / `scaned-image`, with `status`, `errorCode`, `imageName`, `encoding`. The binary's response path contains `success` and `base64` constants; real external protocol semantics remain to be validated.
+- `TScanDocument.PerformMethod` checks dictionary keys `wordConfig`, `wordBody`, `letterImages`, and `signData`; value types and required/optional status remain unknown.
+- ImageGear `IG_IP_flip` / `IG_IP_rotate_multiple_90` and ImageEn `Acquire`, `LoadFromFileAuto`, `SaveToFileTIFF`, `PrintImage` callsites are indexed. Preserved resources show scan-preview and image-tools controls, but not runtime success.
+- Word/Printer static evidence confirms local printer enumeration by driver `zvprt1` and the `GetPrinterA` paused-status check. A complete real spool submission is not yet proven.
+- PR #2 remains Draft/open/unmerged. This run does not prove physical scanner, ADF/Duplex, printer, or full Almas end-to-end compatibility.
+- Next priorities: validate skipdata control flow/state table; recover request/response semantics; trace ImageEn acquisition and TIFF output; finish Word-to-spool submission; rerun host acceptance tests.
+
+## 2026-11-26 — SANE variable-height frames, Run 40 green, and Run 39 artifact review
+
+- Current feature-branch head: `f956e40b1ad3d7dfd4959a7d3df1ce77f0a9dba1` (`native: support SANE frames with unknown line counts`).
+- Native SANE now accepts the standard `lines == -1` case for interleaved Gray/RGB and planar RGB frames. Height is derived from complete rows at EOF; partial rows and frames over the configured byte budget are rejected. Tests also preserve padded row stride.
+- Run 40 (`45779391301`) completed successfully on this exact commit: all 3 jobs succeeded. Native CTest: 5/5; Python: 317 passed, 9 skipped, 339 subtests passed. Word artifact: `15097418557`; Image artifact: `15098092258`.
+- Run 39 (`45774122169`) also completed successfully in all 3 jobs. Word artifact: `15096235579`; Image artifact: `15095104593`. Both artifacts were downloaded and inspected.
+- Scanner XML evidence now includes response root `response-scan`, child `scaned-image`, and response fields `status`, `errorCode`, `imageName`, `encoding`. `TScanCommand` fields, request properties, and result-image path/response-name separation are recorded in `IMAGE-SCANNER-EDITOR-CALLGRAPH-INVENTORY.md`.
+- GAM printer evidence confirms local Level-2 `EnumPrintersA` enumeration and first-match selection by driver name `zvprt1`; the first matching `pPrinterName` is retained. See `GAM-PRINTER-CONFIGURATION-RECOVERY.md`.
+- Word helper `0x00401428` remains an unresolved thunk to external RTL address `0x002312F2`; its 395 callers are predominantly Word document property accessors. It is not proven to be a print callback.
+- PR #2 remains open/Draft/unmerged with 180 changed files. The feature branch is 994 commits ahead and 9 behind `main`; GitHub reports it not mergeable. No merge or rebase was attempted.
+- Remaining evidence gaps: physical scanner acceptance, Duplex, exact scan response collection cardinality and `imageName` semantics, the full `TCreateTiff.SeparteImages` print path, Winspool status API callsites, and a Linux CUPS output backend. Static-analysis success is not hardware or runtime print validation.
+
+## 2026-11-26 — connector VMT, public ScanDocument, and image-result ownership
+
+- Runtime service/VMT mapping is now reconciled with TD32 symbols. See `CONNECTOR-HANDLER-ENTRYPOINT-INVENTORY.md` and `EMWAT-SERVICE-EXECUTABLE-ANALYSIS.md`. TD32 procedure labels are shifted for multiple methods and must not be treated as runtime class names.
+- Public runtime `TScanDocument` is confirmed at `0x005EEB48` (TD32 label `TFaxDocument.PerformMethod`). It reads `document`, opens it as a stream, constructs `TScanCommand`, calls method `0x004F2558` (TD32 label `GetNextPage`; RTTI method table says `DoRequest`), then reads `FResponseXML` at `TScanCommand+0x34` through interface slot `+0x54`. The exact response XML root/child and image fields are now recovered; outer result-dictionary key, response collection cardinality, image-name semantics, and Linux handler remain unimplemented.
+- `TScanCommand` constructor `0x004F21DC` and class metadata are recovered: instance size `0x40`; fields include `ResultImage +0x20`, `FRequestXML +0x30`, `FResponseXML +0x34`. `FResponseXML` is constructed as `TXMLResponseScanType` via `0x004EB7F4`; the callback at `0x004F22A4` and interface slots `+0x54`/`+0xB8` are not yet semantically resolved.
+- Runtime `TEditWordDocument` is `0x005EE82C`; runtime `TImageEdition` is `0x005EF300` with keys `data/config`; runtime `TUpgradeEmwat` is `0x005EF24C` with key `PlugIn`. The upgrade helper references `EmwatMethods.bpl`, a `.zip` package and `EmwatUpdate.exe`.
+- Windows scanner result classes include `TSetOfSinglePageImages` and `TSetOfMultiPageImages`; their exact one-to-one mapping to native `ScanOutput` variants is still open. Path literals `%.3d`, `_P`, and `_P000` show page/serial naming but not final concatenation or file ownership.
+- ImageEn I/O callers are mapped to `TfrmImageTools`: `Acquire` in `InsertPicture`, `LoadFromFileAuto` in `FreeRotate`/`DeletePicture`, `SaveToFileTIFF` in `btnPrinterSetupClick`, `SaveToFile` in `CreateParams`, and `PrintImage` in `DoPrintingPanel`. Keep this UI path separate from ImageGear preview and public `ScanDocument`.
+- GAM printer detection is confirmed through `EnumPrintersA` Level-2 enumeration, stride `0x54`, and driver-name match `zvprt1`; the matching `pPrinterName` is copied to active-printer storage. Full INI/registry contract is in `docs/GAM-PRINTER-CONFIGURATION-RECOVERY.md`.
+- Runs 31 (`45766302144`), 32 (`45767912737`), 34 (`45768861461`), 36 (`45769890366`), 37 (`45771016476`), and 38 (`45773058079`) completed successfully, including native regression. Runs 33 (`45768755921`) and 35 (`45769864678`) were cancelled when newer workflow commits superseded them; neither is a test failure. Run 39 (`45774122169`) completed successfully; Word artifact `15096235579` and Image artifact `15095104593` were inspected. Its XML tag/constraint and Word helper findings are superseded by the Run 39/40 evidence summaries below.
+- Run 37's VMT candidates for the four scanner XML classes are unverified: candidate slots `+0x54`/`+0xB8` are implausible and parent metadata points to external XMLRTL. A symbol-driven trace of all TD32 methods and callers for those XML classes was added to run 38; do not claim VMT/interface slot resolution until its artifact is inspected.
+- Run 38's symbol-driven traces recovered the TD32 getter/setter methods for `TXMLResponseScanType`, `TXMLScanedImageType`, `TXMLConfigType`, and `TXMLOutputType`, including `Scanedimage`, `ImageName`, `Encoding`, `Status`, `ErrorCode`, `ForceSinglePageFiles`, and `Constraints`. These are method/property identities, not yet the exact serialized XML tag strings or VMT slot map.
+- No production scanner/ImageEdition handler was added. Request paths remain untrusted and must be confined to approved application data/output roots before Linux file access.
+
+## 2026-11-25 — Wine 11 runtime Base64 decoder probe
+
+- The Wine 11 installation's `EmwatMethods.bpl` (`6ff7d262f46ab009e3eecf20fca40cd41ec8ad937adf7bbfe2f6eddd56aaea2d`) matches the checked-in analysis snapshot byte-for-byte. A 32-bit probe called internal decoder RVA `0x73700` after loading the BPL with `DONT_RESOLVE_DLL_REFERENCES` in a fresh disposable prefix; the existing `/home/m/.wine-emwat` prefix was not launched or modified.
+- Wine 11 results: `TWFu` → `Man`, `QQ==` → `A`, `QUI=` → `AB`; invalid `QQ?=` returned false after writing a partial `A`; non-multiple-of-four `TWE` returned false without writing; raw decoder input `QQ=A` returned success as `A`, ignoring the trailing character.
+- The direct probe does not call wrapper `0x004738CC` or the preceding `0x00455108` conversion. Wrapper clearing-on-failure is static evidence; acceptance of noncanonical padding is confirmed only for the inner decoder. The temporary prefix and harness executable were removed after confirming the original Wine binary hashes remained unchanged.
+- Reproducible, non-production harness: `tools/reverse_engineering/probe_emwat_base64_decoder.c`. Full conditions and limits are in `WORD-FIELD-VALUE-DECODING.md`.
+
+## 2026-11-25 — ACP conversion helper trace
+
+- Disassembly of `0x00455108` confirms Delphi `WideString` → `AnsiString` conversion with the caller's code page (the Base64 field path supplies code page 0 / ACP), flags `0x270`, and NUL-terminated input. It queries required size `N`, sets length `N-1`, then calls `WideCharToMultiByte` with capacity `N-1`; the return value is ignored.
+- A disposable Wine 11 WinAPI probe found the query size is 2 for `A`, `é`, and an unrepresentable CJK character. The write call with capacity 1 returns 0 / `ERROR_INSUFFICIENT_BUFFER` (122) but writes the first converted byte (`41`, `e9`, `3f` respectively). The `0x270` flags did not prevent this behavior. This validates the API-level short-buffer effect in Wine, not the complete BPL helper or full `SetFieldValue` behavior.
+- The probe prefix was removed and the installed BPL hash was rechecked against the repository snapshot. Full evidence and limits are in `WORD-FIELD-VALUE-DECODING.md`.
+
+## 2026-11-25 — Base64 field decoder static trace
+
+- Traced `SetFieldValue`'s Base64 branch (`0x004BFDB0`) through `0x004735D0` / `0x004738CC` into decoder `0x00473700` in `analysis-input/EmwatMethods.bpl1`. The decoder requires a multiple-of-four input length, validates bytes through a 256-byte character-translation table, emits three bytes per full group, and interprets terminal `=` padding to produce one or two bytes. Its wrapper clears the output on a reported decode failure.
+- The `0x00455108` ACP conversion and short-buffer call pattern are now statically traced and its WinAPI effect was probed on Wine 11; end-to-end behavior through the BPL helper remains unverified. Linux intentionally rejects malformed Base64; this differs from the native helper's clear-output failure path and is not described as exact malformed-input parity.
+- Updated `WORD-FIELD-VALUE-DECODING.md`; no Almas-to-Writer field mapping is enabled by this static codec trace.
+
+## 2026-11-25 — URL field decoder evidence reconciliation
+
+- Re-disassembled the `urlencoded` helper in the checked-in `analysis-input/EmwatMethods.bpl1` snapshot. At `0x004553CE–0x004553E1`, `+` selects the one-byte constant at `0x00455454`; the constant is `0x20`, so native decoding turns `+` into a space. The `%HH` branch routes the following two characters through the hexadecimal conversion helper at `0x004551FC`.
+- This confirms the existing Python `unquote_plus` behavior and the `A+B%20C` regression case. The binary’s malformed/truncated escape behavior remains unresolved; Python’s strict rejection remains fail-closed and is not claimed as native parity.
+- The detailed field-decoding note was corrected; no production field mapping or live Almas compatibility claim changes.
+
+## 2026-11-24 — real LibreOffice path through loopback bridge
+
+- Extended the gated UNO integration to POST a generated, synthetic EditWordDocument request through the actual loopback HTTP server, run it through the service and a real LibreOffice UNO process, then validate the returned `response-word` envelope and legacy Word/CFB payload. The Writer close is automated only to keep this component test deterministic; it does not simulate a user's close choice.
+- Full Python suite with `EMWAT_RUN_LIBREOFFICE_INTEGRATION=1`: **326 tests passed, no skips**. The test uses an empty synthetic `wordConfig` and empty `signData`; it does not validate field mapping or live Almas behavior.
+- No current-head GitHub Actions run is claimed. The remaining product gates—matching Almas/Word fixture, semantic field mapping, live browser exchange, exact non-success response contract, and configured desktop startup—remain open.
+
+## 2026-11-24 — Wine 11 ImageGear ABI trace and current-head verification
+
+- Confirmed the existing reference prefix reports Wine **11.0** and inspected its installed `IGLZW32S.DLL` in place (PE32, SHA-256 `5cbb9352d71b74836c99429a1eaf39f77db753bfae6d5307199aaffbdeeee6cd`). The prefix was not launched or modified during this static pass.
+- Static disassembly now establishes the `GearExtInfoGet/Set` x86 boundary (`ret 8`, two stack slots), the setter's successful numeric selector cases (9, 11, 23, 24, 27), and that getter selector 14 in state value 1 returns `TIF_Proc_LZW_Comp` at `0x10005650`.
+- A complete installed-DLL trace establishes `TIF_Proc_LZW_Comp` callee cleanup of `0x4c` bytes: 19 four-byte x86 stack slots. It routes buffers through host allocation/release callbacks and reports allocation failures through the host error callback. Argument names/types, remaining callback prototypes, final return semantics, and runtime activation are still unknown; no wrapper is implemented.
+- Hardened two composition-root tests to bind an ephemeral port instead of occupying the default EMWAT port `1984`. This keeps policy-bound assertions independent of a running local service.
+- Local Python suite after that change: **326 tests, 324 passed, 2 optional skips**. Local CMake/Native tests were unavailable because CMake is not installed in this execution environment; no system package was installed.
+- GitHub Actions at upstream commit `def0b9e55ca73cf9607abd60157489a3d7d12b31` succeeded: Python `45376123624`, LibreOffice UNO `45376123603`, Native image core `45376123231`, GTK `45376123242`, and application Debian package `45376123408`. These results cover the upstream commit before the current local test-only change.
+- Reverse-engineering evidence and unresolved items are in [IMAGEGEAR-LZW-GIF-REVERSE-ENGINEERING.md](IMAGEGEAR-LZW-GIF-REVERSE-ENGINEERING.md). GAM printer profile evidence still identifies TIFF as the first native compatibility target; no native CUPS queue/job implementation or verified printer workflow is claimed.
+- Direct SSH inspection of the Ubuntu host confirms the CUPS scheduler and socket are active, but `lpstat` reports no configured destinations and no system default. The earlier sandbox-only “scheduler is not running” result was an isolation artifact. Existing Wine trace evidence shows `libcups.so.2` loaded, Wine enumerated zero printers, and opening `GAMPrinter` failed with error 1801. No CUPS/Wine printer configuration was changed, and no printer workflow is verified.
+
+## Latest desktop lifecycle regression — 2026-11-23
+
+- Code/test head: `4c43ae3c836f845751b4e9d8c462758ab6a1a2c1`.
+- Python Bridge workflow [45195106455](https://github.com/meicamghe/EMWAT-Linux/actions/runs/45195106455): success; **292 tests run, 289 passed, 3 optional skips**. Package install and console-entrypoint checks passed.
+- GTK workflow [45195106572](https://github.com/meicamghe/EMWAT-Linux/actions/runs/45195106572): success; **7/7 runtime smoke tests passed**. The per-user launcher installer was exercised with an executable path containing spaces; desktop-file validation, install and uninstall passed.
+- The new GTK regression confirms application shutdown waits for an active Start operation and then stops the injected supervisor. The normal entry point still injects no production supervisor.
+- Native workflow [45195106435](https://github.com/meicamghe/EMWAT-Linux/actions/runs/45195106435) on code/test head `4c43ae3c836f845751b4e9d8c462758ab6a1a2c1`: normal build/CTest **4/4**, ASan/UBSan **4/4**, staged install and Debian package lifecycle all passed.
+- LibreOffice UNO workflow [45194019476](https://github.com/meicamghe/EMWAT-Linux/actions/runs/45194019476): **25 tests passed** on parent code head `4c521f0de592bf1a9e5fab2fabf85699e70bfa65`; subsequent commits changed GTK lifecycle code/tests and documentation only, not UNO adapter sources. A current-head rerun is queued.
+- These are component and integration-test results, not a release declaration. Live Almas browser E2E, exact Cancel/Discard wire behavior, full WordConfig/signature/image mapping, `.easz` fixture interoperability, physical scanner acceptance, and complete application packaging remain release blockers.
+
+## GTK bridge shutdown lifecycle — 2026-11-23
+
+- The GTK shell now serializes bridge Start/Stop operations against application shutdown. Shutdown marks the UI as closing while holding the same operation lock, preventing a queued Start worker from launching a listener after shutdown has begun.
+- If an explicitly injected supervisor is RUNNING or FAILED, the application shutdown handler requests cleanup before GTK exits. A failed cleanup remains surfaced by the supervisor; the UI does not pretend a still-running worker was forcibly terminated.
+- This is lifecycle protection for an injected supervisor, not production bridge configuration. The normal `emwat-linux` entry point still injects no supervisor, so the service controls remain disabled until evidence-backed Almas Origin and response configuration exists.
+- The GTK runtime suite now includes a deterministic shutdown-race regression: an in-flight Start is held while the application shutdown signal is emitted from another thread; shutdown must wait for Start to finish, then stop the supervisor in order. This test passed in GTK workflow 45195106572 on code/test head 4c43ae3c836f845751b4e9d8c462758ab6a1a2c1.
+
+## Parallel implementation checkpoint — 2026-11-23
+
+- **Word/Writer inventory:** opening a Writer document now captures metadata-only WordConfig evidence and a separate exact-name template candidate inventory from one UNO catalog snapshot. Partial UNO inventory failures are represented by value-free warning codes. No XML field index is associated with a Writer property index because Word COM/UNO enumeration equivalence is still unproven.
+- **SANE scanner:** added bounded simplex ADF page batching (100-page / 4-GiB batch limits, with remaining memory budget passed into the page reader), feeder-empty handling from start/read boundaries, and ordered 8-bit RED → GREEN → BLUE planar RGB assembly. Duplex-labelled sources are excluded. The batch collector, metadata sequence validator, padded-stride interleaver and production page reader have deterministic fake-device coverage. Physical scanner acceptance remains open.
+- **Desktop launcher:** added a tested emwat-linux-desktop-entry console helper, safe Desktop Entry Exec quoting, per-user install/uninstall scripts, and GTK workflow coverage for actual install, validation and removal. This remains a launcher helper, not a complete bridge package or production service.
+- Python bridge workflow [45184251311](https://github.com/meicamghe/EMWAT-Linux/actions/runs/45184251311) on code head 05dacb1e00ad0ab26b145d2e63c462c9036695fd: success, **289 tests**; package installation and all three console-entrypoint help checks passed.
+- GTK desktop workflows [45184020754](https://github.com/meicamghe/EMWAT-Linux/actions/runs/45184020754) and [45184251362](https://github.com/meicamghe/EMWAT-Linux/actions/runs/45184251362): success, **6 smoke tests** each; per-user launcher install, desktop-file validation and uninstall also passed.
+- LibreOffice UNO workflow [45182739787](https://github.com/meicamghe/EMWAT-Linux/actions/runs/45182739787): success, **25 tests** on the preceding code-equivalent head.
+- Native workflow [45186091897](https://github.com/meicamghe/EMWAT-Linux/actions/runs/45186091897) on code head 79e15f427eb67168d2023ecfbd4e3bfbff0bdb10: success; normal build/CTest passed **4/4**, ASan/UBSan passed **4/4**, and Debian package lifecycle passed. It includes the injectable fake SANE page-reader tests. The current branch adds only additional cancellation assertions and documentation after that code-equivalent run.
+- Remaining release blockers are unchanged: live Almas browser end-to-end and exact Cancel/Discard wire contract, full WordConfig/signature/image mapping with a sanitized Windows fixture, .easz interoperability, physical scanner/duplex acceptance, and complete production bridge packaging/supervision.
+- PR #2 remains open, Draft and unmerged.
+## GTK smoke-test correction — 2026-11-23
+
+- The first GTK run exposed a test-fixture issue, not a product-code failure: the test attempted to register a second `Gtk.Application` under the same D-Bus application ID already owned by the class fixture.
+- Updated the isolated supervisor-control test to use a distinct test-only application ID, restoring the production constant immediately after application construction. The production application ID and runtime behavior are unchanged.
+- The corrected GTK test and the full workflow set have been retriggered on the new head; results are pending.
+
+## GTK Bridge lifecycle visibility — 2026-11-23
+
+- Added a one-second GTK-main-context poll for an injected `BridgeSupervisor`. Unexpected serving-loop exits are now reflected in the visible status without requiring the user to click Start or Stop.
+- The poll stops when the main window is closed. Start/Stop work remains on worker threads, and state refresh remains on GTK's main context.
+- Extended the GTK smoke test to simulate an asynchronous supervisor failure, verify the error appears, and confirm Stop remains available for cleanup.
+- The default `main()` still injects no supervisor, so controls remain disabled and no listener auto-starts. This is intentional until verified deployment configuration (especially Almas Origin and Cancel response) exists.
+- New GTK/Python/Native/UNO CI for this combined head is pending; do not treat the added polling/test changes as verified until those workflows finish.
+
+
+## GTK Bridge controls — 2026-11-23
+
+- Added GTK runtime regression coverage for the explicit Bridge controls introduced in the desktop shell.
+- The unconfigured application must display Start/Stop controls as disabled and state clearly that the Bridge is not configured; creating the window must not start a listener.
+- An injected fake supervisor is exercised through both controls. The test verifies that start/stop run on worker threads, GTK remains responsive while the operation completes, and the status/buttons refresh on the GTK main context.
+- This validates the GUI-to-supervisor control boundary only. The production `main()` still injects no supervisor; no real Almas Origin, Cancel response contract, or production bridge startup is configured by this test.
+- Current PR head `4eeb68ba02247cae1a3c830d546fe19afbddf59d` has passed Python, GTK, Native (build, sanitizer, and DEB package lifecycle), and LibreOffice UNO workflows. The added regression tests require a new CI run before they can be considered verified.
+- PR #2 remains open, Draft, and unmerged.
+
+## Headless bridge supervisor — 2026-11-23
+
+- Added `BridgeSupervisor`, an application-level lifecycle owner independent of GTK. It receives an injected factory for a fully configured bridge server; it does not guess Almas origins, method handlers, or Cancel/Discard response envelopes.
+- Start is idempotent while running; a successful stop allows a fresh one-shot runtime/server to be created on the next start.
+- Failed start/stop is surfaced as FAILED. A failed cleanup must be retried before a new server can be created, preventing silent replacement of a possibly live listener. A factory failure before runtime creation can be explicitly acknowledged with stop and retried.
+- Added headless tests for idempotent start, fresh-server restart, cleanup retry, factory failure, safe stop-before-start, and invalid factories.
+- Design and lifecycle contract: `docs/BRIDGE-SUPERVISOR-LIFECYCLE.md`.
+- CI for the combined head containing this work is running; no test pass is claimed until all workflows finish.
+- The GTK shell is not yet wired to start the supervisor. Deployment-specific persistent settings, user-visible runtime controls, crash notifications, and verified Almas configuration remain prerequisites.
+
+## Latest verified runtime-safety changes — 2026-11-23
+
+- Latest code head: `3a8a2d96ad08fcc2194f0534e87fcdb4785e2040`.
+- Recovery snapshot operations now serialize within one process across store instances sharing the same canonical recovery root. This prevents concurrent writers/readers from interleaving manifest replacement and old-snapshot cleanup. Regression test: `test_concurrent_store_instances_keep_manifest_and_snapshot_consistent`.
+- Bridge HTTP request worker threads are now non-daemon. A caller performing the documented shutdown sequence (`shutdown()`, then `server_close()`) waits for active requests to finish instead of abandoning an in-flight document-edit request. Regression test: `test_server_close_waits_for_active_document_request`.
+- Python workflow [45144669416](https://github.com/meicamghe/EMWAT-Linux/actions/runs/45144669416) on the latest code head passed: **245 tests run, 243 passed, 2 optional skips**. Package installation and `emwat-linux-doctor --help` also passed.
+- All three workflows passed on code head `3a8a2d96ad08fcc2194f0534e87fcdb4785e2040`: Python [45144676001](https://github.com/meicamghe/EMWAT-Linux/actions/runs/45144676001), UNO [45144676160](https://github.com/meicamghe/EMWAT-Linux/actions/runs/45144676160), and Native [45144676190](https://github.com/meicamghe/EMWAT-Linux/actions/runs/45144676190). Native included build/test, ASan/UBSan, and DEB package lifecycle.
+- The recovery lock is process-local, not an inter-process file lock. A future multi-process deployment must use a single recovery-owning process or add OS-level locking before sharing one recovery root across processes.
+- These tests do not establish live Almas integration or a production-ready desktop launcher/service. PR #2 remains open, Draft, and unmerged.
+
+## Current verified state — 2026-11-23 (latest branch head)
+
+- Latest branch head: `a1067bd4923dd4a448b37f754484ec9dc638ff7f`.
+- Recovery retention ordering now has a stable `session_id` tie-breaker when snapshot timestamps are equal. A regression test covers the count-limit case with identical timestamps.
+- Python bridge workflow [45143990955](https://github.com/meicamghe/EMWAT-Linux/actions/runs/45143990955): success; **243 tests run, 241 passed, 2 optional skips**. Package build/install and `emwat-linux-doctor --help` also passed.
+- LibreOffice UNO workflow [45143990759](https://github.com/meicamghe/EMWAT-Linux/actions/runs/45143990759): success.
+- Native core workflow [45143991103](https://github.com/meicamghe/EMWAT-Linux/actions/runs/45143991103): success; normal build/test, AddressSanitizer + UndefinedBehaviorSanitizer build/test, and Debian package lifecycle all passed.
+- These are automated component-level results. They do not establish live Almas browser integration, real Almas cancellation/discard response semantics, physical scanner compatibility, or a complete desktop installer.
+- PR #2 remains open, Draft, and unmerged. Do not merge without explicit owner approval.
+
+## Four parallel implementation tracks — 2026 11 18
+
+- **Almas ↔ Writer contract:** added `docs/ALMAS-WRITER-LIFECYCLE-CONTRACT.md` to separate the implemented synthetic success path from unverified live Almas behavior. It records that Save, accepted Close, close-veto/Cancel, and confirmed Discard are distinct; no unknown Cancel/Discard HTTP/XML response is guessed.
+- **Word/Writer mapping:** hardened custom-property descriptor construction to reject non-string property keys before parsing. Added regression coverage for `None`, integers, booleans, and bytes. This is input-contract hardening only; it does not claim full semantic field/signature mapping.
+- **Save/Close/Cancel:** documented the known close-driven behavior and the remaining evidence needed for Cancel/Don't Save. A vetoed close remains non-terminal; engine Save does not return the document; only accepted close finalization exports bytes. The current UNO adapter still lacks a verified distinct discard/cancel path.
+- **GTK 4 / Ubuntu:** added an optional GTK 4 recovery picker view over `RecoveryPickerController`. It displays metadata only, supports refresh/selection, uses a native Save chooser for restore, and asks for explicit confirmation before discard. GTK imports lazily, preserving headless service operation. Added an import-boundary test and documented Ubuntu runtime packages.
+- **Packaging boundary:** the existing Debian package remains the native-core development package only. No production Python bridge entrypoint, supervised user service, desktop launcher, or complete EMWAT .deb is claimed.
+- Commits: GTK view `ba54acd`; GTK import test `048db89`; mapping validation `71dc461`; mapping tests `0585b1d`; Almas/Writer lifecycle contract `323edb0`; Ubuntu GTK integration docs `52d8ea6`; README refresh follows.
+- CI for this new combined code head must be checked before calling these changes verified. The GTK window itself still requires a real Ubuntu GTK 4 desktop runtime test.
+
+## EditWordDocument transport capacity alignment — 2026-11-18
+
+- Found and fixed a real configuration mismatch: the EditWordDocument service accepted up to 64 MiB decoded Word documents and up to 24 MiB encoded configuration, but the default HTTP body and XML dispatcher caps were only 16 MiB. Such documents could never reach the service.
+- Default application bridge request cap is now 128 MiB. This is bounded and accommodates Base64 expansion of the 64 MiB document, encoded config, and XML framing.
+- Default HTTP and serialized response cap is now 96 MiB, enough for Base64 expansion of a 64 MiB final document plus the observed response XML envelope.
+- Both `create_bridge_server` and `create_libreoffice_bridge_server` pass the same request cap to HTTP and XML parsing, and the same response cap to HTTP and the response serializer.
+- Added regression tests asserting the defaults at the HTTP and dispatcher boundaries.
+- This changes only configured upper bounds; it does not claim that real Almas documents of this size have been tested. Deployments can explicitly lower either cap.
+- Fresh CI is required before treating this change as verified.
+
+## Accepted Linux product decisions — 2026-11-18
+
+- Project owner confirmed the product target is **Linux only**. The existing Windows implementation is a compatibility/reference source; no new Windows application, GUI, or installer is in scope.
+- **GTK 4 + Python/PyGObject** is the selected lightweight, free/open-source control UI. Qt/PySide is not selected and must not be introduced unless the owner explicitly changes this decision.
+- **LibreOffice Writer via UNO** is the Linux document editor. GTK is not a Word replacement or document editor; it is limited to EMWAT status, settings, recovery, scanner entry points, and diagnostics.
+- EMWAT's primary purpose is to bridge the Almas correspondence system to Writer: receive the Almas document/request, validate and coordinate the editing workflow, obtain the final document, and return it using the evidenced Almas-compatible response contract.
+- Keep the protocol bridge, document coordinator, UNO adapter, recovery, and scanner services independent of GTK. GUI dependencies must not be required by headless protocol tests or core services.
+- No paid toolkit, subscription, or mandatory cloud service is acceptable. Record and comply with all dependency licenses; zero purchase cost does not remove license obligations.
+- Authoritative decision record: [LINUX-PRODUCT-DECISIONS.md](LINUX-PRODUCT-DECISIONS.md).
+
+## Latest PR-head verification — 2026-11-18
+
+- PR #2 head checked before this documentation update: `6bedd5c64019c77d3a3fc09f6936d139e3095e29`.
+- Python bridge run [44327516656](https://github.com/meicamghe/EMWAT-Linux/actions/runs/44327516656): completed successfully.
+- LibreOffice UNO run [44327516796](https://github.com/meicamghe/EMWAT-Linux/actions/runs/44327516796): completed successfully.
+- Native image core run [44327516916](https://github.com/meicamghe/EMWAT-Linux/actions/runs/44327516916): completed successfully.
+- These are results for the checked head before the new documentation-only commits. New documentation commits do not change code, but no new CI result is claimed for the later documentation head until queried.
+- PR #2 remains open, Draft, and unmerged.
+
+## Recovery picker state and current-head validation — 2026-11-18
+
+- The immutable picker view-state implementation and regression tests are on the current PR head.
+- Python bridge CI on current head `61a0a80860603053050a689ea75c705326baa5ac` passed: run `44326008488`, **209 tests run, 207 passed, 2 optional skips**.
+- LibreOffice UNO integration on the same current head passed: run `44326008410`; UNO runtime verification and real Writer roundtrip steps completed successfully.
+- Native image core run `44326008415` was still executing its build and sanitizer jobs at this status update. Earlier native run `44324686807` passed on the prior head, including the staged CMake install check.
+- The PR remains Draft/open/unmerged. No claim of complete application packaging or GUI is made.
+
+## Recovery picker view-state contract — 2026-11-18
+
+- Added immutable `RecoveryPickerState` and `RecoveryPickerController.state()` as a toolkit-neutral presentation boundary.
+- Empty catalogs are explicit; the newest snapshot is selected by default; a still-valid caller selection is preserved; stale/unknown selection IDs are cleared rather than silently selecting a different document.
+- The projection contains only the service's safe metadata and never exposes the private store path or document bytes.
+- Added tests for default selection, explicit selection, stale selection, empty state, restore behavior, and strict discard confirmation.
+- Implementation commit: `86bf845ea0df19aa40e470856a53034763ce3e90`; tests commit: `a3d6b06afdfdae092c39e6468b6d24fc635e2682`.
+- This remains a view-state contract, not a graphical UI; no toolkit has been selected.
+
+## Parallel follow-up: staged native install and recovery confirmation — 2026-11-18
+
+- Native CI now exercises the CMake install rules instead of only compiling the library: it installs into a temporary staging prefix and asserts that the static library plus public image/scanner headers are present.
+- The staged install step passed in Native image core run `44324464761` on commit `f4edf25549d3a613a671a52de281047a1715cc22`; both normal build/CTest and ASan/UBSan jobs passed.
+- Recovery picker discard tests now verify that only the literal boolean `True` is accepted as confirmation; `False`, `None`, integer `1`, and string `"yes"` are rejected without deleting the snapshot.
+- Python bridge run `44324505028` on the combined code/test head `6aa0af6bfea79451e60826602a315dce901baa3a` passed: **206 tests run, 204 passed, 2 optional LibreOffice tests skipped**.
+- Native CI on the same head passed both build/CTest and ASan/UBSan jobs (run `44324505210`). The separate LibreOffice UNO workflow for that exact head was still running when this entry was written; do not treat it as passed until it completes.
+- The install check proves staging installation of the reusable native library and headers only. It does not create a .deb, daemon, GUI, desktop launcher, or service unit.
+
+## Preflight Base64 response-size calculation — 2026-11-18
+
+- The observed Word success response Base64-expands the final document. The serializer now calculates the exact XML envelope length before allocating the encoded copy and rejects over-limit responses before expansion.
+- The emitted XML byte length is checked against the precomputed exact size to detect serializer behavior drift.
+- Added a regression test using a synthetic 1 MiB document and a deliberately small response cap.
+- Implementation/test commits: `2b5f6d3`, `abe1ed5`; documentation: `9f3f67e`.
+- CI for response-size code commit `abe1ed5ea514372331bbc7407c8ebac5305cf49d` passed: Python `44301296592`, Native build + ASan/UBSan `44301296564`, and LibreOffice UNO `44301296574`. The later PR head `646bcad` contains documentation-only updates.
+
+## Document session boundary validation — 2026-11-18
+
+- Document session IDs now require text, non-empty and already-trimmed values; non-string inputs fail with a stable ValueError instead of leaking AttributeError.
+- A final document return now rejects empty bytes. The session remains FINALIZING on this validation error and the coordinator marks the operation failed rather than reporting an empty file as a successful return.
+- Added session and coordinator regression tests for non-string IDs and empty final documents.
+- Implementation/test commits: `8e651b7`, `d46a6be`, `b8e0189`.
+- Latest full CI result predates this follow-up; fresh verification is pending.
+
+## Scanner preflight option validation — 2026-11-18
+
+- SANE scan options are now validated before SANE initialization or opening a physical device.
+- Requested resolution must be finite and within the supported safety interval (greater than zero and at most 100000 DPI).
+- Explicit mode/source strings must be non-empty and contain no control characters; invalid values are rejected before hardware access.
+- Added native regression cases for NaN, infinity, zero, over-limit resolution, empty mode, newline-containing mode and embedded-NUL source.
+- Implementation/test commits: `06ad29f`, `f4e7054`, `628ffad`, `cd6d6a8`.
+- This is preflight validation only. It does not establish physical scanner compatibility, ADF, duplex or multi-frame support; native CI for this newest head is pending.
+
+## Loopback transport and EditWord response-bound hardening — 2026-11-18
+
+- Bridge constructor rejects non-built-in-integer TCP ports and body/response byte limits, invalid/non-string bind hosts, and non-finite/non-positive socket timeouts (including bool, NaN, infinities and oversized integers).
+- Added constructor regression tests for all rejected input classes.
+- EditWord success response serialization now receives the configured `max_response_bytes` from `create_libreoffice_bridge_server`, so the serializer and HTTP transport enforce the same configured cap instead of the serializer silently retaining its default 16 MiB ceiling.
+- Added handler tests for configured response bounds and strict limit typing.
+- Design and validation notes: `docs/EDITWORD-INPUT-VALIDATION.md`.
+- Bridge constructor implementation/test commits: `f76d01c`, `7f1c0e6`; response cap wiring/tests: `8a00051`, `a37ec60`, `abf3520`; documentation: `94cb903`.
+- CI for bridge constructor changes at `7f1c0e6`: Python run `44300445278`, Native run `44300445365`, and UNO run `44300445339` passed. The newer response-cap changes are awaiting Python CI; do not infer their result from the prior head.
+- This remains transport/input hardening. No live Almas origin, actual customer document, or Windows cancel/discard response contract is claimed.
+
+## Recovery manifest and input-validation hardening — 2026-11-18
+
+- Recovery manifest loading now explicitly rejects valid JSON scalars/arrays instead of allowing an AttributeError to escape the catalog path. The catalog skips malformed non-object manifests and continues listing other valid sessions.
+- Added regression cases for JSON array, null, and string manifests.
+- Retention numeric inputs now reject booleans and non-numeric values instead of accepting bool as an integer/time value.
+- Scanner device IDs are checked for control characters before SANE initialization/open, for both capability lookup and scan; regression tests include newline and embedded NUL.
+- Word/Writer audit exposes only unique one-to-one case-folded name differences as review candidates; exact matching remains case-sensitive and ambiguous collisions are not suggested.
+- Latest Python manifest tests were added after the latest observed CI run; final-head verification is still pending. Runs 44252073741/44252073807/44252073729 were queued at the last poll for the earlier scanner/mapping changes.
+
+## Parallel hardening follow-up — 2026-11-18
+
+- Recovery retention now rejects booleans and non-numeric values for age limits and the supplied current-time argument; this avoids Python's bool-is-int behavior silently accepting invalid policy input.
+- SANE scanner identifiers are validated before entering the runtime: empty IDs and embedded control characters (including NUL/newline) are rejected for both capability lookup and scan operations.
+- Word/Writer audit now reports a case-only candidate only when the folded identifier is unique on both sides. It excludes ambiguous case-fold collisions and never converts these candidates into mappings.
+- Added regression tests for all three hardening areas. Final-head CI is pending.
+
+## Secret Service application integration and nonce validation — 2026-11-18
+
+- Added a strict freedesktop Secret Service key provider with get-or-create, read-after-write persistence verification, malformed/short key rejection, and refusal of plaintext fallback backends.
+- Added create_libreoffice_bridge_server(encrypt_recovery=True, recovery_root=...) to inject an encrypted recovery store into the default LibreOffice adapter. Default remains plaintext; a caller-supplied adapter cannot be combined with this flag.
+- Added regression coverage for Secret Service persistence failure, backend rejection, key reuse, encrypted store construction, application injection, and ambiguous custom-adapter rejection.
+- Added AES-GCM envelope/manifest nonce equality validation and its tampering regression test.
+- Latest branch head at this status update: ab304921215fb84a3bddb68a1f27a8ddb436b5dc. Python/Native/UNO CI runs 44249093187, 44249093242, and 44249093182 were still queued; they predate the last two key-provider test commits and must not be treated as validation of the final head.
+- The live DBus Secret Service backend has not been exercised in a desktop session. CI mocks the backend and validates the fail-closed policy.
+
+## Application-level encrypted recovery opt-in — 2026-11-18
+
+- `create_libreoffice_bridge_server(encrypt_recovery=True, recovery_root=...)` now explicitly creates the Secret Service-backed encrypted store and injects it into `LibreOfficeAdapter`.
+- Default behavior remains unchanged (plaintext recovery). A caller-supplied office adapter combined with `encrypt_recovery=True` is rejected to avoid a false security guarantee.
+- Added composition tests verifying store injection and rejection of the ambiguous custom-adapter combination.
+- The key provider's real DBus/Secret Service behavior remains unverified in a live desktop session; CI uses a strict mocked Secret Service backend.
+
+## Secret Service key-provider integration — 2026-11-18
+
+- Added `recovery_key_provider.py` with explicit Secret Service get-or-create behavior for a stable 256-bit AES key.
+- The provider accepts only the freedesktop Secret Service backend; it refuses plaintext/file fallback and other unreviewed backends.
+- Existing malformed or wrong-length secrets fail closed and are not silently replaced. Newly created keys are read back to verify persistence.
+- Added an explicit factory to construct an encrypted `RecoverySnapshotStore`; the LibreOffice adapter's default remains unchanged and plaintext unless the application calls the factory and injects the returned store.
+- Added mock-backed tests for key persistence, backend rejection, malformed/short secrets, and encrypted-store roundtrip.
+- Added optional package extras for encryption and keyring support. Actual desktop DBus/Secret Service integration still requires a live Linux desktop session and has not been exercised in CI.
+
+## Recovery encryption hardening follow-up — 2026-11-18
+
+- Encrypted snapshot filenames now use opaque random identifiers instead of exposing the plaintext SHA-256 in the path. The SHA-256 is bound into AES-GCM associated data and verified after decryption.
+- Plaintext snapshot filenames retain the SHA-256 prefix plus a unique per-write suffix to keep writes immutable and crash-safe.
+- Manifest schema version is checked with strict integer typing; booleans are rejected.
+- Added a regression assertion that encrypted filenames do not disclose the plaintext digest.
+- Fresh Python bridge CI run `44248272905` passed after the opaque encrypted-filename and strict-schema changes. Native build-test and ASan/UBSan run `44248272884` also passed. LibreOffice UNO integration run `44248272886` was still running at the last check.
+
+## Optional AES-256-GCM recovery encryption — 2026-11-18
+
+- `RecoverySnapshotStore` now supports opt-in AES-256-GCM encryption when a trusted caller injects a 32-byte key. The key is never stored in the recovery directory or manifest.
+- Encrypted snapshots use a versioned envelope, random 96-bit nonce, authenticated encryption, and associated data binding the session ID, document name, plaintext size, and plaintext SHA-256. The plaintext SHA-256 is checked after decryption.
+- Encrypted snapshots use opaque random filenames, fail closed when the key is absent or incorrect, and reject legacy plaintext snapshots when a key is configured rather than silently mixing formats.
+- Added tests for plaintext confidentiality, round-trip, wrong/missing key, tampering, legacy plaintext rejection, and crash-safe repeated writes.
+- Python CI run 44247873577 exposed two issues (AES-GCM envelope offset and a stale catalog filename assertion); both have been corrected in subsequent commits. Do not claim the correction is green until a fresh Python run completes.
+- Encryption remains opt-in. The application can now opt into the strict freedesktop Secret Service provider through create_libreoffice_bridge_server(encrypt_recovery=True); key rotation, migration of existing plaintext snapshots, and default activation are not implemented.
+- `LibreOfficeAdapter` can already receive a configured `RecoverySnapshotStore`; the current default construction remains plaintext until the application supplies an encrypted store.
+
+## Recovery manifest integrity and Windows archive evidence — 2026-11-18
+
+- Recovery snapshot loading now validates that the manifest timestamp is a finite, non-negative numeric value and that the content-addressed filename hash matches the verified snapshot bytes. Invalid metadata is rejected and excluded from the recovery catalog.
+- Added regression tests for malformed timestamps and a manifest filename that does not match the content hash.
+- Added `docs/EASZ-ARCHIVE-FORMAT.md` documenting the evidence-bounded Windows archive path: password-protected 7z output, `.easd` entry, and `.easz` output file.
+- This documentation does not claim Linux `.easz` read/write compatibility. Linux recovery remains a separate DOC/DOCX snapshot format with optional AES-256-GCM encryption when a trusted application injects an external key.
+- Python bridge CI run `44246971008` completed successfully after the manifest hardening and regression tests. Native image core run `44246938174` passed build-test and ASan/UBSan; LibreOffice UNO integration run `44246938243` passed the real UNO roundtrip job. These native/UNO runs validate the corresponding workflow commits; the new manifest code is covered by the Python run.
+
+## تست ورودی اسکنر و CI — 2026-11-18 (PR #2)
+
+- تست‌های بدون سخت‌افزار اضافه شدند: شناسه خالی در `SaneScannerBackend.get_capabilities` و `scan_one` پیش از تماس با runtime مربوط به SANE رد می‌شود.
+- Native image core run `44244437647` روی commit `ed811a14f9d151a8a386c67b80b26b3d155f5c24` کامل و موفق شد؛ هر دو job یعنی build-test و ASan/UBSan sanitizer-test، شامل مرحله Test، سبز شدند.
+- این نتیجه فقط قرارداد ورودی و build/test backend را تأیید می‌کند؛ اسکنر فیزیکی، ADF و Duplex هنوز تست نشده‌اند.
+
+## پیاده‌سازی retention بازیابی — 2026-11-18 (PR #2)
+
+- ماژول `recovery_retention.py` محدودیت سن snapshot و/یا حداکثر تعداد را فقط با فراخوانی صریح اعمال می‌کند؛ snapshotهای معتبر جدیدتر حفظ می‌شوند و شناسه‌های حذف‌شده برگردانده می‌شوند.
+- `RecoverySnapshotService.apply_retention()` این قابلیت را در لایه سرویس در دسترس قرار می‌دهد. هیچ سیاست پیش‌فرض، timer پس‌زمینه یا حذف ضمنی وجود ندارد؛ حداقل یک محدودیت مثبت لازم است و تعداد snapshotها نمی‌تواند صفر باشد.
+- تست‌های اعتبارسنجی policy، حذف بر اساس سن، حفظ جدیدترین‌ها، اتصال service و حالت بدون حذف اضافه شدند.
+- Python CI روی head نهایی PR با SHA برابر `f1a8260589d6f5fbd8fda0a2e45bd29c7741ff4e` موفق شد: runهای `44244362768` و `44244353561` هر دو موفق.
+- این تغییر در PR پیش‌نویس #2 است و هنوز وارد main نشده. retention جایگزین رمزنگاری نیست؛ رمزنگاری at-rest، کنترل کاربر و UI واقعی Recovery همچنان باز هستند.
+
 ## تکمیل موازی Native scanner و اعتبارسنجی — 2026-11-18
 
 - سند scanner اکنون مرز دقیق کد SANE موجود و قابلیت‌های هنوز تأییدنشده را تفکیک می‌کند: یک frame هشت‌بیتی Gray/RGB، محدودیت 1 GiB، گزینه‌های mode/source/DPI و نبود تأیید ADF/duplex/multi-frame یا سخت‌افزار واقعی.
@@ -661,7 +1141,7 @@
 
 - کاربر در Firefox درخواست واقعی با Method برابر POST را مشاهده کرد.
 - URL کپی‌شده: `http://127.0.0.1:1984/?invoke=83011`.
-- صفحه caller / Referer گزارش‌شده: `automation.bsi.ir/secretariat/ClientSingleton.do`.
+- صفحه caller / Referer گزارش‌شده: صفحه والد Almas (نشانی عمومی در مستندات نگهداری نمی‌شود).
 - این شاهد runtime تأیید می‌کند که حداقل یک درخواست عملیاتی از صفحه ClientSingleton به endpoint ریشه سرویس محلی روی پورت 1984 ارسال می‌شود.
 - مقدار `83011` فعلاً فقط مقدار مشاهده‌شده پارامتر invoke است؛ نقش آن (شناسه متد، شناسه درخواست یا مقدار دیگر) نامشخص است.
 - هنوز Request Body، Content-Type، پاسخ و معنای عملیات استخراج نشده‌اند؛ بنابراین هیچ wire schema یا dispatch mapping بر اساس این مقدار حدس زده نمی‌شود.
@@ -2395,8 +2875,1706 @@ Python bridge CI در run `44031548179` موفق شد: **111 تست موفق، 2
 - Added `docs/RECOVERY-CATALOG.md` specifying the in-process JSON consumer contract, explicit save-dialog restore flow, confirmation requirement for discard, and prohibition on exposing the service as an unauthenticated HTTP endpoint.
 
 
-## Runtime bridge capture — 2026-11-25
+## Recovery snapshot bound validation — 2026-11-18
 
-Two DevTools screenshots now provide runtime evidence for the close-time local bridge transaction. The selected request is a POST to `127.0.0.1:1984/?invoke=29501`, returning HTTP 200. Request content type is `text/plain; charset=UTF-8`; response headers report 1,166,820 bytes and `text/html; charset=ISO-8859-1`, with connection close. The request referer includes the local `?init=84760_34426` endpoint. Full evidence boundaries and next actions are documented in [RUNTIME-CAPTURE-2026-11-25.md](RUNTIME-CAPTURE-2026-11-25.md).
+- `RecoverySnapshotStore` now requires `max_snapshot_bytes` to be a positive built-in integer; booleans, floats, strings, zero, negative values, and `None` are rejected before filesystem access.
+- Added constructor regression coverage for all rejected input classes and documented the bound contract in `docs/RECOVERY-RETENTION.md`.
+- Implementation commit: `1a9cd2843c2fd37d6b547ddd668668ec116d5d6f` (restores the full prior implementation and applies the strict validation as a one-condition change); regression tests: `2d16580d94c6c4a8021799464d2d31d0c2fb16b0`; documentation commits: `3df46fcbfafdbf3d7abd4f4abb12bbe99f272c19` and this status update.
+- CI for this follow-up is pending; no test pass is claimed until the new branch head completes all relevant workflows.
 
-This narrows the critical unknown: capture and decode the POST body and response body, then correlate the Initiator stack with the parent-page `postMessage` and Word close sequence. The screenshots do not prove the response is an HTML document or identify the exact document payload. No production-compatible response parser or Almas end-to-end behavior is claimed from headers alone.
+
+## EditWord request bounds and dispatcher validation — 2026-11-18
+
+- The EditWord request parser exposes independent positive-integer limits for decoded Word bytes, encoded Word characters, decoded wordConfig bytes and encoded wordConfig characters. The service constructor now exposes and forwards all four limits instead of silently relying on parser defaults.
+- Public `MethodCall` input is checked for expected class/parameter container and text values; `signData` remains opaque text because its complete wire encoding has not been established.
+- The XML dispatcher now rejects non-built-in-integer payload limits (including bool/float/string), non-text/blank class names and non-callable handlers at registration time.
+- Regression tests cover malformed request objects, every invalid limit category, configured encoded-config bounds, service forwarding, and dispatcher registration validation.
+- Implementation and test changes are committed in the EditWord request parser, service and dispatcher modules; documentation commits include `75573fa` and `df39bb9`. Service commits: `120f7fc` / `dcfab72`; dispatcher commits: `f8a6edf` / `5487ef4`.
+- CI verified before service and dispatcher follow-ups: Python bridge `44302976157`, Native image core including ASan/UBSan `44302976163`, and LibreOffice UNO `44302976143` all passed. Service/dispatcher follow-up commits are not yet covered by those earlier runs; new CI status must be checked separately.
+
+
+### Dispatcher request-boundary validation — 2026-11-18
+- `XMLMethodDispatcher` now rejects non-`BridgeRequest` inputs and non-bytes request bodies with the same sanitized HTTP 400 response used for malformed XML, rather than leaking AttributeError/TypeError from the public callable boundary.
+- Added regression cases for None, arbitrary objects and a BridgeRequest carrying a non-bytes body.
+- Implementation commit: `7956525e4974256dd726ae19cb1363cb694a53a5`; tests: `0e3a590b3419d0846ad9cbb7d7fb4a01125e38f5`.
+- Full CI on the combined branch head `0231f31705ce2a9e97f932161d07a6acf71dae14` passed: Python bridge run `44304965568` (**196 tests, 194 passed, 2 optional LibreOffice skips**); Native image core run `44304965055` (build and ASan/UBSan jobs passed); LibreOffice UNO roundtrip run `44304965075` (UNO runtime and real Writer roundtrip job passed).
+
+
+### HTTP response status type validation — 2026-11-18
+- The loopback transport now requires response status codes to be built-in integers in the HTTP 200–599 range. Floats, strings, booleans, null and out-of-range values are rejected and converted to the existing sanitized 500 response.
+- Added transport regression coverage for all invalid status classes.
+- Implementation commit: `104aa3181ae36df9db6c0dfce447dceb230f698f`; tests: `82f39637440b19d215491e2c90c4a0eebb6a63e2`.
+- This bridge follow-up is newer than the green combined CI above; fresh Python/native/UNO results are pending.
+
+
+### HTTP response and Origin allowlist boundary hardening — 2026-11-18
+- Bridge responses now require a built-in integer status code in the 200–599 range; malformed status values are sanitized to HTTP 500.
+- Both Origin allowlists now require set/frozenset containers containing only non-empty strings. This prevents accidentally passing a string as an allowlist, where Python substring membership could weaken exact Origin matching.
+- Parent-Origin allowlist entries are type-checked before URL parsing; malformed values fail at server construction.
+- Added regression coverage for invalid status types and malformed allowlist containers/entries.
+- Commits: status implementation `104aa318` / tests `82f3963`; allowlist implementation `9231fd6`, `95c735f` / tests `a978d0e`, `4ea99bb`.
+- Full CI on code/test head `4ea99bb3b1cf2b1ed664e5420c640d657e7df61a` passed: Python bridge run `44305529480` (**198 tests, 196 passed, 2 optional LibreOffice skips**); Native image core run `44305529408` (build and ASan/UBSan jobs passed); LibreOffice UNO run `44305529564` (runtime verification and real Writer roundtrip passed). The subsequent project-status commit is documentation-only.
+
+
+## Recovery manifest read hardening — 2026-11-18
+
+- Recovery metadata reads now have a strict 64 KiB ceiling and use a bounded read (limit + 1 byte) rather than unbounded `read_text()`.
+- Manifest access opens with `O_NOFOLLOW` where supported, checks the opened descriptor is a regular file, and parses strict UTF-8 JSON objects only.
+- Oversized, symlinked, malformed and non-regular manifests fail closed; catalog enumeration skips invalid entries.
+- Added regression tests for an oversized manifest and a symlinked manifest targeting a file outside the recovery session.
+- Implementation: `cced3b65a7485fcde9503c7df94f1abd773411d9`; tests: `513e6c819e0e7eb952cd75e02090199029c636c7`; documentation: `186e94b354583655b83a0bd716aac0e8dd30d184`.
+- Full CI on the combined code/test state through `26c831ebf80cb94178912158f1c712f93082582d` completed successfully: Python bridge run `44318451374` (**201 tests, 199 passed, 2 optional LibreOffice skips**); Native build + ASan/UBSan run `44318451310` (both jobs passed); LibreOffice UNO run `44318451381` (UNO runtime and real Writer roundtrip passed). The branch head `d93601fa0f418b378b73982d4c5a962b5a297ba0` is documentation-only beyond that tested code/test state.
+
+- Follow-up review also catches JSON parser recursion-depth failures inside the same bounded manifest reader; deeply nested metadata now fails closed with `recovery_manifest_invalid`. Commits: implementation `570fb8de7c22f73bda8e37f29adc058b699fc793`, regression test `26c831ebf80cb94178912158f1c712f93082582d`, documentation `b2e12ab948c638ac4c0e91d035927d5ccbc224c4`.
+
+## Recovery snapshot payload read hardening — 2026-11-18
+
+- Snapshot payloads now open with `O_NOFOLLOW` where supported and must be regular files.
+- The descriptor size is checked against the configured snapshot cap plus encryption envelope overhead; the actual read is also capped at limit + 1 byte to handle file growth after `fstat`.
+- Added regression tests for oversized payloads and a simulated symlink-replacement race between path precheck and descriptor open.
+- Implementation: `4e4bc2b4363ff69804f7bb219d15caace1fd45b6`; tests: `fb56e821129aa0ad665556f5e6fa3b434af0a0c7`. Python bridge run `44319343914` passed (**203 tests, 201 passed, 2 optional skips**); LibreOffice UNO run `44319344050` passed (**14 tests**, including real EditWord response-handler roundtrip); Native ASan/UBSan job in run `44319343995` passed. Native `build-test` job in that run was still installing dependencies at the time of this status update, so full native workflow completion remains pending.
+
+
+## تأیید نهایی CI روی سر فعلی PR — 2026-11-18
+
+- اجرای تازه روی commit فعلی PR یعنی `8b9f74dce8d7c5648bc53b4668212c76ae8e90d9` هر سه workflow را با موفقیت کامل کرد:
+  - Python Bridge، run `44319637922`: **203 تست اجرا شد؛ 201 موفق و 2 تست اختیاری skip**.
+  - Native image core، run `44319637947`: هر دو job ساخت/CTest و ASan/UBSan موفق؛ چهار CTest شامل image document، codec، scanner contract و document I/O همگی پاس شدند.
+  - LibreOffice UNO، run `44319637936`: **14 تست موفق**؛ شامل Writer roundtrip و اجرای سند واقعی از مسیر EditWord response handler.
+- این نتایج مستقیماً به head فعلی PR متصل‌اند؛ وضعیت قبلی مبنی بر pending بودن Native build-test دیگر معتبر نیست.
+- PR #2 همچنان Open، Draft و Unmerged است. مقایسه با `main`: 160 commit جلوتر و صفر commit عقب‌تر.
+- این CI هنوز سازگاری زنده با Almas، اسکنر فیزیکی، parity معنایی کامل Word/Writer، فرمت Windows `.easz` و قرارداد واقعی Cancel/Discard را اثبات نمی‌کند.
+
+
+## Native SANE fixed-point conversion safety — 2026-11-18
+
+- Review found that the generic 100000-DPI input ceiling could still reach `SANE_FIX(dpi)` for a scanner exposing a `SANE_TYPE_FIXED` resolution option. SANE fixed values are signed 16.16 `SANE_Word`; values above the representable range could overflow during floating-point-to-integer conversion.
+- Added `scanner_detail.hpp` with a checked conversion to signed 16.16, rejecting non-finite, non-positive and out-of-range values before casting. The scanner now uses this helper instead of invoking `SANE_FIX` on unbounded-by-format values. Integer-valued SANE resolution options retain their existing path.
+- Added native tests for normal conversion, the 32768-DPI overflow boundary, infinity and NaN. No physical scanner is required for these pure conversion tests.
+- Commits: helper `c020d17`, implementation `5b253e0`, tests `8360337`.
+- Fresh Python/Native/UNO CI for this follow-up is pending; do not treat the preceding green PR-head run as validation of these new native changes.
+
+
+## تأیید CI اصلاح fixed-point اسکنر — 2026-11-18
+
+- تغییر native در code/test commit `83603371b8cfbae3b1e7817a79b0d3e62ed0ca4a` در هر سه workflow موفق شد:
+  - Python Bridge run `44320784317`: **203 تست؛ 201 موفق، 2 تست اختیاری skip**.
+  - Native image core run `44320784491`: build-test و ASan/UBSan هر دو موفق؛ هر چهار CTest در هر دو پیکربندی پاس شدند.
+  - LibreOffice UNO run `44320784298`: **14 تست موفق**، شامل Writer roundtrip و EditWord response-handler.
+- بنابراین اصلاح fixed-point در build عادی و sanitizer تأیید شده است. UNO نیز روی همان کد/test commit سبز است.
+- PR head فعلی پس از مستندسازی `b35a3b8513abebd391bc5dc69aef7e7a71877f69` است؛ تغییرات پس از code/test commit صرفاً مستندات و metadata هستند.
+
+
+## Bridge constructor contract follow-up — 2026-11-18
+
+- `BridgeHTTPServer` now validates the request handler is callable and `require_origin` is an actual boolean at construction time. Invalid configuration fails immediately rather than producing a request-time 500 or relying on truthiness.
+- Added regression tests for non-callable handler values and non-boolean Origin policy values; both supported boolean settings are covered.
+- Implementation: `bb50f32fedb25e9d561c6886bdd36365058c9087`; tests: `966c666545ff9851e569ecffe0e57fcde44d1a5b`.
+- Fresh CI is running for the combined branch head; results are pending and are not claimed passed.
+
+
+## Invoke query parser field-count bound — 2026-11-18
+
+- The loopback bridge now calls `parse_qsl(..., max_num_fields=1)` because the captured route accepts exactly one non-empty `invoke` parameter. Extra query fields are rejected before dispatch without materializing an arbitrarily large parameter list.
+- Added a transport regression test proving a query with extra fields returns the existing sanitized 400 response and never invokes the application handler.
+- Implementation: `6e20a554e71db777aec8b133596814d45a800365`; test: `673eecda6f486eceda12447f9e53821ab2b2b2bc`.
+- CI for the updated code/test head is pending.
+
+
+## Parallel workstreams follow-up — 2026-11-18
+
+### Browser/Almas E2E
+- Strengthened the synthetic application composition test: it now parses the complete HTTP response, validates the observed `response-word`/MIME/Base64 structure, and decodes the returned bytes to assert byte-for-byte equality with the final Office adapter output.
+- This proves the mocked loopback → XML dispatch → EditWord service → Office adapter → response serializer path. It is not a live Almas Gam or physical LibreOffice UI test.
+- Test commit: `afb7e4d003d678f3bccbfb08fc26edf54e02d551`.
+
+### Ubuntu packaging
+- Added CMake install rules for the native image/scanner library and public headers, using GNUInstallDirs.
+- This is a staged library installation foundation only. There is still no production bridge daemon, desktop entry, GUI, service unit, or complete .deb package.
+- CMake commit: `34f23f303329c8781ba41af3dd6e75545e140522`; follow-up kept install rules dependency-neutral: `50044deab7259f17295824c9581421b6cecdae97`.
+
+### Recovery UI, Word mapping, EASZ and scanner
+- Confirmed existing toolkit-neutral RecoverySnapshotService/RecoveryPickerController supports metadata listing, explicit-destination restore, and confirmed discard; it is not a graphical UI.
+- Confirmed the Word field pipeline handles declared URL/Base64 encodings, indexed signer field families and evidence-bounded property audits. `signData` remains opaque because separator/concater semantics are not proven.
+- Confirmed .easz is still not implemented: no authorized synthetic encrypted archive fixture exists.
+- Confirmed SANE native support remains single-frame Gray/RGB; ADF, duplex, multi-page, cancellation and physical hardware are not validated.
+
+### Integration/install documentation
+- Added `docs/UBUNTU-INSTALLATION-AND-INTEGRATION.md` with reproducible native build/install commands, Python/UNO setup boundaries, synthetic E2E coverage, field/signData limits, recovery UI boundary, .easz fixture requirements, scanner acceptance criteria and release blockers.
+- Linked it from README.
+- Documentation commits: `b845e45f9b6da5d2c19874229f1f2c56f851f7de`, `8d7073a88615f3be71716c5124140d0b6666db5a`.
+
+CI for the new E2E test and CMake install rules is pending on the latest code/test head; no result is claimed until GitHub Actions completes.
+
+
+## E2E test correction — 2026-11-18
+
+- The first Python workflow for the strengthened E2E assertion exposed a test-only UnboundLocalError: a function-local import base64 shadowed the module-level import used earlier in that test.
+- Removed the redundant local import. The failure was in test setup, not the bridge or response implementation.
+- Correction commit: `3f2bf37d90fa12d8a828106263f794b4a812a61a`.
+- CI for the corrected head is pending; the earlier failed run is retained as evidence and is not represented as passing.
+
+
+## Debian native-core package lifecycle — 2026-11-18
+
+- Added CPack DEB metadata for `emwat-native-core-dev`, a host-architecture development package containing the native static library and public headers.
+- Package version follows the native CMake project version (currently 0.1.0); the CPack version is configurable for reproducible upgrade testing.
+- Declared package dependencies: `libpng-dev`, `libjpeg-dev`, `libtiff-dev`, `libsane-dev`. The package does not include the Python bridge, daemon, GUI, desktop entry, or user data.
+- Added a dedicated CI lifecycle job that builds 0.1.0 and 0.1.1 packages, installs the first, upgrades to the second, verifies the installed library/header, removes the package, and verifies the files are removed.
+- This is the first real Debian package lifecycle for the native development component only. A complete EMWAT desktop package remains blocked on the production entrypoint, selected GUI toolkit, service lifecycle, Python/UNO runtime policy, and desktop integration.
+- Implementation commits: CPack metadata `4e359951`; native-architecture correction `95291d4e`; package lifecycle CI `68291cdb` and version assertions `c654cb25`.
+
+
+## Recovery picker UX design — 2026-11-18
+
+- Added `docs/RECOVERY-PICKER-UX.md`: toolkit-neutral view states, newest-first list, selection preservation/stale-selection clearing, native Save-dialog restore, explicit destructive discard confirmation, accessibility, encryption/key-unavailable behavior, and opt-in retention boundaries.
+- The design maps the same contract to GTK ListView/ColumnView or Qt QListView/QTableView without selecting either toolkit or adding GUI dependencies.
+- Implementation commit: `bc363e2aa784afd84682a8fc568b93b24a5412d9`.
+
+
+### Debian package lifecycle CI result — 2026-11-18
+
+- Native workflow run `44327277244` completed the Debian package lifecycle job successfully.
+- CI generated `emwat-native-core-dev` packages for versions 0.1.0 and 0.1.1, installed 0.1.0, upgraded to 0.1.1, verified the package version and installed library/header, removed the package, and verified the installed files were gone.
+- The same run's native `build-test` and staged CMake install jobs passed. At the time of this note, the sanitizer job was still running; no sanitizer result is inferred from the package lifecycle result.
+- Python and UNO runs on code head `97c89c3` completed successfully: Python `44327277074`, UNO `44327277376`. The latest Recovery UX document commit is documentation-only beyond that code state.
+- This validates install/upgrade/remove for the native development package only. It does not validate a full desktop application's configuration migration, service restart, Python/UNO runtime, or user-data preservation.
+
+
+
+## GTK Recovery picker hardening — 2026-11-19
+
+- Recovery rows now use the supported GTK widget-name API for stable session identity rather than attaching arbitrary attributes to GI wrappers.
+- Catalog timestamps are formatted defensively; extreme but finite timestamps no longer crash the GTK refresh/render path.
+- Restore and discard refresh stale selections and show a bounded user-facing error if the selected snapshot disappears between listing and action.
+- Added a headless regression test for extreme timestamp formatting while preserving lazy PyGObject import.
+- Commits: GTK implementation `3660bdf`, follow-up stale-selection handling `88fa00e`; tests `fa008a6`; Ubuntu integration documentation `8182dec`.
+- These changes do not establish a live GTK window/runtime test. The Python/Native/UNO CI for the new head is pending and will be recorded only after completion.
+- The Debian package remains `emwat-native-core-dev` only; no full desktop installer or production user-service entrypoint is claimed.
+
+
+## Writer lifecycle regression coverage — 2026-11-19
+
+- Added adapter tests proving a failed close-time snapshot attempt is reset on a later close attempt, and that the session is not marked closed until UNO reports `notifyClosed`.
+- Added save-event tests: only `OnSaveDone` and `OnSaveAsDone` are treated as confirmed engine saves; pre-save and generic save notifications are ignored.
+- Updated the Almas/Writer lifecycle contract to record these boundaries and keep Cancel/Discard response semantics explicitly unresolved pending a sanitized reference capture.
+- Test commit: `33adcbfc18886933c6e4e47f52d1f359a10ec568`; contract update: `b3a22d10c2be0e14f4fb8caed7c07fa07cf6193b`.
+- Previous head `6ce47620` CI completed successfully: Python run `44549072545`, UNO run `44549072601`, Native run `44549072522`; all jobs passed. At the time of this update, GitHub reported no workflow runs associated with exact head `8da682e9`; the new lifecycle tests are committed but their CI result is not yet available.
+- No live Almas fixture, confirmed Writer discard/cancel implementation, or full desktop package is claimed.
+
+
+## Close-driven Writer handoff regression — 2026-11-20
+
+- Recorded the operator-confirmed reference behavior: closing the Word window without pressing Save returns control to Almas. This establishes a close-driven handoff requirement, but does not identify whether a Save/Don't Save/Cancel prompt appeared or which choice was selected.
+- Added a focused adapter regression proving that final close-time snapshot creation and terminal-close signaling do not require a preceding `OnSaveDone`/`OnSaveAsDone` event.
+- Test commit: `2776d889b330b88177ce7caeb86f659df56e4934`; lifecycle contract commit: `ddc95ce24bd6b7185fcb4b2c073d9f53e293ebdb`.
+- No workflow runs are currently associated with the latest PR head `ddc95ce24bd6b7185fcb4b2c073d9f53e293ebdb`; the new regression is committed but not yet CI-verified. No live Almas or interactive Writer prompt test is claimed.
+
+
+## Writer close/discard evidence checkpoint — 2026-11-20
+
+- Added `docs/WRITER-CLOSE-DISCARD-INVESTIGATION.md` to separate the documented UNO close-listener contract from the still-unverified interactive Writer Save / Don't Save / Cancel prompt ordering.
+- Guardrail: `queryClosing` snapshot creation plus `notifyClosed` is not proof that the user chose Save or Don't Save. Do not infer `DISCARDED` from close/disposal callbacks.
+- Required visible-Writer acceptance cases are now explicit: Save must return the edited marker; Don't Save must omit the unsaved marker; Cancel must leave Writer open and the Almas request pending. Capture callback order and returned bytes.
+- Latest PR head at this checkpoint: `79c017e757485dbd5fb19b7a7e1fd13beb05353c`.
+- CI for that head:
+  - Python bridge run `44784556864`: completed successfully.
+  - LibreOffice UNO run `44784556817`: completed successfully; the job log reports **17 tests passed**, including the real UNO roundtrip through the EditWord response handler and Word 97 export.
+  - Native run `44784556764`: Debian package lifecycle and normal build/CTest/staged install jobs passed; ASan/UBSan job was still running at this checkpoint.
+- The native package lifecycle remains limited to `emwat-native-core-dev`; it is not a complete EMWAT desktop installer.
+- These CI results do not prove interactive Save / Don't Save / Cancel behavior, live Almas/browser compatibility, full semantic Word/Writer field parity, physical scanner support, or Windows `.easz` interoperability.
+- PR #2 remains open, Draft, and unmerged. No release-readiness claim is made.
+
+
+## Word/Writer runtime mapping boundary — 2026-11-20
+
+- Source review confirmed that the current `EditWordDocumentService` parses and retains `wordConfig`, then passes the request to the coordinator; `LibreOfficeAdapter.open_document()` opens the Word payload but explicitly does not apply the config fields.
+- `decode_word_fields()`, native-shaped descriptor construction, Writer metadata inspection, and exact custom-property updates exist as separate building blocks. They are not yet composed into an automatic request-to-Writer mapping step.
+- Consequently, current real UNO CI validates open/close/export and the synthetic response path, not complete population of Almas-provided fields, signatures, or `signData`.
+- Updated `docs/WORD-WRITER-MAPPING-AUDIT.md` with the exact runtime boundary and safe fixture gate.
+- Release blocker: obtain one sanitized matching Word document + `wordConfig` fixture and expected field results; verify property enumeration, twin-field associations, image/signature handling and output roundtrip before enabling automatic writes. Do not infer order or `signData` encoding.
+
+
+## Read-only Word/Writer evidence audit and visible close matrix — 2026-11-20
+
+- Added `word_writer_evidence.py` with a metadata-only report of WordConfig field IDs, MIME/encoding declarations, external parameter IDs, duplicate IDs, settings/optional attributes/requested types, and Writer structural/property names.
+- Added `LibreOfficeAdapter.audit_word_writer_evidence(handle, config)` as a lock-protected, read-only entry point. It does not read field values or body text and does not mutate Writer.
+- Added regression tests for sensitive-value exclusion, duplicate IDs, image/text metadata, external parameter metadata, empty inputs, and adapter integration.
+- Added `docs/WORD-WRITER-EVIDENCE-REPORT.md` and `docs/WRITER-VISIBLE-CLOSE-ACCEPTANCE.md`.
+- Python CI run `44796731919` passed **219 tests, 217 passed, 2 optional skips** for the initial evidence-report commit. The subsequent adapter integration/test commit `4c571a74` has fresh Python, Native, and UNO workflows queued; do not mark those newer tests verified until their runs finish.
+- The previous current-head UNO run `44796732049` and Native run `44796731888` completed successfully, but they predate the adapter entry-point follow-up.
+- The evidence report is diagnostic only. It does not establish Word/Writer field equivalence or enable automatic writes. Visible Save / Don't Save / Cancel behavior remains unverified.
+
+## Follow-up verification — adapter evidence audit integration
+
+- Added `LibreOfficeAdapter.audit_word_writer_evidence()`, protected by the document snapshot lock and requiring a parsed `WordDocumentConfig`.
+- Python bridge run `44796996459` for code/test commit `4c571a74be9c75ad6fa0b7b823bcd6a3e8d88f28` passed **220 tests, 218 passed, 2 optional skips**.
+- LibreOffice UNO run `44796996426` on the same code/test commit passed **18 tests**, including the new adapter audit regression and the real Writer roundtrip.
+- The separate docs-triggered UNO run `44797006712` also passed.
+- Native build/CTest and staged install passed in run `44796996414`; its Debian package lifecycle and ASan/UBSan jobs were still running at this checkpoint.
+- An earlier intermediate push had failed Python/UNO CI before the adapter test imports were corrected. The corrected code/test head above is green for Python and UNO; do not conflate the intermediate failures with the corrected head.
+
+
+## Full CI verification for read-only evidence audit — 2026-11-20
+
+- Code/test head `4c571a74be9c75ad6fa0b7b823bcd6a3e8d88f28` passed all three workflows:
+  - Python Bridge run `44796996459`: **220 tests, 218 passed, 2 optional skips**.
+  - LibreOffice UNO run `44796996426`: **18 tests passed**, including adapter evidence audit and real Writer roundtrip.
+  - Native run `44796996414`: build/CTest, staged install, Debian package lifecycle, and ASan/UBSan all passed; normal and sanitizer CTest each report **4/4 tests passed**.
+- Documentation-only follow-up UNO run `44797006712` passed.
+- Later commits `315cb5d`, `c327662`, and `bb1d920` update documentation only; the verified code/test tree is unchanged.
+- PR #2 remains open, Draft, unmerged. This verification does not establish Almas end-to-end compatibility, automatic WordConfig mapping, visible Save/Don't Save/Cancel behavior, full application packaging, or physical scanner support.
+
+
+## Expanded Word/Writer evidence and close-retry coverage — 2026-11-20
+
+- Expanded the metadata-only evidence report to include WordConfig root/permission attribute names, field indices, declared twin-delimiter members, duplicate/case-fold collision groups, duplicate setting names, optional-attribute type/encoding and content-element presence, requested-type metadata, and Writer custom-property case-fold collisions.
+- The report continues to exclude all field/settings/optional-attribute values, document text, image bytes, and custom-property values. Twin syntax is parsed, but no twin-to-Writer association or automatic mapping is inferred.
+- Updated `OptionalAttribute` parsing to preserve whether a `<content>` element exists independently of whether it contains text. This distinguishes absent content from an explicitly empty content element; the new field has a default for compatibility with direct constructors.
+- Added tests for duplicate and case-fold collisions, empty versus missing optional content, missing optional IDs, declared twin syntax, invalid input types, and sensitive-value exclusion.
+- Added a Writer close regression test: after a successful snapshot on a cancelled close attempt, a subsequent attempt must take a fresh snapshot and must not mark the session closed until `notifyClosed`.
+- Python run `44798087534` on code/test commit `491ca49a`: **224 tests, 222 passed, 2 optional skips**.
+- Native run `44798087414` on the same code/test commit: normal CTest **4/4**, ASan/UBSan CTest **4/4**, and Debian package lifecycle all passed.
+- UNO run `44797952771` on close-retry test commit `226e0205`: **19 tests passed**. A further adapter integration test now checks twin metadata and explicitly empty optional content; fresh Python, UNO, and Native workflows for commit `41e15bbe` are queued.
+- An intermediate Python run failed on an obsolete assertion after the evidence schema changed; the assertion was corrected, and the subsequent 224-test run passed. No unresolved test failure is being hidden.
+- Automatic WordConfig writes remain disabled pending a sanitized matching Almas Word + wordConfig fixture and verified expected output. Visible Save / Don't Save / Cancel remains an outstanding interactive acceptance test.
+
+
+## Privacy-safe Writer callback trace — 2026-11-20
+
+- Added `close_trace.py`: an in-memory trace of fixed callback names, close-attempt ordinal, sequence number, and monotonic timestamp only.
+- Wired the trace into `_DocumentCloseListener` and `_DocumentEventListener`, and exposed it through `LibreOfficeAdapter.inspect_close_lifecycle_trace(handle)`.
+- Trace events include query/snapshot success or failure/notify-closing/notify-closed/disposing/save-done/save-as-done. It deliberately does not infer Save/Don't Save/Cancel and stores no document content, field values, file paths, or exception messages.
+- Added unit tests for event ordering, attempt ordinals, event-name allowlisting, adapter exposure, and redaction.
+- Python run `44798818684` on code/test commit `2feff5bf`: **227 tests, 225 passed, 2 optional skips**.
+- UNO run `44798818677` and Native run `44798818848` were still running at this checkpoint; poll before claiming their results.
+
+
+## Latest close-trace CI update — 2026-11-20
+
+- Python run `44798818684`: **227 tests, 225 passed, 2 optional skips**.
+- Native run `44798818848`: build/CTest, ASan/UBSan, and Debian package lifecycle all completed successfully.
+- UNO run `44798818677` has completed package installation and runtime verification; its adapter/unit and real UNO roundtrip test step remains in progress. Do not mark the trace integration as UNO-verified until this run completes.
+- Current PR head is documentation-only commit `e2e3719`; code/test head for the trace is `2feff5bf`.
+
+
+## Writer interactive close acceptance — 2026-11-23
+
+The visible LibreOffice Writer acceptance probe has now been run by the operator
+on the Linux branch. All three cases passed:
+
+- Save returned the confirmed saved marker `EMWAT_SAVE_FIXED_004`.
+- Don't Save retained baseline `EMWAT_BASELINE_KEEP_20261123` and excluded
+  the unsaved marker.
+- Cancel left Writer open and the adapter wait pending; a later Don't Save
+  completed the run without returning the new test information.
+
+The adapter implementation now returns a separately maintained last-confirmed
+saved-state file. `queryClosing` records close lifecycle only and no longer
+snapshots dirty live edits. Periodic recovery remains separate from the final
+bridge response. See `docs/WRITER-CLOSE-ACCEPTANCE-TEST.md` and
+`docs/ALMAS-WRITER-LIFECYCLE-CONTRACT.md`.
+
+This closes the local Writer Save / Don't Save / Cancel-retry acceptance item.
+It does **not** close live Almas/browser HTTP integration, exact Windows
+discard/cancel response envelopes, full WordConfig semantic mapping, or
+production desktop packaging. Do not mark the product production-ready.
+
+## Current-head verification and parallel work queue — 2026-11-23
+
+- Branch head at this check: `0029482142a29331f9ce59c07f83d81ba55594cc`.
+- GitHub Actions for this exact commit completed successfully:
+  - Python bridge transport: run `45130315312` — success.
+  - LibreOffice UNO integration: run `45130315321` — success.
+  - Native image core: run `45130315395` — success.
+- The successful workflows validate the repository's automated suites at this commit. They do not replace interactive GTK acceptance or live Almas/browser interoperability.
+- The operator's 2026-11-23 Writer Save / Don't Save / Cancel-retry acceptance is recorded in `docs/WRITER-CLOSE-ACCEPTANCE-TEST.md`; it validates the local Writer close behavior only.
+
+### Parallel work queue (do not conflate evidence levels)
+
+1. **Almas browser bridge:** compare heartbeat/init/invoke behavior against the captured HTTP/JavaScript evidence; keep live Origin, parent-page and response-envelope assumptions explicit.
+2. **WordConfig → Writer:** keep automatic field writes disabled until a sanitized matching Word + WordConfig fixture and expected output are available. Continue read-only metadata auditing and test fixture tooling.
+3. **Desktop/runtime packaging:** GTK recovery picker exists as an optional view, but a supervised production entrypoint, settings/origin configuration, desktop launcher and complete install/uninstall lifecycle remain unfinished.
+4. **Recovery/scanner/native:** retain the headless service boundaries; scanner preflight and native package CI are not physical hardware acceptance.
+
+### Immediate integration gate
+
+The next meaningful Almas acceptance input is a sanitized, synthetic-or-test-account request fixture containing the complete outer request structure and a matching expected successful response. Separate fixtures are required for Save, Don't Save and application-level Cancel if those branches are exposed by Almas. Do not infer missing wire envelopes from the local Writer close dialog.
+
+## Browser XHR Origin configuration hardening — 2026-11-23
+
+- The loopback bridge now validates configured XHR allowlist entries as bare HTTP(S) origins (no path, credentials, query or fragment) and canonicalizes scheme/host case plus default ports to match browser Origin serialization.
+- Added constructor regressions for canonical equivalence and malformed/non-origin values. The request-side allowlist remains exact after canonicalization; no wildcard or relaxed origin matching is introduced.
+- This is configuration validation only. It does not establish a live Almas deployment origin; deployments must still supply the actual local browser XHR Origin explicitly.
+
+## Explicit empty-port rejection in browser Origin allowlist — 2026-11-23
+
+- Follow-up review found that Python's URL parser reports `None` for both an omitted port and an explicitly empty port (for example, `https://office.example:`). The previous normalization therefore accepted a malformed authority as if no port had been supplied.
+- The XHR Origin allowlist validator now rejects an authority ending in a colon, including bracketed IPv6 authorities with an empty port.
+- Added regression inputs for empty ports on DNS and IPv6 hosts. This is strict configuration validation; it does not change the allowlist matching policy or infer a deployment Origin.
+- Fresh CI for this follow-up is pending; do not treat the code as verified until the Python, UNO and Native workflows finish.
+
+
+## Almas parent-page Origin canonicalization — 2026-11-23
+
+- The init route's Referer-derived parent Origin now uses the same canonical form as its configured allowlist: lowercase scheme/host, omitted default ports, retained non-default ports, and bracketed IPv6 literals.
+- Parent allowlist configuration now rejects malformed/empty ports and whitespace hostnames instead of preserving an authority that cannot match the browser's serialized Origin.
+- Added regression tests for default-port equivalence, case normalization, non-default ports and empty-port rejection.
+- The HTTP bridge still requires the deployment to provide the real Almas parent-page Origin; this change only makes exact allowlist matching consistent.
+
+
+## Parallel hardening: signer catalog order and handler startup validation — 2026-11-23
+
+- Indexed signer slot construction now records each recognized field's actual input position in one pass. Repeated identical field IDs retain every occurrence and original order; the previous `field_ids.index()` implementation could collapse duplicate positions and perform quadratic repeated scans. This is structural audit behavior only and does not infer Word-to-Writer mappings.
+- The EditWordDocument handler now validates that its required non-success response factory is callable during construction. A misconfigured deployment fails at startup instead of waiting for a user to close/discard a document before surfacing an internal method error.
+- Added regression tests for interleaved duplicate signer IDs and invalid response-factory inputs.
+- CI for this head is pending; these changes are not yet declared verified.
+
+
+## Read-only runtime diagnostics — 2026-11-23
+
+- Added `emwat-linux-doctor` as a Python package console command, with
+  `python -m emwat_linux.doctor` as an equivalent module invocation.
+- The diagnostic checks Python version, LibreOffice executable discovery,
+  importability of the UNO module in the active interpreter, and optional
+  GTK 4/PyGObject availability. It supports human-readable and JSON output.
+- The command is read-only and does not start a bridge, inspect documents,
+  create settings, or touch recovery files. Missing required Python/LibreOffice/
+  UNO dependencies produce a non-zero exit status; missing GTK is informational.
+- Added unit coverage for successful/missing dependencies, optional GTK behavior,
+  and JSON output.
+- This is a dependency preflight utility only. It does not add the production
+  Almas bridge daemon, desktop launcher, service supervisor, or installer.
+- Fresh CI for this new code is pending; do not mark it verified until all
+  Python, UNO, and Native workflows for the updated PR head complete.
+
+
+## Runtime doctor and package-entrypoint CI — 2026-11-23
+
+- Latest code/workflow head before this status note:
+  `4422083a7a16a318efe1b191dc96914d9d31cb03`.
+- Python bridge run `45135940090`: success; **239 tests passed**, including
+  all four new doctor tests. The workflow also builds/installs the Python
+  package and verifies `emwat-linux-doctor --help` resolves as an installed
+  console command.
+- LibreOffice UNO run `45135940200`: success.
+- Native image core run `45135940438`: success; build/test, sanitizer, and
+  Debian package lifecycle jobs all passed.
+- The doctor command is verified as a packaged diagnostic entrypoint, not as
+  a production bridge launcher. The product remains blocked on the real Almas
+  request/response fixtures and a verified non-success response contract,
+  plus supervised desktop runtime and complete end-user packaging.
+
+## Release acceptance matrix and fixture gates — 2026-11-23
+
+- Added `docs/RELEASE-ACCEPTANCE-MATRIX.md` and linked it from the README.
+- The matrix separates Python/native/UNO CI, real Writer close acceptance,
+  headless GTK checks, physical scanner acceptance, semantic field mapping,
+  live Almas integration, Cancel/Discard response compatibility, and final
+  desktop packaging. Passing one layer is not represented as passing another.
+- It records the exact evidence needed before Almas integration: sanitized
+  complete request/response fixtures from a controlled test account, including
+  Save, Don't Save and application-level Cancel where applicable.
+- No protocol response was guessed and no production launcher was added:
+  those would require the real Almas wire contract and explicit Origin
+  configuration.
+- This is documentation-only after the verified code/workflow head
+  `4422083a7a16a318efe1b191dc96914d9d31cb03`; the latest CI evidence remains
+  the Python (239 tests), Native (build/test, sanitizer and package lifecycle),
+  and LibreOffice UNO workflows recorded above.
+- PR #2 remains open, Draft and unmerged.
+
+## Bridge Host and runtime doctor regression coverage — 2026-11-23
+
+- Added negative HTTP Host-header cases for wrong loopback address, hostname
+  substitution, wrong port, empty port, userinfo, and appended path. The
+  transport must reject these before routing to the application handler.
+- Added runtime-doctor coverage for Python below the supported 3.10 minimum
+  and JSON output when required dependencies are missing; optional GTK absence
+  remains non-fatal.
+- Latest Python bridge workflow run `45143243027` succeeded on commit
+  `d3f2333dc24e38c706415b14d0be4cff8d195a9e`: 242 tests passed, 2 skipped;
+  package installation and the installed `emwat-linux-doctor --help`
+  entrypoint check also succeeded.
+- Earlier runs for the first draft of these new tests exposed fixture and
+  assertion mistakes; the tests were corrected and the final run above is
+  green. No production protocol behavior was changed.
+
+
+## Bridge runtime startup/shutdown race hardening — 2026-11-23
+
+- Review found a real lifecycle hazard: Python `socketserver.BaseServer.shutdown()`
+  may wait indefinitely if called before its `serve_forever()` loop has entered.
+  Starting a thread is not, by itself, proof that the loop has begun.
+- `BridgeHTTPServer` now exposes a readiness handshake signaled from the actual
+  serve loop (and released if the loop exits before its first poll).
+  `BridgeRuntime.start()` waits for this handshake while holding its lifecycle
+  lock, so a concurrent `close()` cannot call shutdown too early.
+- Added deterministic coverage for a deliberately delayed server startup,
+  close-vs-start ordering, and immediate start/close against a real loopback
+  `BridgeHTTPServer`.
+- An intermediate Python run on commit `d8f17f1` correctly exposed incomplete
+  fake-server test doubles that lacked the new readiness method. The fixtures
+  were corrected; the final code/test head `e9b4818` passed **253 tests, 251
+  passed and 2 optional skips**.
+- Final current workflow head `5b439509` passed all three workflows:
+  - Python bridge run `45150413887`: **253 tests, 2 optional skips**.
+  - LibreOffice UNO run `45150413911`: success.
+  - Native image core run `45150413915`: build/CTest, ASan/UBSan, and Debian
+    package lifecycle all passed; normal and sanitizer CTest each report 4/4.
+- The Ubuntu integration guide records the readiness contract and its limits.
+  These results validate automated startup/shutdown regression coverage, not
+  desktop logout/signal handling or live Almas/browser integration.
+- PR #2 remains open, Draft, and unmerged. No production launcher, service
+  unit, or complete desktop installer is claimed.
+
+
+## Bridge runtime cleanup failure handling — 2026-11-23
+
+- Hardened `BridgeRuntime.close()` so an exception from `shutdown()` does not
+  skip the attempt to close the listening socket or join the serve thread.
+  Cleanup failures are retained on the runtime and transition it to FAILED.
+- A socket-close failure is no longer mislabeled as STOPPED. A later close
+  attempt retries socket closure when the socket has not been confirmed closed.
+  Closing a never-started runtime follows the same confirmed-close rule.
+- Added regression tests for shutdown failure with continued cleanup and
+  retrying a failed close-before-start.
+- Python bridge run `45150705819` on code/test head `a300e25f`: **255 tests,
+  253 passed and 2 optional skips**.
+- LibreOffice UNO run `45150705730`: success.
+- Native image core run `45150705790`: build/CTest, ASan/UBSan, and Debian
+  package lifecycle all passed.
+- The cleanup logic is headless lifecycle infrastructure; it does not add
+  desktop signal handling, a GTK application entrypoint, or a production
+  launcher. PR #2 remains open, Draft, and unmerged.
+
+
+## GTK desktop control shell — 2026-11-23
+
+- Added `emwat_linux.gtk_desktop`: a lazy-import GTK 4 application shell with
+  local dependency diagnostics and an optional Recovery-window injection
+  point. Added the `emwat-linux` Python console entrypoint.
+- The shell deliberately does not start `BridgeRuntime` or compose the
+  LibreOffice bridge. It displays that startup is not configured until a
+  deployment supplies the actual Almas Origin allowlist and captured Cancel
+  response behavior. This avoids silently creating an unusable or unsafe
+  local listener from guessed values.
+- Added headless tests for lazy imports, CLI help, and the no-bridge-start
+  boundary; added a separate GTK 4/Xvfb workflow and a real application
+  activation smoke test for environments with PyGObject installed.
+- Recovery view remains opt-in through an injected controller; no default
+  recovery root, encryption key, or retention policy is invented.
+- Added a freedesktop `.desktop` launcher and per-user installer that resolves the active `emwat-linux` executable (including a virtual-environment path). The GTK workflow validates the desktop file and exercises installation into a temporary user data directory.
+- GTK runtime smoke run `45152724036` on code/test head `72c7b6e5`
+  passed on Ubuntu 24.04 under Xvfb: both the main control window and the empty
+  Recovery picker window were created successfully. This validates GTK widget
+  construction in CI, not a user's Wayland/X11 session or accessibility flow.
+- GTK workflow run `45152999912` on head `1664f661` passed: the
+  freedesktop desktop file validated, the per-user installer wrote the
+  resolved executable path into a temporary XDG applications directory, and
+  both GTK window-construction tests passed.
+- A later regression test now also covers main-window reactivation while the
+  Recovery window remains open. The separate bounded BridgeRuntime shutdown
+  changes and this additional GTK test are newer than that successful GTK run
+  and remain pending current-head CI.
+- The shell is not yet a full production desktop application: persistent
+  configuration, configured bridge supervision, desktop-session shutdown
+  handling, and Almas/browser E2E remain outstanding.
+
+
+## Bounded BridgeRuntime shutdown retry — 2026-11-23
+
+- A follow-up review found that a failing server `shutdown()` could be followed
+  by an unbounded `thread.join()`. If the server had not signaled its loop to
+  stop, this could block the desktop caller indefinitely even though socket
+  closure had been attempted.
+- `BridgeRuntime` now has a validated, finite `join_timeout_seconds`
+  (default five seconds). A failed shutdown performs socket cleanup and a
+  bounded join, records FAILED, and raises. A later `close()` retries shutdown
+  if the serve thread remains alive; a successful retry clears a resolved
+  cleanup failure and reaches STOPPED. A real serve-thread failure remains
+  FAILED and is retained.
+- Added regression coverage for a shutdown failure that initially leaves the
+  serve thread alive, a successful second shutdown attempt, and invalid timeout
+  values including an overflowing integer.
+- The serving thread now also reports an unexpected normal return (without a
+  shutdown request) as FAILED instead of leaving a stale RUNNING state; a
+  regression test verifies the retained diagnostic.
+- Current code/test CI for this follow-up is pending. The previous successful
+  runtime tests predate this bounded-join change; do not claim it verified
+  until the new Python run completes.
+
+
+## Recovery picker UX follow-up — 2026-11-23
+
+- The GTK Recovery view now explicitly states that local recovery snapshots are
+  working copies, not the final document registered in Almas.
+- Discard confirmation uses Cancel as its default response.
+- After a confirmed discard, the view requests a fresh state with no stale
+  selection so the controller selects the newest remaining valid snapshot.
+- Added a GTK smoke test for rendering a populated catalog and selecting the
+  controller-provided newest entry. Current-head GTK CI is pending.
+
+
+## Reverse-engineering checkpoint — 2026-11-26
+
+- Parallel workflow run `45782764971` on code commit `295fc6e513664abe211d2ebeeda1964f1fcd584f` passed all three jobs: Word/Printer, Image/Scanner, and Native regression. This verifies the repaired TD32 symbol-table parser path; it does not establish Windows/Wine hardware printing or physical scanner compatibility.
+- Word/Printer artifact `15098978072` traced `TCreateTiff.SeparteImages` (`0x004A0148`) and its two direct `TWordViwer.LoadDocument` callers. It confirms the GAM queue discovery/install branch and the configuration path. The misleadingly named `Zanprinter.CheckPrinterPaused` (`0x0047D448`) writes GAM INI defaults; the separately traced `Zanprinter.Finalization` (`0x0047D8BC`) contains the printer-handle/status path. Full VCL canvas-to-job ownership remains open.
+- Image/Scanner artifact `15099188562` confirms that `TScanCommand.Create` and `GetNextPage` are directly used by `TFaxDocument.PerformMethod`, while the public `TScanDocument.PerformMethod` is a separate dictionary-driven path using `wordConfig`, `wordBody`, `letterImages`, and `signData`. Do not merge these contracts by name alone.
+- The next analysis expansion was committed as `e372fc188936ffcbeb54986630fe4981483a9577` to trace the full `TFaxDocument.PerformMethod` body and callers. Workflow run `45783897821` is active on that code commit; its results are pending. Later documentation-only commits update this status and the session handoff but are not part of that run's tested tree.
+- Detailed evidence: `docs/GAM-PRINTER-CONFIGURATION-RECOVERY.md` and `docs/IMAGE-SCANNER-EDITOR-CALLGRAPH-INVENTORY.md`. No live Almas E2E, physical scanner/ADF/duplex, Wine printer output, or Windows `.easz` interoperability is claimed.
+
+
+## Run 43 — scanner connector and paging trace completed (2026-11-26)
+
+- Workflow run `45783897821` completed successfully on analysis commit `e372fc188936ffcbeb54986630fe4981483a9577`: Word/Printer, Image/Scanner and Native regression all passed. Artifacts: Word `15099392610`, Image `15099174916`.
+- The Image/Scanner trace now proves that `TFaxDocument.PerformMethod` directly constructs `TScanCommand`, calls `GetNextPage`, and retrieves the `Scanedimage` child from the command's response XML. The earlier claim that `.tmp` and `document` are both input keys is corrected: `.tmp` is a literal passed to helper `0x00454B9C` to form the string sent to `GetNextPage`; `document` is used as the key in a generic `TDictionary<String, Variant>.SetItem` write/update at `0x0046D2E4`. The Variant payload's type and purpose remain unresolved.
+- The public `TScanDocument.PerformMethod` remains a distinct path consuming `wordConfig`, `wordBody`, `letterImages`, and `signData`, then calling helper `0x004B7724`. No indirect relationship or live Almas invocation sequence is claimed.
+- Response XML separates `Status`, `ErrorCode`, and `Scanedimage`; the nested image separates `ImageName` and `Encoding`. The ScanCommand paging path uses a previous-returned-filename and next-page flag. Exact command-state meanings, physical output cardinality, final extension, and the value types/semantics of the `.tmp` and `document` inputs remain open.
+- ImageEn wrappers are confirmed as a distinct imaging path from ImageGear, but complete ABI and ownership semantics are still incomplete. No physical scanner, ADF/duplex, or live Almas validation was performed.
+- Detailed evidence and limitations: `docs/IMAGE-SCANNER-EDITOR-CALLGRAPH-INVENTORY.md`, section 12.9. The CI result validates analysis scripts and native regressions only; it is not hardware or end-to-end acceptance.
+
+- Cross-lane evidence correction: `.tmp` is a literal, not a dictionary key; `document` is the key of a dictionary SetItem write/update, not a read. The Variant payload's semantic type remains unknown.
+
+
+### Native scanner response metadata boundary — 2026-11-26
+- Added optional `ScanResponseMetadata` to the native `ScanResult`: raw `status`, `error_code`, and nested `scanned_image.image_name` / `encoding`. This mirrors the recovered XML structure without assigning status semantics or mapping encoding to file extensions.
+- Physical `ScanOutput`, `scan_path`, outer `response_filename`, and XML response metadata remain distinct. A focused native regression case covers the separation.
+- Commits: implementation/header `faba1970efe44a36cd1a398711ac0f9eee6f2d9f`; test `6f75b41edb0643029479cbc2f1cf1f644d69ac6e`. CI verification subsequently passed on commit `35ffc42ef1717aecfdd065378c9cd249c3ff0ce8`: reverse-engineering run `45786665652` passed Native regression (C++ build, CTest, Python bridge); Native image core run `45786665929` passed build/test, sanitizer, and Debian package lifecycle. The initial `-Werror=missing-field-initializers` failure was fixed by explicitly default-initializing the optional member.
+
+
+### Follow-up: corrected FaxDocument data flow
+- `.tmp` is a literal consumed by helper `0x00454B9C`; its resulting string is passed to `GetNextPage`. `document` is the key in a generic dictionary `SetItem` operation, not a fetched input key. The value's exact Variant type/purpose is unresolved.
+- Added `tools/trace_td32_procedure_skipdata.py` and extended the parallel workflow to continue GetNextPage disassembly across embedded data and inspect helper internals. CI is pending.
+
+
+### Native metadata CI result
+- Commit `35ffc42ef1717aecfdd065378c9cd249c3ff0ce8` fixed the `-Werror=missing-field-initializers` warning with `response_metadata{}`.
+- Reverse-engineering run `45786665652`: Native regression passed (C++ build, CTest, Python bridge). Native image core run `45786665929`: build/test, sanitizer, and Debian package lifecycle all passed.
+- Word/Printer and Image/Scanner lanes in the reverse-engineering run remain under analysis; their results are separate from Native verification.
+
+## 2026-11-26 — Run 48 green; scanner paging control flow expanded
+
+- Run 48 ([45786665652](https://github.com/meicamghe/EMWAT-Linux/actions/runs/45786665652)) completed successfully in all three jobs: Native regression, Image/UI/VMT, and Word/COM/Printer. The native C++/CTest and Python bridge regression suites passed.
+- The skipdata-aware artifact now covers all 1,340 bytes of `TScanCommand.GetNextPage` at `0x004F2558`, revealing both next-page and new-document paths, filename marker/index state, result-image construction and response-XML virtual update/finalization. Embedded `.byte` spans remain explicitly untrusted as instructions.
+- The `.tmp` helper and `document` dictionary write are better bounded but not semantically decoded. The Variant payload, filename policy, response collection cardinality, exact XML property mapping, and result-image file ownership remain open.
+- Detailed evidence: `docs/REVERSE-ENGINEERING-RUN48.md`; updated callgraph: `docs/IMAGE-SCANNER-EDITOR-CALLGRAPH-INVENTORY.md`.
+- This run does not prove physical scanner/printer, Wine, or live Almas acceptance. No production native scanner code changed. PR #2 remains Draft/open/unmerged; no merge/rebase was attempted.
+
+
+## Run 50 — parallel deep follow-up completed (2026-11-26)
+
+- Workflow run 45794156659 passed all four lanes: scanner result ownership, ImageEn acquisition, Word/GAM hidden print thread, and Native regression (C++ build/CTest plus Python bridge tests).
+- Artifacts: scanner 15102809326; ImageEn 15104267112; Word/Printer 15104841284.
+- ImageEn correction: TfrmImageTools.ScanPicture is a one-byte ret stub with no direct callers in the TD32 scan. InsertPicture calls TImageEnMIO.Acquire at 0x0050A364. Keep this image-tools workflow separate from GEAR32PD scanner acquisition.
+- Result ownership: TResultImage maintains distinct scan-path and response-filename fields; serial path logic uses a bounded three-digit sequence and filesystem collision checks. TSetOfMultiPageImages has specialized path/response-name overrides.
+- Word/GAM: TWordViewer.LoadDocument calls SeparteImages, which resolves the configured printer using EnumPrintersA, checks PRINTER_STATUS_PAUSED, and calls THidePrintingThread.Execute. The hidden thread trace is partial (1,885/3,096 bytes); final spool submission/completion remains unproven.
+- Native integration gap: scan_pages returns vector<ImagePage>, while ScanResult is currently only referenced by its header and isolated test. No production adapter/persistence/response serialization connects these models yet. Treat this as a documented integration gap, not a failing test.
+- The scanner pointer-ref step in Run 50 omitted its output-path argument, so its detailed report was not included in that artifact. The workflow was corrected in commit 7c4ac0ea70ac1d6485d7be614f41de7e15a7911a; the corrected step has not yet been rerun.
+- Full report: docs/REVERSE-ENGINEERING-DEEP-FOLLOWUP-2026-11-26.md. CI success is not physical scanner/ADF/duplex, printer, Wine or live Almas acceptance.
+
+
+
+### Scanner preview output cardinality correction — 2026-11-26
+- The stronger procedure trace in `docs/SCANNER-PREVIEW-OUTPUT-RECOVERY.md` resolves `TfrmGScanPreview.Scan` to one destination `_New.tif`, opened with `CreateFileW(OPEN_ALWAYS)`, then successive 1-based page writes through `IG_save_FD`. Current interpretation: one multipage TIFF container, not one output file per page.
+- `Save_Tiff_MultyPages` is a separate operation; its path/format branches are not interchangeable with `Scan`.
+- Keep both `SinglePageFileSet` and `MultiPageFile` in the native model because Windows has distinct result classes, but do not map this Scan method to a page-file set or implement a production adapter until final naming and connector response semantics are recovered.
+- This is static disassembly plus ImageGear API-reference corroboration, not physical scanner/ADF/duplex or live Almas acceptance. No native production code changed.
+
+
+## 2026-11-28 — parallel reverse-engineering follow-up (run 22)
+
+- Added a durable evidence report: docs/REVERSE-ENGINEERING-PARALLEL-FOLLOWUP-2026-11-28.md.
+- Scanner request flow is now cross-checked across TFaxDocument.PerformMethod, TScanCommand.DoRequest, LoadRequestXML, Finalization, GetNextPage, VerifyConstraints and HasError. Finalization maps selector values 1/4/8/24 to four localized scan-mode labels and checks min/max resolution; the +0x14 image-derived threshold remains semantically unknown.
+- ImageEn imports are confirmed as a separate external package boundary: InsertPicture calls PKIECtrl23.bpl!TImageEnMIO.Acquire; DoPrintingPanel calls TImageEnMIO.PrintImage. ScanPicture remains a one-byte RET stub. PKIECtrl23.bpl is not present in analysis-input, so Acquire internals are not yet reversed.
+- Word callback correction remains: OnTmrAutoSave registers 0x004CD154 as BeforeSave. The separately named 0x004CCBBC BeforeClose has one direct bounded caller and no raw-pointer registration reference; its active event role is unproven. See docs/WORD-COM-INTERFACE-DISPATCH.md.
+- Run 22 (46112005385): scanner, ImageEn and Native regression lanes passed; Word/Printer lane was still running when this entry was written. No production Linux code changed; no hardware or live Almas E2E acceptance is claimed.
+
+
+## 2026-11-28 Parallel reverse-engineering update
+
+Static-analysis runs 22–25 are complete and documented in the dated current-status report. New verified evidence:
+
+- Scanner XML root is `scan-document`; the constraints child is `constraints`. UTF-16LE serialized keys are `type`, `driverDialog`, `imageEditor`, `multiJpegSupport`, `previousImageName`, `forceSinglePageFiles`, `colorDepth`, `minResolution`, `maxResolution`, and `maxFileSize`. See `docs/SCANNER-XML-SERIALIZATION-CONTRACT-2026-11-28.md`.
+- GAM printer discovery enumerates `PRINTER_INFO_2A`, matches `pDriverName` against the exact ANSI driver literal `zvprt1` at `0x0047CC64`, and stores the selected `pPrinterName` at global `0x0062B310`. `GetZanInstallDir` includes a bounded 300×100 ms retry loop while waiting for the printer to appear; helper `0x00401240` side effects and full install semantics remain open.
+- Printer status check reads `PRINTER_INFO_2A.Status` at +0x48 and compares it with 1. Queue correlation opens a printer handle with `OpenPrinterW`; `ExtractFileNameEX` uses two-pass `EnumJobsW`, walks 64-byte `JOB_INFO_1W` records, and compares `pDocument` (+0x10) with the supplied document name. See `docs/PRINTER-QUEUE-AND-GAM-DRIVER-REVERSE-ENGINEERING-2026-11-28.md`.
+- Word PrintOut has four repeated callsites through interface slot +0x3F0, each passing 18 Variant-record pointers (15 EmptyParam + 3 prepared). TD32 wrappers stop at 17; the exact ABI remains unresolved. See `docs/WORD-PRINTOUT-18-VARIANT-ABI-RECHECK-2026-11-28.md`.
+- ImageEn Acquire remains external to `PKIECtrl23.bpl`; SevenZip output encryption remains unproven; no direct EMWAT StartDocPrinter/WritePrinter call was recovered. Word may own job submission.
+
+The `emwat-print-queue-completion` workflow completed successfully (run `46117826449`). It found `TrimLF` in `frmWordPrintOptionUnit` (not `TCreateTiff`) and decoded the GAM driver literal as `zvprt1`. The direct Word-to-queue wait is separately proven; final TIFF/archive completion remains open.
+
+Reverse engineering only. No production Linux code or release builds were changed; no merge/rebase was performed.
+
+- Additional direct correlation: `BGPrintWithGamPrintOptions` obtains the printer handle, checks each generated document name against `JOB_INFO_1W.pDocument` through `ExtractFileNameEX`, waits/retries while the queue entry exists, and advances when it disappears. This proves the program's queue-disappearance heuristic, not successful printing or final TIFF/archive completion.
+
+
+- Scanner size unit closed in run `46118303840`: `TScanCommand.Finalization` multiplies `MaxFileSize` by 1024 before comparing with the 64-bit result of `0x004ECD60`, establishing a KiB limit. Confirm the helper's source length before implementation; root metadata/defaults remain open.
+
+- SevenZip output ownership: `T7zPlugin.Create` calls the `T7zOutArchive.CryptoGetTextPassword2` initializer in constructor-style convention, stores the returned object at +0x44, and passes it through plugin interface slot +0x30. The initializer sets an interface at +0x2C; `SetPropertie` installs callback/context at +0x30/+0x34; `SetOperationResult` invokes it. `SetPassword` remains a stub and encryption is unproven. `euResetMemory` is a separate autosave/finalization helper. See `docs/SEVENZIP-OUTPUT-ARCHIVE-OWNERSHIP-2026-11-28.md`.
+
+- Resolution/file-size conversion details are now documented: `TStream.Size` is returned as a 64-bit byte count, `MaxFileSize` is KiB via the `<<10` threshold, and `TGearImgProc.GearType` applies the 39.37008/0.3937 factors for metric resolution selectors. Exact ImageGear enum names and rounding still require validation.
+
+- TIFF pipeline: `TWordViewer.LoadDocument` calls `TCreateTiff.SeparteImages`; that routine checks the GAM printer, calls the hidden print worker, then processes pages with GDI+ `TGPImage` and `TGPEncoderParameters`. GDI+ Save/SaveAdd wrappers and file/stream save imports are confirmed; the specific overload used by SeparteImages, output filename, encoder parameters, and completion hand-off remain under investigation. See `docs/TIFF-OUTPUT-GDIPLUS-PIPELINE-2026-11-28.md`.
+
+- The queue comparison normalizes the candidate document-name string via `FixDirectionInFarsiNumericMode` before checking `JOB_INFO_1W.pDocument`. It waits while a match exists, with no explicit timeout observed; absence is ambiguous (completion, cancellation, missing job, or name mismatch).
+
+- The queue retry uses verified `kernel32!Sleep(5)`; the TD32 label `SuspendThread` for thunk `0x004028D0` is stale/misleading. The next import thunk at `0x00404F04` is being identified.
+
+- Word queue wait implementation is now identified: `kernel32!Sleep(5)` followed by `Vcl.Forms.TApplication.ProcessMessages`, then another `EnumJobsW` check. No timeout was observed in the loop.
+
+- Additional static lanes passed: TIFF lifecycle, GearType constants/consumer, GDI+ save API surface, Word spool loop, Sleep import, and VCL ProcessMessages import resolution. The GDI+ Save/SaveAdd and encoder-parameter detail lane is still in progress.
+
+- GDI+ save wrapper names are not yet fully trusted: PE import table and TD32 thunk labels disagree on Save/SaveAdd addresses. Exact VMT-to-import mapping is pending independent cross-check.
+
+- GDI+ TIFF encoder settings: standard `EncoderCompression` GUID with value 2 (LZW), plus standard `EncoderSaveFlag` GUID with value 18 (MultiFrame). Strong evidence for multipage LZW TIFF; exact SaveAdd/final-flush slot sequence remains to confirm.
+
+
+GDI+ import identity is now independently confirmed: GNU `objdump -p` agrees with the PE import parser for GdipGetImageGraphicsContext, GdipSaveAddImage, GdipSaveAdd, GdipSaveImageToStream, and GdipSaveImageToFile. The TD32 labels on the corresponding thunk addresses are shifted/stale. Remaining work is the TGPImage interface VMT slot-to-call mapping.
+
+- SevenZip output detail: `SaveToFile` is a stub; `SaveToStream` wraps a stream and calls `SetCompleted`. Separate callbacks exist for progress (+0x38) and operation result (+0x30/+0x34). Output password-setting remains unimplemented in the traced stub.
+
+
+GDI+ interface boundary: SeparteImages creates TGPEncoderParameters (VMT pointer 0x00483FA4 loaded from global slot 0x00483F4C) and obtains its interface at object +0x28, then calls interface slot +0x20 with the compression/save-flag GUIDs. TGPImage is created with VMT pointer 0x00484780 loaded from global slot 0x00484728; its interface is called through slots +0x48/+0x70/+0x74/+0x5C/+0x58. The interface metadata blocks are complex Delphi RTTI structures, not simple pointer arrays; exact Save/SaveAdd/final-flush identities remain open.
+
+- GDI+ and SevenZip follow-up static lanes all passed (Save/SaveAdd, encoder GUIDs, independent import parser, interface metadata, output callbacks). Latest multi-lane Word/TIFF/scanner workflow file was added in commit `37dbd31b38a1a89dcbe88e8ad23f9f02f39a9d0f`; its execution is not yet confirmed.
+
+- The BeforeClose-named Word routine is a print-field helper (GetFieldIndexInList → FillImgFldsForPrint → helper), not a COM close callback. Actual close-to-Almas return mechanism remains unresolved.
+
+
+Corrected VMT pass: global slot 0x00483F4C contains 0x00483FA4 (not 0x00483FA0); TGPImage global slot 0x00484728 contains 0x00484780. The structures are Delphi class/interface metadata with interleaved records, not flat method arrays; interface dispatch semantics remain the reliable contract.
+
+- Scanner XML contract progress: root `scan-document`, constraints child `constraints`, fields `colorDepth`, `minResolution`, `maxResolution`, `maxFileSize`, error property `error`. Still need required/optional/default rules and XML interface slot semantics.
+
+
+TIFF load path resolved: `SeparteImages` pushes zero for both `TGPImage` constructor calls, obtains a UnicodeString path via object interface slot +0x0C, and selects the constructor branch that calls `GdipLoadImageFromFile`. Thus the observed page input is file-backed; the alternate stream branch is not used in this path.
+
+
+Base64/GDI+ load closure (run 46121270958): Base64Decode is a shared AnsiString-to-AnsiString Base64 decoder used by SeparteImages, StoreFieldValuesForPrint, and FreeRotate; it is not filename-specific. GDI+ constructor load branches are both file APIs: zero flag → GdipLoadImageFromFile; nonzero flag → GdipLoadImageFromFileICM (GNU objdump confirms the imports). SeparteImages passes zero twice, so it uses non-ICM file loading.
+
+- TIFF pipeline: SeparteImages invokes the GAM print worker, receives/iterates page-file paths, loads them from disk with GDI+, and configures multipage LZW TIFF output. euGetASFileName(".tif") supplies the output-name path; exact path policy and final SaveAdd sequence remain unresolved.
+
+
+## 2026-11-28 — parallel reverse-engineering follow-up (Run 24)
+
+- Detailed evidence and artifact IDs: docs/REVERSE-ENGINEERING-PARALLEL-FOLLOWUP-2026-11-28-RUN24.md. Final Word (46124030841), GAM printer (46124104850), GDI+ (46124227390) and scanner XML (46123192414) analysis runs passed.
+- Word event crosswalk: OnTmrAutoSave registers WindowDeactivate at event offset +0xA0 and WordIsActivated at +0xA8. Activation calls SaveOriginalOptions. The TD32-named WordAppDocumentBeforeClose remains a print-field/XML metadata helper, not a proven COM close callback. The real close-to-Almas Save/Discard/Cancel bridge remains open.
+- GAM printer: InstallZanPrinter's 0x00401240 is rtl230.bpl UnicodeString assignment, not an install side effect. GetZanInstallDir launches GAMPrinterSetup.exe through ShellExecuteW; it uses Open on Windows major version <=5 and RunAs on later versions, then waits up to 300 × 100 ms for the printer. No AddPrinter/AddPrinterDriver import exists in EMWAT; installation is external.
+- Printer APIs are mapped to OpenPrinterA/W, GetPrinterA, EnumPrintersA/W, EnumJobsW and ClosePrinter. CheckPrinterPaused writes save.ini/image.ini/general.ini settings including TIFF/LZW/multiframe-strip policy and JobFinishes.GAM sentinel configuration. No direct StartDocPrinter/WritePrinter or successful completion proof.
+- GDI+ thunk map is corrected from PE imports, not TD32 labels: 0x481C64=GdipSaveImageToFile, 0x481C6C=GdipSaveImageToStream, 0x481C74=GdipSaveAdd, 0x481C7C=GdipSaveAddImage; 0x481C5C=GdipDisposeImage and 0x481D14=GdipImageRotateFlip. TGPImage interface slot → Save/SaveAdd/final-flush mapping remains open; raw pointer scans found no runtime-section references to the candidate wrappers.
+- Scanner LoadRequestXML passes inline property error to XML interface slot +0xB8; adjacent diagnostic prefix is <ScanDoc HasError>. ErrorXML:. Required/optional/default semantics and external XMLRTL slot identity remain open.
+- No production Linux/Windows code or release build was changed; no merge/rebase was performed.
+
+
+## 2026-11-28 — five-track reverse-engineering follow-up (Run 25 artifact re-analysis)
+
+- Added the detailed evidence report: docs/REVERSE-ENGINEERING-PARALLEL-FOLLOWUP-2026-11-28-RUN25.md. This is a re-analysis of completed Run-24 artifacts, not a new CI run.
+- GDI+ TIFF lifecycle is now statically closed at sequence level: initial file save with MultiFrame/LZW, Page-dimension frame count and selection, SaveAddImage for page frames, and SaveAdd with Flush flag 20. The first-iteration dual-image construction is explicitly preserved as an unresolved output-order/duplication check.
+- GAM printer producer-side contract is clarified: CheckPrinterPaused writes save.ini, image.ini and general.ini; the latter sets sentinel=1 and sentinelfile=JobFinishes.GAM. The actual PRINTER_STATUS_PAUSED check is Zanprinter.Finalization. The external sentinel consumer is not present in the inspected EMWAT module.
+- Word close boundary is narrowed: the BeforeClose-named helper is a print-field validator; QuitWord only checks the Word Caption against Activation; the embedded service bridge is generic. The actual parent-page/host close notification and Windows Save/Discard/Cancel path remain unresolved.
+- SevenZip output wrapper and separate progress/operation-result callbacks are confirmed. SaveToFile and SetPassword are stubs; callback installer/owner and encryption policy remain unproven.
+- Scanner XML: root, case-sensitive keys, error property and numeric constraint behavior are consolidated. Values none/jpg/yes/no are recognized but not assigned to specific properties without the XMLRTL interface implementation. XML defaults and required/optional behavior remain open.
+- No production implementation, build, release, merge or rebase was performed.
+
+
+## 2026-11-28 — five-track cross-artifact reconciliation (Run 26)
+
+- Added `docs/REVERSE-ENGINEERING-PARALLEL-FOLLOWUP-2026-11-28-RUN26.md` after re-opening the existing Word, printer, GDI+, SevenZip and scanner artifacts. This was artifact re-analysis, not a new Actions run.
+- GDI+ first-frame behavior is now resolved statically: initial Save writes the first frame; the first-frame flag skips SaveAddImage for that same frame; remaining frames of the first source and all frames of subsequent sources are appended in list order, then Flush.
+- Word close behavior is more complete than Run 25 stated. OnTmrAutoSave installs 0x004CD154 at event offset +0x80; the handler reads Document.Saved, handles modal results 2/6/other as Cancel/Save/Discard, calls Document.Close through interface slot +0x29C, and clears viewer +0x58. Run 153 ties that clear to release of the long-lived response-word HTTP request. Formal COM DISPID and browser-side response handling remain open. The unrelated 0x004CCBBC BeforeClose-named print-field helper remains excluded.
+- GAM queue identity is narrowed to PRINTER_INFO_2A.pDriverName == `zvprt1`, with the actual pPrinterName captured from the matching entry. Finalization opens that queue and tests Status == PRINTER_STATUS_PAUSED. JobFinishes.GAM remains an external-driver boundary.
+- SevenZip SaveToStream is confirmed to create a TFileStream with fmCreate and pass it to SetCompleted. SaveToFile is only an out-parameter callback; output SetPassword remains a stub. Callback installer/owner and output encryption remain unresolved.
+- Scanner numeric getters initialize fallback storage to zero before XML helper calls, supporting a probable zero fallback. XMLRTL behavior for absent/empty/malformed attributes and required/optional fields remains unproven.
+- No production code, build, release, merge/rebase or new Actions run was performed. See the Run-26 report for exact artifact IDs and caveats.
+
+
+### External GAM printer package lead (2026-11-28)
+
+- Public installer evidence for Zan Image Printer 5.0.14.18 corroborates the `zvprt1` driver family and identifies `zvprtmon5.dll`, `zvprtmonui5.dll`, `zvprtsrv.exe`, `zvprtcfg.exe`, `zvprt1.gpd`, `zvprt5.ini`, `configure.ini`, and `sentineltemplate.txt` as high-value external reverse-engineering targets. The installer log records `AddZvprtMonitor` and an INI profile list containing `save.ini`, `image_bw.ini`, `general.ini` and other profiles. These are family-level leads; exact version parity with EMWAT's GAMPrinterSetup.exe is not proven.
+- A third-party Emwat Service inventory lists GAMPrinterSetup.exe plus AccuSoft `Gear32pd.dll` and `IGLZW32S.DLL`. This suggests an additional ImageGear/LZW component may be shipped, but no BPL call path to it has been proven.
+- Sources and evidence boundaries are recorded in the Run-26 report, section 7. The sentinel consumer is still not proven; the monitor DLL/server process are candidates only.
+
+- Additional community uninstall guidance says `zvprtsrv.exe` runs as a process and `zvprtmon5.dll`/`zvprtmonui5.dll` are removed from system32 only after stopping the spooler. Together with the installer's `AddZvprtMonitor` step, this supports their monitor/companion-process roles, but still does not identify the exact `JobFinishes.GAM` consumer. Source and caveat are in Run-26 section 7.
+
+
+## 2026-11-28 — Run 27 cross-artifact/API reconciliation
+
+- Added `docs/REVERSE-ENGINEERING-PARALLEL-FOLLOWUP-2026-11-28-RUN27.md`. This re-opened the underlying scanner, Word, SevenZip and GDI+ procedure artifacts and cross-checked public API contracts; no new Actions run or production implementation was performed.
+- **GAM/Zan:** public Zan Image Printer 5.0.19 record identifies `zvprt5.exe`, hashes and multi-file append into TIFF/PDF. It is family-level evidence, not proof of exact EMWAT GAM payload/version. Separate suspicious Hybrid Analysis sample has a different hash and was not executed/downloaded. Sentinel producer/consumer remains unresolved.
+- **Word:** callback at `0x004CD154` strongly maps to Word `Application.DocumentBeforeClose` by its Doc/Cancel signature and behavior (Saved check, three-way prompt, Cancel output, Document.Close). TD32's `BeforeSave` symbol label is misleading; numeric DISPID/type-library confirmation and Almas parent response handling remain open.
+- **SevenZip:** `SaveToStream` creates `TFileStream(fmCreate)`; `SetCompleted` dispatches through interface slot +0x0C, matching 7-Zip `ISequentialOutStream.Write`. The `CryptoGetTextPassword2`-labelled procedure at `0x004543C4` is invoked in constructor shape; `SetPassword` remains a stub. Output encryption is unproven.
+- **Scanner:** integer accessors for `colorDepth`, `minResolution`, `maxResolution`, `maxFileSize` explicitly test `HasAttribute`; absent returns initialized 0 without calling GetAttribute. Present values go through Variant-to-integer conversion; Delphi docs say nonnumeric strings raise. Thus absent numeric fields are confirmed zero, while empty/malformed values are not zero defaults. Required/optional string-field semantics remain open.
+- **GDI+:** rechecked first-page flag and confirmed initial Save writes first frame; first SaveAddImage iteration is skipped, later frames appended, final SaveAdd Flush follows. Runtime TIFF fixture/Almas acceptance remains.
+- No production code, build, release, merge/rebase or new Actions run was performed.
+
+
+## 2026-11-28 — Run 28 exact EMWAT GAM payload audit
+
+- Added `docs/REVERSE-ENGINEERING-PARALLEL-FOLLOWUP-2026-11-28-RUN28.md` and extended `docs/GAM-VIRTUAL-PRINTER-REVERSE-ENGINEERING.md`.
+- Correction: the exact EMWAT-bundled `GAMPrinterSetup.exe` is already inside repository `EMWAT_Extracted.zip`; the public Zan 5.0.19 package is only family-level comparison evidence, not a missing prerequisite.
+- Exact hashes are recorded for `GAMPrinterSetup.exe`, `zvprtsrv_x86.exe`, `zvprtmon5_x86.dll`, `zvprtuni5_x86.dll`, `zvprtui5_x86.dll`, `general.ini`, `save.ini`, and the 40-byte `sentineltemplate.txt`.
+- Exact package analysis records monitor entry points `InitializePrintMonitor2/LcmOpenPort/LcmStartDocPort/LcmWritePort/LcmEndDocPort`, OEM driver render stages through `Render_SendPage`, server GDI page APIs, TIFF/PDF/PNG/BMP codecs and `Global\\zvprtapi...` shared-memory/event names.
+- BPL's `sentinel=1` / `sentinelfile=JobFinishes.GAM` and package's `sentineltemplate.txt` are now tied to the exact payload inventory, but the template contents and writer component remain unproven.
+- Agent's `TEmwatSentinel` is separately identified as loopback heartbeat GET `/?heartbeat` expecting `TickTack`; it is not the printer's `JobFinishes.GAM` sentinel.
+- No new Actions run, binary execution, production code change, build/release, merge or rebase was performed.
+
+## 2026-11-28 — Run 29 cross-lane proof-boundary audit
+
+- Added `docs/REVERSE-ENGINEERING-PARALLEL-FOLLOWUP-2026-11-28-RUN29.md` and reconciled the Word event, TIFF/GDI+, and scanner XML evidence against the existing artifacts. No new Actions run or production implementation was performed.
+- Word: `0x004CD154` remains the registered close/save-decision callback that calls `Document.Close` and clears viewer `+0x58`, releasing the `LoadDocument` wait loop. Its formal COM event DISPID is unresolved. The different `0x004CCBBC` routine is a print-field Boolean helper called from `FillImgFldsForPrint`, not the close callback.
+- TIFF: the Run-50 hidden-worker trace now covers all 3,096 bytes with 28 `.byte` pseudo-instructions; it contains polling/retry logic, but its checked predicate is not identified. `SeparteImages` gates GDI+ conversion on the worker result, then loads the separate page-file list from disk and configures LZW/MultiFrame. Save/SaveAdd interface mapping remains open.
+- Scanner: getter helper families are mapped (`0x0044B4D8`, `0x0044B4C0`, `0x0044B508`), but XMLRTL semantics/defaults are not. `none/jpg/yes/no` are confirmed literals, not yet mapped conclusively to individual properties. Numeric absent-attribute zero behavior and MaxFileSize KiB remain confirmed.
+- GAM queue disappearance remains a heuristic, not print-success proof. The printer `JobFinishes.GAM` sentinel remains separate from the Agent heartbeat. SevenZip output remains unconnected to the TIFF path and encryption remains unproven.
+- No production code, build, release, merge, rebase, or new Actions run was performed.
+
+## 2026-11-28 — Run 30: XMLRTL, worker file wait, and GDI+ SaveAdd
+
+- Added Run-30 report and three focused crosswalks. Existing artifacts only; no new Actions run or production implementation.
+- **XMLRTL:** `0x0044B498` = HasAttribute, `0x0044B488` = GetAttribute, `0x0044B4C0` = SetAttribute. `0x0044B4D8` is child-node collection/navigation; exact internal split still needs direct helper-body decoding. TD32 getter/setter labels in this generated block are shifted/misleading; property direction now follows actual argument flow and literals. `0x0044B508` ForceSinglePageFiles default remains open.
+- **Worker:** `0x004032C0` call shape matches `FileExists(FileName, FollowLink=True)`. The Worker deletes a stale pre-existing path, polls a generated path at 10 ms cadence under a computed deadline, and returns success when the later existence check passes. Exact path strings and producer remain open.
+- **GDI+:** functional sequence is now mapped with high confidence: interface `+0x48` initial SaveImageToFile; `+0x5C` SaveAddImage inside the page loop; `+0x58` final SaveAdd after setting Flush value 20. The raw Delphi RTTI is still not a flat VMT; slot mapping is based on ABI/call-site/import evidence. Runtime TIFF fixture still required.
+- No production code, build, release, merge/rebase, or new Actions run.
+
+
+## 2026-11-28 — refreshed validation snapshot (commit eb5933a10c443cc3cba54fb8204b1239b677700b)
+
+- PR #6 remains Draft/open and unmerged; head is `eb5933a10c443cc3cba54fb8204b1239b677700b`, base is `feature/recovery-retention-policy`.
+- Python bridge run 1313 (`46146776197`) is still in progress at the last check; its Python regression step has started but has no reported conclusion. Do not claim a full Python pass.
+- GTK desktop run 365 (`46146776209`) completed successfully on this exact commit.
+- Debian package run 132 (`46146776259`) completed successfully on this exact commit.
+- Reverse-engineering run 78 (`46146592017`): `image-ui-and-vmt` and `word-print-com` completed successfully; `native-regression` completed native build/regression and was still executing the Python bridge regression step at the last check. Artifacts were uploaded for the two completed analysis jobs.
+- Deep-follow-up run 51 (`46146595651`): `scanner-result-ownership`, `imageen-acquisition`, and `word-printer-thread` completed successfully; `native-regression` completed native build/regression and was still executing Python bridge regression at the last check. Artifacts were uploaded for the three completed analysis jobs.
+- Successful static-analysis jobs are evidence-generation results, not proof of scanner/printer hardware behavior or live Almas compatibility. Review their uploaded artifacts before promoting any new reverse-engineering conclusion into runtime code.
+- No live Almas -> Writer -> Save -> response -> Almas persistence acceptance has been performed. signData non-empty fixture, TIFF/GDI+ runtime parity, physical printer/scanner acceptance, and Duplex ADF remain open.
+- The earlier snapshot below naming head `a1d7ef...` is historical; this section supersedes its CI status. Workflow concurrency repair is present on the current branch, but do not infer unlimited runner capacity from it.
+
+
+## 2026-11-28 — Python bridge CI stall investigation
+
+- Latest checked head before this change: `0725cd2951041527d1caecad395740be7ab4d117`. GTK and Debian package workflows passed; Python bridge runs repeatedly remained in the `Run bridge transport tests` step after dependency installation and console-entrypoint checks succeeded.
+- The workflow runs the complete `unittest discover -s tests -v` suite. Active job logs were unavailable through the GitHub connector while the jobs were running, so the exact blocking test is not yet identified. Do not call this a test failure or pass.
+- Added a diagnostic safety bound to `.github/workflows/python-bridge.yml`: job timeout 15 minutes, test command timeout 12 minutes, and recurring faulthandler thread dumps after 5 minutes. This should expose stack traces if a test deadlocks and prevent unbounded runner consumption.
+- This is CI diagnostic hardening, not a product behavior change. The next run must be inspected for traceback output and the exact hanging test; only then should a targeted fix be made.
+
+
+## 2026-11-28 — latest parallel continuation: Bridge CI and REA Delphi lane
+
+- Current work-branch head after documentation updates: `dd25acff8a58e11031f6788b2b01dc2e5894de51`; PR #6 remains Draft/open/unmerged and mergeable. Compare against `feature/recovery-retention-policy`: 40 commits ahead, 0 behind.
+- Latest observed Python Bridge run `46149684182` / job `140993392222` remains in `Run bridge transport tests`; dependency installation and CLI checks passed, but no test conclusion or diagnostic artifact is available yet. Active job-log retrieval returned 404/BlobNotFound. GTK and Debian package workflows passed on the same source commit.
+- Added `docs/BRIDGE-CI-STALL-INVESTIGATION-2026-11-28.md`. Source audit found most explicit test waits/joins are bounded. `BridgeRuntime.start()` still calls an unbounded `wait_until_serving()`, but the concrete server signals it on serve-loop entry and exit; this is a hardening candidate, not a proven CI root cause. Wait for the per-test artifact/traceback before changing runtime behavior.
+- Updated `docs/REA-ASSISTED-REVERSE-ENGINEERING-PLAN-2026-11-28.md` with a newly verified REA limitation: issue [morluto/rea#2811](https://github.com/morluto/rea/issues/2811) is an open proposal for native Delphi VMT recovery; REA's existing `REA_GHIDRA_SEED_FILE` path can import externally recovered method labels. The issue author reports one Delphi 7 PE32 sample with 1,610 method seeds accepted, but this is not an EMWAT result.
+- Revised REA lane: verify the exact EMWAT compiler/VMT profile against multiple invariants, then use an external read-only parser to produce validated function seeds for Ghidra. Keep class/field metadata separate, and do not infer Delphi 7 from PE32 alone. REA has not yet been executed against EMWAT artifacts.
+- No runtime source changes, local test/build, Windows binary execution, live Almas acceptance, merge, or release were performed in this continuation.
+
+
+## 2026-11-28 — Python Bridge diagnostic root cause fixed
+
+- Diagnostic artifact `python-bridge-diagnostics-46149684182` (artifact ID `15266130172`) shows the suite completed 337 tests in 11.037s with 2 failures, 9 errors and 3 skips, then hung at interpreter shutdown because a non-daemon fake serving thread remained alive. Faulthandler identified the thread waiting in `test_application_runtime.py:19`.
+- Root cause: `BridgeRuntime._close_once()` skipped `server_close()` whenever `shutdown()` raised. The two failed tests were `test_shutdown_failure_has_bounded_join_and_can_be_retried` and `test_shutdown_failure_still_closes_socket_and_joins_thread`.
+- Fixed cleanup so a successful bounded request drain still allows listening-socket closure after a shutdown error; the first error remains surfaced and shutdown/thread cleanup can be retried.
+- Fixed eight manually constructed `EditWordDocumentRequest` test errors by defaulting the new `external_parameter_bindings` field to an empty tuple. Parsed requests still populate the resolver output.
+- Fixed `test_pe_va_ranges` import by adding optional `pytest>=8,<9` test dependency and installing `.[test]` in Python Bridge CI.
+- Validation queued on head `714b06f10e390688e584eec87c87a8d3dcf32544`: Python Bridge `46150833510`, GTK `46150833548`, Debian `46150833597`. Do not call the fix green until those complete.
+- Full evidence and exact changes: `docs/BRIDGE-CI-STALL-INVESTIGATION-2026-11-28.md`.
+
+
+## 2026-11-28 — scanner ColorDepth and VMT profile cross-check
+
+- Deep scanner artifact `15263439921` (run `46146595651`) cross-checks `VerifyConstraints` and `Finalization`: `colorDepth` numeric values are exactly 1=black/white, 4=grayscale, 8=grayscale-or-256-colour, 24=24-bit colour. Default/unmatched is zero, not a fifth supported mode. Contract and scanner inventory docs now record both directions.
+- The same artifact shows option storage at `TScanCommand+0x08/+0x0C/+0x10/+0x14`: colour selector, min resolution, max resolution, max file size. Existing KiB interpretation for maxFileSize remains unchanged.
+- VMT cross-check: the existing EMWAT script uses a later Win32 profile (self pointer -0x58, class name -0x38, instance size -0x34, parent -0x30). Candidate `TScanCommand` VMT `0x004F1F94` matches self pointer, class-name `TScanCommand`, size `0x40`, parent `0x0062EEA4`; `0x004F1F3C` is its self-pointer slot, not a false candidate. The field-table target bytes contain candidate field names but the extended record layout is not parsed. The method-table pointer `0x004F20B9` has a leading count of zero; trailing bytes are not yet proven method records. REA's Delphi 7 profile must not be applied blindly.
+- Full details: `docs/SCANNER-XML-SERIALIZATION-CONTRACT-2026-11-28.md` and `docs/REA-ASSISTED-REVERSE-ENGINEERING-PLAN-2026-11-28.md`.
+- Python Bridge fix validation runs remain queued: `46150833510`, `46150833548`, `46150833597`. No green claim yet.
+
+
+## 2026-11-28 — Word Automation lifecycle and SignData crosswalk
+
+- Python Bridge CI instrumentation is now green: run `46150833510` passed 336 tests in 11.448 seconds with 3 skips; GTK and Debian package workflows passed on the same runtime fix. The later PR-head checks for the analysis-only updates also passed.
+- The actual EMWAT BPL was parsed by undelphi 0.5.1: Delphi 10 Seattle 30.0 Win32, 526 classes, 3,862 extended methods, 1,192 extended fields, 3,834 Ghidra seed addresses.
+- Reconciled the TScanCommand VMT header/class-pointer distinction and decoded its extended fields/methods. See the REA-assisted plan.
+- Mapped TWordApplication event fields to callbacks. The actual BeforeClose callback is `0x004CD154` despite its stale TD32 BeforeSave label; actual BeforeSave is `0x004CD54C` despite its stale NewDocument label.
+- Recovered the Persian Save/Discard/Cancel prompt and conditional close path, plus the BeforeSave interception and autosave state flags. `OpenAsFree` remains read-only in this BPL scan; its host-side initialization is unresolved.
+- Confirmed `TWordViwer.SignData +0xF4` is consumed by `GetCaptionItemFont` when a caption-item key equals `signData`. Payload decoding/rendering parity is still open.
+- Full evidence and caveats: `docs/WORD-AUTOMATION-CLOSE-SAVE-EVENT-CROSSWALK-2026-11-28.md`.
+
+
+## 2026-11-28 — TD32 seeds and print-worker handoff
+
+- The read-only Delphi metadata/trace workflow passed run `46153451750`; it generated 8,411 validated TD32 function seeds and an 8,411-address combined TD32/undelphi Ghidra seed file. The Word/scan procedure index contains 859 entries.
+- Python Bridge, GTK and Debian package checks are green on the current analysis branch head `23b4d38`; PR #6 remains Draft/open/unmerged.
+- The Save callback can invoke `PrintWithGamPrintOptions` for the `GamElectronic EMWAT` document-window condition. BeforePrint callback selection depends on the `Background Priniting` registry flag; `LoadOptions` calls `ProtectDocument`, which applies `Dont Ask Save On Print` and `Save Before Print`.
+- Worker anchors are now exact: `THidePrintingThread.Execute=0x004A1AA0`; `TEmwatDocPrintHandler.Execute=0x004A609C`. Their wait/output completion conditions are the next print-analysis target.
+- Full Word close/save/print evidence: `docs/WORD-AUTOMATION-CLOSE-SAVE-EVENT-CROSSWALK-2026-11-28.md`.
+
+
+## 2026-11-28 — Print worker, TIFF and SignData native path
+
+- Run `46154581970` passed; CFG/VMT artifact confirms the print worker, TIFF conversion, and caption-image path.
+- `THidePrintingThread.Execute` hides the Word `Printing` window via FindWindowW/ShowWindow(SW_HIDE), polling every 15 ms with bounded 500/10,000 iteration limits. It is not the TIFF completion waiter.
+- `TEmwatDocPrintHandler.Execute` is the main worker; `ForgotMe` sets FAbort and terminates/waits. TEDPController.Notify calls it.
+- TPrintJobs keys job records using the GetCurrentThread pseudo-handle; do not interpret legacy `finsPid` as a process ID.
+- TCreateTiff.SeparateImages checks GAM printer paused state, configures LZW/MultiFrame TIFF, and creates the hide-printing helper thread.
+- SignData is substituted into the caption item whose key is `signData` and reaches EmbedTextToImage; exact payload decoding/rendering remains open.
+- TWordViwer has no published properties; OpenAsFree is private and has no direct writer found in this BPL. Host-side initialization remains the close-path blocker.
+- Full crosswalk: `docs/PRINT-WORKER-TIFF-SIGNDATA-CROSSWALK-2026-11-28.md`.
+
+
+## 2026-11-28 parallel reverse-engineering update
+
+### SignData / WordConfig
+
+- GetCaptionItemFont (0x004C19C0) parses SignData as a sequence of field values. It obtains a dynamic delimiter through the interface pointer stored in TCaptionItem at vtable slot +0xB8, searches with System.Pos (0x00401398), copies each segment with UStrCopy, removes it with UStrDelete, and passes each segment to SetFieldValue.
+- IXMLFieldType slot +0xB4 supplies per-field metadata/encoding. Exact XML property names behind +0xB4/+0xB8 remain unresolved; do not collapse separator, concater and concator spellings.
+- SetFieldValue (0x004BFDB0) has per-field urlencoded and base64 paths. The URL path decodes %HH and maps '+' to space, despite the TD32 UrlEncode label. The Base64 path is confirmed by body-level analysis and a Wine 11 direct probe: 0x004735D0 → 0x004738CC → 0x00473608 (decoded-size calculation) → 0x00473700 (decoder), despite misleading TD32 Base64Encode labels.
+- GetDocFieldIndex (0x004C0550) builds/updates the GAM f-array, handles single/multi XML values and twin fields, recognizes the signature-field regex ^sign.*end[0-2]?[0-9]?$ and SignsArea, and has business/repeat/exception skips plus missing-twin/protected-GAM abort paths.
+- GetXmlFieldInfo at 0x004BCA88 returns IXMLFieldType; 0x004BFC18 is a separate small dictionary lookup returning TXmlWordConfigField.
+- The empty SignData branch in GetCaptionItemFont calls GetXmlFieldInfo and returns; it does not directly call FillImageField. The "No sign data...FillImageField..." diagnostic is in an adjacent image-processing routine. FillImageField is 0x004BC30C and its caller path is being traced.
+- No SignData parser/runtime implementation was added: exact field order, actual delimiter/property, twin mapping, and binary-safe handling through AnsiString→UnicodeString still require a paired non-empty Windows GAM/XML fixture.
+
+### TIFF / GDI+ / print worker
+
+- THidePrintingThread.Execute waits for the exact sentinel JobFinishes.GAM; queue disappearance and TIFF existence are not substitutes.
+- The class method RVA table candidate at 0x0064AF40 and interface adjustor-thunk groups at 0x004846C0 (-0x14), 0x00484B70 (-0x18), and 0x00485B08 (-0x18) are now identified.
+- The class table's method bodies include Clone (0x00490C10), SetPalette (0x00490B28), SaveAddImage (0x00490AE8), SaveImageToStream (0x004908E4), and GetImagePalette (0x004908AC). The exact active interface table for SeparateImages and final SaveAdd/flush call order are still open.
+- A new batched indirect-call scan is mapping +0x48/+0x58/+0x5C/+0x64/+0x68/+0x70/+0x74 callsites. Do not implement TIFF finalization order until interface ownership and the flush call are proven.
+
+### Current implementation boundary
+
+These are static-analysis and CI-artifact findings. No runtime behavior has been changed for SignData parsing, TIFF SaveAdd ordering, printer emulation, or scanner handling. PR #6 remains Draft/Open and must not be merged without explicit user approval.
+
+
+## FillImageField direct caller established (2026-11-28)
+
+The WordConfig artifact 15279881376 confirms FillImageField at 0x004BC30C has two direct callsites, both inside FillTextField: 0x004BC9CB and 0x004BCA10. FillTextField therefore dispatches to image-field handling under two branches. This does not connect the separate "No sign data...FillImageField..." diagnostic to GetCaptionItemFont's empty SignData branch; that attribution remains open. The next run decodes the FillImageField field-name/type literals and traces FillTextField callers.
+
+
+## TCaptionItem vtable attribution correction (2026-11-28)
+
+Correction to the immediately preceding IXMLFieldType attribution: TD32 names GetCaptionItemFont (0x004C19C0) with a TCaptionItem parameter, and the +0xB4/+0xB8 indirect calls in that procedure dereference the TCaptionItem parameter's vtable. They are not proven IXMLFieldType getters. The dynamic delimiter is supplied by the interface pointer stored in the TCaptionItem record at +0xB8; +0xB4 supplies per-segment metadata/encoding. The exact interface type remains under crosswalk. Exact property names remain unresolved. GetXmlFieldInfo at 0x004BCA88 separately returns IXMLFieldType for the document field-map path and must not be conflated with the TCaptionItem parser interface. A new symbol search targets TCaptionItem/GetCaptionItemFont.
+
+
+## TXMLFieldType property getter / adjustor-thunk map (2026-11-28)
+
+The WordResponseXML symbol table and procedure bodies identify these getter pairs:
+
+| Property | Getter body | Interface adjustor thunk |
+|---|---:|---:|
+| Mimetype | 0x00478568 | 0x00474EF0 |
+| Encryption | 0x004786A4 | 0x00474EF5 |
+| Separator | 0x004787F0 | 0x00474EFD |
+| Concator | 0x0047893C | 0x00474F05 |
+| ParamId | 0x00478A84 | 0x00474F0D |
+| IsNew | 0x00478BC8 | 0x00474F15 |
+
+The Mimetype entry at 0x00474EF0 is a direct JMP; the remaining getter stubs at 0x00474EF5/0x00474EFD/0x00474F05/0x00474F0D/0x00474F15 first add -0x50 to EAX, then jump to their getter bodies. This is a concrete interface-adjustor pattern. Semantically, Get_Encryption is the likely source for the per-field urlencoded/base64 selector, and Get_Concator is the likely SignData delimiter getter. The parser's +0xB4/+0xB8 slots are consistent with Encryption/Concator respectively, but the actual interface table entries are still being scanned; do not call the slot mapping final until those entries are matched.
+
+
+## TXMLFieldType getter-label mismatch — body strings take precedence
+
+The first body-level attribute strings contradict several TD32 getter labels:
+- TD32 Get_Encryption at 0x004786A4 passes the literal at 0x0047871C, decoded as "mimetype".
+- TD32 Get_Separator at 0x004787F0 passes 0x00478868, decoded as "encryption".
+- TD32 Get_Concator at 0x0047893C passes 0x004789B4, decoded as "separator".
+
+Therefore do not map interface slots from TD32 method names alone. The literal passed to the XML attribute accessor at 0x0044B4C0 is the current body-level evidence. The +0xB4/+0xB8 slot mapping is still open; +0xB4 plausibly returns the encryption selector, and +0xB8 plausibly returns the separator delimiter, but the interface table must confirm. The "concator" attribute may be read by a later getter (the 0x00478A84/0x00478BC8 bodies have not yet had their string literals decoded).
+
+
+## 2026-11-29 — seven-lane analysis expansion
+
+The parallel closure workflow now defines seven independent read-only lanes: XMLRTL contracts, SignData caption/image processing, WordConfig field mapping, print worker, SignData producer/request handoff, image-file staging/lifecycle, and GDI+ interface/TIFF dispatch. Workflow expansion commit: ec331aea0faf002f36aec9361c6273812271d00d. This is analysis infrastructure only; no runtime semantics were changed. The previous scanner SyntaxError has been corrected in the current source, but the expanded workflow must complete and its artifacts be reviewed before the scanner repair or any new reverse-engineering hypothesis is considered validated. PR #6 remains Draft/open/unmerged; live Almas, Windows, printer, scanner, and byte-parity acceptance remain outstanding.
+
+
+## 2026-11-29 — seven-lane CI repair and validation
+
+The five-part CI follow-up was carried through: workflow structure inspected, path filters completed, a corrective run triggered, historical runs compared, and available artifacts inventoried.
+
+- Runs #70 and #71: original four lanes all passed; four artifacts per run are present and not expired.
+- Runs #72–#76: failed before job creation; no jobs or artifacts were returned. Source inspection identified the cause: sign-data-producer was at root indentation instead of inside jobs:.
+- The job indentation is repaired. Trigger paths now include the previously omitted tools/list_td32_symbols.py and bpl-analysis/EmwatMethods-import-and-caller-trace.md.
+- Repair commit: f6d8b2aa195a6e25443ff414974ee2c369f071c4.
+- Run #77 (46189425303) has been created automatically by the corrective push. GitHub recognizes all seven independent jobs. At the latest check, all seven were still running; artifacts are not yet available. This is validation-in-progress, not a green CI result.
+- The separate workflow_dispatch event was not called because the push event already started the same workflow after the repair. PR #6 remains Draft/open/unmerged; no runtime behavior changed.
+
+
+## Run #77 interim artifact review — 2026-11-29
+
+Run 46189425303 has now completed five of seven lanes successfully: xmlrtl-contract, sign-data-caption, sign-data-producer, image-file-lifecycle, and gdiplus-dispatch-closure. WordConfig and print-worker remain in progress at the latest poll. Five artifacts are present and have been downloaded for static review; do not mark the full run green yet.
+
+Evidence notes from the downloaded artifacts:
+- SignData producer: LoadDocument at 0x005EE961 is a direct caller of 0x004B7724. The additional requested addresses 0x004B790A, 0x004B7AEB, and 0x004B7B2F have no direct CALL xrefs in the artifact, consistent with internal control-flow targets rather than independent call targets. The exact store into TWordViwer+0xF4 still needs confirmation in the procedure body; the producer-to-field chain is not closed.
+- Image lifecycle: 0x004AFE88 and 0x004AFEB8 are six-byte import-jump wrappers through IAT slots 0x00630D34 and 0x00630D1C. The ImageGear import crosswalk separately identifies IG_save_file and IG_image_is_valid nearby, but the exact wrapper-to-import slot pairing must be reconciled before attributing them. This is not yet a complete file create/consume/cleanup chain.
+- GDI+ dispatch: the three candidate interface tables at 0x004846C0, 0x00484B70, and 0x00485B08 contain ordered absolute-VA entries targeting wrapper bodies. The GDI+ import crosswalk identifies GdipSaveAddImage (IAT 0x006307CC), GdipSaveAdd (0x006307D0), GdipSaveImageToStream (0x006307D4), GdipSaveImageToFile (0x006307D8), GdipDisposeImage (0x006307DC), and GdipLoadImageFromFile (0x006307EC). This improves the dispatch crosswalk, but does not yet prove the runtime Save/SaveAdd/finalization order or TIFF frame order.
+- The artifacts are static-analysis outputs only. They do not prove runtime SignData decoding, WordConfig behavior against live Almas, physical printing/scanning, or Windows/Linux byte parity.
+
+
+## 2026-11-29 — Run #77 final and Print Worker dispatch refinement
+
+Run #77 (`46189425303`) is green: all seven independent jobs completed successfully and all seven artifacts were available for review. This replaces the interim status above that had WordConfig and Print Worker pending.
+
+The Print Worker artifact identifies five indirect callsites in `TCreateTiff.SeparateImages`: `0x004A0470` (+0x48), `0x004A04BA` (+0x70), `0x004A04F9` (+0x74), `0x004A0507` (+0x5C), and `0x004A0568` (+0x58). The artifact also confirms Delphi wrapper symbols for the TGPImage Save, SaveAdd, and SelectActiveFrame overloads and records the native call target of each wrapper.
+
+A discrepancy was found between several wrapper signatures and the current native import labels (notably `TGPImage.SaveAdd(IGPImage, IGPEncoderParameters)` at `0x00490A18` calling `0x00481C64`). This means the current IAT/import crosswalk must be revalidated; it is not safe to assert that the five SeparateImages VMT calls correspond to a particular Save/SaveAdd/finalize sequence yet. Candidate interface tables at `0x004846C0`, `0x00484B70`, and `0x00485B08` still require object-pointer provenance and constructor/interface-query tracing.
+
+Detailed evidence and next steps: `docs/PRINT-WORKER-GDIPLUS-VMT-2026-11-29.md`. No runtime implementation was changed. PR #6 remains Draft/open/unmerged; live Almas, physical printer/scanner, TIFF frame ordering, and Windows/Linux byte-parity acceptance remain outstanding.
+
+
+## 2026-11-29 — GDI+ import and TIFF slot ownership correction
+
+The PE export table, not TD32 labels, is authoritative for the GDI+ wrapper names. The range `0x0064AF00` belongs to the PE EAT, so previous interface-table interpretation is withdrawn. TGPImage VMT `0x00484780` points to interface table `0x00484704`; the interface entry gives vtable `0x00484678` and offset `0x14`, matching SeparateImages constructor pointer adjustment. The vtable's +0x48/+0x5C/+0x58 entries map to `TGPImage.Save` → `GdipSaveImageToFile`, `TGPImage.SaveAdd(image)` → `GdipSaveAddImage`, and `TGPImage.SaveAdd(parameters)` → `GdipSaveAdd`. +0x70/+0x74 direct thunk targets remain under final confirmation. The detailed corrected analysis is `docs/GDIPLUS-IMPORT-WRAPPER-RECONCILIATION-2026-11-29.md`. Runtime and live Almas gates remain unchanged.
+
+
+## 2026-11-29 — Full TGPImage TIFF dispatch closure
+
+The final parallel artifact resolves all five SeparateImages indirect slots through the verified TGPImage interface vtable at `0x00484678`:
+
+- `+0x48` → `TGPImage.Save(UnicodeString, IGPImageFormat, IGPEncoderParameters)` → `GdipSaveImageToFile`.
+- `+0x70` → `TGPImage.GetFrameCount(GUID)` → `GdipImageGetFrameCount` (wrapper `0x0049021C`, thunk `0x00481D04`, IAT `0x00630788`).
+- `+0x74` → `TGPImage.SelectActiveFrame(GUID, UINT)` → `GdipImageSelectActiveFrame` (wrapper `0x00490B28`, thunk `0x00481D0C`, IAT `0x00630784`).
+- `+0x5C` → `TGPImage.SaveAdd(IGPImage, IGPEncoderParameters)` → `GdipSaveAddImage`.
+- `+0x58` → `TGPImage.SaveAdd(IGPEncoderParameters)` → `GdipSaveAdd`.
+
+Constructor provenance is also closed: `0x0048FF60` converts the UnicodeString path with `rtl230.bpl!@System@@UStrToPWChar`; the false embedded-color-management flag at both SeparateImages constructor sites selects `GdipLoadImageFromFile` (not the ICM variant); the object is converted to its interface subobject with offset `0x14`; `IntfCopy` and `IntfClear` manage the interface locals. The VMT interface entry's vtable pointer and offset match this exactly.
+
+This establishes the static native sequence: **Save(MultiFrame) → GetFrameCount → SelectActiveFrame → SaveAddImage(FrameDimensionPage) for each additional frame → SaveAdd(Flush)**. Encoder GUID/value semantics and runtime file/Almas acceptance remain separate gates. No Linux runtime implementation was changed from static evidence.
+
+Analysis workflow run: https://github.com/meicamghe/EMWAT-Linux/actions/runs/46226716628
+Detailed evidence: `docs/GDIPLUS-IMPORT-WRAPPER-RECONCILIATION-2026-11-29.md`.
+
+
+
+## Run 31 — TIFF codec and worker completion closure (2026-11-29)
+
+The GDI+ TIFF path is now fully resolved at the static level. TGPImageFormat.GetTiff (0x0048ED8C) returns the TIFF codec cache interface at 0x0062B338; InitializeCodecs (0x0048EDA8) populates the BMP/JPEG/GIF/TIFF/PNG cache from the native codec FormatId GUIDs. The TIFF ImageFormat GUID is B96B3CB1-0728-11D3-9D7B-0000F81EF32E.
+
+Encoder GUID/value map:
+- EncoderSaveFlag GUID 292266FC-AC40-47BF-8CFC-A85B89A655DE: 18=MultiFrame, 23=FrameDimensionPage, 20=Flush.
+- EncoderCompression GUID E09D739D-CCD4-44EE-8EBA-3FBF8BE4FC58: value 2=LZW.
+- FrameDimensionPage GUID 7462DC86-6180-4C7E-8E3F-EE7333A7A483.
+
+The complete SeparateImages dispatch is Save(filename/TIFF codec) → GetFrameCount → SelectActiveFrame → SaveAddImage per additional page → SaveAdd(Flush). This closes the static GDI+ interface/VMT/API and encoder semantics. Runtime TIFF output, Windows/Linux parity, and live Almas acceptance remain open.
+
+The Word print worker's JobFinishes.GAM sentinel is a separate stage: FileExists polling every 10 ms, deadline 30 seconds + 2 seconds per page, then Windows-only taskkill/Spooler recovery. The sentinel producer is not in this BPL. The .tif output suffix is separate; do not conflate it with JobFinishes.GAM. Linux should use a scoped per-job CUPS/IPP completion signal rather than global spooler recovery.
+
+Evidence: workflow run 46227178460; full crosswalk in docs/GDIPLUS-IMPORT-WRAPPER-RECONCILIATION-2026-11-29.md.
+
+
+## 2026-11-29 — Parallel lanes: Word events, scanner XML, ImageEn, GAM printer
+
+- Branch head at analysis: `80547b881bfd6364109d06f5b361f8c602d0b71c`.
+- Reverse-engineering Run #85 (46228412666): 3/3 jobs successful.
+- Deep follow-up Run #56 (46227610621): 4/4 jobs successful.
+- GDI+ ownership/codec Run #11 (46227178460): 5/5 jobs successful.
+- PR checks on the analyzed head: Debian package, GTK smoke, native image core, Python bridge all successful.
+
+New static findings and corrections are documented in `docs/PARALLEL-REVERSE-ENGINEERING-FOLLOWUP-2026-11-29.md`:
+1. Word event context stores BeforeSave, NewDocument, WindowActivate, and a conditional BeforeClose/BGPrint callback pair. BeforeSave writes TRUE to its by-reference Cancel flag when TWordViwer+0x5E is zero; BeforeClose semantics remain unresolved.
+2. Scanner VerifyConstraints compares `none`, `jpg`, `yes`, and `no`, writes normalized values into identified object offsets, and emits four Persian image/resolution validation messages. XML property names are not yet proven.
+3. Correction: `0x00624F4C` is a decrement-and-return helper, not a confirmed acquisition routine. `0x004B0154` is an import thunk at IAT `0x00630D70`; exact imported API remains open.
+4. GAM printer profile keys and registry/profile API imports are mapped at the string/callsite level. Effective INI paths and helper parameter order remain open.
+
+All are static-analysis results. No runtime changes were made; live Almas, physical printer/scanner, and real Word event behavior remain acceptance gates. PR #6 remains Draft/open/unmerged.
+
+
+### ImageEn acquisition import correction
+
+The deep ImageEn artifact resolves `0x004B012C → IAT 0x00630D84 → TImageEnMIO.Acquire`; its caller is `TfrmImageTools.InsertPicture` at `0x0050A364`. `0x004B0154` resolves to `TImageEnMIO.PrintImage`, not Acquire. `0x00624F4C` is only a decrement-and-return helper. Scanner selection/source configuration and ADF/duplex semantics remain unresolved. See `docs/PARALLEL-REVERSE-ENGINEERING-FOLLOWUP-2026-11-29.md`.
+
+
+## 2026-11-29 — Corrected Word event and scanner XML interpretation
+
+The parallel follow-up note has been corrected against the detailed contracts. Actual Word COM field assignment: `+0x80` BeforeClose → `0x004CD154`; `+0x88` conditional BeforePrint/LoadOptions; `+0x90` BeforeSave → `0x004CD54C`; `+0x98` NewDocument → `0x004CD9C0`. TD32 labels are stale. The ReadyToClose Cancel gate is BeforeClose, not BeforeSave; `0x004CCBBC` is a print-field helper. Scanner XML root and property names were already established (scan-document/constraints/colorDepth/minResolution/maxResolution/maxFileSize/error); unresolved items are defaults, empty values, serialization order, and mapping of `none/jpg/yes/no` to individual properties. See `docs/PARALLEL-REVERSE-ENGINEERING-FOLLOWUP-2026-11-29.md`.
+
+## 2026-11-29 — Parallel closure update 2
+
+The latest static reverse-engineering crosswalk has been expanded. See `docs/PARALLEL-REVERSE-ENGINEERING-FOLLOWUP-2026-11-29.md` for the full evidence and open questions. Key corrections: scanner XML request/output/response are separate models; `forceSinglePageFiles` is an output property; Word's `+0x5F` flag is derived in `OnTmrAutoSave` from document-config status/view-mode; GAM printer INI uses `sentinel=1` and `sentinelfile=JobFinishes.GAM`; production GEAR scanner calls are distinct from ImageEn/WIA editor acquisition. Four PR workflows on commit `b6310071` passed. No runtime implementation or physical-device acceptance is implied.
+
+## 2026-11-29 — Evidence correction after helper cross-check
+
+See `docs/PARALLEL-REVERSE-ENGINEERING-FOLLOWUP-2026-11-29.md` for the corrected evidence. The absent-attribute `forceSinglePageFiles` value is AnsiString `no` (not Boolean false); `0x004EA760` registers the `constraints` child. `TWordViwer+0x5F` is written by `OnTmrAutoSave` from status/view-mode getters. The GAM worker consumes `JobFinishes.GAM` with 10 ms polling and a 30 s + 2 s/page deadline; its producer remains unresolved. The correct `general.ini` entries are `hidestsdialog=1`, `sentinel=1`, and `sentinelfile=JobFinishes.GAM`. Four latest CI workflows on `ec07b912` passed. No runtime change or physical-device acceptance is implied.
+
+## 2026-11-29 — Final cross-callsite corrections
+
+See `docs/PARALLEL-REVERSE-ENGINEERING-FOLLOWUP-2026-11-29.md`: `forceSinglePageFiles` absent-attribute default is AnsiString `no` (not Boolean false); `0x004EA760` registers `constraints`, while `0x004EA7A8` resolves the attribute. `TWordViwer+0x5F` is written by `OnTmrAutoSave`. The print worker consumes `JobFinishes.GAM` with 10 ms polling and a 30 s + 2 s/page deadline; the producer remains unresolved. Public Accusoft TWAIN/ISIS docs are research leads only, not proof of legacy API equivalence. No runtime change or hardware acceptance is implied.
+
+## 2026-11-29 — GDI+ TIFF static closure
+
+The TGPImage VMT/interface slots and GDI+ multipage TIFF sequence are statically closed (Save MultiFrame → GetFrameCount → SelectActiveFrame → SaveAddImage per additional page → SaveAdd Flush; LZW compression). See `docs/PRINT-WORKER-GDIPLUS-VMT-2026-11-29.md`. Runtime TIFF byte parity and live Almas acceptance remain open; no runtime implementation was changed.
+
+## 2026-11-29 — OpenAsFree formula narrowed
+
+`OnTmrAutoSave` computes `OpenAsFree` as `Status == K_status OR ViewMode == K_viewMode OR ViewMode is empty`. Literal addresses are `0x004BAB28` and `0x004BAB40`; the Word close-bridge workflow now dumps them, but that workflow has not yet been executed on the latest branch. See the parallel follow-up and Word event crosswalk. Runtime Save/Discard/Cancel behavior remains a separate acceptance gate.
+
+## 2026-11-29 — OpenAsFree static predicate complete
+
+The two embedded UTF-16LE constants were recovered from the Word close-bridge artifact: `edit` at `0x004BAB28`, `free` at `0x004BAB40`. `OnTmrAutoSave` sets `TWordViwer+0x5F` when `Status == "edit" OR ViewMode == "free" OR ViewMode == ""`. This closes static analysis of the flag; live Almas document-config values and Word acceptance remain separate.
+
+## 2026-11-29 — GEAR VMT and XML correction
+
+Static Word `OpenAsFree` predicate is complete (`edit` / `free` / empty ViewMode). Withdraw the earlier claim that absent `forceSinglePageFiles` defaults to string `no`: the TD32 getter label at `0x004EA760` conflicts with its actual `constraints` key, and the setter at `0x004EA7A8` writes the separate `forceSinglePageFiles` attribute; helper `0x00401250` still needs decoding. `TGearImgProc` VMT `0x004EE074`, its first three virtual slots, key field names, and raw `IG_scan_pages` / `IG_scan_source_select` call arguments are now documented. Legacy ImageGear mode values and ADF/duplex behavior remain unresolved. No runtime code changed.
+
+## 2026-11-29 — Field-table parser correction
+
+The exact TGearImgProc field-name/offset mapping previously appended is withdrawn. Only VMT self/size/class name, first virtual slots, and direct field offsets observed in method bodies are retained. The raw RTTI field table has not yet been parsed; implement a format-aware parser and validate against method code before assigning names. Scanner XML helper `0x00401250` remains an unresolved package thunk, so `forceSinglePageFiles` absent/empty default remains unknown. No runtime change.
+
+## 2026-11-29 — ForceSinglePageFiles final correction
+
+The earlier same-day withdrawal of the absent-attribute default is superseded by completed package-import artifact `15279400408` from workflow `46184004625`: IAT `0x0062ED30` resolves to `rtl230.bpl!@System@@LStrAsg`. `0x004EA7A8` is the getter-shaped body: it initializes the output AnsiString to `no`, then replaces it if `forceSinglePageFiles` exists. Missing attribute therefore yields AnsiString `no`; preserve it as text. `0x004EA760` registers `constraints` and calls AfterConstruction. TD32 labels are stale/swapped. Do not infer accepted non-default values.
+
+## 2026-11-29 — Consolidated closure
+
+Scanner XML helper names and the ForceSinglePageFiles getter/setter pair are resolved; absent attribute defaults to AnsiString `no`. Color-depth mapping (1/4/8/24), resolution/file-size constraints, and .tif/.jpg/.bmp next-page suffixes are recorded. ImageEn editor acquisition is distinct from production GEAR; its API set byte is 0x01, but exact legacy enum meaning remains conditional. GEAR field-name offsets remain intentionally unassigned until the raw field table is parsed.
+
+Runtime change: native TIFF now emits one strip per page to match Windows `rowsperstrip`; a 64×256 fixture asserts full-height strips, LZW and multipage output. Native core, Sanitizer, GTK, Python bridge and Debian lifecycle passed on code commit `2f713ee`. GAM sentinel producer and physical hardware/Almas acceptance remain open.
+
+## 2026-11-29 — Scanner color-depth parity gap
+
+The EMWAT scanner contract supports colorDepth 1/4/8/24. Current SANE implementation accepts only 8-bit Gray or 8-bit/channel RGB (24-bit total), rejects 1/4-bit frames, and has no indexed 8-bit palette PixelFormat. Only grayscale-8 and RGB-24 are currently representable. A colorDepth-to-SANE-mode mapping and original-depth-preserving TIFF output remain implementation work; no silent depth conversion is allowed.
+
+## 2026-11-29 — Scanner config contract closed
+
+The five config properties and nested enum values are now mapped to TScanCommand state: type none/jpg → default TIFF/JPEG; driverDialog none/yes → modes 1/2; imageEditor and multiJpegSupport are disabled only by literal no; previousImageName is a path whose existence sets +0x29. Getter slots +0xAC..+0xBC are documented in the parallel follow-up. Output `forceSinglePageFiles` default is AnsiString no, but its downstream file-splitting behavior remains a separate open question.
+
+## 2026-11-29 — Result-image and printer install trace
+
+The result-image factory dispatch is mapped by type index and driverDialog mode; the output `forceSinglePageFiles` property is still not proven to control this branch. GAM install logic is clearer: InstallZanPrinter is a status probe; GetZanInstallDir performs registry/path checks, waits up to 30 s for the queue to appear, and then configures TIFF output. The fallback installer launch helper's exact command strings remain pending. Sentinel producer remains outside the proven BPL path.
+
+## 2026-11-29 — parallel closure update 3
+
+Static contracts now include the corrected scanner XML accessor map and full response-scan structure, Word ApplicationEvents2 DISPID crosswalk and OpenAsFree predicate, GEAR IAT map plus GScanPreview multi-page UI path, and the hidden Word/GAM print-worker sequence including timeout recovery. WordConfig image fields use image/* with base64/urlencoded encodings; print content-control names and the Persian copy prefix are documented. Remaining evidence gates are GEAR result-image class identity, TCaptionItem interface slots, LoadDocument caller/source argument, signature temp-file producer/lifetime, literal OpenAsFree strings, and GAM sentinel producer. No runtime code or physical-device acceptance is implied.
+
+## 2026-11-29 — New static evidence and CI correction
+
+GEAR32PD import thunks and direct callsites are now recorded in `docs/IMAGE-SCANNER-EDITOR-CALLGRAPH-INVENTORY.md`. The two confirmed calls are `IG_scan_pages` from the GEAR scanner-selection routines and `IG_scan_source_select` from page-selection/crop-preview routines. This is not sufficient to claim scanner source, ADF, or duplex semantics; the exact API argument contract remains open.
+
+Word `OpenAsFree` literal candidates were corrected: the predicate compares addresses `0x004BA350`, `0x004BA368`, and `0x004BA388`; `edit` and `free` at `0x004BAB28` and `0x004BAB40` are unrelated. The Word workflow now dumps the correct operands.
+
+CI: native image core, GTK and Python bridge passed on head `124ba32b`. Debian package lifecycle failed during APT dependency installation due Ubuntu mirror/security connection timeouts, before package build or lifecycle checks. The workflow was updated with APT retries and longer timeouts; rerun is pending.
+
+
+
+## 2026-11-29 — Scanner contract advanced
+
+ColorDepth values are now cross-checked from request storage through output serialization: 1=black/white, 4=grayscale, 8=grayscale-or-256-color, 24=24-bit color. GetNextPage response state byte +0x28 has four observed branches; semantic names and full response schema remain open. The next XML workflow dumps five response-key candidates. The GEAR workflow includes GScanPreview scanner-selection and crop callsites.
+
+## Final correction — OpenAsFree field writer operands (2026-11-29)
+
+The previous section in this report that assigned the OpenAsFree/+0x5F comparison to 0x004BA350/0x004BA368/0x004BA388 is incorrect and is superseded here.
+
+The exact writer is in TWordViwer.OnTmrAutoSave at 0x004B95DE–0x004B9682:
+1. Read Status through the document-config getter at vtable slot +0xAC.
+2. Compare it with the UTF-16LE literal "edit" at 0x004BAB28. The branch treats a match as OpenAsFree=true.
+3. If Status did not match, read ViewMode through slot +0xB0 and compare it with "free" at 0x004BAB40. A match is OpenAsFree=true.
+4. If neither string matched, test the returned ViewMode value; a null/empty value also selects true.
+5. Otherwise the flag is false. The final byte is written to TWordViwer+0x5F at 0x004B9682.
+
+Thus the exact predicate is:
+OpenAsFree = (Status == "edit") OR (ViewMode == "free") OR (ViewMode is empty/null).
+
+The separate strings at 0x004BA350 ("view"), 0x004BA368 ("readonly"), and 0x004BA388 ("protected") are compared earlier in the same timer for a different branch; they are not the operands that write +0x5F. The workflow now dumps both address groups to prevent this mix-up. This is a static predicate; actual Almas document status/view-mode values and Word Save/Discard/Cancel runtime behavior still need live acceptance.
+## 2026-11-29 — Scanner response XML advanced
+
+The GetNextPage callsite confirms response property keys success and base64; LoadRequestXML consumes error as an error property. “Operation failure. Unknown Error!” is fallback text, while “SCAN: NextPage Requested.” and “SCAN: NewDocument.” are diagnostic logs. The XML root name, success value/type and state-byte meanings remain open.
+
+## Final semantic correction — response XML property values vs names (2026-11-29)
+
+The prior note that called the strings "success" and "base64" response property keys was imprecise and is superseded.
+
+- TScanCommand+0x34 is a TXMLResponseScanType object, not a generic untyped response node.
+- The generated response model is XML v1.0 root response-scan, with status and errorCode attributes and a scaned-image child. The child has imageName and encoding attributes; the image Base64 payload is its text.
+- In GetNextPage, literal "success" is passed as the **value** for Status; literal "base64" is passed as the **value** for the child Encoding field. They are not XML property names.
+- The property names are supplied by the generated accessors: status, errorCode, scaned-image, imageName, and encoding. The response string workflow now dumps the underlying addresses to independently verify these spellings.
+- The literal "error" at 0x004F2BF8 belongs to LoadRequestXML's request-side error parsing/diagnostic path; it must not be conflated with the response model's ErrorCode attribute.
+- The fallback text "Operation failure. Unknown Error!" remains an error message, not a field name. "SCAN: NextPage Requested." and "SCAN: NewDocument." are diagnostic log strings.
+
+The response state byte +0x28 still has four observed branches. The exact status/errorCode values for every branch and the complete error mapping remain to be correlated.
+
+## Final response XML wire schema — string bytes decoded (2026-11-29)
+
+Workflow run 46245828238, artifact 15304275131, decodes the response-root and accessor literals directly from the BPL:
+
+| VA | UTF-16LE value | Wire role |
+|---|---|---|
+| 0x004EB890 | response-scan | response document root |
+| 0x004EB9B0 / 0x004EBA38 | status | response status attribute |
+| 0x004EBAF0 / 0x004EBB7C | errorCode | response errorCode attribute |
+| 0x004EB8EC / 0x004EBC24 | scaned-image | child element (literal spelling has one n in scaned) |
+| 0x004EBCF8 / 0x004EBD84 | imageName | child image-name attribute |
+| 0x004EBE40 | encoding | child encoding attribute |
+
+The successful GetNextPage path supplies the values status=success and encoding=base64; the Base64 payload is the scaned-image element text. The errorCode is a string field. The literal error at 0x004F2BF8 belongs to LoadRequestXML's separate request-side error parsing path, not the response's errorCode attribute.
+
+Several TD32 accessor labels are shifted relative to their bodies: e.g. the body at 0x004EBD0C reads imageName despite its Get_Encoding label; 0x004EB9C0 reads status despite Get_ErrorCode; 0x004EBB04 reads errorCode despite Get_Scanedimage. Use the UTF-16LE literal and the caller/interface role, not the stale symbol label, to name the wire field. The encoding setter body at 0x004EBD98 writes encoding; no separate encoding getter was proven in this traced range.
+
+This closes the static response XML root and wire names. It does not establish every status/errorCode value for all branches, exact XML whitespace/attribute ordering, or byte-for-byte serialization. Existing native ScanResponseMetadata and test_scan_result.cpp already represent and assert status=success, errorCode as a string, imageName and encoding=base64; they do not yet serialize the full XML document.
+
+## GetNextPage success/error serializer — final call-flow refinement (2026-11-29)
+
+The complete GetNextPage body (0x004F2558–0x004F2A93) confirms the actual setter roles, beyond the decoded string bytes:
+
+1. The success serializer calls the TXMLResponseScanType interface at TScanCommand+0x34 with value "success" through slot +0xB8. This is the value of the response status field, not an XML member name.
+2. It obtains the scaned-image child through slot +0xB4.
+3. It reads the page payload from the image/result object at TScanCommand+0x20. State 2 converts the image object through 0x004ECE2C and 0x004735C4; states 3 and 4 initialize an empty string.
+4. It passes value "base64" through the child interface slot +0xB8 (encoding attribute), then passes the payload string through child slot +0x68 (element text).
+5. State 1 takes the error path and jumps past this success serializer. It copies the existing error text or the fallback "Operation failure. Unknown Error!" into global error buffers; exact ErrorCode/status serialization for that branch remains unresolved.
+
+Therefore the proven success document shape is:
+- root: response-scan
+- root status attribute: success
+- root errorCode attribute: string field (value depends on error path; not yet fully mapped)
+- child: scaned-image
+- child imageName attribute: image name set by the output path (exact producer still to correlate)
+- child encoding attribute: base64
+- child element text: Base64 payload
+
+The literal request-side error key at 0x004F2BF8 is not the response errorCode member. The output schema's status/errorCode/imageName/encoding names are decoded from the response accessor bodies. Keep the XML state-byte branches 1–4 separate; only the state-2 image conversion and states-3/4 empty-payload behavior are established here.
+
+## 2026-11-29 — Linux scan response serializer implemented
+
+A pure serializer is now implemented in python/src/emwat_linux/protocol.py as serialize_scan_response(). It emits the recovered response-scan shape: root status and optional errorCode attributes; optional scaned-image child; imageName and encoding attributes; Base64 payload in child text. The caller supplies status/error_code/image_name/image_data, so the implementation does not invent error-code mappings or filename ownership. Empty payloads serialize as an empty child; Base64 size is preflighted before expansion.
+
+Four protocol tests cover successful Base64 round-trip, XML attribute escaping and empty payload, error response without image child, input validation and response-size bounds. Python bridge CI on commit 38a9979b passed all 340 tests with 3 skipped. Native image core passed all five CTest suites including sanitizer/build-test; GTK activation and Debian package lifecycle passed.
+
+This is a shape-level serializer, not byte-for-byte Delphi XML writer parity: XML declaration, whitespace and attribute ordering remain unverified. It is not yet connected to an EMWAT scanner method handler because the top-level scan method class/parameter names, imageName producer, and full errorCode mapping remain open. The existing dispatcher still correctly returns 501 for unregistered methods.
+
+## Final request-config enum ownership correction — 2026-11-29
+
+The earlier note that the none/jpg/yes/no comparisons in VerifyConstraints were unassigned is superseded by the accessor/caller crosswalk in docs/SCANNER-XML-ROOT-AND-PROPERTY-NAMES-2026-11-28.md:
+
+- Config.type accepts none and jpg; this selects the default TIFF/JPEG path when none is used and the JPEG-specific path when jpg is selected.
+- Config.driverDialog accepts none/yes.
+- Config.imageEditor and Config.multiJpegSupport are disabled by literal no; their non-no values remain enabled.
+- Config.previousImageName is a path string; the code checks whether it exists before using it.
+- These map to TScanCommand offsets +0x1D/+0x1B, +0x1E/+0x1C/+0x18, +0x19, +0x1A, and +0x2C/+0x29 respectively.
+- Output.forceSinglePageFiles remains a separate AnsiString attribute whose absent default is no; do not confuse it with Config.type or the Constraints child.
+
+This closes ownership of the four lexical values none/jpg/yes/no. Exact absent/empty defaults for every Config property, accepted values beyond those observed, and downstream forceSinglePageFiles splitting behavior remain open.
+
+## Top-level scanner method bridge — outer parameter recovered (2026-11-29)
+
+The connector-handler trace (run 46246499897, artifact 15304675732) confirms the outer-to-inner request path:
+
+- TEmwatMethod.Invoke reads the XML class value, resolves the Delphi class by prefixing T, and calls its PerformMethod. This is why the Linux dispatcher must use an explicit allowlist rather than unrestricted reflection.
+- TFaxDocument.PerformMethod at 0x005EEB48 extracts the outer dictionary key document. Its value is the inner scan-document XML string.
+- It constructs TScanCommand (0x004F21DC), calls GetNextPage (0x004F2558), obtains the response XML from TScanCommand+0x34 through interface slot +0x54, and returns that XML string to the outer bridge.
+- The error/log text in this handler says "[Invoke ScanDocument].", but this is not sufficient to prove the outer XML class value. The exact class string used to resolve TFaxDocument remains to be extracted from a real request or the class-registration/constructor path. Do not register a guessed class name.
+- TScanDocument.PerformMethod at 0x005EE82C is a separate handler: it consumes wordConfig, wordBody, letterImages, and signData and calls TWordViwer.LoadDocument. Do not confuse this Word-document path with TFaxDocument's scanner path.
+
+The Python serialize_scan_response helper now produces the inner response-scan XML shape, but it is not yet connected to a dispatcher handler. Remaining integration gates are the exact outer class value, exact outer request envelope fixture, imageName producer, and errorCode mapping. The inner document parameter name "document" and inner root "scan-document" are proven.
+
+## 2026-11-29 — Inner scan-document parser implemented
+
+Added python/src/emwat_linux/scan_request.py with immutable request/config/output/constraints models and parse_scan_document_request(). It parses only the inner document parameter; the outer EMWAT envelope remains separate in protocol.py.
+
+The parser preserves lexical strings (including colorDepth such as "024"), preserves unknown attributes/child tags, leaves unproven Config defaults absent, and applies only the proven absent Output.forceSinglePageFiles default "no". It rejects malformed XML, DTD/entity declarations, duplicate known nodes, invalid UTF-8, and oversized input.
+
+Six tests cover the request hierarchy, lexical preservation, unknown extension fields, the proven forceSinglePageFiles default, absent nodes, malformed/unsafe input, duplicate nodes and size/type bounds. This is a parser/contract layer only: no scanner hardware is invoked, no errorCode values are invented, and no dispatcher handler is registered until the outer class fixture and SANE option mapping are validated.
+
+## Print-to-TIFF path separated from scanner acquisition — 2026-11-29
+
+The completed Word/printer thread artifact (run 46246499892, artifact 15304636694) establishes the role of THidePrintingThread.Execute (0x004A0E88):
+
+- It is a Word print worker: creates Word.Application, sets ActivePrinter, opens the requested document and invokes Word's PrintOut path. Its own log strings include "PrintWordDoc function called", "PrintWordDoc Printing..." and "PrintWordDoc print job of MS.Word complet."
+- It removes/clears the prior JobFinishes.GAM sentinel before printing, then waits for the driver-side completion file. The wait loops poll every 10 ms.
+- It calculates a deadline from a fixed base plus two seconds per page; the prior callsite trace establishes the 30-second base.
+- On timeout it attempts taskkill /f /t /im zvprtsrv.exe, then net stop Spooler, waits 3000 ms, net start Spooler, and waits 50 ms. It reports "TIFF Creation Timed Out. Check Doc Margins".
+- It returns a success/failure result to TCreateTiff.SeparteImages (direct caller at 0x004A02B8), which then controls the GDI+ multipage TIFF path.
+
+This is the **Word/print-to-GAM/TIFF** path, not the GEAR scanner acquisition path. The separate TFaxDocument → TScanCommand → IG_scan_pages route handles scanner acquisition and returns response-scan XML. Do not use JobFinishes.GAM as a scanner-page completion signal.
+
+The likely sentinel producer is the GAM printer monitor/driver service associated with zvprtsrv.exe, because that process is explicitly targeted by timeout recovery. This remains circumstantial: the BPL only proves the consumer and the recovery target, not the file writer. A copy of GAMPrinterSetup.exe or the installed zvprtsrv.exe/print processor is required to prove the producer. Do not port Windows taskkill or global Spooler restart to Linux; use per-job CUPS/IPP completion and output verification.
+
+
+## 2026-11-29 — parallel closure checkpoint 2
+
+- Current branch head before this documentation update: `885580662b0aa9f241a50a4765113c454e66f63d`; PR #6 remains Draft/open/unmerged.
+- Checked-in analysis inputs include `analysis-input/EmwatMethods.bpl1` (11,106,148 bytes) and extracted string inventories. Static analysis can continue from repository inputs without waiting for Actions artifact downloads.
+- GEAR call-site evidence is consolidated in [the parallel closure report](PARALLEL-CLOSURE-UPDATE-2026-11-29-2.md): `IG_scan_pages` receives an HWND, path-like value, selector-mapped format code, and caller byte in the Gear path. The deployed ABI, format values, ADF and duplex semantics remain open.
+- Scanner request parsing and `response-scan` serialization are already present in Python with focused tests. Do not register the scanner dispatcher method until the outer class value, real request fixture, imageName producer and errorCode mapping are proven.
+- GAM job sentinel, hidden-worker output file, Winspool queue disappearance and final TIFF success remain separate completion gates. The sentinel producer is unresolved; no synthetic producer or global spooler restart is approved.
+- Word BeforeClose/BeforeSave control flow is mapped, but the two mode literals at `0x004BAB28` and `0x004BAB40` remain unresolved. LibreOffice Save/Discard/Cancel tests are not Word/Almas acceptance.
+- No runtime code changed and no Actions workflow was triggered in this checkpoint. No live Almas, physical scanner/printer or byte-for-byte TIFF parity is claimed.
+- Next bounded tasks and exact evidence limits: [parallel closure checkpoint 2](PARALLEL-CLOSURE-UPDATE-2026-11-29-2.md).
+
+
+## 2026-12-05 — verified offline baseline and parallel field audit
+
+- Active release branch: `release/offline-test-baseline-20261205`; PR #12 remains open, Draft, unmerged, and mergeable at the time of this checkpoint.
+- Latest source/code commit with CI evidence: `31b000b6c8383e7203682783fa9b28831cafc183`. All four required workflows passed: Python bridge transport, GTK desktop smoke, Debian package, and Ubuntu 26.04 offline installer.
+- Latest offline artifact: ID `15932569836`, SHA-256 `6dd42e82bff12c7341aca3c95025ac04bf0d7b7c3aed2c11729776f0c106f57c`. The downloaded ZIP hash matched the GitHub digest; all inner archive checksums passed.
+- The artifact includes 229 Debian packages, including CUPS, SANE, `system-config-printer`, `simple-scan`, and `python3-uno`; it excludes LibreOffice itself. The bundled UNO binding requires LibreOffice core `4:26.2.7.3-0ubuntu0.26.04.1`; installer preflight rejects a mismatched core version.
+- Printer/scanner UI boundary: GTK launches the OS `system-config-printer` and `simple-scan` applications. This is not a native in-app printer queue/job manager. SANE has a bounded simplex ADF batch path; duplex and physical-device acceptance remain open.
+- Font boundary: the verified artifact does not contain a 40-font Persian font set. No proprietary font files are bundled. Only fonts with redistributable licenses may be added.
+- Word field audit: native destination rules and the `+0xF0` transform gate are represented by pure, tested helpers, deliberately disconnected from production writes. Historical audit-branch comparison found no automatic WordConfig-to-Writer mapping in that inspected branch either. No real matching DOCX + WordConfig fixture is present, so field population and Almas parity remain unaccepted.
+- Live Almas initialization, real Writer save/roundtrip, exact field mapping, physical printer/scanner operation, and vendor-specific GAM printer parity remain release gates. Keep PR #12 Draft until those gates are either passed or explicitly scoped out.
+
+- Persian fonts: a pinned-source audit now identifies 40 candidate OFL families and defines license, font-file, installation, and Writer-render acceptance gates in [PERSIAN-FONT-BUNDLE-AUDIT-2026-12-05.md](PERSIAN-FONT-BUNDLE-AUDIT-2026-12-05.md). This is a candidate manifest only; no font binaries have been added to the installer.
+
+## 2026-12-05 — offline bundle with optional user fonts and field call-flow crosswalk
+
+- Release branch: `release/offline-test-baseline-20261205`; PR #12 remains Draft/open/unmerged. Latest documentation head at this checkpoint: `c1f8d72c7b35bd7879f2ff23eb194aa4b28fcfc4`.
+- Four core CI workflows completed successfully on installer/code commit `04d4776c2a288351d54a1bf40368c090dfa61329`: Python bridge transport, GTK desktop smoke, Debian package lifecycle, and Ubuntu 26.04 offline installation with networking disabled.
+- Fresh offline artifact: ID `15934622617`, size 147,748,670 bytes, SHA-256 `43c5fbf53bc8f9bba4c3046c189a50013755a5415e93e2bc319b7cb59bc32fcd`. It was built from the commit containing optional sibling-font installation and passed the clean offline install job. LibreOffice remains preinstalled and is not bundled.
+- The installer now accepts user-supplied `fonts/` beside the installer, recursively installs only TTF/OTF files into the system font directory, and refreshes the font cache. Missing/empty folders are non-fatal. No font files are bundled or downloaded.
+- New native Word call-flow report: [WORD-FIELD-INDEX-AND-FILL-CALLFLOW-2026-12-05.md](WORD-FIELD-INDEX-AND-FILL-CALLFLOW-2026-12-05.md). It distinguishes `FillField` (internal string-array append), `FillTextField`, `FillImageField`, `FillMSWFields`, and `GetDocFieldIndex`. This is static Word-side evidence only; no UNO field mapping was added.
+- The date/letter-number transform remains isolated behind its recovered native gate. Real DOCX + matching request fixture, Writer target mapping, live Almas initialization/persistence, and physical printer/scanner acceptance remain release gates.
+
+## 2026-12-05 — printer API cross-check
+
+- Added [PRINTER-COMPATIBILITY-PLAN.md](PRINTER-COMPATIBILITY-PLAN.md) cross-check from the 2026-12-05 Word/printer artifacts: `EnumPrintersA`, `OpenPrinterA/W`, `GetPrinterA`, `EnumJobsW`, and `ClosePrinter` call paths are separated by queue discovery, paused-state inspection, and job/document correlation.
+- Linux parity boundary remains explicit: GTK launches `system-config-printer` and `simple-scan`; this is not a native in-app printer queue/job manager. No GAM TIFF or physical printer acceptance is claimed.
+- The four green core CI workflows validate installer/code commit `04d4776`. Commits after that point update documentation only; they have not been re-run through the four core workflows. No runtime code changed in those documentation commits.
+
+
+## 2026-12-05 — PR-head CI and parallel static-analysis checkpoint
+
+- Current branch head: `b257526bef284a092de8fe5d8ec71d90bb0e9a96`. PR #12 remains open, Draft, unmerged, and mergeable.
+- All four core PR workflows completed successfully on this exact head: Python bridge transport, Linux application Debian package, GTK desktop smoke test, and Ubuntu 26.04 offline installer. The offline job validated the scripts/systemd unit, built the dependency-complete bundle, prepared a clean test image with the existing LibreOffice Writer, and installed with networking disabled.
+- Fresh PR-head offline artifact: ID `15934612543`, size 147,748,843 bytes, expires 2027-01-04. Its SHA-256 has not been independently downloaded/verified; do not reuse the previous artifact's digest.
+- Parallel reverse-engineering run `47523890418` completed successfully: native regression, scanner result-image ownership, Word/printer thread, and ImageEn acquisition jobs. Artifacts: scanner ownership `15935150329`, Word/printer thread `15934981235`, ImageEn acquisition `15934975870`. These are static-analysis/native-regression results, not physical-device acceptance.
+- The offline bundle still excludes LibreOffice and supports optional user-supplied sibling `fonts/`. Real user font installation/rendering, Almas live round-trip, physical printer/scanner acceptance, duplex ADF, and vendor GAM/TIFF parity remain open.
+- No production WordConfig-to-Writer mapping was introduced. Keep `letterId` distinct from `LetterRegistrationNo`; no DOCX fixture-backed mapping is established.
+- This entry is a documentation-only checkpoint. No merge, local-machine operation, or runtime configuration change was performed.
+
+
+## 2026-12-05 — four-lane reverse-engineering run completed
+
+- Parallel workflow run `47526101427` completed successfully in all four independent jobs: Word text-field dispatch, Word COM/print lifecycle, Winspool queue/TIFF correlation, and scanner/ImageEn acquisition. Artifacts: Word field `15935535600`, Word lifecycle `15935535691`, printer `15935376006`, scanner/ImageEn `15935680743`.
+- New direct-call refinement: `FillTextField` has nine direct callsites across `GetXmlFieldInfo`, `GetDocFieldIndex`, and `FillImgFldsForPrint`; it delegates to `FillImageField` in two branches, while the `text/plain` branch remains without a proven setter. `WordAppDocumentBeforeClose` reads the +0xE8/+0xEC association arrays and calls `GetXmlFieldInfo`; this is not proof of a Word/Writer save write. See [field call-flow report](WORD-FIELD-INDEX-AND-FILL-CALLFLOW-2026-12-05.md).
+- New printer call graph: `TCreateTiff.SeparteImages` calls `GetPrinterName` and `Zanprinter.Finalization`; `getPrinterNumJobs` has direct callers in `BGPrintWithGamPrintOptions` and an unresolved `TrimLF` procedure. `ExtractFileNameEX` still has no direct caller despite its internal `EnumJobsW` calls. See [spooler analysis](EMWAT-PRINTER-SPOOLER-ANALYSIS.md).
+- New scanner call graph: `TFaxDocument.PerformMethod` constructs `TScanCommand` and calls `GetNextPage`; `GetNextPage` creates `TResultImage` on three branches. Result scan-path and response-filename methods are used by distinct call chains. See [scanner interface analysis](SCANNER-INTERFACE-ANALYSIS.md).
+- No production field mapping, scanner protocol change, printer backend, or user-machine configuration change was made. These findings are static evidence only; real Almas, Word/Writer parity, physical devices, Duplex ADF and GAM TIFF acceptance remain open.
+- Follow-up documentation commits: `e80f0e7` (Word direct-call graph), `d029e42` (Winspool caller ownership), `6807f3e` (scanner result ownership). Their core CI status must be checked on the current branch head before claiming the docs head is green.
+
+
+## 2026-12-05 — scanner pointer-context refinement and latest package checkpoint
+
+- Four-lane reverse-engineering workflow `47526570832` completed successfully in all jobs. Artifacts: Word text `15935925016`, printer `15935795967`, scanner/ImageEn `15935716550`, Word lifecycle `15935466676`.
+- Printer pointer cross-check: `ExtractFileNameEX` has no direct CALL xrefs and no exact raw 32-bit pointer reference in scanned sections. The only extra `getPrinterNumJobs` match is in `.debug`, not executable code. See [spooler analysis](EMWAT-PRINTER-SPOOLER-ANALYSIS.md).
+- Scanner pointer-context run `47526928429` completed successfully; artifact `15935611106`. The apparent `ScanToFile`, `SetResultImage`, `TScanCommand`, and `TScanDocument.PerformMethod` pointer matches are in Delphi method/RTTI-like metadata or false-positive instruction overlap, not confirmed VMT calls. The connector call edge `TFaxDocument.PerformMethod → TScanCommand.GetNextPage` remains the verified runtime edge. See [scanner interface analysis](SCANNER-INTERFACE-ANALYSIS.md).
+- Latest offline package artifact from run `47526468118`: ID `15935735967`, size 147,748,762 bytes. The clean Ubuntu 26.04 install with networking disabled passed; LibreOffice remains external/preinstalled and is not bundled. The package was built from a docs-only head with the same runtime as the verified optional-font installer commit. No SHA-256 for this newer artifact was independently verified.
+- Latest branch head at this entry: `3425525e76ea33164559a4db6d7999054b807fd6`. Four core PR workflows have started for this docs/workflow head and are not yet all green. PR #12 remains open, Draft, unmerged. No runtime field mapping, scanner backend, or printer backend changed.
+- Latest follow-up commits include `a715086` (printer pointer cross-check), `6fcf4f2` (scanner pointer-context workflow), and `3425525` (RTTI/data pointer-match correction).
+
+
+## 2026-12-12 — wildcard image MIME diagnostic correction
+
+- Latest PR #12 head after the image diagnostic fix: `b745642096ad29b68937b603e06636da5a48f09d`; PR remains Draft/open/unmerged.
+- The 2026-12-10 user diagnostic listed 24 image fields, including `SignsStart†SignsEnd` with external `signData`, but image inventory failed because the native template's generic `image/*` MIME was rejected. This did not prove that the signature payload was missing.
+- `inspect_word_assets` now accepts unresolved external `image/*` descriptors without guessing the concrete format and detects supported inline image formats from their payload signatures. Unknown payload formats still fail closed. No image-to-`Image1` or other Writer mapping was added.
+- Three focused regression tests were added. All five core workflows passed on the exact PR head: Python bridge, GTK, LibreOffice UNO, Debian package lifecycle, and Ubuntu 26.04 offline install.
+- Fresh offline artifact: ID `16616558220`, size 145,666,720 bytes. Downloaded archive and all 236 inner checksums were verified. LibreOffice remains external/preinstalled; three matching `python3-uno` ABI packages are present; no fonts are bundled; optional user-supplied sibling `fonts/` installation remains.
+- Detailed evidence and artifact hashes: [WORD-IMAGE-WILDCARD-MIME-DIAGNOSTIC-FIX-2026-12-12.md](WORD-IMAGE-WILDCARD-MIME-DIAGNOSTIC-FIX-2026-12-12.md).
+- Remaining release gates: fresh diagnostic from the target desktop, exact Almas image/signData and letterImages validation, real date/number field acceptance, parent-page init and save-back roundtrip, and physical printer/scanner acceptance. CI green is not production acceptance.
+
+
+## 2026-12-12 — separate letterImages/signData path and Writer field inventory
+
+- Reverse-engineering confirms that `TScanDocument.PerformMethod` reads `wordConfig`, `wordBody`, `letterImages`, and `signData` as four distinct request values. `TWordViwer.LoadDocument` routes `letterImages` through `SeparteImages` at `0x004A0148`; the `signData` parameter remains a separate field-image input. Detailed trace: [WORD-LETTERIMAGES-AND-SIGNDATA-NATIVE-TRACE-2026-12-12.md](WORD-LETTERIMAGES-AND-SIGNDATA-NATIVE-TRACE-2026-12-12.md).
+- No Linux payload decoder or Writer image insertion was added from this finding. The exact `letterImages` delimiter/staging format and the indirect Writer/Word object method remain unproven. Do not combine the two inputs or map a signature to `Image1` by guess.
+- The diagnostic report now includes metadata-only Writer text-field details (implementation/service names, property names, field enumeration index, anchor presence/length, and safe marker kind), including candidate markers for `LetterRegistrationDate`, `LetterRegistrationNo`, `ProduceDate`, `letterId`, and `RtlDate`. No anchor text or field values are recorded.
+- Regression tests for the Writer metadata and wildcard image MIME fixes passed on code head `6ec9d17306048f32c59c5b48a5417ed048152e2b`. The expanded reverse-engineering workflow now also traces `CreateImageFile` and decodes `SeparteImages`/LoadDocument string constants; latest run is in progress.
+- The release branch/PR head is still Draft and unmerged. CI success is not a substitute for the fresh target-desktop Almas diagnostic and real letter roundtrip.
+
+
+## 2026-12-12 — latest diagnostic package verified
+
+- Code head `61e0863b245fbef54090cd921b055687c8e1541d` passed all five core workflows: Python bridge `48977252915`, LibreOffice UNO `48977252959`, GTK `48977252950`, Debian package lifecycle `48977252924`, and Ubuntu 26.04 offline build/install `48977252917`.
+- Latest offline artifact ID `16618345620`; ZIP SHA-256 `e2f4a93fd6876e5d8ab1d6b538c43510325f5b3798aca598ee5beb34d9d3d24c`; inner TAR.GZ SHA-256 `2874e6c096cf9efbcc876a645513a85260441a613398a998e6ce35de6add1996`. All 236 `SHA256SUMS` entries passed. The package was unpacked and checked to contain the wildcard MIME fix, Writer text-field metadata, `letterId` metadata, and `letterImages` delimiter counts.
+- The package still excludes LibreOffice and bundled font files; it carries three matching `python3-uno` ABI packages and preserves optional sibling `fonts/` installation.
+- The diagnostic now reports `letterId` as `letter_number_target` without its value, Writer text-field metadata without anchor text, and `letterImages` ampersand delimiter/segment counts without the parameter content. This is diagnostic only; it does not yet write `letterId` or insert external images.
+- Issue #3 was reviewed and updated: Linux uses libtiff for TIFF LZW with automated multi-page/read-back and corruption tests; the exact Windows IGLZW32S ABI decoder remains research-only and is not a release blocker for the current Linux path.
+
+
+## 2026-12-12 — native signData setter path identified
+
+- The full `GetCaptionItemFont` trace confirms that the separate `signData` WordViewer input is consumed by a native field-setting path: it iterates segments and calls `TWordViwer.SetFieldValue` with caption-item-derived field names. The native code checks the 1,024-byte threshold and routes qualifying segments to helper `0x004C17CC`.
+- This may be part of the missing date/number population path, but no segment-to-`LetterRegistrationDate`/`LetterRegistrationNo`/`ProduceDate`/`letterId` mapping is proven yet. No Linux writer mapping was guessed or added.
+- The separate `letterImages` route uses `&` and JPG/TIFF staging through `SeparteImages`, `CreateImageFile`, and the GAM TIFF-output worker. It must not be Base64-decoded using the `signData` rules.
+- Follow-up trace now targets `0x004C17CC`, the caption-item constants, and the TIFF worker. Latest reverse-engineering run: `48977962797` (in progress).
+- Detailed trace and boundaries: [WORD-LETTERIMAGES-AND-SIGNDATA-NATIVE-TRACE-2026-12-12.md](WORD-LETTERIMAGES-AND-SIGNDATA-NATIVE-TRACE-2026-12-12.md).
+
+
+## 2026-12-12 — PR and issue disposition
+
+- Open PRs reviewed: #2, #6, #8, #9, #10, #11, and #12. PRs #2 → #6 → #8 → #9 → #12 form a stacked implementation chain; #10 (user-service/root probe) and #11 (service operations documentation) are independent. They are not safe to close as duplicates solely because PR #12's cumulative branch contains related code.
+- PR #12 remains Draft and targets PR #9's branch. No PR was merged or closed while the real Almas/Writer acceptance gates remain open.
+- Open issue #3 was updated with the current decision: libtiff handles Linux TIFF LZW; exact IGLZW32S ABI parity remains research-only and is not a blocker for the current bridge.
+
+
+## 2026-12-12 — signData image pipeline narrowed
+
+- The caption-item property gate is confirmed to compare against the literal `signData`. The native procedure logs an explicit no-sign-data branch that clears the image-field area.
+- For present data, it iterates segments, calls `SetFieldValue` with caption-item-derived field names, checks the 1,024-byte threshold, and enters an image-list/`AddImageToDoc` path. Native strings include `MakeImageList`, `AddImageToDoc succeed.`, and `igLzw32s.Dll unloaded.`
+- `0x004C17CC` is the `PrintWordDoc` helper that adds the segment string to a `TStringList`; it is not the image decoder itself.
+- Next trace targets: `0x004C009C`, `0x004C2EFC`, `0x004C436C`, and `0x004C4DBC`, plus `TCaptionItem` VMT slots to identify the exact field-name and separator properties. The workflow has been extended accordingly.
+
+
+## 2026-12-12 — Windows TIFF worker boundary
+
+- `THidePrintingThread.Execute` at `0x004A0E88` is confirmed as the Windows worker used by `SeparteImages`: it manages temporary/output paths, GAM printer state, print-job completion polling, and TIFF output failure/timeout handling.
+- Linux must reproduce the image/TIFF output contract with LibreOffice and libtiff, not emulate Windows Spooler restarts or GAM printer internals.
+- Issue #3 received a second update: IGLZW32S is used by the legacy signData `MakeImageList`/`AddImageToDoc` path. Linux should remain on libtiff, with a fixture-based TIFF/LZW round-trip required for signData acceptance; exact Windows ABI emulation stays research-only.
+
+
+## 2026-12-12 — refreshed package after signData trace documentation
+
+The latest code head `e67809182b3570e35bc14d21bac4034ec0ceeba0` passed all five core workflows:
+- Python bridge: `48978752988`
+- LibreOffice UNO: `48978752983`
+- GTK: `48978752952`
+- Debian package lifecycle: `48978752955`
+- Ubuntu 26.04 offline installer: `48978752938`
+
+Latest package artifact: `16619360187`, ZIP size `145,666,713` bytes, ZIP SHA-256 `6e9b072b5553d39876d11240ac11aa00c26ee957e06378f575a87f66d54313d9`, inner TAR.GZ SHA-256 `f4b2072898074cf7d53484381fd4604b3a6657bbfdb2d71d07dbc06c9a6f90ca`. All 236 checksum entries passed. The package source was re-inspected and contains the current diagnostics and the Almas parent-origin allowlist.
+
+
+## Current parallel trace run
+
+Latest expanded reverse-engineering run: `48978747092` on code head `e67809182b3570e35bc14d21bac4034ec0ceeba0`. Native regression has passed; the Word/COM and image/VMT lanes are still running. This run includes the signData image-list helpers (`AddImageToDoc`, `MakeImageList`), `TCaptionItem` VMT inspection, `GetCaptionItemFont`/signData field references, and the GAM TIFF worker.
+
+
+## 2026-12-12 — TCaptionItem structure resolved
+
+The attempted `TCaptionItem` VMT search produced no class candidate. TD32 symbols show it is used as a dynamic-array element: `GetCaptionItems` returns `TCaptionItem[]`, `EmbedTextToImage` accepts that array, and `AddImagesToDoc` calls `GetCaptionItemFont`. The next reverse-engineering pass now traces `AddImagesToDoc`, `GetCaptionItems`, and `EmbedTextToImage` to recover the record layout and segment-to-field mapping.
+
+
+Procedure-header review corrected helper naming: `0x004C009C=FillMSWFields`, `0x004C2EFC=StrToAlign`, `0x004C4DBC=ProcessWords`, and `0x004C436C=EmbedTextToImage`. `AddImageToDoc` is currently confirmed only as a log string; the named entry point is `TWordViwer.AddImagesToDoc` at `0x004C0410`, which calls `GetCaptionItemFont`. See the detailed trace for the correction.
+
+
+## 2026-12-12 — caption XML / image embedding trace extended
+
+- New native trace evidence: `GetCaptionItems` (`0x004C2B20`) returns a dynamic array of `TCaptionItem` and reads named values through the WordConfig XML interface. Exact property names are awaiting constant decode.
+- `AddImagesToDoc` (`0x004C0410`) obtains a WordConfig field through its XML interface and conditionally invokes `GetCaptionItemFont` (`0x004C19C0`).
+- `EmbedTextToImage` (`0x004C436C`) consumes a UnicodeString and the caption-item array, parses text/geometry values, performs unit conversions, validates a geometry bound, and calls image helper routines. The exact units and placement semantics are not yet proven.
+- The next parallel run now includes constants at `0x004C2D3C–0x004C2DDC` and `0x004C4590–0x004C45B4`, plus image helpers `0x004AFE88`, `0x004AFF08`, `0x004AFF10`, and `0x004AFEB8`.
+- Detailed record and insertion boundary: [WORD-LETTERIMAGES-AND-SIGNDATA-NATIVE-TRACE-2026-12-12.md](WORD-LETTERIMAGES-AND-SIGNDATA-NATIVE-TRACE-2026-12-12.md).
+
+
+## 2026-12-12 — offline bundle re-verified after documentation updates
+
+- Ubuntu 26.04 offline installer workflow: run `48980846399`, completed successfully.
+- Artifact ID: `16619680554`; ZIP size: `145,666,745` bytes.
+- ZIP SHA-256: `3cfe68753d60bb98bb5772077f937eaa3039bfc084d4506096cc946550decf81`.
+- Inner TAR.GZ SHA-256: `e84486f8171abe326214a87738d9ec3124a2d43970662f2a43f72d32e66ddbb5`.
+- All 236 `SHA256SUMS` entries verified locally against the downloaded artifact.
+- Package inspection confirmed zero LibreOffice packages and zero bundled TTF/OTF fonts. The installer retains optional sibling `fonts/` support and continues if no font files are supplied.
+- The extracted Debian package contains the separate Almas parent-origin allowlist and the `init_origin_not_allowed` protection; this control was not removed to make the origin issue disappear.
+- This is a verified installer artifact, not proof of Almas signature/date/number acceptance. Those remain real-document acceptance tests.
+
+
+## 2026-12-12 — caption style properties decoded; focused geometry lane added
+
+- The latest Word/COM trace artifact `16618649513` decoded `TCaptionItem` style keys: default font `Tahoma`, plus `bold`, `italic`, `underline`, and `strikeout` flags (`0x01`, `0x02`, `0x04`, `0x08`). A numeric setting defaults to `8`; its precise unit/property name is not yet established.
+- `EmbedTextToImage` direct callsites map to GEAR32PD: `IG_load_file`, `IG_image_resolution_get`, `IG_image_resolution_set`, and `IG_image_delete`. It does not directly call `IG_save_file` or `IG_IP_color_promote`; those are separate nearby APIs.
+- The x87 coordinate-conversion constants and full instruction recovery are still pending. A focused workflow was added at `.github/workflows/emwat-caption-geometry-trace.yml`, run `48981474089`, to decode those constants, the remaining XML property names, and complete `GetCaptionItems`/`EmbedTextToImage` procedures.
+- Do not map caption font size, image geometry, or the final output-save path into Writer until this focused trace establishes their exact semantics.
+
+
+## 2026-12-12 — focused caption geometry trace completed
+
+- Focused run `48981474089` succeeded; artifact `16619632077`.
+- Exact XML keys: `signText` is the caption-text key; `signData` remains the outer image-data parameter ID. `AddImagesToDoc` compares MIME with `image/*` and logs the twin-field start/end operations.
+- Caption defaults/styles: `Tahoma`, `bold`, `italic`, `underline`, `strikeout` with flag values `1/2/4/8`. A separate numeric property defaults to `8`, but its key/unit remain unknown.
+- The x87 constants are exactly `39.37` and `0.3937`; the native branches divide coordinates by these values (effective multipliers `0.0254` and `2.54`). Caller unit selection and Writer placement are still unresolved.
+- Image path includes per-file existence validation before processing. The full trace is documented in [WORD-LETTERIMAGES-AND-SIGNDATA-NATIVE-TRACE-2026-12-12.md](WORD-LETTERIMAGES-AND-SIGNDATA-NATIVE-TRACE-2026-12-12.md).
+
+
+## 2026-12-12 — scanner result-image lane completed
+
+- Parallel image/UI trace run `48980762718` completed successfully; artifacts: word-print `16618649513` and image/UI `16619499300`.
+- Native scanner result-image hierarchy resolved: `TResultImage`, `TSetOfSinglePageImages`, and `TSetOfMultiPageImages`; `TScanCommand` request, validation, and paging methods were traced.
+- Single-page path suffix uses `%.3d` with a 0–999 bound; multi-page path uses `_P` and `_P000`. Paging logs include `SCAN: NextPage Requested.` and `SCAN: NewDocument.`.
+- Scanner response constants include `success`, `error`, and `base64`; exact payload/schema ownership remains under investigation. Physical scanner acceptance is still pending.
+- Detailed notes: [SCANNER-RESULT-IMAGE-NATIVE-TRACE-2026-12-12.md](SCANNER-RESULT-IMAGE-NATIVE-TRACE-2026-12-12.md).
+
+
+## 2026-12-12 — ProcessWords DPI-aware caption layout identified
+
+- The full `ProcessWords` trace confirms it calls `GetCaptionItems` while processing `signText`.
+- It reads image resolution and Word PPI and computes a `font-scale`; native diagnostics explicitly log `img res`, `word.ppi`, and `font-scale`.
+- This rules out a fixed-size Writer caption implementation. The exact scale ratio and point conversion remain pending variable-level mapping; details are in the native trace document.
+
+
+## 2026-12-12 — native caption rasterization stage confirmed
+
+- The decoded `ProcessWords` strings confirm the actual image pipeline: caption wrapping/calculation, bitmap resize, caption embedding, output image save with DPI, and success.
+- `ProcessWords` calls `ResizeBitmapCanvas` (`0x004C49EC`) and uses separate output-save helpers (`0x004B0304`/`0x004B030C`).
+- The focused workflow has been extended to trace those helpers and decode the remaining float32 DPI/layout constant. No Linux image writer change is made until the helper contract and format are confirmed.
+
+
+## 2026-12-12 — refreshed PR mergeability audit
+
+- PR #2 is still open but GitHub reports `mergeable=false`, `mergeable_state=dirty`; it spans 262 changed files and 1,517 commits. Do not merge it without a deliberate conflict/rebase review.
+- PRs #6, #8, #9, #10, #11, and #12 currently report `mergeable=true`, `mergeable_state=clean`.
+- PR #12 remains Draft and targets the stacked branch chain. No PR was merged or closed: the Almas real-document acceptance gates remain open, and PR #2 has conflicts.
+
+
+## 2026-12-12 — caption alignment divisor resolved
+
+- `0x004C5BA4` is float32 `2.0`; `ProcessWords` uses it in remaining-space calculations that halve available space for alignment.
+- The two output helper callsites `0x004B0304` and `0x004B030C` are outside TD32 procedure ranges. A PE-level thunk trace has been added before naming the actual save API or output format.
+
+
+## 2026-12-12 — sample JSON correlated with native signData route
+
+- The 2026-12-10 sample has two active signature pairs (`SignOfSenderStart/SignOfSenderEnd`, `SignOfSignerStart0/SignOfSignerEnd0`), 24 configured image fields, one `Image1` graphic, and one `Frame1` frame. The graphic's association with a signature pair was not proven.
+- Linux preserves `letterImages` but does not yet process it. `signData` is separately split/Base64-decoded into temporary JPG candidates for chunks meeting the native 1,024-byte threshold.
+- Native code now proves the `signData` parameter gate, caption key `signText`, style-run layout, and rasterized output path. Exact segment-to-pair and segment-to-Writer-anchor mappings remain open.
+- Date/number source values were not recorded in that JSON analysis; `letterId` remains distinct from `LetterRegistrationNo`. No guessed field map was enabled.
+
+
+## 2026-12-12 — native caption image output format resolved
+
+- PE-level thunk tracing resolved `0x004B0304` as `TIOParamsVals.SetDpi` and `0x004B030C` as `TImageEnIO.SaveToFileJpeg`.
+- Native order: caption layout/bitmap resize → set output DPI → save generated image as JPEG → success log.
+- This is the `signData/signText` caption image output path; the separate TIFF/LZW/GAM printer route must not be conflated with it.
+- Linux parity now has an explicit JPEG + DPI metadata target, but actual rendering/field insertion remains gated on exact caption geometry and signature-pair mapping.
+
+
+## 2026-12-12 — ImageEn acquisition lane completed
+
+- Deep follow-up artifact `16620706344` resolves the Windows scanner UI to `TImageEnMIO.SelectAcquireSource`, `TImageEnMIO.Acquire`, and `TImageEnMIO.PrintImage`.
+- `TfrmImageTools.InsertPicture` performs acquisition and updates the image view; `DoPrintingPanel` uses PrintImage for preview/print; `DoPrinting` validates page/range selection.
+- This is separate from the Almas `TScanCommand` result-image/paging contract. Linux scanner acquisition and bridge response packaging remain separate adapters.
+
+
+## 2026-12-12 — scanner result ownership and format table resolved
+
+- Deep scanner result-ownership artifact `16620686734` confirms native `TResultImage` formats `.tif`, `.jpg`, and `.bmp`, and its file/stream/response/paging lifecycle.
+- `ScanRequestXML.NewScanDocument` is called by `TScanCommand.VerifyConstraints` during request validation.
+- The global error table includes `Error on insert sign to word document. Exception:`; its callsite is not yet resolved and it is not assumed to be the `signData` path.
+
+
+## 2026-12-12 — signature-pair diagnostics and offline package CI verified
+
+- Added `signature_field_pair_metadata` to the local diagnostic report. It reports whether the two known start/end pairs exist, their field indexes, and whether both sides contain content; it never includes field values. A privacy-focused regression test covers this behavior.
+- All five core workflows passed on source head `462f510e23111ab379db37b403a30dcd347ccddb`: Python bridge `48982534097`, LibreOffice UNO `48982534064`, GTK `48982534082`, Debian package lifecycle `48982534084`, and Ubuntu 26.04 offline installer `48982534062`.
+- Offline artifact `16620641033`, ZIP SHA-256 `4fc029b8130b2c0fa6821fe97cb7822b21159e3418d3b7acdf3a2632f8c6263e`, inner TAR.GZ SHA-256 `0e46865c5544808148556cad5b61918904dfef169b3226570283812b87817528`. All 236 checksum entries passed local verification.
+- Package inspection confirmed the new signature-pair diagnostic code and the Almas parent-origin allowlist are present. LibreOffice and bundled TTF/OTF fonts remain excluded; optional sibling `fonts/` installation remains supported.
+
+
+## 2026-12-12 — native sign-end image field selector recovered
+
+- `FillImgFldsForPrint` uses regex `^sign.*end[0-2]?[0-9]?$` and the special field `SignsArea` while iterating WordConfig fields.
+- `FillImageField` is a Word COM insertion method receiving a document, target field, UnicodeString, image-path `TStringList`, and numeric arguments. It is called by `FillTextField` (`0x004BC980`) in two branches.
+- The sample's two signature pairs match the native sign-end naming rule. Segment-to-pair mapping is not yet proven; the next trace targets the full `FillTextField` method and its helper constants.
+
+
+## 2026-12-12 — Word COM save/close callbacks distinguished
+
+- The event-sink trace confirms separate `BeforeClose`, `BeforeSave`, `BeforePrint`, and `BeforePrintBGPrint` callbacks.
+- `WordAppDocumentBeforeClose` calls `GetXmlFieldInfo`; it is not the `BeforeSave` handler. The save callback has separate document-state/save-cancel logic.
+- The detailed distinction is recorded in `WORD-SETFIELDVALUE-NATIVE-TRACE-2026-12-08.md`; do not regress save-back by moving writes into the close callback.
+
+
+## 2026-12-12 — root-cause candidate for blank date/number fields
+
+- Native `FillImageField` special-cases `LetterRegistrationDate`, `LetterRegistrationNo`, and `ProduceDate`: it writes to `CustomDocumentProperties` when the dictionary entry exists, otherwise to `Field.Result.Text`; it also checks field lock state.
+- Linux `word_config_apply.py` currently excludes native `Field.Result.Text` destinations and only updates custom document properties. Thus a field using the native fallback branch is currently skipped in Linux. This is a concrete implementation gap and likely explanation for blank fields.
+- The next fix must map the exact Writer field by anchor marker and writable property, then update only a unique, unlocked-equivalent field. No blind write or date-format workaround.
+- `letterId` remains distinct and is not one of the three native special field IDs.
+
+
+## 2026-12-12 — native Field.Result.Text candidate diagnostics packaged
+
+- The diagnostic report now inventories unique Writer text-field candidates for native `Field.Result.Text` fallback fields using exact anchor markers/custom-property names. It reports source field ID/index, Writer text-field index, implementation name, marker kind, and whether `Content` exists; it reports unmapped/ambiguous candidates separately. It does not write these fields or include their values.
+- The Python suite passed `402` tests, including exact and ambiguous fallback-candidate cases. All five core workflows passed on source head `e74a3544226f98639c3f41b7c2402db035909b06`: Python `48983914477`, UNO `48983914535`, GTK `48983914481`, Debian package `48983914462`, Ubuntu offline installer `48983914461`.
+- New offline artifact `16620259828`, ZIP SHA-256 `ffff1a723eb1b4179dcb2b8bcdc1692cfcee3de3ebc1c5561d93df41e8911ec8`, inner TAR.GZ SHA-256 `9bb10e8f98e4c605aa6177a3ee9266e8c5fe6258c64b3026e5808a83cf30b58c`. All 236 checksum entries passed local verification.
+- Package inspection confirms signature-pair diagnostics, native result-text candidate reporting, and the Almas parent-origin allowlist are present. No LibreOffice packages or bundled TTF/OTF fonts were added; optional sibling `fonts/` installation remains supported.
+- The fallback is intentionally diagnostic-only until a real Linux report proves a unique, writable Writer target. No potentially incorrect field write has been enabled.
+
+
+## 2026-12-12 — Offline package re-audit and diagnostic hardening
+
+- Re-audited and downloaded the Ubuntu 26.04 offline artifact; the latest archive and all 236 entries in \`SHA256SUMS\` passed independent verification. Latest artifact: run [48987495631](https://github.com/meicamghe/EMWAT-Linux/actions/runs/48987495631), artifact ID \`16622865355\`, ZIP SHA-256 \`27122c303f4c231dc110d521c70447e6d13cf2749599591fcd3af1bb5abe1e4e\`.
+- Confirmed 229 DEB packages, no bundled LibreOffice packages, no bundled TTF/OTF fonts, supported \`python3-uno\` builds, optional sibling \`fonts/\` installation, loopback listener and retained parent-origin guard.
+- Added a value-free allowlisted image-inventory error code to diagnostics. Unknown exception text remains suppressed. Added regression coverage for allowlisted and untrusted errors.
+- Added a regression test for the actual observed WordConfig shape where \`LetterRegistrationDate\`, \`LetterRegistrationNo\`, and \`letterId\` have no \`mimetype\` or \`encryption\` attributes. The registration fields remain distinct from \`letterId\`.
+- Corrected the supervisor cleanup-retry test to use a fresh one-shot server after successful cleanup; the previous fixture reused an already-stopped server.
+- Tested code/test head \`5101f17c6b4dad1d7392e21cc47e34b188009c46\`: all five CI workflows passed; Python bridge suite passed 404 tests with 4 skips. The subsequent PR-head updates are documentation-only.
+- Detailed package, diagnostic JSON and release-gate evidence: [OFFLINE-PACKAGE-AND-ALMAS-DIAGNOSTIC-REAUDIT-2026-12-12.md](OFFLINE-PACKAGE-AND-ALMAS-DIAGNOSTIC-REAUDIT-2026-12-12.md).
+- PR #12 remains Draft/open and stacked. Root PR #2 remains Draft/open and not mergeable; its branch is 1,517 commits ahead and 17 behind \`main\`, across 262 changed files. No merge or force-rebase was attempted.
+- This is a verified offline test artifact, not final release acceptance. Live Almas validation, a fresh diagnostic JSON from the latest artifact, and safe integration of the PR stack remain open gates.
+
+## 2026-12-13 — Writer result-text implementation and safety checkpoint
+
+- PR #14 remains a stacked Draft on PR #13; no merge or release action was taken.
+- Added an integrated `Field.Result.Text` update path for exact, uniquely matched `DocInfo.Custom` Writer fields. It validates field identity, enumeration index, UNO service/implementation, exact `Name`, and the current anchor-length snapshot.
+- When custom properties are updated first, Writer fields are refreshed and the document catalog is re-inspected before result-text anchors are considered.
+- Range safety compares both possible document orders. Only ranges proven disjoint are batched; overlaps, identical empty anchors, and uncertain comparisons are skipped. A reverse-order unit fixture was added.
+- Added a real LibreOffice DOCX → Writer → DOC round-trip test covering `Receivers`, `ccReceivers`, and a separate `LetterProducerName` custom-property update.
+- Recipient paragraph diagnostics now include `ParaAdjust`, `WritingMode`, `ParaLastLineAdjust`, and `ParaExpandSingleWord`; no alignment mutation is enabled without fixture evidence.
+- Diagnostic-only image inventory now retains per-field error metadata when one payload is unsupported and records whether Writer's `Graphic` property is populated. It does not expose image bytes or path text.
+- The latest code head at this checkpoint is `f6f3789b846e30cca3bb0d615681b8d52b31056f`; Python bridge, LibreOffice UNO, Debian package, and Ubuntu offline-installer workflows are queued/pending, not green. The current branch head must be checked in Actions before any green claim.
+- Signature insertion remains unimplemented: supplied `full.json` and `half.json` do not establish a non-empty signature payload or a safe field-to-graphic target mapping. `Image1` is not assumed to be a signature.
+- `letterId` remains distinct from `LetterRegistrationNo`; read-only letter/password behavior remains unchanged. Live Almas persistence and printer/scanner acceptance are not claimed.
+
+
+## 2026-12-13 — latest verified branch, CI, and integration audit
+
+- Current PR #14 branch head: `3434a89cfea4c92166c6f1f8ff72ece9378189fe`.
+- Last code/test head: `ae5f5ae88e99b29a16292a07af6547832c943d47`. Comparing the code/test head with the current branch head confirms the later commits change documentation only; no runtime or test code changed after the validated code head.
+- GitHub Actions was re-queried for both the current branch head and the code/test head. The four workflows completed successfully on both: Python bridge transport, LibreOffice UNO integration, Linux application Debian package, and Ubuntu 26.04 offline installer.
+- Candidate offline artifact: `emwat-linux-offline-ubuntu-26.04-amd64`, artifact ID `16667086234`, ZIP size `145677303` bytes, ZIP SHA-256 `54088f24adc1df1d1cf17f1032c15800d0d95db5b9205dc0a740b9ce32ff0e2f`, inner TAR.GZ SHA-256 `878b1f45c51284753c27e336d2989fdb62541950ca3178892e1e1e7331bbf58c`. Independent inspection verified all 236 internal checksum entries, 229 DEB packages, no LibreOffice packages, and no bundled fonts. It remains a test candidate, not a production release.
+- The latest Writer integration fixture creates real `com.sun.star.text.TextField.DocInfo.Custom` fields through UNO and checks the result-text path, the separate custom-property path, and save/export/reopen persistence. It still does not establish that the actual Almas-generated DOCX files import those fields in the same way or that Almas accepts the returned document.
+- The earlier checkpoint below that names code head `f6f3789b846e30cca3bb0d615681b8d52b31056f` is historical and superseded by the validated code/test head above.
+
+### Integration safety audit
+
+- PR #14 targets PR #13; PR #13 targets PR #12; PR #12 targets PR #9; PR #9 targets PR #8; PR #8 targets PR #6; PR #6 targets PR #2's `feature/recovery-retention-policy` branch.
+- PR #2 remains Draft/open and GitHub reports it not mergeable. Its head has 1,517 commits and 262 changed files relative to its base.
+- Comparing the current PR #14 head directly with `main` reports a diverged history (2,682 commits ahead, 21 behind; comparison capped at 300 file entries). The release baseline branch is also diverged from `main` (2,596 ahead, 21 behind).
+- These counts are ancestry/comparison metadata, not a claim that every commit or file is a required runtime change. Do not merge the stacked PRs directly into `main`, force-update their refs, or retarget PR #14 to `main` as a shortcut. A clean integration branch must be built from `main` by selecting and validating the required changes in dependency order.
+- No PR merge, force-push, or release publication was performed in this audit.
+
+### Remaining production acceptance gates
+
+1. Open the two actual Almas-generated letters represented by the supplied `full.json` and `half.json` in the candidate build; verify import structure, values, editable/read-only behavior, save, close, reopen, and return-to-Almas persistence.
+2. Obtain a non-empty, sanitized signature payload and prove the exact signer-pair-to-image-target mapping, staging behavior, rendering, and save/reopen persistence. Do not infer a signature destination from `Image1`.
+3. Validate at least one physical printer and scanner, including driver discovery and actual device operation; print-to-PDF is not physical-device acceptance.
+4. Build and validate the clean integration branch based on current `main`, then run the full CI matrix and regenerate the offline artifact from that exact integrated commit.
+5. Keep the final version/release claim blocked until the above acceptance gates pass.
+
+
+### Additional safety finding — read-only letter behavior must be acceptance-tested
+
+- The current LibreOffice adapter opens the incoming document with the UNO `ReadOnly` load property set to `false`, then calls `apply_exact_word_config_fields` unconditionally during `open_document`. The new result-text path can therefore modify in-memory Writer anchors during the open/initialization phase, before any separate user edit action is observed by this adapter.
+- The current Writer catalog records field property names but does not establish a reliable document-protection/password state or a native-equivalent per-field lock state. The new result-text writer does not currently prove that a target is unlocked in the same sense as the Windows `Field.Locked` check.
+- Product behavior is explicit: read-only letters must open without a password; a password is requested only when the user attempts to edit, and without that password the letter remains uneditable. This behavior must not be bypassed or reclassified as a bug.
+- Before accepting the new automatic field writes for production, test a real read-only Almas letter and a user-created editable letter. Verify that opening the read-only letter neither requests a password nor changes its content, that an edit attempt still requests the password, and that no programmatic result-text write or save-back circumvents protection. Separately verify that user-created editable letters still receive the intended field updates.
+- Until this test passes, read-only/password parity is an explicit release blocker for the new open-time field-application path. Do not claim that PR #14 has completed this behavior.
+
+
+## 2026-12-13 — offline installer executable-mode fix and fresh artifact
+
+- Fixed the offline bundle builder to set `install-offline-bundle.sh` to mode `0755` after copying it into the bundle. This makes the documented direct invocation work after extraction instead of requiring a manual `sh` prefix.
+- Added a CI regression check that extracts the installer from the generated TAR.GZ and asserts `test -x` before proceeding with the offline installation.
+- All five workflows passed on code/test head `9bde5eacf92ecd59045f313be7ffa0ae59fe2a06`: Python bridge transport, LibreOffice UNO integration, GTK desktop smoke test, Linux application Debian package, and Ubuntu 26.04 offline installer. The offline workflow also completed the clean-container installation with networking disabled.
+- Fresh artifact: ID `16667865354`, ZIP size `145677665` bytes, ZIP SHA-256 `0c379be2b44c72dba36be7fb52eb4eb289b2ee0e5b6d5d04a73d5b3d9bf6036b`; inner TAR.GZ size `145633563` bytes, SHA-256 `3419c37aa53c2fc4ac921b9dd8ace7bab83c56c4d2c5d2e2b5ce3cb7ed4a6f15`. Independent inspection confirmed installer mode `0755`, all 236 checksums valid, 229 DEB packages, no LibreOffice packages, and no bundled fonts.
+- This is a refreshed CI-verified test candidate, not final production acceptance. The Almas real-document, signature, read-only/password, physical printer/scanner, and safe integration gates remain open.
+
+
+## Live user test — 2026-12-13 (Ubuntu 26.04 candidate bundle)
+
+- User reports initial installation/service and Almas checks as OK.
+- Recipient display is now correct in the tested letter.
+- Editing a user-created letter and registering/saving now persists the changed information correctly; this is a positive live-environment result compared with the previous test.
+- One or two other earlier issues were reportedly resolved but have not yet been individually identified; do not claim specific fixes for them.
+- New regression after editing and save: date and letter number appear on a line below their intended position and their visual direction/order changes to RTL. Root cause is not yet established. Inspect anchor text, paragraph metadata, bidi controls, and the exact save/reopen boundary before changing formatting.
+- Signature images still do not display. Exact non-empty payload and signer-image mapping remain unresolved.
+- Detailed manual evidence and regression requirements: [REAL-ALMAS-USER-TEST-2026-12-13.md](REAL-ALMAS-USER-TEST-2026-12-13.md).
+- This manual report does not replace automated CI or remaining release gates; no final release is declared.
+
+## User-reported acceptance update — 2026-12-13 (latest clarification)
+
+This section records the user's latest clarifications after earlier live-test notes. It supersedes conflicting interpretations above without deleting historical observations.
+
+### Service startup and readiness — OPEN
+- After installation and a full system restart, the service appears to run, but the EMWAT/Almas bridge is not operational/ready immediately.
+- Manually running `systemctl --user restart emwat-linux-bridge.service` makes it work correctly.
+- This is not simply an inactive-unit issue. Acceptance must verify actual bridge readiness and a successful Almas-facing request after boot/login, not just `Active (running)` or an open port.
+- Investigate user-session/DBus environment import, XDG autostart ordering, systemd user-manager activation and startup races. Do not enable lingering or run the bridge as root as a shortcut.
+
+### Management window and recovery — OPEN / NOT ACCEPTED
+- The user expects the Linux EMWAT management window, but reports it is absent after installation. The user suspects an installer error; causation is not confirmed.
+- A supplied installation log showed `Local: 13: Syntax error: end of file unexpected (expecting "fi")`. Reproduce the exact script/helper and correlate it with the missing launcher/window before attributing cause.
+- The management window must expose service status/operations and a recovery list for recent edited letters.
+- Recovery must preserve copies of recent edited letters when final save fails, list recoveries, allow explicit restore, avoid silently overwriting the original, and retain snapshots until successful final save is established or the user explicitly discards them.
+- Existing recovery store/controller and picker UX documents do not prove the installed window or end-user recovery flow is present.
+
+### Word/Writer field clarification
+- `letterId` is the upper-left letter number, shown after final signing/registration according to the user's workflow.
+- `LetterRegistrationNo` is a different identifier displayed at the bottom-left. Never treat it as an alias for `letterId`.
+- The user now says bottom-left `LetterRegistrationNo` currently appears correct, subject to final save/reopen verification. Do not list it as a confirmed defect; retain it as a regression check.
+- Other concerns remain open unless individually confirmed: date and upper-left number placement/order after save; unexpected line break/spacing after date/number; recipient wrapping/layout; refresh of producer/recipient/signer/actioner/sender selections; LibreOffice close/exit behavior; preservation of Word field anchors and formatting.
+- Keep role-refresh and LibreOffice-not-closing symptoms separate. The latest role-refresh run was described as a test of role refresh; it does not resolve or explain the separate close/exit report.
+- Read-only letters must open without a password, remain uneditable, and request a password only when the user attempts an edit. Do not bypass protection or make read-only letters editable.
+- Signature/image behavior remains separate. Earlier diagnostics did not prove a non-empty image payload or exact signer-to-image mapping; do not infer a signature from a generic Writer image object.
+
+### Product priority and delivery gate
+1. Word/Writer correctness and real Almas round-trip are highest priority.
+2. Service readiness after boot/login and the management/recovery window are release-critical.
+3. Printer/scanner work is lower priority.
+4. Do not provide another Linux package until at least half of the user-listed issues are fixed and verified by actual tests. CI-only, docs-only or static-analysis progress does not count.
+5. Keep candidate packages and stacked PRs non-production; do not merge/publish as a substitute for manual acceptance.
+
+### Evidence discipline
+Classify every item as implemented, automated-test verified, CI verified on an exact commit, user-observed in a live Almas session, or open/unverified. A synthetic Writer test is not live Almas acceptance. `Active` is not bridge readiness. A designed picker is not an installed management window.
+
+## 2026-12-13 — latest parallel engineering increment (PR #16)
+
+### Writer repeated-update regression
+- PR #15 head `b609626e7c201337deb26b5277a08485d6884e8b` passed the dedicated LibreOffice UNO integration workflow [49107714001](https://github.com/meicamghe/EMWAT-Linux/actions/runs/49107714001).
+- The fixture applies an initial WordConfig, saves/reopens the document, applies a second WordConfig with changed values, and verifies that the mapped fields remain addressable and persist after another save/reopen.
+- The passing fixture covers the mapped recipient, CC, date, registration number, producer and `letterId` cases. It does not prove sender/actioner/indexed-signer mapping, live-session event delivery, or real Almas return persistence.
+- `letterId` remains distinct from bottom-left `LetterRegistrationNo`; the latter is currently only a regression check per the user's latest clarification.
+
+### Boot/session readiness candidate — PR #16
+- Branch: `fix/boot-readiness-verified-session-start-20261213`; Draft PR #16, stacked on PR #15.
+- The session helper now retries user-manager readiness, waits for the graphical session, imports the session environment, avoids restarting an already healthy bridge, preserves the port ownership guard, and verifies the actual loopback `/healthz` endpoint after restart.
+- CI has been triggered for PR #16. A passing CI result will verify build/package/smoke behavior only; a full Ubuntu reboot/login test without manual restart and a real Almas request are still required.
+- The separate management-window issue remains open: the presence of the GTK module and a menu launcher does not prove the installed window opens or that Recovery is usable. PR #16 does not yet claim to fix this.
+- The reported `Local: 13: Syntax error: end of file unexpected (expecting "fi")` has not been reproduced or attributed to a specific script.
+
+### Current release boundary
+No final package is approved. Continue to require real target-machine acceptance for boot readiness, installed management/Recovery, read-only/password behavior, Writer layout and signature/image behavior, and Almas round-trip. Do not count CI-only progress toward the user's 50% live-issue package gate.
+
+
+## 2026-12-13 — GTK/systemd management integration candidate (PR #17)
+
+- The normal GTK entry point previously passed `bridge_supervisor=None`; the service status could only show a generic systemd-managed note and Start/Stop controls remained disabled.
+- A dedicated `SystemdUserServiceController` now reads the canonical per-user unit and requires a healthy `/healthz` response before reporting `running`. It starts/stops the existing systemd unit rather than creating another bridge listener.
+- The GTK window no longer stops the systemd-owned bridge when the window or application closes.
+- New tests cover systemd state versus HTTP readiness, Start/Stop operations, normal-entry-point injection, enabled management controls and non-stopping window close.
+- Draft PR #17 is stacked on PR #16. All four PR #17 CI workflows passed on head `c8ff1ca8607e20e0e551b66059d7d05fbe42bd18` (GTK smoke, Python bridge transport, Debian package, Ubuntu 26.04 offline installer). Target Ubuntu acceptance remains mandatory.
+- The launcher/automatic window appearance is still not proven, and Recovery capture/restore remains unaccepted. Do not mark the management-window issue closed yet.
+
+
+## 2026-12-13 — recovered target-machine evidence
+
+- The user's captured installer terminal log records package setup finishing, then `Local: 13: Syntax error: end of file unexpected (expecting "fi")`. Immediately afterward, `emwat-linux-doctor` reports the service unit installed but inactive; a manual `systemctl --user restart` starts it. The journal shows the installer invocation before the later bridge start. Exact source of the shell error remains unconfirmed.
+- The outer installer uses a nested `sh -c` program. Existing outer-file syntax validation does not parse that nested string. Refactor it into a standalone, directly testable script or add an explicit extraction/syntax test before closing U-12.
+- Diagnostic `open-20261210T114934-f10c07954644.json` contains signature field markers marked as Base64 image fields, but payload length is zero and payload is absent. This is not proof of an actual signature image.
+- Diagnostic `open-20261201T140549-21efc58fc77f.json` reports no `letterImages` parameter, an 8-character `letterId` target, and empty `LetterRegistrationNo`/`LetterRegistrationDate` targets.
+- Both diagnostics omit sensitive values and image bytes; they cannot establish the visual result or prove that the two captures are the exact complete/incomplete letters described. Preserve the upper-left `letterId` vs bottom-left `LetterRegistrationNo` distinction; the latter remains a regression check only.
+
+## Installer helper isolation and management-window launch — Draft PR #19
+
+- The previous offline installer embedded the entire per-user service/autostart setup in a long nested `sh -c` string. The candidate extracts this into the standalone `packaging/install-user-session.sh`, includes it in the offline archive, and syntax-checks it independently.
+- The helper installs the per-user unit, compatibility symlinks, bridge environment, metadata-only diagnostics default (preserving an explicit user choice), and XDG autostart entry.
+- After the unit is enabled and verified active, the installer reads the user systemd session environment and requests launch of `/usr/bin/emwat-linux` when DISPLAY or WAYLAND_DISPLAY is available. The process writes to the user's `management-window.log`. If no graphical session is available, the Applications-menu launcher remains installed and the installer reports that automatic launch was skipped.
+- This is a candidate correction for the user's reported post-install shell error and missing management window. It does not prove the exact origin of the prior `Local: 13` message; CI must validate the extracted helper, then the same offline bundle must be tested on a clean Ubuntu 26.04 desktop.
+
+
+## 2026-12-13 — opt-in local payload capture candidate (PR #20)
+
+- Normal `EMWAT_DIAGNOSTICS=1` remains metadata-only and value-free.
+- Draft PR #20 adds a separate `EMWAT_CAPTURE_PAYLOADS=1` opt-in path. It captures exact encoded WordConfig, decoded WordBody bytes, raw signData and auxiliary parameters, decoded signData segments, and the final returned Word document.
+- Capture is disabled by default, stored locally as plaintext with owner-only directory/file permissions, retains at most 10 sessions, and does not include HTTP headers, cookies or Almas origin.
+- `letterImages` is preserved raw and is not decoded using signData rules.
+- Capture failure before Writer open is fail-closed in explicit capture mode. Failure to attach the final returned file does not suppress a valid Almas response.
+- Target acceptance requires enabling capture for the two real letters and comparing field IDs/values, actual non-empty signature segments and final Writer output. Do not leave payload capture enabled during normal production use.
+
+
+## CI update — installer helper and management launch (PR #19)
+
+PR #19 code head `976f3e256be42c61e01f5744ab0373659222295f` passed all four CI workflows: Python bridge transport, GTK desktop smoke, Linux Debian package lifecycle, and Ubuntu 26.04 offline installer. The offline workflow validated installer scripts, built the new helper into the bundle, and completed clean offline-container installation. This still does not replace a real clean Ubuntu desktop install and GUI launch test.
+
+
+## 2026-12-13 — installer user-manager readiness candidate (PR #22)
+
+- The offline installer now waits up to 30 seconds for the per-user systemd manager to answer `show-environment` before daemon-reload/enable/start.
+- Service start failure is reported as a warning rather than aborting before the GTK management window can launch; the XDG session helper retries and checks `/healthz` at desktop login.
+- The installer polls `is-active` and reports the observed state rather than treating an installed unit as active.
+- Draft PR #22 is stacked on PR #21. All four workflows passed on current head `0df252ca8d6c6d28441c928ff8e8b192bc216caa` (GTK desktop smoke, Ubuntu 26.04 offline installer, Python bridge transport, Debian package). Clean Ubuntu target-machine install/reboot/Almas acceptance remains open.
+
+
+## 2026-12-13 — LibreOffice process-exit regression evidence (PR #21)
+
+- All three PR #21 workflows passed on head `6e411e9acee539ed202708ba8c64958021dc002e`: LibreOffice UNO integration, Python bridge transport and Ubuntu 26.04 offline installer.
+- The repeated field-text test now asserts the isolated LibreOffice process has exited after `export_final_document`, both for the initial session and a fresh reopen/round-trip.
+- This verifies the adapter's final-export cleanup path in CI. It does not prove that the interactive desktop window closes after a real Almas role-refresh event; that target test remains open.
+
+
+## CI update — opt-in payload capture (PR #20)
+
+PR #20 head `cd4504568454228411ff9f04b51e5ae3c4bc1430` passed all four CI workflows: Python bridge transport, GTK desktop smoke, Debian package, and Ubuntu 26.04 offline installer. This verifies capture integration and package compatibility in CI. It does not prove the actual two-letter capture or signature rendering on the target VM.

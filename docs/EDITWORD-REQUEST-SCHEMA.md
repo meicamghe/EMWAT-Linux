@@ -37,9 +37,9 @@ The `fields` element contains 180 `field` entries in this capture.
 
 The base field set includes these identifiers (names only; captured values are omitted):
 
-- Letter relationships and content: `RelatedLetters`, `LetterDescription`, `LetterSubject`, `Appendix`, `HasAppendix`, `Version`, `letterId`.
+- Letter relationships and content: `RelatedLetters`, `LetterDescription`, `LetterSubject`, `Appendix`, `HasAppendix`, `Version`.
 - Producer/sender: `LetterProducerName`, `LetterProducerDep`, `LetterProducerDepPhoneNumber`, `LetterProducerPhoneNumber`, `LetterProducerUnit`, `LetterProducerUnitCode`, `LetterSenderName`, `LetterSenderDep`, `LetterSenderAddress`, `LetterSenderUnit`, `LetterSenderUnitCode`, `LetterSenderIndexUnit`.
-- Registration/classification: `ProduceDate`, `LetterRegistrationNo`, `LetterRegistrationDate`, `LetterRegistrationTime`, `Classification`, `TransferType`, `DocType`, `Priority`.
+- Registration/classification: `letterId` (the letter number), `ProduceDate`, `LetterRegistrationNo`, `LetterRegistrationDate`, `LetterRegistrationTime`, `Classification`, `TransferType`, `DocType`, `Priority`.
 - Recipients: `Receivers`, `ReceiverDeps`, `ReceiverCeremonialUnits`, `ccReceivers`, `ccReceiverDeps`, `ccReceiverCeremonialUnits`.
 - Sender/signature and visual assets: `SenderSignerBehalfName`, `SignNumberOfSender`, `SignOfSenderStart†SignOfSenderEnd`, `ShamsQRcodeStart†ShamsQRcodeEnd`, `shamsBarcode`, `Slogan`.
 
@@ -201,3 +201,13 @@ The XML `<method class="EditWordDocument">` value is not passed verbatim to Delp
 ## Native Python structural catalog — 2026-11-17
 
 The new `emwat_linux.emwat_field_catalog` helper recognizes the seven repeated signer families observed in this capture: department, person, unit, index unit, signature number, behalf name, and signature image. It retains the original field ID and capture order, and requires the two halves of a signature-image twin to carry the same numeric index. It deliberately does not infer mappings from these identifiers to LibreOffice Writer properties; that mapping still requires verified document fixtures and native resolver evidence.
+
+
+## Linux field-catalog implementation — 2026-11-24
+
+The Python catalog now recognizes all 40 non-indexed identifiers documented above by exact name and all seven indexed signer families. It retains each source position, duplicate occurrence, and unknown future ID. Known base categories distinguish letter content, producer/sender, registration/classification, To/CC recipients, sender-signature metadata, sender signature image, QR, barcode, slogan asset (kept unclassified), and the external `signData` parameter field. This is a schema catalog only: it does not assert Writer anchors or silently convert unknown fields.
+
+
+### External signature parameter versus indexed signer images
+
+The external image parameter placeholder is `SignsStart†SignsEnd` with `paramId="signData"`; it is not the same field family as indexed signer image placeholders `SignOfSignerStartN†SignOfSignerEndN`. Linux inventory retains both independently. The raw `separator`, `concater`, and `concator` attributes are preserved without normalizing the two spellings or interpreting the outer parameter.

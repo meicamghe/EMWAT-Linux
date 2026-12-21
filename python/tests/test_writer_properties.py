@@ -3,7 +3,9 @@ import unittest
 from emwat_linux.writer_properties import (
     WriterPropertyUpdateError,
     set_custom_document_properties,
+    set_custom_document_properties_and_refresh,
     set_custom_document_property,
+    set_verified_docinfo_custom_fields_and_refresh,
 )
 
 
@@ -30,6 +32,16 @@ class FakeUserProperties:
 
     def getPropertyValue(self, name):
         return self.values[name]
+
+    def addProperty(self, name, _attributes, value):
+        if name in self.values:
+            raise KeyError(name)
+        self.values[name] = value
+        self.info.names.add(name)
+
+    def removeProperty(self, name):
+        self.values.pop(name)
+        self.info.names.discard(name)
 
 
 class FakeDocument:
@@ -86,6 +98,164 @@ class WriterPropertyUpdateTests(unittest.TestCase):
         )
         self.assertEqual(document.properties.values["LetterSubject"], "new")
         self.assertEqual(document.properties.values["LetterNumber"], "42")
+
+    def test_batch_rolls_back_prior_properties_when_later_update_fails(self):
+        class FailsOnSecondProperty(FakeUserProperties):
+            def setPropertyValue(self, name, value):
+                if name == "LetterNumber":
+                    raise RuntimeError("UNO failure")
+                super().setPropertyValue(name, value)
+
+        document = FakeDocument()
+        document.properties = FailsOnSecondProperty()
+        document.properties.values["LetterNumber"] = "old-number"
+        document.properties.info = FakePropertyInfo(document.properties.values)
+
+        with self.assertRaises(WriterPropertyUpdateError):
+            set_custom_document_properties(
+                document,
+                {"LetterSubject": "new", "LetterNumber": "new-number"},
+            )
+
+        self.assertEqual(
+            document.properties.getPropertyValue("LetterSubject"), "old"
+        )
+        self.assertEqual(
+            document.properties.getPropertyValue("LetterNumber"), "old-number"
+        )
+
+    def test_rolls_back_a_property_that_mutates_before_raising(self):
+        class MutatesThenFails(FakeUserProperties):
+            def setPropertyValue(self, name, value):
+                if name == "LetterNumber" and value == "new-number":
+                    self.values[name] = value
+                    raise RuntimeError("UNO setter failed after mutation")
+                super().setPropertyValue(name, value)
+
+        document = FakeDocument()
+        document.properties = MutatesThenFails()
+        document.properties.values["LetterNumber"] = "old-number"
+        document.properties.info = FakePropertyInfo(document.properties.values)
+
+        with self.assertRaises(WriterPropertyUpdateError):
+            set_custom_document_properties(
+                document,
+                {"LetterSubject": "new", "LetterNumber": "new-number"},
+            )
+
+        self.assertEqual(document.properties.values["LetterSubject"], "old")
+        self.assertEqual(document.properties.values["LetterNumber"], "old-number")
+
+    def test_reports_incomplete_rollback_without_exposing_property_values(self):
+        class FailsDuringUpdateAndRollback(FakeUserProperties):
+            def __init__(self):
+                super().__init__()
+                self.subject_calls = 0
+
+            def setPropertyValue(self, name, value):
+                if name == "LetterNumber":
+                    raise RuntimeError("UNO failure")
+                if name == "LetterSubject":
+                    self.subject_calls += 1
+                    if self.subject_calls > 1:
+                        raise RuntimeError("rollback failure")
+                super().setPropertyValue(name, value)
+
+        document = FakeDocument()
+        document.properties = FailsDuringUpdateAndRollback()
+        document.properties.values["LetterNumber"] = "old-number"
+        document.properties.info = FakePropertyInfo(document.properties.values)
+
+        with self.assertRaisesRegex(
+            WriterPropertyUpdateError,
+            "custom_property_update_failed_and_rollback_incomplete",
+        ) as caught:
+            set_custom_document_properties(
+                document,
+                {"LetterSubject": "sensitive-new-value", "LetterNumber": "new-number"},
+            )
+
+        self.assertNotIn("sensitive-new-value", str(caught.exception))
+
+    def test_refresh_failure_rolls_back_custom_properties(self):
+        class RefreshFields:
+            def __init__(self):
+                self.calls = 0
+
+            def refresh(self):
+                self.calls += 1
+                raise RuntimeError("private refresh detail")
+
+        class DocumentWithFields(FakeDocument):
+            def __init__(self):
+                super().__init__()
+                self.fields = RefreshFields()
+
+            def getTextFields(self):
+                return self.fields
+
+        document = DocumentWithFields()
+        with self.assertRaisesRegex(
+            WriterPropertyUpdateError,
+            "custom_property_refresh_failed_and_rollback_incomplete",
+        ) as caught:
+            set_custom_document_properties_and_refresh(
+                document, {"LetterSubject": "new"}
+            )
+        self.assertEqual(document.properties.getPropertyValue("LetterSubject"), "old")
+        self.assertEqual(document.fields.calls, 2)
+        self.assertNotIn("private refresh detail", str(caught.exception))
+
+    def test_verified_docinfo_update_creates_exact_missing_property_and_refreshes(self):
+        class RefreshFields:
+            def __init__(self):
+                self.calls = 0
+
+            def refresh(self):
+                self.calls += 1
+
+        class DocumentWithFields(FakeDocument):
+            def __init__(self):
+                super().__init__()
+                self.fields = RefreshFields()
+
+            def getTextFields(self):
+                return self.fields
+
+        document = DocumentWithFields()
+        set_verified_docinfo_custom_fields_and_refresh(
+            document,
+            {"LetterSubject": "new subject", "Receivers": "Alice"},
+        )
+        self.assertEqual(document.properties.values["LetterSubject"], "new subject")
+        self.assertEqual(document.properties.values["Receivers"], "Alice")
+        self.assertEqual(document.fields.calls, 1)
+
+    def test_verified_docinfo_refresh_failure_rolls_back_existing_and_created_properties(self):
+        class RefreshFields:
+            def refresh(self):
+                raise RuntimeError("private UNO detail")
+
+        class DocumentWithFields(FakeDocument):
+            def __init__(self):
+                super().__init__()
+                self.fields = RefreshFields()
+
+            def getTextFields(self):
+                return self.fields
+
+        document = DocumentWithFields()
+        with self.assertRaisesRegex(
+            WriterPropertyUpdateError,
+            "verified_docinfo_update_failed_and_rollback_incomplete",
+        ) as caught:
+            set_verified_docinfo_custom_fields_and_refresh(
+                document,
+                {"LetterSubject": "new subject", "Receivers": "Alice"},
+            )
+        self.assertEqual(document.properties.values, {"LetterSubject": "old"})
+        self.assertNotIn("private UNO detail", str(caught.exception))
+        self.assertNotIn("Alice", str(caught.exception))
 
     def test_batch_rejects_non_text_values(self):
         with self.assertRaisesRegex(TypeError, "custom_property_value_must_be_text"):

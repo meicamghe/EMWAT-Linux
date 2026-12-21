@@ -1,0 +1,278 @@
+name: EMWAT GDI+ parallel ownership and export-table audit
+on:
+  push:
+    branches:
+      - work/parallel-closure-2026-11-28
+    paths:
+      - 'analysis-input/EmwatMethods.bpl1'
+      - 'tools/trace_td32_multi_procedures.py'
+      - 'tools/trace_td32_multi_callers.py'
+      - 'tools/trace_pe_target.py'
+      - 'tools/scan_pe_pointer_refs_extended.py'
+      - 'tools/dump_pe_window.py'
+      - 'tools/inspect_delphi_vmt_address.py'
+      - '.github/workflows/emwat-gdiplus-parallel-ownership.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: emwat-gdiplus-parallel-ownership-${{ github.ref }}-${{ github.sha }}
+  cancel-in-progress: false
+
+jobs:
+  export-directory-classification:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m pip install pefile
+      - name: Prove whether 0x0064AF00 belongs to the PE export address table
+        shell: bash
+        run: |
+          mkdir -p gdiplus-ownership/export
+          python - <<'PY'
+          from pathlib import Path
+          import pefile
+          blob=Path("analysis-input/EmwatMethods.bpl1").read_bytes()
+          pe=pefile.PE(data=blob,fast_load=False)
+          pe.parse_data_directories(directories=[pefile.DIRECTORY_ENTRY["IMAGE_DIRECTORY_ENTRY_EXPORT"]])
+          base=pe.OPTIONAL_HEADER.ImageBase
+          out=["# PE export-directory classification", "",
+               f"- Image base: 0x{base:08X}", ""]
+          for s in pe.sections:
+              name=s.Name.rstrip(b"\\0").decode("ascii","replace")
+              if name==".edata":
+                  out.append(f"- .edata: VA 0x{base+s.VirtualAddress:08X}, RVA 0x{s.VirtualAddress:08X}, raw size 0x{s.SizeOfRawData:X}")
+          exp=getattr(pe,"DIRECTORY_ENTRY_EXPORT",None)
+          if exp is None:
+              out.append("- Export directory: absent")
+          else:
+              st=exp.struct
+              for field in ("Name","Base","NumberOfFunctions","NumberOfNames","AddressOfFunctions","AddressOfNames","AddressOfNameOrdinals"):
+                  out.append(f"- {field}: 0x{getattr(st,field):08X}" if field in ("Name","AddressOfFunctions","AddressOfNames","AddressOfNameOrdinals") else f"- {field}: {getattr(st,field)}")
+              eat_va=base+st.AddressOfFunctions
+              eat_end=eat_va+st.NumberOfFunctions*4
+              out += ["",f"- EAT VA range: [0x{eat_va:08X}, 0x{eat_end:08X})",
+                      f"- 0x0064AF00 lies in EAT: {eat_va <= 0x0064AF00 < eat_end}",
+                      f"- 0x0064AF00 DWORD index: {(0x0064AF00-eat_va)//4 if eat_va <= 0x0064AF00 < eat_end else 'outside'}","",
+                      "## Exported entries near GDI+ wrapper code",""]
+              names={}
+              for sym in exp.symbols:
+                  if sym.address:
+                      names.setdefault(base+sym.address,[]).append(sym.name.decode("ascii","replace") if sym.name else f"ordinal_{sym.ordinal}")
+              for idx in range(st.NumberOfFunctions):
+                  rva=pe.get_dword_at_rva(st.AddressOfFunctions+idx*4)
+                  va=base+rva if rva else 0
+                  if (0x0048E000 <= va <= 0x0048F500) or (0x00490000 <= va <= 0x00492000):
+                      out.append(f"- EAT[{idx}] -> 0x{va:08X}: {', '.join(names.get(va,[])) or 'ordinal-only / unnamed'}")
+          Path("gdiplus-ownership/export/export-directory.md").write_text("\\n".join(out)+"\\n")
+          PY
+          python tools/dump_pe_window.py analysis-input/EmwatMethods.bpl1 0x0064AF00 0x100 gdiplus-ownership/export/edata-window-0064AF00.md
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: emwat-gdiplus-export-directory-audit
+          path: gdiplus-ownership/export/
+          if-no-files-found: error
+          retention-days: 14
+
+  constructor-interface-provenance:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m pip install pefile capstone
+      - name: Trace TGPImage constructor, interface conversion, and Delphi helpers
+        shell: bash
+        run: |
+          set -euo pipefail
+          out=gdiplus-ownership/constructor
+          mkdir -p "$out"
+          python tools/trace_td32_multi_procedures.py analysis-input/EmwatMethods.bpl1 "$out" \
+            0x0048FF60 0x00401320 0x00401428 0x00401208 0x00401420 0x004013B8 \
+            0x00401370 0x0048ED8C 0x0048EDA8 0x0049021C 0x00490B28 \
+            0x004011B8 0x004011A8 0x004011C8
+          python tools/trace_td32_multi_callers.py analysis-input/EmwatMethods.bpl1 "$out/callers-batch.md" \
+            0x0048FF60 0x00401320 0x00401428 0x00401370 0x0048ED8C 0x0048EDA8 0x0049021C 0x00490B28
+          python tools/scan_bpl_package_imports.py analysis-input/EmwatMethods.bpl1 0x0062EC44 0x0062EC48 > "$out/rtl-interface-helper-imports.md"
+          for target in 0x0048FF60 0x00401320 0x00401428 0x00401208 0x00401420 0x00401370 0x0048ED8C 0x0048EDA8 0x0049021C 0x00490B28 0x00481D04 0x00481D0C 0x00481C3C 0x00481C4C; do
+            safe=${target#0x}
+            python tools/trace_pe_target.py analysis-input/EmwatMethods.bpl1 "$target" "$out/pe-target-$safe.md" 12 || true
+          done
+          for target in 0x00484728 0x00484780 0x00483FA4 0x00483F4C 0x00485B08 0x00484B70 0x004846C0; do
+            safe=${target#0x}
+            python tools/scan_pe_pointer_refs_extended.py analysis-input/EmwatMethods.bpl1 "$target" "$out/refs-$safe.md" || true
+          done
+          for spec in '0x00484700 0x180' '0x00484900 0x200' '0x00485AE8 0x100' '0x00484B50 0x100' '0x004846A0 0x100' '0x00485B60 0xC0'; do
+            set -- $spec
+            safe=${1#0x}
+            python tools/dump_pe_window.py analysis-input/EmwatMethods.bpl1 "$1" "$2" "$out/window-$safe.md"
+          done
+          python tools/inspect_delphi_vmt_address.py analysis-input/EmwatMethods.bpl1 0x00484780 "$out/inspect-vmt-00484780.md" || true
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: emwat-gdiplus-constructor-provenance
+          path: gdiplus-ownership/constructor/
+          if-no-files-found: error
+          retention-days: 14
+
+  separate-images-slot-ownership:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m pip install pefile capstone
+      - name: Resolve SeparateImages local pointers and candidate interface table extents
+        shell: bash
+        run: |
+          set -euo pipefail
+          out=gdiplus-ownership/separate-images
+          mkdir -p "$out"
+          python tools/trace_td32_multi_procedures.py analysis-input/EmwatMethods.bpl1 "$out" 0x004A0148
+          for spec in '0x00484660 0xC0' '0x004846B0 0x90' '0x00484B50 0xB0' '0x00485AE0 0xA0' '0x00484728 0x80' '0x00484930 0x180'; do
+            set -- $spec
+            safe=${1#0x}
+            python tools/dump_pe_window.py analysis-input/EmwatMethods.bpl1 "$1" "$2" "$out/table-window-$safe.md"
+          done
+          for target in 0x004845B9 0x004845C1 0x004845C9 0x004845D1 0x004845D9 0x004845E1 0x004845E9 \
+                        0x00484A61 0x00484A69 0x00484A71 0x00484A79 0x00484A81 0x00484A89 0x00484A91 0x00484A99 \
+                        0x004859F1 0x004859F9 0x00485A01 0x00485A09 0x00485A11 0x00485A19 0x00485A21 0x00485A29 0x00485A31 \
+                        0x00485A39 0x00485A41 0x00485A49 0x00485A51 0x00485A59 0x00485A61 \
+                        0x00485A69 0x00485A71 0x00485A79 0x00485A81 0x00485A89 \
+                        0x00485979 0x00485981 0x00485989 0x00485991 0x00485999 \
+                        0x00484611 0x00484619; do
+            safe=${target#0x}
+            python tools/trace_pe_target.py analysis-input/EmwatMethods.bpl1 "$target" "$out/thunk-$safe.md" 4 || true
+          done
+          python tools/scan_td32_indirect_vtable_calls.py analysis-input/EmwatMethods.bpl1 "$out/indirect-slots.md" 0x48 0x58 0x5C 0x70 0x74
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: emwat-gdiplus-separate-images-slot-ownership
+          path: gdiplus-ownership/separate-images/
+          if-no-files-found: error
+          retention-days: 14
+
+  tiff-encoder-guid-and-codec-map:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m pip install pefile capstone
+      - name: Trace TIFF format and codec cache
+        shell: bash
+        run: |
+          set -euo pipefail
+          out=gdiplus-ownership/encoder
+          mkdir -p "$out"
+          python tools/trace_td32_multi_procedures.py analysis-input/EmwatMethods.bpl1 "$out" \
+            0x0048EBAC 0x0048EC04 0x0048ECFC 0x0048ED18 0x0048ED28 \
+            0x0048ED44 0x0048ED54 0x0048ED70 0x0048ED8C 0x0048EDA8 \
+            0x0048EF90 0x0048F03C 0x0048F064 0x004A0148
+          python tools/trace_td32_multi_callers.py analysis-input/EmwatMethods.bpl1 "$out/callers.md" \
+            0x0048ED70 0x0048ED8C 0x0048EDA8 0x004A0148
+          for spec in '0x0062A7F0 0x90' '0x006280A0 0x90' '0x0062B320 0x50' '0x0062A800 0x80'; do
+            set -- $spec
+            safe=${1#0x}
+            python tools/dump_pe_window.py analysis-input/EmwatMethods.bpl1 "$1" "$2" "$out/data-$safe.md"
+          done
+          for target in 0x0062A804 0x0062A84C 0x0062A810 0x006280B8 0x006280E8 0x00628108 0x00628118 0x006280F8 0x0062B32C 0x0062B330 0x0062B334 0x0062B338 0x0062B33C; do
+            safe=${target#0x}
+            python tools/scan_pe_pointer_refs_extended.py analysis-input/EmwatMethods.bpl1 "$target" "$out/refs-$safe.md" || true
+          done
+          python - <<'PY'
+          from pathlib import Path
+          import pefile, uuid
+          path=Path("analysis-input/EmwatMethods.bpl1")
+          blob=path.read_bytes()
+          pe=pefile.PE(data=blob,fast_load=True)
+          base=pe.OPTIONAL_HEADER.ImageBase
+          def read(va,n):
+              return blob[pe.get_offset_from_rva(va-base):pe.get_offset_from_rva(va-base)+n]
+          out=["# Encoder / frame GUID byte map",""]
+          for slot in [0x0062A804,0x0062A84C,0x0062A810]:
+              ptr=int.from_bytes(read(slot,4),"little")
+              raw=read(ptr,16)
+              out.append(f"- pointer slot 0x{slot:08X} -> GUID VA 0x{ptr:08X}: {raw.hex(' ')} -> {uuid.UUID(bytes_le=raw)}")
+          out += ["","## Image-format GUID constants",""]
+          for va in [0x006280B8,0x006280E8,0x00628108,0x00628118,0x006280F8]:
+              raw=read(va,16)
+              out.append(f"- 0x{va:08X}: {raw.hex(' ')} -> {uuid.UUID(bytes_le=raw)}")
+          out += ["","## Codec-cache globals (section/raw backing)",""]
+          for va in [0x0062B32C,0x0062B330,0x0062B334,0x0062B338,0x0062B33C]:
+              rva=va-base
+              section=next((s for s in pe.sections if s.VirtualAddress <= rva < s.VirtualAddress+s.Misc_VirtualSize),None)
+              if section is None:
+                  out.append(f"- 0x{va:08X}: no containing section")
+              else:
+                  name=section.Name.rstrip(b"\\0").decode("ascii","replace")
+                  delta=rva-section.VirtualAddress
+                  backed=delta+4 <= section.SizeOfRawData
+                  out.append(f"- 0x{va:08X}: section {name}, raw-backed={backed}, raw_size=0x{section.SizeOfRawData:X}, virtual_size=0x{section.Misc_VirtualSize:X}")
+                  if backed:
+                      raw=read(va,4)
+                      out.append(f"  - raw DWORD: 0x{int.from_bytes(raw,'little'):08X}")
+          Path("gdiplus-ownership/encoder/guid-map.md").write_text("\\n".join(out)+"\\n")
+          PY
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: emwat-gdiplus-tiff-encoder-guid-codec-map
+          path: gdiplus-ownership/encoder/
+          if-no-files-found: error
+          retention-days: 14
+
+  worker-output-and-sentinel-lifecycle:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m pip install pefile capstone
+      - name: Trace TIFF output and Word print sentinel handoff
+        shell: bash
+        run: |
+          set -euo pipefail
+          out=gdiplus-ownership/worker
+          mkdir -p "$out"
+          python tools/trace_td32_multi_procedures.py analysis-input/EmwatMethods.bpl1 "$out" \
+            0x004A0148 0x004A0BA8 0x004A0E88
+          python tools/trace_td32_multi_callers.py analysis-input/EmwatMethods.bpl1 "$out/callers.md" \
+            0x004A0BA8 0x004A0E88 0x004A0148 0x004032C0 0x00403398 0x00402418
+          for target in 0x004A071C 0x004A1784 0x004A17C0 0x004A1938 0x004A1864; do
+            safe=${target#0x}
+            python tools/scan_pe_pointer_refs_extended.py analysis-input/EmwatMethods.bpl1 "$target" "$out/string-refs-$safe.md" || true
+          done
+          for target in 0x004032C0 0x00403398 0x004028D0 0x00404494 0x00402818 0x00401368 0x00401370 0x00401338 0x00401378 0x00401380; do
+            safe=${target#0x}
+            python tools/trace_pe_target.py analysis-input/EmwatMethods.bpl1 "$target" "$out/helper-$safe.md" 12 || true
+          done
+          for spec in '0x004A071C 0x80' '0x004A1784 0x100' '0x004A1938 0x80'; do
+            set -- $spec
+            safe=${1#0x}
+            python tools/dump_pe_window.py analysis-input/EmwatMethods.bpl1 "$1" "$2" "$out/strings-$safe.md"
+          done
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: emwat-worker-output-sentinel-lifecycle
+          path: gdiplus-ownership/worker/
+          if-no-files-found: error
+          retention-days: 14

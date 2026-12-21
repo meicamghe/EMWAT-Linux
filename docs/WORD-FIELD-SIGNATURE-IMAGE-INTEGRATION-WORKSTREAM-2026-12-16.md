@@ -1,0 +1,170 @@
+# Word fields and signature images — implementation workstream (2026-12-16)
+
+## Current baseline
+
+Reviewed against integration head `49818826cff1fc220a36afc6595ebef4af750a2e`.
+
+- `parse_editword_request()` decodes `wordConfig` and `wordBody`, preserves outer parameters, and resolves exact `paramId` references.
+- `inspect_word_assets()` inventories inline Base64 image fields and the 20 signer metadata slots. Empty fields remain empty; external image references remain separate metadata.
+- `image_mapping.py` is read-only diagnostic candidate matching. It does not insert graphics and does not authorize an automatic mapping.
+- `build_writer_graphic_updates()` and `apply_writer_graphic_updates()` support explicit target names transactionally, but the native field-to-Writer graphic crosswalk is not proven.
+- The adapter intentionally leaves image and `signData` fields untouched.
+- `letterImages` remains a separate opaque channel; its file-list/TIFF grammar is not established.
+
+## Native signData contract
+
+The decoded `signData` segment is an opaque path/name string consumed by the
+native image path through `EmbedTextToImage` and `IG_load_file(path)`. It is
+not established as raw JPEG/PNG bytes. Do not write the decoded segment
+directly to an image file or pass it to Writer as image bytes.
+
+The decoder's byte length and native minimum-size check are byte-oriented;
+they do not prove Unicode code-unit length for non-ASCII paths. The actual
+path encoding, producer, staging directory and lifetime remain unresolved.
+
+## Safety boundary
+
+The missing production-critical fact is the exact relation between each
+native image input and its Writer destination. The current evidence does not
+establish a general field-index-to-graphic-name mapping. Therefore no
+automatic insertion/replacement is permitted.
+
+- Do not infer signer identity from `signData` segment order, payload size,
+  field index, image enumeration order or visual position.
+- Do not treat empty image data as a delete instruction.
+- A missing image must never cause another signer's image to be displayed.
+- Never write raw image bytes or external parameters to diagnostics, logs,
+  reprs or exception text.
+- Read-only letters remain byte-preserving and must not be mutated.
+
+## Implementation slices
+
+### I1 — payload pipeline
+
+- Preserve exact source field index, parameter ID, segment index, MIME type
+  and payload size in value-free diagnostics.
+- Keep path-like decoded `signData` segments opaque until the native path
+  producer/staging contract is proven.
+- Keep `letterImages` unresolved until its own grammar and real fixture are
+  documented.
+- Enforce per-image and aggregate size bounds for actual inline image bytes.
+- Ensure duplicate references cannot multiply memory use or create ambiguous
+  ownership.
+
+### I2 — native-to-Writer anchor crosswalk
+
+- Use paired Windows/Almas fixtures and native traces to identify exact target
+  anchors.
+- Distinguish general `SignsStart/SignsEnd` from indexed
+  `SignOfSignerStartN/SignOfSignerEndN` fields.
+- Verify zero, one and multiple signers, missing image payloads, and signer
+  metadata without images.
+- Record only evidence-backed mappings; ambiguous cases remain untouched.
+
+### I3 — safe Writer application
+
+- Apply only to existing, uniquely identified Writer graphic objects or
+  verified text/field anchors.
+- Validate all targets before the first mutation.
+- Preserve frame/anchor geometry and rollback all prior changes on failure.
+- Keep staged files inside the owning document session.
+- Integrate with editable/read-only policy.
+
+### I4 — text-field parity
+
+- Complete exact destination mappings for registration date, registration
+  number, letter ID, recipient and signer names.
+- Preserve the distinct meaning and placement of letter number and letter ID.
+- Apply date transformations only when the native runtime gate is proven.
+- Verify RTL paragraph/run properties for recipient and signer names; do not
+  insert line breaks or alter text content to mask layout defects.
+- Refresh Writer fields only after verified updates.
+- Do not treat Writer Input fields as durable Word targets; the observed
+  DOCX roundtrip flattens them.
+
+## Required fixtures and tests
+
+- Windows-good and Linux-bad samples with source image presence and resulting
+  Writer graphic inventory.
+- Complete letter with two signer images.
+- Letter with signer names but no image.
+- Letter with one signer and no second signer.
+- General `signData` and indexed signer image fields.
+- A real `letterImages` list/TIFF fixture before implementing its decoder.
+- Duplicate field IDs, duplicate target names, empty payload, unsupported
+  MIME, malformed Base64, oversized image and aggregate-size overflow.
+- Rollback test where the second graphic update fails.
+- Read-only letter unchanged byte-for-byte.
+
+## Release gate
+
+Do not claim signature-image parity until the payload pipeline,
+evidence-backed anchor crosswalk, Writer application, rollback behavior and
+all required fixtures pass on Ubuntu 26.04 with the supplied Almas letters.
+Do not invent a target map to make the visible symptom disappear.
+
+
+## Writer image payload integrity gate — 2026-12-17
+
+The image pipeline now validates the byte signature against the declared MIME
+at both update-plan construction and immediately before UNO access. PNG,
+JPEG/JPG, GIF, TIFF/TIF and BMP are accepted only when their leading signature
+matches the declared type. Unsupported types and mismatches fail closed. The
+entire batch is validated before the Writer graphic container is queried or
+any object is mutated. This gate does not infer a field-to-graphic mapping and
+does not interpret external signData path segments or letterImages.
+Regression tests cover mismatched MIME and prove invalid data is rejected
+before any UNO document access.
+
+
+## Native signData and image-source boundary — 2026-12-17
+
+The 2026-12-16 path-contract trace supersedes any interpretation of decoded
+signData segments as image-file bytes. Each decoded segment is a path/string
+candidate consumed by ImageGear `IG_load_file(path)`; its byte length is not
+an image length. The Windows path encoding, producer, staging location and
+file lifetime are still unknown. The Linux decoder therefore remains
+metadata/opaque-byte only and must not write segments to image files or pass
+them to Writer graphic insertion.
+
+The separate `letterImages` route is a JSON/image-list and TIFF/print-worker
+path. It must not be decoded using signData's Base64/urlencoded rules. The
+native signature route also uses caption-item `signText`, caption geometry,
+DPI-aware rasterization, JPEG output, and a field-aware Word field selection
+path. None of these facts alone identifies the exact Writer graphic object
+for either signer.
+
+The explicit Writer graphic update primitive is now guarded by MIME/file
+signature checks, validates the whole batch before UNO access, and retains
+rollback. It still requires a separately proven target-name map. External
+signData references are explicitly refused by the inline-image update
+builder; empty external fields are not treated as image deletions.
+
+The remaining semantic gate is the same-document crosswalk: exact
+caption-item field name and decoded path, source file identity/lifetime,
+native target Word field, imported Writer field/graphic anchor, and the
+known-good final document. The sanitized 2026-12-16 capture does not yet
+contain that complete crosswalk.
+
+
+## Payload-integrity gate CI evidence — 2026-12-17
+
+PR #73 added the fail-closed MIME/signature validation and explicit
+external-signData rejection in the inline Writer update builder. It was
+squash-merged as `02a0dd1563c10b383f6779335a4f975edb79224f` from exact
+head `e84178fe6b9136b3101dd3a9e72a24289e05f244`.
+
+Exact-head hosted checks all passed:
+
+- Python bridge transport: run `50045662628`.
+- Linux application Debian package lifecycle: run `50045662633`.
+- Ubuntu 26.04 offline installer, including clean-container installation
+  with networking disabled and UNO binding metadata verification:
+  run `50045662867`.
+- Post-merge integration tree integrity: run `50046271106`.
+
+This completes the independently implementable payload-integrity slice.
+It does not complete the native-to-Writer signature mapping or claim that
+signature images are now inserted. The remaining crosswalk requires a
+same-document sanitized source Word body, its exact WordConfig and a
+known-good Windows final document, plus the corresponding Writer catalog.

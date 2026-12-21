@@ -1,1171 +1,1151 @@
-## 2026-11-18 — CI verification and recovery trigger coverage
+# Latest session handoff — 2026-12-15 (repository-wide audit)
 
-- Native image core run `44240525477` completed successfully on `ecf4fa8a8784b2403272ecd79186fd073e1a8e1b`: both `build-test` and `sanitizer-test` passed, including the ASan/UBSan test step.
-- Updated `.github/workflows/libreoffice-integration.yml` so changes to `recovery_store.py` and `writer_inspector.py` trigger the real LibreOffice UNO integration job on both push and pull request. This closes a CI coverage gap for recovery-store changes.
-- The UNO run for this workflow update, `44240952654`, completed successfully: LibreOffice Writer/Python UNO installation, runtime verification, and adapter unit plus real UNO roundtrip test step all passed.
+Read [repository-wide audit](REPOSITORY-WIDE-AUDIT-2026-12-15.md), [user acceptance register](USER-ACCEPTANCE-AND-OPEN-ISSUES-2026-12-13.md), and [release acceptance matrix](RELEASE-ACCEPTANCE-MATRIX.md) first. Those are the current status authorities; older handoff snapshots below are historical.
 
-## 2026-11-18 — additional parallel work
+- Product: native Linux EMWAT bridge for Ubuntu 26.04 amd64. No Wine runtime in the final solution; LibreOffice is already installed and must not be bundled.
+- User-observed acceptance: management window visible; one real letter opened/saved/closed successfully once. Repeated sessions, Almas return persistence and Save/Don't Save/Cancel remain open.
+- Service: enabled/active and health/heartbeat passed in one checked session. After one reboot the first Almas request did not reliably show Writer; manual bridge restart restored that occurrence. Issue #24 remains open.
+- Critical product gates: safe primary LibreOffice profile reuse (#23), protected/read-only letters (#37), signature/image mapping (#31), actual post-boot Almas readiness (#24).
+- Lifecycle follow-ups: service exits on supervisor failure (#33 / PR #34), stop/restart waits for Writer drain (#35 / PR #36), GTK status polling off main thread (#39 / PR #40), full per-letter LibreOffice process-group cleanup (#41 / PR #42).
+- CI is evidence only. PR #26/#27/#29/#32 passed their recorded exact-head workflows; PR #34/#36 passed three core workflows; PR #40 passed four core workflows plus GTK activation (441 tests, 5 skipped; one deep lane still running); PR #42 passed four core workflows including UNO/offline/package (443 tests, 5 skipped; four deep lanes still running).
+- A clean integration candidate has been created from current `main`: branch `integration/reconcile-main-20261215`, Draft PR #47. It includes the core stack through PR #36 plus selected follow-ups #10, #27–#30, #38, #40, #42 and #46; PR #29 diagnostics were combined with PR #42's overlapping adapter changes. Combined-head CI is pending. `main` remains unchanged; do not close old PRs or delete branches until this candidate passes validation (Issue #43).
+- Do not merge, delete branches/assets, publish a release or claim target-machine acceptance without user approval and actual Ubuntu/Almas tests.
 
-- Native scanner scope documented against actual SANE implementation: one 8-bit Gray/RGB frame, optional mode/source/DPI, bounded 1 GiB frame size, and explicit unverified gaps (ADF/duplex/multi-frame, interactive cancellation, physical scanner matrix).
-- Removed duplicate `libsane-dev` entry from `.github/workflows/native-core.yml`; existing native build and ASan/UBSan jobs will validate the workflow change.
-- Python bridge CI for the latest property-order assertion passed: run `44237865553`, 147 tests, 145 passed, 2 optional UNO skips.
-- Recovery UI, at-rest encryption, executable retention, semantic field mapping, Cancel/Discard wire contract and Almas E2E remain open.
+Historical handoff entries follow.
+---
 
-## 2026-11-18 — parallel implementation checkpoint
+# Latest session handoff — 2026-12-12
 
-- Added toolkit-neutral `RecoveryPickerController`; it exposes safe metadata, delegates restore to the hardened store using a UI-selected destination, and requires explicit confirmation before destructive discard. It is not a graphical widget or HTTP endpoint.
-- Added `audit_writer_property_alignment()` to report exact case-sensitive Word custom-property ↔ Writer custom-property name intersections and unmatched names, plus Writer DocInfo.Custom field references. It preserves Word property index order and makes no COM/UNO order-equivalence claim.
-- Python bridge CI run `44237776415` passed on `448090b0c7625bac5cfb086fcdf10b0ef1f17a19`: 147 tests, 145 passed, 2 optional LibreOffice tests skipped.
-- Still open: actual GTK/Qt picker, verified semantic/template mapping, Cancel/Discard wire response evidence, encrypted recovery/retention, native scanner hardware validation, and Almas end-to-end.
+This is the current continuation point. Older entries below are retained as historical engineering notes; their branch heads, CI states and next steps are not current.
 
-# EMWAT-Linux — Project Handoff
+- Repository/branch: `meicamghe/EMWAT-Linux`, `release/offline-test-baseline-20261205`.
+- Current PR head: latest release-branch revision; documentation-only updates follow the latest code/test head: `5101f17c6b4dad1d7392e21cc47e34b188009c46`. The commits after the tested code head are documentation-only.
+- All five core CI workflows passed on the tested code head. Python bridge: 404 tests, 4 skipped; UNO, GTK, Debian package and Ubuntu 26.04 offline installer all succeeded.
+- Latest offline artifact: ID `16622865355`, ZIP SHA-256 `27122c303f4c231dc110d521c70447e6d13cf2749599591fcd3af1bb5abe1e4e`. It was downloaded and all 236 inner checksum entries passed. It contains 229 DEBs, three supported UNO ABI variants, no LibreOffice and no bundled fonts; optional sibling `fonts/` is supported.
+- Code hardening: image inventory exposes only allowlisted fixed error codes; unknown exception strings and image bytes remain suppressed. A regression test covers the actual observed WordConfig shape without `mimetype`/`encryption` attributes. The supervisor cleanup-retry test now creates a fresh one-shot server after cleanup.
+- Writer: exact custom-property updates remain conservative. The rollback-compensated UNO `XTextRange` primitive and real save/reopen test exist, but no fixture-backed WordConfig field-to-Writer-range mapping is connected to the production request path.
+- Signatures/images: metadata inventory and explicit-target image operations exist; actual Almas signature/image field-to-anchor mapping remains unresolved.
+- Security: preserve the parent-origin allowlist and loopback-only listener. Do not weaken `init_origin_not_allowed`.
+- PR #12 remains Draft/open and stacked; no merge or force-rebase was done. Review the dependency ancestry before any integration.
+- Immediate external acceptance needed: install the latest artifact on Ubuntu 26.04, open the affected Almas template, and provide a fresh value-free diagnostic JSON. Then validate field targets and signature placement. Physical printer/scanner acceptance also remains open.
+- Authoritative current status: [PROJECT-STATUS.md](PROJECT-STATUS.md); latest artifact detail: [UBUNTU-26.04-OFFLINE-BUNDLE.md](UBUNTU-26.04-OFFLINE-BUNDLE.md); release gates: [RELEASE-ACCEPTANCE-MATRIX.md](RELEASE-ACCEPTANCE-MATRIX.md).
 
-## Latest main-branch implementation — 2026-11-17
+---
 
-- POST bridge requests now require exactly one non-empty `invoke` query parameter before the request body is read or a method is dispatched. Duplicate/missing/invalid query shapes return HTTP 400.
-- The hardened `RecoverySnapshotStore` has been ported to main. It validates manifest metadata, SHA-256, DOC/CFB vs DOCX container extension, symlink boundaries and the 128 MiB default limit. Restore uses a private temporary file, fsync and no-overwrite atomic publication.
-- `LibreOfficeAdapter` starts a per-document periodic recovery worker (default 10 seconds), serializes snapshotting with document operations, retries transient failures, stops the worker on confirmed close, and removes the recovery session only after successful final export. A failed session preserves its last valid snapshot.
-- Python bridge CI on commit `a92822d1aa83edba4e811ebebe1edd111e7dfab2` passed **131 tests, 2 skipped** (run `44081916126`). The corresponding LibreOffice UNO workflow also passed **13 tests** (run `44081916143`).
-- Recovery UI/picker and retention policy are not yet implemented. The local store is not encrypted and is not compatible with the Windows password-protected `.easz` archive. Do not claim Almas end-to-end or full 180-field mapping.
+# 2026-11-29 — current user test and native-product boundary
 
+- User reports that launching Windows EMWAT under Wine removes the UI message “EMWAT service is not running”, but LibreOffice does not open. This is a Wine-only observation; no logs or request trace were supplied, so the mechanism is unknown.
+- Do not count this as native Linux progress, UNO integration success, or Almas acceptance. Wine remains optional reverse-engineering/test infrastructure only and must not be a product runtime dependency.
+- The product target remains a native loopback HTTP bridge on 127.0.0.1:1984, native XML dispatch, and LibreOffice Writer through UNO. The real acceptance path is Almas → native bridge → Writer → returned DOC → Almas persistence.
+- `docs/WINUX-RUNTIME-VALIDATION.md` records the observation and its limits.
+- Documentation-only commit `e08ff7e1fcd1b89d32e93be085b69527d2163a10` updates that Wine validation record. No workflow run was associated with this docs-only commit; it does not change code or test status.
 
-Last reviewed: 2026-11-16
+---
 
-This is the concise continuity entry point for future sessions. Detailed reverse-engineering evidence remains in the linked analysis documents.
+# Latest session handoff — 2026-11-28 (SignData path + interface table)
 
-## Latest verified implementation progress — 2026-11-16
+**Working branch:** `work/parallel-closure-2026-11-28`; observed head `80b6300e`. **PR #6:** Draft/Open/unmerged. Do not merge.
 
-- **Saved-slot correction:** generated Word wrappers map Get_Saved to _Document +0xD4 and Set_Saved to +0xD8. WordAppDocumentBeforeSave uses +0xD8, so do not describe that instruction as reading Saved; its assigned OleVariant value and prompt condition remain unresolved. OnControlerNotify uses +0xDC, mapped to TWordDocument.Get_Content (0x0042BDF8); the supplied -1 argument remains unexplained. The same handler logs AutoSave execution, builds .easd/.easz paths and calls euUnArchive, confirming a local archive/recovery path distinct from Almas registration.
+## What is now proven
 
-- Real LibreOffice UNO adapter added: per-document process/profile/socket isolation; DOC/CFB and DOCX input detection; document modification/save/close listeners; close-time Word 97 snapshot.
-- writer_properties.py adds a strict custom-property update operation: it requires an exact existing property name, does not create unknown properties, and never reads the current value. The real UNO fixture now imports an actual Word DOCPROPERTY field and matching custom property, updates the property, refreshes Writer fields, verifies the displayed document text changes, and then closes/exports.
-- Real UNO integration workflow run 43810592239 passed 8/8 tests, including a generated DOCX opened and closed through LibreOffice, a bookmark inspected through UNO, and export as a legacy Word CFB file.
-- Latest Python bridge run 43815578467 passed 98 tests with one optional UNO skip (99 total); LibreOffice UNO runs 43815561042 and 43815592590 both passed 8/8, including adapter-level custom-property batch update, DOCPROPERTY refresh, and DOC/CFB export. The separate LibreOffice UNO run 43813378877 passed 8/8 tests, including the existing-property update path and DOCX → Writer → DOC/CFB close/export.
-- application.py now has create_libreoffice_bridge_server to compose EditWordDocument → service → office adapter. Cancellation response remains an injected policy because the Windows cancellation envelope is not yet known.
-- word_fields.py decodes each field according to its own encryption attribute, exposes parsed single/twin identifiers, and includes extract_docproperty_identifier() matching native DOCPROPERTY token parsing (case-sensitive, first double-space, 255-character bound). The observed dagger delimiter is U+2020; this is identifier parsing only, not a template-field mapping. writer_inspector.py and LibreOfficeAdapter.inspect_document inventory Writer bookmarks, named ranges, sections, tables, frames, graphic objects, indexes, and text-field metadata without reading letter content. URL-encoded text and Base64 image values are decoded independently; plain text remains unchanged. External signData bindings remain opaque until separator/concater semantics are confirmed.
-- The latest custom-property pipeline (run 43813303321, artifact 14201306994) confirms dictionary helper use in the FillImageField/FillPrintDocFields paths; ShowRecAndCcOptionForm is called from GetDocFieldName, and FindWindowExtd is reached from FillImageField. Its next revision is queued with additional traces for shared field lookup and XML-config population. Their full business semantics and the 180-field mapping remain unresolved.
-- Not yet complete: mapping the 180 EMWAT fields into the real Writer template; signer/image insertion; applying permissions/settings; close-cancel behavior; and end-to-end registration with Almas Gam.
-- Native SetFieldValue constants are confirmed: urlencoded and base64. FindFieldInActivefields recognizes DOCPROPERTY field codes; Hidden_Customizable conditionally enters SilentSaveEmwatDoc during GetDocFieldName. AddCustomDocPropertiesToDic enumerates Word CustomDocumentProperties and parses twin names. Native URL-decoder behavior is now matched: + becomes space and %2B becomes literal +. Next: trace the Base64 byte-to-Unicode helper at 0x004738CC, resolve the indirect/VMT call into AddXmlWordConfigFieldsToDic, and continue correlating DOCPROPERTY fields with Writer DocInfo.Custom fields. In parallel, continue the close/response chain and validate mappings against an anonymized real DOC/CFB fixture. Do not claim template compatibility until this passes.
+1. External `signData` is loaded into `TWordViwer+0xF4` and consumed by `GetCaptionItemFont` when the caption key equals `signData`.
+2. `GetCaptionItemFont` splits the outer value using caption-item accessor `+0xB8` as delimiter; it obtains an encoding selector from `+0xB4`; each segment and the final tail pass through `SetFieldValue`.
+3. `SetFieldValue` URL-decodes `urlencoded` segments and Base64-decodes `base64` segments. Base64 decode is proven from the reverse lookup table at `0x00627F98`, decoded-size math at `0x00473608`, and byte output in `0x00473700`.
+4. The decoded UnicodeString is converted to AnsiString/PChar by `EmbedTextToImage` and passed to `GEAR32PD.DLL!IG_load_file`. Thus the segment is a path/filename to an image, not the raw PNG byte buffer.
+5. ImageGear IAT map: `0x00630D34=IG_load_file`, `0x00630CF4=IG_image_resolution_get`, `0x00630CF0=IG_image_resolution_set`, `0x00630D1C=IG_image_delete`. Previous one-slot-shifted labels are superseded.
+6. `SeparateImages` calls the same image-interface vtable at offsets `+0x48`, `+0x5C`, `+0x58`. The `0x00484B70` table candidate has entries `0x004849B1`, `0x004849D9`, `0x004849D1` at those offsets and uses a `-0x18` adjustor. Exact thunk targets are the next task.
 
-## Product goal — fixed
+## Next tasks (keep parallel)
 
-Rebuild EMWAT as a **native Linux application** while preserving the real Windows product's workflows. Running the Windows EMWAT build under Wine is not the target product.
+- Trace the source/assignment path for `TWordViwer+0xF4`, especially the routine around `0x004B790A), to find who sets the external SignData value.
+- Trace the path producer and lifecycle for the decoded image filename: locate temp-file creation, upload/staging, path normalization, cleanup, and whether the file is request-scoped.
+- Resolve the exact Gear import table and confirm all image-processing calls; do not infer from TD32 names.
+- Trace `0x004849B1`, `0x004849D1`, and `0x004849D9` to their GDI+ wrappers, then map `SeparateImages` Save/SaveAdd/SelectActiveFrame ordering and finalization.
+- Continue XMLRTL lexical/schema fixture validation. Preserve the proven absent-attribute string output `no` without assuming Boolean coercion.
+- Do not change runtime SignData/TIFF code until the image-path producer and a paired Windows fixture are known. Do not claim live Almas acceptance, printer/scanner acceptance, or byte parity.
 
-The confirmed real-world workflow is a local desktop bridge for the Almas Gam web-based office automation system: data and letter templates are prepared in the web system, EMWAT opens Word for editing, and the resulting document is returned to the same system. Some letters are image-only, so scanning and image-document workflows remain in scope.
+## CI state at handoff
 
-## Confirmed user observations and constraints
+Last fully green core validation known: `27f2ad4d`. `5174b38c` had Python Bridge passed while GTK/Debian were running; `87e37039` had Python running and other core jobs queued; observed head `80b6300e` had three core workflows and parallel closure run `46186705122` queued. Poll current runs before claiming green.
 
-- **User-observed product requirement:** the user tested that closing the document applies/registers changes whether or not Save was pressed. Reproduce this behavior in Linux. The exact internal event, file extraction method and transport remain to be identified.
-- The user has supplied the original Windows installer/extracted files for analysis. The historical extraction location was `D:\EmwatInstaller`.
-- The user stated that the extracted EMWAT files contain no customer information. Still inspect any future traces, sample letters, cookies, tokens, and logs before publishing them.
-- The original Windows binaries examined are PE32/x86; this is a fact about the analyzed binaries, not a reason to make the Linux implementation 32-bit-only.
-- Do not assume the database engine, browser engine, complete API, authentication mechanism, or wire format until evidence confirms them.
+## Latest checkpoint — ForceSinglePageFiles correction and IAT follow-up (2026-11-28)
 
-## Confirmed static-analysis findings
+- Current work branch head when written: `d36dc6aba57d9785cc1a946bdb935c13a2afbf11`; PR #6 remains Draft/open/unmerged, targeting `feature/recovery-retention-policy`.
+- Latest completed component CI on head `c00aef1`: Python Bridge, GTK Desktop and Debian package all passed. Documentation commits after that head have new CI runs; check the current branch head before claiming them green.
+- Analysis run `46182085889` completed all three lanes. Crucial correction: `0x0044B508` is `xmlrtl230.bpl!TXMLNode.RegisterChildNode`, and `0x00401448` is `rtl230.bpl!TInterfacedObject.AfterConstruction`. The TD32-labelled `Get_ForceSinglePageFiles` body at `0x004EA760` registers the `constraints` child node; it is not a proven Boolean getter. Withdraw the previous tentative false-default inference.
+- `Set_ForceSinglePageFiles` at `0x004EA7A8` remains body-confirmed to reference `forceSinglePageFiles`, compare against literal `no`, and read/convert the attribute when present. The comparison helper `0x00401250` uses IAT slot `0x0062ED30`; exact import descriptor/thunk analysis is running in workflow `46182337714`.
+- Next: inspect `46182337714` artifacts, identify the `0x0062ED30` import, then find the actual ForceSinglePageFiles getter via XML property registration/VMT and real callers. Do not implement a default based on the stale TD32 symbol label.
+- SignData ImageGear chain, caption style attributes, and JobFinishes.GAM sentinel are documented in the current checkpoint and focused crosswalks. No payload decoder or real Almas/printer/scanner acceptance is claimed.
 
-- `EmwatService.exe` hosts a local HTTP service based on Indy components.
-- A default local port of `1984` appears in strings; the Agent has a heartbeat string to `http://127.0.0.1:1984/?heartbeat`.
-- A JavaScript bridge uses `postMessage` and HTTP POST to a local `127.0.0.1:<port>?invoke=<random>` endpoint; response text is relayed to the parent window.
-- Word/Excel automation through COM/OLE is supported by strong type-information and symbol evidence.
-- Word connector/type structures include request and response XML models, fields, settings, styles, status and return-type metadata.
-- Word lifecycle symbols include autosave, silent-save, before-close and before-save handlers. These support the existence of managed save/close behavior but do not alone establish exact wire timing.
-- Image and scan UI structures have been decoded, including scan preview, image tools and simple image editor forms.
-- ImageGear and ImageEn paths have been analyzed, including crop, rotate, flip, save, scan and multi-page handling. Do not infer enum meanings or scanner ABI from names alone.
-- The exact database, full invoke API, complete payload contract, browser implementation and several runtime behaviors remain unresolved.
+---
 
-## Native Linux architecture principles
+## Current branch checkpoint — 2026-11-28 (latest CI and XMLRTL helper follow-up)
+
+- Current branch head at note time: `48d855567d6d7188272e4792081366b9019fd894`; PR #6 remains Draft/open/unmerged, base `feature/recovery-retention-policy`.
+- Python Bridge, GTK Desktop and Debian package workflows all passed on this exact head: runs `46182112114`, `46182112136`, and `46182112097`, respectively.
+- The previous static closure run `46181854187` passed all three jobs. Its ForceSinglePageFiles getter body initializes a zero candidate, calls `0x0044B508` with `0x004EA790` and global `0x004E9BD8`, then converts through `0x00401448`; setter references literal `no` and checks `forceSinglePageFiles`. Do not call the default false until helper semantics are closed.
+- A new helper-level follow-up run `46182085889` adds raw traces for `0x0044B508`, `0x00401448`, `0x00401250`, and string `0x004EA790`; XMLRTL and print-worker jobs were still in progress at the last poll. Inspect the artifacts before changing the default interpretation.
+- Current status and evidence are in `docs/PROJECT-STATUS.md` and `docs/ENGINEERING-CHECKPOINT-2026-11-28-PR6.md`. The README is reconciled with the GTK startup implementation.
+- No runtime behavior has been changed based on speculative signData, caption, TIFF, or ForceSinglePageFiles assumptions. No live Almas, Windows, physical printer, or scanner acceptance has been performed. Do not merge or release.
+
+---
 
-- Do not use Wine as a final runtime dependency.
-- Keep the browser bridge, local service, document engine, and scan/image subsystem as separate components.
-- Bind the local service to loopback only; validate origins/tokens, payload sizes, file paths, timeouts and lifecycle behavior.
-- Do not invent an API that merely resembles EMWAT. Extract the original request/response contract first.
-- LibreOffice Writer is the candidate document application/compatibility bridge, but real templates and field behavior must be tested.
-- Preserve image-only letters, scanning, multipage documents, image edits and print-related workflows.
-- Do not select a local database without evidence that one is needed and what data it must own.
-- Never publish customer letters, credentials, cookies, private endpoints or unredacted runtime traces.
+## Latest continuation — 2026-11-28 (after XMLRTL/SignData/print closure)
 
-## Current evidence and technical documents
+- Current work branch head at note time: `6c808db10cff296799c23e5095bfe4aaca227f1d`; PR #6 remains Draft/open/unmerged and targets `feature/recovery-retention-policy`.
+- Latest fully completed code validation on head `76d8112`: Python Bridge, GTK Desktop and Debian package all passed. Newer documentation/workflow commits have their own CI runs; inspect the latest branch-head results before claiming the branch is green.
+- Parallel closure run 1 (`46181285312`) passed all three lanes. Corrected run `46181620053` also completed XMLRTL and SignData lanes successfully and completed the print-worker lane successfully. Artifacts are recorded in `docs/ENGINEERING-CHECKPOINT-2026-11-28-PR6.md`.
+- New SignData evidence: `EmbedTextToImage` calls ImageGear `IG_save_file`, `IG_image_resolution_set`, `IG_IP_color_promote`, and `IG_image_is_valid`; `GetCaptionItems` reads exact style attributes `bold`, `italic`, `underline`, and `strikeout`. No non-empty SignData decoder or byte-level output parity is established.
+- New print evidence: `THidePrintingThread.Execute` waits on `JobFinishes.GAM`, not the TIFF `.tif` file. It logs the Word print lifecycle and emits `TIFF Creation Timed Out. Check Doc Margins` on the relevant timeout path. Windows fallback kills `zvprtsrv.exe` and restarts Spooler; do not copy this global Windows recovery into Linux.
+- XMLRTL string inventory now confirms `forceSinglePageFiles`, `constraints`, `colorDepth`, `minResolution`, `maxResolution`, and `maxFileSize`. ForceSinglePageFiles getter/setter bodies are being traced in run `46181854187`; inspect its artifacts before resolving the default.
+- Next: inspect run `46181854187` artifacts; update the XMLRTL crosswalk only with body-confirmed default/serialization semantics; then check the latest Python/GTK/Debian workflows. Keep PR #6 Draft/unmerged.
+- No live Almas persistence, Windows runtime, physical printer, or scanner acceptance has been performed. No release is approved.
+
+---
+
+## Latest checkpoint — 2026-11-28 (after PR #6 CI repair and parallel-lane expansion)
+
+- Current branch head when this note was written: `f2c8d323ac466c2ded2cdcda611a7b9d0ecaaf97`; PR #6 remains Draft/open/unmerged, base `feature/recovery-retention-policy`.
+- On preceding code/doc head `81f9e62`, Python Bridge run 1349, GTK run 401, and Debian package run 168 all passed. The prior Python stall was diagnosed from its artifact and fixed; Python run 1329 on `714b06f` passed.
+- Added `.github/workflows/emwat-parallel-closure-next.yml` with independent read-only jobs for XMLRTL helper contracts, SignData caption/image helpers, and print-worker/file-wait handoff. Run ID `46181285312` was in progress at the last poll; inspect all three artifacts before treating any trace as evidence.
+- Added `docs/ENGINEERING-CHECKPOINT-2026-11-28-PR6.md` and corrected the README's stale statement that GTK did not inject/start the BridgeSupervisor. The implementation is present on this PR branch; live Almas persistence remains unverified.
+- New commits triggered fresh Python/GTK/Debian validation runs on the current head. At the last poll they were in progress; do not claim those latest runs green until checked.
+- Next: inspect workflow `46181285312` artifacts; cross-check the XMLRTL helper bodies, caption attribute strings, print-worker path fragments and helper call chains; update the focused evidence reports with only independently confirmed findings. Then inspect the latest PR-head Python/GTK/Debian runs.
+- Do not decode or split non-empty signData without a sanitized Windows fixture; do not infer GDI+ Save/SaveAdd/Flush slots from raw interface metadata; do not conflate worker file existence, spool queue disappearance, JobFinishes.GAM, and Agent heartbeat.
+- No live Almas, Windows runtime, printer, or scanner acceptance has been performed. No merge or release is authorized.
+
+## 2026-11-28 — persistent per-test Python CI diagnostics
+
+- Current diagnostic workflow commit: `adb12c426c3fbc0baef73f4bb516e7310f747e69`.
+- The Python Bridge run on prior head `0fea5f9...` remained stuck in the transport-test step; the GitHub job-log endpoint returned 404 while the job was active, so the blocked test is still unknown.
+- Improved the workflow to stream and flush each unittest's start line, keep the 5-minute faulthandler dumps, tee all output to `python/bridge-test.log`, and upload that log with `if: always()` so a timeout still leaves a downloadable diagnostic artifact.
+- This is CI-only instrumentation; no EMWAT runtime behavior changed. The new run must complete or time out before the artifact can be inspected. Do not claim the Python suite passes until then.
+- Latest status before this commit: PR #6 Draft/open/unmerged; GTK succeeded on `0fea5f9`; Debian lifecycle succeeded on the same head; Python remained in progress.
+- Current priority: inspect the uploaded per-test log and faulthandler trace, isolate the exact hanging test/thread, then make the smallest runtime/test fix with a targeted regression test. Keep PR #6 unmerged.
 
-Start with these documents; do not repeat their completed work without new evidence:
+---
+
+## 2026-11-28 — Python CI timeout diagnostics and current continuation
+
+- PR #6 remains Draft/open/unmerged. The workflow code change is commit `556c99379544c80c9b0521d11d76b9627ad71e4f`; the accompanying status note is `c83338ff53f5b7f096112031ba05fa7fcf80a491`.
+- Python Bridge workflow repeatedly reaches `Run bridge transport tests` after successful dependency installation and CLI entrypoint checks, but does not report completion. Active job logs could not be retrieved from GitHub while running; the exact test is unknown.
+- Added a 15-minute job limit, 12-minute test-command timeout, and faulthandler thread dumps every 5 minutes to expose a stuck test on the next run. Latest observed Python run for the diagnostic workflow commit was still executing the test step; do not mark it passed.
+- On the preceding commit `0725cd2...`, GTK and Debian package workflows passed. New GTK and package runs for `556c993...` were still running at last check.
+- The static WordConfig/signData implementation remains deliberately conservative: request binding and metadata inventory are implemented, but non-empty signData decoding/placement is not. No synthetic decoder should be added without a paired Windows fixture and trace.
+- Reviewed RE run 78 / deep run 51 artifacts; findings and caveats are in `docs/REVERSE-ENGINEERING-RUN78-RUN51-2026-11-28.md`. TIFF procedure remains partially disassembled; scanner colour labels are known but numeric protocol values are not.
+- Next action: inspect the timed Python workflow output after the 5-minute faulthandler dump, identify the exact blocked test, then make a narrowly targeted fix and rerun. Do not change runtime semantics based on speculation.
+
+---
+
+## 2026-11-28 — reviewed CI artifacts and evidence report
+
+- Latest PR head at this note: `811b91760d390a95de36c71783a130b038fbfb48`; PR #6 remains Draft/open and unmerged.
+- Manually downloaded and reviewed the five uploaded artifacts from reverse-engineering run 78 and deep-follow-up run 51. The evidence review is documented in `docs/REVERSE-ENGINEERING-RUN78-RUN51-2026-11-28.md`.
+- Safe static findings: separate Word BeforeSave/BeforePrint procedure ranges; concrete `TCreateTiff.SeparteImages` range at `0x004A0148–0x004A0A67` (partial disassembly); scanner colour labels recovered from four global pointers. The numeric scanner enum values, exact close callback, GDI+ encoder lifecycle, and full ImageEn/WIA backend selection remain unresolved.
+- Do not treat TD32 names or skipdata pseudo-instructions as runtime proof without event-registration and control-flow cross-checks. No runtime code was changed based on these artifact outputs.
+- Validation on preceding code head `eb5933a...`: GTK and Debian package passed; Python bridge remained in progress. New documentation commits triggered another CI set; check the latest run for head `08ca4263...` / current PR head before claiming validation. The artifact review itself is static analysis only.
+
+---
 
-- `docs/PROJECT-STATUS.md` — overall findings, confidence levels and next actions
-- `docs/PRODUCT-WORKFLOW-ANALYSIS.md` — confirmed product workflow and revised priorities
-- `docs/HTTP-LOCAL-API-ANALYSIS.md` — local HTTP service and JavaScript bridge
-- `docs/WORD-DOCUMENT-PROTOCOL-ANALYSIS.md` — Word connector, XML structures and lifecycle
-- `docs/OFFICE-COM-ANALYSIS.md` — Office Automation/COM
-- `docs/IMPORT-TABLE-ANALYSIS.md` — PE imports and dependencies
-- `docs/RESOURCE-ANALYSIS.md` — COM and PE resources
-- `docs/SCAN-PREVIEW-DFM.md`, `docs/IMAGE-TOOLS-DFM.md`, `docs/SIMPLE-IMAGE-EDITOR-DFM.md` — decoded image/scan forms
-- `docs/GEAR-API-CALLS.md`, `docs/IMAGE-CALL-GRAPH.md`, `docs/SCANNER-INTERFACE-ANALYSIS.md` — image/scanner call analysis
+## 2026-11-28 — continuation snapshot (latest observed CI state)
+
+- Work branch: `work/parallel-closure-2026-11-28`; PR #6 is Draft/open, unmerged, targeting `feature/recovery-retention-policy`.
+- Latest checked head: `eb5933a10c443cc3cba54fb8204b1239b677700b`.
+- Current code validation on that head: GTK desktop run 365 succeeded; Debian package run 132 succeeded; Python bridge run 1313 was still in progress and has no pass/fail result yet.
+- Reverse-engineering run 78: image/UI/VMT and Word/print/COM jobs succeeded; native regression job's native build/regression step succeeded and Python regression was still running.
+- Deep-follow-up run 51: scanner result ownership, ImageEn acquisition, and Word printer-thread jobs succeeded; native regression job's native build/regression step succeeded and Python regression was still running.
+- Uploaded artifacts exist for the completed analysis jobs. They must be inspected before treating their output as confirmed findings. Static analysis does not prove hardware behavior or live Almas acceptance.
+- Do not claim signData parity, TIFF/GDI+ parity, physical scanner/printer acceptance, Duplex ADF, or full Almas persistence. A non-empty Windows signData fixture and live Almas save/reopen test remain release gates.
+- The older snapshot immediately below is retained as historical context and is superseded by this one. No merge was performed.
+
+---
+
+## 2026-11-28 — latest continuation snapshot (after CI concurrency repair)
 
-## Immediate next steps — in order (updated 2026-11-14)
+- Current work branch head at this note: `a1d7ef24ca6459c751c23c29cea49cbc53de2926`; PR #6 remains Draft/open and targets `feature/recovery-retention-policy`. Do not merge to `main`.
+- GTK startup composition is implemented in `deployment.py` and wired into the normal GTK entry point. The old Run-47 statements saying it was not implemented are superseded. Live Almas persistence is still unverified.
+- Fixed reverse-engineering and deep-follow-up workflow concurrency: each commit now has its own group and `cancel-in-progress: false`. Python bridge workflow was also changed to include `github.sha` in its concurrency group because GitHub retains only one pending run per group; a pending run for an older commit can otherwise be replaced even with cancellation disabled.
+- Latest observed independent analysis runs: reverse-engineering run 78 / ID `46146592017` has `image-ui-and-vmt`, `word-print-com`, and `native-regression` in progress; deep-follow-up run 51 / ID `46146595651` has all four jobs in progress (`scanner-result-ownership`, `imageen-acquisition`, `native-regression`, `word-printer-thread`). Do not mark these passed until completed.
+- Latest completed code validations on commit `4b93639859d7971eb2060deb3557bec6a69b026b`: GTK run 359 and Debian package run 126 passed. Python bridge run on that commit was cancelled before jobs started. Newer docs/workflow commits have fresh validation runs queued/in progress; check Actions before claiming a pass.
+- New analysis plan: `docs/REA-ASSISTED-REVERSE-ENGINEERING-PLAN-2026-11-28.md`. REA is optional analyst tooling only, not a product dependency; no REA execution against the Windows binary is claimed.
+- Workflow cancellation root cause and repair are recorded in `docs/PROJECT-STATUS.md`. The acceptance document now records GTK startup as implemented while keeping real Almas acceptance as a release gate.
 
-1. **Finish the remaining XML method/serialization mapping.** The service parser's `TMethodInfo.Params` and BPL `TEmwatMethod.Invoke` use `TDictionary<AnsiString, AnsiString>`. Service slot `+0x0C` reaches shared wrapper `0x0046C9E0), which calls `TEmwatMethod.Invoke` (`0x0046C82C`) and then the subclass slot `+0x10`. Inside Invoke, local `[ebp-4]` is a `TXMLEmwatType` interface; its `+0xB0` thunk `0x0044B709` reaches `TXMLMethodType.AfterConstruction` at `0x0044C458), producing the interface in `[ebp-0x1C]`. That `TXMLMethodType` interface's `+0xCC` thunk `0x0044BA61` reaches `TXMLMethodType.Insert` at `0x0044C754), which appends a child and returns the interface in `[ebp-8]`. RTTI and VTable offsets strongly identify `[ebp-8]` as a `TXMLParamType` interface. Invoke then calls its `+0xB0` and `+0x68` slots with the first and second dictionary-pair strings. The TXMLParamType VTable thunks are `0x0044BDF5` and `0x0044BEB5`; they adjust Self by `-0x50` and resolve to `0x0044C8E4` and shared target `0x0044B568` respectively. The `+0x68` target `0x0044B568` is confirmed as `xmlrtl230.bpl!TXMLNode.SetText(UnicodeString)`, so the second pair string is the parameter node's text/value. The `+0xB0` target `0x0044C8E4` calls `xmlrtl230.bpl!TXMLNode.SetAttribute(UnicodeString, OleVariant)` with the literal attribute name `name` and the first pair string as its value. Thus each pair becomes an XML parameter node with `name` attribute and text content. Focused run 11 (`43571811038`, artifact `14105075475`) confirms both targets and the `name` literal. After the loop, TXMLEmwatType interface slot `+0x54` returns the serialized XML string into Invoke's output parameter; its VTable target still needs mapping. Next decode the TXMLMethodType +0xC8 attribute literal at `0x0044C6A4`: its implementation `0x0044C62C` (TD32 label `Get_Param`) passes the method-name string and this literal to `TXMLNode.SetAttribute`. The `class` attribute and `method` element literal are now confirmed. The TXMLEmwatType serializer getter slot `+0x54` resolves through thunk `0x0044B7A9` to `xmlrtl230.bpl!TXMLNode.GetXML` at `0x0044B590`. Remaining XML task: identify the constructor's second constant at `0x0044C4FC` passed to helper `0x00401430`, then validate the complete serialized XML against runtime captures.
+## 2026-11-28 — isolated parallel closure branch
+
+- Working branch: `work/parallel-closure-2026-11-28`; based on `feature/recovery-retention-policy` HEAD `00bb6a3387dddc7b25d331f879ad5c60db846fa8`.
+- PR #6: https://github.com/meicamghe/EMWAT-Linux/pull/6 — Draft, base `feature/recovery-retention-policy`; do not merge to `main` until the long-lived branch's 9-commit divergence is reconciled.
+- Implemented on this work branch: `deployment.py` composes a fresh LibreOffice bridge server per start using the captured loopback bind/Origin/Referer `127.0.0.1:1984`; normal GTK entry point injects the supervisor and auto-starts after required Python/LibreOffice/UNO checks pass.
+- Explicit operation-level `DISCARDED` gets a local HTTP 409/plain-text fail-closed response only. This is not Windows wire parity. Writer Don't Save returns the last confirmed saved document; close-prompt Cancel keeps Writer open and the HTTP request pending.
+- Added tests for deployment composition, fresh server factory behavior, explicit-discard guard, GTK main injection, and missing-supervisor auto-start rejection.
+- CI on code commit `2863933ea90079fd3ba011207cea6a84c64bd57a`: GTK desktop run 353 (ID `46142068190`) passed, including the shutdown retry test after fixing the error-label overwrite; Debian package run 120 (ID `46142068204`) passed build/install/upgrade/remove. Python bridge run 1301 (ID `46142068195`) was cancelled before any job was reported. The preceding GTK run 349 failed because refresh overwrote the actionable drain-failure label; that bug is fixed in the current head.
+- Current docs-only head: `57e52b511c63fec922f39cac5c83b3cefdf7a394`. Latest PR workflows: Python run 1303 (ID `46142156482`), GTK run 355 (ID `46142156520`), Debian package run 122 (ID `46142156527`) are pending/queued with no jobs reported yet. Source code is unchanged from the GTK/package-passing commit `2863933`.
+- No local test/build, live Almas, Writer, printer, or scanner hardware acceptance was performed in this work session.
+- Full five-workstream boundaries and acceptance criteria: `docs/PARALLEL-CLOSURE-WORKLOG-2026-11-28.md`.
 
-2. **Trace the concrete Word-edit method and its document helper.** Run 76 recovered `TEditWordDocument` VMT `0x005ED764`; slot `+0x10` points to executable target `0x005EE82C`, despite the missing TD32 procedure record. The target reads `wordConfig`, `wordBody`, `letterImages`, and `signData`, then calls `TWordViwer.LoadDocument` at `0x004B7724` with the `TEmwatInvokeParam*` and output-string reference. `LoadDocument` parses the `word-document` config, prepares the document/Wordviewer, and reaches `OnTmrAutoSave` at `0x004B8A84` to register Word callbacks. The corrected registration maps `+0x80 → 0x004CD154` (TD32: `WordAppDocumentBeforeSave`), `+0x90 → 0x004CD54C`, and `+0x98 → 0x004CD9C0` (export name `WordAppNewDocument`). The registered BeforeSave callback at `0x004CD154` checks `Document.Saved`, prompts to save changes, and directly invokes interface slot `+0x29C` with three OleVariant arguments on Yes/No. It is not a registered BeforeClose callback. It has no direct HTTP call; trace its viewer helpers and parent-page message. It reads the generated temp document, builds the response XML, and deletes the temp file. Keep the TD32 symbol-name mismatch caveat for other connector classes.
-3. **Finish the service request-record and input-stream trace.** `TMainForm.IdHTTPServerCommandGet` (`0x0047BF30`) and the XML/class dispatcher at `0x00470D00` are mapped through BPL slot `+0x0C` (`0x0046C9E0`) → `TEmwatMethod.Invoke` (`0x0046C82C`) → subclass slot `+0x10`. The handler's `TEmwatInvokeParam` layout is known, and its `SessionId` is a separate server-generated six-digit string. The object at `[ARequestInfo+0xD4]` is now identified with high confidence as `TIdHTTPRequestInfo.PostStream`; identify the exact stream virtual method names/signatures behind its size/read operations, and trace how the internal `SessionId` is consumed. The embedded bridge generates the numeric `invoke` value solely as a per-request URL nonce/cache-buster; it is not a method ID or response-correlation token. The bridge forwards `event.data` unchanged and returns `responseText` to the original `event.source`/`event.origin`.
-4. **Validate the concrete HTTP response and its schema.** The successful `LoadDocument` path writes its output XML to `AResponseInfo.ContentText`, calls `IdCustomHTTPServer.TIdHTTPResponseInfo.WriteContent` (`0x0040448C` / IAT `0x0062F9C0`), and sets `TEmwatInvokeParam.bResultSet=true`; the generic dispatcher fallback is skipped. It references `application/msword` and `success`, but the exact serialized element layout/encoding still needs comparison with the captured runtime response. Also trace `bUnloadPkg` cleanup after `TEditWordDocument` sets it true. Do not assume `requested-types=application/msword` proves the final file format is DOC.
-5. **Trace the registered BeforeSave callback to the parent-page message and final commit.** The callback at `0x004CD154` is `TWordViwer.WordAppDocumentBeforeSave`, registered at event-record `+0x80`; it is not `WordAppDocumentBeforeClose`. It calls `PreparePrintDocument` (`0x004CB108`), checks `Document.Saved` via `_Document` slot `+0xD8`, then prompts Yes/No/Cancel. Cancel sets the event Cancel word to `0xFFFF`; Yes/No directly invoke interface slot `+0x29C` with three OleVariant arguments (the same dispatch slot used by the three-argument wrapper at `0x0042FFF4`). It does not issue HTTP directly. The separately named `WordAppDocumentBeforeClose` at `0x004CCBBC` has only one direct bounded caller, `FillImgFldsForPrint` at `0x004CCF8F`, and no raw-pointer registration reference was found; its active event role is unproven. Continue by identifying which parent-page `postMessage` causes the bridge's close-time XHR and how its response applies the returned document.
-6. **Retain autosave/close candidates only in their proven scope.** The `uSendLog` callback at `0x005EC580` belongs to the autosave-files UI and calls `CloseWordApp`; its DFM resource does not visibly bind a Word close event. WordXP Close wrappers have no direct TD32 CALL xrefs. Neither is the proven main letter close path.
-7. **Resume scanner/image subsystem analysis after the connector path is understood.** Keep image-only letters, TIFF, rotate/crop, multipage processing, ImageGear/ImageEn and GEAR/SANE scanning as first-class requirements. Do not reduce the Linux port to text-only document editing.
-8. **Only then implement the native Linux bridge contract and integration tests.** Keep the local service loopback-only, validate origins/tokens/payload sizes/file paths/timeouts, and test synthetic letters and templates with LibreOffice Writer. Do not implement guessed endpoints or claim end-to-end parity before protocol/runtime validation.
+## 2026-11-28 — Run 50 native pending-request timing
 
+- The ~54.56-second PCAP request-to-response gap is explained by TWordViwer.OnTmrAutoSave polling viewer field +0x58 until the Word close callback clears it at 0x004CD154/0x004CD31C. This is the long user editing interval.
+- The EFOpenError class poll at 0x004B7D57 is a separate short ~505 ms wait and must not be confused with the close wait.
+- LibreOfficeAdapter.close_timeout_seconds defaults to None; keep it indefinite so the HTTP request remains pending until Writer terminal close. Bridge socket timeout applies to I/O, not this lifecycle wait.
+- Acceptance doc update commit 9a3d9d1.
 
-## Runtime validation questions
+## Current verified snapshot — 2026-11-28
 
-- What exact request/response reaches the local service for a Word document?
-- What semantic role does the method-node constructor's second constant at `0x0044C4FC` play?
-- How are template, fields, styles, body and attachments encoded?
-- What is returned on close, including the user's observed close-triggered update?
-- Can multiple documents be open at once?
-- How are cancel, crash, autosave and recovery handled?
-- How are image-only letters and scanned multipage documents transferred?
+- Static EditWordDocument dispatch is closed: TEditWordDocument VMT 0x005ED764 -> concrete method 0x005EE82C; TEmwatMethod Invoke wrapper is 0x0046C9E0; WordViewer loader 0x004B7724.
+- Successful wire response is established from PCAP: HTTP 200, text/html; charset=ISO-8859-1, response-word status=success, application/msword/base64, decoded CFB DOC. PCAP response has 68 missing TCP payload bytes.
+- XHR Origin and init Referer origin are both http://127.0.0.1:1984. GTK startup composition is implemented on the isolated work branch; live Almas acceptance remains pending.
+- Writer local Save/Don't Save/Cancel behavior and pending HTTP lifecycle are implemented/tested in previous local acceptance, but real Almas persistence is not verified.
+- Run67 word-print-com and image-ui-and-vmt analysis jobs passed. Native regression step passed. Python regression step was cancelled; no full Python test result.
+- Current release blockers: live Almas->Writer->save->response->Almas persistence; full response bytes if exact parity required; targeted WordConfig/signData mappings; exact print/TIFF and scanner acceptance; Python bridge suite on the current commit. GTK startup injection is implemented but not live-accepted. No release is approved.
 
-## Session start checklist
+## 2026-11-28 — Run 49 ClassType/EFOpenError wait interpretation
 
-1. Read this handoff and `docs/PROJECT-STATUS.md`.
-2. Read only the linked detailed documents relevant to the next checkpoint.
-3. Inspect current GitHub Actions runs and the latest commits/artifacts before relying on a previous run.
-4. Never repeat completed static-analysis tasks without new evidence.
-5. Update `PROJECT-STATUS.md`, the affected analysis document, and this handoff when new evidence changes the next step.
+- Cross-correlation with GearImgProc procedures identifies helper 0x004010A8 as a high-confidence TObject.ClassType/VMT accessor.
+- WordViewer's 0x004B7D57 loop therefore waits while ESI.ClassType == imported EFOpenError class at 0x0062F850, with application message pumping and 5 ms sleeps, max 101 iterations (~505 ms sleep).
+- This is distinct from printer Worker file existence; ESI object ownership/mutation remains unresolved.
+- Worker analysis commit a4a315a; Run 49 report 65034ea.
 
-## Evidence discipline
+## 2026-11-28 — Run 48 WordViewer poll comparison target
 
-Every conclusion must be labeled as one of: user-observed, statically confirmed, runtime-confirmed, inferred, or unknown. A symbol, string, form caption, or API name alone does not prove runtime behavior. This file consolidates durable facts currently recovered; it is not a complete transcript archive.
+- Run-67 import map identifies global 0x0062F850 as imported class reference @System@Classes@EFOpenError@.
+- Run49 cross-correlation identifies 0x004010A8 as a high-confidence TObject.ClassType/VMT accessor. The WordViewer loop therefore repeats while ESI.ClassType == EFOpenError, with message pumping and 5 ms sleeps, up to 101 iterations.
+- ESI object ownership and the operation that changes its class/state remain open; this is not the printer-worker file-existence gate.
+- Worker analysis commit f5deca4; Run 48 report 6949eca.
 
-## Latest XML protocol finding — 2026-11-14
+## 2026-11-28 — Run 47 GTK startup wiring plan
 
-Focused run 16 (`43573798242`, artifact `14105735885`) confirms the serialization getter: `TXMLEmwatType` interface slot `+0x54` thunk `0x0044B7A9` adjusts `Self` by `-0x50` and jumps to `0x0044B590`, an IAT thunk to `xmlrtl230.bpl!TXMLNode.GetXML`. The method node is set up using literal `method`; its `class` attribute is populated with the method name. Each parameter child stores dictionary key in `name` and dictionary value as node text. This proves the static method/parameter XML structure, but not the full document envelope or wire encoding. The constructor's additional constant at `0x0044C4FC` and helper `0x00401430` still need semantic identification.
+- Exact loopback values are evidence-backed: bind 127.0.0.1:1984; allowed XHR Origin http://127.0.0.1:1984; allowed parent Referer origin http://127.0.0.1:1984; numeric invoke nonce.
+- Added docs/ALMAS-GTK-STARTUP-WIRING-PLAN.md with the exact factory composition: LibreOfficeAdapter -> EditWordDocumentService -> create_editword_handler -> XMLMethodDispatcher -> BridgeHTTPServer -> BridgeSupervisor -> GTK injection.
+- Explicit DISCARDED gets a fail-closed local 409 policy only; this is not claimed to match Windows. Writer Don't Save is a successful return of last confirmed state; Writer Cancel keeps the request pending.
+- Normal GTK entry point still does not inject/start BridgeSupervisor. The wiring plan is documented but not implemented.
+- Startup plan commit cda1173; acceptance update commit 825618c.
 
-## Constructor analysis checkpoint — run 17
+## 2026-11-28 — Run 67 automatic workflow outcome
 
-Run 17 (`43574768657`, artifact `14106455607`) confirms `0x0044B4D8` is `xmlrtl230.bpl!TXMLNode.GetChildNodes`, used by `TXMLMethodType.AfterConstruction` before adding the `method` element. Constant `0x0044C4FC` is not a valid Delphi string. The subsequent call `0x00401430` jumps through IAT slot `0x0062EC40`; the imported symbol and meaning of its arguments remain unknown. Run 18 is resolving the import slot and dumping nearby bytes. Keep the XML envelope limited to proven `method`/`class` and parameter `name`/text until this is resolved.
+- Run 67 was automatically triggered by the push that changed Python code; it was not manually dispatched.
+- Jobs `word-print-com` and `image-ui-and-vmt` completed successfully.
+- In `native-regression`, the native build/regression step completed successfully, but the Python bridge regression step ended cancelled. The full Python suite therefore has no pass/fail result.
+- Run ID `46136978712`, conclusion `cancelled`, updated `2026-11-28T11:15:17Z`. No local clone/test run succeeded because GitHub DNS was unavailable in the container.
+- No additional workflow was dispatched. Do not report the Python suite as passed.
 
+## 2026-11-28 — Run 46 authoritative handler/VMT and wire closure
 
-## Constructor import lookup correction — run 19
+- Correction to Run 40: the Run-67 generic VMT resolver's no-candidate result was a false negative. The direct VMT/interface crosswalk already establishes TEditWordDocument VMT 0x005ED764, parent TEmwatMethod, slot +0x10 -> 0x005EE82C. TScanDocument VMT 0x005ED884 slot +0x10 -> 0x005EEB48.
+- The service constructs TEditWordDocument from XML class EditWordDocument via GetClass("T"+className), invokes TEmwatMethod VMT +0x0C wrapper 0x0046C9E0, then the concrete method through +0x10. Actual handler identity is now closed; TD32 procedure labels remain stale.
+- Successful wire response is established by PCAP: HTTP 200, Content-Type text/html; charset=ISO-8859-1, response-word/status=success, return-types/type application/msword/base64, decoded legacy DOC/CFB. Native BPL writes ContentText, calls Indy WriteContent, then sets bResultSet.
+- Request Origin and Referer evidence are loopback-local: http://127.0.0.1:1984. The captured deployment can use this explicit Origin allowlist while remaining bound to 127.0.0.1. Do not guess external Almas domain for XHR CORS.
+- PCAP response still has 68 missing TCP payload bytes, so full response bytes/hash remain unverified. Live Almas persistence through LibreOffice remains the release gate.
+- Updated acceptance doc commit 9aff17e; Run 40 correction commit 1cb571b; Run 46 report commit e3b3eb7.
 
-Run 19 (`43575191082`, artifact `14106206890`) finds no import-descriptor entry for slot `0x0062EC40`, despite the slot residing in `.idata`; the on-disk DWORD is `0x00231274`. Treat the indirect jump as an unresolved external/relocated dispatch, not as a named imported routine. The constant at `0x0044C4FC` resembles the `TXMLMethodType` IID bytes but its use is not proven. Next, inspect `TXMLParamType.AfterConstruction` at `0x0044B4F8` (VMT `+0x0C`) to identify the parameter XML element tag. Preserve the existing confirmed mapping: method element + `class` attribute; parameter key in `name`, value in text; serializer getter calls `TXMLNode.GetXML`.
- 
+## 2026-11-28 — Run 45 WordViewer ABI/output handoff
 
-## Parameter element constructor probe — run 20
+- Recovered loader call ABI at 0x005EE961: EAX=wordConfig, EDX=wordBody, ECX=letterImages; stack args are output-string pointer at [EBP+8], handler state [self+4] at [EBP+0xC], and signData at [EBP+0x10]. Callee `ret 0xC` confirms three stack args.
+- Loader obtains a UnicodeString through the output slot; handler forwards it to the output collection at 0x005EE970 and sets a completion byte at 0x005EE988.
+- Exact result meaning/output key remain unproven; do not assume it is the response `wordBody` without the Windows wire fixture.
+- Updated Almas acceptance doc commit `c71ccb4`; Run 45 report `256f030`.
 
-Run 20 (`43576636790`, artifact `14106479073`) corrected a bad VMT assumption: `0x0044B4F8` (`TXMLParamType` VMT `+0x0C`) is an import-style jump thunk via `0x006302B4` to the out-of-image address `0x0024060C`, not a TD32 procedure. Do not use it as `AfterConstruction` or infer the XML tag. The new `tools/find_td32_class_procedures.py` indexes TD32 decorated symbols by class name. Next: inspect its output for actual `TXMLParamType` procedures, trace the constructor candidate and its string references, then update the protocol docs only if the element tag is explicit.
+## 2026-11-28 — Run 44 WordViewer argument routing
 
-## XML constructor comparison checkpoint — run 22
+- Full skipdata trace shows `wordBody` is decoded by 0x00457050/0x00454B9C, checked non-empty, and used to build the temporary source stream/file. This confirms non-empty body is required for successful native load.
+- `letterImages` is passed into `SeparteImages` at 0x004B7A9C/0x004B7ABD; its proven use is TIFF/preview. Defer with TIFF while not required by live Almas fixture.
+- `signData` enters XML/interface operations at 0x004B7AEB–0x004B7B2F. Preserve opaque; exact schema/field mapping unresolved.
+- Updated Almas acceptance doc commit `0540a65`; Run 44 report `ee4c943`.
 
-Run 22 (`43578292246`, artifact `14106852706`) completed successfully. It found a TD32 `TXMLParamType.AfterConstruction` procedure at `0x00614EC8` in the separate `WordRequestXML` module only. That constructor calls `0x0044B4D8` (`xmlrtl230.bpl!TXMLNode.GetChildNodes`) and then unresolved helper `0x00401430` with binary GUID-like constant `0x00614F2C`, not a text tag. The generic Invoke path's XmlResponse module has no own `TXMLParamType.AfterConstruction` symbol in the indexed procedures. The XmlResponse VMT parent pointers `0x00630314` and `0x0063030C` are outside the BPL image and have not been named.
+## 2026-11-28 — Run 43 WordViewer state wait
 
-Do not claim the parameter element tag is known. Do not copy the WordRequestXML constructor semantics into XmlResponse. The method/parameter field mapping and GetXML serializer remain statically confirmed; the complete envelope and wire bytes remain unknown.
+- Full Run-50 skipdata trace exposes a second bounded wait: counter 0..100, message-pump helper 0x00404F04, ClassType helper 0x004010A8, comparison to imported EFOpenError class 0x0062F850, and Sleep(5) via 0x004028D0 while equal.
+- Nominal maximum sleep is ~505 ms plus processing. ESI ownership/state mutation remains open; this is not the printer-worker file-existence gate.
+- This is distinct from spooler job disappearance and THidePrintingThread's output-file existence gate.
+- Updated worker analysis commit `d4a6612`; Run 43 report `bfd5ad3`.
 
-**Resume here:** resolve the external parent VMT/class references or find the actual XmlResponse parameter initialization path; then prioritize tracing the parent-page message that triggers the close-time POST. Avoid repeating the already-completed TD32 symbol index. Keep image/scanner workflows in scope.
+## 2026-11-28 — Run 42 correction: wordBody success-path requirement
 
-## Run 23 handoff — parameter insertion path
+- Correction after reading the full skipdata trace of `TWordViwer.LoadDocument` from Run-50 artifact `15253702066`: the connector's TryGetValue for `wordBody` is unchecked at the handler level, but the loader decodes it and tests the decoded length at `0x004B77AB–0x004B77B5`; zero enters an error path.
+- Therefore a non-empty decoded `wordBody` is required for successful native document loading. The Linux parser's requirement is consistent with the native success path; only the exact missing/empty-body error envelope may differ.
+- No evidence supports successful blank-document creation from WordConfig alone. The earlier Run42 wording suggesting that as a valid path is superseded.
+- Correction commits: Run42 report `e456bb6`; Almas acceptance doc `907d679`.
 
-Run 23 (`43579138098`, artifact `14107224578`) succeeded. Important new detail: `XmlResponse.TXMLMethodType.Insert` (`0x0044C754`) calls child-node collection virtual slot `+0x20` with index `-1`, then interface-casts the result to `TXMLParamType`. No child tag string is supplied in that procedure. `TXMLParamType.Set_Name` follows the node's name/attribute interface path and does not reveal its element tag. The method constructor does pass literal `method` through child-node collection slot `+0x10`.
+## 2026-11-28 — Run 42 native wordBody optionality mismatch
 
-Do not guess the parameter element name. External parent VMTs (`0x0063030C`, `0x00630314`) and helper `0x00401430` remain unresolved. Resume by identifying the XML node-list virtual methods and external class metadata; then switch focus to the parent-page close-time POST/response behavior. Generic Invoke field mapping and GetXML serialization remain confirmed. Native Linux implementation is still not established by these analysis runs.
+- Initial handler-level analysis showed wordBody TryGetValue may default empty, but the full LoadDocument trace corrects this: it decodes wordBody and rejects a zero-length result before successful load.
+- A non-empty decoded wordBody is required for successful native open; the Linux parser's requirement is consistent with success-path semantics. Only the exact early-error envelope may differ.
+- No evidence supports successful blank-document creation from WordConfig alone; do not relax the parser or fabricate a template.
+- Almas acceptance update commit `77da960`; Run 42 report commit `bd32b58`.
 
-## Run 24 — XML node-list Add/Get_Param comparison
+## 2026-11-28 — Run 41 parity boundary refinement
 
-Run 24 (`43579618380`, artifact `14106929511`) completed successfully. The newly traced `XmlResponse.TXMLMethodType.Add` and the parallel `.EmwatMethods.TXMLMethodType.Add` bodies have the same dispatch pattern: obtain the wrapped node's child-node collection, then invoke its virtual slot `+0x10` with a string argument and an output interface. This is consistent with the method constructor's explicit `Add("method")` path. By contrast, `TXMLMethodType.Insert` invokes child-collection slot `+0x20` with index `-1`, without passing a tag string. This strengthens the conclusion that the parameter node tag is chosen inside the collection's Insert implementation or its underlying node-list class, not in `TXMLMethodType.Insert`.
+- Corrected the image/signature parity statement after reviewing existing `word_assets.py` and `libreoffice_adapter.py`: inline Base64 `image/*` WordConfig inventory and controlled Writer graphic updates already exist; explicit text/image update APIs are available but require caller-supplied verified target maps and are not auto-applied at open.
+- Outer `letterImages` is preserved in `extra_parameters`; WordConfig `paramId` external-image references are inventoried but not resolved against the outer parameter. `signData` remains opaque and is not split/applied. This is the remaining image/signature binding gap, not absence of all image support.
+- Updated Run 41 and Almas acceptance docs: Run 41 refinement commit `0741bdf`; acceptance doc refinement `73bd75c`.
 
-The paired `XmlResponse` and `.EmwatMethods` `Get_Param` bodies are structurally identical: each calls `TXMLNode.SetAttribute` using the incoming string and a static attribute-name constant. The already decoded `XmlResponse` constant is `class`, consistent with the method-name attribute. The Add/Get_Param procedures have no direct immediate CALL xrefs in the TD32-bounded scan; their use is through interface/VMT dispatch.
+## 2026-11-28 — Run 41 Word handler input data flow
 
-**No new parameter element tag was identified.** Next, stop repeating the same class-level traces and resolve the child-node collection implementation / external parent VMT contract. In parallel, shift the main investigation toward the page-side `postMessage` sender and the close-time POST payload/response, because this is the remaining critical gap for the user's observed close-to-register workflow. Preserve the existing unknowns: exact parameter tag, complete XML envelope/wire bytes, and runtime close semantics.
+- Confirmed concrete EditWordDocument.PerformMethod is procedure 0x005EE82C: TEditWordDocument VMT 0x005ED764 slot +0x10 points to it. TD32 decorates it as TScanDocument.PerformMethod; the label is stale. It requires wordConfig, reads wordBody/letterImages/signData, and calls TWordViwer.LoadDocument at 0x005EE961.
+- Missing `wordConfig` raises `Requset XML is not valid (wordConfig parameter is null)`; other three fields default to empty when absent/empty according to the shared dictionary lookup helper.
+- The separate `TFaxDocument`-labelled procedure at `0x005EEB48` reads `document` and calls `TScanCommand.GetNextPage`, consistent with ScanDocument. TD32 labels are demonstrably mismatched in this region.
+- Linux currently preserves `signData` and `letterImages` as opaque data, but LibreOfficeAdapter does not apply them or EMWAT field substitutions. Basic open/edit/save is not full parity.
+- `TWordViwer.AddImagesToDoc` exists at `0x004C0410`; its callsite/payload format remain open.
+- Updated Almas acceptance doc commit `1aa7391`; Run 41 report commit `83a7964`.
 
-## Next checkpoint — registered close callback trace (run 25 queued)
+## 2026-11-28 — Run 40 connector class VMT resolution boundary
 
-Historical note: the workflow extension after run 24 (commit b88451617f3500f8ec64e239902533b21ab82a4d) initially targeted 0x004CD154 as BeforeClose and 0x00430070 as a Close wrapper. Both labels were wrong. Run 25 corrected the symbol identity (0x004CD154 is BeforeSave; 0x00430070 is SaveAs2000), and run 26 traced the actual Close overloads and the separate TD32-named 0x004CCBBC helper. Do not reuse the original run-25 target labels.
+- Run-67 artifact `15260427307` generic resolver reported no standard-layout candidate, but this was a tooling false negative superseded by the direct VMT map: TEditWordDocument VMT 0x005ED764 slot +0x10 -> 0x005EE82C.
+- The only `TWordViwer` candidate (`0x004B10A4`) is explicitly unverified and has an implausible parent/type profile; do not treat it as a true VMT.
+- The Word-edit handler class/VMT association is resolved through the direct VMT/interface crosswalk; only the generic resolver's class-layout heuristic failed. The runtime handler identity is closed.
+- Updated Almas acceptance doc commit `770af79`; Run 40 report commit `b1b66c9`.
 
-Once this trace is read, continue toward the missing page-side sender/response contract. The parent web application's JavaScript is not currently included in the repository, so static BPL tracing can only narrow the Word/service side; runtime evidence from the user's HAR already proves that a POST occurs at close and returns an XML response, but the exact response payload semantics still need controlled comparison. Do not ask the user to repeat known close behavior.
- 
-## Correction — run 25 address/symbol verification (2026-11-14)
+## 2026-11-28 — Run 39 TD32 handler-name caveat
 
-Run 25 (`43580008821`, artifact `14108665890`) exposed incorrect target labels in the preceding analysis step. The TD32 symbol at `0x004CD154` is `TWordViwer.WordAppDocumentBeforeSave`, not `WordAppDocumentBeforeClose`. The LoadDocument/OnTmrAutoSave registration code at `0x004B8C9C–0x004B8CCE` explicitly stores `0x004CD154` at callback field `+0x80`, `0x004CD54C` at `+0x90`, and `0x004CD9C0` at `+0x98`; the conditional callback at `+0x88` is `0x004D00AC` or `0x004CE030`. Thus `0x004CD154` is conclusively the registered BeforeSave callback. Do not call it a close callback.
+- In Run-67 artifact `15260640277`, the procedure labelled `TCompareWordDocument.PerformMethod` at `0x005EF8AC` actually reads `ExcelConfig` and `ExcelWorkBookContent` dictionary keys. This confirms a mismatch between at least one TD32 connector class label and the actual request data flow.
+- Therefore no conclusion about the EditWordDocument handler's presence/absence can be drawn from the missing `TEditWordDocument.PerformMethod` symbol. Resolve via literal keys, VMT/registration data, and live Windows capture.
+- Run 39 report commit `0c2add6`; Run 38 report refined in `f17293c`.
+- No production code or workflow source changed.
 
-The actual TD32 procedure named `TWordViwer.WordAppDocumentBeforeClose` begins at `0x004CCBBC`, but its only direct immediate caller found is `FillImgFldsForPrint` at `0x004CCF8F`; no registration reference was found in the scanned raw pointer data. Therefore its name alone does not prove that this procedure is the live Word application close-event handler.
+## 2026-11-28 — Run 38 WordViewer/connector distinction
 
-A second address error: `0x00430070` is `TWordDocument.SaveAs2000`, not a Close wrapper. The actual `TWordDocument.Close` overload procedures are TD32-labeled at `0x0042FEB0`, `0x0042FF08`, `0x0042FF7C`, and `0x0042FFF4`; the latter is the three-argument overload. A three-argument Close invocation in the callback body dispatches through document interface VMT slot `+0x29C`, but the exact runtime target for that interface dispatch must be established by matching the interface VMT and wrapper semantics, not by assigning `0x00430070`.
+- Run-67 artifact `15260640277` shows `TWordViwer.LoadDocument` calls `TCreateTiff.SeparteImages` at `0x004B7A9C` and `0x004B7ABD`. This connects viewer document-load to the Word-to-TIFF path, not to the Almas browser edit protocol.
+- The Run-67 connector symbol scan omitted a TEditWordDocument.PerformMethod TD32 symbol, but direct VMT evidence resolves the concrete handler at 0x005EE82C. This is a symbol-selection/label mismatch, not an unresolved handler identity.
+- Updated Almas acceptance doc commit `b2c0cc4`; Run 38 report commit `aad3209`.
+- Exact EditWordDocument handler registration, dictionary keys, and Windows wire response remain unproven. Real sanitized request/response is still required.
 
-Run 25 itself completed successfully, but its added trace commands targeted the wrong symbols for a close-event investigation. Treat its other outputs as useful only where the TD32 labels and address semantics are independently verified. Next analysis must trace the actual Close overload(s), find the genuine callback registration (if present), and distinguish the BeforeSave callback from document-close lifecycle. No claim about the page-side POST is changed by this correction.
+## 2026-11-28 — Run 37 GDI+ VMT tooling coverage
 
-## Run 26 — corrected Word Close overload trace queued
+- Audited `tools/resolve_delphi_vmt_slots.py`, called by the existing `image-ui-and-vmt` job. Its `TARGET_CLASSES` omits `TGPImage` and `TGPEncoderParameters`; therefore that automated VMT pass cannot close the raw GDI+ method table.
+- Added the targeted extraction command to the GDI+ crosswalk:
+  `python3 scripts/dump_pe_va_ranges.py analysis-input/EmwatMethods.bpl1 --range 0x00484700:0x300 --range 0x0047DD2C:0xA0 --range 0x0062EE88:0x90`.
+- Run 37 report: `docs/REVERSE-ENGINEERING-PARALLEL-FOLLOWUP-2026-11-28-RUN37.md`; crosswalk update commit `c2aa4f0`; report commit `ca8553d`.
+- No tool or workflow source was modified; no new workflow was triggered.
 
-After correcting run 25's target-address mistake, the lifecycle workflow now explicitly classifies `0x004CD154` as the registered `WordAppDocumentBeforeSave` callback, identifies `0x004CB108` as `PreparePrintDocument`, and traces the actual `TWordDocument.Close` overloads at `0x0042FEB0`, `0x0042FF08`, `0x0042FF7C`, and `0x0042FFF4`. It also separately checks the TD32-named `WordAppDocumentBeforeClose` procedure at `0x004CCBBC` and its callsites. Workflow commit: `ed328c5c2876aad53ff6ee92054be87c7e6bedfe`.
+## 2026-11-28 — Run 36 diagnostic strings and automatic workflow status
 
-The prior run's important correction is now recorded in the four protocol/lifecycle documents. Note that `0x004CCBBC` has only a direct call from `FillImgFldsForPrint` in the scanned TD32 callsite set, so the callback's symbolic name is not evidence that it is registered as a live Word event. The actual BeforeSave registration is explicit in `OnTmrAutoSave` at `0x004B8C9C–0x004B8CCE`. The next run must resolve the Close interface slot `+0x29C` and establish whether any separate close-event callback is registered elsewhere.
+- Decoded the exact SeparteImages/Worker diagnostics from Run-50 inline constants: 0x004A08F4 `Gam Printer is in "Paused" state! please check.`; 0x004A0960 `Error on setting gam printer parameters.`; 0x004A09C0 `Error occured during Convert Word Document to Tiff.` (original misspelling preserved).
+- The Worker false-return path at 0x004A02C1 uses the last message. The exact path fragments and stale-output deletion helper remain open.
+- Focused doc update: `docs/THIDEPRINTINGTHREAD-FILE-WAIT-ANALYSIS-2026-11-28.md` commit `bf167a2`; Run 36 report commit `86918cc`.
+- Push of Python files automatically triggered the existing `EMWAT parallel reverse-engineering lanes` workflow, run 67 / ID `46136978712`. This was not manually dispatched. At last check, native-regression was running the full Python suite, while word-print-com and image-ui-and-vmt were continuing their static-analysis jobs.
+- No further Python/workflow-triggering file changes are planned while run 67 is in progress. Docs-only updates do not match the workflow's push path filter. No release package was built.
 
+## 2026-11-28 — Run 35 additional failure-path coverage
 
-## Run 26 — corrected Word lifecycle findings (2026-11-14)
+- Added `test_request_drain_releases_registration_if_worker_creation_raises`. It forces ThreadingMixIn worker creation to raise and verifies the synchronous active-request registration is rolled back, so the drain counter cannot remain permanently nonzero.
+- Test commit: `eba0ddb803d264ad6c469394b866eb2d7806b64a`.
+- Together with the delayed-worker test, the new tests cover both sides of the request counter: registration-before-thread-start and rollback-on-start-failure.
+- Neither test has been executed; no Actions run was started.
 
-Run 26 (43584217243, artifact 14109926135) completed successfully; all 16 workflow steps passed. This section supersedes earlier callback-name interpretations in this handoff:
+# Engineering follow-up — 2026-11-28 Run 35
 
-- 0x004CD154 is TD32-labeled TWordViwer.WordAppDocumentBeforeSave and is the callback registered at viewer field +0x80. It is not WordAppDocumentBeforeClose.
-- The separate TD32-named TWordViwer.WordAppDocumentBeforeClose is 0x004CCBBC. Its only direct caller in the bounded scan is FillImgFldsForPrint at 0x004CCF8F; no raw-pointer registration reference was found. Its symbol name does not prove that it is the live Word close event.
-- TWordDocument.Close overloads: no arguments at 0x0042FEB0 dispatches through interface slot +0x4D4; one OleVariant at 0x0042FF08, two at 0x0042FF7C, and three at 0x0042FFF4 dispatch through slot +0x29C.
-- The registered BeforeSave callback at 0x004CD154 calls PreparePrintDocument (0x004CB108), checks _Document.Saved via slot +0xD8, and conditionally presents the changed-document prompt. Cancel sets the event Cancel word to 0xFFFF. Yes/No branches invoke the three-argument Close wrapper. This is BeforeSave handling, not proof of a separate BeforeClose event.
-- 0x00430070 is TWordDocument.SaveAs2000, not Close.
+## Track A — bridge request-drain race
 
-The concrete runtime target behind slot +0x29C, any separate close-event registration, and browser-side close-time POST semantics remain unresolved. Do not overwrite the user's observed behavior that closing applies/registers changes regardless of Save; this static trace has not explained it. Next: resolve the COM interface behind +0x29C and trace the parent-page postMessage/localhost POST and response. Native Linux runtime implementation is not established by this analysis.
+### Defect
 
+The prior request-drain counter was incremented inside `process_request_thread`. Python's `ThreadingMixIn.process_request` starts a new thread and returns to the serving loop; the worker may not execute its first instruction before the accept loop observes shutdown. Therefore the serving thread could stop while an accepted worker had not yet incremented the counter. `wait_for_requests_idle()` could incorrectly return true, after which `ThreadingMixIn.server_close()` would join that non-daemon worker without a timeout.
 
-## Run 26 — Close overload and callback classification (2026-11-14)
+### Correction
 
-Run 26 (`43584217243`, artifact `14109926135`) completed successfully; all 16 workflow steps passed. Confirmed findings:
+- Override `_ServingThreadingHTTPServer.process_request` and increment the active count synchronously in the accept-loop thread before delegating to `ThreadingMixIn`.
+- If worker creation/start raises, decrement and notify in the exception path.
+- Decrement only from `process_request_thread`'s `finally` block after the worker has completed.
+- The runtime's shutdown order remains: stop/join accept loop -> bounded worker drain -> socket/server close -> serving-thread join.
+- On drain timeout, socket closure remains deferred and retryable; non-daemon request workers are not abandoned.
 
-- `TWordDocument.Close` no-argument overload at `0x0042FEB0` dispatches through the wrapped `_Document` interface slot `+0x4D4`.
-- One-, two-, and three-argument overloads at `0x0042FF08`, `0x0042FF7C`, and `0x0042FFF4` dispatch through slot `+0x29C`.
-- The three-argument wrapper loads its underlying interface via `0x0042ABA0`, then calls `[vtable+0x29C]`; this identifies the wrapper call slot, not the final implementation address.
-- The registered callback at `0x004CD154` is `WordAppDocumentBeforeSave`; its body can invoke the three-argument Close overload after the Save-state prompt. Cancel writes `0xFFFF` to the event Cancel field.
-- The separate TD32-named `WordAppDocumentBeforeClose` at `0x004CCBBC` has only the known direct caller in `FillImgFldsForPrint`; live event-registration status remains unproven.
-- `0x00430070` remains correctly classified as `SaveAs2000`, not Close.
+Implementation commit: `eaa87e4903b47fecf1c5af7aa9503ba44fe16f63`.
 
-### Run 27 queued — controller close path and wrapper resolution
+### Regression coverage
 
-Workflow extension commit: `334b841dd279773345086e3e8903de068390c139`.
+Added `test_request_drain_counts_accepted_socket_before_worker_first_instruction`:
+- Patches the worker entry point to pause before its first base-class instruction.
+- Sends a loopback heartbeat request.
+- Verifies the drain hook still sees one active request while the worker is paused.
+- Releases the worker, verifies the HTTP 200 `TickTack` response, then closes the runtime.
 
-The next run adds a TD32 symbol inventory and traces the `CloseMyDoc` callsite at `0x005E9258`, its raw pointer references, `SilentSaveEmwatDoc` and callers, plus final cross-checks of the BeforeClose helper and BeforeSave callers. Do not treat the `CloseMyDoc` name or its `+0x2BC` dispatch as a proven document-close method until its receiver interface is typed. Do not equate `+0x29C` and `+0x4D4` without identifying the Word `_Document` typelib declarations.
+Test commit: `063f0c63666040b2d4d149fae08a3382db168a30`.
 
-The browser-side close POST remains the decisive missing contract. User runtime evidence shows a localhost POST when the document is closed and no equivalent request on Ctrl+S; static callback traces have not explained its trigger or response semantics. Native Linux runtime implementation is not established by these analysis runs.
+The test has not been executed. A local shallow clone attempt could not resolve github.com in this environment; no GitHub Actions run was started.
 
+## Track B — Almas shutdown acceptance gate
 
-## Run27 — close-path triage (2026-11-14)
+Updated `docs/ALMAS-LIVE-END-TO-END-ACCEPTANCE.md`: the implementation now has an explicit bounded drain/retry policy, but it remains unaccepted until the deterministic worker-start race test, existing pending-request drain test, GTK close-retry test, and live Almas workflow are executed/verified.
 
-- Run `43586456343` completed successfully; artifact `14110509457`.
-- The newly traced `CloseMyDoc` at `0x005E9174` belongs to TD32 module `WordCompareCommandUnit`, not the main `TEditWordDocument` connector class. It invokes interface VMT slots `+0x13C` and `+0x2F0`, then slot `+0x2BC`; no direct raw pointer references to its callsite were found. Do not treat this method as the main letter close implementation without a caller/dispatch link.
-- `SilentSaveEmwatDoc` at `0x004D23D8` is a substantial Wordviewer routine. It checks four controller-owned collections/objects at offsets `+0x8C/+0x94/+0x98/+0x9C`, allocates helper objects, invokes `0x004AEBBC`, sets a viewer flag at `+0x44C`, and calls helper `0x004D2948`. It is a stronger next analysis target than the unrelated `CloseMyDoc`, but its invocation timing and relation to HTTP response are not yet established.
-- `uSendLog.TfrmShowAutoSaveFiles.WordAppDocumentBeforeClose` at `0x005EC580` belongs to the autosave-files UI and calls `CloseWordApp`; it is not evidence that the main editor registers this callback.
-- Run27 did not establish the active Word close event or the close-time POST contract. User-observed close behavior remains the product requirement; static symbol names must not override it.
-- Next focused trace: `0x004D2948` and callers/refs of `SilentSaveEmwatDoc`, plus `Emwat.Sys.CloseAllWords` only if its callers connect it to the main editor. Keep the main `TEditWordDocument → LoadDocument → HTTP response` path as the integration anchor.
+Documentation commit: `38f68dc0f0c2acbf8b9039f29d10287ded835358`.
 
+## Remaining external gates (current)
 
-## Run28 — reclassification of save/close candidates (2026-11-14)
+- Implement the evidence-backed GTK startup injection in docs/ALMAS-GTK-STARTUP-WIRING-PLAN.md. The loopback Origin/Referer and successful request/response envelope are already captured; do not ask for or guess an external Almas hostname.
+- Run the actual Almas -> LibreOffice Writer -> Save/close -> response -> Almas persistence test and reopen the document to verify a unique saved marker.
+- Run the targeted Python bridge drain/race and GTK shutdown tests locally. Run-67's automatic Python regression step was cancelled; no full suite pass/fail result exists.
+- Obtain a gap-free successful Windows response capture only if byte-for-byte full-body parity is required; the current PCAP has 68 missing response payload bytes.
+- Complete WordConfig/signData mapping only to the extent required by the live acceptance fixture. TIFF-only letterImages remains deferred.
+- Actual Windows forced-termination behavior remains outside the bounded graceful-shutdown guarantee.
 
-- Run `43587704007` completed successfully; artifact `14110909233`.
-- Critical correction: `0x004D2948` is TD32-labeled `TWrapRecord.LineCount` in module `ScanRequestXML`, procedure range `0x004D2948–0x004D2E77`. It is **not** a helper owned by `SilentSaveEmwatDoc`.
-- `TWordViwer.SilentSaveEmwatDoc` at `0x004D23D8` has exact range `0x004D23D8–0x004D281B`. Its only direct bounded caller found is `TWordViwer.GetDocFieldName` at `0x004BBA86`. This places it on a field-name lookup/fallback path in the static call graph, not on a proven document-close callback. Its side effects and purpose remain to be determined.
-- `Emwat.Sys.CloseAllWords` at `0x0044AD30` has one direct caller: `Emwat.Sys.DeleteTempRAW` at `0x0044B01C`. The routine builds four command strings and passes each to `0x0044B0F8`; current evidence associates it with temporary RAW cleanup, not the editor's user-close action.
-- These three items are downgraded as candidates for the main letter-close path. Do not infer lifecycle from names alone.
-- Main confirmed anchor remains `TEditWordDocument` slot `+0x10` → `0x005EE82C` → `TWordViwer.LoadDocument` `0x004B7724` → HTTP response writer. The user's observed close behavior remains a product requirement; the static path explaining it is unresolved.
-- Next: trace the exact `GetDocFieldName → SilentSaveEmwatDoc` call context and the command targets under `DeleteTempRAW/CloseAllWords`; continue searching for the parent-page close POST and concrete response application path.
+No Linux release package was built. No additional workflow was dispatched. PR #2 remains open Draft; no PR was merged.
 
 
-## Run 29 — field lookup and cleanup trace (2026-11-14)
+## 2026-11-28 — Python Bridge CI stall source audit
 
-Run 29 (`43589571290`, artifact `14111108881`) completed successfully. It adds the following corrections and scope limits:
+- Added `docs/BRIDGE-CI-STALL-INVESTIGATION-2026-11-28.md` after auditing the active Python test suite's wait/join sites and the BridgeRuntime startup path.
+- Latest observed run `46149684182` remained in `Run bridge transport tests`; GTK and Debian package jobs passed on the same commit. The diagnostics artifact had not yet uploaded, and active job-log retrieval returned 404/BlobNotFound.
+- Most explicit test waits/joins are bounded. `BridgeRuntime.start()` still relies on an unbounded `wait_until_serving()` contract; the real server currently signals it on serve-loop entry and exit. This is a lifecycle hardening candidate, not a proven cause of the CI stall.
+- Next action is to inspect the uploaded per-test log/traceback, identify the exact blocking test, then make a targeted fix. No Python runtime code change or complete-suite pass is claimed.
 
-- `TWordViwer.GetDocFieldName` (`0x004BB81C–0x004BC16F`) calls `SilentSaveEmwatDoc` (`0x004D23D8`) only on a conditional fallback branch: after obtaining a field-name value through interface slot `+0xAC`, it compares that value with a static string and calls SilentSave only when the comparison fails. This is a field-name resolution path, not evidence of a user-close callback.
-- The helper addresses used by SilentSave were reclassified: `0x004AEA78` is `TfrmWordPrintOption.SetLetterReceivers`; `0x004AEBBC` is `TfrmWordPrintOption.FreePrinters`. They are print-options UI routines, not generic document-save helpers. The call context shows SilentSave interacts with print-option state; its wider side effects still need tracing.
-- `Emwat.Sys.DeleteTempRAW` (`0x0044AE98–0x0044B053`) calls `Emwat.Sys.CloseAllWords` (`0x0044AD30`) at `0x0044B01C` only on a branch reached after its temporary-file/process checks.
-- Although TD32 names the routine `CloseAllWords`, its four direct calls at `0x0044AD7E/0x0044ADA0/0x0044ADC2/0x0044ADF1` target `0x0044B0F8`, which TD32 identifies as `Emwat.Sys.GetFileVersion`. Thus the current static evidence does **not** establish that this routine closes Word processes; the symbol name must not be treated as behavioral proof. Its caller remains the RAW cleanup path, not the main editor connector.
 
-**Run 29 conclusion:** no close-time POST trigger or final apply-on-close mechanism was identified. Preserve the user's close-applies-changes observation as a product requirement. The proven server-side `EditWordDocument → LoadDocument → HTTP WriteContent` path remains the anchor; the missing work is still the page-side message sender and the exact response/application lifecycle. Do not spend more runs on these unrelated print/cleanup symbols unless new caller evidence appears.
+## 2026-11-28 — REA Delphi VMT capability boundary
 
+- Current work-branch head at this note: `39e4b859a55ba77c8830a3ac2527706efda3e628`; PR #6 remains Draft/open/unmerged.
+- REA source review found its Delphi VMT/class recovery is still a proposed feature request (#2811), not a built-in parser. Its Ghidra provider accepts `REA_GHIDRA_SEED_FILE` in `address<TAB>kind[<TAB>name]` format; the issue reports one external Delphi 7 PE32 parser experiment importing 1,610 method seeds successfully.
+- Next REA step is a read-only, external VMT parser pilot on the exact EMWAT PE/BPL after compiler-layout invariants are proven. Do not assume Delphi 7 from PE32 alone, and do not claim any REA run or recovered EMWAT class/method count yet.
+- Ghidra/REA installation is an analyst-host prerequisite and version-sensitive; run `rea doctor --json` on the actual analyst host before selecting a provider. REA is not an EMWAT runtime dependency.
+- Detailed boundary and procedure: `docs/REA-ASSISTED-REVERSE-ENGINEERING-PLAN-2026-11-28.md`.
 
-## User clarification — close is enough; underlying Word save is unresolved (2026-11-14)
 
-The user repeated the real-world test and confirmed: they do not press Word's Save button, yet after closing Word the file is registered/visible in Almas Gam. Treat this as a firm end-to-end product requirement.
+## 2026-11-28 — Python Bridge root cause and fix handoff
 
-Do **not** infer that the document is never saved internally. A likely but unproven sequence is an automatic or EMWAT-triggered Word save during close, followed by EMWAT returning the final artifact/state in the HTTP response to the browser. Keep the following as separate investigation targets: (1) Word/COM save at close, (2) EMWAT artifact collection, (3) HTTP response delivery and Almas Gam persistence. User-facing/product wording: “closing Word is sufficient; the user need not press Save.”
+- Artifact `python-bridge-diagnostics-46149684182` identifies the stall: 337 tests finished in 11.037s, then interpreter shutdown hung on a non-daemon fake serve thread left alive by two Runtime cleanup failures.
+- Fixed `BridgeRuntime._close_once()` to close the listening socket after a successful bounded request drain even when shutdown raises, preserving the first error and retry behavior.
+- `EditWordDocumentRequest.external_parameter_bindings` now defaults to `()` for backward-compatible manual construction; parser-created requests continue to pass actual resolved bindings.
+- Added optional pytest test extra and installed it in the Python Bridge workflow; this addresses the `test_pe_va_ranges` import error.
+- Latest validation queued on head `714b06f10e390688e584eec87c87a8d3dcf32544`: Python `46150833510`, GTK `46150833548`, Debian `46150833597`. Inspect results before claiming green.
+- Full diagnostic and failure list: `docs/BRIDGE-CI-STALL-INVESTIGATION-2026-11-28.md`.
 
 
-## Next implementation milestone — Python loopback transport (2026-11-14)
+## 2026-11-28 — scanner ColorDepth/VMT findings
 
-A protocol-neutral transport implementation was added under `python/`:
+- Run 51 deep scanner artifact `15263439921` closes the `colorDepth` internal mapping: 1=black/white, 4=grayscale, 8=grayscale-or-256-colour, 24=24-bit colour; zero is unmatched/default. Both `VerifyConstraints` and `Finalization` agree.
+- `TScanCommand` stores the options at `+0x08/+0x0C/+0x10/+0x14`: colour selector, min resolution, max resolution, max file size.
+- Existing EMWAT VMT script assumes a later Win32 layout, unlike REA issue #2811's Delphi 2–2007 profile. Candidate `TScanCommand` VMT `0x004F1F94` validates self/class-name/size/parent; `0x004F1F3C` is the self-pointer slot, not a separate false candidate. Field-table raw bytes contain candidate names but are not structurally parsed; method-table pointer `0x004F20B9` reports count zero and trailing bytes are not yet attributable to methods. Do not use Delphi 7 offsets blindly.
+- Details: `docs/SCANNER-XML-SERIALIZATION-CONTRACT-2026-11-28.md`, `docs/IMAGE-SCANNER-EDITOR-CALLGRAPH-INVENTORY.md`, `docs/REA-ASSISTED-REVERSE-ENGINEERING-PLAN-2026-11-28.md`.
 
-- `src/emwat_linux/bridge.py`: loopback-only HTTP server, health endpoint, bounded opaque POST transport, exact configured Origin allowlist, no request-body logging, sanitized internal errors.
-- `tests/test_bridge.py`: unit/integration tests using an ephemeral localhost port.
-- `pyproject.toml`: minimal install metadata.
-- `.github/workflows/python-bridge.yml`: independent CI workflow.
 
-The `bridge.py` transport remains protocol-neutral and carries raw bytes to an injected handler. Protocol interpretation is now implemented separately in `protocol.py`, and `dispatcher.py` invokes only explicitly registered method handlers. The application factory in `application.py` wires these layers together.
+## 2026-11-28 — Word close/save, SignData and Delphi 10 metadata
 
-**Immediate next actions:** use the latest Run #89 analysis artifact to refine the `wordBody` stream and temporary document path; recover the exact response/close lifecycle; then implement a real typed `EditWordDocument` handler. Do not register a placeholder as if it were production behavior, and do not claim end-to-end compatibility yet.
+- undelphi 0.5.1 successfully parsed the actual EMWAT BPL as Delphi 10 Seattle 30.0 Win32: 526 classes, 3,862 extended methods, 1,192 extended fields, 3,834 Ghidra seeds. This is not yet an REA/Ghidra execution.
+- VMT header start for TScanCommand is `0x004F1F3C`; class pointer is `0x004F1F94`. The previous apparent second candidate was the header/self-pointer address, not a separate VMT.
+- TWordApplication event fields and TMethod assignments prove `0x004CD154` is BeforeClose and `0x004CD54C` is BeforeSave despite stale TD32 labels.
+- BeforeClose checks `ReadyToClose`, queries Document.Saved, and conditionally shows the Persian Yes/No/Cancel prompt when unsaved and `OpenAsFree` is true. Yes prepares SaveChanges=-1; No prepares 0; Cancel sets the event Cancel word.
+- BeforeSave intercepts Word's event, handles the custom save path, and can invoke `PrintWithGamPrintOptions`; controller autosave is a separate `OnControlerNotify -> CostumizeRecAndCC -> Document.Save` route.
+- `SignData` is stored at TWordViwer+0xF4 and consumed by GetCaptionItemFont for the caption-item key `signData`; its payload format remains opaque.
+- `ReadyToClose` is a busy gate toggled by field processing/save/controller paths. `OpenAsFree` is read but no direct writes were found in this BPL; locate host-side initialization before asserting the Almas-mode prompt behavior.
+- Full trace: `docs/WORD-AUTOMATION-CLOSE-SAVE-EVENT-CROSSWALK-2026-11-28.md`.
+- Next: trace host-side `OpenAsFree` initialization, the `TWordApplication` connection-point helper/IID, `PrintWithGamPrintOptions` and BeforePrint selection, then merge TD32 seeds with undelphi seeds and run REA/Ghidra. Keep live Almas acceptance marked pending.
 
 
-## Bridge transport milestone — CI green (2026-11-14)
+## Latest handoff — 2026-11-28
 
-- Workflow `Python bridge transport`, run `43592145701`, commit `c705ed34ad9a9e87b42d7e2d85d3aa60aea83815`: **success**.
-- Seven tests cover loopback-only binding, health endpoint, opaque POST body/query preservation, exact Origin rejection and CORS echo, body-size rejection, unsupported route/method, and sanitized handler errors.
-- CI uses `PYTHONPATH=src python -m unittest discover -s tests -v`; it intentionally does not require packaging/build dependencies for this stdlib-only transport.
-- The earlier failing runs were corrected: missing setuptools in the runner was avoided, the test payload cap was aligned, and the module was placed under the actual `src/emwat_linux` package path.
+- Latest analysis artifact run `46153451750` succeeded. It parsed 8,411 TD32 procedures into validated executable addresses and emitted `rea-combined-seeds.tsv` with 8,411 unique function labels. The Word/scan index contains 859 procedures. REA/Ghidra has not yet been run; use the artifact from the workflow run.
+- Current branch PR checks on head `23b4d38`: Python Bridge, GTK and Debian package all passed. PR #6 remains Draft/open/unmerged.
+- Word close/save event mapping is now strong: BeforeClose `0x004CD154`, BeforeSave `0x004CD54C`; the Persian Save/Discard/Cancel prompt and its SaveChanges branches are documented.
+- SignData is stored in `TWordViwer+0xF4` and consumed by GetCaptionItemFont for the caption key `signData`; payload encoding/rendering parity remains open.
+- Save may invoke `PrintWithGamPrintOptions`; BeforePrint selects between `LoadOptions` and `WordAppDocumentBeforePrintBGPrint` using `fBG_Printing`. Save-before-print policy is controlled by registry flags.
+- Next: trace `THidePrintingThread.Execute` (`0x004A1AA0`) and `TEmwatDocPrintHandler.Execute` (`0x004A609C`), prove file wait/worker completion, then import the combined seed file into REA/Ghidra. Also locate the host-side writer of `OpenAsFree`; do not infer its runtime value from this BPL alone.
 
-Next: validate allowed Origin handling with a safe test page/origin, recover the exact XML parameter node and response envelope, then implement a typed dispatcher. Do not expose the listener to non-loopback interfaces or accept arbitrary origins.
 
+## Latest handoff — print worker and SignData CFG — 2026-11-28
 
-## ادامه کار — parser پوسته XML
+- Latest CFG/VMT run `46154581970` succeeded; artifact `emwat-undelphi-rtti-and-rea-seeds`.
+- VMT confirms `THidePrintingThread.Execute=0x004A1AA0` and `TEmwatDocPrintHandler.Execute=0x004A609C`. TD32 labels at these addresses are stale.
+- THidePrintingThread hides the Word window titled `Printing` using FindWindowW/ShowWindow(SW_HIDE), 15 ms polling, with a 500- or 10,000-iteration cap.
+- TEmwatDocPrintHandler.ForgotMe sets FAbort and terminates/waits; TEDPController.Notify invokes it. TPrintJobs uses GetCurrentThread pseudo-handle keys, not process IDs.
+- TCreateTiff.SeparateImages checks GAM printer pause state and uses LZW/MultiFrame TIFF settings; GDI+ vtable method names still need exact mapping.
+- SignData is read for caption key `signData` in GetCaptionItemFont and flows to EmbedTextToImage with TCaptionItem metadata; payload decoding and output byte parity remain unverified.
+- TWordViwer has no published properties; OpenAsFree remains private with no direct writer found in this BPL.
+- Next: decode caption XML attributes and image helper calls, trace main print-worker helpers and string xrefs, map Save/SaveAdd/Flush slots, and locate host-side OpenAsFree initialization.
+- Detailed report: `docs/PRINT-WORKER-TIFF-SIGNDATA-CROSSWALK-2026-11-28.md`.
 
-نمونه Response واقعی زمان بستن Word که قبلاً کاربر ثبت کرده بود، نام تگ پارامتر را مشخص می‌کند: `<emwat version="1.0"><method class="EditWordDocument"><param name="wordConfig">`. بنابراین برای همین مسیر، تگ `param` دیگر فرضیه نیست و شاهد runtime دارد.
 
-فایل `python/src/emwat_linux/protocol.py` اضافه شد. parser فقط پوسته UTF-8 را می‌خواند، یک method و فرزندان `param` با نام یکتا را می‌پذیرد و متن مقدارها را بدون decode یا تغییر نگه می‌دارد. DTD/entity، XML خراب، نسخه نامعتبر، نام تکراری، markup تو در تو و payload بزرگ‌تر از سقف رد می‌شوند. تست‌ها در `python/tests/test_protocol.py` هستند.
+## 2026-11-28 — IAT analysis pipeline fix
 
-در تحلیل ایستای سرویس، مسیرهای query با کلیدهای `invoke`، `init` و `heartbeat` نیز جداگانه دیده شده‌اند؛ اما پاسخ دقیق heartbeat و بایت‌های پاسخ init هنوز معلوم نیست و نباید پاسخ ساختگی تولید شود.
+- Inspected XMLRTL artifact `15277939670` from run `46182337714`. It did not actually resolve `0x0062ED30`: the import-thunk scanner used over-escaped byte literals and therefore could not match `FF 25` / `FF 15`; the workflow also omitted the full import/caller report from the artifact.
+- Fixed `tools/scan_pe_import_thunks.py` to match the actual x86 opcode bytes, fixed `tools/trace_import_and_callers.py` to emit its detailed report to stdout, and fixed the closure workflow to include that report and watch the analysis scripts in its path filters.
+- New closure run `46182994432` and standard Python/GTK/Debian CI runs on head `766f10e` were in progress at the time of this note. Inspect artifacts and exact-head checks before claiming success.
+- The previous no-match result is withdrawn. The `0x00401250` target, `no` comparison semantics, and actual ForceSinglePageFiles getter/default remain unresolved. No runtime behavior was changed.
 
-**وضعیت این گام تکمیل شده:** parser به dispatcher متصل شده و factory برنامه هر سه لایه را ترکیب می‌کند. گام بعدی، پیاده‌سازی handler واقعی `EditWordDocument` پس از روشن‌شدن payload نهایی و lifecycle بستن Word است؛ هنوز هیچ handler تولیدی برای این متد ثبت نشده است.
 
+## 2026-11-28 — ForceSinglePageFiles default closed by cross-callsite ABI
 
-## Current implementation checkpoint — 2026-11-14 (CI run #20)
+- Run 46182994432, XMLRTL artifact 15277829081, fixed the earlier thunk-scan false negative: 0x00401250 is a real JMP [IAT] thunk through slot 0x0062ED30.
+- The IAT slot is not named by pefile's standard import descriptor table; raw on-disk value 0x00231F32 is outside the analyzed image. A Delphi .idata package-import scanner was added to resolve the package descriptor and thunk relation.
+- Cross-callsite ABI resolves the helper's behavior without guessing its module name: 0x004EA7CF passes the output-string address in EAX and literal no in EDX; 0x004B790A passes TWordViwer+0xF4 as destination and a UnicodeString input as source. This matches Delphi @UStrAsg (destination EAX, source EDX).
+- Therefore no is the output-string default when forceSinglePageFiles is absent, not a comparison value. When present, the attribute is read and converted to a string. The TD32 Set_ForceSinglePageFiles label at 0x004EA7A8 is getter-shaped; the TD32 Get_ForceSinglePageFiles label at 0x004EA760 actually registers the constraints child node.
+- Exact package import identity and accepted lexical values still need closing. No runtime code changed. New workflow run after the package-import and additional caller tracing updates is pending; inspect it before claiming final symbol resolution.
 
-**Green:** Python bridge workflow run `43592721635` / commit `2fa217ae83f33b80a7799ede4c75f2cc58b40d76`; 24 tests passed.
 
-Implementation now includes:
-- `bridge.py`: IPv4 loopback-only HTTP server, Host-header validation, required exact Origin allowlist, CORS echo only for the exact allowed Origin, socket timeout, bounded request/response bodies, duplicate Content-Length rejection, no request-body logs and sanitized failures.
-- `protocol.py`: UTF-8 parser for the runtime-confirmed `emwat → method → param` envelope; parameter values remain opaque.
-- `dispatcher.py`: explicit method registry; no dynamic class imports; malformed input 400, unknown method 501, handler failures sanitized.
-- Tests: `test_bridge.py`, `test_protocol.py`, `test_dispatcher.py`.
+## 2026-11-28 — GDI+ TIFF call-chain expansion
 
-**Not implemented yet:** heartbeat/init response compatibility, a real `EditWordDocument` handler, Word/LibreOffice document editing, close-time response serialization and Almas Gam end-to-end persistence. The user's confirmed behavior—closing Word is enough for the document to appear in Almas Gam without manually pressing Save—remains the core acceptance criterion.
+- Print-worker artifact 15278686342 from run 46183114860 confirms GDI+ imports: GdipSaveAddImage (IAT 0x006307CC), GdipSaveAdd (0x006307D0), GdipSaveImageToFile (0x006307D8), GdipDisposeImage (0x006307DC), GdipCreateBitmapFromFile (0x0063074C), and GdipLoadImageFromFile (0x006307EC).
+- TD32 symbols identify GDI+ import thunks at 0x00481C5C/0x00481C6C/0x00481C74 and TGPImage.Save overloads at 0x004908AC/0x004908E4/0x00490950/0x004909B4 plus SaveAdd overloads at 0x00490A18/0x00490A84.
+- These are symbol/import inventories, not proof of the actual TCreateTiff call order or final flush. The latest analysis workflow expands tracing to these bodies/callers and TCreateTiff.SeparateImages at 0x004A0148. Inspect the new artifact before implementing TIFF lifecycle behavior.
 
-Next action: continue tracing the exact Word close-time response and the source of `wordBody`/final document payload; separately recover `?heartbeat` and `?init` contracts. Do not invent either response.
 
+## 2026-11-28 — exact RTL import and AnsiString correction
 
-### Latest verified CI update (2026-11-14)
+- XMLRTL artifact 15278367576 from run 46183230174 resolves IAT slot 0x0062ED30 to rtl230.bpl descriptor 1, entry 76, symbol @System@@LStrAsg (AnsiString assignment).
+- This supersedes the earlier @UStrAsg hypothesis. The forceSinglePageFiles default literal no is assigned to an AnsiString output buffer before the attribute-presence check; absent-attribute default is AnsiString no.
+- TWordViwer.LoadDocument callsite 0x004B790A assigns the field at TWordViwer+0xF4 through the same @LStrAsg helper, establishing AnsiString storage for SignData. This does not decode the payload.
+- The latest workflow also traces callers of 0x00401250 and additional TXMLOutputType class methods; inspect its artifacts for any further confirmation. No runtime code changed.
 
-Python bridge workflow run #22, ID `43593083176`, commit `22a803912b0fa92c3bb5537fb1f0c7952fda7615`: **success**, 27 tests passed. New coverage and checks include Host header path/query/fragment rejection, duplicate Content-Length rejection, ASCII-decimal-only Content-Length parsing, and Transfer-Encoding rejection. No request body or response payload is logged.
 
-A separate static-analysis workflow Run #89 is in progress, adding targeted traces for the Word body stream ingestion and temporary output handling path. Its conclusions are not yet available; do not treat that run as complete.
+## 2026-11-28 — SignData consumer path and helper follow-up
 
+- TWordViwer.GetCaptionItemFont at 0x004C19C0 compares the caption item's name to literal signData (0x004C2718) through helper 0x004012D8. On match, it reads TWordViwer+0xF4 as caption text; otherwise it reads the item's own XML/interface value.
+- The +0xF4 field is assigned via rtl230.bpl @System@@LStrAsg, so the SignData storage path is AnsiString. The consumer path leads into caption text processing and EmbedTextToImage.
+- New SignData trace targets include helpers 0x004BFDB0, 0x004C17CC, 0x004012D8 and 0x00401348. Inspect their artifacts before inferring SignData grammar or adding a decoder. Byte-level output parity remains unverified.
 
-### Latest application integration checkpoint
 
-`application.py` now exposes `create_bridge_server` to wire transport, parser and explicit dispatcher. Integration tests cover a full localhost POST through parser and a registered test handler, plus origin rejection. CI run #24 (`43593185429`) passed all 29 tests on commit `27986ee96b45009283cd96eecde95110e1b9e448`.
+## 2026-11-28 — SignData exact compare and helper classification
 
-No real `EditWordDocument` handler is registered. The test handler is deliberately synthetic and proves only composition of the layers. The Word lifecycle analysis workflow Run #89 remains in progress; its new target traces include the `wordBody` stream ingestion and temporary output path.
+- 0x004012D8 resolves to rtl230.bpl @System@@LStrEqual; GetCaptionItemFont compares the caption key to signData using AnsiString equality.
+- 0x004BFDB0 is TWordViwer.SetFieldValue(TXmlWordConfigField, UnicodeString), a typed WordConfig field setter/converter; it is not yet a SignData decoder.
+- 0x004C17CC is TCreateTiff.PrintWordDoc(UnicodeString), not a payload parser.
+- 0x00401348 uses IAT slot 0x0062ECB4; exact import resolution is queued through the Delphi .idata scanner.
+- SignData field storage and caption consumer are established, but non-empty payload grammar and byte-level image parity remain open.
 
 
-### Latest verified implementation state — CI run #24
+## 2026-11-28 — TIFF pipeline caller link
 
-Python bridge transport workflow run #24 (`43593185429`), commit `27986ee96b45009283cd96eecde95110e1b9e448`, passed **29 tests**. The tested composition now includes `application.py` → `BridgeHTTPServer` → `XMLMethodDispatcher` → `parse_method_call` → an explicitly registered test handler → HTTP response. The test handler is synthetic; there is still no production `EditWordDocument` handler.
+- TWordViwer.LoadDocument calls TCreateTiff.SeparateImages (0x004A0148) at 0x004B7A9C and 0x004B7ABD from two branches.
+- SeparateImages creates/uses GDI+ image objects, reads frame counts and iterates frames. It dispatches through interface slots +0x48, +0x5C and +0x58.
+- TGPImage.SaveAdd wrappers at 0x00490A18 and 0x00490A84 have no direct CALL xrefs; likely interface dispatch, but mapping is not yet proven.
+- Next analysis correlates interface-table pointer references to Save/SaveAdd wrappers with those dispatch offsets. TIFF lifecycle/finalization order remains open.
 
-The separate Word lifecycle workflow Run #89 is still processing its deep trace steps. It now includes targeted analysis of `wordBody` stream ingestion, helper routines and temporary output handling. Do not report its findings until the artifact is available and inspected.
 
+## 2026-11-28 — SignData encoding boundary resolved
 
-## Run 89 — LoadDocument input normalization (2026-11-14)
+- IAT slot 0x0062ECB4 resolves to rtl230.bpl @System@@UStrFromLStr.
+- SignData field TWordViwer+0xF4 is stored as AnsiString via @LStrAsg, selected by @LStrEqual on the exact signData key, then converted into a UnicodeString local buffer via @UStrFromLStr.
+- This establishes the storage-to-consumer encoding boundary; it does not decode the SignData grammar or prove rendered-image parity.
+- Do not implement a payload parser until separators, field order, escaping, and the WordConfig field mapping are traced and validated against a paired fixture.
 
-- Workflow run #89 (43592922191) completed successfully; artifact 14113237316 was inspected.
-- Correction to the initial reading: 0x00457050 is TD32-labeled Emwatutils.Finalization in module EmailUtil, not a generic byte-stream helper. Its only direct caller in the scanned TD32 procedures is TWordViwer.LoadDocument at 0x004B778B; it compares the incoming UnicodeString against two global strings and can raise an exception. Exact semantic meaning of the two compared values remains pending string decoding.
-- 0x00454B9C is TD32-labeled Emwatutils.euGetASFileName(UnicodeString, UnicodeString), also in EmailUtil. It is called by LoadDocument at 0x004B7796, but it is also used by TIFF/image routines (CreateTiff.SeparteImages, CreateImageFile, PrintWordDoc, and others). This strongly places it in filename/path normalization rather than a Word-only binary stream parser; exact output semantics remain to be verified.
-- After those two calls, LoadDocument uses Delphi runtime/import thunks at 0x004012F8, 0x00401270, and 0x004012E0; these jump through the import table to external runtime addresses not mapped in the BPL. The code then constructs an object using global 0x0062F800 and constructor helper 0x004041BC, and calls its virtual slot +0x10 with the computed data pointer and length. The destination class and whether this represents a stream/file writer are not yet established.
-- Do not describe wordBody as raw body bytes or a known file path yet. The parameter is handled as a Delphi UnicodeString, transformed by the filename helper, then a length/data pair is passed to an as-yet-unidentified object.
-- Run #90 is complete; its verified results and the Run #91 follow-up are recorded below.
 
+## 2026-11-28 — GDI+ body/API evidence supersedes TD32 wrapper labels
 
-## Run 89 supplement — DocFileName evidence
+- Print-worker artifact 15279151269: 0x004908E4 calls GdipSaveImageToStream; 0x00490950 and 0x004909B4 call GdipSaveAdd; 0x00490A18 calls GdipSaveImageToStream; 0x00490A84 calls GdipGetImageGraphicsContext; 0x00490AFE calls GdipSaveAddImage; 0x004908AC calls GdipGetImagePalette.
+- Several of these bodies have TD32 names Save/SaveAdd/SelectActiveFrame that do not match the GDI+ API they call. Treat method labels as stale until verified by the body.
+- SeparateImages dispatches via interface offsets +0x48/+0x5C/+0x58. Static pointer scans do not map most wrapper addresses into a vtable, so the interface-table encoding remains unresolved.
+- Next: trace 0x00490AE8/0x00490B28/0x00490B64 and reconstruct the interface slots. Do not implement SaveAdd/finalization order yet.
 
-- The LoadDocument string constants include the exact error text `DocFileName can not be null.` at 0x004B8238. In the LoadDocument control flow, the transformed local string is checked for zero length immediately before this error path. This is strong evidence that the LoadDocument argument is being treated as a document filename, not simply as arbitrary document-body bytes.
-- The same routine contains the strings `word-document`, `ConfigXML data loaded.`, and `Word Calling Mode: `, indicating logging/configuration activity around document loading. The strings `.doc` and `.docx` are present in the filename validation/normalization helper path. Their exact branch semantics are not yet established.
-- Update the working interpretation: outer connector key `wordBody` is passed into LoadDocument, but inside LoadDocument it is validated/processed as a DocFileName-like UnicodeString. Do not assume the key name accurately describes its runtime value type.
 
+## 2026-11-28 — SignData Unicode helper inventory
 
-## Run 90 — LoadDocument file-stream identification
+- 0x00401260 = rtl230.bpl @System@@UStrLen.
+- 0x00401388 = @System@@UStrCopy; 0x00401390 = @System@@UStrDelete; 0x00401378 = @System@@UStrCatN.
+- 0x00403248 = SysUtils.CompareText(UnicodeString); 0x00403268 = SysUtils.Trim(UnicodeString).
+- 0x00401350 = @UStrFromWStr; 0x00401358 = @WStrFromUStr.
+- GetCaptionItemFont converts SignData AnsiString to UnicodeString, checks a 0x400 length boundary, and uses UnicodeString copy/delete while calling the typed WordConfig field setter. This is consistent with segmented field processing, but delimiters, grammar and field order remain unknown.
+- 0x004012F8 and 0x00401488 remain unresolved. New traces include adjacent debug strings and owner procedures.
 
-- Run #90 (`43595049501`) completed successfully; artifact `14113854620`.
-- The constructor helper at `0x004041BC` is definitively an IAT thunk to `rtl230.bpl!TFileStream.Create(UnicodeString, Word)`. Therefore the object created at `0x004B780B` is a file stream, not an unidentified memory stream.
-- `LoadDocument` passes a filename-like string into that constructor, then invokes the stream object's virtual slot `+0x10` with a data pointer and a length obtained from the original `wordBody` argument. This is strong evidence that `wordBody` is used as file content/data at this point, while a separately derived local string supplies the destination filename. Do not yet claim whether the data is UTF-8, UTF-16, Base64-decoded, or another encoding; the exact length semantics and destination path are still open.
-- The constructor mode argument is pushed as `0xFF00`; do not translate this to a named Delphi file mode until the calling convention and constant are checked against the exact RTL version.
-- Run #90 decoded additional strings: `Word document file created.`, `word-document`, `ConfigXML data loaded.`, `Word Calling Mode: `, `image/tif`, `base64`, `Result word file content read successfully. try (%d)`, and error `DocFileName can not be null.`. These support a staged file-creation/configuration workflow, but do not independently establish the temporary folder or response schema.
-- `0x00457050` is TD32-labeled `Emwatutils.Finalization` in module `EmailUtil`, and `0x00454B9C` is `Emwatutils.euGetASFileName`; treat these as string cleanup/name transformation helpers, not body parsers.
-- The response write path remains the known `AResponseInfo.ContentText` → `TIdHTTPResponseInfo.WriteContent` path. Run #90 did not reveal the final close-time POST/apply contract.
-- Immediate next work: trace the destination filename construction (`0x00401348`, `0x004012F8`, `0x00401270`, `0x004012E0`), inspect the second file-stream creation in `LoadDocument` around `0x004B7C39`, and correlate the file path/data with the final response XML.
 
-- Additional Run #90 detail: a second object is constructed through the same `TFileStream` VMT/constructor path at `0x004B7C3E`, using the same derived filename and constructor mode argument `0`. Its code obtains stream size and calls virtual slot `+0x0C` with a buffer/count pair, consistent with reopening and reading the file. Treat the exact operation name as provisional until the RTL VMT slot is resolved.
+## 2026-11-28 — WordConfig per-field encoding dispatch
 
+- TWordViwer.SetFieldValue at 0x004BFDB0 checks exact encoding strings urlencoded and base64.
+- urlencoded branch: helper 0x00455314, then string conversion/Trim.
+- base64 branch: UnicodeString→WideString conversion, helpers 0x00455108 and 0x004735D0, then conversion back to UnicodeString.
+- Other values use plain Trim. These are per-field encoding rules; do not assume all SignData segments use the same encoding.
+- Next: resolve the three decoder/helper bodies and recover the GetXmlFieldInfo/GetDocFieldIndex field-name/index mapping before implementing any SignData parser.
 
-## Run 91 — تأیید عملیات نوشتن/خواندن فایل در TFileStream
 
-- Run #91 (43595953793) با موفقیت تمام شد؛ artifact 14114711446.
-- import/VMT slot در 0x0062F800 به نماد کلاس rtl230.bpl!@System@Classes@TFileStream@ resolve شد و constructor در 0x004041BC به TFileStream.Create(UnicodeString, Word) تعلق دارد.
-- در مسیر اول LoadDocument، مقدار mode برابر 0xFF00 است که در قرارداد TFileStream.Create معادل fmCreate است؛ سپس virtual slot +0x10 با pointer و count داده فراخوانی می‌شود. در layout استاندارد TStream این slot متد Write است. بنابراین فایل مقصد ایجاد و داده ورودی در آن نوشته می‌شود.
-- در مسیر دوم، همان VMT/constructor با mode برابر صفر (fmOpenRead) استفاده می‌شود؛ سپس اندازه stream گرفته شده و virtual slot +0x0C با buffer و count فراخوانی می‌شود که در layout استاندارد TStream متد Read است. این تأیید می‌کند فایل تولیدشده دوباره باز و خوانده می‌شود.
-- این دو مسیر شواهد مستقیم یک چرخه create/write سپس open-read/read را فراهم می‌کنند. مسیر واقعی فایل و مقصد نهایی داده خوانده‌شده هنوز مشخص نیست؛ بنابراین فعلاً نام آن را «فایل میانی» می‌گذاریم، نه الزاماً temp directory خاص.
-- helperهای 0x00401270، 0x004012E0، 0x00401348 به slotهای .idata می‌پرند که در import descriptorهای قابل‌تحلیل پیدا نشدند؛ نام‌گذاری این helperها یا نسبت‌دادن قطعی آن‌ها به تبدیل encoding مجاز نیست.
-- Run #91 هیچ قرارداد close-time POST یا response payload تازه‌ای پیدا نکرد. مرحله بعد: تحلیل ادامه LoadDocument پس از خواندن فایل، مشخص‌کردن مسیر فایل و اینکه بایت‌های خوانده‌شده چگونه به Word/فرمت TIFF و پاسخ HTTP منتقل می‌شوند.
+## 2026-11-28 — SignData parser loop recovered
 
+- GetCaptionItemFont converts SignData AnsiString to UnicodeString, then repeatedly reads a delimiter through interface slot +0xB8 and searches the buffer using helper 0x00401398.
+- It copies the segment before the delimiter with UStrCopy, gets a TXmlWordConfigField descriptor through interface slot +0xB4, calls SetFieldValue, and removes the consumed prefix with UStrDelete. The last remainder is handled after the loop.
+- SetFieldValue decodes according to per-field encoding metadata: urlencoded, base64, or plain Trim. The delimiter is dynamic; do not hardcode a character.
+- The empty SignData branch calls the image-field clearing path (FillImageField) and logs its completion.
+- Still needed: resolve 0x00401398, delimiter value, GetXmlFieldInfo/GetDocFieldIndex field map, field order, and paired fixture. No parser/runtime changes.
 
-## آخرین وضعیت مهندسی معکوس — Run 92
 
-- GitHub Actions workflow run #92 با شناسه 43597403349 موفق شد؛ artifact دقیق 14114738491 بررسی شد.
-- در `LoadDocument`، بعد از بازکردن مجدد فایل واسط و خواندن آن، تابع TD32 با نام `TWordViwer.OnTmrAutoSave` در آدرس 0x004B8A84 فراخوانی می‌شود (callsite: 0x004B7A58). این تابع نقطه شروع مهمی برای trace چرخه پس از بارگذاری Word است، اما هنوز نباید آن را callback بستن سند یا ارسال پاسخ HTTP فرض کرد.
-- تابع `TWordViwer.AddCustomDocPropertiesToDic` در 0x004D1454 نیز در LoadDocument فراخوانی مستقیم دارد و به نظر می‌رسد properties سفارشی سند را به dictionary منتقل می‌کند.
-- مسیر تصاویر: `CreateImageFile` در `EmwatDocPrintHandlerUnit` مجموعه ورودی‌ها را پردازش می‌کند و `PrintWordDoc` با `TFileStream(fmCreate)` داده را در فایل می‌نویسد. `CreateTIFF.SeparteImages` نیز در همان ماژول وجود دارد؛ caller مستقیم در اسکن فعلی پیدا نشد. این مسیرها هنوز به bridge اصلی یا HTTP response متصل نشده‌اند.
-- هیچ close-time POST یا payload نهایی در Run 92 کشف نشد.
-- گام بعدی بدون سؤال از کاربر: trace کامل `OnTmrAutoSave` و helperها/callerها، سپس event registration و مسیرهای Word COM Save/Close؛ هم‌زمان شناسایی dispatch غیرمستقیم برای TIFF/Print. پس از هر run، یافته‌ها و محدودیت استنتاج در همین handoff و اسناد پروتکل ثبت شوند.
+## 2026-11-28 — decoder correction
 
+- urlencoded: 0x00455314's body decodes percent escapes (%HH) and maps '+' to space, despite TD32's UrlEncode label. This is the confirmed URL-decoding path used by SetFieldValue.
+- base64: the call path through 0x00455108/0x004735D0 is not yet proven to decode. 0x004735D0 is a short wrapper to 0x004738CC; Base64Decode procedures exist at 0x00473644/0x00473828/0x0047387C but are not linked to the field setter yet.
+- New trace targets include those Base64 procedures, 0x004551FC and 0x00402908. Do not implement the Base64 decoder until the caller chain is proven.
 
-## اجرای بعدی — Run 94 در حال اجرا
 
-- Workflow توسعه‌یافته برای trace عمیق‌تر `OnTmrAutoSave` با commit نهایی `ea721080388e7d1903a6fb67af08abcf300c8f7c` ثبت شد.
-- Run #93 به‌دلیل push اصلاحیه workflow لغو شد؛ Run #94 با شناسه 43598550321 روی نسخه اصلاح‌شده در حال اجراست.
-- این run بدنه و ارجاعات `OnTmrAutoSave`، helperهای 0x004CDB54، 0x004C5D68، 0x004D68D4 و 0x004D531C، constructor مربوط به WordViewer و ارجاعات pointer مسیر TIFF/Image را جمع‌آوری می‌کند.
-- پس از پایان Run #94، artifact را با شناسه واقعی از GitHub دریافت و بررسی کن؛ تا آن زمان هیچ نتیجه‌ای درباره Save/Close یا اتصال TIFF به bridge اعلام نشود.
+## 2026-11-28 — WordConfig field-map findings
 
+- GetDocFieldIndex (0x004C0550) builds/updates the GAM document f-array; it logs field count and completion.
+- Signature field regex: ^sign.*end[0-2]?[0-9]?$; separate SignsArea key.
+- Supports single and multi-value XML field extraction; tracks XML index and twin-field relationships.
+- Skips fields by business rules, repeat processing, or exceptions; missing twin field and invalid GAM password have abort paths.
+- GetXmlFieldInfo (0x004BFC18) performs UnicodeString-key lookup and returns field index/metadata. The SignData delimiter and encoding are therefore selected through the field map.
+- Exact field names/order/indexes/twin relationships still need the real XML/GAM fixture. No runtime code changed.
 
-## Run 94 — یافته‌های جدید و اصلاح برداشت از OnTmrAutoSave
 
-- Run #94 با شناسه 43598550321 و artifact 14115756587 موفق بود.
-- تابع `TWordViwer.OnTmrAutoSave` در 0x004B8A84 فقط یک نام نماد است؛ caller مستقیم مشاهده‌شده در TD32، `LoadDocument` در 0x004B7A58 است. بدنه در زمان LoadDocument اتصال OLE Word را برقرار می‌کند، حالت‌های view/readonly/protected را می‌خواند، چند callback را ثبت می‌کند و پیام `Init word engine finished.` را ثبت می‌کند. نباید آن را صرفاً عملیات ذخیره خودکار یا close handler دانست.
-- callbackهای ثبت‌شده: 0x004CD154، 0x004CD54C، 0x004CD9C0 و بر اساس flag یکی از 0x004D00AC/0x004CE030. Run #95 برای trace بدنه و callerهای این handlerها ساخته شد.
-- 0x004CDB54 = `TWordViwer.QuitWord`; 0x004C5D68 = `TWordViwer.SetDocCaption`. دو تابع 0x004D68D4 و 0x004D531C متدهای Remove دو Dictionary برای Custom Document Properties هستند و ارتباطی با AutoSave ندارند.
-- Run #95: workflow run id 43599550286؛ commit fc4702dbd4c80ed73ac6bc5edac2b2f8d3a98654؛ وضعیت اولیه queued. پس از پایان، artifact را دریافت و handlerهای ثبت‌شده را بررسی کن.
-- پرسش فنی اصلی همچنان: کدام event واقعی Word باعث ذخیره/جمع‌آوری سند و کدام مسیر داده را به HTTP response می‌سپارد؟ تا زمانی که handlerها و callerهایشان بررسی نشده‌اند، ادعای close-time POST نکن.
+## 2026-11-28 — Base64 field decoder confirmed
 
+- Existing body-level trace and Wine 11 direct decoder probe establish SetFieldValue 0x004BFDB0 → 0x004735D0 → 0x004738CC → 0x00473608 (decoded-size calculation) → 0x00473700 (actual Base64 decoder).
+- The 0x00473608 and 0x00473700 bodies decode despite misleading TD32 Base64Encode labels. The result is converted from AnsiString to UnicodeString through @UStrFromLStr.
+- This closes generic WordConfig Base64 conversion. It does not yet prove that outer request signData traverses this field path or that arbitrary PNG bytes survive the AnsiString-to-UnicodeString conversion unchanged. Keep SignData opaque pending field-map association and paired Windows fixture/output.
 
-## Handoff — Run 95 completed (2026-11-14)
 
-Run `43599550286` succeeded; artifact `14115498934` was downloaded and inspected.
+## 2026-11-28 — GDI+ adjustor thunks
 
-### New evidence
-- `0x004CD154` = `TWordViwer.WordAppDocumentBeforeSave` (not BeforeClose).
-- `0x004CD54C` = `TWordViwer.WordAppNewDocument`.
-- `0x004CD9C0` = `TWordViwer.WordAppWindowActivate`.
-- `0x004CE030` = `TWordViwer.WordAppDocumentBeforePrintBGPrint`.
-- `0x004D00AC` = `LoadOptions`.
-- `OnTmrAutoSave` writes `0x004CD154` and `0x004CD54C` into callback-like object fields during LoadDocument. Treat this as evidence consistent with callback registration, not a complete proof of the COM event contract.
-- Direct-call scans have zero direct CALL xrefs for these handlers; indirect COM/callback dispatch is not covered by those scans.
-- The distinct `WordAppDocumentBeforeClose` procedure at `0x004CCBBC` has only one direct caller found, `FillImgFldsForPrint`; do not treat it as the main editor's active close handler.
-- No close-time HTTP POST or final result payload was identified.
+- Class RVA method table candidate: 0x0064AF40.
+- Interface adjustor-thunk table candidates: 0x004846C0 (this adjustment -0x14), 0x00484B70 (-0x18), 0x00485B08 (-0x18).
+- Example: 0x004845C1 adds -0x14 to EAX then jumps to 0x00490A18; 0x00484A71 adds -0x18 then jumps to the same method body.
+- Class-table slots align with Clone (+0x48), SetPalette (+0x58), SaveAddImage (+0x5C), SaveImageToStream (+0x70), GetImagePalette (+0x74), but the object/interface owner is not yet proven.
+- Next: inspect table contents/owners and all indirect CALL sites for +0x48/+0x58/+0x5C/+0x64/+0x68/+0x70/+0x74. Do not claim final SaveAdd/flush order until the active interface is identified.
 
-### Continue next
-1. Trace the callback table/object construction and the indirect event dispatch that reaches `0x004CD154` / `0x004CD54C`.
-2. Resolve interface VMT slot `+0x29C` used by `WordAppWindowActivate` and the document interface calls used by `WordAppNewDocument`.
-3. Separate print/export/image handling from editor close/return behavior.
-4. Keep the XML handler schema and close-result payload opaque until directly proven. Do not implement speculative production handlers.
-5. Continue updating all three analysis documents after each meaningful run.
 
+## 2026-11-28 — IXMLFieldType interface metadata
 
-## Run 96 handoff — callback slots (2026-11-14)
+- 0x004BCA88 = large GetXmlFieldInfo returning IXMLFieldType.
+- 0x004BFC18 = separate small dictionary lookup returning TXmlWordConfigField.
+- GetCaptionItemFont calls +0xB8/+0xB4 on the interface pointer stored in the TCaptionItem record. +0xB8 yields the dynamic delimiter passed to System.Pos (0x00401398); +0xB4 yields per-field metadata/encoding for SetFieldValue.
+- Exact getter/property names remain unresolved; do not collapse separator/concater/concator.
+- FillImageField is 0x004BC30C; the empty-SignData log is not evidence that 0x004BCA88 itself is FillImageField.
 
-Run `43600693760` succeeded; artifact `14116641628` inspected.
 
-Callback/context pairs assigned in `TWordViwer.OnTmrAutoSave` to the Word object at `viewer + 0x44`:
-- `+0x80/+0x84`: `0x004CD154` = `WordAppDocumentBeforeSave`
-- `+0x90/+0x94`: `0x004CD54C` = `WordAppNewDocument`
-- `+0x98/+0x9C`: `0x004CD9C0` = `WordAppWindowActivate`
-- `+0x88/+0x8C`: conditional `0x004D00AC` (LoadOptions) or `0x004CE030` (BeforePrintBGPrint), based on `[viewer+0x3C]`; later assignment sites exist too.
+## 2026-11-28 — FillImageField attribution correction
 
-Next: inspect the full tail of `OnTmrAutoSave`, determine the callback-record consumer/indirect dispatch ABI, and identify whether the close event is hooked through another Word event object. Do not implement a guessed close-time POST.
+- GetCaptionItemFont's empty SignData branch calls GetXmlFieldInfo at 0x004BCA88 and returns; no direct FillImageField call appears in that body.
+- The "No sign data...FillImageField..." message belongs to an adjacent image-processing routine.
+- FillImageField is 0x004BC30C; its direct caller scan is now included. Keep the clearing-path relationship unproven until the caller trace confirms it.
 
-## آخرین پیشرفت مهندسی معکوس — 2026-11-14، Run 97
 
-- GitHub Actions Run 97 موفق شد؛ artifact 14117102104 بررسی شد.
-- 0x00404FBC برابر thunk به TOleServer.SetConnectKind در vcl230.bpl است؛ در راه‌اندازی OLE با آرگومان 1 استفاده می‌شود.
-- 0x004013F8 = DynArrayClear، 0x00401398 = System.Pos، 0x00401368 = UStrCat. این‌ها helperهای RTL هستند و نباید به‌عنوان callback dispatcher تفسیر شوند.
-- 0x004C5D68 دو property ناشناخته از OLE می‌خواند و در viewer+0x4C/+0x4D ذخیره می‌کند.
-- 0x004CDB54 بررسی substring انجام می‌دهد؛ مقدار مورد جست‌وجو هنوز از نظر معنایی شناسایی نشده است.
-- teardown مسیر OnTmrAutoSave در بعضی شاخه‌ها TWordApplication.Quit و چند فراخوانی VMT/interface دارد. معنای دقیق slotها هنوز باز است.
-- WordAppDocumentBeforeClose در 0x004CCBBC هنوز فقط یک direct caller قطعی دارد: FillImgFldsForPrint. آن را handler قطعی close editor فرض نکن.
-- هیچ close-time HTTP payload یا XML response در این run کشف نشد.
-- Run 98 برای trace کردن 0x004BCA88 و slotهای teardown به workflow افزوده شد.
+## FillImageField direct caller established (2026-11-28)
 
-## اصلاح برداشت از Run 98 — 2026-11-14
+The WordConfig artifact 15279881376 confirms FillImageField at 0x004BC30C has two direct callsites, both inside FillTextField: 0x004BC9CB and 0x004BCA10. FillTextField therefore dispatches to image-field handling under two branches. This does not connect the separate "No sign data...FillImageField..." diagnostic to GetCaptionItemFont's empty SignData branch; that attribution remains open. The next run decodes the FillImageField field-name/type literals and traces FillTextField callers.
 
-- `0x004CDB54` نام TD32 آن `TWordViwer.QuitWord` است. propertyای از OLE را به رشته تبدیل می‌کند و literal ناشناختهٔ `0x004CDC14` را در آن جست‌وجو می‌کند. وجود literal نتیجه False و نبود آن True می‌دهد؛ caller در حالت True به شاخه‌ای با `TWordApplication.Quit` و interface calls می‌رود. متن literal هنوز decode نشده است.
-- `0x004C5D68` نام نمادین `TWordViwer.SetDocCaption` دارد. بدنه دو property از OLE می‌خواند و در `viewer+0x4C/+0x4D` ذخیره می‌کند؛ نام و رفتار دقیق propertyها باز است.
-- `0x004BCA88` در واقع `TWordViwer.GetXmlFieldInfo` است (procedure بزرگ 12,688 بایتی)، نه helper اختصاصی close. در `GetCaptionItemFont` و `WordAppDocumentBeforeClose` فراخوانی می‌شود.
-- `WordAppDocumentBeforeClose` مقادیر field را از مجموعه‌های `+0xE8/+0xEC` پردازش می‌کند و سپس `GetXmlFieldInfo` را فراخوانی می‌کند؛ اما ثبت آن به‌عنوان رویداد عادی بستن سند هنوز اثبات نشده است.
-- Run 99 برای decode literal شرط و بررسی interface tableها اضافه شده است.
 
+## TCaptionItem vtable attribution correction (2026-11-28)
 
-## Run 101 — تفکیک شرط فعال‌سازی Office از چرخه بستن سند (2026-11-15)
+Correction to the immediately preceding IXMLFieldType attribution: TD32 names GetCaptionItemFont (0x004C19C0) with a TCaptionItem parameter, and the +0xB4/+0xB8 indirect calls in that procedure dereference the TCaptionItem parameter's vtable. They are not proven IXMLFieldType getters. The dynamic delimiter is supplied by the interface pointer stored in the TCaptionItem record at +0xB8; +0xB4 supplies per-segment metadata/encoding. The exact interface type remains under crosswalk. Exact property names remain unresolved. GetXmlFieldInfo at 0x004BCA88 separately returns IXMLFieldType for the document field-map path and must not be conflated with the TCaptionItem parser interface. A new symbol search targets TCaptionItem/GetCaptionItemFont.
 
-- GitHub Actions workflow run #101 با شناسه `43680106253` روی commit `cdf542e4bd486a63d92a1b26c41a05f30028ae70` با موفقیت پایان یافت؛ artifact `14148322936` دریافت و بررسی شد.
-- خطای Run 100 صرفاً از فراخوانی scanner بدون آرگومان selector لازم بود؛ workflow با selector صریح `*` اصلاح شد و Run 101 کامل شد.
-- literal در `0x004CDC14` اکنون decode شده است: `Activation` (UTF-16LE). تابع `TWordViwer.QuitWord` در `0x004CDB54` این substring را در رشته‌ای که از property شیء OLE در `viewer+0x44` می‌خواند جست‌وجو می‌کند.
-- اگر `Activation` پیدا شود، `QuitWord` مقدار False می‌دهد؛ اگر پیدا نشود، True می‌دهد. در caller یعنی `OnTmrAutoSave`، نتیجه True شاخه‌ای را فعال می‌کند که پیام `<Office LISENCE>: Word is not activated. Close Method.` را ثبت/نمایش می‌دهد و سپس `TWordApplication.Quit` را فراخوانی می‌کند. بنابراین این شاخه کنترل فعال‌سازی Office و خروج از Word است؛ مدرکی برای ذخیره سند یا ارسال آن به Almas Gam نیست.
-- در resourceهای BPL، فرم `TEmSettingForm` شامل کنترل‌های `rbAutoSave`، `rbDontSave`، `chkDntAskForSave` و `cbbAutoSaveInterval` است. این‌ها وجود تنظیمات ذخیره خودکار/عدم ذخیره و فاصله زمانی را ثابت می‌کنند، اما به‌تنهایی نشان نمی‌دهند که کدام گزینه در نصب کاربر فعال بوده یا مسیر ثبت نهایی نامه چگونه عمل می‌کند.
-- یک مسیر جدا در ماژول `uSendLog` شناسایی شد: `TfrmShowAutoSaveFiles.WordAppDocumentBeforeClose` در `0x005EC580`، تابع `CloseWordApp` در `0x005EBDA8` را فراخوانی می‌کند؛ caller دیگر `btnShowFileClick` است. نام کلاس، فرم `TfrmShowAutoSaveFiles` و callerهای مستقیم نشان می‌دهند این handler متعلق به پنجره نمایش فایل‌های AutoSave است، نه اینکه لزوماً handler اصلی ویرایش نامه باشد. بدنه CloseWordApp روی مجموعه‌ای از اشیای Word/Document loop می‌زند و متدهای interface را صدا می‌زند؛ معنای دقیق هر slot هنوز resolve نشده است.
-- این مسیر جدا را نباید با `TWordViwer.WordAppDocumentBeforeClose` در `0x004CCBBC` یکی دانست. دومی همچنان فقط caller مستقیم شناخته‌شده `FillImgFldsForPrint` دارد.
-- نتیجه منفی پابرجاست: Run 101 هیچ close-time POST تازه، payload نهایی، یا اتصال اثبات‌شده‌ای از `CloseWordApp` به پاسخ HTTP ارائه نکرد.
-- گام بعد: trace بدنه `TEmSettingForm` و ذخیره/خواندن گزینه‌های AutoSave، resolve کردن interface slotهای `CloseWordApp`، و بررسی اینکه callbackهای ثبت‌شده در WordViewer چگونه به مسیر پاسخ نهایی `EditWordDocument` می‌رسند. تا آن زمان production handler یا close protocol حدس زده نشود.
 
+## TXMLFieldType property getter / adjustor-thunk map (2026-11-28)
 
-## Run 102 — AutoSave settings and separate AutoSave viewer lifecycle
+The WordResponseXML symbol table and procedure bodies identify these getter pairs:
 
-- GitHub Actions run #102 (43681595513, commit 168793fd5e2dfaeff6036894409e7a5385944d31) completed successfully; artifact 14148712060 was inspected.
-- TEmSettingForm.chkDntAskForSaveClick at 0x005EAA20 opens the current-user registry hive (0x80000001, HKCU) and performs multiple registry value writes. The values include settings associated with controls at instance offsets +0x3E0, +0x3D8, +0x3C4, +0x3C8, +0x3CC, and the AutoSave interval control at +0x3F4. For interval values 1–5 it multiplies a lookup-table value by 1000; otherwise it writes 0x2710 (10000 ms). Registry value names and complete semantic mapping still require resolving the referenced string constants and registry helper APIs.
-- The settings resource confirms controls rbAutoSave, rbDontSave, chkDntAskForSave, chkSaveIOxmls, and cbbAutoSaveInterval. This proves the UI exposes AutoSave-related options; it does not prove which options were selected in the user's session or how the main editor's final registration works.
-- TEmSettingForm.FormCreate at 0x005EAD94 delegates to inherited form creation, then invokes helper 0x00402A50 and 0x0040496C; those helper semantics and the exact read-side settings mapping remain unresolved.
-- The small btnOkClick handler at 0x005EAA14 calls TCustomForm.Close via thunk 0x00404E84; it does not itself show persistence logic. The checkbox click handler is the one containing registry operations.
-- The separate TfrmShowAutoSaveFiles.FormClose at 0x005EBF20 is called from its own Delete/FormCreate/finalization paths. Its WordAppDocumentBeforeClose callback at 0x005EC580 calls CloseWordApp only when a document interface's first word equals 0x2E; this is tied to the AutoSave-files viewer, not proven to be the main Word editor's close event.
-- CloseWordApp at 0x005EBDA8 iterates a Word Documents collection, conditionally inspects/updates document items, and invokes interface slot +0x29C; exact COM method semantics remain unresolved. It does not establish an HTTP POST or final registration payload.
-- No evidence in Run 102 links these registry settings or the AutoSave viewer teardown to the main editor's final Almas Gam registration request. Keep that protocol unknown until a concrete caller/payload/response chain is found.
-- Next target: resolve registry helper APIs and string constants to map each setting key/value; separately resolve the +0x29C Word interface slot and identify actual event registration/dispatch for the main viewer's BeforeClose callback. Continue tracing the main editor's save/close-to-HTTP response path without conflating it with the AutoSave viewer.
+| Property | Getter body | Interface adjustor thunk |
+|---|---:|---:|
+| Mimetype | 0x00478568 | 0x00474EF0 |
+| Encryption | 0x004786A4 | 0x00474EF5 |
+| Separator | 0x004787F0 | 0x00474EFD |
+| Concator | 0x0047893C | 0x00474F05 |
+| ParamId | 0x00478A84 | 0x00474F0D |
+| IsNew | 0x00478BC8 | 0x00474F15 |
 
+The Mimetype entry at 0x00474EF0 is a direct JMP; the remaining getter stubs at 0x00474EF5/0x00474EFD/0x00474F05/0x00474F0D/0x00474F15 first add -0x50 to EAX, then jump to their getter bodies. This is a concrete interface-adjustor pattern. Semantically, Get_Encryption is the likely source for the per-field urlencoded/base64 selector, and Get_Concator is the likely SignData delimiter getter. The parser's +0xB4/+0xB8 slots are consistent with Encryption/Concator respectively, but the actual interface table entries are still being scanned; do not call the slot mapping final until those entries are matched.
 
-## Run 103 — registry settings and Word lifecycle follow-up (2026-11-15)
 
-- GitHub Actions run #103 (run ID `43682606812`, commit `b0f92c0f3298b1d92b41906691e84960f75f6ee7`) completed successfully: 36/36 steps; artifact `14149148019` (`emwat-word-lifecycle-analysis`).
-- The settings handler `TEmSettingForm.chkDntAskForSaveClick` at `0x005EAA20` confirms a current-user registry flow: it creates/uses a registry object, selects root `HKEY_CURRENT_USER` (`0x80000001`), opens `Software\\Emwat\\Dynamic Config`, writes integer and Boolean values, then releases the registry object. The IAT/thunk map identifies `0x00404414` as `TRegistry.WriteInteger(UnicodeString, Integer)` and `0x00404424` as `TRegistry.WriteBool(UnicodeString, Boolean)`.
-- Confirmed value names extracted from the Delphi UTF-16 string headers: `Logging Level`, `Save I/O Trace Files`, `Background Priniting` (original spelling), `Dont Ask Save On Print`, `Save Before Print`, and `AutoSaveInterval`.
-- Handler mapping from the observed writes: component/object offsets `+0x3E0` → integer `Logging Level`; `+0x3D8` → Boolean `Save I/O Trace Files`; `+0x3C4` → Boolean `Background Priniting`; `+0x3C8` → Boolean `Dont Ask Save On Print`; `+0x3CC` → Boolean `Save Before Print`; `+0x3F4` → integer `AutoSaveInterval`. For interval selection values 1–5, the selected lookup-table value is multiplied by 1000 before writing; other values write 10000 ms. This is the save-side mapping; don't assume startup reads use the same helper path until found.
-- Corrected a prior lead: `TEmSettingForm.FormCreate` at `0x005EAD94` calls `0x00402A50` (`user32!GetDesktopWindow`) and `0x0040496C` (`TWinControl.SetParentWindow`), not registry-read routines. Its short body does not load the persisted settings. The exact settings-load path remains unresolved.
-- The `BeforeSave` callback body still performs a prompt and may dispatch the 3-argument Word `Close` overload through interface slot `+0x29C`; direct CALL xref scans do not resolve its callback wiring because the stored function pointer is assigned as data in `OnTmrAutoSave`. This is evidence of callback pointer storage, not yet proof of the COM event-sink ABI or final server registration.
-- All four `TWordDocument.Close` overload wrappers were traced. The no-argument overload dispatches slot `+0x4D4`; overloads with one, two, or three optional arguments dispatch slot `+0x29C`. TD32 direct-call scans show no direct CALL xrefs for these wrappers; raw pointer matches occur in debug metadata, so do not infer which overload is used by the main editor solely from those scans.
-- No verified close-time HTTP POST, response payload, or final Almas Gam registration operation was found. The user's observed behavior (closing Word without manually pressing Save still registers the document) remains an important runtime fact to reconcile, not a protocol proven by this static trace.
-- Next targets: locate the *read-side* registry operations for `Dynamic Config` and the actual settings form initialization; trace callback record consumption / COM connection-point wiring around `OnTmrAutoSave`; identify real main-editor close and final local HTTP request/response chain. Keep the AutoSave files viewer's separate close handler isolated from the main editor.
+## TXMLFieldType getter-label mismatch — body strings take precedence
 
+The first body-level attribute strings contradict several TD32 getter labels:
+- TD32 Get_Encryption at 0x004786A4 passes the literal at 0x0047871C, decoded as "mimetype".
+- TD32 Get_Separator at 0x004787F0 passes 0x00478868, decoded as "encryption".
+- TD32 Get_Concator at 0x0047893C passes 0x004789B4, decoded as "separator".
 
-## Handoff — after Run 104 (2026-11-15)
+Therefore do not map interface slots from TD32 method names alone. The literal passed to the XML attribute accessor at 0x0044B4C0 is the current body-level evidence. The +0xB4/+0xB8 slot mapping is still open; +0xB4 plausibly returns the encryption selector, and +0xB8 plausibly returns the separator delimiter, but the interface table must confirm. The "concator" attribute may be read by a later getter (the 0x00478A84/0x00478BC8 bodies have not yet had their string literals decoded).
 
-Run #104 (`43683614577`) completed successfully (37/37); artifact `14150300042`.
 
-Important new validation notes:
-- Registry-related imports exist (Win32 `RegOpenKeyExW`/`RegQueryValueExW` and Delphi `TRegistry` read/write APIs), but the first scanner only searched direct calls to executable thunks and found zero sites. This does not prove absence of registry reads.
-- The first post-read code range `0x004B7CFA–0x004B809D` decoded zero instructions because it starts in non-code data. The observed valid continuation is `0x004B7DE1`.
-- Commits `743e6378` and `a4027a70` add IAT-indirect CALL/JMP and pointer-reference scanning and correct the post-read range. Check the latest workflow run/artifact before drawing conclusions.
+## 2026-11-29 — seven-lane parallel closure continuation
 
-Do not claim the registry startup read path, main-editor close event sink, close-time HTTP request, or final Almas Gam registration payload has been resolved. Continue with the latest workflow output.
+- Expanded .github/workflows/emwat-parallel-closure-next.yml from four to seven independent read-only analysis jobs. New jobs: sign-data-producer, image-file-lifecycle, and gdiplus-dispatch-closure; existing XMLRTL, SignData caption, WordConfig, and print-worker lanes remain intact.
+- Workflow expansion commit: ec331aea0faf002f36aec9361c6273812271d00d. The change is on work/parallel-closure-2026-11-28; it does not alter runtime behavior or merge PR #6.
+- The indirect-VMT scanner source currently has the safe intermediate module_desc expression and no escaped quote sequence inside the f-string. The earlier CI SyntaxError was recorded at line 78 in the prior run; the fetched current source is already corrected. Re-run the expanded workflow and inspect each artifact before treating this as closed.
+- Seven lanes and their boundaries are listed in docs/SEVEN-LANE-CLOSURE-2026-11-29.md.
+- This workflow is static PE/TD32 analysis only. Do not claim live Almas acceptance, Windows output parity, printer/scanner acceptance, or TIFF/SignData byte parity. Keep PR #6 Draft/open/unmerged.
+- The connector's commit-to-workflow-runs lookup only reports pull-request-triggered runs; an empty result for the push commit is not evidence that the push workflow did not run. Verify through Actions UI or a run-list endpoint before reporting CI status.
 
-## Winux/Wine live validation checkpoint — 2026-11-15
 
-The detailed evidence is recorded in [WINUX-RUNTIME-VALIDATION.md](WINUX-RUNTIME-VALIDATION.md). This checkpoint separates observed behavior from assumptions:
+## 2026-11-29 — closure workflow failure diagnosis and repaired run
 
-- **User-observed / runtime-confirmed:** the Windows installer was run through Winux Engine in the managed `emwat` prefix; Winux recorded installer status `SUCCESS` (verification remained `PENDING`). This is installation success, not proof of full application compatibility.
-- **Runtime-confirmed:** `EmwatService.exe` and `EmwatAgent.exe` were present as running Wine processes under the normal desktop user, not root. Their logs report Service startup/listening on port 1984 and Agent startup. Winux's own process/service listings did not track these processes.
-- **Runtime-confirmed:** `127.0.0.1:1984` was listening. A plain GET to `http://127.0.0.1:1984/` returned `HTTP/1.1 200 OK`, `Content-Length: 0`, and an `IDHTTPSESSIONID` cookie header. The socket was attributed by `ss` to `wineserver`, not directly to either Windows executable.
-- **Strict interpretation:** this GET proves only that the loopback HTTP listener answered at that time. It does not validate `?heartbeat`, `?init`, POST dispatch, browser messaging, XML method handling, Word document round-trip, or Almas Gam registration.
-- **Runtime-confirmed:** host CUPS scheduler was running but `lpstat -t` reported no destinations/queues. GAM-related files `winzvprt5.sys`, `zvprt5.ini`, and `spool/drivers/x64/zvprt1.gpd` were present in the Wine prefix. This proves file presence only—not Windows spooler registration, printer enumeration, or successful printing.
-- **Unknown:** whether the GAM virtual printer can function under Wine, whether it can be replaced by a Linux/CUPS implementation, and what exact print data/protocol it consumes. Do not infer failure solely from the absent CUPS queue or infer success from the installed driver files.
-- **Next runtime probe:** inspect the results of GET/HEAD/OPTIONS/POST against the root endpoint and the service/agent binaries/configuration for endpoint clues. Do not send fabricated XML to production method handlers. Continue with a harmless test letter and sanitized browser Network metadata before attempting the real Almas Gam workflow.
+- Historical runs #70 (46187432592) and #71 (46187515863) completed successfully with the original four lanes; all four jobs passed and each run produced four non-expired artifacts.
+- Runs #72–#76 (46189053468, 46189115692, 46189118891, 46189121357, 46189124249) failed before job creation; GitHub returned no jobs and no artifacts for these runs.
+- Root cause found in the workflow source: sign-data-producer was accidentally placed at root indentation rather than under jobs:. The workflow therefore failed validation before job creation. The three new lane keys are now consistently nested under jobs:.
+- The push.paths allowlist was also incomplete: it omitted tools/list_td32_symbols.py and bpl-analysis/EmwatMethods-import-and-caller-trace.md, both referenced by job commands. Both paths are now included.
+- Repair commit: f6d8b2aa195a6e25443ff414974ee2c369f071c4. The push automatically created run #77 (46189425303); GitHub has parsed seven separate jobs: XMLRTL, SignData caption, WordConfig, print worker, SignData producer, image-file lifecycle, and GDI+ dispatch. At handoff time all seven were in progress; final conclusions and artifacts are pending.
+- A manual workflow_dispatch was not separately invoked: the corrective push triggered the configured push event and produced the seven-job run. Do not report the run as green until all seven jobs complete and all artifacts are reviewed.
+- The three main project workflows on commit 3d9b81f (Python Bridge, GTK Desktop, Debian Package) passed independently. PR #6 remains Draft/open/unmerged. No runtime behavior was changed.
 
-This Wine runtime experiment is a reverse-engineering aid only. The product target remains a native Linux implementation; do not make Wine or Windows kernel printer drivers dependencies of the final architecture.
 
-## Winux HTTP method and binary-string checkpoint — 2026-11-15
+## Run #77 interim artifact review — 2026-11-29
 
-New runtime evidence and executable-string findings are recorded in:
-- [WINUX-RUNTIME-VALIDATION.md](WINUX-RUNTIME-VALIDATION.md)
-- [HTTP-LOCAL-API-ANALYSIS.md](HTTP-LOCAL-API-ANALYSIS.md)
+Run 46189425303 has now completed five of seven lanes successfully: xmlrtl-contract, sign-data-caption, sign-data-producer, image-file-lifecycle, and gdiplus-dispatch-closure. WordConfig and print-worker remain in progress at the latest poll. Five artifacts are present and have been downloaded for static review; do not mark the full run green yet.
 
-Key facts:
-- GET, HEAD, OPTIONS and POST to only `http://127.0.0.1:1984/` each returned `200 OK` with an empty body. GET/HEAD/POST showed an `IDHTTPSESSIONID` cookie header; OPTIONS did not in the captured output.
-- These root-path probes used no valid EMWAT application request. They do **not** establish CORS support, XML parsing, POST dispatch, heartbeat/init behavior, or document workflow success.
-- `EmwatService.exe` contains Indy HTTP server/session symbols, `IDHTTPSESSIONID`, HTTP method-override strings, a port-1984 bind-failure message, and a service termination marker `{2EC42BF4-EA08-4476-AB86-466763F80E9A}_TERMINATE_EM_SERVICE_`.
-- `EmwatAgent.exe` contains localhost/127.0.0.1 strings, Word connection/open-document/sign-insertion error messages, and `TLoginCredentialService` RTTI/symbol strings. These are static string/RTTI observations, not proof those code paths executed in the current session.
-- No matching Emwat-named config files with the searched extensions were found in the searched ProgramData/AppData locations; this is not proof that no configuration exists elsewhere.
+Evidence notes from the downloaded artifacts:
+- SignData producer: LoadDocument at 0x005EE961 is a direct caller of 0x004B7724. The additional requested addresses 0x004B790A, 0x004B7AEB, and 0x004B7B2F have no direct CALL xrefs in the artifact, consistent with internal control-flow targets rather than independent call targets. The exact store into TWordViwer+0xF4 still needs confirmation in the procedure body; the producer-to-field chain is not closed.
+- Image lifecycle: 0x004AFE88 and 0x004AFEB8 are six-byte import-jump wrappers through IAT slots 0x00630D34 and 0x00630D1C. The ImageGear import crosswalk separately identifies IG_save_file and IG_image_is_valid nearby, but the exact wrapper-to-import slot pairing must be reconciled before attributing them. This is not yet a complete file create/consume/cleanup chain.
+- GDI+ dispatch: the three candidate interface tables at 0x004846C0, 0x00484B70, and 0x00485B08 contain ordered absolute-VA entries targeting wrapper bodies. The GDI+ import crosswalk identifies GdipSaveAddImage (IAT 0x006307CC), GdipSaveAdd (0x006307D0), GdipSaveImageToStream (0x006307D4), GdipSaveImageToFile (0x006307D8), GdipDisposeImage (0x006307DC), and GdipLoadImageFromFile (0x006307EC). This improves the dispatch crosswalk, but does not yet prove the runtime Save/SaveAdd/finalization order or TIFF frame order.
+- The artifacts are static-analysis outputs only. They do not prove runtime SignData decoding, WordConfig behavior against live Almas, physical printing/scanning, or Windows/Linux byte parity.
 
-**Resume:** inspect `?heartbeat` and `?init` safely; identify root handler/session creation; trace Agent heartbeat and Word automation failure/success paths; then capture sanitized metadata for a real browser-originated request. Do not send fabricated payloads to real application methods. Do not treat generic empty 200 responses as API compatibility.
 
+## Run #77 final result and Print Worker follow-up — 2026-11-29
 
-## Cross-project Winux update — 2026-11-15
+- Run #77 (`46189425303`) completed with all seven jobs successful and seven non-expired artifacts. This supersedes the interim five-of-seven/two-pending status recorded above.
+- The Print Worker job completed successfully; its downloaded artifact was inspected locally. The extended indirect-call scan found five SeparateImages sites at `0x004A0470` (+0x48), `0x004A04BA` (+0x70), `0x004A04F9` (+0x74), `0x004A0507` (+0x5C), and `0x004A0568` (+0x58).
+- New detailed analysis: `docs/PRINT-WORKER-GDIPLUS-VMT-2026-11-29.md`. Important correction: wrapper symbols and native call targets reveal a semantic mismatch in part of the current GDI+ import crosswalk. Do not treat the native-call map or VMT slot mapping as fully closed until the IAT/imports and object interface ownership are revalidated.
+- The workflow is static analysis only. Live Almas, physical printer/scanner, TIFF frame ordering, and Windows/Linux byte parity remain acceptance gates. PR #6 remains Draft/open/unmerged.
 
-Reviewed the latest Winux Engine development context and recorded the transferable findings in [WINUX-RUNTIME-VALIDATION.md](WINUX-RUNTIME-VALIDATION.md). Reusable patterns include the ServiceBackend contract and injected systemd-user backend, separation of ServiceManager from ProcessManager, read-only diagnostics, symlink-safe prefix/path handling, and explicit x86/x64 WoW64 detection. The latest Winux working-tree context reports 216 passing tests, but the public Winux GitHub docs may lag those local changes.
 
-Use these capabilities only as optional Wine-test infrastructure and as design patterns. Do not make Winux or Wine a dependency of EMWAT-Linux's native product architecture. In particular, do not equate a Winux-managed Linux user service with Windows Service Control Manager support, and do not assume the already-observed EMWAT Wine processes are tracked by Winux until verified.
+## 2026-11-29 — GDI+ import/wrapper reconciliation correction
 
+The dedicated audit `docs/GDIPLUS-IMPORT-WRAPPER-RECONCILIATION-2026-11-29.md` supersedes any earlier wording that described the SeparateImages Save/SaveAdd slot map as fully closed. The PE import descriptor and raw six-byte jump thunks now establish: `0x00481C5C -> GdipDisposeImage`, `0x00481C64 -> GdipSaveImageToFile`, `0x00481C6C -> GdipSaveImageToStream`, `0x00481C74 -> GdipSaveAdd`, and `0x00481C7C -> GdipSaveAddImage`. Several TD32 labels/wrapper signatures disagree with those destinations and with their argument shapes. The five SeparateImages sites support initial-save / frame-query / SelectActiveFrame / SaveAdd(image) / final-Flush hypotheses, but the live object-to-table mapping is still unproven. No runtime implementation changes are permitted from this static evidence alone.
 
-## Run 113 — startup registry read located (2026-11-15)
 
-Workflow #113 succeeded (run ID `43688755518`, artifact `14151906706`). The earlier “startup settings-read path unresolved” note is superseded: the main `TWordViwer` constructor at `0x004D0D24–0x004D0FE6` opens `HKCU\\Software\\Emwat\\Dynamic Config` and reads four values:
-- `Background Priniting` → Boolean field `+0x3C`, default true.
-- `Dont Ask Save On Print` → Boolean field `+0x3D`, default true.
-- `Save Before Print` → Boolean field `+0x3E`, default false.
-- `AutoSaveInterval` → integer field `+0x88`, default 0 and minimum 10000 ms.
+## 2026-11-29 — GDI+ TIFF dispatch correction and ownership closure
 
-Reads are guarded by `ValueExists`; values are loaded with `ReadBool` / `ReadInteger`. `Logging Level` and `Save I/O Trace Files` are not handled in this constructor. Do not infer timer/save semantics solely from the interval field.
+A direct PE export-directory parse establishes that `0x0064AF00` is part of the Export Address Table, not a method/VMT table. EAT names correct the earlier TD32 misattribution: Save(filename, image format, encoder parameters) at `0x00490A18`; SaveAdd(image, encoder parameters) at `0x00490A84`; SaveAdd(encoder parameters) at `0x00490AE8`; SelectActiveFrame at `0x00490B28`. Their wrapper bodies agree with the IAT-resolved GDI+ APIs.
 
-**Still unresolved:** main-editor close callback semantics, close-time HTTP request/response, and final Almas Gam registration payload. Preserve the user's observed fact that closing Word without pressing Save registers the document; static analysis has not yet explained the mechanism.
+The TGPImage VMT is `0x00484780`; its interface table at `0x00484704` specifies vtable `0x00484678` and interface offset `0x14`. This matches the constructor return-pointer adjustment in SeparateImages. The exact callsite slots are now located in that vtable: +0x48 (`0x004846C0`), +0x70 (`0x004846E8`), +0x74 (`0x004846EC`), +0x5C (`0x004846D4`), +0x58 (`0x004846D0`). +0x48/+0x5C/+0x58 now map to Save / SaveAddImage / SaveAdd and their exact GDI+ native APIs. +0x70/+0x74 thunk target verification remains in progress. No Linux runtime changes. Full evidence: `docs/GDIPLUS-IMPORT-WRAPPER-RECONCILIATION-2026-11-29.md`.
 
 
-## Registry follow-up — Runs 116–117 (2026-11-15)
+## 2026-11-29 — Full TGPImage TIFF dispatch closure
 
-Runs #116 (`43699248792`) and #117 (`43703253785`) succeeded (37/37 and 38/38 steps). The new artifact identifies `TETracer.GetUniquePostfix` as a registry **write** path: create `TRegistry` (`0x00467C99`), set root to HKCU (`0x00467CB7`), call `WriteBool` (`0x00467D63`) and `WriteInteger` (`0x00467D75`). The value-name strings at `0x00467F2C` and `0x00467F64` are not yet decoded. The `0x00466D16` hit is only a raw pointer reference; its surrounding bounded trace is incomplete. Do not claim that either path reads `Logging Level` or `Save I/O Trace Files`.
+The final parallel artifact resolves all five SeparateImages indirect slots through the verified TGPImage interface vtable at `0x00484678`:
 
-**Resume target:** extract complete procedure boundaries/disassembly for `TETracer.GetUniquePostfix` and decode the two string arguments, then locate actual `ReadBool` / `ReadInteger` consumers for the remaining settings. Do not disturb the established Run 113 read-side mapping. The main Word close-to-Almas registration chain remains unproven.
+- `+0x48` → `TGPImage.Save(UnicodeString, IGPImageFormat, IGPEncoderParameters)` → `GdipSaveImageToFile`.
+- `+0x70` → `TGPImage.GetFrameCount(GUID)` → `GdipImageGetFrameCount` (wrapper `0x0049021C`, thunk `0x00481D04`, IAT `0x00630788`).
+- `+0x74` → `TGPImage.SelectActiveFrame(GUID, UINT)` → `GdipImageSelectActiveFrame` (wrapper `0x00490B28`, thunk `0x00481D0C`, IAT `0x00630784`).
+- `+0x5C` → `TGPImage.SaveAdd(IGPImage, IGPEncoderParameters)` → `GdipSaveAddImage`.
+- `+0x58` → `TGPImage.SaveAdd(IGPEncoderParameters)` → `GdipSaveAdd`.
 
+Constructor provenance is also closed: `0x0048FF60` converts the UnicodeString path with `rtl230.bpl!@System@@UStrToPWChar`; the false embedded-color-management flag at both SeparateImages constructor sites selects `GdipLoadImageFromFile` (not the ICM variant); the object is converted to its interface subobject with offset `0x14`; `IntfCopy` and `IntfClear` manage the interface locals. The VMT interface entry's vtable pointer and offset match this exactly.
 
-## Handoff — parallel reverse-engineering checkpoint (2026-11-15)
+This establishes the static native sequence: **Save(MultiFrame) → GetFrameCount → SelectActiveFrame → SaveAddImage(FrameDimensionPage) for each additional frame → SaveAdd(Flush)**. Encoder GUID/value semantics and runtime file/Almas acceptance remain separate gates. No Linux runtime implementation was changed from static evidence.
 
-Continue autonomously; no user input is required for the current static-analysis work.
+Analysis workflow run: https://github.com/meicamghe/EMWAT-Linux/actions/runs/46226716628
+Detailed evidence: `docs/GDIPLUS-IMPORT-WRAPPER-RECONCILIATION-2026-11-29.md`.
 
-### Latest workflow results
 
-- Word lifecycle #121: run 43707049641, successful; artifact 14158949168.
-- Word request lifecycle #3: run 43709706063, successful 13/13; artifact 14159833681.
-- Registry settings #4: run 43709607471, successful; artifact 14159692702.
-- Filename/temp cleanup #7: run 43709510495, successful; artifact 14160380463.
-- Python bridge #42: run 43709846976, successful; 45 tests.
 
-### Critical findings to preserve
+## 8. Encoder GUIDs, TIFF codec cache, and exact save flags
 
-- Main Word callback record installs 0x004CD154 at +0x80. Its TD32 symbol is WordAppDocumentBeforeSave, but its log strings say OnBeforeClose. It displays the custom Persian register-changes prompt and calls Document.Close through interface slot +0x29C on non-cancel paths. The exact COM event-slot name remains unproven.
-- The separate routine 0x004CCBBC (symbolized WordAppDocumentBeforeClose) is not the pointer installed in the main event record.
-- Dynamic Config reads are now mapped: Background Priniting, Dont Ask Save On Print, Save Before Print, AutoSaveInterval, Logging Level, Save I/O Trace Files. TETracer's Created IO Trace Count is a 15-count trace quota.
-- Image/print settings use HKCU\SOFTWARE\Emwat\PrintParams with mLeft/mTop/mRight/mBottom, Posotion, Size, PrintRange.
-- Exported CloseAllWords (0x0044AE98) enumerates Word windows and may execute taskkill.exe /f /im WINWORD.EXE; it then calls exported RemoveTempFiles (0x0044AD30), which uses DeleteTempRAW (0x0044B0F8) to remove temp-file masks. Exported GetFileVersion is at 0x0044B2DC. The external service caller is unknown; do not equate this cleanup API with the user's main-editor close action.
-- Packet-level timing confirms one long-lived EditWordDocument request: body complete at 0.002154 s, first response byte at 54.560037 s, gap 54.557883 s; the response transfers in about 1.362 ms. The returned DOC is rewritten: input 872,960 bytes; estimated complete response 875,008 bytes (+2,048); OLE first-directory-sector pointer 1698 → 1702 at offset 48. The exact Word/COM release event is still unresolved.
-- LoadDocument writes wordBody bytes directly to a temporary stream. Base64Decode at 0x004B7E44 uses [ebp-8], not the wordBody argument. Do not claim this call decodes wordBody.
-- The successful LoadDocument path writes AResponseInfo.ContentText and calls WriteContent. Exact timing relative to Word close remains unresolved.
+The parallel encoder artifact resolves the GUID indirections (the values at 0x0062A804/84C/810 are pointers, not inline GUIDs):
 
-### Python bridge
+| Pointer slot | GUID address | GUID | Meaning |
+|---|---:|---|---|
+| 0x0062A804 | 0x00628228 | 292266FC-AC40-47BF-8CFC-A85B89A655DE | GDI+ EncoderSaveFlag |
+| 0x0062A84C | 0x00628198 | E09D739D-CCD4-44EE-8EBA-3FBF8BE4FC58 | GDI+ EncoderCompression |
+| 0x0062A810 | 0x00628168 | 7462DC86-6180-4C7E-8E3F-EE7333A7A483 | FrameDimensionPage |
 
-- Heartbeat returns captured TickTack.
-- Init route returns the 994-byte capture-matched script with dynamic local port and allowlisted parent origin.
-- response-word success serializer is implemented.
-- allowed_origins is for the local XHR Origin; allowed_parent_origins is for the Almas page Referer.
-- Python CI is green with 45 tests. There is still no production EditWordDocument handler or LibreOffice integration.
+The TGPImageCodecInfo enumeration compares native codec FormatId values with image-format GUIDs and fills BSS cache slots:
 
-### Next autonomous work
+| Image format GUID VA | Format | Cache global |
+|---|---|---:|
+| 0x006280B8 | BMP | 0x0062B32C |
+| 0x006280E8 | JPEG | 0x0062B330 |
+| 0x00628108 | GIF | 0x0062B334 |
+| 0x00628118 | TIFF | 0x0062B338 |
+| 0x006280F8 | PNG | 0x0062B33C |
 
-1. Continue the request-lifecycle workflow around LoadDocument helper calls and event-sink slot mapping.
-2. Resolve the DeleteTempRAW caller through unit initialization/finalization tables or indirect references.
-3. Finish image/print registry value mapping and temp cleanup helper semantics.
-4. Keep all conclusions evidence-tagged: the long-lived XHR is confirmed, but the exact Word close callback that releases it and the parent page's final Almas POST still need proof.
-5. Translate only confirmed contracts into the native Linux bridge and LibreOffice integration.
+The PE EAT corrects another TD32 label shift: 0x0048EDA8 is TGPImageFormat.InitializeCodecs; 0x0048ED8C is TGPImageFormat.GetTiff, and it copies the TIFF cache interface at 0x0062B338. Nearby exports are GetCodecId=0x0048ED18, GetGif=0x0048ED28, GetGuid=0x0048ED44, GetJpeg=0x0048ED54, GetPng=0x0048ED70, GetTiff=0x0048ED8C. The previous TD32 labels in this range are shifted and must not be used as the export-name source.
 
+The encoder parameter values in SeparateImages now have exact GUID semantics:
+- EncoderCompression = 2 → LZW.
+- EncoderSaveFlag = 18 → MultiFrame on the initial Save.
+- EncoderSaveFlag = 23 → FrameDimensionPage for each additional page.
+- EncoderSaveFlag = 20 → Flush in the final SaveAdd.
 
-### Request/response DOC evidence
+This closes the static GDI+ multipage TIFF sequence, including the TIFF codec identity. It does not yet establish byte-for-byte parity or live Almas acceptance.
 
-Pcap workflow #4 (run 43710628491, artifact 14159604189) confirms the returned application/msword document differs from wordBody. Input size is 872,960 bytes; the response capture decodes to 874,957 bytes with 68 Base64 characters missing (51 decoded bytes), giving an estimated complete size of 875,008 bytes (+2,048). The OLE header's first-directory-sector pointer changes from 1698 to 1702 at offset 48. Full-file equality is not authoritative because the response capture is incomplete.
+## 9. Word print worker sentinel is a separate completion stage
 
+THidePrintingThread.Execute (0x004A0E88) uses RTL FileExists (0x004032C0) to poll for JobFinishes.GAM (0x004A1784). The string has four literal references, all in this worker's wait loop; the BPL contains no matching producer reference. The producer is therefore outside this module and is likely in the GAM virtual-printer/monitor process, but that external ownership is not yet proven.
 
-### Dispatch address clarification — 2026-11-15
+The worker computes a deadline from the page count: Time + (30 + 2 × page_count) / 86400 days, i.e. 30 seconds plus 2 seconds per page. It polls with Sleep(10) (10 ms). If the sentinel remains absent, it checks OS version and invokes ShellExecuteW to run taskkill.exe /f /t /im zvprtsrv.exe, then net stop Spooler and net start Spooler (the newer branch uses the RunAs verb). The timeout message “TIFF Creation Timed Out. Check Doc Margins” is emitted on this worker path.
 
-Use this exact naming in future traces: public/exported TEmwatMethod.Invoke = 0x0046C9E0 (VMT slot +0x0C); inner dictionary/XML helper = 0x0046C82C (433 bytes; TD32 symbol says Invoke). The wrapper calls the helper at 0x0046CA67, then the subclass PerformMethod at VMT slot +0x10 / callsite 0x0046CA88. Do not describe 0x0046C82C as the public service dispatch entry.
+The .tif extension literal at 0x004A071C is separately referenced by SeparateImages; it is not the JobFinishes.GAM sentinel. The worker's timeout is therefore a printer-job completion wait, not the final GDI+ SaveAdd/Flush call. Do not port Windows process killing or global Spooler restart to Linux; implement a scoped per-job CUPS/IPP completion signal and bounded cleanup after the producer contract is established.
 
+Evidence: five-lane workflow run 46227178460, artifacts emwat-gdiplus-tiff-encoder-guid-codec-map and emwat-worker-output-sentinel-lifecycle.
 
-## Latest verified continuation — 2026-11-15
 
-- The captured `EditWordDocument` exchange now has a dedicated gap-aware report at `docs/PCAP-EDITWORD-DOCUMENT-ROUNDTRIP.md`. The response is a successful `response-word` envelope containing Base64 `application/msword` data. It differs from the submitted DOC in the intact prefix, but 17 TCP sequence gaps (68 bytes) prevent a full-file comparison.
-- The native protocol module includes a bounded `serialize_word_document_response` helper and synthetic tests. This is not yet wired to a production `EditWordDocument` handler or LibreOffice.
-- Latest verified CI snapshots: Python bridge run #42, 45 tests passed; native core run #104, normal tests 4/4 and sanitizer tests 4/4.
-- A separate `.github/workflows/analyze-recovery-store.yml` workflow is being executed to trace every `TfrmShowAutoSaveFiles` / `TfrmSendLog` procedure, callers, callback references, resources, and recovery-related embedded strings. Treat results as pending until run #2 artifact is checked.
-- Existing analysis branches remain independent: request parameters, PCAP timing, registry settings, Word event sink, wait/COM, filename normalization, Word lifecycle, native core, and Python bridge.
+## 2026-11-29 — Parallel reverse-engineering follow-up (Run #85 / Deep #56)
 
+The branch advanced to `80547b881bfd6364109d06f5b361f8c602d0b71c` before this follow-up. Run #85 (46228412666) passed all three jobs; Deep follow-up Run #56 (46227610621) passed all four; GDI+ ownership/codec Run #11 (46227178460) passed all five. The PR-triggered Debian package, GTK smoke, native image core, and Python bridge checks for the analyzed head also passed.
 
-## Recovery branch update — 2026-11-15
+New evidence is consolidated in `docs/PARALLEL-REVERSE-ENGINEERING-FOLLOWUP-2026-11-29.md`. Highlights: Word event-context callback records populate BeforeSave/NewDocument/WindowActivate and a conditional BeforeClose-or-BGPrint slot; BeforeSave has a direct write of 0xFFFF to its by-reference Cancel argument when TWordViwer+0x5E is zero. Scanner VerifyConstraints compares none/jpg/yes/no and stores normalized values at known object offsets, but XML property names remain unresolved. The ImageEn trace corrects a misleading acquisition label: 0x00624F4C is a decrement-and-return helper, while 0x004B0154 is an unresolved import thunk called from DoPrintingPanel. GAM printer configuration INI literals and profile/registry API imports are mapped; effective file paths and helper argument order still need confirmation.
 
-- Recovery form workflow run #2 (`43715017039`) completed successfully; artifact `14162835454`.
-- The form is `TfrmShowAutoSaveFiles` in module `uSendLog`; its separate Word Automation lifecycle is not the main editor's `TWordViwer` lifecycle.
-- Recovered literals: `*.easz` at `0x005EC49C` is passed from `lslFilesDblClick` to helper `0x004043BC`; `.easd` at `0x005EBD3C` is used in string construction inside `Delete`. Their exact roles remain under analysis.
-- Autosave helpers identified: `euGetAutoSavePass` (`0x00456B78`), `DoClearOldAutoSaveFiles` (`0x00456C0C`), `euClearOldAutoSaveFiles` (`0x00456C98`), and path/temp helpers under `Emwat.Sys`. The path/helper workflow run #2 (`43715620696`) is in progress; do not treat its results as final yet.
-- See `docs/RECOVERY-STORE-ANALYSIS.md` for confirmed evidence and unresolved items.
+No runtime implementation changed. Static evidence and passing CI do not replace live Almas, Word, physical printer, or scanner acceptance. PR #6 remains Draft/open/unmerged.
 
 
-## Recovery path workflow run #2 — verified
+### ImageEn acquisition edge closed (Run #56 artifact)
 
-- `analyze-recovery-paths.yml` run #2 (`43715620696`) succeeded; artifact `14162601983`.
-- `0x004043BC` is `TDirectory.GetFiles`; the UI and old-AutoSave cleanup both enumerate `*.easz`.
-- `0x004026B4` is `DeleteFileW`; the cleanup loop passes aged matching file paths to this API.
-- Local AppData helper uses `SHGetSpecialFolderLocation(CSIDL 0x1C)` and `SHGetPathFromIDListW`. Exact `.easz` root still unknown.
-- `euClearOldAutoSaveFiles` compares an age result with `0x18`; do not call it 24 days until the age helper confirms Delphi `TDateTime` units.
-- Run #3 (`43715933101`) extends traces for the age, password-read, path-construction, and process-cleanup helpers.
+Correction to the immediately preceding ImageEn note: `0x004B012C` is the actual `PKIECtrl23.bpl!TImageEnMIO.Acquire` thunk (IAT `0x00630D84`), called from `TfrmImageTools.InsertPicture` at `0x0050A364`. `0x004B0154` is `TImageEnMIO.PrintImage` (IAT `0x00630D70`) and belongs to `DoPrintingPanel`; `0x00624F4C` only decrements `0x0062B404`. Scanner selection, source configuration, ADF/duplex mapping remain open. Full note: `docs/PARALLEL-REVERSE-ENGINEERING-FOLLOWUP-2026-11-29.md`.
 
 
-## New confirmed recovery and request-schema findings — 2026-11-15
+## 2026-11-29 — Cross-document correction: Word event slots and scanner XML names
 
-- Recovery path workflow run #4 (`43716283296`) confirms `euGetWinTempPath` calls `kernel32!GetTempPathW` (`0x004027F8`); `euGetTempFileName` appends `temp-emwatASwf\\`. The AutoSave store is `%TEMP%\\temp-emwatASwf\\*.easz`.
-- Recovery password helper `euGetAutoSavePass` calls `GetUserNameW`; it returns the Windows account name, with fallback `@25*gamsign*25@` if the API fails.
-- Cleanup age is explicitly measured with `HoursBetween(Now, FileDateToDateTime(FileAge(path)))`; threshold is 24 hours, then `DeleteFileW`.
-- Recovery `Delete` handler passes selected item path and temp root to `euResetMemory`, then constructs an additional path with `.easd`; exact file transformation is pending. Run #5 (`43716527945`) traces `euResetMemory` internals and object pointers.
-- Added `docs/EDITWORD-REQUEST-SCHEMA.md`: one captured request has a Base64 XML `wordConfig` with 180 fields (including 20 repeated signer slots across seven field families) and a Base64 legacy DOC/OLE `wordBody`. Sensitive field values were not copied.
-- Word event-sink workflow run #8 (`43716384031`) fixes an event-callback extraction regex that previously failed to match the actual table pointer format; callback target tracing is now running.
+A reconciliation against the older detailed contracts corrected two overstatements in the parallel follow-up note. First, Word event-field layout—not stale TD32 names—maps `0x004CD154` to `FOnDocumentBeforeClose`, `0x004CD54C` to `FOnDocumentBeforeSave`, and `0x004CD9C0` to `FOnNewDocument`; `+0x88` is conditional BeforePrint/LoadOptions. The ReadyToClose=0 Cancel write belongs to BeforeClose at 0x004CD154. `0x004CCBBC` is a print-field filter helper, not the registered close callback. Second, scanner XML names were already recovered: root `scan-document`, child `constraints`, properties `colorDepth`, `minResolution`, `maxResolution`, `maxFileSize`, and error property `error`. The remaining XML gap is defaults/empty values/serialization order and ownership of `none/jpg/yes/no` literals. Corrected note: `docs/PARALLEL-REVERSE-ENGINEERING-FOLLOWUP-2026-11-29.md`.
 
+## 2026-11-29 — Parallel closure update 2
 
-## Native protocol implementation update — 2026-11-15
+New static findings are recorded in `docs/PARALLEL-REVERSE-ENGINEERING-FOLLOWUP-2026-11-29.md`:
 
-- Added `python/src/emwat_linux/word_config.py` to parse the inner Base64-encoded `word-document` XML separately from the outer EMWAT method envelope.
-- Parser preserves field order, duplicate IDs, per-field attributes, opaque field text, settings, permission strings, optional-attribute content, and requested MIME types. It rejects invalid Base64, non-UTF-8, DTD/entities, oversized input, and malformed field structures.
-- New tests cover the captured shape without including customer letter values.
-- Python bridge CI run #44 (`43716641854`) passed **53 tests**. The preceding intermediate commit run #43 also passed 45 tests.
-- This parser is not yet connected to a production EditWordDocument handler or LibreOffice adapter.
+- Scanner XML now separates request/config properties (`type`, `driverDialog`, `imageEditor`, `multiJpegSupport`, `previousImageName`), output (`forceSinglePageFiles`, `constraints`), and response (`response-scan` v1.0 with `status`, `errorCode`, `scanedimage/imageName/encoding`). TD32 getter labels for `constraints` and `forceSinglePageFiles` appear swapped; key-string evidence is stronger than those labels.
+- `TWordViwer+0x5F`, the flag used by BeforeClose/BeforeSave, is written by `OnTmrAutoSave` from the document-config status and view-mode getters. The two embedded comparison constants and full truth table remain unresolved.
+- Correct GAM printer INI mapping: `general/hidestsdialog=1`, `general/sentinel=1`, `general/sentinelfile=JobFinishes.GAM`. EMWAT configures the filename; the actual sentinel file producer is not proven in this BPL.
+- Production scanner GEAR path is separate from ImageEn/WIA editor acquisition: `TGearImgProc.SelectScanner → IG_scan_pages`; `SetCurrentPage → IG_scan_source_select`. ADF/duplex arguments remain unresolved.
+- Four PR workflows for `b6310071` passed (native image core, GTK smoke, Python bridge, Debian package lifecycle). This is not physical hardware or Almas acceptance.
 
+No runtime behavior was changed. Keep PR #6 Draft/open/unmerged. Do not add scanner/printer runtime behavior until the XML/GEAR/driver contracts are sufficiently grounded and covered by tests.
 
-## Event table interpretation correction — 2026-11-15
+## 2026-11-29 — Evidence correction after helper cross-check
 
-The 20 addresses extracted from `0x00627B74` are not Word event callback pointers. Run #9 (`43716905570`, artifact `14162568118`) decoded them as server error strings (`Err_20000`, `Request XML is invalid.`, `Can not open document.`, `Temp path not Found.`, etc.). The earlier callback-table interpretation is retracted. Workflow run #10 now extracts this as an error map. The main viewer's `BeforeSave` registration at `0x004CD154` remains confirmed independently from `OnTmrAutoSave`.
+The latest parallel follow-up report now includes a correction section superseding parts of its earlier update 2:
 
+- `forceSinglePageFiles` absent-attribute default is the AnsiString `no`; `0x004EA760` registers the `constraints` child node and is not its getter. Do not Boolean-coerce the attribute. Ownership of the `none/jpg/yes/no` branches remains unresolved because they traverse nested XML interfaces.
+- `TWordViwer+0x5F` is written by `OnTmrAutoSave` at `0x004B9682` from document-config status/view-mode getters. Exact constants/truth table remain open; the previous “no writer found” note is superseded.
+- `THidePrintingThread.Execute` consumes `JobFinishes.GAM`, removes stale output, polls every 10 ms, and uses a deadline of 30 s + 2 s/page. `CheckPrinterPaused` writes `general.ini`: `hidestsdialog=1`, `sentinel=1`, `sentinelfile=JobFinishes.GAM`. The sentinel producer is still unproven and must not be invented.
+- Four CI workflows on latest docs HEAD `ec07b912` completed successfully (native image core, GTK smoke, Python bridge, Debian package lifecycle).
 
-## Recovery archive password correction — 2026-11-15
+No runtime code changed. PR #6 remains Draft/open/unmerged.
 
-Do not treat the Windows username or `@25*gamsign*25@` as the confirmed `.easz` archive password. `euGetAutoSavePass` returns the account name (or fallback) and `DoClearOldAutoSaveFiles` concatenates it with `@25*gamsign*25@`, but the exact archive consumer is unresolved. The recovery `Delete` path constructs a `Sevenzip.T7zInArchive` object; `euResetMemory` passes `mW@Tlogs43end_+` to virtual slot `+0x44` when its optional password string is null. The exact slot/property mapping and archive open/extract sequence remain pending. See `docs/RECOVERY-STORE-ANALYSIS.md`.
+## 2026-11-29 — Final cross-callsite corrections
 
-## EditWordDocument request adapter — 2026-11-15
+- `forceSinglePageFiles`: absent-attribute default is AnsiString `no`; `0x004EA760` registers the `constraints` child node, while `0x004EA7A8` is the getter-shaped attribute resolver despite its stale TD32 Set label. Do not Boolean-coerce it. The `none/jpg/yes/no` branches still traverse nested XML interfaces and are not mapped to flat properties.
+- `TWordViwer+0x5F` is written by `OnTmrAutoSave` at `0x004B9682`, from document-config status/view-mode getters. Exact constants/truth table remain open; the previous “no writer found” note is superseded.
+- GAM sentinel: `THidePrintingThread.Execute` consumes `JobFinishes.GAM`, removes stale output, polls every 10 ms, and uses 30 s + 2 s/page. `general.ini` keys are `hidestsdialog=1`, `sentinel=1`, `sentinelfile=JobFinishes.GAM`. The producer remains unresolved.
+- Accusoft's public TWAIN/ISIS documentation is recorded as a research lead only; it does not establish that the legacy `IG_scan_pages` / `IG_scan_source_select` exports in this binary use those newer API contracts.
+- Four CI workflows on `ec07b912` passed. The next docs-only commit has new workflows pending; poll those before reporting latest-head status.
 
-- Added `python/src/emwat_linux/editword_request.py` with `parse_editword_request(MethodCall)`: validates the method name and required parameters, parses Base64 `wordConfig`, decodes Base64 `wordBody` to opaque document bytes, preserves `signData` text and extra parameters, and enforces size limits.
-- It deliberately does not assume `signData` is one Base64 blob; the inner config declares concatenation and per-field encoding.
-- Python bridge CI run #46 (`43717259882`) passed **58 tests**. This adapter is not yet wired into a production method handler or office engine.
+No runtime code changed. PR #6 remains Draft/open/unmerged.
 
-## Word error map — 2026-11-15
+## 2026-11-29 — GDI+ TIFF static closure
 
-- Event/error workflow run #11 (`43717625474`), artifact `14162998865`, decoded the full pointer list in the server metadata block. It contains `Err_20001` XML-invalid, `Err_20002` empty document, `Err_20003` Word connection, `Err_20004` document open, `Err_20005` signature insertion, `Err_20006` missing twin field, `Err_20007` temp path, `Err_20008` scan failure, `Err_Ignore` user cancellation, `Err_20010` image load, `Err_20016` Excel connection, `Err_20017` workbook open, and `Err_20018` missing user-local folder.
-- The same block includes log-level labels and Persian AutoSave interval labels. See `docs/WORD-ERROR-MAP.md`.
-- Important: this is a string/error map, not a Word COM callback table. The live BeforeSave registration remains separately confirmed at `0x004CD154`.
+The TGPImage interface/VMT and GDI+ API sequence is now statically closed: initial Save(MultiFrame), GetFrameCount, SelectActiveFrame, SaveAddImage for each additional page, and final SaveAdd(Flush). EncoderCompression is LZW (2); EncoderSaveFlag values are MultiFrame (18), FrameDimensionPage (23), Flush (20). The five interface slots and constructor provenance are documented in `docs/PRINT-WORKER-GDIPLUS-VMT-2026-11-29.md` and `docs/GDIPLUS-IMPORT-WRAPPER-RECONCILIATION-2026-11-29.md`. Byte-for-byte TIFF output and live Almas acceptance remain unverified.
 
-## Recovery / AutoSave findings — 2026-11-15
+## 2026-11-29 — OpenAsFree formula and next artifact
 
-The recovery subsystem now has a dedicated analysis report: `docs/RECOVERY-STORE-ANALYSIS.md`. Two additional recovery-path runs (#9 and #10; artifacts `14163436366` and `14163367757`) traced the SevenZip reader class. `euResetMemory` (`0x00456F00`) calls a helper named `CreateOutArchive` and passes the fallback password `mW@Tlogs43end_+` through virtual/interface slot `+0x44`. The call sequence strongly aligns with `T7zInArchive.SetPassword` → `OpenFile` → `ExtractTo`, but the slot-to-method mapping remains unproven. `T7zInArchive.SetPassword` (`0x00453860`) stores the string at `+0x58` and invokes an extraction-style interface call with a callback-like helper. The username / `@25*gamsign*25@` value returned by `euGetAutoSavePass` belongs to a separate cleanup/logging path and is not established as the recovery archive password.
+The `OnTmrAutoSave` writer now has a known predicate: `OpenAsFree = (Status == K_status) OR (ViewMode == K_viewMode) OR (ViewMode is empty)`. The two literals are at `0x004BAB28` and `0x004BAB40`. The workflow `.github/workflows/emwat-word-close-bridge-next.yml` was updated to dump raw bytes and decoded text for these addresses, but no run was triggered from the current connector session; execute that workflow manually to obtain the strings. Current branch HEAD at the time of this handoff is `a4c0bd66e73c47af9fe4772d1d4a562873193415`.
 
-The reader exposes archive open, item-query and extraction methods. Do not yet name the `euResetMemory` path arguments as a proven OpenFile/ExtractTo pair: VMT slots `+0x0C` and `+0x3C` still need exact mapping. The `.easd` file's content and lifecycle, the SevenZip archive variant, and the writer-side `.easz` creation settings remain unresolved. Continue from `docs/RECOVERY-STORE-ANALYSIS.md`; do not repeat the completed class-method trace.
+## 2026-11-29 — OpenAsFree exact predicate closed
 
+The Word close-bridge artifact (workflow run `46232068102`, artifact `15297804603`) decoded the two UTF-16LE constants: `0x004BAB28 = "edit"`, `0x004BAB40 = "free"`. The exact `OnTmrAutoSave` predicate is `Status == "edit" OR ViewMode == "free" OR ViewMode == ""`; only when all three alternatives are false is `TWordViwer+0x5F` cleared. This closes the static writer/predicate/literal chain. Runtime status/view-mode samples for actual Almas document types remain outstanding.
 
-## Latest continuity checkpoint — 2026-11-15
+## 2026-11-29 — GEAR VMT and XML accessor correction
 
-### Verified since the previous handoff
+- Word flag fully statically resolved: `OpenAsFree = Status=="edit" OR ViewMode=="free" OR ViewMode==""`; UTF-16LE literals are at `0x004BAB28` and `0x004BAB40`.
+- Important scanner XML correction: withdraw the earlier absent-`forceSinglePageFiles` default `no` claim. `0x004EA760` is TD32-labelled Get_ForceSinglePageFiles but requests `constraints`; `0x004EA7A8` is setter-shaped and writes the `forceSinglePageFiles` attribute. Literal `no` is passed through unresolved helper `0x00401250`; default semantics remain open.
+- `TGearImgProc` VMT `0x004EE074` and instance size `0x60` recovered. Slots +0/+4/+8 are HasError/CheckOutputParameter/SelectScanner. Fields include `FResultImage +0x24`, `FOpened +0x28`, `FPageCount +0x2C`, `FCurrentPage +0x30`, `FImageFileName +0x34`, `FErrorCode +0x4C`.
+- GEAR SelectScanner calls `IG_scan_pages`; return stored in FErrorCode. GetEditorModalResult maps byte 0/1/2/3 to 0/`0x80028`/`0x15`/2. The raw arguments remain opaque.
+- `SetCurrentPage` does not read its integer argument; it calls `IG_scan_source_select` with VMT slot +0 result. `TfrmGScanPreview.ShowCropRectangle` is a second direct caller, passing helper `0x004049CC` output. Do not infer page-index semantics.
+- Newer Accusoft TWAIN/ISIS docs are research leads only, not proof of legacy GEAR mode semantics.
 
-- Python bridge CI run `43721449170` succeeded with **69 tests**. The close-driven coordinator and EditWordDocument domain-service tests cover close without explicit Save, separate modification/save callbacks, cancellation, sanitized adapter failures, and rejection of non-byte output.
-- New engine-neutral files: `office_adapter.py`, `document_coordinator.py`, and `editword_service.py`. They model request normalization → open → track modifications and engine saves independently → wait for user close → export final bytes. They are not a LibreOffice implementation. `editword_handler.py` now adapts the service to the XML dispatcher and uses the observed success serializer, but the factory is not yet registered in the application.
-- `EditWordDocument` request normalization exists, including Base64 document decoding and conservative preservation of signData as opaque text.
-- Heartbeat response and init-script generation are implemented against the captured exchange; production allowlists must still be configured.
-- Recovery analysis identifies `T7zInArchive` as the reader wrapper relevant to recovery. Its SetPassword implementation at `0x00453860` stores the supplied Unicode password at instance offset `+0x58` and invokes an extraction-style interface call with a callback-like helper. `euResetMemory` supplies `mW@Tlogs43end_+` to virtual/interface slot `+0x44` when its optional password is absent and the flag selects the fallback. The likely SetPassword → OpenFile → ExtractTo mapping remains unproven. Do not substitute the Windows username or `@25*gamsign*25@`, which belong to a separate cleanup/logging path.
-- The reader exposes archive open, item metadata and extraction methods. Exact standard archive format, euResetMemory path-slot VMT mapping, .easd contents, and writer password callback remain unresolved. `T7zOutArchive.SetPassword` is a no-op stub; writer callback tracing is a separate task.
-- Word error strings were decoded and documented separately from the unresolved COM event dispatch map. Do not interpret the error string table as event callback metadata.
+See `docs/PARALLEL-REVERSE-ENGINEERING-FOLLOWUP-2026-11-29.md` and the scanner callgraph inventory. No runtime code changed.
 
-### Active parallel jobs at handoff
+## 2026-11-29 — Final field-table correction
 
-- Recovery SevenZip plugin-focused workflow: run `43719323732`, completed successfully, artifact `14164146310` inspected.
-- Recovery path/helper workflow: run `43719180035`, still in progress at the SevenZip reader/writer trace step.
+The TGearImgProc VMT self-pointer, instance size, class name, and first three virtual slots are verified. The previous exact field-name/offset pairs are withdrawn because the field-table bytes were emitted raw, not parsed, and they conflict with code-body evidence. Keep only direct offsets: HasError reads +0x24 via interface slot +0x0C; SelectScanner reads +0x28 via interface slots +0x0C/+0x04, calls IG_scan_pages, and stores its return at +0x4C. The long TD32-labelled SetEditorForm body at +0x004EFF94 treats EDX as page index, bounds it using +0x30, and writes +0x34. The short TD32-labelled SetCurrentPage at +0x004EFF6C ignores EDX and calls IG_scan_source_select with virtual slot +0 result. Names/types of these fields and exact GEAR argument meanings remain open.
 
-Inspect their status and artifacts before starting duplicate work. If a job is still active, continue the independent native implementation track rather than waiting idle.
+Scanner XML helper cross-check: +0x00401448 resolves to rtl230 TInterfacedObject.AfterConstruction; +0x00401250 is a package jump whose runtime target is outside the file-backed PE, so the literal `no` at +0x004EA86C has no proven default meaning. Do not reassert the absent-attribute default.
 
-### Immediate next actions
+## 2026-11-29 — ForceSinglePageFiles default restored from completed package-import artifact
 
-1. Inspect the two active recovery artifacts; focus on T7zPlugin construction, VMT dispatch mapping, archive writer password callback, and the euResetMemory call chain.
-2. Keep the native OfficeAdapter/DocumentCoordinator separate from HTTP. Next implement a concrete LibreOffice UNO adapter behind the protocol only after the lifecycle event contract is clear enough to test.
-3. Connect the production EditWordDocument handler to request parsing, session coordination, and the observed response-word serializer only when a real office adapter exists; do not return the input bytes as a fake successful document.
-4. Continue tracing Word BeforeClose/BeforeSave → worker completion → response WriteContent and correlate with the approximately 54.56-second capture delay. Do not claim the close-time callback is proven.
-5. Keep docs/PROJECT-STATUS.md, docs/LINUX-NATIVE-IMPLEMENTATION-PLAN.md, docs/RECOVERY-STORE-ANALYSIS.md, and this handoff synchronized as evidence changes.
+A prior correction withdrew the default because the latest trace stopped at the relocated IAT pointer. That withdrawal was incorrect: earlier completed workflow `46184004625`, artifact `15279400408`, contains the Delphi BPL package-import crosswalk and resolves `0x0062ED30` to `rtl230.bpl!@System@@LStrAsg`. In `0x004EA7A8`, ESI is the output AnsiString address and the call at `0x004EA7CF` assigns literal `no` before checking `forceSinglePageFiles`. If absent, the output remains AnsiString `no`; if present, the attribute is read and converted to a string. `0x004EA760` registers the `constraints` child and calls AfterConstruction. The TD32 getter/setter labels are stale/swapped. Preserve the default as string `no`, not Boolean false. Accepted non-default values remain open.
 
+## 2026-11-29 — Consolidated handoff
 
+- Word: `OpenAsFree = Status=="edit" OR ViewMode=="free" OR ViewMode==""`; UTF-16LE literals at `0x004BAB28` and `0x004BAB40`.
+- XMLRTL helpers: GetAttributeNodes `44B488`, HasAttribute `44B498`, SetAttribute `44B4C0`, GetChildNodes `44B4D8`, RegisterChildNode `44B508`. ForceSinglePageFiles getter-shaped routine `4EA7A8` defaults to AnsiString `no`; setter-shaped routine `4EA8A8` writes the attribute; `4EA760` registers `constraints`. TD32 labels stale.
+- Scanner: colorDepth 1/4/8/24 maps to black/white, grayscale, grayscale-or-256-colors, 24-bit. minResolution +0x0C, maxResolution +0x10, maxFileSize +0x14 KiB. Output suffixes .tif/.jpg/.bmp; connector calls euGetASFileName and GetNextPage.
+- ImageEn editor path: GetRoot → SelectAcquireSource(mask 0x01) → Acquire; MIO +0x38 set to 1. Enum bit is conditional pending deployed PKIECtrl23 RTTI. ScanPicture is stub. Separate from GEAR.
+- GEAR VMT first slots confirmed; raw field offsets not assigned. IG_scan_pages and IG_scan_source_select arguments remain opaque.
+- GAM Winspool imports are queue/printer inspection only; sentinel consumer waits 10 ms intervals, 30 s + 2 s/page; producer remains unproven.
+- Linux TIFF now uses one full-height strip per page; 64×256 regression verifies rowsperstrip, LZW and multipage. Four standard CI workflows passed on code commit `2f713ee`.
 
-### Follow-up: request-to-session service verified
+See the parallel follow-up report for details. Physical scanner/printer and live Almas acceptance remain open.
 
-- `EditWordDocumentService.process(MethodCall)` now normalizes the request and invokes the coordinator. It generates a local random session ID and never reads the HTTP `invoke` nonce.
-- Office adapters must report document modifications and engine-save events separately. A save records a revision but does not release the waiting request; close triggers export.
-- Latest verified CI: run `43719841339`, success, 66 tests.
+## 2026-11-29 — SANE color-depth limitation
 
+Current SANE reader accepts only 8-bit per channel: Gray8 or RGB8 (24 bits/pixel), including planar RGB. It rejects 1-bit/4-bit frames and has no indexed 8-bit palette format. This covers EMWAT colorDepth 8 grayscale and 24-bit RGB only; the 8-bit 256-color alternative and 1/4-bit modes are not implemented. No mode negotiation from EMWAT colorDepth is wired yet. Do not silently normalize bitonal/4-bit input to Gray8; preserve original depth or reject explicitly.
 
-### SevenZip plugin analysis result
+## 2026-11-29 — Scanner config property mapping completed
 
-Run `43719323732` completed successfully (artifact `14164146310`). New facts:
+The nested `none/jpg/yes/no` values are now mapped:
+- `type`: `none` → default TIFF index 1; `jpg` → JPEG index 2; internal +0x1D, explicit-none +0x1B.
+- `driverDialog`: `none` → mode 1; `yes` → mode 2; internal +0x1E, companion +0x1C and yes flag +0x18.
+- `imageEditor`: `no` disables; otherwise enabled at +0x19.
+- `multiJpegSupport`: `no` disables; otherwise enabled at +0x1A.
+- `previousImageName`: path +0x2C; existence flag +0x29.
+Interface getter slots: +0xAC Type, +0xB0 DriverDialog, +0xB4 ImageEditor, +0xB8 MultiJpegSupport, +0xBC PreviousImageName. The output-model `forceSinglePageFiles` property remains separate; its full downstream file-splitting semantics are not yet proven.
 
-- `T7zPlugin` has constructor, destructor, and a shared `CreateObject` method. Both `T7zInArchive.GetInArchive` and `T7zOutArchive.GetOutArchive` call that shared factory.
-- `euUnArchive` directly constructs the plugin wrapper using global `0x0062A824`; `euResetMemory` instead calls `CreateOutArchive` (`0x00452BBC`) with a 16-byte global-derived value and the literal module name `7z.dll`.
-- `CryptoGetTextPassword2` calls helper `0x00404734`, resolved as the RTL TObjectList constructor; its class pointer comes from global `0x0062FBB8`, and the list is stored at object offset `+0x2C`. This does not identify the writer password value/provider.
-- `T7zOutArchive.SetPassword` is a no-op stub. `T7zInArchive.SetPassword` stores its string at `+0x58` and invokes an extraction-style interface call with a callback-like helper, but no raw static pointer to this method was found. Therefore, the mapping from `euResetMemory` slot `+0x44` to that setter remains a strong candidate, not a proven binding.
-- Detailed update is in `docs/RECOVERY-STORE-ANALYSIS.md`, section 16.
+## 2026-11-29 — Result-image and GAM install trace
 
+- `TResultImage` factory `0x004EC8B4` receives config `type` index +0x1D and `driverDialog` mode +0x1E. Default TIFF index 1/mode 1 dispatches DeleteAllImages; index 1/mode 2 dispatches TSetOfMultiPageImages.DeleteImageFile; format indices 2/3/4 construct TSetOfMultiPageImages. TSetOfSinglePageImages constructor is called from unit Finalization, not the GetNextPage runtime path. Do not infer that `forceSinglePageFiles` selects it; downstream semantics remain open.
+- `InstallZanPrinter` is only a printer-exists status probe (0 if present, 2 if absent), despite its name. `GetZanInstallDir` is called by TCreateTiff when the printer is absent; it checks registry/install state, waits up to 30 s in 100 ms intervals, and calls SetPrinterForTiffout after printer discovery. It builds a fallback installer command through helper 0x0040275C; exact command/verb strings still pending.
 
-### Latest coordinator verification
+## 2026-11-29 — final parallel crosswalk additions
 
-- Python bridge run `43720329600` passed **66 tests** after adding an initialization-event guard. Writer/config initialization events do not mark the document dirty or record a user save; only callbacks after OPENED affect the session state.
-- Recovery path workflow `43719180035` completed successfully; artifact `14164088249` was inspected. Plugin follow-up run `43720247793` completed successfully; artifact `14164382428` was inspected for the `euUnArchive` caller path.
+- Scanner XML accessor map: 0x004EA760=Get_Constraints; 0x004EA7A8=Get_ForceSinglePageFiles (absent default AnsiString `no`); 0x004EA8A8=Set_ForceSinglePageFiles. Response XML is v1.0 root `response-scan`, attrs `status/errorCode`, child `scaned-image` with attrs `imageName/encoding`; Base64 is child text.
+- GEAR IAT map and GScanPreview UI calls are in the parallel follow-up. Multi-page page iteration is evidenced; duplex is not proven.
+- Word events map to ApplicationEvents2 DISPIDs 6–9. OpenAsFree formula is known; its two compared literal strings remain pending.
+- GAM print worker creates hidden Word.Application, prints through the GAM queue, checks BackgroundPrintingStatus and JobFinishes.GAM, and uses Windows-only taskkill/Spooler recovery on timeout. Sentinel producer remains external/unproven.
+- WordConfig image fields use image/* with base64/urlencoded encodings; print content controls are Receivers, ReceiverDeps, ccReceivers, ccReceiverDeps with Persian `رونوشت: ` prefix.
 
+No runtime code changed. PR #6 remains Draft/open/unmerged. Outstanding: GEAR result-image class VMT, TCaptionItem slots, LoadDocument caller/source, signature temp-file lifetime, literal OpenAsFree strings, and GAM sentinel producer.
 
-### Recovery path workflow #10 result
+## 2026-11-29 — SignData call boundary closed
 
-Run `43719180035` succeeded; artifact `14164088249` was inspected. Additional evidence:
+The internal connector request keys are confirmed: `wordConfig`, `wordBody`, `letterImages`, `signData`. `wordConfig` is a required non-null receiver object; the call is `wordConfig.LoadDocument(wordBody, letterImages, signData)`. Missing wordConfig raises the binary's exact message `Requset XML is not valid (wordConfig parameter is null)`. Inside LoadDocument a separate per-document context object (class reference `0x004B104C`, identity pending VMT) stores letterImages at `+0x40` and signData at `+0xF4). Correction: this is not a field on TWordViwer itself.
 
-- `T7zInArchive.SetPassword` stores the password at `Self+0x58` and invokes an extraction-style interface call with a callback-like helper; it does not simply forward the string as a COM setter.
-- `PrepareOperation` reads `Self+0x58` and handles callback/context fields at `+0x50/+0x54`. The explicit `CryptoGetTextPassword` and `SetPasswordCallback` methods are stubs.
-- The three euResetMemory dispatches (+0x44 password, +0x0C path, +0x3C path) align by signature and behavior with SetPassword → OpenFile → ExtractTo. Treat this as the leading hypothesis, not a proven VMT mapping.
-- Cleanup imports are now resolved: `TDirectory.GetFiles` enumerates `*.easz`; FileAge/FileDateToDateTime/Now/HoursBetween implement the 24-hour threshold; DeleteFileW deletes older files.
-- Detailed update is in `docs/RECOVERY-STORE-ANALYSIS.md`, section 17.
+OpenAsFree constants are now decoded: Status `edit`, ViewMode `free`; predicate is `Status=="edit" OR ViewMode=="free" OR ViewMode empty`. The SignData field source and argument order are closed; the context class VMT and exact consumer field mapping remain.
 
+## 2026-11-29 — Word constant correction and GEAR import crosswalk
 
-### Separate euUnArchive path result
+- Word `OpenAsFree` predicate operands are `0x004BA350`, `0x004BA368`, and `0x004BA388`. The earlier `0x004BAB28`=`edit` and `0x004BAB40`=`free` candidates are unrelated to this predicate and must not be used as its literal values. The workflow now dumps the actual operands.
+- GEAR callsites are now exact: `0x004AFF30 → GEAR32PD.DLL!IG_scan_pages` called from `TGearImgProc.SelectScanner` and `TfrmGScanPreview.SelectScanner`; `0x004AFF28 → GEAR32PD.DLL!IG_scan_source_select` called from `TGearImgProc.SetCurrentPage` and `TfrmGScanPreview.ShowCropRectangle`. These call edges do not alone establish the full API ABI or ADF/duplex support.
+- Latest PR-triggered native image, GTK and Python bridge checks passed. Debian package lifecycle failed before build because Ubuntu mirror/security downloads for four Python keyring dependencies timed out. The package workflow now requests APT retries and longer network timeouts; package build/install/upgrade/remove steps have not yet been reached on that failing run.
 
-- Plugin workflow run `43720247793` succeeded; artifact `14164382428` inspected.
-- `euUnArchive` (`0x00456DFC–0x00456EFF`) is the only direct bounded caller of the `T7zPlugin` constructor in this scan. It uses global `0x0062A824`, then calls object/interface slots `+0x28`, `+0x10`, and `+0x18` while iterating paired collection-like inputs.
-- This is separate from `euResetMemory` → `CreateOutArchive` and its `+0x44/+0x0C/+0x3C` sequence. The `euUnArchive` slot meanings and archive direction remain unresolved; do not use this path to infer the .easz recovery contract.
-- Full trace: `docs/RECOVERY-STORE-ANALYSIS.md`, section 18.
 
 
-### Dispatcher adapter result
+## 2026-11-29 — Scanner ColorDepth and NextPage response-state work
 
-- Added `python/src/emwat_linux/editword_handler.py`. It adapts the domain service to the XML dispatcher and serializes successful final bytes using the observed `response-word` envelope.
-- A cancellation response factory is mandatory and injected; cancellation HTTP semantics are not guessed.
-- The factory is not registered in the running application yet. Registration waits for a real LibreOffice OfficeAdapter and captured cancellation behavior.
-- Latest Python CI: run `43721322012`, success, 69 tests.
+- Exact ColorDepth mapping: 1=black/white, 4=grayscale, 8=grayscale-or-256-color, 24=24-bit color.
+- GetNextPage branches on the command's +0x28 state byte (values 1–4) and constructs XML through the response interface. Response key candidates are being dumped by the expanded XML workflow.
+- A prior pointer-table artifact was invalid as a semantic state map and must not be reused.
 
+## Final correction — OpenAsFree field writer operands (2026-11-29)
 
-- Concrete OfficeAdapter implementations must isolate handles/callbacks per document and support concurrent sessions because the loopback bridge serves requests concurrently. The protocol contract now states this explicitly; CI run `43721449170` passed 69 tests.
+The previous section in this report that assigned the OpenAsFree/+0x5F comparison to 0x004BA350/0x004BA368/0x004BA388 is incorrect and is superseded here.
 
+The exact writer is in TWordViwer.OnTmrAutoSave at 0x004B95DE–0x004B9682:
+1. Read Status through the document-config getter at vtable slot +0xAC.
+2. Compare it with the UTF-16LE literal "edit" at 0x004BAB28. The branch treats a match as OpenAsFree=true.
+3. If Status did not match, read ViewMode through slot +0xB0 and compare it with "free" at 0x004BAB40. A match is OpenAsFree=true.
+4. If neither string matched, test the returned ViewMode value; a null/empty value also selects true.
+5. Otherwise the flag is false. The final byte is written to TWordViwer+0x5F at 0x004B9682.
 
-### Active base-class VMT analysis
+Thus the exact predicate is:
+OpenAsFree = (Status == "edit") OR (ViewMode == "free") OR (ViewMode is empty/null).
 
-- New optimized workflow run `43721583502` is indexing `T7zArchive` separately from `T7zPlugin`/`T7zInArchive`/`T7zOutArchive`, to avoid tracing every inherited method as a duplicate. It also traces target `0x00453950` and VMT/typeinfo references.
-- Earlier broad run `43721251511` has now completed successfully; artifact `14164434028` was inspected. It indexes `T7zArchive` base-class procedures including constructor `0x0045392C`, `GetClassId` `0x00453950`, and handler/library-property helpers. The optimized run `43721583502` remains active at its class-index step.
+The separate strings at 0x004BA350 ("view"), 0x004BA368 ("readonly"), and 0x004BA388 ("protected") are compared earlier in the same timer for a different branch; they are not the operands that write +0x5F. The workflow now dumps both address groups to prevent this mix-up. This is a static predicate; actual Almas document status/view-mode values and Word Save/Discard/Cancel runtime behavior still need live acceptance.
+## 2026-11-29 — GetNextPage response keys recovered
 
+- Response property keys confirmed by callsite: success and base64.
+- LoadRequestXML error property key: error.
+- 0x004F2A28 is fallback text “Operation failure. Unknown Error!”, not a response property. 0x004F29A0 and 0x004F29F4 are SCAN diagnostic log strings.
+- XML root name, success value/type and four state meanings remain open.
+## Winspool import ownership and separate completion signals — 2026-11-29
 
-### Base-class index result — 2026-11-15
+The printer API artifact (run 46232068102, artifact 15299150783) gives the authoritative thunk-to-IAT map:
 
-- Broad plugin workflow run #3 (`43721251511`) completed successfully; artifact `14164434028` was inspected.
-- The base class `T7zArchive` is now indexed separately. Constructor `0x0045392C` writes its UnicodeString argument to `Self+0x44` and sets a Boolean at `Self+0x40` according to whether the string is nonempty.
-- `GetHandlerProperty` (`0x00453A54`) copies the 16-byte handler-property record at `Self+0x18`. `GetClassId` (`0x00453950`) initializes the base object, resolves a handler using the stored name, and copies a 16-byte property record from global `0x0062A820` into `Self+0x18`.
-- These are object-field offsets, not proof of the virtual dispatch slot numbers used by `euResetMemory`. Keep the +0x44 dispatch mapping as the leading hypothesis until the interface/VMT layout is recovered.
-- Optimized workflow run #4 (`43721583502`) is still in progress, indexing the class family and related interface/type metadata.
+| EMWAT thunk | IAT slot | Winspool export |
+|---|---:|---|
+| 0x004044B4 | 0x0062F9FC | ClosePrinter |
+| 0x004044BC | 0x0062F9F8 | EnumJobsW |
+| 0x004044C4 | 0x0062F9F4 | EnumPrintersW |
+| 0x004044CC | 0x0062F9F0 | EnumPrintersA |
+| 0x004044D4 | 0x0062F9EC | GetPrinterA |
+| 0x004044DC | 0x0062F9E8 | OpenPrinterW |
+| 0x004044E4 | 0x0062F9E4 | OpenPrinterA |
 
+Cross-callsite findings:
+- Emwatutils.getPrinterNumJobs at 0x00456258 calls EnumJobsW via 0x004044DC and returns the job count. It is called by TrimLF at 0x004A6173 and TWordViwer.BGPrintWithGamPrintOptions at 0x004C6099.
+- Zanprinter.GetPrinterName at 0x0047CAF0 calls EnumPrintersA (level 8) and matches the installed printer name.
+- Zanprinter.Finalization at 0x0047D8BC calls OpenPrinterA, probes and retrieves PRINTER_INFO_2 through GetPrinterA (level 2), closes the handle, then tests the status field at buffer offset +0x48 for value 1 (PRINTER_STATUS_PAUSED). This is a paused-state query, not a print-completion callback.
+- These APIs expose queue count, printer enumeration, open/close and paused status. No direct write of JobFinishes.GAM is found in these BPL call paths.
 
-### Close-callback race hardening — 2026-11-15
+Keep the signals separate:
+1. Winspool queue job count (EnumJobsW).
+2. PRINTER_INFO_2 paused status (GetPrinterA level 2).
+3. JobFinishes.GAM sentinel consumed by THidePrintingThread.
+4. TIFF output and page count.
 
-- `DocumentCoordinator` now guards modification/save callbacks with an `RLock` and disables them immediately after `wait_for_close` returns, before final export. This prevents delayed office-engine events from mutating a finalizing/returned session.
-- New regression coverage invokes both callbacks during export and again after return; the revision and saved revision remain unchanged. Python CI run `43722184809` passed **70 tests**.
+The external producer of JobFinishes.GAM remains unresolved. The queue count reaching zero or the printer becoming unpaused is not proof that the sentinel has been written. On Linux, use a per-job CUPS/IPP completion event plus explicit output verification; do not emulate a global Windows Spooler restart.
 
-### SevenZip interface/VMT resolution branch — 2026-11-15
+## GEAR32PD complete scanner/image-I/O thunk crosswalk — 2026-11-29
 
-- The completed optimized class-index workflow run `43721583502` succeeded; artifact `14165155588` was inspected.
-- The next workflow run `43722345225` now invokes both `resolve_delphi_vmt_slots.py` and `trace_delphi_interfaces.py` for the SevenZip class family. The resolver target list and interface scanner were extended to include `T7zArchive`, `T7zPlugin`, `T7zInArchive`, `T7zOutArchive`, and SevenZip archive/stream interface RTTI names.
-- This is specifically intended to resolve whether `euResetMemory`'s interface slots `+0x44/+0x0C/+0x3C` map to the reader wrapper's password/open/extract methods. Do not treat the mapping as proven until the generated interface table is inspected.
+The import table and thunk disassembly correct an easy naming trap in TfrmGScanPreview.SelectScanner: thunk 0x004AFF20 is **IG_save_JPEG_quality_set** (IAT 0x00630CEC), not IG_scan_get_default_DS. The caller passes constant 0x41 (decimal 65), so this path sets JPEG quality to 65 before the subsequent scanner calls.
 
+### Exact imported thunks
 
-### Cancellation callback edge case — 2026-11-15
+| Thunk | IAT | GEAR32PD export |
+|---|---:|---|
+| 0x004AFE98 | 0x00630D2C | IG_load_FD |
+| 0x004AFEA0 | 0x00630D28 | IG_save_FD |
+| 0x004AFEB8 | 0x00630D1C | IG_image_delete |
+| 0x004AFEC0 | 0x00630D18 | IG_image_is_valid |
+| 0x004AFED8 | 0x00630D0C | IG_error_check |
+| 0x004AFEE0 | 0x00630D08 | IG_error_clear |
+| 0x004AFEE8 | 0x00630D04 | IG_error_get |
+| 0x004AFF20 | 0x00630CEC | IG_save_JPEG_quality_set |
+| 0x004AFF28 | 0x00630CE8 | IG_scan_source_select |
+| 0x004AFF30 | 0x00630CE4 | IG_scan_pages |
+| 0x004AFF38 | 0x00630CE0 | IG_IP_crop |
 
-- Review found that callback detachment originally occurred only on the normal-close branch. The coordinator now disables callbacks immediately after `wait_for_close` returns, before handling either `CLOSED` or `CANCELLED`.
-- Added a regression test proving delayed modify/save notifications after cancellation are ignored. Python CI run `43722805637` passed **71 tests** (4.49 seconds).
+The export name IG_scan_get_default_DS appears in the DLL export catalog, but it is not one of the BPL's static imports in this import table. Do not infer a call to it from thunk 0x004AFF20.
 
+### Callsite separation
 
-### `euResetMemory` custom interface identity — 2026-11-15
+- IG_scan_pages: called by TGearImgProc.SelectScanner at 0x004EFA96; the EAX return is stored in TGearImgProc+0x4C. It is also called twice by TfrmGScanPreview.SelectScanner at 0x0061E036 and 0x0061E059. Those two preview calls push different constants (0x28 versus 2) and a final flag 1; the full parameter semantics remain unresolved.
+- IG_scan_source_select: called by TGearImgProc.SetCurrentPage at 0x004EFF83 and TfrmGScanPreview.ShowCropRectangle at 0x0061E3DF. The SetCurrentPage path treats a zero return as failure. The exact argument type/meaning is not proven by the symbol name.
+- IG_save_JPEG_quality_set: called by TfrmGScanPreview.SelectScanner at 0x0061DF66 with 65 (0x41).
+- TfrmGScanPreview.Scan (0x0061DC80) loops over image pages and uses IG_load_FD, IG_save_FD, and IG_image_delete for file-descriptor/image handling. This is downstream image processing, not the acquisition call itself.
+- IG_error_check/get/clear are used in the GEAR scanner-selection and preview paths for error-state handling.
+- IG_IP_crop is imported, but the inspected direct-call scan did not yet establish its direct caller.
 
-- SevenZip plugin run `43722345225` succeeded; artifact `14165136040` was inspected.
-- `CreateOutArchive` constructs `T7zInArchive` (VMT `0x004525B0`) and returns `Self+0x70`. The class interface table has seven entries; entry 6 has `IOffset=0x70`, IID `022cf785-3ece-46ef-9755-291fa84cc6c9`, and VTable `0x00452420`.
-- This proves that `euResetMemory` dispatches `+0x44`, `+0x0C`, and `+0x3C` on this custom interface. The proposed mapping to `SetPassword`, `OpenFile`, and `ExtractTo` is still a hypothesis pending direct vtable slot decoding.
-- The next run expands interface vtable output to 20 entries (through `+0x4C`) to expose those targets.
+This narrows the scanner contract but does not establish ADF/duplex behavior. In particular, the two IG_scan_pages call modes (0x28 and 2) must not be relabeled as simplex/duplex until the legacy ABI or device traces prove that mapping. Keep the GEAR scanner path separate from ImageEn/WIA and SANE.
+## 2026-11-29 — Scanner response class model
 
+TScanCommand creates TXMLResponseScanType at 0x004EB7F4 and stores it at +0x34. The class exposes Status, ErrorCode and Scanedimage; the nested TXMLScanedImageType exposes ImageName and Encoding. The root/property string addresses are included in the next XML string-closure run; wire names are not guessed from Delphi symbols. Confirmed callsite keys remain success, base64 and error.
 
-### Word COM metadata and close callback cross-check — 2026-11-15
+## Final semantic correction — response XML property values vs names (2026-11-29)
 
-- Methods BPL run `43722341778` (artifact `14165431103`) shows `WordAppDocumentBeforeClose` (`0x004CCBBC`) calls `0x004BCA88`; the same helper is used by `GetCaptionItemFont`. Direct caller of `0x004CCBBC` remains `FillImgFldsForPrint` (`0x004CCF8F`). No close-time HTTP/response path was found in this body.
-- Word event-sink run `43722990625` (artifact `14165586257`) confirms server-data records begin with Word's `ApplicationClass` CLSID (`000209FF`) and `DocumentClass` CLSID (`00020906`) and include known ApplicationEvents/ApplicationEvents2 IIDs. These are generated OLE metadata, not a callback address map.
-- Active follow-ups: SevenZip interface vtable through slot `+0x4C` (`43722990639`), RTL helper disassembly for Word server data (`43723423283`), autosave Delete caller (`43723328264`), Word lifecycle (`43722990611`), and broad Methods BPL trace (`43722990637`).
+The prior note that called the strings "success" and "base64" response property keys was imprecise and is superseded.
 
+- TScanCommand+0x34 is a TXMLResponseScanType object, not a generic untyped response node.
+- The generated response model is XML v1.0 root response-scan, with status and errorCode attributes and a scaned-image child. The child has imageName and encoding attributes; the image Base64 payload is its text.
+- In GetNextPage, literal "success" is passed as the **value** for Status; literal "base64" is passed as the **value** for the child Encoding field. They are not XML property names.
+- The property names are supplied by the generated accessors: status, errorCode, scaned-image, imageName, and encoding. The response string workflow now dumps the underlying addresses to independently verify these spellings.
+- The literal "error" at 0x004F2BF8 belongs to LoadRequestXML's request-side error parsing/diagnostic path; it must not be conflated with the response model's ErrorCode attribute.
+- The fallback text "Operation failure. Unknown Error!" remains an error message, not a field name. "SCAN: NextPage Requested." and "SCAN: NewDocument." are diagnostic log strings.
 
-### SevenZip `OpenStream` slot mapped — 2026-11-15
+The response state byte +0x28 still has four observed branches. The exact status/errorCode values for every branch and the complete error mapping remain to be correlated.
 
-- From artifact `14165136040`, custom interface slot `+0x0C` points through thunk `0x004522E9` to `T7zInArchive.OpenStream` (`0x00452FDC`). `IInStream` is the method's return type; the method accepts an archive-path UnicodeString and creates the stream.
+## Final response XML wire schema — string bytes decoded (2026-11-29)
 
+Workflow run 46245828238, artifact 15304275131, decodes the response-root and accessor literals directly from the BPL:
 
-### All three `euResetMemory` SevenZip slots mapped — 2026-11-15
+| VA | UTF-16LE value | Wire role |
+|---|---|---|
+| 0x004EB890 | response-scan | response document root |
+| 0x004EB9B0 / 0x004EBA38 | status | response status attribute |
+| 0x004EBAF0 / 0x004EBB7C | errorCode | response errorCode attribute |
+| 0x004EB8EC / 0x004EBC24 | scaned-image | child element (literal spelling has one n in scaned) |
+| 0x004EBCF8 / 0x004EBD84 | imageName | child image-name attribute |
+| 0x004EBE40 | encoding | child encoding attribute |
 
-- Plugin run `43722990639` succeeded; artifact `14165676602` includes 20 interface vtable slots.
-- On custom interface vtable `0x00452420`: `+0x0C` forwards to `OpenStream(UnicodeString) -> IInStream` (`0x00452FDC`); `+0x3C` forwards to `SetPassword(UnicodeString)` (`0x00453860`); `+0x44` forwards to virtual constructor `T7zArchive.$bctr` (`0x0045392C`).
-- `SetPassword` stores its string at `Self+0x58`, creates an extraction callback interface from `Self+8`, and invokes `IInArchive.Extract` (`+0x1C`) with `indices=NULL`, `numItems=-1`, `testMode=0`. This is an all-items archive operation; callback output semantics are not yet proven.
-- The autosave Delete trace shows `euResetMemory` takes the selected `.easz` path as its first UnicodeString, a second string from helper `0x0044A998` as the `SetPassword` argument, and a null optional third string. Two true Boolean flags select the constructor fallback `mW@Tlogs43end_+`. The meaning of the second string and callback output path remain open. `ExtractTo` is a separate wrapper, not one of the three direct slots.
+The successful GetNextPage path supplies the values status=success and encoding=base64; the Base64 payload is the scaned-image element text. The errorCode is a string field. The literal error at 0x004F2BF8 belongs to LoadRequestXML's separate request-side error parsing path, not the response's errorCode attribute.
 
+Several TD32 accessor labels are shifted relative to their bodies: e.g. the body at 0x004EBD0C reads imageName despite its Get_Encoding label; 0x004EB9C0 reads status despite Get_ErrorCode; 0x004EBB04 reads errorCode despite Get_Scanedimage. Use the UTF-16LE literal and the caller/interface role, not the stale symbol label, to name the wire field. The encoding setter body at 0x004EBD98 writes encoding; no separate encoding getter was proven in this traced range.
 
-### SevenZip extraction callback comparison — 2026-11-15
+This closes the static response XML root and wire names. It does not establish every status/errorCode value for all branches, exact XML whitespace/attribute ordering, or byte-for-byte serialization. Existing native ScanResponseMetadata and test_scan_result.cpp already represent and assert status=success, errorCode as a string, imageName and encoding=base64; they do not yet serialize the full XML document.
 
-- `T7zInArchive.SetPassword` uses callback type-info reference `0x0045391C`, creates the callback from `Self+8`, and invokes the underlying archive-interface slot `+0x1C` with `indices=NULL`, `numItems=-1`, `testMode=0`.
-- Separate `T7zInArchive.ExtractTo` uses type-info reference `0x00453850`, stores callback/context at `Self+0x50/+0x54`, and invokes the same underlying slot with `testMode` selected by its Boolean parameter.
-- Both are all-items operations, but they use different callback types. The latest plugin run `43723896564` is tracing those type-info blocks and pointer references; output destination remains unproven.
+## GetNextPage success/error serializer — final call-flow refinement (2026-11-29)
 
+The complete GetNextPage body (0x004F2558–0x004F2A93) confirms the actual setter roles, beyond the decoded string bytes:
 
-- The internal archive-interface slot `+0x1C` is identified as `IInArchive.Extract`: the wrapper methods `ExtractItem` and `ExtractTo` also call this slot with their item/test-mode arguments. Thus `SetPassword` in the recovery path issues an all-items Extract request through its own callback. The callback's output destination remains unresolved.
+1. The success serializer calls the TXMLResponseScanType interface at TScanCommand+0x34 with value "success" through slot +0xB8. This is the value of the response status field, not an XML member name.
+2. It obtains the scaned-image child through slot +0xB4.
+3. It reads the page payload from the image/result object at TScanCommand+0x20. State 2 converts the image object through 0x004ECE2C and 0x004735C4; states 3 and 4 initialize an empty string.
+4. It passes value "base64" through the child interface slot +0xB8 (encoding attribute), then passes the payload string through child slot +0x68 (element text).
+5. State 1 takes the error path and jumps past this success serializer. It copies the existing error text or the fallback "Operation failure. Unknown Error!" into global error buffers; exact ErrorCode/status serialization for that branch remains unresolved.
 
+Therefore the proven success document shape is:
+- root: response-scan
+- root status attribute: success
+- root errorCode attribute: string field (value depends on error path; not yet fully mapped)
+- child: scaned-image
+- child imageName attribute: image name set by the output path (exact producer still to correlate)
+- child encoding attribute: base64
+- child element text: Base64 payload
 
-### Autosave Delete caller argument types — 2026-11-15
+The literal request-side error key at 0x004F2BF8 is not the response errorCode member. The output schema's status/errorCode/imageName/encoding names are decoded from the response accessor bodies. Keep the XML state-byte branches 1–4 separate; only the state-2 image conversion and states-3/4 empty-payload behavior are established here.
 
-- Run `43723328264` / artifact `14165058222` traces `TfrmShowAutoSaveFiles.Delete` (`0x005EB828`). The selected archive path is copied from the selected item record's `+0x20` field into `[ebp-4]` via `UStrLAsg`; this is the first `euResetMemory` argument.
-- `[ebp-8]`, the second argument, is produced by helper `0x0044A998` and passed to `SetPassword`. Its source semantics remain unknown.
-- The call passes `ECX=0` and two stack Boolean flags set to 1, selecting the `mW@Tlogs43end_+` constructor fallback.
-- After `euResetMemory`, the caller invokes `0x004563A8` with the same two strings, then `0x004565DC` and `0x004555D8`. These helpers are the next targets for identifying the `.easd` output path and cleanup.
+## GEAR preview mode branch decoded — 2026-11-29
 
+The focused GEAR artifact (run 46246225477, artifact 15304395077) decodes the branch condition inside TfrmGScanPreview.SelectScanner:
 
-### Latest verified work — 2026-11-15
+- The path/extension string at this+0x458 is compared with the UTF-16LE literal ".tif" at 0x0061E130.
+- If the extension is ".tif", the subsequent IG_scan_pages call at 0x0061E036 pushes mode constant 0x28; otherwise the call at 0x0061E059 pushes mode constant 2.
+- Both branches pass the output path, the value returned by helper 0x004049CC, and trailing flag 1 to IG_scan_pages. Interpreted in logical stack order, the observed arguments are (helper-return, path, mode, 1).
+- Before the format branch, the routine calls IG_save_JPEG_quality_set with 0x41 (65), and the operation/log strings decode to "Scan-Set JPEG Quality" and "Scan-Scan Pages".
+- After the call, it checks the global GEAR error state, invokes the current-page helper, and validates the image handle at this+0x428 with IG_image_is_valid.
 
-- Recovery/SevenZip artifact 14166161804 (run 43723896564) shows T7zInArchive.SetPassword initiates IInArchive.Extract for all items through a callback; it is not merely a password-field assignment. PrepareOperation has distinct callback/context and stored-string paths. Output stream destination remains unresolved.
-- ExtractTo uses callback type-info 0x00453850; SetPassword uses 0x0045391C.
-- Word lifecycle run 43722990611 completed successfully; artifact 14165369436 resolved registry thunks: 0x404414 WriteInteger, 0x404424 WriteBool, 0x40441C ReadInteger, 0x40442C ReadBool, and 0x404454 ValueExists.
-- Detailed findings were appended to docs/RECOVERY-STORE-ANALYSIS.md sections 21–22 in commit d17a801d0d02f12e4a6b286af7aa1e21a9e691ac.
-- Recovery-path run 43724386278 was still in progress at the last check. Keep the .easd destination, archive password semantics, and Almas close-time registration protocol unresolved until direct evidence is available.
+This proves that the 0x28-versus-2 branch is selected by the output filename extension, not by an ADF/duplex setting. The values are format-path selectors in this call context; their exact GEAR enum names remain unproven. The preview DFM exposes TIFF/JPEG radio buttons and defaults TIFF checked, which is consistent with—but does not alone prove—the extension mapping.
 
+The separate TfrmGScanPreview.Scan method loops through pages and uses IG_load_FD/IG_save_FD/IG_image_delete to build the selected output container. Its format-like argument is 0x40028 when this+0x434 equals 1, otherwise 0x80028. Keep these raw values tied to the observed TIFF/JPEG UI state until the legacy GEAR prototype confirms the exact enum labels.
 
-### Current recovery reverse-engineering state — 2026-11-15
+## 2026-11-29 — Linux scan response serializer implemented
 
-- Run 13 (`43724386278`, artifact `14165938809`) completed. `0x0044A998` is `Emwat.Sys.MyMessageDialog`, called by the recovery Delete handler to produce the string passed as `euResetMemory`'s second argument; it then reaches `T7zInArchive.SetPassword` through interface slot `+0x3C`. Exact dialog semantics and the returned string's relation to the archive password are not proven.
-- Do not confuse that helper with `euGetAutoSavePass` (`0x00456B78`), a separate `GetUserNameW` helper used in cleanup/logging.
-- Recovery Delete applies `FixDirectionInFarsiNumericMode` (`0x004563A8`) to a path-like value before constructing a `.easd` path; extraction destination/content remains unresolved.
-- Callback-contract analysis is now a separate workflow. It traces callback RTTI, `+0x44` dispatch target, and the archive extraction callbacks. See `docs/RECOVERY-STORE-ANALYSIS.md` section 23 and commit `b753390bd421047e22d072b1012d9be3d829015a`.
+A pure serializer is now implemented in python/src/emwat_linux/protocol.py as serialize_scan_response(). It emits the recovered response-scan shape: root status and optional errorCode attributes; optional scaned-image child; imageName and encoding attributes; Base64 payload in child text. The caller supplies status/error_code/image_name/image_data, so the implementation does not invent error-code mappings or filename ownership. Empty payloads serialize as an empty child; Base64 size is preflighted before expansion.
 
+Four protocol tests cover successful Base64 round-trip, XML attribute escaping and empty payload, error response without image child, input validation and response-size bounds. Python bridge CI on commit 38a9979b passed all 340 tests with 3 skipped. Native image core passed all five CTest suites including sanitizer/build-test; GTK activation and Debian package lifecycle passed.
 
-- Follow-up correction commit `6ed0f8f490515f548065a39afe546c9a6838c660` fixes the recovery Delete call-site description: `0x004563A8` receives only the selected `.easz` path (with Boolean flags false) and produces the normalized path-like string used to construct the `.easd` path. It is not passed the password string.
+This is a shape-level serializer, not byte-for-byte Delphi XML writer parity: XML declaration, whitespace and attribute ordering remain unverified. It is not yet connected to an EMWAT scanner method handler because the top-level scan method class/parameter names, imageName producer, and full errorCode mapping remain open. The existing dispatcher still correctly returns 501 for unregistered methods.
 
+## Final request-config enum ownership correction — 2026-11-29
 
-### Latest callback-contract findings — 2026-11-15
+The earlier note that the none/jpg/yes/no comparisons in VerifyConstraints were unassigned is superseded by the accessor/caller crosswalk in docs/SCANNER-XML-ROOT-AND-PROPERTY-NAMES-2026-11-28.md:
 
-- Callback-contract run 2 (`43725294172`, artifact `14165994624`) confirms `T7zArchive.$bctr` at `0x0045392C` stores its string at `Self+0x44` and sets `Self+0x40` according to whether it is nonempty. The recovery fallback `mW@Tlogs43end_+` is passed to this constructor, not to `SetPassword`.
-- The `MyMessageDialog` result is a separate string passed to `T7zInArchive.SetPassword` via slot `+0x3C`.
-- Callback references `0x00453850` and `0x0045391C` contain the same `IArchiveExtractCallback` IID. Their construction contexts differ, but they implement the same COM callback interface.
-- `PrepareOperation` has distinct branches using `Self+0x3C`, `Self+0x50/+0x54`, and `Self+0x58`; exact property mapping and final output destination remain open. See `docs/RECOVERY-STORE-ANALYSIS.md` sections 24–25.
-- Follow-up workflow run 3 is queued to resolve the remaining non-TD32 slot targets and dialog strings.
+- Config.type accepts none and jpg; this selects the default TIFF/JPEG path when none is used and the JPEG-specific path when jpg is selected.
+- Config.driverDialog accepts none/yes.
+- Config.imageEditor and Config.multiJpegSupport are disabled by literal no; their non-no values remain enabled.
+- Config.previousImageName is a path string; the code checks whether it exists before using it.
+- These map to TScanCommand offsets +0x1D/+0x1B, +0x1E/+0x1C/+0x18, +0x19, +0x1A, and +0x2C/+0x29 respectively.
+- Output.forceSinglePageFiles remains a separate AnsiString attribute whose absent default is no; do not confuse it with Config.type or the Constraints child.
 
+This closes ownership of the four lexical values none/jpg/yes/no. Exact absent/empty defaults for every Config property, accepted values beyond those observed, and downstream forceSinglePageFiles splitting behavior remain open.
 
-## 2026-11-16 — ادامه موازی: Twin Field، Custom Properties و مقصدهای مقداردهی Word
+## Top-level scanner method bridge — outer parameter recovered (2026-11-29)
 
-### شواهد تأییدشده جدید
+The connector-handler trace (run 46246499897, artifact 15304675732) confirms the outer-to-inner request path:
 
-- اجرای `43811074616` موفق شد؛ artifact شامل 41 فایل procedure/callers/pointer refs/strings بود.
-- اجرای helper pipeline `43812127854` موفق شد و delimiter ثابت `0x004D1768` را به `†` (U+2020) decode کرد.
-- `AddCustomDocPropertiesToDic` نام propertyهای سفارشی سند را با اولین dagger بررسی می‌کند. دو بخش غیرخالی، رکورد `TXmlWordConfigTwinField` می‌سازند؛ حالت بدون delimiter یا یک سمت خالی، به `TXmlWordConfigField` تکی برمی‌گردد.
-- dictionaryهای viewer در offsetهای `+0x68` و `+0x6C` به‌ترتیب با `TXmlWordConfigField` و `TXmlWordConfigTwinField` مرتبط‌اند. متدهای `0x004D531C` و `0x004D68D4` generic Remove هستند، نه setter.
-- `FillImageField` در `0x004BC30C` فقط image insertion نیست: logهای داخلی دو مقصد مقداردهی را تأیید می‌کنند: `CustomDocumentProperties[index]` و `Field.Result.Text`. مسیر دوم وضعیت lock فیلد را بررسی می‌کند.
-- نام‌های ویژه `LetterRegistrationDate`، `LetterRegistrationNo` و `ProduceDate` در شاخه‌ای وابسته به flag داخلی `viewer+0xF0` پردازش می‌شوند.
-- Writer catalog اکنون نام Custom Document Properties را بدون خواندن مقدارشان گزارش می‌کند.
-- `parse_word_field_identifier` در Python اولین dagger را جدا می‌کند و ورودی ناقص را single نگه می‌دارد.
+- TEmwatMethod.Invoke reads the XML class value, resolves the Delphi class by prefixing T, and calls its PerformMethod. This is why the Linux dispatcher must use an explicit allowlist rather than unrestricted reflection.
+- TFaxDocument.PerformMethod at 0x005EEB48 extracts the outer dictionary key document. Its value is the inner scan-document XML string.
+- It constructs TScanCommand (0x004F21DC), calls GetNextPage (0x004F2558), obtains the response XML from TScanCommand+0x34 through interface slot +0x54, and returns that XML string to the outer bridge.
+- The error/log text in this handler says "[Invoke ScanDocument].", but this is not sufficient to prove the outer XML class value. The exact class string used to resolve TFaxDocument remains to be extracted from a real request or the class-registration/constructor path. Do not register a guessed class name.
+- TScanDocument.PerformMethod at 0x005EE82C is a separate handler: it consumes wordConfig, wordBody, letterImages, and signData and calls TWordViwer.LoadDocument. Do not confuse this Word-document path with TFaxDocument's scanner path.
 
-### CI تأییدشده
+The Python serialize_scan_response helper now produces the inner response-scan XML shape, but it is not yet connected to a dispatcher handler. Remaining integration gates are the exact outer class value, exact outer request envelope fixture, imageName producer, and errorCode mapping. The inner document parameter name "document" and inner root "scan-document" are proven.
 
-- Python bridge run `43812324657`: 87 تست پاس، یک تست UNO اختیاری skip.
-- LibreOffice UNO run `43811929904`: 8/8 تست پاس؛ fixture یک UserDefinedProperty ساختگی اضافه می‌کند و فقط نام آن را از catalog می‌گیرد.
-- Word custom-property helper analysis run `43812127854`: success.
-- Word field pipeline run `43811074616`: success.
+## 2026-11-29 — Inner scan-document parser implemented
 
-### کارهای موازی بعدی
+Added python/src/emwat_linux/scan_request.py with immutable request/config/output/constraints models and parse_scan_document_request(). It parses only the inner document parameter; the outer EMWAT envelope remains separate in protocol.py.
 
-1. بررسی دقیق قرارداد رکورد `TDocumentCProperty` و رابطه indexهای آن با collection واقعی Word CustomDocumentProperties؛ helperهای `ContainsValue` و `SetItem` اکنون شناسایی شده‌اند.
-2. اعتبارسنجی رفتار معکوس‌سازی componentهای `FindWindowExtd` با مقدار واقعی مجاز/ناشناس‌سازی‌شده؛ الگوریتم slash/hyphen و reverse order اکنون از disassembly استخراج شده، اما نمونه واقعی برای تعیین قاعده locale لازم است.
-3. تکمیل معنای `FillPrintOptionForm` در `0x004D1B30` و نگاشت collectionهای `Receivers`/`ReceiverDeps`/`ccReceivers`/`ccReceiverDeps` به recipient/CC نهایی.
-4. پس از تکمیل این helperها، مدل Writer را به سه مقصد مستقل گسترش بده: custom properties، text-field result، و image anchors؛ mapping واقعی 180 شناسه را بدون template واقعی حدس نزن.
-5. مسیر close/XHR و پاسخ cancel هنوز end-to-end با Almas تأیید نشده است؛ از پاسخ ساختگی یا اعلام ثبت قطعی خودداری شود.
+The parser preserves lexical strings (including colorDepth such as "024"), preserves unknown attributes/child tags, leaves unproven Config defaults absent, and applies only the proven absent Output.forceSinglePageFiles default "no". It rejects malformed XML, DTD/entity declarations, duplicate known nodes, invalid UTF-8, and oversized input.
 
+Six tests cover the request hierarchy, lexical preservation, unknown extension fields, the proven forceSinglePageFiles default, absent nodes, malformed/unsafe input, duplicate nodes and size/type bounds. This is a parser/contract layer only: no scanner hardware is invoked, no errorCode values are invented, and no dispatcher handler is registered until the outer class fixture and SANE option mapping are validated.
 
-### تکمیل مقصد Custom Document Property در Writer
+## Response status initialization and setter ownership — 2026-11-29
 
-- ماژول `python/src/emwat_linux/writer_properties.py` اضافه شد.
-- `set_custom_document_property(document, property_name, value)` فقط property موجود را با نام دقیق به‌روزرسانی می‌کند؛ اگر نام وجود نداشته باشد `KeyError` می‌دهد و property جدید ایجاد نمی‌کند.
-- تابع مقدار قبلی property را نمی‌خواند؛ catalog همچنان فقط نام‌ها را inventory می‌کند.
-- تست UNO واقعی روی property ساختگی نشان داد Writer property را به‌روزرسانی می‌کند.
-- CI پس از این تغییر: Python run `43813400123` = 91 تست سبز (یک skip اختیاری)، UNO run `43813378877` = 8/8 سبز.
-- یک workflow برای index کردن تمام TD32 symbolهای `TDocumentCProperty` و `TXmlWordConfigField/TwinField` اضافه شده است. نسخه نخست script خطای آرگومان TD32 داشت؛ اصلاح شد و اجرای جدید در حال بررسی است. خطاهای قدیمی `43813052058` و `43813063493` مربوط به نسخه‌های پیش از اصلاح هستند و نباید به‌عنوان وضعیت نهایی تلقی شوند.
+The new immediate-reference artifact (workflow run 46247051412, artifact 15304028883) adds two useful facts:
 
+- TScanCommand constructor at 0x004F21DC initializes TXMLResponseScanType.Status with the literal "error" at 0x004F22A4. GetNextPage overwrites Status with "success" only on the success serializer path. Thus "error" is the proven initial status value.
+- The literal references for ErrorCode (0x004EBAF0), imageName (0x004EBCF8), and encoding (0x004EBE40) occur only inside their generated setter bodies in the immediate-reference scan. No direct immediate caller was found in the scanned BPL procedures. This does not rule out indirect VMT/interface calls or another module, so it is not proof that ErrorCode/imageName are unused.
 
-### TD32 symbol inventory
+The current GetNextPage path sets status=success, encoding=base64, and the Base64 child text. The exact producer of imageName and the setter/value path for ErrorCode remain unresolved. The fallback error message and request-side error attribute are not substitutes for the response ErrorCode value.
 
-- Run `43813303321` completed successfully; artifact `14201306994` indexes 611 procedures whose symbols mention `TDocumentCProperty`, `TXmlWordConfigField`, or `TXmlWordConfigTwinField`.
-- New utility `tools/list_td32_symbols.py` produces the index with VA, size, module, and symbol name.
-- High-value next procedures now identified:
-  - `0x004BFDB0` — `TWordViwer.SetFieldValue`
-  - `0x004BFC18` — `TWordViwer.GetXmlFieldInfo`
-  - `0x004D3B38` — `TDictionary<UnicodeString,TDocumentCProperty>.Add`
-  - `0x004D3D2C` / `0x004D3D3C` — `TryGetValue` / `AddOrSetValue` for document custom properties
-  - `0x004D52DC` / `0x004D54E0` — single-field dictionary `Add` / `AddOrSetValue`
-  - `0x004D6894` / `0x004D6A98` — twin-field dictionary `Add` / `AddOrSetValue`
-- Focused helper workflow now traces these addresses in parallel; run IDs `43813533418` and `43813557802` were created while expanding the target set. Verify the newest run before reporting its outcome.
+## TScanCommand VMT field table — final object layout (2026-11-29)
 
+The completed VMT/field-table artifact (workflow run 46246499897, artifact 15304881124) identifies TScanCommand VMT 0x004F1F94, instance size 0x40, and the following Delphi fields:
 
-### قرارداد دقیق GetXmlFieldInfo
+| Offset | Exact TD32 field name | Meaning |
+|---:|---|---|
+| +0x20 | ResultImage | Current TResultImage object |
+| +0x24 | FEditorForm | Image editor form reference |
+| +0x28 | FCommandState | GetNextPage/DoRequest state byte (observed values 1–4) |
+| +0x29 | FIsNextPageRequest | Boolean selecting NextPage vs NewDocument path |
+| +0x2C | FPreviousReturnedFileName | Previous returned image filename |
+| +0x30 | FRequestXML | Request-side scan-document XML object |
+| +0x34 | FResponseXML | Response-side response-scan XML object |
+| +0x38 | FHasConstraints | Constraint-presence flag |
 
-- `0x004BFC18` ابتدا dictionary single در viewer `+0x68` را lookup می‌کند؛ در صورت نبود، dictionary twin در `+0x6C` را lookup می‌کند.
-- Single record: index در `+4` و field ID در `+8`.
-- Twin record: index در `+4`، شناسه اول در `+8` و شناسه دوم در `+0xC`. تابع counterpart طرف مقابل را برمی‌گرداند.
-- در صورت عدم تطبیق، index برابر `-1` و flag موفقیت false می‌ماند.
-- هدف بعدی trace کردن `SetFieldValue` در `0x004BFDB0` و callsiteهای dictionary Add/AddOrSetValue است تا قرارداد value/index نهایی روشن شود.
+This supersedes any earlier tentative naming of +0x29 as a generic error flag: it is FIsNextPageRequest. The state byte at +0x28 is FCommandState; its values 1–4 are still not fully semantically named. The request and response XML objects are separate fields, not one shared document object. The class's constructor initializes FResponseXML.Status to "error"; the successful GetNextPage path changes it to "success".
 
+## Print-to-TIFF path separated from scanner acquisition — 2026-11-29
 
-### Controller Notify و مسیر finalize سند
+The completed Word/printer thread artifact (run 46246499892, artifact 15304636694) establishes the role of THidePrintingThread.Execute (0x004A0E88):
 
-- Run `43813684507` موفق شد؛ artifact `14200889822`.
-- `TWordViwer.OnControlerNotify` در `0x004BB3B0` پس از اعتبارسنجی state/message، `CostumizeRecAndCC` را اجرا می‌کند، سپس `-1` را همراه document interface به COM slot `+0xDC` می‌دهد و flagها را reset می‌کند.
-- بعد از آن دو مقدار از مسیر `FixDirectionInFarsiNumericMode` و `0x00456DFC` عبور می‌کنند.
-- `0x005EE82C` در TD32 با نام `TScanDocument.PerformMethod` آمده و `LoadDocument` در `0x004B7724` را فراخوانی می‌کند؛ نام procedure را به‌جای برچسب قبلی TEditWordDocument در مستندات استفاده کن.
-- COM slot `+0xDC` هنوز با wrapperهای `TWordDocument.Close` و `Save` تطبیق داده نشده. دو workflow جدید برای مقایسه slotها و decode رشته‌های controller/PerformMethod در حال اجرا هستند: `43814055308` و `43814083027`.
-- ثبت نهایی Almas و payload شبکه هنوز اثبات نشده؛ صرفاً این controller-notify sequence با finalize/close-side سازگار است.
+- It is a Word print worker: creates Word.Application, sets ActivePrinter, opens the requested document and invokes Word's PrintOut path. Its own log strings include "PrintWordDoc function called", "PrintWordDoc Printing..." and "PrintWordDoc print job of MS.Word complet."
+- It removes/clears the prior JobFinishes.GAM sentinel before printing, then waits for the driver-side completion file. The wait loops poll every 10 ms.
+- It calculates a deadline from a fixed base plus two seconds per page; the prior callsite trace establishes the 30-second base.
+- On timeout it attempts taskkill /f /t /im zvprtsrv.exe, then net stop Spooler, waits 3000 ms, net start Spooler, and waits 50 ms. It reports "TIFF Creation Timed Out. Check Doc Margins".
+- It returns a success/failure result to TCreateTiff.SeparteImages (direct caller at 0x004A02B8), which then controls the GDI+ multipage TIFF path.
 
+This is the **Word/print-to-GAM/TIFF** path, not the GEAR scanner acquisition path. The separate TFaxDocument → TScanCommand → IG_scan_pages route handles scanner acquisition and returns response-scan XML. Do not use JobFinishes.GAM as a scanner-page completion signal.
 
-### آخرین وضعیت موازی — 2026-11-16
+The likely sentinel producer is the GAM printer monitor/driver service associated with zvprtsrv.exe, because that process is explicitly targeted by timeout recovery. This remains circumstantial: the BPL only proves the consumer and the recovery target, not the file writer. A copy of GAMPrinterSetup.exe or the installed zvprtsrv.exe/print processor is required to prove the producer. Do not port Windows taskkill or global Spooler restart to Linux; use per-job CUPS/IPP completion and output verification.
 
-- Python bridge run `43816293635`: **99 تست run، 98 پاس، 1 skip اختیاری**. URL decoder مطابق native رفتار می‌کند: `+` به فاصله و `%2B` به plus تبدیل می‌شود.
-- Word custom-property helper run `43816241948`, artifact `14201844295`: `0x004D1B30` تابع `FillPrintOptionForm` است؛ `tokenizedReceivers` و delimiter U+2020 (`†`) تأیید شدند. چهار config key شامل `Receivers`, `ReceiverDeps`, `ccReceivers`, `ccReceiverDeps` هستند.
-- LibreOffice integration run `43815592590`: **8/8 سبز**. `LibreOfficeAdapter.apply_custom_property_updates` propertyهای موجود را batch-update می‌کند و text fields را یک بار refresh می‌کند؛ complex DOCX DOCPROPERTY field نتیجهٔ جدید را نشان می‌دهد و خروجی DOC/CFB تولید می‌شود.
-- VMT/interface artifact `14201779902` از close-response run `43815900214`، آدرس VMTهای `TEditWordDocument=0x005ED764` و `TScanDocument=0x005ED884` را گزارش می‌کند؛ هر دو parent برابر `0x0046ABA4` هستند. با این حال resolver نتوانست slotهای method را از RTTI تأیید کند.
-- VMT candidate مربوط به `TWordDocument` در `0x00412174` نیز unverified است. wrapperهای typed نشان می‌دهند `Get_Saved → interface slot +0xD4`، `Set_Saved → +0xD8`، `Get_Content → +0xDC` و `Save → +0x2B8`. چون callsite در `OnControlerNotify` برای `+0xDC` آرگومان `-1` می‌فرستد، receiver/signature دقیق هنوز حل نشده؛ آن را Save/Close فرض نکن.
-- `0x005EE82C` در TD32 با نام `TScanDocument.PerformMethod` دیده می‌شود و pointer reference آن در محدودهٔ VMTهای connector نیز نیازمند تطبیق دقیق است؛ نام کلاس را قطعی به TEditWordDocument نسبت نده.
-- مسیرهای باز: قرارداد و callsiteهای `TDocumentCProperty.Add/AddOrSetValue`، معنای دقیق collectionهای Rec/CC، direct `Field.Result.Text`، image anchors، template واقعی Almas و close/XHR ثبت نهایی.
 
+---
 
+## 2026-11-29 — latest parallel continuation checkpoint 2
 
-## Autonomous parallel checkpoint — 2026-11-16 09:50 local
+- Verified branch head immediately before this note: `885580662b0aa9f241a50a4765113c454e66f63d`; PR #6 is Draft/open/unmerged, base `feature/recovery-retention-policy`.
+- The checked-in BPL and extracted strings are available under `analysis-input/` and repository root; continue static work from those inputs instead of blocking on repeated Actions artifact downloads.
+- Read [`docs/PARALLEL-CLOSURE-UPDATE-2026-11-29-2.md`](PARALLEL-CLOSURE-UPDATE-2026-11-29-2.md) before continuing. It records the GEAR `IG_scan_pages` call-site argument provenance, scanner XML implementation boundary, distinct GAM/queue/output completion gates, unresolved Word mode literals, and TIFF parity status.
+- Existing scanner request parser and response serializer are implemented with unit tests; they are not evidence of scanner dispatcher integration or hardware parity. Keep the unregistered method at 501 until the exact outer class/request fixture, imageName producer and errorCode mapping are recovered.
+- No runtime behavior changed and no Actions run was started in this checkpoint. PR #6 must remain Draft/open/unmerged unless explicitly instructed otherwise.
 
-### Verified since previous handoff
 
-- Native Base64 field decoder path is resolved: `SetFieldValue(encryption=base64)` → `WideCharToMultiByte` → wrapper `0x004735D0` → orchestrator `0x004738CC` → decoded-length helper `0x00473608` + quartet decoder `0x00473700` (lookup table `0x00627F98`). The Linux field decoder no longer strips whitespace; standard complete quartets and one-/two-character padding are tested.
-- Python bridge workflow `43818155017`: 99 tests passed, 1 skipped.
-- `TXMLFieldType` metadata is mapped: VMT `0x004751E4`, interface offset `0x50`; typed getters/setters exist for Id, Mimetype, Encryption, Separator, Concater, ParamId, IsNew.
-- Viewer-side VMTs: `TDocumentCProperty` `0x004B05A8` / size `0x1C`; `TXmlWordConfigField` `0x004B068C` / size `0x10`; `TXmlWordConfigTwinField` `0x004B0774` / size `0x18`.
-- COM wrapper dispatch: `Get_Saved +0xD4`, `Set_Saved +0xD8`, `Get_Content +0xDC`, `Save +0x2B8`. `OnControlerNotify` uses `+0xDC`, not Save/Close.
-- Event record callbacks are BeforeSave (`0x004CD154`), conditional BeforePrint/LoadOptions (`0x004D00AC`), NewDocument (`0x004CD54C`), WindowActivate (`0x004CD9C0`). Main-editor BeforeClose registration is still unproven.
-- Controller-notify has a second paired-stream branch that prepares `.easd` and `.easz` paths and calls `euUnArchive` through the SevenZip plugin. Its relationship to recovery Delete and final Almas registration is not yet established.
+---
 
-### Current parallel workflow snapshot
+## 2026-11-29 — parallel continuation, BPL inventory and offline CI repair
 
-- `43817445960` — Word lifecycle analysis; in progress, 18/37 top-level steps completed at snapshot.
-- `43818082486` — XML twin-field metadata/property trace; in progress, first parallel trace step running.
-- `43818434937` — controller notification dispatch trace; queued at snapshot.
-
-### Remaining critical blockers
-
-1. Resolve `TXmlWordConfigTwinField` and `TXMLFieldType` property consumption to prove `separator`/`concater` semantics.
-2. Trace `TEDPController.Notify` (`0x004D2EC8`) into `TWordViwer.OnControlerNotify` and identify the exact notification message activating paired streams.
-3. Resolve the exact main-editor close/registration request and response envelope.
-4. Obtain an anonymized representative Almas Word template; current installer archive contains no Word-family templates, so visual fidelity and field-to-bookmark mapping remain unverified.
-
-Do not implement guessed `signData` joining or claim end-to-end Almas registration until these traces/template are available.
-
-
-## Confirmed Word close lifecycle — 2026-11-16
-
-- Main editor close path is the registered `WordAppDocumentBeforeSave` callback at `0x004CD154`, not `WordAppDocumentBeforeClose` at `0x004CCBBC`.
-- Callback sets Word `Saved=False` via COM slot `+0xD8`, asks whether to register changes, then invokes the three-argument `_Document.Close` through slot `+0x29C`.
-- Dialog mapping: Yes → SaveChanges `-1`; No → SaveChanges `0`; Cancel → event Cancel `0xFFFF` and no close.
-- One-/two-/three-argument Close wrappers at `0x0042FF08`, `0x0042FF7C`, `0x0042FFF4` all dispatch to the same COM Close slot `+0x29C`.
-- This explains close-triggered registration without a manual Save click. Exact HTTP return envelope and the notification that transfers final bytes to Almas remain unresolved.
-- Evidence: lifecycle run `43817445960`, artifact `14203757393`; details in `docs/WORD-COM-INTERFACE-DISPATCH.md` Run 134.
-
-
-## XML attribute spelling caution
-
-- Native parser-side `TXMLFieldType.Set_Concator` reads the key `concator`; existing request-schema transcription currently says `concater`.
-- These are not treated as aliases. Runtime preserves raw attributes; do not normalize or implement concatenation until the raw request is rechecked.
-- `Set_Separator` reads `separator`; `Set_ParamId` reads `paramId`.
-
-
-## Autonomous continuation checkpoint — 2026-11-16 12:xx
-
-### Repository and current scope
-- Continue only EMWAT reverse engineering in `meicamghe/EMWAT-Linux`.
-- Do not switch to or mix in the separate Winux workstream.
-- Current latest analysis note: `docs/WORD-LIFECYCLE-STATIC-TRACE.md`; project status has the latest summary.
-
-### Newly checked artifacts
-- Re-opened artifact `14208369288` from successful run `43832553168` (BPL Invoke/VMT analysis).
-- Re-opened artifact `14203757393` (large Word lifecycle, class-method, VMT, controller, and AutoSave trace collection).
-- Re-opened artifact `14205656649` (service HTTP response and Indy VMT trace collection).
-- Re-opened artifact `14206405476` (Word COM event-sink and close decision evidence).
-
-### Important findings and corrections
-1. `TEmwatMethod.Invoke` (`0x0046C82C`) walks dictionary key/value pairs. `0x0046E324` is `TPairEnumerator.DoGetCurrent`; `0x0046E3CC` maps to `TPairEnumerator.MoveNext` in VMT RTTI despite a conflicting TD32 decorated label. Raw pointer search found no static reference to `0x0046C82C`; its runtime role is still unresolved. Do not assume it is the request dispatcher.
-2. `TEditWordDocument` VMT `0x005ED764` slot `+0x10` points to `0x005EE82C`. This routine reads `wordConfig`, `wordBody`, `letterImages`, `signData`, validates `wordConfig`, and calls `TWordViwer.LoadDocument` at `0x004B7724`. TD32 decorates the target as `TScanDocument.PerformMethod`. `TScanDocument` VMT slot `+0x10` points to `0x005EEB48`, which TD32 decorates as `TFaxDocument.PerformMethod`. Preserve this VMT/symbol mismatch; resolve class registration before renaming.
-3. The main editor close behavior is already resolved in earlier artifacts: registered callback is `WordAppDocumentBeforeSave` at `0x004CD154`, with Yes → Close(SaveChanges=True), No → Close(SaveChanges=False), Cancel → event Cancel and leave the document open. `WordAppDocumentBeforeClose` at `0x004CCBBC` is not the main editor close callback.
-4. The periodic `OnTmrAutoSave` path sets `OnControlerNotify` as a timer callback and enforces a minimum interval of 10 seconds. Keep this separate from the close-time registration prompt.
-5. Service HTTP handler/Indy response writer work is already substantially mapped in existing artifacts. The current public `analysis-input/` directory does not contain `EmwatService.exe`, so a fresh service PE trace cannot run from this checkout unless an authorized analysis copy is added.
-
-### New work committed
-- Added `.github/workflows/analyze-emwat-dispatch-crosswalk.yml` with parallel service/BPL/Word jobs; service job now reports missing input cleanly.
-- Expanded target lists to cover dispatch helpers, Word lifecycle callbacks, field mapping, and SilentSave.
-- Added `docs/WORD-LIFECYCLE-STATIC-TRACE.md` and linked it from README.
-- Updated `docs/PROJECT-STATUS.md`.
-- Latest known commits at checkpoint: `bfc6654ca90e3ddf4edda9e0dc0edb07635f4bd5` (status update; latest of the above batch).
-
-### Do not claim
-- Do not claim the newly expanded workflow has passed; its run/artifacts have not yet been verified.
-- Do not claim the full service-parser → concrete class → PerformMethod → HTTP response chain is closed.
-- Do not infer the exact meaning of the final invoke response or Almas persistence from HTTP 200 alone.
-
-### Next work, in order
-1. Resolve XML `class="EditWordDocument"` to the concrete Delphi class/VMT and the `+0x10` method slot; inspect class registration tables, class-name lookup, and RTTI invocation in the BPL and service traces.
-2. Trace the request-side method factory/dispatch helper into the VMT call. Keep `TEmwatMethod.Invoke` separate until its runtime caller and role are proven.
-3. Connect `TWordViwer.OnControlerNotify` → `Get_Content` → helper `0x00456DFC` to the long-lived HTTP invoke response writer, without assuming that every timer tick is a final registration response.
-4. Compare the close-time response payload with the request `wordConfig` and the opaque document bytes, using only synthetic or anonymized data.
-5. Update the docs and Python bridge only when the dispatch and response contract is evidenced.
-
-
-## Latest verified continuation — 2026-11-16
-
-### Successful runs and artifacts
-- Run `43867641761`: all 3 dispatch-crosswalk jobs succeeded. BPL artifact `14225499151`, Word artifact `14226866454`; service artifact `14226172178` is an explicit missing-input note only.
-- Run `43868190188`: all 3 expanded VMT/Word/service jobs succeeded. BPL artifact `14225224443`.
-- Run `43868321797`: controller content unpack job succeeded. Artifact `14226342809`.
-- The new service-artifact workflow run `43868531786` and expanded controller archive run `43868705082` were queued at the last check; inspect them before claiming success.
-
-### Important corrections
-1. `0x004563A8` is `FixDirectionInFarsiNumericMode`, not a list constructor. The two objects in `OnControlerNotify` are created by helper `0x0040414C` using global/class reference `0x0062F810`.
-2. Strings `0x004BB754` and `0x004BB76C` decode to `.easd` and `.easz`. The path at `TWordViwer+0x80` is direction-normalized and these suffixes are appended.
-3. `0x00452C10` constructs the `T7zOutArchive` interface returned by `T7zPlugin`; `0x00456DFC` is `Emwatutils.euUnArchive`. Its two inputs are `TStringList` instances. Interface slot `+0x10` reaches `AddFiles` (`0x453F34`), slot `+0x18` reaches `SaveToStream` (`0x454668`), and slot `+0x28` reaches `0x4547E8`, which stores the input string in field `+0x38` = `FPassword`. Thus `mW@Tlogs43end_+` is the archive password. The path `.easd` is the archive entry name and `.easz` is the output archive path.
-4. The exact VMT inspection proves `TEmwatMethod` slot `+0x0C` is the shared public Invoke wrapper `0x0046C9E0` (TD32 label `Finalization`); slot `+0x10` is the abstract/error stub `0x00401068`. The wrapper calls the inner dictionary/XML helper `0x0046C82C`, then dispatches the concrete subclass through VMT slot `+0x10`.
-5. `TEditWordDocument` inherits `TEmwatMethod`; its VMT slot `+0x10` points to `0x005EE82C`, TD32-decorated as `TScanDocument.PerformMethod`. `TScanDocument` VMT slot `+0x10` points to `0x005EEB48`, TD32-decorated as `TFaxDocument.PerformMethod`. Class resolution and the wrapper-to-subclass VMT dispatch are confirmed; preserve the pointer/name discrepancies.
-
-### New workflows
-- `.github/workflows/analyze-emwat-controller-unarchive.yml` expanded to inspect helpers `0x0040414C`, `0x004543C4`, SevenZip class procedures, VMTs, and interface tables.
-- `.github/workflows/analyze-emwat-service-dispatch.yml` downloads the preserved artifact `emwat-mainform-invoke-handler` from run `43831365563`, so the service EXE can be analyzed without adding it to the public repo.
-- The dispatch crosswalk workflow's YAML path-filter newline bug was corrected; run `43868190188` passed all jobs.
-
-### Next tasks
-1. Inspect the latest archive-method workflow artifact for the exact stream class behind global `0x0062F800` and the remaining password callback path.
-2. Trace the concrete `TEditWordDocument.PerformMethod` body at `0x005EE82C` through `TWordViwer.LoadDocument`, field updates, and the archive source file.
-3. Connect the `.easz` archive output from `OnControlerNotify` to the service invoke response and determine whether it is the close-time commit payload.
-4. Trace the final HTTP response serialization/ContentText assignment; do not treat init/heartbeat WriteContent calls as proof of the invoke response.
-5. Keep timer-driven `OnControlerNotify`, Word BeforeSave, and the Almas apply-on-close action as separate events until their data flow is linked.
-
-
-### Service artifact analysis correction
-- The preserved artifact `emwat-mainform-invoke-handler` downloaded successfully from prior run `43831365563`; it contains `EmwatService.exe`.
-- The first deep service workflow `43868531786` failed because this EXE has no TD32 debug signature. It is not a missing file and not a bad download.
-- Service workflow was corrected to use PE disassembly, raw pointer-reference scans, VA context inspection, and string decoding only. It no longer invokes TD32-dependent scripts for the service EXE.
-- Corrected run `43868823284` was queued at this checkpoint; inspect its job and artifact before reporting success.
-- Keep the EXE out of the public repository; use the preserved workflow artifact as the CI input.
-
-
-### SevenZip interface correction
-- Exact VMT inspection shows `T7zPlugin.$bctr` obtains an interface pointer at `T7zOutArchive` object offset `+0x44`, IID `baa9d5dc-9ff4-4382-9bfd-ec9065bd0125`.
-- Through this interface: `+0x10 → AddFiles (0x453F34)`, `+0x18 → SaveToStream (0x454668)`, `+0x28 → SetProgressCallback (0x4547E8)`.
-- Therefore do not call `mW@Tlogs43end_+` a confirmed password; it is passed to SetProgressCallback through the observed interface. `SetPassword` exists separately at `0x4547DC`, but is not the mapped target.
-- `euUnArchive` passes two TStringList values to AddFiles and a `.easz` UnicodeString to SaveToStream; these do not obviously match the TD32 signatures. The archive direction and exact argument types remain unresolved. Next inspect target method bodies and the wrapper/factory.
-- Expanded archive workflow run `43869599848` was queued for those method-body traces at the last check.
-
-
-### Invoke bridge and XML version contract
-- Service artifact `14226099734` confirms the embedded init script POSTs `message.data` to `http://127.0.0.1:$V{myport}?invoke=<random nonce>` and relays `responseText` to the parent frame.
-- Service strings and parser traces confirm root `emwat`, attribute `version`, exact numeric version `1`, child `method`, attribute `class`, child `param`, and attribute `name`.
-- `0x0047E0EC` is BPL package load; `0x0047E2D4` is package unload. They bracket `ParseMethod`; neither is the concrete method dispatcher.
-- The exact request schema is updated in `docs/EDITWORD-REQUEST-SCHEMA.md`; HTTP bridge details are in `docs/HTTP-LOCAL-API-ANALYSIS.md`.
-
-
-- Artifact `14226742624` confirms `0x0040414C` is the `rtl230.bpl!TStringList.$bctr` import thunk. Both objects passed into `euUnArchive` are TStringList instances. First list receives `TWordViwer+0xA0`; second receives the direction-normalized `TWordViwer+0x80` path with `.easd` appended. The pairwise list loop passes entries to the `T7zOutArchive` interface, then sends the `.easz` path through slot `+0x18`.
-
-
-### Archive path resolved (Run 148)
-- Artifact `14227611377` proves the `euUnArchive` path is building a password-protected 7z output archive, despite its helper name.
-- Interface `+0x10` → `T7zOutArchive.AddFiles` (`0x453F34`): first TStringList value is the source file path (`TWordViwer+0xA0`); second is the archive entry name (base path + `.easd`).
-- Interface `+0x18` → `T7zOutArchive.SaveToStream` (`0x454668`): saves to base path + `.easz`.
-- Interface `+0x28` → `0x4547E8`: despite TD32 label `SetProgressCallback`, body stores the input string in field `+0x38`, identified by the T7zOutArchive field table as `FPassword`. Therefore `mW@Tlogs43end_+` is the archive password assigned in this path. The separate `SetPassword` at `0x4547DC` is a no-op.
-- Remaining: resolve global `0x62F800` to exact stream class; trace the callback that consumes FPassword; then capture a synthetic runtime archive if possible. Do not claim the archive has been validated at runtime.
-
-
-### Confirmed service-to-BPL dispatch correction
-- The prior caution that the `TEmwatMethod.Invoke` helper was not the runtime dispatcher is superseded by the public wrapper distinction.
-- Service parser extracts `method@class` and `param@name`, resolves `GetClass("T"+className)`, constructs the class, and calls VMT slot `+0x0C`.
-- `TEmwatMethod` VMT slot `+0x0C` → `0x0046C9E0` shared wrapper; wrapper calls inner XML/dictionary helper `0x0046C82C` then subclass `PerformMethod` at VMT slot `+0x10`.
-- The service-side class lookup and dispatch chain is fully documented in `docs/EMWAT-SERVICE-EXECUTABLE-ANALYSIS.md`; the remaining response serialization and close-time commit link are still open.
-
-
-- Run 5 artifact `14227002967` confirms `0x004041BC` is the `rtl230.bpl!TFileStream.$bctr(UnicodeString, Word)` thunk. `SaveToStream` constructs the file stream from `.easz` using `0xFF00` (`fmCreate`) and passes it to `SetCompleted` (`0x004546C4`). Thus `.easz` is a real file output, created/truncated by the archive path.
-
-
-### Word event lifecycle targets
-- `OnTmrAutoSave` (`0x004B8A84`) registers WordApp callbacks: BeforeSave `0x004CD154`, NewDocument `0x004CD54C`, WindowActivate `0x004CD9C0`, BeforePrintBGPrint `0x004CE030`/`0x004D00AC`.
-- `WordAppDocumentBeforeSave` can set Cancel=-1 when viewer state is not ready and can show a three-choice dialog for an unsaved document. One choice cancels. Do not assume this is the Almas commit event.
-- `WordAppDocumentBeforeClose` (`0x004CCBBC`) calls `0x004BCA88`; `SilentSaveEmwatDoc` (`0x004D23D8`) builds two TStringLists and calls `0x004AEBBC`. These are key next targets.
-- A complete-range rerun is in progress to trace OnTmrAutoSave, OnControlerNotify, BeforeClose, BeforeSave, SilentSaveEmwatDoc, and the two helpers. See `docs/WORD-LIFECYCLE-STATIC-TRACE.md` Run 150.
-
-
-- `LoadDocument` calls `OnTmrAutoSave` with the document path at `0x004B7A58`; `OnTmrAutoSave` stores it at `TWordViwer+0xA0` (`0x004B8AE8`). `OnControlerNotify` later reads that field as the source path passed to `T7zOutArchive.AddFiles`. `LoadDocument` creates a `TFileStream` for the same path and writes document data. This links the file generated during Word document setup to the `.easd` archive entry inside `.easz`. Viewer field `+0x80` (base path) still needs mapping.
-
-
-### EditWordDocument request/response path
-- Concrete method `TEditWordDocument.PerformMethod` reads `wordConfig` (required), `wordBody`, `letterImages`, `signData`; missing `wordConfig` throws the explicit XML-invalid error.
-- It wraps `TWordViwer.LoadDocument` in `CoInitialize`/`CoUninitialize`, passes the `TEmwatInvokeParam` pointer and output string, stores the returned method result, and sets `bResultSet=1`.
-- `LoadDocument` extracts `DocFileName` from `wordBody`, writes document data to a local `TFileStream(fmCreate)`, parses `wordConfig` XML, then calls `OnTmrAutoSave` with that file path. The path is stored in viewer `+0xA0` and later packaged as `.easd` inside `.easz`.
-- Next priority: determine how the returned string and `bResultSet` become the actual HTTP response body, and trace the full `wordConfig`/`letterImages`/`signData` handling.
-
-
-## 2026-11-24 — IGLZW32S reverse-engineering checkpoint
-
-- Added [IGLZW32S-REVERSE-ENGINEERING.md](IGLZW32S-REVERSE-ENGINEERING.md), linked from the README.
-- Static analysis identifies the PE32 module as an Accusoft ImageGear LZW extension. It records exports, the 45-slot extension initialization loop, GearExtInfo query behavior, GIF extension framing, and the TIFF LZW decode core.
-- TIFF decode evidence: 9–12-bit code extraction, Clear=0x100, EOI=0x101, dual MSB/LSB bit-reader branches, dictionary expansion including the special next-code case, and stride-based output padding.
-- No native codec implementation or runtime compatibility is claimed yet. Continue with the exported wrapper at 0x10005650, its callers/ABI, FillOrder selection, allocator/error callbacks, then implement isolated native codec tests.
-
-
-## New runtime evidence — 2026-11-25
-
-The screenshots `when open.png` and `when close.png` committed on 2026-11-25 expose a close-time localhost request. The selected request is `POST http://127.0.0.1:1984/?invoke=29501`, status 200, request content type `text/plain; charset=UTF-8`, referer `http://127.0.0.1:1984/?init=84760_34426`. The response headers show `Content-Length: 1166820`, `Content-Type: text/html; charset=ISO-8859-1`, and `Connection: close`. These observations are recorded in [the Nov 25 runtime capture](RUNTIME-CAPTURE-2026-11-25.md).
-
-**Resume from the capture, not from a fresh static-analysis pass:** obtain the sanitized Payload and Response tab/body for this same POST, decode the response bytes using the observed charset only after checking the actual bytes, and correlate the request Initiator stack with the parent-page message / Word close sequence. The screenshot proves a large 200 response but does not reveal its body or prove its semantic format. Preserve the distinction between the registered BeforeSave callback and the still-unidentified close-time trigger.
-
-## 2026-11-29 — EmwatMethods.bpl strings inventory
-
-- Added `docs/EMWAT-METHODS-BPL-STRING-ANALYSIS.md` based on the user-supplied `EmwatMethods-Strings.txt` dump (5,769,506 bytes).
-- The static inventory groups observed strings into XML envelope/response and error identifiers, Word/OLE lifecycle, Word fields/twin fields, image editing and signatures, TIFF, scanner, printing, and Excel response clues.
-- The document explicitly separates observed strings from runtime behavior and Linux implementation status. It does not claim a complete XML schema, method call order, active feature set, or Almas end-to-end success.
-- README now links the new analysis document.
-- Documentation-only change; no application code, tests, installer, or CI workflow changed or run in this documentation update.
-- Product direction remains native Linux with LibreOffice UNO; Wine is not a product dependency or acceptance target.
+- Current branch head at the latest follow-up note: `ae6a3d14138afc6e48b912f1de6c9b5ea437bfe2`. PR #6 remains Draft/open/unmerged, base `feature/recovery-retention-policy`; do not merge without explicit instruction.
+- Added `docs/EMWATMETHODS-STRING-INVENTORY-2026-11-29.md` from the user-uploaded 5.77 MB `EmwatMethods-Strings.txt`. It records the connector class names, Word/image/print/scanner symbol groups, XML response vocabulary, image config RTTI (including exact `Movalbe` spelling), and observed error strings. It explicitly separates static strings from runtime proof.
+- Added `docs/OFFLINE-INSTALLER-CI-FIX-2026-11-29.md`. The offline installer CI failure was a Bash `set -u` expansion of the dpkg format token `${Version}`, after the package had already installed in a no-network Ubuntu 26.04 amd64 container. Workflow fix commit: `20642bd2f7a177a3cfa5bbc71ce064565ec3d2f8`.
+- Offline installer runs #7 (`46257461236`), #8 (`46257489910`) and #9 (`46257554827`) passed all steps, including clean-container installation with networking disabled, doctor/entry-point checks, and artifact upload. Artifacts: `15308358645`, `15308527015`, and `15309200599` (about 218 MB each).
+- Python bridge run #1657 (`46257554716`) passed 346 tests with 3 optional skips. GTK smoke run #722 (`46257554732`) passed; Debian package lifecycle run #489 (`46257554785`) passed.
+- Native image core run #908 (`46257554819`) passed all three jobs: build/test, ASan/UBSan sanitizer test, and Debian package lifecycle. The seven parallel reverse-engineering jobs (runs `46257548359` and `46257548345`) were still in progress at the latest poll: `native-regression` passed in both runs and `imageen-acquisition` passed; `image-ui-and-vmt`, `word-print-com`, `scanner-result-ownership`, and `word-printer-thread` remained in progress. Review their final conclusions and artifacts before reporting all lanes complete.
+- Corrected the stale scanner parser docstring to name the runtime `ScanDocument` connector. Corrected `docs/PARALLEL-CLOSURE-UPDATE-2026-11-29-2.md`: the service class/VMT crosswalk confirms `TScanDocument` at `0x005EEB48`; the TD32 label `TFaxDocument.PerformMethod` at that address is stale. The Linux ScanDocument handler remains unregistered pending a sanitized request fixture, imageName producer, complete errorCode mapping and SANE option/format mapping.
+- No live Almas persistence, physical scanner/printer parity, or TIFF byte parity is claimed. Wine remains outside the Linux product runtime.
