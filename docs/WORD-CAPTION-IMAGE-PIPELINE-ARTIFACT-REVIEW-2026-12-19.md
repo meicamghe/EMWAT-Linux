@@ -1710,3 +1710,61 @@ must contain an actual nested `INCLUDEPICTURE`/ `DOCPROPERTY` field and an
 embedded cached image, then inspect the imported Writer graphic's anchor
 before any manual insertion. Segment-to-native-field association remains a
 separate unresolved gate.
+
+
+## 2026-12-21 reproducible nested INCLUDEPICTURE import and persistence test
+
+The earlier 2026-12-20 note saying the checked-in integration test did not
+contain a nested INCLUDEPICTURE fixture is now superseded by
+`test_import_cached_includepicture_graphic_at_named_docproperty_result_end`
+in `python/tests/test_libreoffice_integration.py`.
+
+The current fixture builds a DOCX with all of the following real package
+parts and relationships:
+
+- a `DOCPROPERTY SignOfSenderStart` field and a
+  `DOCPROPERTY SignOfSenderEnd` field;
+- a nested `INCLUDEPICTURE` instruction whose path is the end-field
+  custom property;
+- a cached inline DrawingML picture with an embedded image relationship;
+- the corresponding `docProps/custom.xml` entries.
+
+The test opens that DOCX in a real headless LibreOffice Writer session and,
+before any manual graphic insertion, measures the imported graphic. It
+asserts that the imported cached graphic is an `AS_CHARACTER` object whose
+anchor equals the measured end of the `SignOfSenderEnd` field result.
+It then runs the production graphic-replacement primitive against that
+already-imported object, verifies the replacement image bytes in an
+exported DOCX, verifies unchanged anchor and geometry, saves the live Writer
+document, exports the adapter's legacy Word snapshot, reopens it, and
+verifies the replacement image and anchor again.
+
+The test passed in the UNO CI run for commit
+`d386e79566a46f1970dfed09fe9dc7f5be7d2238` (52 tests total). This now
+establishes the Writer-side import/anchor/replacement/persistence contract
+for this controlled nested-field DOCX fixture. It supersedes the older
+statement that the repository lacked a reproducible cached INCLUDEPICTURE
+import test.
+
+It still does **not** prove that Almas' real `signData` accepted-segment
+ordinal maps to a particular XML twin field and imported graphic occurrence.
+That independent native crosswalk remains fail-closed.
+
+## 2026-12-21 custom document-property producer trace expansion
+
+The expanded `TWordViwer` field-reference scan locates the native method
+`AddCustomDocPropertiesToDic` at `0x004D1454`, alongside
+`AddXmlWordConfigFieldsToDic` at `0x004D1148`. The former reads the
+Word document interface stored at `TWordViwer+0x40` and also accesses the
+twin-field collection at `+0x6C`; the latter accesses the XML field
+collection at `+0x44`. The field table independently identifies
+`docCustomDocumentProperties` at `+0x64`,
+`XmlWordConfigFields` at `+0x68`, and
+`XmlWordConfigTwinFields` at `+0x6C`.
+
+This identifies the native producer routine that must be decoded to close
+the `TDocumentCProperty.Index` / `Prop` assignments. The trace workflow
+has been expanded to decode this routine and scan its callers and pointer
+references, as well as the `TDocumentCProperty` VMT. Do not infer the
+record's index domain from the method name or collection offsets alone;
+wait for the complete producer data flow.
