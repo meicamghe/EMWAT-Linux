@@ -131,21 +131,31 @@ jobs:
           # those expensive reverse-reference passes on the seven procedures
           # that form the proven image path; the other selected procedures
           # only need their bodies for the field/config interpretation.
+          reverse_jobs = []
           for address in (
               "0x004BC30C", "0x004BC980", "0x004BFDB0", "0x004C0550",
               "0x004C19C0", "0x004CB1B4", "0x004CCDC8",
           ):
               safe = address.replace("0x", "")
-              python_callers = [
-                  sys.executable, "tools/trace_td32_callers.py", binary,
-                  address, str(out / f"callers-{safe}.md")
-              ]
-              python_pointers = [
-                  sys.executable, "tools/scan_pe_pointer_refs.py", binary,
-                  address, str(out / f"pointers-{safe}.md")
-              ]
-              subprocess.run(python_callers, check=True)
-              subprocess.run(python_pointers, check=True)
+              reverse_jobs.extend((
+                  (address, "callers", "tools/trace_td32_callers.py"),
+                  (address, "pointers", "tools/scan_pe_pointer_refs.py"),
+              ))
+
+          def reverse_trace(item):
+              address, suffix, script = item
+              safe = address.replace("0x", "")
+              subprocess.run([
+                  sys.executable, script, binary, address,
+                  str(out / f"{suffix}-{safe}.md")
+              ], check=True)
+              return address, suffix
+
+          with ThreadPoolExecutor(max_workers=8) as pool:
+              futures = [pool.submit(reverse_trace, item) for item in reverse_jobs]
+              for future in as_completed(futures):
+                  address, suffix = future.result()
+                  print(f"reverse refs traced {address} {suffix}")
           print(f"signature XML targets traced: {len(selected)}")
           PY
           # Trace the helper that obtains the per-image Word range/selection.
