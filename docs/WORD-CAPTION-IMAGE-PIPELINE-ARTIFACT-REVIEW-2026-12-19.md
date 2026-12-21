@@ -1603,15 +1603,18 @@ call chain. This establishes **image-list key (`Prop`) + numeric field
 selector (`Index`) → image value / Word update**, but the current evidence
 does not yet prove that `TDocumentCProperty.Index` is identical to the
 one-based Word Fields ordinal returned by `GetDocFieldIndex`. Keep those
-numeric domains separate until the `SetFieldValue` and caller data flow is
-closed.
+numeric domains separate until the dictionary record producer is traced.
 
 `GetCaptionItemFont` also calls `SetFieldValue` with an XML config-field
 object and a UnicodeString while processing the `SignData` branch. The
-helper's exact storage effect is not inferred from its name: the new trace
-targets its body and callers to determine whether it prepares the
-`TDocumentCProperty` value, mutates the field map, or handles a separate
-XML/config value.
+new trace establishes that this routine performs type-dependent assignment
+on the `TXmlWordConfigField` object; it is not the custom-property
+dictionary insertion routine.
+
+The dictionary's add-or-replace entry point is `AddOrSetValue`
+(`0x004D3D3C`). Its procedure and caller/pointer-reference traces are now
+being added to establish exactly where the `TDocumentCProperty` record's
+`Index` and `Prop` fields are assigned.
 
 ### Remaining proof boundary
 
@@ -1619,8 +1622,8 @@ The field-table and `FillImageField` evidence confirm the two-key
 native lookup layout, but do not close the final mapping to a Writer graphic.
 The unresolved joins remain:
 
-1. Exact `SetFieldValue`/custom-property storage semantics and the
-   data flow that assigns `TDocumentCProperty.Index` and `Prop`.
+1. Exact `AddOrSetValue` producer/caller data flow and the assignments of
+   `TDocumentCProperty.Index` and `Prop`.
 2. Whether `TDocumentCProperty.Index` is the Word Fields ordinal from
    `GetDocFieldIndex`, the XML config-field ordinal, or a separate selector.
 3. Exact ordering that pairs each accepted `SignData` segment with the XML
@@ -1628,7 +1631,7 @@ The unresolved joins remain:
 4. Exact occurrence mapping from the selected Word field result to the
    imported Writer graphic anchor.
 
-No production Writer graphic mutation is enabled until the second join is
+No production Writer graphic mutation is enabled until all four joins are
 proven on the real template.
 
 ## Writer anchor endpoint investigation (2026-12-20)
