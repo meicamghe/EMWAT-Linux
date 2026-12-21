@@ -873,7 +873,7 @@ lookup boundary:
   the matching zero-based descriptor index or `0xFF`. This is the direct
   lookup called by `FillImgFldsForPrint`.
 - `FillImgFldsForPrint` branches on descriptor flag `+0x04`. The normal
-  branch reads descriptor string `+0x08) and calls `FillTextField`.
+  branch reads descriptor string `+0x08` and calls `FillTextField`.
   The image/sign-data branch follows descriptor byte `+0x0C` into the
   `+0xEC` companion array and passes the selected record into
   `WordAppDocumentBeforeClose` (0x004CCBBC).
