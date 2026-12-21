@@ -443,3 +443,13 @@ jobs:
           name: emwat-signature-xml-trace
           path: parallel-re/signature-xml/
           if-no-files-found: error
+
+      - name: Trace the active Word field-name lookup and image-list consumer
+        run: |
+          python tools/trace_td32_procedure.py analysis-input/EmwatMethods.bpl1 0x004BC170 parallel-re/signature-xml/FindFieldInActiveFields-4BC170.md --skip-data
+          python tools/trace_pe_target.py analysis-input/EmwatMethods.bpl1 0x004BC170 parallel-re/signature-xml/FindFieldInActiveFields-4BC170-context.md 260
+          python tools/trace_td32_callers.py analysis-input/EmwatMethods.bpl1 0x004BC170 parallel-re/signature-xml/callers-FindFieldInActiveFields-4BC170.md
+          python tools/trace_td32_procedure.py analysis-input/EmwatMethods.bpl1 0x004BCA88 parallel-re/signature-xml/WordViewer-image-field-consumer-4BCA88.md --skip-data
+          python tools/trace_td32_callers.py analysis-input/EmwatMethods.bpl1 0x004BCA88 parallel-re/signature-xml/callers-image-field-consumer-4BCA88.md
+          python tools/trace_td32_procedure.py analysis-input/EmwatMethods.bpl1 0x004BC980 parallel-re/signature-xml/WordViewer-image-field-writer-4BC980.md --skip-data
+          python tools/trace_td32_callers.py analysis-input/EmwatMethods.bpl1 0x004BC980 parallel-re/signature-xml/callers-image-field-writer-4BC980.md
