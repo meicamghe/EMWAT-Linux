@@ -1478,6 +1478,35 @@ for `FillMSWFields`, `FillTwinFields`, `GetDocFieldIndex`,
    accessor returns the stored record; its key is the textual field
    identity, not a global image sequence number.
 
+### SignData processing handoff recovered in GetCaptionItemFont
+
+The same artifact includes the full caller body for
+`GetCaptionItemFont` (`0x004C19C0`), which narrows the image-data route:
+
+- The routine traverses caption/config metadata and handles long external
+  image values through the temporary-file helper at `0x004C17CC`.
+- Its later pass traverses the field/config collection at
+  `TWordViwer+0x40`, checks field metadata and associated values, and
+  calls helper `0x004C2EFC` with the current loop index and field
+  discriminator to obtain a string result. The exact helper contract
+  remains unresolved.
+- For a non-empty result, the routine invokes `EmbedTextToImage`
+  (`0x004C436C`) and `ProcessWords` (`0x004C4DBC`) to create the
+  captioned image output. It accumulates the resulting output paths in a
+  local string array and passes that array, its count, and the field/list
+  context to `FillMSWFields` at `0x004C2294`.
+- `AddImagesToDoc` is called by `GetDocFieldIndex` after a positive
+  `FillTwinFields` match and passes the selected Word Fields index into
+  the caption/image routine.
+
+This confirms the high-level handoff **configured field selection →
+captioned image path(s) → per-field FillMSWFields storage → print-time
+field updater**. It does not yet prove the helper's exact segment extraction
+rules, whether every output path corresponds one-to-one with a twin
+occurrence, or the final Word-to-Writer graphic import anchor. The next
+trace therefore targets `GetCaptionItems`, the `0x004C2EFC` helper
+callsite, `ProcessWords`, and the Word field update methods/callers.
+
 ### Important correction about SetFieldValue
 
 The newly traced `SetFieldValue` method is called from
