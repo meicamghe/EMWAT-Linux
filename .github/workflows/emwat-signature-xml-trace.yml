@@ -102,7 +102,8 @@ jobs:
                   "GetCaptionItemFont", "GetCaptionItems",
                   "EmbedTextToImage", "ProcessWords", "FillMSWFields", "SetFieldValue",
                   "FillImgFldsForPrint", "WordAppDocumentBeforeClose", "CollectFieldsSets",
-                  "GetDocFieldIndex", "FillTwinFields", "StoreFieldValuesForPrint"
+                  "GetDocFieldIndex", "FillTwinFields", "StoreFieldValuesForPrint",
+                  "AddCustomDocPropertiesToDic", "AddXmlWordConfigFieldsToDic"
               )):
                   selected.append((address, symbol))
           selected = sorted(set(selected))
@@ -234,6 +235,7 @@ jobs:
         shell: bash
         run: |
           targets=(
+            0x004B05A8
             0x004B068C
             0x004B06E8
             0x004B069E
@@ -265,7 +267,7 @@ jobs:
               "0x004C5FF8", "0x004CB638", "0x004CB1B4", "0x004CB108",
               "0x004CDC2C", "0x004CE030", "0x004CD154", "0x004D348C",
               "0x004D34B0", "0x004D34F8", "0x004D35B4", "0x004D3564", "0x004D3B38", "0x004D3D2C", "0x004D3D3C",
-              "0x004D3DF8", "0x004D1148", "0x004C2EFC", "0x004C4DBC",
+              "0x004D3DF8", "0x004D1148", "0x004D1454", "0x004C2EFC", "0x004C4DBC",
               "0x004C009C", "0x004C02EC", "0x004C0410", "0x004C17CC", "0x004BC2C4",
               "0x004C19C0", "0x004C2B20", "0x004C436C", "0x004C4D64", "0x004BFDB0",
           )
@@ -284,6 +286,8 @@ jobs:
               "0x004CB1B4", "0x004CB5E4", "0x004CB638", "0x004CCBBC",
               "0x004CCDC8", "0x004CD154", "0x004CDC2C", "0x004CE030",
               "0x004D34F8", "0x004D35B4", "0x004D3564", "0x004D3B38", "0x004D3D3C",
+              "0x004D1454", "0x004D1148",
+              "0x004D1454", "0x004D1148",
           )
           jobs = []
           for address in targets:
