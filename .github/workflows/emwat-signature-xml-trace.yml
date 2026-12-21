@@ -436,13 +436,6 @@ jobs:
             0x004C17CC parallel-re/signature-xml/callers-004C17CC.md || true
           python tools/trace_pe_target.py analysis-input/EmwatMethods.bpl1 \
             0x004C17CC parallel-re/signature-xml/pe-target-004C17CC.md 64 ret || true
-      - uses: actions/upload-artifact@v4
-        if: always()
-        with:
-          retention-days: 30
-          name: emwat-signature-xml-trace
-          path: parallel-re/signature-xml/
-          if-no-files-found: error
 
       - name: Trace the active Word field-name lookup and image-list consumer
         run: |
@@ -453,3 +446,11 @@ jobs:
           python tools/trace_td32_callers.py analysis-input/EmwatMethods.bpl1 0x004BCA88 parallel-re/signature-xml/callers-image-field-consumer-4BCA88.md
           python tools/trace_td32_procedure.py analysis-input/EmwatMethods.bpl1 0x004BC980 parallel-re/signature-xml/WordViewer-image-field-writer-4BC980.md --skip-data
           python tools/trace_td32_callers.py analysis-input/EmwatMethods.bpl1 0x004BC980 parallel-re/signature-xml/callers-image-field-writer-4BC980.md
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          retention-days: 30
+          name: emwat-signature-xml-trace
+          path: parallel-re/signature-xml/
+          if-no-files-found: error
