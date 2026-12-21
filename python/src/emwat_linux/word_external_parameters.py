@@ -27,6 +27,8 @@ class ExternalParameterResolutionError(ValueError):
 
 @dataclass(frozen=True)
 class ExternalParameterBinding:
+    # Zero-based position in WordDocumentConfig.fields, not a Word Fields
+    # collection ordinal and not a Writer UNO index.
     field_index: int
     field_id: str
     parameter_id: str
@@ -47,9 +49,11 @@ class ExternalParameterBinding:
 class DecodedExternalParameterSegment:
     """One decoded SignData image-payload segment before native file staging.
 
-    The native caller passes qualifying decoded data to a helper that creates
-    a temporary .jpg-suffixed file with TFileStream and writes the buffer.
-    ImageGear subsequently loads that generated file path.
+    field_index is the zero-based XML config-field position; segment_index is
+    the raw split ordinal before the native minimum-size filter. The native
+    caller passes qualifying decoded data to a helper that creates a temporary
+    .jpg-suffixed file with TFileStream and writes the buffer. ImageGear
+    subsequently loads that generated file path.
     """
 
     field_index: int
@@ -143,7 +147,13 @@ def decode_external_parameter_segments(
 
 @dataclass(frozen=True)
 class StagedExternalParameterSegment:
-    """A native-compatible temporary image file owned by one office session."""
+    """A native-compatible temporary image file owned by one office session.
+
+    field_index is the zero-based XML config-field position. segment_index is
+    the accepted-path ordinal within that field after short segments are
+    skipped; source_segment_index retains the original split ordinal. Neither
+    index is inherently a Word Fields ordinal or Writer twin occurrence.
+    """
 
     field_index: int
     field_id: str
