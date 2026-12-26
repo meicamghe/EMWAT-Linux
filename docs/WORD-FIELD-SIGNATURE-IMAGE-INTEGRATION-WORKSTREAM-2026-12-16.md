@@ -469,12 +469,14 @@ The current implementation was checked against the native lookup algorithm:
   `com.sun.star.text.TextField.DocInfo.Custom`, it also records the exact
   `Name` property, which is the closest currently captured Writer-side
   representation of the native `DOCPROPERTY <name>` key.
-- `image_mapping.py` already groups those custom fields by case-folded
-  property name, pairs repeated start/end markers in enumeration order, and
-  considers only graphics whose document text-anchor offsets fall inside
-  the paired range. A graphic exactly at the end-field offset is tagged
-  `twin_end_anchor_offset`; a graphic merely inside the range is tagged
-  `twin_range_anchor`.
+- `image_mapping.py` groups those custom fields by case-folded property
+  name and pairs repeated start/end occurrences by measured document
+  `anchor_start_offset`, never by UNO enumeration order. If any required
+  offset is missing, it emits no occurrence pair (`offsets_unavailable`).
+  It then considers only graphics whose text-anchor offsets fall inside the
+  measured range. A graphic exactly at the end-field result boundary is
+  tagged `twin_end_anchor_offset`; a graphic merely inside the range is
+  tagged `twin_range_anchor`.
 - The production adapter currently refuses both kinds of inferred candidate
   until the native Word occurrence can be crosswalked to the imported Writer
   field/graphic in the same document. This remains the correct behavior:
@@ -483,12 +485,20 @@ The current implementation was checked against the native lookup algorithm:
   enumeration. They are not interchangeable, and equal offsets alone do
   not prove object ownership.
 
-The next investigation is now narrowly scoped: establish whether the Writer
-`DocInfo.Custom.Name` field instance and the existing graphic share a
-stronger UNO relationship than coincident anchor offsets (for example,
-a field result range or a stable text-range/object relation). If UNO exposes
-no such ownership relation, retain exact-name + unique same-range evidence
-as diagnostics only and do not silently promote it to a write target.
+A two-signer DOCX/UNO regression fixture now confirms that two independent
+nested `INCLUDEPICTURE` cached graphics can be mapped to their own technical
+twin-field ranges by exact result-end offsets even when Writer enumerates the
+custom fields out of document order (Start0, End1, Start1, End0). The fixture
+asserts each candidate's target graphic has the exact corresponding end-field
+result boundary. This is still only a same-document field-range-to-cached-
+graphic diagnostic: it does not pair `signData` payload segments, prove
+signer identity, or authorize production mutation.
+
+The next investigation is now narrowly scoped: resolve the native
+`signData` segment-to-field/target contract from the Word-side producer and
+consumer paths, then compare it against same-document fixture metadata. If
+that relation cannot be proved independently of image order, size, index, or
+technical marker labels, leave the payload-to-graphic mapping unresolved.
 
 ### Local LibreOffice anchor experiment and correction to the 16-bit handoff
 
