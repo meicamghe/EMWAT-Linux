@@ -239,24 +239,6 @@ def _local_xml_name(tag: str) -> str:
     return tag.rsplit("}", 1)[-1].casefold()
 
 
-def _image_field_identity(field_id: str) -> str:
-    """Return the native XML image ID represented by a Start/End twin pair."""
-    parts = field_id.split("†")
-    if len(parts) != 2:
-        return field_id.casefold()
-    start, end = parts
-    start_at = start.rfind("Start")
-    end_at = end.rfind("End")
-    if start_at <= 0 or end_at <= 0:
-        return field_id.casefold()
-    start_prefix, start_suffix = start[:start_at], start[start_at + len("Start"):]
-    end_prefix, end_suffix = end[:end_at], end[end_at + len("End"):]
-    if start_prefix.casefold() != end_prefix.casefold() or start_suffix != end_suffix:
-        return field_id.casefold()
-    return (start_prefix + start_suffix).casefold()
-
-
-
 def _xml_node_value(node: ET.Element, name: str, *, prefer_node_text: bool = False) -> str | None:
     target = name.casefold()
     if prefer_node_text:
@@ -317,13 +299,13 @@ def _inspect_sign_text_fields(
         if not getattr(field, "is_image", False):
             continue
         attributes = getattr(field, "attributes", {})
+        # Only the explicit same-document fieldId metadata may join a
+        # signText node to an image field. Never synthesize identity from
+        # SignOfSigner/SignOfSender Start-End technical field names.
         native_field_id = str(attributes.get("fieldId", "")).strip()
-        identity = (
-            native_field_id.casefold()
-            if native_field_id
-            else _image_field_identity(str(getattr(field, "field_id", "")))
-        )
-        image_field_indices.setdefault(identity, []).append(index)
+        if not native_field_id:
+            continue
+        image_field_indices.setdefault(native_field_id.casefold(), []).append(index)
 
     result: list[SignTextFieldMetadata] = []
     for source_id, xml_fragment in sources:
