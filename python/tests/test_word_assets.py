@@ -117,6 +117,36 @@ class WordAssetMappingTests(unittest.TestCase):
         self.assertFalse(hasattr(inventory.sign_text_fields[0], "segment_index"))
         self.assertFalse(hasattr(inventory.sign_text_fields[0], "target_name"))
 
+    def test_parses_native_sign_text_caption_item_properties_without_repr_leak(self):
+        xml = (
+            "<word-document><fields>"
+            "<field id='OtherImageStart&#8224;OtherImageEnd' "
+            "fieldId='SignOfSender' mimetype='image/*' encryption='base64'/>"
+            "</fields><optional-attributes><attribute id='caption-config'>"
+            "<content><captions><signText>SignOfSender"
+            "<caption fontNameRTL='IRNazanin' fontNameLTR='Times New Roman' "
+            "fontStyleRTL='bold' fontStyleLTR='regular' fontSizeRTL='12' "
+            "fontSizeLTR='10' Align='right' VAlign='middle'>نام امضاکننده</caption>"
+            "</signText></captions></content></attribute></optional-attributes></word-document>"
+        )
+        inventory = inspect_word_assets(config(xml))
+        metadata = inventory.sign_text_fields[0]
+        self.assertEqual(metadata.field_id, "SignOfSender")
+        self.assertEqual(metadata.occurrence_count, 1)
+        self.assertEqual(metadata.occurrence_text_lengths, (12,))
+        self.assertEqual(metadata.matching_image_field_indices, (0,))
+        item = metadata.caption_items[0]
+        self.assertEqual(item.text, "نام امضاکننده")
+        self.assertEqual(item.font_name_rtl, "IRNazanin")
+        self.assertEqual(item.font_name_ltr, "Times New Roman")
+        self.assertEqual(item.font_style_rtl, "bold")
+        self.assertEqual(item.font_style_ltr, "regular")
+        self.assertEqual(item.font_size_rtl, "12")
+        self.assertEqual(item.font_size_ltr, "10")
+        self.assertEqual(item.align, "right")
+        self.assertEqual(item.valign, "middle")
+        self.assertNotIn("نام امضاکننده", repr(inventory.sign_text_fields))
+
     def test_prefers_native_field_id_over_twin_field_name_base(self):
         xml = (
             "<word-document><fields>"
