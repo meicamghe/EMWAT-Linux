@@ -208,6 +208,42 @@ jobs:
                   rows.append(f"{ins.address:08X}  {ins.mnemonic:<8} {ins.op_str}")
               rows += ["```", ""]
           out.write_text("\n".join(rows), encoding="utf-8")
+          
+          # Decode data constants referenced by the root XML-document interface.
+          # Raw bytes remain authoritative; string/GUID interpretations are candidates.
+          import uuid
+          data_refs = (
+              ("root-slot-AC-property-name", 0x0047762C, "string"),
+              ("root-slot-C0-property-name", 0x00477AC8, "string"),
+              ("root-slot-C0-interface-iid", 0x00477AF0, "guid"),
+              ("root-slot-C4-property-name", 0x00477B94, "string"),
+              ("root-slot-C4-interface-iid", 0x00477BB4, "guid"),
+          )
+          data_lines = ["# XML document interface referenced data", "",
+                        "Raw bytes are authoritative; decoded strings/GUIDs are candidate interpretations.", ""]
+          for label, va, kind in data_refs:
+              rva = va - base
+              try:
+                  raw_offset = pe.get_offset_from_rva(rva)
+              except Exception:
+                  data_lines += [f"## {label}", f"- VA: 0x{va:08X}", "- RVA is not file-backed.", ""]
+                  continue
+              chunk = blob[raw_offset:raw_offset + 64]
+              data_lines += [f"## {label}", f"- VA: 0x{va:08X}",
+                             f"- File offset: 0x{raw_offset:08X}",
+                             f"- Raw bytes: {chunk[:32].hex(' ')}"]
+              if kind == "guid" and len(chunk) >= 16:
+                  data_lines.append(f"- GUID (bytes_le): {uuid.UUID(bytes_le=chunk[:16])}")
+              elif kind == "string":
+                  utf16 = chunk.decode("utf-16le", "replace").split("\\x00", 1)[0]
+                  ansi = chunk.split(b"\\x00", 1)[0].decode("ascii", "replace")
+                  data_lines += [f"- UTF-16LE candidate: {utf16!r}",
+                                 f"- ASCII candidate: {ansi!r}"]
+              data_lines.append("")
+          Path("parallel-re/wordxp-com-helpers/xml-document-interface-data.md").write_text(
+              "\\n".join(data_lines), encoding="utf-8"
+          )
+
           PY
       - name: Upload WordXP COM helper trace
         uses: actions/upload-artifact@v4
