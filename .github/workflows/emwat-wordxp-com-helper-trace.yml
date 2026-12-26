@@ -78,6 +78,44 @@ jobs:
               "--modules=EmwatConsts"
           ], check=True)
           PY
+      - name: Disassemble non-TD32 Delphi runtime helpers
+        shell: bash
+        run: |
+          python - <<'PY'
+          import pefile
+          from capstone import Cs, CS_ARCH_X86, CS_MODE_32
+          from pathlib import Path
+
+          path = Path("analysis-input/EmwatMethods.bpl1")
+          blob = path.read_bytes()
+          pe = pefile.PE(data=blob, fast_load=False)
+          base = pe.OPTIONAL_HEADER.ImageBase
+          decoder = Cs(CS_ARCH_X86, CS_MODE_32)
+          targets = (0x00403510, 0x00403488, 0x00403480, 0x00403528)
+          out = Path("parallel-re/wordxp-com-helpers/runtime-helper-windows.md")
+          rows = ["# Raw PE disassembly windows for non-TD32 helper addresses", "",
+                  "These addresses were not covered by TD32 procedure ranges. The following are bounded 0x100-byte disassembly windows, not asserted function boundaries.", ""]
+          for target in targets:
+              rva = target - base
+              section = next((s for s in pe.sections
+                              if s.VirtualAddress <= rva < s.VirtualAddress + max(s.Misc_VirtualSize, s.SizeOfRawData)), None)
+              rows += [f"## 0x{target:08X}", ""]
+              if section is None:
+                  rows += ["- Address is outside mapped PE sections.", ""]
+                  continue
+              delta = rva - section.VirtualAddress
+              raw = section.PointerToRawData + delta
+              size = min(0x100, section.SizeOfRawData - delta)
+              if size <= 0:
+                  rows += ["- No raw bytes available at address.", ""]
+                  continue
+              rows += [f"- Section: {section.Name.rstrip(bytes([0])).decode('ascii', 'replace')}",
+                       f"- Raw offset: 0x{raw:08X}", "", "```asm"]
+              for ins in decoder.disasm(blob[raw:raw+size], target):
+                  rows.append(f"{ins.address:08X}  {ins.mnemonic:<8} {ins.op_str}")
+              rows += ["```", ""]
+          out.write_text("\n".join(rows), encoding="utf-8")
+          PY
       - name: Upload WordXP COM helper trace
         uses: actions/upload-artifact@v4
         with:
