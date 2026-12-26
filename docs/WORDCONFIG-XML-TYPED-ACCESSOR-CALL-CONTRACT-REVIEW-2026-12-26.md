@@ -82,3 +82,82 @@ that may be placed in the typed XML property-accessor labels.
 
 No final Linux package or release build is authorized. Continue source analysis, focused
 unit tests, and non-release validation only.
+
+
+## Concrete interface tables — collection and field item are distinct
+
+The completed `interface-tables.md` artifact identifies two separate
+WordConfigRequestXML interfaces:
+
+- `IXMLFieldsType`: VMT `0x00474E04`, interface VTable `0x00474CBC`,
+  interface offset `0x70`.
+- `IXMLFieldType`: VMT `0x004751E4`, interface VTable `0x00475084`,
+  interface offset `0x50`.
+
+The same slot displacement cannot be interpreted without the concrete
+interface pointer.
+
+### IXMLFieldsType collection VTable
+
+| Slot | Target | Confirmed target |
+|---|---:|---|
+| `+0xAC` | `0x0044B648` | XMLRTL `TXMLNodeCollection.GetCount` |
+| `+0xB0` | `0x0044B650` | XMLRTL `TXMLNodeCollection.GetNode` |
+| `+0xC0` | `0x00478338` | collection-side method; body/call contract still under review |
+| `+0xC4` | `0x004783DC` | collection-side method; body/call contract still under review |
+| `+0xC8` | `0x00478444` | TD32-labelled `Get_Id`; VMT-dispatched helper at `+0x20` |
+
+This places the standalone `Get_Id` procedure at `0x00478444` in the
+`IXMLFieldsType` table at `+0xC8`; it is not a direct target in the
+`IXMLFieldType` property table. Its VMT helper and returned-value contract
+still do not prove equivalence with either XML `id` or optional `fieldId`.
+
+### IXMLFieldType item VTable
+
+| Slot | Target procedure | Observed body shape |
+|---|---:|---|
+| `+0xAC` | `Set_Id` — `0x004784B8` | attribute-node/value extraction path for `id` |
+| `+0xB0` | `Set_Mimetype` — `0x004785E8` | attribute-node/value extraction path for `mimetype` |
+| `+0xB4` | `Set_Encryption` — `0x00478730` | attribute-node/value extraction path for `encryption` |
+| `+0xB8` | `Set_Separator` — `0x00478880` | attribute-node/value extraction path for `separator` |
+| `+0xBC` | `Set_Concator` — `0x004789C8` | attribute-node/value extraction path for `concator` |
+| `+0xC0` | `Set_ParamId` — `0x00478B10` | attribute-node/value extraction path for `paramId` |
+| `+0xC4` | `Set_IsNew` — `0x00478C50` | attribute-node/value extraction path for `IsNew` |
+| `+0xC8` | `Get_Mimetype` — `0x00478568` | calls XMLRTL `TXMLNode.SetAttribute` with literal `id` |
+| `+0xCC` | `Get_Encryption` — `0x004786A4` | calls XMLRTL `TXMLNode.SetAttribute` with literal `mimetype` |
+| `+0xD0` | `Get_Separator` — `0x004787F0` | calls XMLRTL `TXMLNode.SetAttribute` with literal `encryption` |
+| `+0xD4` | `Get_Concator` — `0x0047893C` | calls XMLRTL `TXMLNode.SetAttribute` with literal `separator` |
+| `+0xD8` | `Get_ParamId` — `0x00478A84` | calls XMLRTL `TXMLNode.SetAttribute` with literal `concator` |
+| `+0xDC` | `Get_IsNew` — `0x00478BC8` | calls XMLRTL `TXMLNode.SetAttribute` with literal `paramId` |
+| `+0xE0` | `0x00478D04` | not yet body-traced |
+
+The first seven entries are read-like from their attribute-node/value
+extraction path despite their TD32 `Set_*` names. The next six entries
+are setter-shaped at the observed callsite despite their `Get_*` names.
+This remains a disassembly-based body-shape observation, not a fully proven
+property ABI or runtime value contract.
+
+### LoadDocument callsite classification
+
+The previous shorthand that listed `LoadDocument` displacements
+`+0xAC`, `+0xC4`, and `+0xC0` together obscured their interface types:
+
+- `0x004B7963`: `IXMLFieldsType` collection `+0xAC` — `GetCount`.
+- `0x004B79A4`: `IXMLFieldsType` collection `+0xC4` — target
+  `0x004783DC`.
+- `0x004B79AF`: retrieved `IXMLFieldType` item `+0xAC` — read-like
+  `id` attribute-node path.
+- `0x004B79E0`: `IXMLFieldType` item `+0xC0` — read-like `paramId`
+  attribute-node path.
+
+Likewise, `GetCaptionItemFont` uses `IXMLFieldType` item slot `+0xC0`
+for the signData parameter path, then item slots `+0xB8` and `+0xB4`
+for separator and encryption. These slot identities are grounded in the
+field-item VTable, not in displacement alone.
+
+The parser remains conservative: XML `id`, optional `fieldId`, and the
+native interface property are kept distinct until a same-document runtime
+fixture proves their relationship. `signText` image matches are recorded
+only for an exact explicit `fieldId` attribute; no Start/End marker-derived
+fallback is permitted. No signer identity or Writer graphic is inferred
+from field order, image order, or numeric suffixes.
