@@ -132,6 +132,27 @@ class WordImageMappingTests(unittest.TestCase):
         self.assertEqual(report.candidates, ())
         self.assertEqual(report.ambiguous_image_field_indices, (0,))
 
+    def test_partial_repeated_ranges_do_not_yield_a_graphic_candidate(self):
+        report = inspect_word_image_mapping(
+            config("<field id='SignOfSignerStart0†SignOfSignerEnd0' mimetype='image/png'/>"),
+            catalog(
+                "Image1",
+                field_names=(
+                    "SignOfSignerStart0", "SignOfSignerEnd0",
+                    "SignOfSignerStart0",
+                ),
+                field_offsets_by_index={0: 100, 1: 180, 2: 200},
+                field_anchor_lengths={"SignOfSignerEnd0": 0},
+                graphic_offsets={"Image1": 140},
+            ),
+        )
+        twin = report.twin_field_presence[0]
+        self.assertEqual(twin.range_status, "partial_candidates")
+        self.assertEqual(twin.candidate_pairs, ((0, 1),))
+        self.assertEqual(twin.unmatched_start_field_indices, (2,))
+        self.assertEqual(report.candidates, ())
+        self.assertEqual(report.ambiguous_image_field_indices, (0,))
+
     def test_overlapping_or_nested_candidate_ranges_are_ambiguous(self):
         report = inspect_word_image_mapping(
             config("<field id='AStart†AEnd' mimetype='image/png'/>"),
