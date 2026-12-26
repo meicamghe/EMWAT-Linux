@@ -1,0 +1,124 @@
+name: EMWAT FieldId DOM contract crosswalk
+
+on:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: emwat-fieldid-dom-crosswalk-${{ github.ref }}-${{ github.sha }}
+  cancel-in-progress: false
+
+jobs:
+  fieldid-dom-crosswalk:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pip install pefile capstone
+      - name: Crosswalk FieldId DOM accessors and Delphi runtime helpers
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p parallel-re/fieldid-dom-crosswalk
+          python - <<'PY'
+          from concurrent.futures import ThreadPoolExecutor, as_completed
+          from pathlib import Path
+          import pefile
+          import subprocess
+          import sys
+          from capstone import Cs, CS_ARCH_X86, CS_MODE_32
+
+          binary = Path("analysis-input/EmwatMethods.bpl1")
+          blob = binary.read_bytes()
+          pe = pefile.PE(data=blob, fast_load=False)
+          base = pe.OPTIONAL_HEADER.ImageBase
+          decoder = Cs(CS_ARCH_X86, CS_MODE_32)
+          out = Path("parallel-re/fieldid-dom-crosswalk")
+
+          def raw_for_va(va):
+              rva = va - base
+              for sec in pe.sections:
+                  span = max(sec.Misc_VirtualSize, sec.SizeOfRawData)
+                  if sec.VirtualAddress <= rva < sec.VirtualAddress + span:
+                      off = sec.PointerToRawData + rva - sec.VirtualAddress
+                      if off < sec.PointerToRawData + sec.SizeOfRawData:
+                          return off
+              return None
+
+          def dump_string(va):
+              off = raw_for_va(va)
+              if off is None:
+                  return f"0x{va:08X}: outside file-backed sections"
+              raw = blob[off:off+96]
+              def printable(data):
+                  return ''.join(chr(b) if 32 <= b < 127 else '.' for b in data)
+              # Report both NUL-terminated and Delphi short-string interpretations.
+              nul = raw.split(b'\\x00', 1)[0]
+              n = raw[0]
+              short = raw[1:1+n] if 0 < n <= 80 else b''
+              return (f"0x{va:08X} raw={raw[:48].hex()} "
+                      f"cstr={printable(nul)!r} shortstr={printable(short)!r}")
+
+          targets = (
+              "0x00403510", "0x00403488", "0x00403480", "0x00403528",
+              "0x0044B488", "0x0044B4C0", "0x0044B4D8",
+          )
+          def trace_callers(address):
+              safe = address.replace("0x", "")
+              subprocess.run([
+                  sys.executable, "tools/trace_td32_callers.py",
+                  str(binary), address, str(out / f"callers-{safe}.md")
+              ], check=True)
+              return address
+          with ThreadPoolExecutor(max_workers=7) as pool:
+              futures = [pool.submit(trace_callers, address) for address in targets]
+              for future in as_completed(futures):
+                  print("caller scan complete:", future.result())
+
+          # Bounded raw windows for helpers which have no TD32 procedure record.
+          rows = ["# FieldId DOM helper crosswalk", "",
+                  "Raw disassembly windows are bounded evidence, not verified function boundaries.", "",
+                  "## Delphi XML attribute-name literals", ""]
+          for va in (0x00479278, 0x0047932C, 0x0061B048, 0x0061B0FC,
+                     0x004795D4, 0x00479688, 0x0061B234, 0x0061B2E8):
+              rows.append("- " + dump_string(va))
+          rows += ["", "## Runtime helper windows", ""]
+          for target in (0x00403510, 0x00403488, 0x00403480, 0x00403528,
+                         0x0044B488, 0x0044B4C0, 0x0044B4D8):
+              off = raw_for_va(target)
+              rows += [f"### 0x{target:08X}", ""]
+              if off is None:
+                  rows += ["Address is not file-backed.", ""]
+                  continue
+              rows += ["```asm"]
+              for ins in decoder.disasm(blob[off:off+0x100], target):
+                  rows.append(f"{ins.address:08X}  {ins.mnemonic:<8} {ins.op_str}")
+              rows += ["```", ""]
+          (out / "fieldid-dom-helper-crosswalk.md").write_text("\\n".join(rows), encoding="utf-8")
+
+          # Exact procedure bodies and callers for both duplicated XML families.
+          for address in ("0x00479200", "0x00479284", "0x0061AFD0", "0x0061B054",
+                          "0x004795E4", "0x00479534", "0x0061B194", "0x0061B244"):
+              safe = address.replace("0x", "")
+              subprocess.run([
+                  sys.executable, "tools/trace_td32_procedure.py",
+                  str(binary), address, str(out / f"procedure-{safe}.md")
+              ], check=True)
+              subprocess.run([
+                  sys.executable, "tools/trace_td32_callers.py",
+                  str(binary), address, str(out / f"procedure-callers-{safe}.md")
+              ], check=True)
+          PY
+      - name: Upload FieldId DOM crosswalk
+        uses: actions/upload-artifact@v4
+        with:
+          name: emwat-fieldid-dom-crosswalk
+          path: parallel-re/fieldid-dom-crosswalk/
+          if-no-files-found: error
+          retention-days: 30
