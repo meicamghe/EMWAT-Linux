@@ -172,3 +172,18 @@ Consequently, GetCaptionItemFont's call to GetXmlFieldInfo at 0x004C1A82 / 0x004
 ## FillImageField storage-path log literals (2026-12-27)
 
 The literal-decoding artifact also recovered these native log strings from the FillImageField/GetCaptionItemFont region: `field value stored on Field.Result.Text area.`, `field value stored in CustomDocumentProperties[%d]`, `image[%d] added.`, and `No sign data. but calling (FillImageField) for clearing image fields area completed.` These messages show that the native implementation contains distinct field-result/custom-property storage paths and an explicit no-signData clearing branch. They are log evidence only; they do not prove that the signature image bytes are finally inserted through Field.Result.Text or CustomDocumentProperties, and the clearing behavior is not being reproduced in Linux while the mapping remains unresolved.
+
+## Strong VTable match: TXMLCaptionType is the native signData receiver candidate (2026-12-27)
+
+The expanded 60-slot interface artifact resolves a better candidate than either TXMLFieldType interface. WordConfigRequestXML.TXMLCaptionType has IID b0fdd711-a31e-4822-a3ad-d983d16a7b6d, VTable 0x004765BC, and IOffset 0x70. Its VTable entries at the exact native call displacements are:
+
+| Slot | VTable target | Native observed use |
+|---:|---:|---|
+| +0xB0 | 0x0044B650 | AddImagesToDoc reads value and compares with image/* |
+| +0xB4 | 0x0044B640 | GetCaptionItemFont reads encryption value |
+| +0xB8 | 0x0044B630 | GetCaptionItemFont reads separator |
+| +0xC0 | 0x0047A598 | GetCaptionItemFont reads value compared with signData |
+
+This is an exact slot-shape match to the receiver contract observed in AddImagesToDoc/GetCaptionItemFont. In contrast, WordRequestXML.TXMLFieldType has setter methods at +0xB0/+0xB4/+0xB8 and Get_Mimetype at +0xC0, so it is not a direct match for this receiver and is no longer the leading candidate.
+
+The remaining proof step is object provenance: trace the output of GetXmlFieldInfo / the TXmlWordConfigField lookup through GetDocFieldIndex into AddImagesToDoc's first stack argument and verify that it is the TXMLCaptionType interface (IID b0fdd711...). The workflow now traces the three generic XML getter targets (0x0044B630/640/650) and the custom +0xC0 target 0x0047A598 to resolve their exact method bodies and property names. Until the provenance edge is confirmed, describe TXMLCaptionType as the exact VTable-shape match and leading receiver candidate, not yet as a fully proven object identity.
