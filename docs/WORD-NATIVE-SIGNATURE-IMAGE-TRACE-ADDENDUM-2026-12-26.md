@@ -5,7 +5,7 @@ This addendum records the completed 24-step native trace in GitHub Actions run `
 
 ## New evidence: +0x40 assignment is an explicit interface cast
 
-The completed signature-XML trace artifact (run `51998979859`, artifact `17932396004`) resolves helper `0x00401430` through IAT slot `0x0062EC40` to the RTL import `@System@@IntfCast`. This changes the interpretation of the `LoadDocument` sequence at `0x004B7936–0x004B7944`:
+The completed signature-XML trace artifact (run `51998979859`, artifact `17932396004`) resolves helper `0x00401430` through the Delphi BPL `.idata` package-descriptor crosswalk (`tools/scan_bpl_package_imports.py`), IAT slot `0x0062EC40`, to the RTL import `@System@@IntfCast`. The generic PE import-directory view is a separate diagnostic and must not be used as a substitute for this package IAT map. This changes the interpretation of the `LoadDocument` sequence at `0x004B7936–0x004B7944`:
 
 - `EDX` receives the XML-derived source interface held in local `[EBP-0x50]`.
 - `EAX` receives the destination address `self + 0x40`.
