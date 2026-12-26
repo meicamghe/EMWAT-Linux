@@ -132,6 +132,26 @@ class WordImageMappingTests(unittest.TestCase):
         self.assertEqual(report.candidates, ())
         self.assertEqual(report.ambiguous_image_field_indices, (0,))
 
+    def test_duplicate_end_and_cross_marker_offsets_are_also_ambiguous(self):
+        for names, offsets in (
+            (
+                ("AStart", "AEnd", "AStart", "AEnd"),
+                {0: 100, 1: 180, 2: 200, 3: 180},
+            ),
+            (("AStart", "AEnd"), {0: 100, 1: 100}),
+        ):
+            with self.subTest(offsets=offsets):
+                report = inspect_word_image_mapping(
+                    config("<field id='AStart†AEnd' mimetype='image/png'/>"),
+                    catalog(field_names=names, field_offsets_by_index=offsets),
+                )
+                twin = report.twin_field_presence[0]
+                self.assertEqual(twin.range_status, "offsets_ambiguous")
+                self.assertEqual(twin.candidate_pairs, ())
+                self.assertIsNone(twin.ordered_pair)
+                self.assertEqual(report.candidates, ())
+                self.assertEqual(report.ambiguous_image_field_indices, (0,))
+
     def test_twin_pairs_follow_document_offsets_not_field_enumeration(self):
         report = inspect_word_image_mapping(
             config(
