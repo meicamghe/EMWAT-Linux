@@ -161,7 +161,7 @@ def main():
     # Win32 tkInterface TTypeData: IntfParent (4), IntfFlags (1), GUID (16), UnitName (ShortString).
     lines += ["## Selected interface RTTI decode", ""]
     ii_hits=[]
-    interface_names=("IIPEditor","IImageProcessor","IResultImage","IResultImageUnit","IProcessResult","Fields","Field","_Document","Document","Range","_Range","StoryRanges","StoryRange","FormFields","FormField","Selection","Tables","IXMLFieldType","IXMLFieldsType","IXMLWordConfig","IXMLWordConfigType","IXMLWord","IXMLWordType","IXMLDocument","IXMLDocumentType","IXMLNode","IXMLNodeList","IXMLNamedNodeMap","IXMLNodeCollection","IXMLRoot","IXMLWordDocument","IXMLWordDocumentType",
+    interface_names=("IIPEditor","IImageProcessor","IResultImage","IResultImageUnit","IProcessResult","Fields","Field","_Document","Document","Range","_Range","StoryRanges","StoryRange","FormFields","FormField","Selection","Tables","IXMLFieldType","IXMLFieldsType","IXMLWordConfig","IXMLWordConfigType","IXMLWord","IXMLWordType","IXMLDocument","IXMLDocumentType","IXMLNode","IXMLNodeList","IXMLNamedNodeMap","IXMLNodeCollection","IXMLRoot","IXMLWordDocument","IXMLWordDocumentType","IXMLWorddocument","IXMLWorddocumentType",
         "WordRange","WordRangeDisp","WordSelection","WordSelectionDisp",
         "WordFields","WordField","Documents","DocumentsDisp","Words","WordsDisp",
         "IDOMNode","IDOMNodeList","IDOMNamedNodeMap","IDOMAttr","IDOMText",
