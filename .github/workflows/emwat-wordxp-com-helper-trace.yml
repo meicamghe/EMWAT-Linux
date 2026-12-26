@@ -63,8 +63,8 @@ jobs:
               "AddPicture", "InsertPicture"
           ], check=True, stdout=(out / "wordxp-com-symbol-index.md").open("w"))
 
-          # Capture the bounded WordXP interface call surface without assigning
-          # method names from offsets; receiver IID/type evidence is required.
+          # Capture interface call sites without assigning method names from
+          # offsets; receiver IID/type evidence is required.
           subprocess.run([
               sys.executable, "tools/scan_td32_indirect_vtable_calls.py",
               binary, str(out / "wordxp-com-indirect-slots.md"),
@@ -101,24 +101,29 @@ jobs:
           rows = ["# Raw PE disassembly windows for non-TD32 helper addresses", "",
                   "These addresses were not covered by TD32 procedure ranges. The following are bounded 0x100-byte disassembly windows, not asserted function boundaries.", ""]
           imports = {}
-          for descriptor in getattr(pe, "DIRECTORY_ENTRY_IMPORT", ()):
-              dll = descriptor.dll.decode("ascii", "replace") if descriptor.dll else "unknown-dll"
-              first_thunk = int(descriptor.struct.FirstThunk)
-              for index, entry in enumerate(descriptor.imports):
-                  symbol = (entry.name.decode("ascii", "replace") if entry.name
-                            else f"ordinal-{entry.ordinal}")
-                  qualified = f"{dll}!{symbol}"
-                  # pefile's entry.address is useful, but derive the IAT VA
-                  # independently from FirstThunk + thunk index as a cross-check.
-                  slot_va = base + first_thunk + index * 4
-                  imports[slot_va] = qualified
-                  imports[int(entry.address)] = qualified
+
+          # Resolve ordinary and delay-load imports separately. Keep the table
+          # provenance so an unresolved thunk is not silently mislabelled.
+          for table_name in ("DIRECTORY_ENTRY_IMPORT", "DIRECTORY_ENTRY_DELAY_IMPORT"):
+              for descriptor in getattr(pe, table_name, ()):
+                  dll = descriptor.dll.decode("ascii", "replace") if descriptor.dll else "unknown-dll"
+                  thunk_rva = int(getattr(descriptor.struct, "FirstThunk",
+                                          getattr(descriptor.struct, "pIAT", 0)))
+                  for index, entry in enumerate(descriptor.imports):
+                      symbol = (entry.name.decode("ascii", "replace") if entry.name
+                                else f"ordinal-{entry.ordinal}")
+                      qualified = f"{dll}!{symbol} [{table_name.removeprefix('DIRECTORY_ENTRY_').lower()}]"
+                      if thunk_rva:
+                          imports[base + thunk_rva + index * 4] = qualified
+                      if getattr(entry, "address", None):
+                          imports[int(entry.address)] = qualified
+
           rows += ["## IAT target resolution", "",
-                   "The thunk jumps below use these IAT slots; import names are taken from the PE import directory.", ""]
+                   "Targets are resolved against both ordinary and delay-load PE import tables. A missing entry remains explicitly unresolved.", ""]
           iat_slots = (0x0062F3A0, 0x0062F3E4, 0x0062F3E8, 0x0062F394,
                        0x006302EC, 0x006302D0, 0x006302C4)
           for slot in iat_slots:
-              rows.append(f"- 0x{slot:08X}: {imports.get(slot, 'not found in parsed import directory')}")
+              rows.append(f"- 0x{slot:08X}: {imports.get(slot, 'not found in ordinary or delay-load import directory')}")
           rows.append("")
           for target in targets:
               rva = target - base
@@ -139,7 +144,7 @@ jobs:
               for ins in decoder.disasm(blob[raw:raw+size], target):
                   rows.append(f"{ins.address:08X}  {ins.mnemonic:<8} {ins.op_str}")
               rows += ["```", ""]
-          out.write_text("\n".join(rows), encoding="utf-8")
+          out.write_text("\\n".join(rows), encoding="utf-8")
           PY
       - name: Upload WordXP COM helper trace
         uses: actions/upload-artifact@v4
