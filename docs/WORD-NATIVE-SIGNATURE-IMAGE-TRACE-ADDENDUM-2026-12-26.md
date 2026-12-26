@@ -216,3 +216,13 @@ This is a native same-document value-to-value join, not an ordering heuristic: a
 The interface-table evidence fits this traversal: TXMLCaptionsType has collection slots +0xAC/+0xC0, while TXMLCaptionType has item slots +0xAC/+0xB4 and the MIME/encryption/separator/paramId accessors used by AddImagesToDoc/GetCaptionItemFont. The next trace also checks the IntfCast GUIDs at the root +0xC0 and collection +0xC0 boundaries to prove the concrete collection and item IIDs.
 
 This is the first native evidence of the exact same-document metadata join needed for signature ownership. It does not yet identify the final Writer graphic anchor; that remains a separate mapping stage. No Writer graphic is modified based on this finding until the raw property names and both IID transitions are confirmed.
+
+## Correction: signText collection is TXMLOptionalattributesType, not TXMLCaptionsType (2026-12-27)
+
+The raw root getter trace resolves the collection used by GetCaptionItemFont. TWordViewer+0x40 VTable slot +0xC0 dispatches to TXMLWorddocumentType.Get_Requestedtypes at 0x00477A34; its raw UTF-16LE key is `optional-attributes`, and its IntfCast IID is b45cd017-bc56-4543-af3f-78feb12719d8. The class/interface table identifies that IID as TXMLOptionalattributesType (class VMT 0x00475538, interface VTable 0x004753F0, IOffset 0x70).
+
+Therefore the collection enumerated at 0x004C1D67 is TXMLOptionalattributesType, not TXMLCaptionsType. Its +0xAC slot supplies the count, and its item-dispatch tail is +0xC0 -> 0x00478DFC, +0xC4 -> 0x00478EA0, +0xC8 -> 0x00478F08. Those three bodies are now added to the XML trace to identify the exact item-return method and its IntfCast IID.
+
+The previously documented TXMLCaptionsType interface (IID 59ea4a02-3e68-4a6d-b795-8adf354fcf67) is a distinct collection and is not the collection returned by the root `optional-attributes` property. Its presence remains valid, but it is no longer the leading source for the signText traversal.
+
+TXMLCaptionType (IID b0fdd711-a31e-4822-a3ad-d983d16a7b6d) remains the leading item-interface candidate because its +0xAC/+0xB4/+0xB0/+0xB8/+0xC0 slot shape matches the exact calls in GetCaptionItemFont/AddImagesToDoc. The TXMLOptionalattributesType item-dispatch IID must confirm or reject that candidate before it is treated as the proven item type.
