@@ -49,9 +49,9 @@ The bytes are consistent with the documented Delphi `TCallDesc` prefix: `CallTyp
 | `0x0042CACC` | `04 01 00` | `0C` | `AttachedTemplate` | `DISPATCH_PROPERTYPUT`, one argument, no named arguments |
 | `0x0042CA3C` | `01 00 00` | none | `AttachedTemplate` | `DISPATCH_METHOD`, zero arguments, no named arguments |
 
-The `0x0042CA50` body passes the first descriptor to `DispInvoke` with a parameter block based on the caller's `ESI) record. Its descriptor therefore describes a one-argument property put to `AttachedTemplate`, not an `InlineShapes` property get. This is a stronger mismatch than the name string alone.
+The `0x0042CA50` body passes the first descriptor to `DispInvoke` with a parameter block based on the caller-provided `ESI` record. Its descriptor therefore describes a one-argument property put to `AttachedTemplate`, not an `InlineShapes` property get. This is a stronger mismatch than the name string alone.
 
-The adjacent symbol `TWordDocument.Set_AttachedTemplate` at `0x0042C9B0` passes the second descriptor (method call, zero arguments) to `DispInvoke`, then converts the result Variant to an OleVariant through `OleVarFromVar` and writes it through its `ESI)-supplied pointer. That implementation shape also does not match a straightforward property setter. Separately, `TWordDocument.Get_AttachedTemplate` at `0x0042C958` uses a direct interface call at `[vtable + 0x154]`.
+The adjacent symbol `TWordDocument.Set_AttachedTemplate` at `0x0042C9B0` passes the second descriptor (method call, zero arguments) to `DispInvoke`, then converts the result Variant to an OleVariant through `OleVarFromVar` and writes it through its `ESI`-supplied pointer. That implementation shape also does not match a straightforward property setter. Separately, `TWordDocument.Get_AttachedTemplate` at `0x0042C958` uses a direct interface call at `[vtable + 0x154]`.
 
 Thus three adjacent TD32 labels and their dispatch/argument behavior do not form a self-consistent getter/setter pair. The next step is to map these procedure addresses to the actual `TWordDocument` class/interface VMT slots and inspect the imported type-library declarations or equivalent RTTI before assigning source-level method names.
 
