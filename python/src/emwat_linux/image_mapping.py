@@ -165,22 +165,47 @@ def inspect_word_image_mapping(
             candidate_pairs_list: list[tuple[int, int]] = []
             unmatched_starts: list[int] = []
             unmatched_ends: list[int] = []
-            end_cursor = 0
-            for start_index in start_indices:
-                while (
-                    end_cursor < len(end_indices)
-                    and end_indices[end_cursor] <= start_index
-                ):
-                    unmatched_ends.append(end_indices[end_cursor])
-                    end_cursor += 1
-                if end_cursor < len(end_indices):
-                    candidate_pairs_list.append(
-                        (start_index, end_indices[end_cursor])
-                    )
-                    end_cursor += 1
-                else:
-                    unmatched_starts.append(start_index)
-            unmatched_ends.extend(end_indices[end_cursor:])
+            start_positions = {
+                index: writer_text_fields_by_index[index].anchor_start_offset
+                for index in start_indices
+                if index in writer_text_fields_by_index
+            }
+            end_positions = {
+                index: writer_text_fields_by_index[index].anchor_start_offset
+                for index in end_indices
+                if index in writer_text_fields_by_index
+            }
+            offsets_available = (
+                len(start_positions) == len(start_indices)
+                and len(end_positions) == len(end_indices)
+                and all(value is not None for value in start_positions.values())
+                and all(value is not None for value in end_positions.values())
+            )
+            if offsets_available:
+                ordered_starts = sorted(
+                    (int(offset), index) for index, offset in start_positions.items()
+                )
+                ordered_ends = sorted(
+                    (int(offset), index) for index, offset in end_positions.items()
+                )
+                end_cursor = 0
+                for start_offset, start_index in ordered_starts:
+                    while (
+                        end_cursor < len(ordered_ends)
+                        and ordered_ends[end_cursor][0] <= start_offset
+                    ):
+                        unmatched_ends.append(ordered_ends[end_cursor][1])
+                        end_cursor += 1
+                    if end_cursor < len(ordered_ends):
+                        candidate_pairs_list.append(
+                            (start_index, ordered_ends[end_cursor][1])
+                        )
+                        end_cursor += 1
+                    else:
+                        unmatched_starts.append(start_index)
+                unmatched_ends.extend(
+                    index for _offset, index in ordered_ends[end_cursor:]
+                )
             candidate_pairs = tuple(candidate_pairs_list)
             ordered_pair = candidate_pairs[0] if len(candidate_pairs) == 1 else None
             if not start_indices and not end_indices:
@@ -189,6 +214,8 @@ def inspect_word_image_mapping(
                 range_status = "missing_start"
             elif not end_indices:
                 range_status = "missing_end"
+            elif not offsets_available:
+                range_status = "offsets_unavailable"
             elif candidate_pairs and (unmatched_starts or unmatched_ends):
                 range_status = "partial_candidates"
             elif len(candidate_pairs) == 1:
