@@ -2305,6 +2305,21 @@ class LibreOfficeIntegrationTests(unittest.TestCase):
                 self.assertEqual(
                     len({item.writer_graphic_name for item in mapping.candidates}), 2
                 )
+                for candidate in mapping.candidates:
+                    end_field = fields_by_name[candidate.matched_member]
+                    expected_offset = (
+                        end_field.anchor_start_offset
+                        + end_field.anchor_text_length_chars
+                    )
+                    target_graphic = next(
+                        item for item in catalog.graphic_object_details
+                        if item.name == candidate.writer_graphic_name
+                    )
+                    self.assertEqual(
+                        target_graphic.anchor_start_offset,
+                        expected_offset,
+                        "technical_field_range_mapped_to_wrong_cached_graphic",
+                    )
                 # This proves only each technical twin range's cached Writer
                 # graphic anchor. It does not pair signData segments or infer
                 # which signer owns either payload.
