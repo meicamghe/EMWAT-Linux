@@ -252,7 +252,7 @@ def _inspect_sign_text_fields(
     sources: list[tuple[str, str]] = []
     for index, attribute in enumerate(config.optional_attributes):
         if attribute.content_xml:
-            label = attribute.attribute_id or str(index)
+            label = attribute.attributes.get("id") or attribute.attributes.get("name") or str(index)
             sources.append((f"optional-attribute:{label}", attribute.content_xml))
     for index, xml_fragment in enumerate(config.extension_sections_xml):
         if xml_fragment:
