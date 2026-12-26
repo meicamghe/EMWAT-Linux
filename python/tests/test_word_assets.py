@@ -286,13 +286,18 @@ class WordAssetMappingTests(unittest.TestCase):
         self.assertEqual(reference.concator, "\\r")
         self.assertEqual(reference.encryption, "base64")
 
-    def test_rejects_signature_twin_field_without_image_mime(self):
-        with self.assertRaisesRegex(WriterAssetMappingError, "signer_signature_field_not_image"):
-            inspect_word_assets(config(
-                "<word-document><fields>"
-                "<field id='SignOfSignerStart0&#8224;SignOfSignerEnd0'>not-image</field>"
-                "</fields></word-document>"
-            ))
+    def test_technical_signature_twin_without_image_mime_does_not_assign_signer(self):
+        inventory = inspect_word_assets(config(
+            "<word-document><fields>"
+            "<field id='SignOfSignerStart0&#8224;SignOfSignerEnd0'>not-image</field>"
+            "</fields></word-document>"
+        ))
+        self.assertEqual(inventory.images, ())
+        self.assertEqual(inventory.signer_slot_count, 0)
+        self.assertTrue(all(
+            slot.signature_image_field_index is None
+            for slot in inventory.signer_slots
+        ))
 
     def test_rejects_unsupported_image_mime_and_non_base64_image(self):
         cases = (
