@@ -140,3 +140,16 @@ This is a byte-verified collection-to-item interface boundary: the root procedur
 The IXMLFieldType interface table then exposes the per-item configuration accessors, including Mimetype, Encryption, Separator, Concator, ParamId, and IsNew. This is the XML-side object that carries the metadata used by the native signData decoder. It does not yet prove the corresponding Word Field object or Writer anchor.
 
 Implementation distinction: Python WordField.field_id is read from the XML field node's id attribute. It is not read from the separate TXMLAttributeType.Get_FieldId getter, whose getter/setter key mismatch is documented in WORDXP-XML-ATTRIBUTE-RUNTIME-IMPORT-TRACE. Keep XML field id, XML attribute fieldId, native paramId, signText metadata, Word Field identity, and Writer anchor identity as separate values unless the native call chain explicitly connects them.
+
+## Remaining root string-property constants resolved (2026-12-27)
+
+The same successful artifact resolves the remaining two key constants and confirms the getter/setter symbol mismatch:
+
+| TD32 body | Symbol | XML property key | Operation observed |
+|---:|---|---|---|
+| 0x00477584 | TXMLWorddocumentType.Set_Status | status | setter path via 0x0044B488 |
+| 0x0047763C | TXMLWorddocumentType.Get_ViewMode | status | getter path via 0x0044B4C0 |
+| 0x004776C4 | TXMLWorddocumentType.Set_ViewMode | viewMode | setter path via 0x0044B488 |
+| 0x00477780 | TXMLWorddocumentType.Get_Permission | viewMode | getter path via 0x0044B4C0 |
+
+Thus Get_ViewMode reads status, while Get_Permission reads viewMode; the method symbols do not describe the property keys in these two getter bodies. The raw UTF-16LE constants are authoritative for the observed key, and the TD32 names remain source-symbol labels only. The prior note that the latter two constants were pending is superseded by this verified artifact.
