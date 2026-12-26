@@ -2104,3 +2104,10 @@ full `LoadDocument` body and callers, plus full procedure traces for
 `0x00478338`, `0x004783DC`, and `0x00478444`, to verify the collection
 side and its transitions into individual field interfaces. No field mapping
 or Writer mutation is inferred from slot numbers alone.
+
+
+## Addendum — separate WordRequest collection dispatch (2026-12-26)
+
+The completed trace distinguishes the collection used by `LoadDocument` from the receiver used later in `GetCaptionItemFont`. At `0x004C1D6F`, `0x004C1D9A`, and `0x004C1DEC`, the receiver is loaded from `[ESI+0x40]`; the interface table identifies the relevant candidate as WordRequestXML `IXMLFieldsType` (VTable `0x00617360`, interface offset `0x70`). It is not the WordConfigRequestXML collection VTable `0x00474CBC`. Therefore the WordConfig meanings for collection slots `+0xC0` / `+0xC4` (Insert / Add) must not be copied onto these WordRequest call sites. The WordRequest `+0xC0` implementation is queued for a dedicated body/caller trace; until then the returned objects and subsequent item-property calls remain interface-qualified, not semantically inferred.
+
+The same trace resolves WordConfig collection methods used by `LoadDocument`: collection `+0xAC` = GetCount, `+0xB0` = GetNode, `+0xC0` = Insert, `+0xC4` = Add, and `+0xC8` = collection-side Get_Id wrapper. This does not alter the rule that image-to-signer identity requires exact same-document metadata and anchor evidence.
