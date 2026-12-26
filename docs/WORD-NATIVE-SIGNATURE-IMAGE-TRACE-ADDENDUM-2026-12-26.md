@@ -193,3 +193,9 @@ The remaining proof step is object provenance: trace the output of GetXmlFieldIn
 The same wide VTable artifact identifies WordConfigRequestXML.TXMLCaptionsType as a separate collection interface: IID 59ea4a02-3e68-4a6d-b795-8adf354fcf67, VTable 0x00476218, IOffset 0x70. Its tail methods at +0xC0, +0xC4, +0xC8, +0xCC, and +0xD0 dispatch to 0x0047A25C, 0x0047A3AC, 0x0047A31C, 0x0047A450, and 0x0047A4B8 respectively. The adjacent TXMLCaptionType item interface has IID b0fdd711-a31e-4822-a3ad-d983d16a7b6d and the exact native signData receiver slot shape documented above.
 
 This provides a plausible collection-to-item route for the TCaptionItem receiver: TXMLCaptionsType -> TXMLCaptionType. The five collection target bodies are now included in the native XML trace to determine which method returns an item and to verify the returned IID by its IntfCast bytes. Until that is complete, the collection-to-item relationship is a trace target, not yet a confirmed runtime assignment.
+
+## Image object load/save receiver at TWordViewer+0x24 (2026-12-27)
+
+After PrintWordDoc writes the decoded segment to its temporary file, GetCaptionItemFont loads the returned path through the object stored at TWordViewer+0x24 using VTable slot +0x3C. The receiver's concrete class and the +0x3C method name have not yet been proven. The next trace expands TWordViewer field-reference scanning to include +0x24 and adds ImageEn classes (TImageEnIO, TImageEnView, TImageEnProc, TImageEnMIO) to the Delphi VMT/symbol inventory, alongside LoadFromFile/SaveToFileJpeg/SaveToFile method searches.
+
+The method is not named LoadFromFile solely from its path argument; it remains an unresolved image-object slot until the VMT and target body are matched.
