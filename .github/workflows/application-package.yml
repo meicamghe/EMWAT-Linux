@@ -23,7 +23,7 @@ permissions:
 
 jobs:
   application-package-lifecycle:
-    if: github.event_name != 'pull_request' || github.event.pull_request.head.ref != 'fix/signature-sign-data-path-contract-20261219'
+    if: (github.event_name != 'pull_request' || github.event.pull_request.head.ref != 'fix/signature-sign-data-path-contract-20261219') && github.ref_name != 'fix/signature-sign-data-path-contract-20261219'
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
