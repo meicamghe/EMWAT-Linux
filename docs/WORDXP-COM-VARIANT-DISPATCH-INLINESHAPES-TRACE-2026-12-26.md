@@ -13,7 +13,7 @@ The procedure body for `TWordDocument.Get_InlineShapes` is TD32-bounded at `0x00
 
 ## Import-thunk resolution
 
-The thunk instructions and the PE import directory establish these mappings:
+The thunk instructions and the Delphi BPL `.idata` package-descriptor crosswalk (`tools/scan_bpl_package_imports.py`) establish these mappings:
 
 | Thunk VA | IAT slot VA | Imported symbol |
 |---|---:|---|
@@ -22,7 +22,7 @@ The thunk instructions and the PE import directory establish these mappings:
 | `0x00403480` | `0x0062F3E8` | `rtl230.bpl!System.Variants.VarClr` |
 | `0x00403528` | `0x0062F394` | `rtl230.bpl!System.Variants.OleVarFromVar` |
 
-The workflow's first IAT-resolution output reported `0x0062F3A0` as not found. An independent bounded parse of the same PE's normal import directory resolves that exact FirstThunk slot to `VarFromDisp`. This is an evidence-generation defect in the workflow's import reporting, not an unresolved binary import; the workflow should be hardened to derive slot addresses from each import descriptor's `FirstThunk` plus thunk index.
+The workflow's first generic PE import-directory output reported `0x0062F3A0` as not found. The authoritative Delphi BPL `.idata` package-descriptor scan resolves that package IAT slot to `VarFromDisp`. A separate generic PE import-directory parse can produce a different table and must not be substituted for the BPL package import descriptors. The WordXP helper workflow now invokes the same package-specific scanner and preserves the generic PE view only as a labelled diagnostic.
 
 Other XML runtime imports resolved in the same artifact:
 
