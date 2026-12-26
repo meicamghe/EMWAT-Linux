@@ -36,7 +36,7 @@ jobs:
           out = Path("parallel-re/wordxp-com-helpers")
           targets = (
               "0x00403510", "0x00403488", "0x00403480", "0x00403528",
-              "0x0042CA50", "0x0042ABA0",
+              "0x0042CA50", "0x0042ABA0", "0x0042C958", "0x0042C9B0",
           )
 
           def trace(address):
@@ -58,7 +58,7 @@ jobs:
 
           subprocess.run([
               sys.executable, "tools/list_td32_symbols.py", binary,
-              "Get_InlineShapes", "Get_Fields", "TWordDocument", "InlineShapes",
+              "Get_InlineShapes", "Get_AttachedTemplate", "Set_AttachedTemplate",\n              "Get_Fields", "TWordDocument", "InlineShapes",
               "AddPicture", "InsertPicture"
           ], check=True, stdout=(out / "wordxp-com-symbol-index.md").open("w"))
 
