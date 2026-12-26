@@ -93,6 +93,7 @@ jobs:
           import subprocess, sys
 
           path = Path("analysis-input/EmwatMethods.bpl1")
+          binary = str(path)
           blob = path.read_bytes()
           pe = pefile.PE(data=blob, fast_load=False)
           base = pe.OPTIONAL_HEADER.ImageBase
