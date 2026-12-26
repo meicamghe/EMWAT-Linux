@@ -2,24 +2,25 @@
 
 ## Confirmed native chain
 
-The current native trace establishes this sequence:
+The native path is:
 
-1. `TWordViwer.LoadDocument` stores the outer `signData` argument separately from `letterImages`.
-2. `TWordViwer.GetCaptionItemFont` selects the caption item whose parameter key is `signData`.
-3. It splits the outer value using the delimiter supplied by the caption-item record.
-4. Each segment is decoded according to that caption item's encoding selector (`base64` or `urlencoded`) and passed through `SetFieldValue`.
-5. The resulting UnicodeString is passed to `EmbedTextToImage`, converted through a WideString/AnsiString/PChar path, and consumed by the ImageGear `IG_load_file(path)` import.
+1. `TWordViwer.LoadDocument` stores outer `signData` separately from `letterImages`.
+2. `TWordViwer.GetCaptionItemFont` selects the caption item whose parameter ID is exactly `signData`.
+3. It splits the outer value with the caption item's delimiter and calls `SetFieldValue` for each segment using the matching field metadata.
+4. `SetFieldValue` applies the configured Base64 or URL decoding and produces the decoded segment value.
+5. The caller passes that value to `PrintWordDoc` (`0x004C17CC`). This helper converts the UnicodeString to AnsiString, creates a temporary `.jpg`-suffixed file with `TFileStream`, and writes the decoded bytes. The generated filename—not the decoded bytes—is then used as the ImageGear input path. ImageGear subsequently processes the image and saves the captioned output.
 
-The last point is decisive: **the decoded segment is a filename/path consumed by ImageGear, not the raw bytes of the image file.** The helper `PrintWordDoc` at `0x004C17CC` adds the supplied segment string to a `TStringList`; it is not evidence that Linux should write the decoded bytes as a JPG.
+The decisive 2026-12-21 trace resolves IAT `0x0062F800` as `System.Classes.TFileStream`, IAT `0x0062ECDC` as `@System@@LStrFromUStr`, and IAT `0x0062ED20` as `@System@@LStrLen`. In `PrintWordDoc`, the stream is constructed in create mode and its virtual write slot `+0x10` receives the AnsiString buffer and length. Therefore **the decoded segment is image-payload data, not a filename/path**. The `.jpg` suffix is only the temporary filename suffix; it does not prove that the source payload is JPEG encoded.
 
 Sources:
-- [WORDCONFIG-SIGNDATA-RESOLUTION-2026-11-28.md](WORDCONFIG-SIGNDATA-RESOLUTION-2026-11-28.md), especially “Outer SignData is split and decoded per caption-item metadata” and “Decoded SignData segment is consumed as an ImageGear filename”.
-- [WORD-LETTERIMAGES-AND-SIGNDATA-NATIVE-TRACE-2026-12-12.md](WORD-LETTERIMAGES-AND-SIGNDATA-NATIVE-TRACE-2026-12-12.md), especially “GetCaptionItemFont: confirmed SetFieldValue consumer”, “signData image-list and AddImageToDoc evidence”, and the image output/helper sections.
+- [WORD-CAPTION-IMAGE-PIPELINE-ARTIFACT-REVIEW-2026-12-19.md](WORD-CAPTION-IMAGE-PIPELINE-ARTIFACT-REVIEW-2026-12-19.md), especially “Native signData payload-to-Word-field crosswalk”.
+- [WORD-LETTERIMAGES-AND-SIGNDATA-NATIVE-TRACE-2026-12-12.md](WORD-LETTERIMAGES-AND-SIGNDATA-NATIVE-TRACE-2026-12-12.md), especially “GetCaptionItemFont: confirmed SetFieldValue consumer” and “signData image-list and AddImageToDoc evidence”.
+- Workflow artifact `emwat-signature-xml-trace`, run `50771016535`, artifact `17424124120`.
 - [WINDOWS-LIVE-WORD-CAPTURE-2026-12-16-1625.md](WINDOWS-LIVE-WORD-CAPTURE-2026-12-16-1625.md).
 
 ## Paired capture facts
 
-The 2026-12-16 sanitized capture has two decoded segments with lengths 21,992 and 7,454 bytes. Both exceed the currently documented 0x400 threshold. The values themselves are not committed. These lengths do not prove that the bytes are image-file contents; they are only lengths of the decoded segment representation.
+The 2026-12-16 sanitized capture has two decoded payload segments with lengths 21,992 and 7,454 bytes. Both exceed the native 0x400 gate. The values themselves are not committed. The trace now confirms that qualifying decoded bytes are written to temporary files; the suffix does not identify the actual image encoding.
 
 The capture also has:
 - two user-confirmed signer inline images in the live Word document;
@@ -38,15 +39,15 @@ Consequently, segment-to-signer and segment-to-Word-field identity remain unreso
 - assigned to sender/signer fields by segment order, field index or byte length;
 - treated as the separate `letterImages` input.
 
-Before implementing staging, the paired native fixture must establish:
-1. the actual path encoding and conversion semantics;
-2. the Windows-side path producer, path grammar and file lifetime;
-3. the exact caption-item field name associated with each segment;
-4. the native Word field/result destination selected for each image;
-5. the expected final Word document and its two signer-image identities.
+Remaining parity work is:
+1. recover the exact temporary filename generator/path grammar and file lifetime;
+2. prove the exact caption-item field and native per-field image-list association for each decoded segment;
+3. reproduce caption rasterization, geometry, DPI and JPEG output behavior;
+4. map the selected native Word field result to the corresponding imported Writer graphic;
+5. validate both signer images in the same real document through save and reopen.
 
-The Linux equivalent then needs request-scoped staging that preserves the path contract, image decode/format behavior, caption rasterization, DPI metadata, and field-aware insertion. The separate `letterImages` TIFF/LZW/GAM-print path must remain distinct.
+The Linux implementation now performs bounded decode and request-scoped payload-file staging. It must not pass decoded bytes directly to Writer without the remaining image-processing and field/graphic mapping steps. The separate `letterImages` TIFF/LZW/GAM-print path remains distinct.
 
 ## Code documentation correction
 
-The decoder's module, segment and function docstrings now explicitly state that the decoded segment is a path/string candidate, not an image-file byte buffer. No runtime image handling or field mapping was added by this documentation correction.
+The decoder's module, segment and function docstrings now explicitly state that decoded segments are image-payload bytes written to private temporary files. This staging is implemented; caption rasterization and the final Writer field/graphic association remain separate and unproven.
