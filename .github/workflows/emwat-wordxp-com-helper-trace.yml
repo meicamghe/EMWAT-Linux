@@ -213,11 +213,18 @@ jobs:
           # Raw bytes remain authoritative; string/GUID interpretations are candidates.
           import uuid
           data_refs = (
-              ("root-slot-AC-property-name", 0x0047762C, "string"),
-              ("root-slot-C0-property-name", 0x00477AC8, "string"),
-              ("root-slot-C0-interface-iid", 0x00477AF0, "guid"),
-              ("root-slot-C4-property-name", 0x00477B94, "string"),
-              ("root-slot-C4-interface-iid", 0x00477BB4, "guid"),
+              ("root-status-property-name", 0x0047762C, "string"),
+              ("root-viewmode-property-name", 0x004776B4, "string"),
+              ("root-settings-property-name", 0x004778A0, "string"),
+              ("root-settings-interface-iid", 0x004778B8, "guid"),
+              ("root-fields-property-name", 0x0047795C, "string"),
+              ("root-fields-interface-iid", 0x00477970, "guid"),
+              ("root-optionalattributes-property-name", 0x00477A14, "string"),
+              ("root-optionalattributes-interface-iid", 0x00477A24, "guid"),
+              ("root-requestedtypes-property-name", 0x00477AC8, "string"),
+              ("root-requestedtypes-interface-iid", 0x00477AF0, "guid"),
+              ("root-permission-property-name", 0x00477B94, "string"),
+              ("root-permission-interface-iid", 0x00477BB4, "guid"),
           )
           data_lines = ["# XML document interface referenced data", "",
                         "Raw bytes are authoritative; decoded strings/GUIDs are candidate interpretations.", ""]
