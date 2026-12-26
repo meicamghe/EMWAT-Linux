@@ -2073,3 +2073,34 @@ these contract tests without building a Debian package, offline installer,
 or release artifact.
 
 No automatic Writer graphic mutation is enabled by this change.
+
+
+## LoadDocument interface-object distinction — same slot, different interface (2026-12-26)
+
+The earlier callsite inventory listed `LoadDocument` displacements
+`+0xAC`, `+0xC4`, and `+0xC0` together. They must not be interpreted
+as one `IXMLFieldType` vtable:
+
+- At `0x004B7963`, `LoadDocument` calls `+0xAC` through the interface
+  stored at `TWordViwer+0x40`. The interface-table crosswalk identifies this
+  object as the `IXMLFieldsType` collection; its `+0xAC` target is
+  XMLRTL `TXMLNodeCollection.GetCount` (`0x0044B648`).
+- At `0x004B79A4`, the same collection interface is called through
+  `+0xC4`, whose `IXMLFieldsType` table target is `0x004783DC`.
+  This is a collection-side method, not the `IXMLFieldType` property slot
+  at `+0xC4`.
+- At `0x004B79AF`, the code calls `+0xAC` on the retrieved field-item
+  interface. In the `IXMLFieldType` table, `+0xAC` targets the
+  TD32-labelled `Set_Id` procedure `0x004784B8`, whose body follows the
+  XML attribute-node/value extraction path for `id`.
+- At `0x004B79E0`, the code calls `+0xC0` on a field-item interface;
+  for `IXMLFieldType`, this reaches the TD32-labelled `Set_ParamId`
+  procedure `0x00478B10`, whose body follows the attribute-node/value
+  extraction path for `paramId`.
+
+Therefore a displacement is meaningful only after identifying the concrete
+interface pointer at that callsite. The next trace workflow now captures the
+full `LoadDocument` body and callers, plus full procedure traces for
+`0x00478338`, `0x004783DC`, and `0x00478444`, to verify the collection
+side and its transitions into individual field interfaces. No field mapping
+or Writer mutation is inferred from slot numbers alone.
