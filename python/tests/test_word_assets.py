@@ -117,7 +117,7 @@ class WordAssetMappingTests(unittest.TestCase):
         self.assertFalse(hasattr(inventory.sign_text_fields[0], "segment_index"))
         self.assertFalse(hasattr(inventory.sign_text_fields[0], "target_name"))
 
-    def test_sign_text_does_not_match_technical_twin_name_without_explicit_field_id(self):
+    def test_sign_text_does_not_match_xml_id_or_technical_twin_without_explicit_field_id(self):
         xml = (
             "<word-document><fields>"
             "<field id='SignOfSignerStart0&#8224;SignOfSignerEnd0' "
