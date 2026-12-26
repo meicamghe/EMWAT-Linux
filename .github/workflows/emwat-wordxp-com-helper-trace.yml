@@ -77,6 +77,10 @@ jobs:
               "0xC8", "0xCC", "0xD0", "0xD4", "0xD8", "0xDC",
               "--modules=EmwatConsts"
           ], check=True)
+          subprocess.run([
+              sys.executable, "tools/trace_delphi_interfaces.py",
+              binary, str(out / "wordxp-delphi-interface-tables.md")
+          ], check=True)
           PY
       - name: Disassemble non-TD32 Delphi runtime helpers
         shell: bash
