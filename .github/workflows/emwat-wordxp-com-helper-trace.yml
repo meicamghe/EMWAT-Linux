@@ -90,6 +90,7 @@ jobs:
           import pefile
           from capstone import Cs, CS_ARCH_X86, CS_MODE_32
           from pathlib import Path
+          import subprocess, sys
 
           path = Path("analysis-input/EmwatMethods.bpl1")
           blob = path.read_bytes()
