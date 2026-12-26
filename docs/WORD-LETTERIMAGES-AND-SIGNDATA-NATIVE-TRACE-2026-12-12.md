@@ -131,7 +131,7 @@ Additional constants from the same procedure:
 
 Together with the 1,024-byte branch, these strings establish that qualifying signData segments enter a native image-list and `AddImageToDoc` path, and that the legacy IGLZW32S codec is loaded/unloaded during that path. When signData is absent, the native path explicitly clears the image-field area.
 
-The helper at `0x004C17CC` is named `PrintWordDoc`; its body creates/uses a `TStringList` and adds the supplied segment string. It is not, by itself, the image decoder. The remaining image-list/attachment helpers called by `GetCaptionItemFont` are `0x004C009C`, `0x004C2EFC`, `0x004C436C`, and `0x004C4DBC`. These are now the next trace targets.
+The helper at `0x004C17CC` is named `PrintWordDoc`, but its body does **not** create a `TStringList`. The 2026-12-21 import/disassembly trace resolves IAT `0x0062F800` as `TFileStream`; the helper creates a temporary `.jpg`-suffixed file, converts the decoded UnicodeString to AnsiString, and writes that byte buffer through the stream's virtual write slot `+0x10`. The caller appends the generated path to its separate per-call `TStringList`. This is the payload-to-file staging step, not the complete image decoder or caption renderer. The remaining image-list/attachment helpers called by `GetCaptionItemFont` include `0x004C009C`, `0x004C2EFC`, `0x004C436C`, and `0x004C4DBC`.
 
 This materially narrows the Linux work: preserve the `signData` parameter gate, segment splitting, per-field `SetFieldValue` mapping, 1,024-byte validity check, image-list creation, and exact target insertion. Use libtiff for the Linux TIFF/LZW operation; do not attempt to load the Windows IGLZW32S DLL.
 
