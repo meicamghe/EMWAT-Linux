@@ -153,3 +153,12 @@ GetCaptionItemFont then calls slots +0xC0, +0xB8, and +0xB4 on that same receive
 This receiver contract matches the expected shape of the separate WordRequestXML TXMLFieldType interface (IID d9fbc309-e026-431e-a640-0b7476f0ef44), not the WordConfigRequestXML IXMLFieldType interface whose same numeric slots are setters. The exact WordRequestXML VTable target-to-method crosswalk is being checked with the expanded 60-slot interface artifact; until that artifact confirms it, retain this as a receiver-contract match rather than an asserted IID identity.
 
 The AddImagesToDoc signature also carries a distinct WordConfigRequestXML IXMLFieldType parameter. This indicates two separate XML field-item domains participate in the bridge: the receiver used for mimetype/paramId/separator/encryption, and a separate configuration field interface. Do not merge their IDs or assume their interface identities are interchangeable.
+
+## signData segment-to-temporary-file writer (2026-12-27)
+
+The completed native trace confirms that GetCaptionItemFont calls the bounded helper at 0x004C17CC twice (call sites 0x004C1BD9 and 0x004C1CAA). Its TD32 symbol is Createtiff.PrintWordDoc(UnicodeString). The helper obtains a temporary path through 0x00454B9C using a constant at 0x004C1924, then creates/uses a stream object and writes the supplied decoded string bytes through an indirect stream method at +0x10. It returns a Boolean status and the generated path to GetCaptionItemFont.
+
+GetCaptionItemFont stores the returned path in its local temporary-path variable and then passes it to the image object at TWordViewer+0x24 through VTable slot +0x3C. The exact image-object method name and the final Word destination remain unresolved. The current trace therefore establishes the decoded signData -> temp-path -> file-stream write -> image-object load boundary, but not the later Word picture insertion.
+
+The filename/template and log constants at 0x004C1924, 0x004C193C, 0x004C1970, and 0x004C1998 are now included in the next workflow artifact. Their exact strings, including the file extension, are intentionally not inferred from the earlier .jpg suffix observation until the new raw constant decode is available.
+
