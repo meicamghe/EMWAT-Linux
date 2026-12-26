@@ -161,3 +161,36 @@ fixture proves their relationship. `signText` image matches are recorded
 only for an exact explicit `fieldId` attribute; no Start/End marker-derived
 fallback is permitted. No signer identity or Writer graphic is inferred
 from field order, image order, or numeric suffixes.
+
+
+## GetCaptionItemFont callsite-level property use (2026-12-26)
+
+The full procedure trace for
+`TWordViwer.GetCaptionItemFont` (`0x004C19C0–0x004C2B1F`) confirms
+the first group of calls on the field-item interface:
+
+| Callsite | Interface slot | Observed use |
+|---|---|---|
+| `0x004C1AF3` | `IXMLFieldType +0xC0` | obtains the field's `paramId`; compares it with the literal `signData` |
+| `0x004C1B2B` | `IXMLFieldType +0xB8` | obtains the configured separator used in segment processing |
+| `0x004C1B76` | `IXMLFieldType +0xB4` | obtains the configured encryption value passed into the native decode helper |
+| `0x004C1C1B` | `IXMLFieldType +0xB8` | obtains separator again for the next processing pass |
+| `0x004C1C52` | `IXMLFieldType +0xB4` | obtains encryption again for the next processing pass |
+
+These item-interface slots reach the read-like attribute-node/value
+extraction bodies described above: `+0xC0` → `Set_ParamId`,
+`+0xB8` → `Set_Separator`, and `+0xB4` → `Set_Encryption`.
+The native 0x400 length gate and subsequent call to `0x004C17CC`
+remain independently confirmed.
+
+The same procedure also has later `+0xC0` calls at
+`0x004C1D6F`, `0x004C1D9A`, and `0x004C1DEC` through the object at
+`[ESI+0x40]`. Those are not automatically the same field-item interface
+as the `[EBP+8]` parameter used at `0x004C1AF3`. The later code retrieves
+a collection-side object and then dispatches through another interface
+before reaching `+0xAC` item calls. Keep these call chains separate until
+the full `LoadDocument`/collection transition trace confirms each pointer.
+
+This callsite evidence supports the parameter/separator/encryption
+extraction path; it does not identify which signData segment belongs to
+which signer or Writer graphic.
