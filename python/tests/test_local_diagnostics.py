@@ -183,11 +183,21 @@ class FakeImageAssetError:
 
 
 @dataclass
+class FakeSignTextFieldMetadata:
+    field_id: str
+    source_id: str
+    occurrence_count: int
+    occurrence_text_lengths: tuple[int, ...]
+    matching_image_field_indices: tuple[int, ...]
+
+
+@dataclass
 class FakeAssetInventory:
     images: tuple[FakeImageAsset, ...]
     empty_image_field_indices: tuple[int, ...] = ()
     unresolved_external_parameter_fields: tuple[tuple[int, str], ...] = ()
     image_errors: tuple[FakeImageAssetError, ...] = ()
+    sign_text_fields: tuple[FakeSignTextFieldMetadata, ...] = ()
 
 
 @dataclass
@@ -212,6 +222,14 @@ def test_reports_image_payload_presence_and_lengths_without_serializing_payloads
             FakeImageAsset(1, "SignsStart†SignsEnd", "image/png", b"", "signData"),
         ),
         unresolved_external_parameter_fields=((1, "signData"),),
+        sign_text_fields=(
+            FakeSignTextFieldMetadata(
+                "SignOfSender", "optional-attribute:caption-config", 1, (14,), (0,)
+            ),
+            FakeSignTextFieldMetadata(
+                "SignOfSigner0", "optional-attribute:caption-config", 1, (13,), (1,)
+            ),
+        ),
     )
     encoded_sign_data = base64.b64encode(b"X" * 1024).decode("ascii")
     bindings = (
@@ -253,6 +271,23 @@ def test_reports_image_payload_presence_and_lengths_without_serializing_payloads
     assert metadata["images"][1]["external_parameter_separator"] == "|"
     assert metadata["images"][1]["external_parameter_concater"] == "left-join"
     assert metadata["images"][1]["external_parameter_concator"] == "right-join"
+    assert metadata["sign_text_field_count"] == 2
+    assert metadata["sign_text_fields"] == [
+        {
+            "field_id": "SignOfSender",
+            "source_id": "optional-attribute:caption-config",
+            "occurrence_count": 1,
+            "occurrence_text_lengths": [14],
+            "matching_image_field_indices": [0],
+        },
+        {
+            "field_id": "SignOfSigner0",
+            "source_id": "optional-attribute:caption-config",
+            "occurrence_count": 1,
+            "occurrence_text_lengths": [13],
+            "matching_image_field_indices": [1],
+        },
+    ]
     assert metadata["unresolved_external_parameters"] == [{
         "field_index": 1,
         "parameter_id": "signData",
@@ -271,6 +306,8 @@ def test_reports_image_payload_presence_and_lengths_without_serializing_payloads
     assert report["privacy"]["image_bytes_included"] is False
     assert report["privacy"]["decoded_external_image_bytes_included"] is False
     assert report["privacy"]["image_payload_metadata_included"] is True
+    assert report["privacy"]["sign_text_field_metadata_included"] is True
+    assert report["privacy"]["sign_text_caption_values_included"] is False
     assert "private-image-payload" not in encoded
     assert encoded_sign_data not in encoded
 
