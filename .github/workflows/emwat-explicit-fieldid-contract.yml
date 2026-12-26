@@ -30,7 +30,7 @@ jobs:
             TXMLAttributeType FieldId Get_FieldId Set_FieldId Get_Captions Get_Content \
             > parallel-re/fieldid-contract/symbol-index.md
           python tools/trace_delphi_interfaces.py analysis-input/EmwatMethods.bpl1 \
-            > parallel-re/fieldid-contract/interface-tables.md
+            parallel-re/fieldid-contract/interface-tables.md
           python tools/resolve_delphi_vmt_slots.py analysis-input/EmwatMethods.bpl1 \
             parallel-re/fieldid-contract/delphi-vmt-map.md
           python - <<'PY'
