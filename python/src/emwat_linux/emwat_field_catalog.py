@@ -1,8 +1,9 @@
 """Structural catalog helpers for the captured EMWAT Word field schema.
 
-The catalog recognizes the 40 exact base identifiers and seven indexed signer
-families observed in the 180-field request capture. It does not infer Writer
-property mappings.
+The catalog recognizes the 40 exact base identifiers and six indexed signer
+metadata families observed in the request capture. Technical signature twin
+field IDs are deliberately excluded from signer identity slots: their numeric
+suffix is a native field marker, not proof of which signer owns an image.
 """
 from __future__ import annotations
 
@@ -17,12 +18,6 @@ _SIGNER_PATTERNS: tuple[tuple[str, re.Pattern[str]], ...] = (
     ("index_unit", re.compile(r"^LetterSignerIndexUnit(?P<index>\d+)$")),
     ("signature_number", re.compile(r"^SignNumberOfSigner(?P<index>\d+)$")),
     ("behalf_name", re.compile(r"^BehalfNameOfSigner(?P<index>\d+)$")),
-    (
-        "signature_image",
-        re.compile(
-            r"^SignOfSignerStart(?P<index>\d+)†SignOfSignerEnd(?P=index)$"
-        ),
-    ),
 )
 
 
