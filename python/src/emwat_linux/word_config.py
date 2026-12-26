@@ -53,6 +53,9 @@ class WordDocumentConfig:
     fields: tuple[WordField, ...]
     optional_attributes: tuple[OptionalAttribute, ...]
     requested_types: tuple[Mapping[str, str], ...]
+    # Forward-compatible raw XML sections; excluded from repr to avoid
+    # exposing document-specific extension content in accidental logs.
+    extension_sections_xml: tuple[str, ...] = field(default=(), repr=False)
 
     @property
     def is_editable(self) -> bool:
