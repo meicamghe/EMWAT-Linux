@@ -2039,3 +2039,37 @@ Do not use the former table that described `+0xAC` as `Get_Id`,
 The concrete targets and observed body shapes are documented in the
 crosswalk section above. No parser semantics or image-to-signer mapping
 has been changed.
+
+
+## Signer identity boundary correction — technical image markers are not signer slots (2026-12-26)
+
+The Linux metadata catalog previously classified
+`SignOfSignerStartN†SignOfSignerEndN` as an indexed `signature_image`
+signer family and populated `SignerMetadataSlot.signature_image_field_index`
+from the numeric suffix. That was too strong: the suffix and marker names
+are technical Word field identifiers and do not prove signer identity.
+
+The implementation now:
+
+- Groups only the six textual signer metadata families
+  (`LetterSignerDepN`, `LetterSignerPerN`, `LetterSignerUnitN`,
+  `LetterSignerIndexUnitN`, `SignNumberOfSignerN`, and
+  `BehalfNameOfSignerN`) into indexed signer metadata slots.
+- Excludes `SignOfSignerStartN†SignOfSignerEndN` from signer-slot parsing.
+  Such IDs remain attached to their `WordImageAsset` as technical
+  `start_field_id`/`end_field_id` metadata for structural diagnostics only.
+- Retains `SignerMetadataSlot.signature_image_field_index` for API
+  compatibility, but it is always `None`; it must not be used to connect an
+  image to a signer.
+- Keeps `signText` reconciliation count-only. It still does not establish a
+  one-to-one pairing or identity without a same-document native
+  `fieldId`/`signText` and Word/Writer anchor crosswalk.
+
+Focused regression tests now assert that technical twin markers are not
+returned by `parse_indexed_signer_field`, are not counted as indexed signer
+metadata, and never populate `signature_image_field_index`. The dedicated
+test workflow `.github/workflows/signature-image-contract-tests.yml` runs
+these contract tests without building a Debian package, offline installer,
+or release artifact.
+
+No automatic Writer graphic mutation is enabled by this change.
