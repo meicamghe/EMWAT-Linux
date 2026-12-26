@@ -194,3 +194,24 @@ the full `LoadDocument`/collection transition trace confirms each pointer.
 This callsite evidence supports the parameter/separator/encryption
 extraction path; it does not identify which signData segment belongs to
 which signer or Writer graphic.
+
+
+## Addendum — completed collection-method bodies (2026-12-26)
+
+The successful trace run for commit `a428b8090e9c455186679fed0f14a63266ac7652` resolves the previously open WordConfig `IXMLFieldsType` collection methods:
+
+- Collection VTable `0x00474CBC`, interface offset `0x70`:
+  - `+0xAC` → XMLRTL `TXMLNodeCollection.GetCount` (`0x0044B648`).
+  - `+0xB0` → XMLRTL `TXMLNodeCollection.GetNode` (`0x0044B650`).
+  - `+0xC0` → `TXMLFieldsType.Insert` (`0x004783DC`).
+  - `+0xC4` → `TXMLFieldsType.Add` (`0x00478338`).
+  - `+0xC8` → collection-side `TXMLFieldType.Get_Id` wrapper (`0x00478444`); this is not the single-item `IXMLFieldType +0xAC` accessor.
+- `LoadDocument` (`0x004B7724`) confirms the object transitions at the call sites:
+  - `0x004B7963`: collection `+0xAC` obtains the collection count.
+  - `0x004B79A4`: collection `+0xC4` calls `Add`, returning a field-item interface.
+  - `0x004B79AF`: the returned field-item interface then receives `+0xAC`.
+  - `0x004B79E0`: collection `+0xC0` calls `Insert(index)`, returning a field-item interface; `0x004B79EE` then invokes that item's `+0xAC`.
+- The body at `0x00478444` calls a virtual helper at `+0x20` and returns through an interface helper. Its TD32 name is `Get_Id`, but its placement is the collection interface's `+0xC8`; do not equate its result to a field-item `Id`, optional XML `fieldId`, or signer identity.
+- The WordConfig `IXMLFieldType +0xE0` thunk at `0x00474F1D` resolves to `0x00478D04`, labelled `TXMLOptionalattributesType.AfterConstruction`. Its body calls the generic XML helper `0x0044B4C0`; it is not evidence of another field-property getter or a string-valued accessor.
+
+A separate interface path remains deliberately open: `GetCaptionItemFont` uses `[ESI+0x40]` with the WordRequestXML `IXMLFieldsType` VTable (`0x00617360`), not the WordConfig collection VTable above. Its `+0xC0` calls must be resolved against that WordRequest VTable and target body before assigning collection semantics. The same displacement across these two interfaces is not interchangeable.
