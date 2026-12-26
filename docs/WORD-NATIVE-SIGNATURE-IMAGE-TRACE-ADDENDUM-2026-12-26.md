@@ -108,3 +108,11 @@ AddImagesToDoc also calls a method on its WordXP Fields receiver at VTable displ
 - Not yet established: which final Word object/property receives the image bytes after ImageGear processing, or how that destination maps to the Writer graphic anchor.
 
 The latest workflow now traces AddImagesToDoc itself and decodes its selector/log literals at 0x004C04DC, 0x004C0510, and 0x004C052C, alongside the signData/signText literals. The next mapping must bind the XML field item's explicit id to the same-document Word Field selection without using collection order or technical twin names as a substitute.
+
+## Active Word field matching stage (2026-12-27)
+
+GetDocFieldIndex at 0x004C0550 iterates a WordXP Fields interface. Its bounded body reads the collection through VTable displacement +0x28, obtains per-item objects through +0x38, and queries additional per-item properties through +0x28 and +0x1C. It converts a string from the Word Field object and passes it to FindFieldInActiveFields at 0x004BC170. When the matching branch is taken, it obtains XML field information through GetXmlFieldInfo and later calls AddImagesToDoc at 0x004C0410.
+
+FindFieldInActiveFields receives a UnicodeString and performs bounded string operations through helpers 0x00401398 and 0x00401388 using embedded constants at 0x004BC23C, 0x004BC260, and 0x004BC274. These constants are now included in the literal-decoding workflow. Until their exact values and the source Word Field property are confirmed, the match key is not named as a field code, bookmark, identifier, or INCLUDEPICTURE expression.
+
+This provides a concrete staged route: Word Fields collection -> per-item Word Field properties -> FindFieldInActiveFields string match -> GetXmlFieldInfo / IXMLFieldType -> AddImagesToDoc -> GetCaptionItemFont. It is still not a same-document identity proof: the precise Word Field property and its equality relationship to the XML field id remain pending, as does the final Word picture destination and Writer anchor association.
