@@ -19,7 +19,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: signature-image-contract-\${{ github.event.pull_request.number || github.ref }}-\${{ github.sha }}
+  group: signature-image-contract-${{ github.event.pull_request.number || github.ref }}-${{ github.sha }}
   cancel-in-progress: false
 
 jobs:
