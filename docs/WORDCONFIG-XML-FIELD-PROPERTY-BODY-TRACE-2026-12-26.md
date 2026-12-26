@@ -60,3 +60,12 @@ The `IXMLFieldsType` and `IXMLFieldType` tables, their object pointers,
 and their callsites must be analyzed separately. See the later
 `WORDCONFIG-XML-TYPED-ACCESSOR-CALL-CONTRACT-REVIEW-2026-12-26.md`
 and the final crosswalk in the artifact review.
+
+
+## Addendum — collection dispatch correction (2026-12-26)
+
+The new successful `LoadDocument` trace resolves the collection-side targets: WordConfig `IXMLFieldsType +0xC0` is `TXMLFieldsType.Insert` (`0x004783DC`), and `+0xC4` is `TXMLFieldsType.Add` (`0x00478338`). `+0xAC` and `+0xB0` remain the XMLRTL collection count and node accessors. The collection's `+0xC8` target `0x00478444` is labelled `Get_Id`, but is not the single-field `IXMLFieldType` item accessor. `LoadDocument` callsites `0x004B79A4` and `0x004B79E0` now classify as Add and Insert(index), respectively; the subsequent `+0xAC` calls are made on the returned field-item interfaces.
+
+The previously untraced WordConfig field-interface `+0xE0` target resolves through thunk `0x00474F1D` to `0x00478D04`, labelled `TXMLOptionalattributesType.AfterConstruction`. The body is a lifecycle/helper path through `0x0044B4C0`, not another property getter. No XML `id`/optional `fieldId` equivalence or signer identity is established by this target.
+
+Do not transfer these WordConfig collection meanings to `GetCaptionItemFont`: its `[ESI+0x40]` receiver is associated with the distinct WordRequestXML `IXMLFieldsType` VTable at `0x00617360`. Its `+0xC0` target remains to be body-traced separately.
