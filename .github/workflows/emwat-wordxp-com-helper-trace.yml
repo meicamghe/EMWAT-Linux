@@ -36,7 +36,8 @@ jobs:
           out = Path("parallel-re/wordxp-com-helpers")
           targets = (
               "0x00403510", "0x00403488", "0x00403480", "0x00403528",
-              "0x0042CA50", "0x0042ABA0", "0x0042C958", "0x0042C9B0",
+              "0x0042B55C", "0x0042CA50", "0x0042ABA0",
+              "0x0042C958", "0x0042C9B0",
               # Implementations reached by TXMLWorddocumentType root-interface thunks.
               "0x00477584", "0x00477A34", "0x00477B00",
               # Remaining TXMLWorddocumentType interface thunk targets.
@@ -64,8 +65,9 @@ jobs:
           subprocess.run([
               sys.executable, "tools/list_td32_symbols.py", binary,
               "Get_InlineShapes", "Get_AttachedTemplate", "Set_AttachedTemplate",
-              "Get_Fields", "TWordDocument", "InlineShapes",
-              "AddPicture", "InsertPicture"
+              "Get_Fields", "TWordDocument", "TWordFields", "TWordField",
+              "Get_Item", "Get_Count", "Get_Code", "Get_Result", "Set_Result",
+              "InlineShapes", "AddPicture", "InsertPicture"
           ], check=True, stdout=(out / "wordxp-com-symbol-index.md").open("w"))
 
           # Capture interface call sites without assigning method names from
