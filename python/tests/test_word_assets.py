@@ -85,6 +85,38 @@ class FakeDocument:
 
 
 class WordAssetMappingTests(unittest.TestCase):
+    def test_inventories_sign_text_field_ids_without_pairing_payloads(self):
+        xml = (
+            "<word-document><fields>"
+            "<field id='SignsStart&#8224;SignsEnd' mimetype='image/*' "
+            "paramId='signData' encryption='base64'/>"
+            "<field id='SignOfSenderStart&#8224;SignOfSenderEnd' "
+            "mimetype='image/*' encryption='base64'/>"
+            "<field id='SignOfSignerStart0&#8224;SignOfSignerEnd0' "
+            "mimetype='image/*' encryption='base64'/>"
+            "</fields><optional-attributes><attribute id='caption-config'>"
+            "<content><captions>"
+            "<signText>SignOfSender<signText>sender caption</signText></signText>"
+            "<signText>SignOfSigner0<signText>signer caption</signText></signText>"
+            "</captions></content></attribute></optional-attributes></word-document>"
+        )
+        inventory = inspect_word_assets(config(xml))
+        self.assertEqual(
+            [
+                (item.field_id, item.occurrence_count, item.matching_image_field_indices)
+                for item in inventory.sign_text_fields
+            ],
+            [
+                ("SignOfSender", 1, (1,)),
+                ("SignOfSigner0", 1, (2,)),
+            ],
+        )
+        self.assertNotIn("sender caption", repr(inventory.sign_text_fields))
+        self.assertNotIn("signer caption", repr(inventory.sign_text_fields))
+        # No segment index or Writer target is inferred from XML order.
+        self.assertFalse(hasattr(inventory.sign_text_fields[0], "segment_index"))
+        self.assertFalse(hasattr(inventory.sign_text_fields[0], "target_name"))
+
     def test_accepts_generic_image_mime_for_unresolved_external_parameter(self):
         inventory = inspect_word_assets(config(
             "<word-document><fields>"
