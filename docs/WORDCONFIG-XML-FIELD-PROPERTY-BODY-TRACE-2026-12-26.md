@@ -43,3 +43,20 @@ The direct-call xref scan reports no direct immediate CALL references to these p
 4. Compare a known WordConfig XML fixture with runtime property values from the same document. Only then update parser semantics or field-to-signature mapping.
 
 No Writer graphic mutation or release/package build is authorized by this research note.
+
+
+## Later interface-table crosswalk correction (2026-12-26)
+
+The TD32-labelled `Get_Id` procedure at `0x00478444` is not a direct
+target in the WordConfigRequestXML `IXMLFieldType` item VTable. The completed
+interface-table artifact places it at `IXMLFieldsType` collection slot
+`+0xC8`. The item-interface read-like `id` path is instead the
+`IXMLFieldType` slot `+0xAC`, which targets TD32-labelled
+`Set_Id` at `0x004784B8`.
+
+Consequently, do not treat `Get_Id=0x00478444` as proof that the XML
+`id` attribute or optional `fieldId` is the native field-item identity.
+The `IXMLFieldsType` and `IXMLFieldType` tables, their object pointers,
+and their callsites must be analyzed separately. See the later
+`WORDCONFIG-XML-TYPED-ACCESSOR-CALL-CONTRACT-REVIEW-2026-12-26.md`
+and the final crosswalk in the artifact review.
