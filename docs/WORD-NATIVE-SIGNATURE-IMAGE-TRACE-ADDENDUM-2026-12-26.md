@@ -91,3 +91,20 @@ The bounded direct-caller scan for Get_Fields at 0x0042B55C found no immediate c
 ### Implication for FillImageField
 
 FillImageField's document receiver calls at +0x2F0 and +0x2EC remain unresolved and are distinct from the verified Fields-property slot +0x80. Do not identify either high-offset call as Fields, InlineShapes, AddPicture, or InsertPicture based on proximity or slot displacement. The WordXP helper workflow now retains the method bodies and symbol index needed to continue the exact type-library dispatch crosswalk.
+
+## AddImagesToDoc: direct bridge between Word Fields and XML field items (2026-12-27)
+
+The native trace now identifies AddImagesToDoc at 0x004C0410 as a direct caller of GetCaptionItemFont at 0x004C19C0 (call site 0x004C048C). Its TD32 signature includes a WordXP Fields interface and an IXMLFieldType interface parameter. Its only bounded direct caller is GetDocFieldIndex at 0x004C0A5D. GetDocFieldIndex is itself called by TWordViewer.GetDocFieldName at 0x004BBB2B.
+
+This is the strongest native-side bridge found so far: the Word Fields collection traversal and XML field-item lookup converge in GetDocFieldIndex, which calls AddImagesToDoc; AddImagesToDoc then calls GetCaptionItemFont, the routine that selects paramId=signData, reads separator/encryption metadata, decodes segments, and hands qualifying image bytes to the temporary-file/ImageGear path.
+
+AddImagesToDoc also calls a method on its WordXP Fields receiver at VTable displacement +0xB0 (0x004C0452), converts the returned value, and compares it with the embedded constant at 0x004C0510 before taking the GetCaptionItemFont branch. The property/method name and selector string are not assigned until the new literal-decoding artifact is available. Preserve the branch as an observed condition only; do not infer its semantic meaning from the displacement or TD32 symbol.
+
+### What this establishes—and what it does not
+
+- Established: GetDocFieldIndex -> AddImagesToDoc -> GetCaptionItemFont is a direct, statically bounded call chain.
+- Established: AddImagesToDoc carries both a WordXP Fields interface and an IXMLFieldType interface in its declared signature.
+- Not yet established: the exact identity of the Word Fields member returned at +0xB0, the meaning of the 0x004C0510 selector, or the exact argument-level association between a particular IXMLFieldType item and a particular Word Field object.
+- Not yet established: which final Word object/property receives the image bytes after ImageGear processing, or how that destination maps to the Writer graphic anchor.
+
+The latest workflow now traces AddImagesToDoc itself and decodes its selector/log literals at 0x004C04DC, 0x004C0510, and 0x004C052C, alongside the signData/signText literals. The next mapping must bind the XML field item's explicit id to the same-document Word Field selection without using collection order or technical twin names as a substitute.
