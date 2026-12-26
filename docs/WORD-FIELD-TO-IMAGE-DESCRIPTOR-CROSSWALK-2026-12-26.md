@@ -29,6 +29,8 @@ The native implementation has an explicit, field-code-driven association chain:
 
 This is stronger than pairing images by array order or UNO enumeration order. The descriptor index is a native lookup result derived from the actual Word field code, not an inferred signer ordinal.
 
+The Writer-side structural matcher now fails closed for four additional ambiguous shapes: duplicate marker offsets, partial repeated ranges (even when one occurrence appears individually pairable), overlapping/nested candidate ranges, and missing offsets. It emits no graphic candidate for these shapes; UNO enumeration order is never used to break ties. The focused regression suite exercises each condition.
+
 ## What it does not establish
 
 - It does not yet show the exact mapping from each decoded `signData` segment to a particular `ImgFieldsList` item or temporary image path.
