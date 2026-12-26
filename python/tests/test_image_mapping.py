@@ -16,22 +16,38 @@ def config(*fields):
     return parse_word_config(base64.b64encode(xml.encode()).decode())
 
 
-def catalog(*names, field_names=(), anchor_markers=None):
+def catalog(
+    *names,
+    field_names=(),
+    anchor_markers=None,
+    field_offsets=None,
+    field_offsets_by_index=None,
+    field_anchor_lengths=None,
+    graphic_offsets=None,
+):
     anchor_markers = anchor_markers or {}
+    field_offsets = field_offsets or {}
+    field_offsets_by_index = field_offsets_by_index or {}
+    field_anchor_lengths = field_anchor_lengths or {}
+    graphic_offsets = graphic_offsets or {}
     text_fields = tuple(
         WriterTextFieldInfo(
             implementation_name="DocInfoCustom",
             property_names=("Name",),
             supported_services=("com.sun.star.text.TextField.DocInfo.Custom",),
             custom_property_name=name,
+            enumeration_index=index,
+            anchor_start_offset=field_offsets_by_index.get(index, field_offsets.get(name)),
+            anchor_text_length_chars=field_anchor_lengths.get(name),
         )
-        for name in field_names
+        for index, name in enumerate(field_names)
     )
     details = tuple(
         WriterGraphicObjectInfo(
             name=name,
             property_names=("AnchorType",),
             anchor_marker_kind=anchor_markers.get(name),
+            anchor_start_offset=graphic_offsets.get(name),
         )
         for name in names
     )
@@ -85,6 +101,151 @@ class WordImageMappingTests(unittest.TestCase):
             ],
         )
 
+
+
+    def test_twin_range_is_unresolved_without_anchor_offsets(self):
+        report = inspect_word_image_mapping(
+            config(
+                "<field id='SignOfSignerStart0†SignOfSignerEnd0' mimetype='image/png'/>",
+            ),
+            catalog(field_names=("SignOfSignerStart0", "OtherField", "SignOfSignerEnd0")),
+        )
+        twin = report.twin_field_presence[0]
+        self.assertEqual(twin.start_field_indices, (0,))
+        self.assertEqual(twin.end_field_indices, (2,))
+        self.assertIsNone(twin.ordered_pair)
+        self.assertEqual(twin.range_status, "offsets_unavailable")
+        self.assertEqual(twin.candidate_pairs, ())
+
+    def test_duplicate_anchor_offsets_are_ambiguous_not_tiebroken_by_enumeration(self):
+        report = inspect_word_image_mapping(
+            config("<field id='AStart†AEnd' mimetype='image/png'/>"),
+            catalog(
+                field_names=("AStart", "AEnd", "AStart", "AEnd"),
+                field_offsets_by_index={0: 100, 1: 180, 2: 100, 3: 280},
+            ),
+        )
+        twin = report.twin_field_presence[0]
+        self.assertEqual(twin.range_status, "offsets_ambiguous")
+        self.assertEqual(twin.candidate_pairs, ())
+        self.assertIsNone(twin.ordered_pair)
+        self.assertEqual(report.candidates, ())
+        self.assertEqual(report.ambiguous_image_field_indices, (0,))
+
+    def test_partial_repeated_ranges_do_not_yield_a_graphic_candidate(self):
+        report = inspect_word_image_mapping(
+            config("<field id='SignOfSignerStart0†SignOfSignerEnd0' mimetype='image/png'/>"),
+            catalog(
+                "Image1",
+                field_names=(
+                    "SignOfSignerStart0", "SignOfSignerEnd0",
+                    "SignOfSignerStart0",
+                ),
+                field_offsets_by_index={0: 100, 1: 180, 2: 200},
+                field_anchor_lengths={"SignOfSignerEnd0": 0},
+                graphic_offsets={"Image1": 140},
+            ),
+        )
+        twin = report.twin_field_presence[0]
+        self.assertEqual(twin.range_status, "partial_candidates")
+        self.assertEqual(twin.candidate_pairs, ((0, 1),))
+        self.assertEqual(twin.unmatched_start_field_indices, (2,))
+        self.assertEqual(report.candidates, ())
+        self.assertEqual(report.ambiguous_image_field_indices, (0,))
+
+    def test_overlapping_or_nested_candidate_ranges_are_ambiguous(self):
+        report = inspect_word_image_mapping(
+            config("<field id='AStart†AEnd' mimetype='image/png'/>"),
+            catalog(
+                field_names=("AStart", "AEnd", "AStart", "AEnd"),
+                field_offsets_by_index={0: 100, 1: 250, 2: 200, 3: 300},
+            ),
+        )
+        twin = report.twin_field_presence[0]
+        self.assertEqual(twin.range_status, "overlapping_ranges")
+        self.assertEqual(twin.candidate_pairs, ())
+        self.assertIsNone(twin.ordered_pair)
+        self.assertEqual(twin.unmatched_start_field_indices, (0, 2))
+        self.assertEqual(twin.unmatched_end_field_indices, (1, 3))
+        self.assertEqual(report.candidates, ())
+        self.assertEqual(report.ambiguous_image_field_indices, (0,))
+
+    def test_duplicate_end_and_cross_marker_offsets_are_also_ambiguous(self):
+        for names, offsets in (
+            (
+                ("AStart", "AEnd", "AStart", "AEnd"),
+                {0: 100, 1: 180, 2: 200, 3: 180},
+            ),
+            (("AStart", "AEnd"), {0: 100, 1: 100}),
+        ):
+            with self.subTest(offsets=offsets):
+                report = inspect_word_image_mapping(
+                    config("<field id='AStart†AEnd' mimetype='image/png'/>"),
+                    catalog(field_names=names, field_offsets_by_index=offsets),
+                )
+                twin = report.twin_field_presence[0]
+                self.assertEqual(twin.range_status, "offsets_ambiguous")
+                self.assertEqual(twin.candidate_pairs, ())
+                self.assertIsNone(twin.ordered_pair)
+                self.assertEqual(report.candidates, ())
+                self.assertEqual(report.ambiguous_image_field_indices, (0,))
+
+    def test_twin_pairs_follow_document_offsets_not_field_enumeration(self):
+        report = inspect_word_image_mapping(
+            config(
+                "<field id='SignOfSignerStart0†SignOfSignerEnd0' mimetype='image/png'/>",
+                "<field id='SignOfSignerStart1†SignOfSignerEnd1' mimetype='image/png'/>",
+            ),
+            catalog(
+                field_names=(
+                    "SignOfSignerStart0", "SignOfSignerEnd1",
+                    "SignOfSignerStart1", "SignOfSignerEnd0",
+                ),
+                field_offsets_by_index={0: 100, 1: 300, 2: 200, 3: 180},
+            ),
+        )
+        first, second = report.twin_field_presence
+        self.assertEqual(first.candidate_pairs, ((0, 3),))
+        self.assertEqual(second.candidate_pairs, ((2, 1),))
+        self.assertEqual(first.range_status, "ordered_candidate")
+        self.assertEqual(second.range_status, "ordered_candidate")
+
+    def test_reports_reversed_and_sequential_twin_field_occurrences(self):
+        reversed_report = inspect_word_image_mapping(
+            config("<field id='AStart†AEnd' mimetype='image/png'/>"),
+            catalog(
+                field_names=("AEnd", "AStart"),
+                field_offsets_by_index={0: 100, 1: 200},
+            ),
+        )
+        self.assertEqual(reversed_report.twin_field_presence[0].range_status, "reversed")
+        self.assertIsNone(reversed_report.twin_field_presence[0].ordered_pair)
+        self.assertEqual(reversed_report.twin_field_presence[0].candidate_pairs, ())
+
+        repeated_report = inspect_word_image_mapping(
+            config("<field id='AStart†AEnd' mimetype='image/png'/>"),
+            catalog(
+                field_names=("AStart", "AEnd", "AStart", "AEnd"),
+                field_offsets_by_index={0: 100, 1: 180, 2: 200, 3: 280},
+            ),
+        )
+        repeated = repeated_report.twin_field_presence[0]
+        self.assertEqual(repeated.range_status, "multiple_ordered_candidates")
+        self.assertEqual(repeated.candidate_pairs, ((0, 1), (2, 3)))
+        self.assertIsNone(repeated.ordered_pair)
+
+        partial_report = inspect_word_image_mapping(
+            config("<field id='AStart†AEnd' mimetype='image/png'/>"),
+            catalog(
+                field_names=("AStart", "AEnd", "AStart"),
+                field_offsets_by_index={0: 100, 1: 180, 2: 200},
+            ),
+        )
+        partial = partial_report.twin_field_presence[0]
+        self.assertEqual(partial.range_status, "partial_candidates")
+        self.assertEqual(partial.candidate_pairs, ((0, 1),))
+        self.assertEqual(partial.unmatched_start_field_indices, (2,))
+
     def test_reports_twin_marker_presence_case_insensitively(self):
         report = inspect_word_image_mapping(
             config(
@@ -107,16 +268,154 @@ class WordImageMappingTests(unittest.TestCase):
             ),
             catalog(
                 "Image1",
-                anchor_markers={"Image1": "signer_start_0"},
+                anchor_markers={"Image1": "signer_end_0"},
                 field_names=("SignOfSignerStart0", "SignOfSignerEnd0"),
             ),
         )
         self.assertEqual(
             [(item.field_index, item.matched_member, item.writer_graphic_name, item.match_kind)
              for item in report.candidates],
-            [(0, "SignOfSignerStart0", "Image1", "anchor_marker")],
+            [(0, "SignOfSignerEnd0", "Image1", "anchor_marker")],
         )
         self.assertEqual(report.unmatched_image_field_indices, (1,))
+        self.assertEqual(report.ambiguous_image_field_indices, ())
+
+
+
+
+
+    def test_maps_signature_graphic_by_exact_twin_end_anchor_offset(self):
+        report = inspect_word_image_mapping(
+            config("<field id='SignOfSignerStart0†SignOfSignerEnd0' mimetype='image/png'/>"),
+            catalog(
+                "Image1",
+                field_names=("SignOfSignerStart0", "SignOfSignerEnd0"),
+                field_offsets={"SignOfSignerStart0": 100, "SignOfSignerEnd0": 180},
+                field_anchor_lengths={"SignOfSignerEnd0": 0},
+                graphic_offsets={"Image1": 180},
+            ),
+        )
+        self.assertEqual(len(report.candidates), 1)
+        self.assertEqual(report.candidates[0].writer_graphic_name, "Image1")
+        self.assertEqual(report.candidates[0].matched_member, "SignOfSignerEnd0")
+        self.assertEqual(report.candidates[0].match_kind, "twin_end_anchor_offset")
+
+    def test_missing_docproperty_result_length_does_not_guess_end_anchor(self):
+        report = inspect_word_image_mapping(
+            config("<field id='SignOfSignerStart0†SignOfSignerEnd0' mimetype='image/png'/>"),
+            catalog(
+                "Image1",
+                field_names=("SignOfSignerStart0", "SignOfSignerEnd0"),
+                field_offsets={"SignOfSignerStart0": 100, "SignOfSignerEnd0": 180},
+                graphic_offsets={"Image1": 180},
+            ),
+        )
+        self.assertEqual(report.candidates, ())
+        self.assertEqual(report.unmatched_image_field_indices, (0,))
+        self.assertEqual(report.ambiguous_image_field_indices, ())
+
+    def test_maps_graphic_at_end_of_docproperty_result_range(self):
+        # Synthetic catalog fixture only: it checks the range-matching rule.
+        # It does not import a cached INCLUDEPICTURE graphic from DOCX/Word.
+        report = inspect_word_image_mapping(
+            config("<field id='SignOfSignerStart0†SignOfSignerEnd0' mimetype='image/png'/>"),
+            catalog(
+                "Image1",
+                field_names=("SignOfSignerStart0", "SignOfSignerEnd0"),
+                field_offsets={"SignOfSignerStart0": 7, "SignOfSignerEnd0": 10},
+                field_anchor_lengths={"SignOfSignerStart0": 3, "SignOfSignerEnd0": 31},
+                graphic_offsets={"Image1": 41},
+            ),
+        )
+        self.assertEqual(len(report.candidates), 1)
+        self.assertEqual(report.candidates[0].writer_graphic_name, "Image1")
+        self.assertEqual(report.candidates[0].match_kind, "twin_end_anchor_offset")
+        self.assertEqual(report.candidates[0].occurrence_index, 0)
+
+    def test_maps_unique_graphic_inside_exact_twin_range_as_review_candidate(self):
+        report = inspect_word_image_mapping(
+            config("<field id='SignOfSignerStart0†SignOfSignerEnd0' mimetype='image/png'/>"),
+            catalog(
+                "Image1",
+                field_names=("SignOfSignerStart0", "SignOfSignerEnd0"),
+                field_offsets_by_index={0: 100, 1: 180, 2: 200, 3: 280},
+                field_anchor_lengths={"SignOfSignerEnd0": 0},
+                graphic_offsets={"Image1": 140},
+            ),
+        )
+        self.assertEqual(report.candidates[0].match_kind, "twin_range_anchor")
+
+
+
+    def test_maps_repeated_twin_ranges_to_distinct_graphics_by_occurrence(self):
+        report = inspect_word_image_mapping(
+            config("<field id='SignOfSignerStart0†SignOfSignerEnd0' mimetype='image/png'/>"),
+            catalog(
+                "Image1", "Image2",
+                field_names=(
+                    "SignOfSignerStart0", "SignOfSignerEnd0",
+                    "SignOfSignerStart0", "SignOfSignerEnd0",
+                ),
+                field_offsets_by_index={0: 100, 1: 180, 2: 200, 3: 280},
+                field_anchor_lengths={"SignOfSignerEnd0": 0},
+                graphic_offsets={"Image1": 140, "Image2": 240},
+            ),
+        )
+        self.assertEqual(len(report.candidates), 2)
+        self.assertEqual(
+            [(item.occurrence_index, item.writer_graphic_name) for item in report.candidates],
+            [(0, "Image1"), (1, "Image2")],
+        )
+        self.assertEqual(
+            [(item.twin_start_field_index, item.twin_end_field_index) for item in report.candidates],
+            [(0, 1), (2, 3)],
+        )
+        self.assertEqual(report.ambiguous_image_field_indices, ())
+
+    def test_partial_repeated_twin_graphic_mapping_is_not_applied_as_candidate(self):
+        report = inspect_word_image_mapping(
+            config("<field id='SignOfSignerStart0†SignOfSignerEnd0' mimetype='image/png'/>"),
+            catalog(
+                "Image1",
+                field_names=(
+                    "SignOfSignerStart0", "SignOfSignerEnd0",
+                    "SignOfSignerStart0", "SignOfSignerEnd0",
+                ),
+                field_offsets={"SignOfSignerStart0": 100, "SignOfSignerEnd0": 180},
+                field_anchor_lengths={"SignOfSignerEnd0": 0},
+                graphic_offsets={"Image1": 140},
+            ),
+        )
+        self.assertEqual(report.candidates, ())
+        self.assertEqual(report.ambiguous_image_field_indices, (0,))
+
+    def test_multiple_graphics_inside_twin_range_remain_ambiguous(self):
+        report = inspect_word_image_mapping(
+            config("<field id='SignOfSignerStart0†SignOfSignerEnd0' mimetype='image/png'/>"),
+            catalog(
+                "Image1", "Image2",
+                field_names=("SignOfSignerStart0", "SignOfSignerEnd0"),
+                field_offsets={"SignOfSignerStart0": 100, "SignOfSignerEnd0": 180},
+                field_anchor_lengths={"SignOfSignerEnd0": 0},
+                graphic_offsets={"Image1": 140, "Image2": 150},
+            ),
+        )
+        self.assertEqual(report.candidates, ())
+        self.assertEqual(report.ambiguous_image_field_indices, (0,))
+
+    def test_signature_twin_start_marker_is_not_a_graphic_target(self):
+        report = inspect_word_image_mapping(
+            config(
+                "<field id='SignOfSignerStart0†SignOfSignerEnd0' mimetype='image/png'/>",
+            ),
+            catalog(
+                "Image1",
+                anchor_markers={"Image1": "signer_start_0"},
+                field_names=("SignOfSignerStart0", "SignOfSignerEnd0"),
+            ),
+        )
+        self.assertEqual(report.candidates, ())
+        self.assertEqual(report.unmatched_image_field_indices, (0,))
         self.assertEqual(report.ambiguous_image_field_indices, ())
 
     def test_reports_native_sign_end_fields_for_multiple_signers(self):

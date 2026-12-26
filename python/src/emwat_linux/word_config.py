@@ -6,7 +6,7 @@ per-field encoding attributes are metadata, not an instruction to decode here.
 """
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 import base64
 import binascii
 from types import MappingProxyType
@@ -40,6 +40,9 @@ class OptionalAttribute:
     content_attributes: Mapping[str, str]
     content: str
     has_content_element: bool = False
+    # Retain nested caption/signText XML without assigning it semantics here.
+    # Excluded from repr because this subtree may contain document-specific text.
+    content_xml: str = field(default="", repr=False)
 
 
 @dataclass(frozen=True)
@@ -50,6 +53,9 @@ class WordDocumentConfig:
     fields: tuple[WordField, ...]
     optional_attributes: tuple[OptionalAttribute, ...]
     requested_types: tuple[Mapping[str, str], ...]
+    # Forward-compatible raw XML sections; excluded from repr to avoid
+    # exposing document-specific extension content in accidental logs.
+    extension_sections_xml: tuple[str, ...] = field(default=(), repr=False)
 
     @property
     def is_editable(self) -> bool:
@@ -118,6 +124,7 @@ def parse_word_config(
     fields: list[WordField] = []
     optional_attributes: list[OptionalAttribute] = []
     requested_types: list[Mapping[str, str]] = []
+    extension_sections: list[str] = []
 
     for section in root:
         if section.tag == "permission":
@@ -164,6 +171,10 @@ def parse_word_config(
                         content_attributes=_immutable(content_node.attrib if content_node is not None else {}),
                         content=(content_node.text or "") if content_node is not None else (attribute.text or ""),
                         has_content_element=content_node is not None,
+                        content_xml=(
+                            ET.tostring(content_node, encoding="unicode")
+                            if content_node is not None else ""
+                        ),
                     )
                 )
         elif section.tag == "requested-types":
@@ -171,7 +182,10 @@ def parse_word_config(
                 if requested_type.tag != "type":
                     raise WordConfigError("unexpected_requested_type_child")
                 requested_types.append(_immutable(requested_type.attrib))
-        # Unknown top-level sections are ignored for forward compatibility.
+        else:
+            # Preserve unknown extension sections opaquely. Some native
+            # caption/signText metadata lives outside the basic field list.
+            extension_sections.append(ET.tostring(section, encoding="unicode"))
 
     return WordDocumentConfig(
         root_attributes=_immutable(root.attrib),
@@ -180,4 +194,5 @@ def parse_word_config(
         fields=tuple(fields),
         optional_attributes=tuple(optional_attributes),
         requested_types=tuple(requested_types),
+        extension_sections_xml=tuple(extension_sections),
     )

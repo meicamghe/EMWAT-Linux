@@ -93,3 +93,16 @@ The four `FillPrintDocFields` insertion branches now have a narrower source boun
 - The local strings are built through formatting/variant helpers around `0x00403488`, `0x004034E0`, `0x00403558`, and `0x00403550`; the format constants at `0x004CCB38`, `0x004CCB44`, `0x004CCB60`, and `0x004CCB6C` are queued for decoding in the next trace.
 
 This establishes that the constructor stores a string-like `Prop` value and derives the integer `Index` from a converted local string. It does not yet establish the business meaning of the Prop string or whether Index is a Word custom-property ordinal, a Word field ordinal, or a request/XML field index in every branch.
+
+
+## 2026-12-26 correction — AddCustomDocPropertiesToDic and FillImageField consumer
+
+The 2026-12-26 trace artifact `emwat-signature-xml-trace` (run `51903254673`, artifact `17894514423`) adds a second producer path and narrows the consumer semantics:
+
+- The `TDocumentCProperty` VMT field table identifies `Index` at `+0x04` and `Prop` at `+0x08`. The similarly named `TXmlWordConfigField` has a distinct `Index` / `Field` layout.
+- `AddCustomDocPropertiesToDic` (`0x004D1454`) iterates XML child nodes. For the equals-delimited branch it constructs `TDocumentCProperty`, stores the child-node ordinal in `Index`, stores the parsed property string in `Prop`, and inserts the object into `TWordViwer+0x64` (`docCustomDocumentProperties`). The non-equals branch constructs `TXmlWordConfigField` and populates `+0x68`.
+- This proves the Index domain for this producer only: it is the XML child-node ordinal. `FillPrintDocFields` is another producer, so no universal Index interpretation is claimed.
+- `FillImageField` queries `+0x64` by key. If present, it reads Index, emits a type-`0x11` structured record through the shared global interface, and exits. The same global interface is used by other log calls; this is not evidence of a picture-insertion event.
+- If the key is absent, the fallback path gets the supplied `TStringList.Text`, sets the Word field-result Range text, locks the field, and restores document protection.
+
+Accordingly, do not interpret `TDocumentCProperty.Index` as a Word Fields ordinal, signData segment ordinal, or Writer graphic index. The earlier conclusion that this value selected the image-list item was too broad and is superseded. The separate `FieldsList` / `ImgFieldsList` descriptor mapping and the `signText` field-ID selection remain the relevant image-list crosswalk.

@@ -39,6 +39,89 @@ def test_writes_private_metadata_only_report(tmp_path):
     assert tmp_path.stat().st_mode & 0o777 == 0o700
 
 
+
+
+def test_reports_transient_signature_graphic_application_without_payload_or_url(tmp_path):
+    collector = LocalDiagnosticCollector(tmp_path)
+    path = collector.write_open_report(
+        session_id="signature-display-session",
+        evidence=None,
+        evidence_error=None,
+        template_mapping=None,
+        template_mapping_error=None,
+        image_mapping=None,
+        image_mapping_error=None,
+        asset_inventory=None,
+        asset_inventory_error=None,
+        field_catalog=None,
+        field_catalog_error=None,
+        signature_image_application_status="applied_transiently",
+        signature_image_application_error=None,
+        signature_image_targets=("Image1", "Image2"),
+    )
+    encoded = path.read_text(encoding="utf-8")
+    report = json.loads(encoded)
+    application = report["capture"]["signature_image_application"]
+    assert application == {
+        "status": "applied_transiently",
+        "error": None,
+        "targets": ["Image1", "Image2"],
+        "payload_bytes_included": False,
+        "graphic_urls_included": False,
+    }
+    assert report["privacy"]["signature_graphic_targets_included"] is True
+    assert report["privacy"]["signature_graphic_payloads_included"] is False
+    assert "file:///" not in encoded
+    assert "signature.png" not in encoded
+
+
+
+def test_reports_unverified_native_occurrence_crosswalk(tmp_path):
+    collector = LocalDiagnosticCollector(tmp_path)
+    path = collector.write_open_report(
+        session_id="signature-crosswalk-unverified",
+        evidence=None,
+        evidence_error=None,
+        template_mapping=None,
+        template_mapping_error=None,
+        image_mapping=None,
+        image_mapping_error=None,
+        asset_inventory=None,
+        asset_inventory_error=None,
+        field_catalog=None,
+        field_catalog_error=None,
+        signature_image_application_status="skipped_no_exact_mapping",
+        signature_image_application_error="signature_segment_occurrence_mapping_unverified",
+    )
+    report = json.loads(path.read_text(encoding="utf-8"))
+    assert report["capture"]["signature_image_application"]["error"] == (
+        "signature_segment_occurrence_mapping_unverified"
+    )
+
+
+def test_rejects_unallowlisted_signature_application_error(tmp_path):
+    collector = LocalDiagnosticCollector(tmp_path)
+    try:
+        collector.write_open_report(
+            session_id="signature-invalid-error",
+            evidence=None,
+            evidence_error=None,
+            template_mapping=None,
+            template_mapping_error=None,
+            image_mapping=None,
+            image_mapping_error=None,
+            asset_inventory=None,
+            asset_inventory_error=None,
+            field_catalog=None,
+            field_catalog_error=None,
+            signature_image_application_status="failed",
+            signature_image_application_error="private-document-path",
+        )
+    except ValueError as exc:
+        assert "invalid_signature_image_application_error" in str(exc)
+    else:
+        raise AssertionError("unallowlisted signature error was accepted")
+
 def test_retention_is_bounded(tmp_path):
     collector = LocalDiagnosticCollector(tmp_path, retain=2)
     for index in range(3):
@@ -100,11 +183,21 @@ class FakeImageAssetError:
 
 
 @dataclass
+class FakeSignTextFieldMetadata:
+    field_id: str
+    source_id: str
+    occurrence_count: int
+    occurrence_text_lengths: tuple[int, ...]
+    matching_image_field_indices: tuple[int, ...]
+
+
+@dataclass
 class FakeAssetInventory:
     images: tuple[FakeImageAsset, ...]
     empty_image_field_indices: tuple[int, ...] = ()
     unresolved_external_parameter_fields: tuple[tuple[int, str], ...] = ()
     image_errors: tuple[FakeImageAssetError, ...] = ()
+    sign_text_fields: tuple[FakeSignTextFieldMetadata, ...] = ()
 
 
 @dataclass
@@ -129,6 +222,14 @@ def test_reports_image_payload_presence_and_lengths_without_serializing_payloads
             FakeImageAsset(1, "SignsStart†SignsEnd", "image/png", b"", "signData"),
         ),
         unresolved_external_parameter_fields=((1, "signData"),),
+        sign_text_fields=(
+            FakeSignTextFieldMetadata(
+                "SignOfSender", "optional-attribute:caption-config", 1, (14,), (0,)
+            ),
+            FakeSignTextFieldMetadata(
+                "SignOfSigner0", "optional-attribute:caption-config", 1, (13,), (1,)
+            ),
+        ),
     )
     encoded_sign_data = base64.b64encode(b"X" * 1024).decode("ascii")
     bindings = (
@@ -170,6 +271,44 @@ def test_reports_image_payload_presence_and_lengths_without_serializing_payloads
     assert metadata["images"][1]["external_parameter_separator"] == "|"
     assert metadata["images"][1]["external_parameter_concater"] == "left-join"
     assert metadata["images"][1]["external_parameter_concator"] == "right-join"
+    assert metadata["sign_text_field_count"] == 2
+    assert metadata["sign_text_fields"] == [
+        {
+            "field_id": "SignOfSender",
+            "source_id": "optional-attribute:caption-config",
+            "occurrence_count": 1,
+            "occurrence_text_lengths": [14],
+            "matching_image_field_indices": [0],
+        },
+        {
+            "field_id": "SignOfSigner0",
+            "source_id": "optional-attribute:caption-config",
+            "occurrence_count": 1,
+            "occurrence_text_lengths": [13],
+            "matching_image_field_indices": [1],
+        },
+    ]
+    assert metadata["sign_text_reconciliation_count"] == 2
+    assert metadata["sign_text_reconciliation"] == [
+        {
+            "field_id": "SignOfSender",
+            "source_id": "optional-attribute:caption-config",
+            "image_field_index": 0,
+            "occurrence_count": 1,
+            "image_path_count": 1,
+            "count_basis": "direct_image_payload",
+            "count_status": "count_match_candidate",
+        },
+        {
+            "field_id": "SignOfSigner0",
+            "source_id": "optional-attribute:caption-config",
+            "image_field_index": 1,
+            "occurrence_count": 1,
+            "image_path_count": 1,
+            "count_basis": "decoded_external_segments",
+            "count_status": "count_match_candidate",
+        },
+    ]
     assert metadata["unresolved_external_parameters"] == [{
         "field_index": 1,
         "parameter_id": "signData",
@@ -188,8 +327,60 @@ def test_reports_image_payload_presence_and_lengths_without_serializing_payloads
     assert report["privacy"]["image_bytes_included"] is False
     assert report["privacy"]["decoded_external_image_bytes_included"] is False
     assert report["privacy"]["image_payload_metadata_included"] is True
+    assert report["privacy"]["sign_text_field_metadata_included"] is True
+    assert report["privacy"]["sign_text_caption_values_included"] is False
+    assert report["privacy"]["sign_text_segment_pairing_inferred"] is False
     assert "private-image-payload" not in encoded
     assert encoded_sign_data not in encoded
+
+
+def test_reports_sign_text_count_mismatch_and_unmatched_field(tmp_path):
+    collector = LocalDiagnosticCollector(tmp_path)
+    inventory = FakeAssetInventory(
+        images=(FakeImageAsset(0, "SignOfSignerStart0†SignOfSignerEnd0", "image/png", b"one-image"),),
+        sign_text_fields=(
+            FakeSignTextFieldMetadata(
+                "SignOfSigner0", "optional-attribute:caption-config", 2, (5, 6), (0,)
+            ),
+            FakeSignTextFieldMetadata(
+                "UnknownSignatureField", "extension:2", 1, (4,), ()
+            ),
+        ),
+    )
+    path = collector.write_open_report(
+        session_id="sign-text-count-mismatch",
+        evidence=None,
+        evidence_error=None,
+        template_mapping=None,
+        template_mapping_error=None,
+        image_mapping=None,
+        image_mapping_error=None,
+        asset_inventory=inventory,
+        asset_inventory_error=None,
+        field_catalog=None,
+        field_catalog_error=None,
+    )
+    metadata = json.loads(path.read_text(encoding="utf-8"))["capture"]["image_asset_metadata"]
+    assert metadata["sign_text_reconciliation"] == [
+        {
+            "field_id": "SignOfSigner0",
+            "source_id": "optional-attribute:caption-config",
+            "image_field_index": 0,
+            "occurrence_count": 2,
+            "image_path_count": 1,
+            "count_basis": "direct_image_payload",
+            "count_status": "count_mismatch",
+        },
+        {
+            "field_id": "UnknownSignatureField",
+            "source_id": "extension:2",
+            "image_field_index": None,
+            "occurrence_count": 1,
+            "image_path_count": None,
+            "count_basis": "none",
+            "count_status": "unmatched",
+        },
+    ]
 
 
 def test_letter_images_binding_is_never_decoded_with_sign_data_rules(tmp_path):

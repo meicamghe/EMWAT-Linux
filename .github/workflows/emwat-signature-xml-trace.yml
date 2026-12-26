@@ -1,0 +1,650 @@
+name: EMWAT signature XML field trace
+
+on:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: emwat-signature-xml-${{ github.ref }}-${{ github.sha }}
+  cancel-in-progress: false
+
+jobs:
+  trace-xml-field-contract:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pip install pefile capstone
+      - name: Index XML field and WordViewer symbols
+        run: |
+          mkdir -p parallel-re/signature-xml
+          python tools/list_td32_symbols.py analysis-input/EmwatMethods.bpl1 \
+            TXMLFieldType TXMLFieldsType TXMLCaptionType TXMLCaptionsType \
+            TXMLContentType TXMLStyleType IXMLFieldType TWordViwer \
+            Get_Mimetype Get_Encryption Get_Separator Get_ParamId \
+            TImageEnIO TImageEnView TImageEnProc TImageEnMIO \
+            LoadFromFile SaveToFileJpeg SaveToFile \
+            GetXmlFieldInfo FillField AddImagesToDoc GetCaptionItemFont GetCaptionItems \
+            EmbedTextToImage ProcessWords FillMSWFields SetFieldValue FillImgFldsForPrint \
+            WordAppDocumentBeforeClose CollectFieldsSets GetDocFieldIndex FillTwinFields \
+            > parallel-re/signature-xml/symbol-index.md
+
+          python tools/resolve_delphi_vmt_slots.py analysis-input/EmwatMethods.bpl1 \
+            parallel-re/signature-xml/delphi-vmt-interface-map.md
+
+          python tools/trace_delphi_interfaces.py analysis-input/EmwatMethods.bpl1 \
+            parallel-re/signature-xml/interface-tables.md
+
+          python tools/inspect_delphi_vmt_address.py analysis-input/EmwatMethods.bpl1 \
+            0x004B10A4 parallel-re/signature-xml/twordviewer-vmt.md
+
+          python tools/scan_td32_class_field_refs.py analysis-input/EmwatMethods.bpl1 \
+            TWordViwer parallel-re/signature-xml/twordviewer-field-refs.md \
+            --offsets 0x24 0x40 0x44 0x48 0x60 0x64 0x68 0x6C 0xA4 0xE8 0xEC 0xF4
+
+          python tools/scan_td32_indirect_vtable_calls.py analysis-input/EmwatMethods.bpl1 \
+            parallel-re/signature-xml/wordviewer-indirect-slots.md \
+            0xAC 0xB0 0xB4 0xB8 0xBC 0xC0 0xC4 \
+            0xC8 0xCC 0xD0 0xD4 0xD8 0xDC 0xE0 \
+            --modules=ScanRequestXML
+          # Trace the native document/selection and WordBasic call surfaces used
+          # while the signature image field is being positioned.
+          python tools/scan_td32_indirect_vtable_calls.py analysis-input/EmwatMethods.bpl1 \
+            parallel-re/signature-xml/wordviewer-image-vtable-calls.md \
+            0x20 0x38 0x3C 0x78 0x94 0x144 0x164 0x17C 0x180 0x18C \
+            0x2A0 0x2C8 0x2EC 0x2F0 --modules=Wordviewer
+          # Resolve whether XML field accessor slots are actually called anywhere
+          # in the native application, rather than inferring usage from symbols.
+          python tools/scan_td32_indirect_vtable_calls.py analysis-input/EmwatMethods.bpl1 \
+            parallel-re/signature-xml/all-module-xml-field-accessor-calls.md \
+            0xAC 0xB0 0xB4 0xB8 0xBC 0xC0 0xC4 0xC8 0xCC 0xD0 0xD4 0xD8 0xDC 0x144
+      - name: Trace XML field getters, collection accessors, and field consumers in parallel
+        shell: bash
+        run: |
+          python - <<'PY'
+          from concurrent.futures import ThreadPoolExecutor, as_completed
+          from pathlib import Path
+          import re
+          import subprocess
+          import sys
+
+          binary = "analysis-input/EmwatMethods.bpl1"
+          source = Path("parallel-re/signature-xml/symbol-index.md").read_text()
+          selected = []
+          pattern = re.compile(r"^\|\s*\x60(0x[0-9A-Fa-f]+)\x60\s*\|\s*(\d+)\s*\|[^|]*\|\s*\d+\s*\|\s*\x60([^\x60]+)\x60\s*\|")
+          for line in source.splitlines():
+              match = pattern.match(line)
+              if not match:
+                  continue
+              address, _size, symbol = match.groups()
+              if any(token.lower() in symbol.lower() for token in (
+                  # XML field-type getters/setters are resolved separately from
+                  # their VMT tables below. Do not retrace every generated
+                  # accessor as an independent full-module TD32 parse here.
+                  "GetXmlFieldInfo", "FillField", "AddImagesToDoc",
+                  "GetCaptionItemFont", "GetCaptionItems",
+                  "EmbedTextToImage", "ProcessWords", "FillMSWFields", "SetFieldValue",
+                  "FillImgFldsForPrint", "WordAppDocumentBeforeClose", "CollectFieldsSets",
+                  "GetDocFieldIndex", "FillTwinFields", "StoreFieldValuesForPrint",
+                  "AddCustomDocPropertiesToDic", "AddXmlWordConfigFieldsToDic"
+              )):
+                  selected.append((address, symbol))
+          selected = sorted(set(selected))
+          out = Path("parallel-re/signature-xml")
+          (out / "selected-symbols.txt").write_text(
+              "\n".join(f"{address} {symbol}" for address, symbol in selected) + "\n"
+          )
+          if not selected:
+              raise SystemExit("No XML field/WordViewer TD32 symbols were resolved")
+
+          def trace(item):
+              address, symbol = item
+              safe = address.replace("0x", "")
+              subprocess.run([
+                  sys.executable, "tools/trace_td32_procedure.py", binary,
+                  address, str(out / f"procedure-{safe}.md")
+              ], check=True)
+              return address, symbol
+
+          with ThreadPoolExecutor(max_workers=8) as pool:
+              futures = [pool.submit(trace, item) for item in selected]
+              for future in as_completed(futures):
+                  address, symbol = future.result()
+                  print(f"traced {address} {symbol}")
+          # Caller and pointer scans each parse the full TD32 image too. Keep
+          # those expensive reverse-reference passes on the seven procedures
+          # that form the proven image path; the other selected procedures
+          # only need their bodies for the field/config interpretation.
+          reverse_jobs = []
+          for address in (
+              "0x004BC30C", "0x004BC980", "0x004BFDB0", "0x004C0550",
+              "0x004BFF1C", "0x004C19C0", "0x004CB1B4", "0x004CCDC8",
+          ):
+              safe = address.replace("0x", "")
+              reverse_jobs.extend((
+                  (address, "callers", "tools/trace_td32_callers.py"),
+                  (address, "pointers", "tools/scan_pe_pointer_refs.py"),
+              ))
+
+          def reverse_trace(item):
+              address, suffix, script = item
+              safe = address.replace("0x", "")
+              subprocess.run([
+                  sys.executable, script, binary, address,
+                  str(out / f"{suffix}-{safe}.md")
+              ], check=True)
+              return address, suffix
+
+          with ThreadPoolExecutor(max_workers=8) as pool:
+              futures = [pool.submit(reverse_trace, item) for item in reverse_jobs]
+              for future in as_completed(futures):
+                  address, suffix = future.result()
+                  print(f"reverse refs traced {address} {suffix}")
+          print(f"signature XML targets traced: {len(selected)}")
+          PY
+          # Trace the helper that obtains the per-image Word range/selection.
+          python tools/trace_td32_procedure.py analysis-input/EmwatMethods.bpl1 \
+            0x0043EC28 parallel-re/signature-xml/procedure-0043EC28.md
+          python tools/trace_td32_callers.py analysis-input/EmwatMethods.bpl1 \
+            0x0043EC28 parallel-re/signature-xml/callers-0043EC28.md
+          python tools/trace_td32_procedure.py analysis-input/EmwatMethods.bpl1 \
+            0x004CD54C parallel-re/signature-xml/procedure-004CD54C-wordapp-new-document.md
+          python tools/trace_td32_callers.py analysis-input/EmwatMethods.bpl1 \
+            0x004CD54C parallel-re/signature-xml/callers-004CD54C-wordapp-new-document.md
+          python tools/trace_td32_procedure.py analysis-input/EmwatMethods.bpl1 \
+            0x0043EBCC parallel-re/signature-xml/procedure-0043EBCC-get-selection.md
+
+      - name: Resolve XML interface helper imports
+        shell: bash
+        run: |
+          for helper in 0x00401420 0x00401478 0x0044B648 0x0044B650 0x0044B500 0x0044B5B8 0x0044B5A0 0x0044B570 0x0044B5D0 0x0044B5E0 0x0044B5C0 0x0044B5F0 0x0044B560 0x0044B590 0x0044B4B0 0x0044B488 0x0044B4D8 0x0044B4C0; do
+            safe=${helper#0x}
+            python tools/trace_pe_target.py analysis-input/EmwatMethods.bpl1 "$helper" \
+              "parallel-re/signature-xml/xmlrtl-helper-$safe.md" 48 || true
+          done
+          python - <<'PY'
+          from pathlib import Path
+          import re, subprocess, sys
+          targets=set()
+          for path in Path("parallel-re/signature-xml").glob("xmlrtl-helper-*.md"):
+              text=path.read_text(errors="replace")
+              for match in re.finditer(r"jmp dword ptr \[0x([0-9A-Fa-f]+)\]", text):
+                  targets.add(int(match.group(1),16))
+          args=["python","tools/scan_bpl_package_imports.py","analysis-input/EmwatMethods.bpl1"]
+          args.extend(f"0x{x:08X}" for x in sorted(targets))
+          with open("parallel-re/signature-xml/xmlrtl-package-imports.md","w") as out:
+              subprocess.run(args,stdout=out,stderr=subprocess.STDOUT,check=True)
+          print(f"XMLRTL package import IAT targets: {len(targets)}")
+          PY
+      - name: Enumerate Word inline-picture methods
+        shell: bash
+        run: |
+          python tools/list_td32_symbols.py analysis-input/EmwatMethods.bpl1 \
+            Get_InlineShapes AddPicture InsertPicture InlineShape \
+            > parallel-re/signature-xml/word-inline-picture-symbols.md
+      - name: Resolve TDocumentCProperty field-list record layout
+        shell: bash
+        run: |
+          python tools/find_td32_class_procedures.py analysis-input/EmwatMethods.bpl1 \
+            TDocumentCProperty > parallel-re/signature-xml/document-cproperty-procedures.md
+          python tools/inspect_delphi_vmt_address.py analysis-input/EmwatMethods.bpl1 \
+            0x004B05A8 parallel-re/signature-xml/document-cproperty-vmt.md
+          python tools/inspect_delphi_vmt_address.py analysis-input/EmwatMethods.bpl1 \
+            0x004B06E8 parallel-re/signature-xml/xml-word-config-field-vmt.md
+          python tools/inspect_delphi_vmt_address.py analysis-input/EmwatMethods.bpl1 \
+            0x004B0774 parallel-re/signature-xml/xml-word-config-twin-field-vmt.md
+          python tools/inspect_delphi_vmt_address.py analysis-input/EmwatMethods.bpl1 \
+            0x00473AB4 parallel-re/signature-xml/xml-word-config-field-target-vmt.md
+          python tools/scan_td32_class_field_refs.py analysis-input/EmwatMethods.bpl1 \
+            TDocumentCProperty parallel-re/signature-xml/document-cproperty-fields.md \
+            --offsets 0x04 0x08 0x0C 0x10 0x14 0x18 0x1C 0x20 0x24 0x28 0x2C
+          python tools/trace_delphi_interfaces.py analysis-input/EmwatMethods.bpl1 \
+            parallel-re/signature-xml/document-cproperty-interfaces.md
+      - name: Trace XML field-type interface getters
+        shell: bash
+        run: |
+          targets=(
+            0x0044B538 0x0044B558 0x0044B540 0x0044B530
+            0x0044B4C8 0x0044B548 0x0044B550 0x0044B648
+            0x0044B650 0x0044B640 0x0044B630 0x0044B638
+            0x00478338 0x004783DC 0x00478444
+          )
+          for target in "${targets[@]}"; do
+            suffix="${target#0x}"
+            python tools/trace_pe_target.py analysis-input/EmwatMethods.bpl1 \
+              "$target" "parallel-re/signature-xml/xml-field-type-$suffix.md" 64 ret || true
+          done
+      - name: Trace LoadDocument collection-versus-field interface dispatch
+        shell: bash
+        run: |
+          # LoadDocument obtains an IXMLFieldsType collection and then an
+          # individual IXMLFieldType. The same slot displacement can mean
+          # different methods on those distinct interface VTables.
+          for target in 0x00478338 0x004783DC 0x00478444; do
+            suffix="${target#0x}"
+            python tools/trace_td32_procedure.py analysis-input/EmwatMethods.bpl1 \
+              "$target" "parallel-re/signature-xml/fields-type-method-$suffix.md" --skip-data || true
+            python tools/trace_td32_callers.py analysis-input/EmwatMethods.bpl1 \
+              "$target" "parallel-re/signature-xml/fields-type-callers-$suffix.md" || true
+          done
+          python tools/trace_td32_procedure.py analysis-input/EmwatMethods.bpl1 \
+            0x004B7724 parallel-re/signature-xml/LoadDocument-4B7724.md --skip-data || true
+          python tools/trace_td32_callers.py analysis-input/EmwatMethods.bpl1 \
+            0x004B7724 parallel-re/signature-xml/callers-LoadDocument-4B7724.md || true
+      - name: Trace TDocumentCProperty and XML field VMT accessors
+        shell: bash
+        run: |
+          targets=(
+            0x004B05A8 0x004B068C 0x004B06E8 0x004B069E
+            0x004B06C8 0x004B06CE 0x004B0774 0x004B0810
+            0x004B0796 0x004B07EC 0x004B07F2
+          )
+          printf '%s\n' "${targets[@]}" | xargs -r -n1 -P4 bash -c '
+            target="$1"
+            suffix="${target#0x}"
+            python tools/trace_td32_procedure.py analysis-input/EmwatMethods.bpl1 \
+              "$target" "parallel-re/signature-xml/vmt-procedure-$suffix.md" || true
+            python tools/trace_td32_callers.py analysis-input/EmwatMethods.bpl1 \
+              "$target" "parallel-re/signature-xml/vmt-callers-$suffix.md" || true
+          ' _
+      - name: Trace native Word field-to-inline-shape update pipeline
+        shell: bash
+        run: |
+          python - <<'PY'
+          from concurrent.futures import ThreadPoolExecutor, as_completed
+          from pathlib import Path
+          import subprocess, sys
+          binary = "analysis-input/EmwatMethods.bpl1"
+          out = Path("parallel-re/signature-xml")
+          targets = (
+              "0x004C5FF8", "0x004CB638", "0x004CB1B4", "0x004CB108",
+              "0x004CDC2C", "0x004CE030", "0x004CD154", "0x004D348C",
+              "0x004D34B0", "0x004D34F8", "0x004D35B4", "0x004D3564", "0x004D3B38", "0x004D3D2C", "0x004D3D3C",
+              "0x004D3DF8", "0x004D1148", "0x004D1454", "0x004C2EFC", "0x004C4DBC",
+              "0x004D559C", "0x004D4C54", "0x004D6B54", "0x004D620C",
+              "0x00454B9C", "0x004041BC", "0x004012F8", "0x00401378",
+              "0x00401240", "0x00401428", "0x00403248",
+              # TXMLCaptionType interface tail used by the native signData receiver.
+              "0x0047A52C", "0x0047A598", "0x0047A63C", "0x0047A6A4",
+              # TXMLCaptionsType collection methods and their item return path.
+              "0x0047A25C", "0x0047A3AC", "0x0047A31C",
+              "0x0047A450", "0x0047A4B8",
+              # Root optional-attributes collection: Add/Insert/Get_Item targets.
+              "0x00478DFC", "0x00478EA0", "0x00478F08",
+              "0x0044B630", "0x0044B640", "0x0044B648", "0x0044B650",
+              "0x004C009C", "0x004C02EC", "0x004C0410", "0x004C17CC", "0x004BC2C4",
+              "0x004C19C0", "0x004C2B20", "0x004C436C", "0x004C4D64", "0x004BFDB0",
+          )
+          reverse_targets = (
+              "0x004C5FF8", "0x004CB1B4", "0x004CB638", "0x004CD154",
+              "0x004CDC2C", "0x004D348C", "0x004D34B0", "0x004D34F8", "0x004D35B4", "0x004D3B38", "0x004D3D3C",
+              "0x004C009C", "0x004C02EC", "0x004C0410", "0x004C17CC",
+              "0x004C19C0", "0x004C2B20", "0x004C2EFC", "0x004C4DBC", "0x004BFDB0",
+              "0x004D559C", "0x004D4C54", "0x004D6B54", "0x004D620C",
+              "0x004CB5E4", "0x004CCBBC", "0x004D1148",
+              # The class VMT pointer scan is needed to find the actual
+              # TDocumentCProperty allocator/initializer; its VMT has no
+              # TD32-bounded constructor method.
+              "0x004B05A8",
+          )
+          skipdata_targets = (
+              "0x004BC30C", "0x004BC2C4", "0x004BC980", "0x004BCA88", "0x004BFC18",
+              "0x004BFDB0", "0x004BFF1C", "0x004C009C", "0x004C02EC",
+              "0x004C0410", "0x004C0550", "0x004C17CC", "0x004C19C0",
+              "0x004C2B20", "0x004C2EFC", "0x004C436C", "0x004C4DBC", "0x004C5FF8",
+              "0x004CB1B4", "0x004CB5E4", "0x004CB638", "0x004CCBBC",
+              "0x004CCDC8", "0x004CD154", "0x004CDC2C", "0x004CE030",
+              "0x004D34F8", "0x004D35B4", "0x004D3564", "0x004D3B38", "0x004D3D3C",
+              "0x004D1454", "0x004D1148",
+              "0x004D559C", "0x004D4C54", "0x004D6B54", "0x004D620C",
+              "0x00454B9C", "0x004041BC", "0x004012F8", "0x00401378",
+              "0x00401240", "0x00401428", "0x00403248",
+              "0x0047A52C", "0x0047A598", "0x0047A63C", "0x0047A6A4",
+              "0x0047A25C", "0x0047A3AC", "0x0047A31C",
+              "0x0047A450", "0x0047A4B8",
+              "0x00478DFC", "0x00478EA0", "0x00478F08",
+              "0x0044B630", "0x0044B640", "0x0044B648", "0x0044B650",
+          )
+          jobs = []
+          for address in targets:
+              safe = address.replace("0x", "")
+              jobs.append((address, "procedure", "tools/trace_td32_procedure.py",
+                           out / f"procedure-{safe}.md", False))
+          for address in reverse_targets:
+              safe = address.replace("0x", "")
+              jobs.append((address, "callers", "tools/trace_td32_callers.py",
+                           out / f"callers-{safe}.md", False))
+              jobs.append((address, "pointers", "tools/scan_pe_pointer_refs.py",
+                           out / f"pointers-{safe}.md", False))
+          for address in skipdata_targets:
+              safe = address.replace("0x", "")
+              jobs.append((address, "skipdata", "tools/trace_td32_procedure.py",
+                           out / f"procedure-{safe}-skipdata.md", True))
+
+          def run(item):
+              address, kind, script, output, skip_data = item
+              command = [sys.executable, script, binary, address, str(output)]
+              if skip_data:
+                  command.append("--skip-data")
+              result = subprocess.run(command, check=False)
+              return address, kind, result.returncode
+
+          with ThreadPoolExecutor(max_workers=8) as pool:
+              futures = [pool.submit(run, item) for item in jobs]
+              failures = []
+              for future in as_completed(futures):
+                  address, kind, returncode = future.result()
+                  print(f"{kind}: {address} exit={returncode}")
+                  if returncode:
+                      failures.append((address, kind, returncode))
+          print(f"native Word trace jobs: {len(jobs)}; failures: {len(failures)}")
+          PY
+      - name: Resolve native Word field update methods
+        shell: bash
+        run: |
+          python tools/list_td32_symbols.py analysis-input/EmwatMethods.bpl1 \
+            TWordField TWordFields Get_Fields Get_Result Set_Result Update \
+            Get_InlineShapes AddPicture IncludePicture \
+            > parallel-re/signature-xml/word-field-update-symbols.md
+          python - <<'PY'
+          from concurrent.futures import ThreadPoolExecutor, as_completed
+          from pathlib import Path
+          import re, subprocess, sys
+          binary = "analysis-input/EmwatMethods.bpl1"
+          source = Path("parallel-re/signature-xml/word-field-update-symbols.md").read_text()
+          pattern = re.compile(r"^\|\s*\x60(0x[0-9A-Fa-f]+)\x60\s*\|\s*(\d+)\s*\|[^|]*\|\s*\d+\s*\|\s*\x60([^\x60]+)\x60\s*\|")
+          selected = []
+          for line in source.splitlines():
+              m = pattern.match(line)
+              if not m:
+                  continue
+              address, size, symbol = m.groups()
+              if any(x.lower() in symbol.lower() for x in (
+                  "TWordField@", "TWordFields@", "Get_Fields",
+                  "Get_InlineShapes", "Update$qqrv", "Update$qqr"
+              )):
+                  selected.append((address, symbol))
+          selected = sorted(set(selected))
+          out = Path("parallel-re/signature-xml")
+          def trace(item):
+              address, symbol = item
+              safe = address.replace("0x", "")
+              for script, suffix in (
+                  ("tools/trace_td32_procedure.py", "procedure"),
+                  ("tools/trace_td32_callers.py", "callers"),
+                  ("tools/scan_pe_pointer_refs.py", "pointers"),
+              ):
+                  subprocess.run([sys.executable, script, binary, address,
+                                  str(out / f"word-{suffix}-{safe}.md")], check=True)
+              return address, symbol
+          with ThreadPoolExecutor(max_workers=8) as pool:
+              futures = [pool.submit(trace, item) for item in selected]
+              for f in as_completed(futures):
+                  print("traced", *f.result())
+          print(f"Word field/update targets traced: {len(selected)}")
+          PY
+          python tools/scan_td32_indirect_vtable_calls.py analysis-input/EmwatMethods.bpl1 \
+            parallel-re/signature-xml/word-field-interface-slots.md \
+            0x1C 0x20 0x24 0x28 0x2C 0x30 0x34 0x38 0x3C \
+            0x40 0x44 0x48 0x4C 0x50 0x54 0x58 0x5C 0x60 0x64 0x68 0x6C \
+            0x70 0x74 0x78 0x7C 0x80 0x84 0x88 0x8C --modules=ScanRequestXML
+
+      - name: Trace native Word InlineShapes acquisition and consumers
+        shell: bash
+        run: |
+          python tools/trace_td32_procedure.py analysis-input/EmwatMethods.bpl1 \
+            0x0042CA50 parallel-re/signature-xml/procedure-0042CA50-get-inlineshapes.md
+          python tools/trace_td32_callers.py analysis-input/EmwatMethods.bpl1 \
+            0x0042CA50 parallel-re/signature-xml/callers-0042CA50-get-inlineshapes.md
+          python tools/scan_td32_indirect_vtable_calls.py analysis-input/EmwatMethods.bpl1 \
+            parallel-re/signature-xml/word-inline-shapes-consumer-slots.md \
+            0x1C 0x20 0x24 0x28 0x2C 0x30 0x34 0x38 0x3C 0x40 0x44 0x48 0x4C 0x50 \
+            0x54 0x58 0x5C 0x60 0x64 0x68 0x6C 0x70 0x74 0x78 --modules=EmwatConsts
+      - name: Trace Word picture insertion interface calls
+        shell: bash
+        run: |
+          python tools/trace_pe_target.py analysis-input/EmwatMethods.bpl1 \
+            0x0043EC28 parallel-re/signature-xml/rtl-helper-0043EC28.md 64 ret || true
+          python tools/scan_td32_indirect_vtable_calls.py analysis-input/EmwatMethods.bpl1 \
+            parallel-re/signature-xml/word-picture-interface-slots.md \
+            0x1C 0x20 0x24 0x28 0x2C 0x30 0x34 0x38 0x3C 0x40 0x44 0x48 \
+            0x78 0x17C 0x18C 0x2A0 0x2C8 0x2EC 0x2F0 --modules=ScanRequestXML
+      - name: Resolve XML lookup object initializer
+        shell: bash
+        run: |
+          python tools/trace_pe_target.py analysis-input/EmwatMethods.bpl1 \
+            0x00403550 parallel-re/signature-xml/rtl-helper-00403550.md 64 ret || true
+          python tools/trace_pe_target.py analysis-input/EmwatMethods.bpl1 \
+            0x00401230 parallel-re/signature-xml/rtl-helper-00401230.md 64 ret || true
+          python tools/trace_pe_target.py analysis-input/EmwatMethods.bpl1 \
+            0x00401358 parallel-re/signature-xml/rtl-helper-00401358.md 64 ret || true
+          python tools/trace_pe_target.py analysis-input/EmwatMethods.bpl1 \
+            0x00401260 parallel-re/signature-xml/rtl-helper-00401260.md 64 ret || true
+          python tools/trace_pe_target.py analysis-input/EmwatMethods.bpl1 \
+            0x004013E8 parallel-re/signature-xml/rtl-helper-004013E8.md 64 ret || true
+      - name: Trace native Word image-field update routines
+        shell: bash
+        run: |
+          for target in 0x004C0410 0x004BC30C 0x004BC980; do
+            suffix="${target#0x}"
+            python tools/trace_td32_procedure.py analysis-input/EmwatMethods.bpl1 \
+              "$target" "parallel-re/signature-xml/procedure-$suffix.md" || true
+            python tools/trace_td32_callers.py analysis-input/EmwatMethods.bpl1 \
+              "$target" "parallel-re/signature-xml/callers-$suffix.md" || true
+          done
+      - name: Decode native image-field helper literals
+        shell: bash
+        run: |
+          python tools/decode_pe_strings.py analysis-input/EmwatMethods.bpl1 \
+            0x004BC6D4 0x004BC710 0x004BC748 0x004BC76C \
+            0x004BC78C 0x004BC7B4 0x004BC7D8 0x004BC7F8 \
+            0x004BC804 0x004BC82C 0x004BC8A8 0x004BC910 \
+            0x004BC938 0x004BC95C 0x004BFA0C 0x004BFA20 \
+            0x004BFA50 0x004BFA84 0x004BF9A0 0x004BF9B0 \
+            0x004BF9DC 0x004BFB50 0x004BFBF0 \
+            0x004BC23C 0x004BC260 0x004BC274 \
+            0x004C04DC 0x004C0510 0x004C052C \
+            0x004C1924 0x004C193C 0x004C1970 0x004C1998 \
+            0x004C1064 0x004C10A0 0x004C10DC 0x004C1130 \
+            0x004C1160 0x004C11C0 0x004C1224 0x004C12A4 \
+            0x004C12C4 0x004C1370 0x004C1408 0x004C1418 \
+            0x004C1468 0x004C148C 0x004C14C0 0x004C14D8 \
+            0x004C1548 0x004C25C4 0x004C260C 0x004C2718 \
+            0x004C287C \
+            > parallel-re/signature-xml/native-image-field-literals.md
+      - name: Resolve XML item-to-node conversion and lookup slots
+        shell: bash
+        run: |
+          python tools/trace_pe_target.py analysis-input/EmwatMethods.bpl1 \
+            0x00401358 parallel-re/signature-xml/rtl-helper-00401358.md 64 ret || true
+          python tools/scan_td32_indirect_vtable_calls.py analysis-input/EmwatMethods.bpl1 \
+            parallel-re/signature-xml/xml-node-and-list-call-slots.md \
+            0x18 0x20 0x24 0x28 0x3C 0x88 0x8C 0x144 0x164 --modules=ScanRequestXML
+      - name: Trace signData segment-to-temporary-file helper
+        shell: bash
+        run: |
+          python tools/trace_td32_procedure.py analysis-input/EmwatMethods.bpl1 \
+            0x004C17CC parallel-re/signature-xml/procedure-004C17CC.md || true
+          python tools/trace_td32_callers.py analysis-input/EmwatMethods.bpl1 \
+            0x004C17CC parallel-re/signature-xml/callers-004C17CC.md || true
+          python tools/trace_pe_target.py analysis-input/EmwatMethods.bpl1 \
+            0x004C17CC parallel-re/signature-xml/pe-target-004C17CC.md 64 ret || true
+
+      - name: Trace the active Word field-name lookup and image-list consumer
+        run: |
+          python tools/trace_td32_procedure.py analysis-input/EmwatMethods.bpl1 0x004BC170 parallel-re/signature-xml/FindFieldInActiveFields-4BC170.md --skip-data
+          python tools/trace_pe_target.py analysis-input/EmwatMethods.bpl1 0x004BC170 parallel-re/signature-xml/FindFieldInActiveFields-4BC170-context.md 260
+          python tools/trace_td32_callers.py analysis-input/EmwatMethods.bpl1 0x004BC170 parallel-re/signature-xml/callers-FindFieldInActiveFields-4BC170.md
+          python tools/trace_td32_procedure.py analysis-input/EmwatMethods.bpl1 0x004BCA88 parallel-re/signature-xml/WordViewer-image-field-consumer-4BCA88.md --skip-data
+          python tools/trace_td32_callers.py analysis-input/EmwatMethods.bpl1 0x004BCA88 parallel-re/signature-xml/callers-image-field-consumer-4BCA88.md
+          python tools/trace_td32_procedure.py analysis-input/EmwatMethods.bpl1 0x004BC980 parallel-re/signature-xml/WordViewer-image-field-writer-4BC980.md --skip-data
+          python tools/trace_td32_callers.py analysis-input/EmwatMethods.bpl1 0x004BC980 parallel-re/signature-xml/callers-image-field-writer-4BC980.md
+
+      - name: Trace generic XML DOM thunks and actual IXMLFieldType accessors
+        shell: bash
+        run: |
+          targets=(
+            0x0044B498 0x0044B4A0 0x0044B4B0 0x0044B4D8 0x0044B488
+            0x0044B5A0 0x0044B5B0 0x0044B5C8 0x0044B5D0 0x0044B5E0
+          )
+          printf '%s\n' "${targets[@]}" | xargs -r -n1 -P4 bash -c '
+            target="$1"
+            suffix="${target#0x}"
+            python tools/trace_td32_procedure.py analysis-input/EmwatMethods.bpl1 \
+              "$target" "parallel-re/signature-xml/xml-dom-thunk-$suffix.md" --skip-data || true
+            python tools/trace_td32_callers.py analysis-input/EmwatMethods.bpl1 \
+              "$target" "parallel-re/signature-xml/xml-dom-thunk-callers-$suffix.md" || true
+          ' _
+
+      - name: Trace WordConfig and WordRequest XML field/collection methods
+        shell: bash
+        run: |
+          targets=(
+            0x00478444 0x004784B8
+            0x00478568 0x004785E8
+            0x004786A4 0x00478730
+            0x004787F0 0x00478880
+            0x0047893C 0x004789C8
+            0x00478A84 0x00478B10
+            0x00478BC8 0x00478C50 0x00478D04
+            0x0061A384 0x0061A428 0x0061A490 0x0061A504
+            0x0061A5B4 0x0061A634
+            0x0061A6F0 0x0061A77C
+            0x0061A83C 0x0061A8CC
+            0x0061A988 0x0061AA14
+          )
+          printf '%s\n' "${targets[@]}" | xargs -r -n1 -P4 bash -c '
+            target="$1"
+            suffix="${target#0x}"
+            python tools/trace_td32_procedure.py analysis-input/EmwatMethods.bpl1 \
+              "$target" "parallel-re/signature-xml/field-property-$suffix.md" --skip-data || true
+            python tools/trace_td32_callers.py analysis-input/EmwatMethods.bpl1 \
+              "$target" "parallel-re/signature-xml/field-property-callers-$suffix.md" || true
+          ' _
+
+      - name: Trace Word-side image-field dispatch and COM slots
+        shell: bash
+        run: |
+          python tools/trace_td32_procedure.py analysis-input/EmwatMethods.bpl1 \
+            0x004BC30C parallel-re/signature-xml/FillImageField-4BC30C.md --skip-data || true
+          python tools/trace_td32_callers.py analysis-input/EmwatMethods.bpl1 \
+            0x004BC30C parallel-re/signature-xml/callers-FillImageField-4BC30C.md || true
+          python tools/trace_pe_target.py analysis-input/EmwatMethods.bpl1 \
+            0x004BC30C parallel-re/signature-xml/FillImageField-4BC30C-context.md 260 || true
+          python tools/scan_td32_indirect_vtable_calls.py analysis-input/EmwatMethods.bpl1 \
+            parallel-re/signature-xml/word-image-field-com-dispatch-slots.md \
+            0x2EC 0x2F0 --modules=ScanRequestXML
+
+      - name: Resolve the TWordViwer XML interface field assignment path
+        shell: bash
+        run: |
+          set -euo pipefail
+          out=parallel-re/signature-xml/viewer-interface-field
+          mkdir -p "$out"
+          # LoadDocument stores the XML-derived value into TWordViwer +0x40
+          # through this helper. Resolve the helper and all nearby XML names
+          # before assigning an interface type to the receiver used later by
+          # GetCaptionItemFont.
+          python tools/trace_pe_target.py analysis-input/EmwatMethods.bpl1 \
+            0x00401430 "$out/helper-00401430.md" 320 ret
+          python tools/scan_pe_pointer_refs.py analysis-input/EmwatMethods.bpl1 \
+            0x00401430 "$out/helper-pointer-refs-00401430.md"
+          python tools/trace_td32_callers.py analysis-input/EmwatMethods.bpl1 \
+            0x00401430 "$out/helper-callers-00401430.md" || true
+          python tools/decode_pe_strings.py analysis-input/EmwatMethods.bpl1 \
+            0x004B8348 0x004C287C 0x004C289C 0x004C2730 \
+            0x004C2718 0x004C26E0 0x004C2AB4 \
+            > "$out/viewer-xml-property-and-caption-strings.md"
+          # Preserve read/write direction for all TWordViwer +0x40/+0x48
+          # references; property helper calls may hide the actual assignment.
+          python tools/scan_td32_class_field_refs.py analysis-input/EmwatMethods.bpl1 \
+            TWordViwer "$out/viewer-field-40-48-read-write.md" \
+            --offsets 0x40 0x48
+
+          # 0x00401430 is an IntfCast import thunk. The third register at
+          # LoadDocument's call site points to a GUID constant, not a string.
+          # Decode the exact GUID and cross-reference the generated interface
+          # table report; do not infer the interface from slot displacements.
+          python - <<'PY'
+          import pefile
+          import uuid
+          import struct, subprocess, sys
+          from pathlib import Path
+
+          binary = Path("analysis-input/EmwatMethods.bpl1")
+          blob = binary.read_bytes()
+          pe = pefile.PE(data=blob, fast_load=False)
+          va = 0x004B8348
+          offset = pe.get_offset_from_rva(va - pe.OPTIONAL_HEADER.ImageBase)
+          raw = blob[offset:offset + 16]
+          if len(raw) != 16:
+              raise SystemExit("GUID constant is truncated")
+          iid = str(uuid.UUID(bytes_le=raw))
+          report = Path("parallel-re/signature-xml/interface-tables.md")
+          text = report.read_text(encoding="utf-8") if report.exists() else ""
+          lines = text.splitlines()
+          hits = [i for i, line in enumerate(lines) if iid.lower() in line.lower()]
+          out = Path("parallel-re/signature-xml/viewer-interface-field/intfcast-guid-004B8348.md")
+          rows = [
+              "# TWordViwer +0x40 IntfCast IID",
+              "",
+              f"- Call-site GUID VA: `0x{va:08X}`",
+              f"- File offset: `0x{offset:08X}`",
+              f"- Raw GUID bytes: `{raw.hex(' ')}`",
+              f"- Decoded IID: `{iid}`",
+              "",
+              "## Interface-table cross-reference",
+              "",
+          ]
+          if hits:
+              for i in hits:
+                  rows.extend(lines[max(0, i-3):min(len(lines), i+5)])
+                  rows.append("")
+          else:
+              rows.append("No exact IID match in the generated interface-table report; keep the interface type unresolved.")
+          out.write_text("\\n".join(rows), encoding="utf-8")
+          print(f"Decoded IntfCast IID at 0x{va:08X}: {iid}; table matches={len(hits)}")
+          # The decoded IID resolves to TXMLWorddocumentType. Trace the
+          # exact root-interface slots consumed by LoadDocument/GetCaptionItemFont.
+          vtable = 0x00473F28
+          for slot, label in (
+              (0xAC, "root-interface-slot-AC"),
+              (0xB0, "root-interface-slot-B0"),
+              (0xB4, "root-interface-slot-B4"),
+              (0xB8, "root-interface-slot-B8"),
+              (0xBC, "root-interface-slot-BC"),
+              (0xC0, "root-interface-slot-C0"),
+              (0xC4, "root-interface-slot-C4"),
+              (0xC8, "root-interface-slot-C8"),
+              (0xCC, "root-interface-slot-CC"),
+          ):
+              slot_offset = pe.get_offset_from_rva(vtable + slot - pe.OPTIONAL_HEADER.ImageBase)
+              target = struct.unpack_from("<I", blob, slot_offset)[0]
+              rows += [f"- VTable {vtable:08X}+{slot:02X} -> 0x{target:08X}"]
+              safe = f"{target:08X}"
+              subprocess.run([
+                  sys.executable, "tools/trace_td32_procedure.py",
+                  str(binary), hex(target),
+                  f"parallel-re/signature-xml/viewer-interface-field/{label}-{safe}.md",
+              ], check=True)
+              subprocess.run([
+                  sys.executable, "tools/trace_td32_callers.py",
+                  str(binary), hex(target),
+                  f"parallel-re/signature-xml/viewer-interface-field/{label}-callers-{safe}.md",
+              ], check=False)
+          out.write_text("\\n".join(rows), encoding="utf-8")
+          PY
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          retention-days: 30
+          name: emwat-signature-xml-trace
+          path: parallel-re/signature-xml/
+          if-no-files-found: error

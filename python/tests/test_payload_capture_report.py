@@ -107,7 +107,8 @@ class PayloadCaptureReportTests(unittest.TestCase):
                 first_summary["important_fields"]["LetterRegistrationNo"]["occurrence_count"],
                 1,
             )
-            self.assertTrue(first_summary["signer_slots"][0]["signature_image_field_present"])
+            # Technical Start/End image markers do not establish signer identity.
+            self.assertEqual(first_summary["signer_slots"], [])
             self.assertEqual(second_summary["signer_slots"], [])
             self.assertTrue(
                 any(item["name"] == "letterImages" for item in first_summary["external_parameters"])

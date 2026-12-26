@@ -26,7 +26,7 @@ The SeparteImages routine also calls `THidePrintingThread.Execute` at `0x004A0E8
 
 `signData` is retrieved separately by `TScanDocument.PerformMethod` and passed as a separate stack argument to the load routine. WordConfig image fields can refer to it through `paramId='signData'`.
 
-The Linux helper `word_external_parameters.py` already preserves the field binding metadata and has a metadata-safe decoder for the verified signData segment rules: split by the field's `separator`, then URL-decode or Base64-decode each segment according to `encryption`. It reports decoded lengths and the native 1,024-byte acceptance threshold without including payload bytes. This helper does not yet stage image files or insert images into Writer.
+The Linux helper `word_external_parameters.py` already preserves the field binding metadata and has a metadata-safe decoder for the verified signData segment rules: split by the field's `separator`, then URL-decode or Base64-decode each segment according to `encryption`. It reports decoded lengths and the native 1,024-byte acceptance threshold without including payload bytes. The Linux adapter now stages qualifying decoded payloads as private temporary image files in the office-session directory. It does not yet insert images into Writer.
 
 ## What this means for the Linux implementation
 
@@ -131,7 +131,7 @@ Additional constants from the same procedure:
 
 Together with the 1,024-byte branch, these strings establish that qualifying signData segments enter a native image-list and `AddImageToDoc` path, and that the legacy IGLZW32S codec is loaded/unloaded during that path. When signData is absent, the native path explicitly clears the image-field area.
 
-The helper at `0x004C17CC` is named `PrintWordDoc`; its body creates/uses a `TStringList` and adds the supplied segment string. It is not, by itself, the image decoder. The remaining image-list/attachment helpers called by `GetCaptionItemFont` are `0x004C009C`, `0x004C2EFC`, `0x004C436C`, and `0x004C4DBC`. These are now the next trace targets.
+The helper at `0x004C17CC` is named `PrintWordDoc`, but its body does **not** create a `TStringList`. The 2026-12-21 import/disassembly trace resolves IAT `0x0062F800` as `TFileStream`; the helper creates a temporary `.jpg`-suffixed file, converts the decoded UnicodeString to AnsiString, and writes that byte buffer through the stream's virtual write slot `+0x10`. The caller appends the generated path to its separate per-call `TStringList`. This is the payload-to-file staging step, not the complete image decoder or caption renderer. The remaining image-list/attachment helpers called by `GetCaptionItemFont` include `0x004C009C`, `0x004C2EFC`, `0x004C436C`, and `0x004C4DBC`.
 
 This materially narrows the Linux work: preserve the `signData` parameter gate, segment splitting, per-field `SetFieldValue` mapping, 1,024-byte validity check, image-list creation, and exact target insertion. Use libtiff for the Linux TIFF/LZW operation; do not attempt to load the Windows IGLZW32S DLL.
 
@@ -264,7 +264,7 @@ The previously analyzed Almas JSON sample provides a useful fixture boundary for
 
 - It contained two active signature field pairs: `SignOfSenderStart/SignOfSenderEnd` and `SignOfSignerStart0/SignOfSignerEnd0`.
 - It described 24 configured image fields and one graphic object (`Image1`) plus one frame (`Frame1`). The sample did not prove that `Image1` was the signature image or that it was attached to either active signature pair.
-- The Linux report preserved `letterImages` under `extra_parameters` but did not process it. `signData` was separately split/Base64-decoded into temporary JPG candidates for chunks meeting the 1,024-byte native threshold.
+- The Linux report preserved `letterImages` under `extra_parameters` but did not process it. The accepted decoded `signData` segment is image-payload data, not a filesystem path. The native helper `0x004C17CC` writes the decoded bytes to a generated `.jpg`-suffixed temporary file; the generated path, not the decoded bytes, is later consumed by `IG_load_file(path)`. The suffix does not prove that the payload encoding is JPEG. This interpretation is supported by the later 2026-12-20 helper trace in `WORD-CAPTION-IMAGE-PIPELINE-ARTIFACT-REVIEW-2026-12-19.md` (the `Native signData payload-to-Word-field crosswalk` section).
 - The native trace now confirms that `signData` is the outer parameter gate, qualifying segments enter the image-list/WordConfig field route, and `signText` supplies caption text/style data used by the rasterization pipeline. The exact segment-to-signature-pair and segment-to-Writer-anchor mappings remain unproven.
 - `LetterRegistrationDate` and `LetterRegistrationNo` exist in the Writer document, but the sample analysis did not record their actual values or prove their source mapping. `letterId` remains a distinct letter-number target and must not be conflated with `LetterRegistrationNo`.
 

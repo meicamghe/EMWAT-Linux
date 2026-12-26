@@ -62,3 +62,8 @@ Use the existing reverse-engineering trace to resolve the actual two-segment `si
 - `letterId` and `LetterRegistrationNo` retain their distinct meanings and positions.
 - Protected view-only letters open without an edit-time password prompt and remain unmodified until an explicit edit attempt.
 - Final Word bytes are captured and compared for a confirmed roundtrip.
+
+
+## 2026-12-26 clarification — semantic identity of the two images
+
+The user clarified that the two inline images in the original letter are the signatures of the two signers; do not interpret the labels `SignOfSender` and `SignOfSigner0` as proof that the first image is a sender signature and the second is a signer signature. Preserve the two field identities as technical identifiers only. Determine which signer each image belongs to from the same-document `fieldId` / `signText` metadata and exact Word/Writer field-anchor mapping, never from image order or the field label alone.

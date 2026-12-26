@@ -132,7 +132,7 @@ def _image_asset_metadata(
     asset_inventory: object | None,
     external_parameter_bindings: object | None,
 ) -> dict[str, object] | None:
-    """Return image payload lengths/presence only; never serialize image or signData bytes."""
+    """Return value-free image/signText counts; never serialize image or signData bytes."""
     if asset_inventory is None:
         return None
 
@@ -142,6 +142,11 @@ def _image_asset_metadata(
         if type(field_index) is int:
             bindings_by_index[field_index] = binding
 
+    image_error_indices = {
+        getattr(item, "field_index", None)
+        for item in getattr(asset_inventory, "image_errors", ())
+    }
+    image_path_counts: dict[int, tuple[int | None, str]] = {}
     images: list[dict[str, object]] = []
     for asset in getattr(asset_inventory, "images", ()):
         field_index = getattr(asset, "field_index", None)
@@ -155,6 +160,22 @@ def _image_asset_metadata(
             raise TypeError("invalid_image_asset_metadata")
         binding = bindings_by_index.get(field_index)
         binding_present = getattr(binding, "present", None) if binding is not None else None
+        if field_index in image_error_indices:
+            image_path_counts[field_index] = (None, "image_payload_error")
+        elif external_parameter is not None:
+            decode_metadata = _external_parameter_decode_metadata(binding)
+            if decode_metadata.get("decode_status") == "decoded":
+                image_path_counts[field_index] = (
+                    int(decode_metadata["decoded_segment_count"]),
+                    "decoded_external_segments",
+                )
+            else:
+                image_path_counts[field_index] = (None, "external_parameter_unavailable")
+        else:
+            image_path_counts[field_index] = (
+                1 if data else 0,
+                "direct_image_payload",
+            )
         raw_value = getattr(binding, "raw_value", None) if binding is not None else None
         if binding is not None and (not isinstance(binding_present, bool) or not isinstance(raw_value, str)):
             raise TypeError("invalid_external_parameter_metadata")
@@ -199,6 +220,72 @@ def _image_asset_metadata(
             **_external_parameter_decode_metadata(binding),
         })
 
+    sign_text_fields: list[dict[str, object]] = []
+    for item in getattr(asset_inventory, "sign_text_fields", ()):
+        field_id = getattr(item, "field_id", None)
+        source_id = getattr(item, "source_id", None)
+        occurrence_count = getattr(item, "occurrence_count", None)
+        text_lengths = getattr(item, "occurrence_text_lengths", None)
+        matching_indices = getattr(item, "matching_image_field_indices", None)
+        if (
+            not isinstance(field_id, str)
+            or not field_id
+            or not isinstance(source_id, str)
+            or not source_id
+            or type(occurrence_count) is not int
+            or occurrence_count < 0
+            or not isinstance(text_lengths, tuple)
+            or any(type(length) is not int or length < 0 for length in text_lengths)
+            or len(text_lengths) != occurrence_count
+            or not isinstance(matching_indices, tuple)
+            or any(type(index) is not int or index < 0 for index in matching_indices)
+        ):
+            raise TypeError("invalid_sign_text_metadata")
+        sign_text_fields.append({
+            "field_id": field_id,
+            "source_id": source_id,
+            "occurrence_count": occurrence_count,
+            "occurrence_text_lengths": list(text_lengths),
+            "matching_image_field_indices": list(matching_indices),
+        })
+
+    sign_text_reconciliation: list[dict[str, object]] = []
+    for item in getattr(asset_inventory, "sign_text_fields", ()):
+        matching_indices = getattr(item, "matching_image_field_indices", ())
+        field_id = getattr(item, "field_id", None)
+        source_id = getattr(item, "source_id", None)
+        occurrence_count = getattr(item, "occurrence_count", None)
+        if not matching_indices:
+            sign_text_reconciliation.append({
+                "field_id": field_id,
+                "source_id": source_id,
+                "image_field_index": None,
+                "occurrence_count": occurrence_count,
+                "image_path_count": None,
+                "count_basis": "none",
+                "count_status": "unmatched",
+            })
+            continue
+        for image_field_index in matching_indices:
+            path_count, count_basis = image_path_counts.get(
+                image_field_index, (None, "image_field_unavailable")
+            )
+            if path_count is None:
+                count_status = "unavailable"
+            elif path_count == occurrence_count:
+                count_status = "count_match_candidate"
+            else:
+                count_status = "count_mismatch"
+            sign_text_reconciliation.append({
+                "field_id": field_id,
+                "source_id": source_id,
+                "image_field_index": image_field_index,
+                "occurrence_count": occurrence_count,
+                "image_path_count": path_count,
+                "count_basis": count_basis,
+                "count_status": count_status,
+            })
+
     image_errors: list[dict[str, object]] = []
     for item in getattr(asset_inventory, "image_errors", ()):
         field_index = getattr(item, "field_index", None)
@@ -230,6 +317,10 @@ def _image_asset_metadata(
         "image_errors": image_errors,
         "empty_image_field_indices": list(empty_indices),
         "unresolved_external_parameters": unresolved_metadata,
+        "sign_text_field_count": len(sign_text_fields),
+        "sign_text_fields": sign_text_fields,
+        "sign_text_reconciliation_count": len(sign_text_reconciliation),
+        "sign_text_reconciliation": sign_text_reconciliation,
     }
 
 
@@ -377,6 +468,9 @@ class LocalDiagnosticCollector:
         word_config_apply_report: object | None = None,
         word_config_apply_error: str | None = None,
         auxiliary_parameters: Mapping[str, str] | None = None,
+        signature_image_application_status: str | None = None,
+        signature_image_application_error: str | None = None,
+        signature_image_targets: tuple[str, ...] = (),
     ) -> Path:
         self.root.mkdir(mode=0o700, parents=True, exist_ok=True)
         try:
@@ -384,6 +478,50 @@ class LocalDiagnosticCollector:
         except OSError:
             pass
         created = datetime.now(timezone.utc).isoformat()
+        allowed_signature_statuses = frozenset({
+            "not_attempted",
+            "no_staged_segments",
+            "staging_failed",
+            "inventory_unavailable",
+            "skipped_no_exact_mapping",
+            "applied_transiently",
+            "failed",
+        })
+        allowed_signature_errors = frozenset({
+            "invalid_staged_signature_segment",
+            "unexpected_staged_external_parameter",
+            "staged_signature_field_not_in_word_config",
+            "staged_signature_field_not_external_image",
+            "staged_signature_field_has_no_twin_end",
+            "signature_twin_occurrence_not_unique",
+            "signature_twin_candidate_mismatch",
+            "signature_graphic_target_missing",
+            "duplicate_writer_graphic_target",
+            "staged_signature_image_unavailable",
+            "signature_segment_occurrence_gap",
+            "signature_segment_occurrence_mapping_unverified",
+            "signature_twin_candidate_count_mismatch",
+            "duplicate_signature_segment_occurrence",
+            "unsupported_image_payload_format",
+            "unsupported_image_mimetype",
+            "writer_graphic_payload_mimetype_mismatch",
+            "writer_graphic_container_unavailable",
+            "writer_graphic_update_failed",
+            "writer_graphic_update_failed_and_rollback_incomplete",
+            "unsupported_writer_graphic_mimetype",
+            "signature_graphic_target_not_found",
+            "signature_graphic_update_failed",
+            "signature_staging_failed",
+            "signature_inventory_unavailable",
+        })
+        if signature_image_application_status is not None and signature_image_application_status not in allowed_signature_statuses:
+            raise ValueError("invalid_signature_image_application_status")
+        if signature_image_application_error is not None and signature_image_application_error not in allowed_signature_errors:
+            raise ValueError("invalid_signature_image_application_error")
+        if not isinstance(signature_image_targets, tuple) or any(
+            not isinstance(name, str) or not name for name in signature_image_targets
+        ):
+            raise TypeError("invalid_signature_image_targets")
         report = {
             "schema": "emwat-linux-open-diagnostic-v1",
             "created_utc": created,
@@ -398,6 +536,9 @@ class LocalDiagnosticCollector:
                 "writer_anchor_text_included": False,
                 "image_payload_metadata_included": asset_inventory is not None,
                 "image_payload_format_diagnostics_included": asset_inventory is not None,
+                "sign_text_field_metadata_included": asset_inventory is not None,
+                "sign_text_caption_values_included": False,
+                "sign_text_segment_pairing_inferred": False,
                 "native_special_field_values_included": False,
                 "native_special_field_metadata_included": word_config_fields is not None,
                 "signature_field_pair_metadata_included": word_config_fields is not None,
@@ -405,6 +546,8 @@ class LocalDiagnosticCollector:
                 "word_config_values_included": False,
                 "auxiliary_parameter_values_included": False,
                 "letter_images_parameter_metadata_included": auxiliary_parameters is not None,
+                "signature_graphic_targets_included": bool(signature_image_targets),
+                "signature_graphic_payloads_included": False,
             },
             "capture": {
                 "word_writer_evidence": _metadata(evidence) if evidence is not None else None,
@@ -422,6 +565,13 @@ class LocalDiagnosticCollector:
                 "letter_images_parameter_metadata": _letter_images_parameter_metadata(
                     auxiliary_parameters
                 ),
+                "signature_image_application": {
+                    "status": signature_image_application_status or "not_attempted",
+                    "error": signature_image_application_error,
+                    "targets": list(signature_image_targets),
+                    "payload_bytes_included": False,
+                    "graphic_urls_included": False,
+                },
                 "asset_inventory_error": asset_inventory_error,
                 "field_catalog": _metadata(field_catalog) if field_catalog is not None else None,
                 "field_catalog_error": field_catalog_error,

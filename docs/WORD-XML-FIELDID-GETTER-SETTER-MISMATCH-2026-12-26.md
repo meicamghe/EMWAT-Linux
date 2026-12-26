@@ -1,0 +1,78 @@
+# WordConfig/WordRequest XML FieldId accessor mismatch — 2026-12-26
+
+## Scope
+
+This note records a bounded binary observation from `analysis-input/EmwatMethods.bpl1`. It does not claim that an XML `fieldId` value is a valid signer identity or that it can be joined to a `signData` segment or Writer graphic.
+
+## Direct procedure evidence
+
+Two distinct Delphi XML families expose TD32-labelled `TXMLAttributeType.Get_FieldId` and `Set_FieldId` procedures:
+
+| XML family | Procedure | VA | Literal pointer passed to helper | UTF-16LE literal |
+|---|---|---:|---:|---|
+| WordConfigRequestXML | `Get_FieldId` | `0x00479200` | `0x00479278` | `type` |
+| WordConfigRequestXML | `Set_FieldId` | `0x00479284` | `0x0047932C` | `fieldId` |
+| WordRequestXML | `Get_FieldId` | `0x0061AFD0` | `0x0061B048` | `type` |
+| WordRequestXML | `Set_FieldId` | `0x0061B054` | `0x0061B0FC` | `fieldId` |
+
+The strings are UTF-16LE literals in the PE image, not inferred from symbol names.
+
+### Getter body shape
+
+Both `Get_FieldId` procedures:
+- prepare an output string;
+- call `0x0044B4C0` with the literal pointer shown above;
+- return the helper-produced value through the output parameter.
+
+In both families, the literal is `type`, not `fieldId`.
+
+### Setter body shape
+
+Both `Set_FieldId` procedures:
+- call `0x0044B488` to obtain the XML node/attribute access path;
+- build the property-name string from the `fieldId` literal;
+- invoke the resulting interface through displacement `+0x50`;
+- pass the value to the string assignment helper.
+
+This is consistent across WordConfigRequestXML and WordRequestXML.
+
+## Implementing-class interface-table evidence
+
+The completed explicit FieldId trace for commit `3e127126c0f6669081a88038d0f07a0b28038823` also recovered the Delphi implementing-class interface-table records:
+
+| XML family | Implementing class VMT | Interface IID | Interface VTable | IOffset |
+|---|---:|---|---:|---:|
+| WordConfigRequestXML | `0x0047590C` | `92cdc3b4-c798-4e73-9738-c8623901bfaf` | `0x004757B8` | `0x50` |
+| WordRequestXML | `0x00617F58` | `67c5cace-0d06-461e-aa10-84ab03139f47` | `0x00617E0C` | `0x50` |
+
+These are two distinct IIDs and two distinct interface VTables. The artifact's generic VTable dump sampled only the first 20 entries (`+0x00` through `+0x4C`); it did not map the `Get_FieldId` / `Set_FieldId` procedure bodies to their actual interface slots. The IID-to-source-interface names and the accessor slot indices therefore remain unresolved. Do not treat the IIDs alone as proof that either interface is `IXMLAttributeType` without the matching `tkInterface` RTTI/type-library declaration.
+
+## What this proves — and what it does not
+
+1. The TD32 symbol label `Get_FieldId` is not a reliable description of the attribute read performed by its body: the body passes the literal `type`.
+2. The corresponding `Set_FieldId` body explicitly uses the literal `fieldId`.
+3. The getter/setter pair is asymmetric in both XML families.
+4. The direct-caller scan found no direct immediate CALL sites for these getters/setters inside TD32-bounded procedures. This is bounded negative evidence only; it does not rule out interface/VMT dispatch, indirect calls, or unindexed modules.
+5. This does not prove whether the getter's body is a generated-wrapper defect, a symbol/type-library naming mismatch, or a deliberate legacy quirk. The actual interface slot and runtime behavior still need to be resolved.
+6. This does not establish equivalence between:
+   - the XML `fieldId` attribute,
+   - the WordConfig `IXMLFieldType.Id` property used by the native caption/signText path,
+   - any `signText` node value,
+   - a decoded `signData` segment,
+   - or a Writer graphic/anchor.
+
+## Consequence for Linux implementation
+
+Keep the existing fail-closed policy:
+- Do not treat the `Get_FieldId` return as explicit `fieldId` evidence until the receiver interface and runtime result are proven.
+- Do not synthesize identity from XML `id`, technical Start/End names, numeric suffixes, image order, or segment ordinal.
+- Keep `signText` joins as diagnostic candidates only.
+- Do not mutate Writer graphics until the same-document native field → payload segment → Word anchor → Writer graphic crosswalk is established.
+
+## Next proof targets
+
+1. Resolve the exact IXMLAttributeType interface/VTable and map the `Get_FieldId` and `Set_FieldId` slots in each XML family.
+2. Trace the imported/helper implementations behind `0x0044B4C0` and `0x0044B488` far enough to confirm their XML DOM getter/setter contracts.
+3. Find the native consumer of the relevant `IXMLFieldType.Id` value and compare it with the `signText` node lookup in the same document.
+4. Use a paired native capture to validate the actual attribute/value on a document containing multiple signers.
+

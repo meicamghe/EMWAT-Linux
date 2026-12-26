@@ -8,7 +8,7 @@ from emwat_linux.emwat_field_catalog import (
 
 
 class EmwatFieldCatalogTests(unittest.TestCase):
-    def test_recognizes_all_seven_indexed_signer_families(self):
+    def test_recognizes_six_indexed_signer_metadata_families(self):
         cases = (
             ("LetterSignerDep0", "department", 0),
             ("LetterSignerPer19", "person", 19),
@@ -16,7 +16,6 @@ class EmwatFieldCatalogTests(unittest.TestCase):
             ("LetterSignerIndexUnit4", "index_unit", 4),
             ("SignNumberOfSigner5", "signature_number", 5),
             ("BehalfNameOfSigner6", "behalf_name", 6),
-            ("SignOfSignerStart7†SignOfSignerEnd7", "signature_image", 7),
         )
         for field_id, family, index in cases:
             with self.subTest(field_id=field_id):
@@ -25,9 +24,9 @@ class EmwatFieldCatalogTests(unittest.TestCase):
                 self.assertEqual((parsed.family, parsed.index, parsed.field_id),
                                  (family, index, field_id))
 
-    def test_rejects_malformed_or_non_signer_ids_without_guessing(self):
+    def test_technical_signature_twin_markers_do_not_assign_signer_identity(self):
         for field_id in (
-            "LetterSubject",
+            "SignOfSignerStart7†SignOfSignerEnd7",
             "SignOfSignerStart7†SignOfSignerEnd8",
             "LetterSignerDep",
             "LetterSignerPer-1",
@@ -71,7 +70,7 @@ class EmwatFieldCatalogTests(unittest.TestCase):
         )
         self.assertEqual(
             slots[1].missing_families,
-            ("unit", "index_unit", "behalf_name", "signature_image"),
+            ("unit", "index_unit", "behalf_name"),
         )
         self.assertEqual(
             [field.field_id for field in slots[1].fields],
@@ -113,8 +112,14 @@ class EmwatFieldCatalogTests(unittest.TestCase):
         )
         catalog = build_word_config_field_catalog(fields)
         self.assertEqual(len(catalog.base_fields), 40)
-        self.assertEqual(len(catalog.indexed_signer_fields), 2)
-        self.assertEqual(catalog.unknown_fields, ((42, "UnknownFutureField"),))
+        self.assertEqual(len(catalog.indexed_signer_fields), 1)
+        self.assertEqual(
+            catalog.unknown_fields,
+            (
+                (41, "SignOfSignerStart19†SignOfSignerEnd19"),
+                (42, "UnknownFutureField"),
+            ),
+        )
         self.assertEqual(
             catalog.base_fields[-6].category, "sender_signature_metadata"
         )
@@ -140,8 +145,14 @@ class EmwatFieldCatalogTests(unittest.TestCase):
         )
         full_capture = build_word_config_field_catalog(tuple(base_ids) + signer_ids)
         self.assertEqual(len(full_capture.base_fields), 40)
-        self.assertEqual(len(full_capture.indexed_signer_fields), 140)
-        self.assertEqual(full_capture.unknown_fields, ())
+        self.assertEqual(len(full_capture.indexed_signer_fields), 120)
+        self.assertEqual(
+            full_capture.unknown_fields,
+            tuple(
+                (40 + index * 7 + 6, f"SignOfSignerStart{index}†SignOfSignerEnd{index}")
+                for index in range(20)
+            ),
+        )
         self.assertEqual(full_capture.duplicate_field_ids, ())
 
     def test_letter_id_is_classified_as_the_letter_number(self):

@@ -12,11 +12,14 @@ TARGET_CLASSES = (
     "TSetOfSinglePageImages", "TProcessResult", "TScanCommand",
     "TEmwatMethod", "TEditWordDocument", "TScanDocument", "TWordViwer", "TEDPController",
     "TXMLResponseScanType", "TXMLScanedImageType", "TXMLConfigType", "TXMLOutputType",
-    "TEmwatDocPrintHandler", "TWordDocument", "TWordFields", "TWordField",
-    "TWordFieldCollection", "TCaptionItem", "T7zArchive", "T7zPlugin", "T7zInArchive", "T7zOutArchive",
+    "TEmwatDocPrintHandler", "TWordDocument", "TXMLFieldType", "TXMLFieldsType", "TWordFields", "TWordField",
+    "TWordFieldCollection", "TWordRange", "TWordSelection", "TCaptionItem",
+    "TImageEnIO", "TImageEnView", "TImageEnProc", "TImageEnMIO",
+    "T7zArchive", "T7zPlugin", "T7zInArchive", "T7zOutArchive",
 )
 SLOTS = tuple(range(0x00, 0x300, 4))
 VMT_SELF = -88
+VMT_INTF_TABLE = -84
 VMT_CLASSNAME = -56
 VMT_INSTANCESIZE = -52
 VMT_PARENT = -48
@@ -261,6 +264,81 @@ def main():
                       f"- Self pointer matches VMT: {'yes' if self_ok else 'no'}",
                       f"- Instance size: 0x{instsize:X}",
                       f"- Parent VMT: 0x{parent:08X}" + parent_note]
+            # Delphi interface table: DWORD count followed by 28-byte entries
+            # (IID[16], interface VTable[4], ImplGetter[4], ImplGetterCode[4]).
+            intf_table = read_u32_va(vmt_va + VMT_INTF_TABLE)
+            intf_raw = va_to_raw(pe, intf_table) if intf_table else None
+            if intf_raw is None:
+                lines.append("- Interface table: none/unmapped")
+            else:
+                entry_count = u32(blob, intf_raw)
+                lines.append(f"- Interface table: 0x{intf_table:08X}; entries={entry_count}")
+                if 0 < entry_count <= 64:
+                    for intf_index in range(entry_count):
+                        entry = intf_raw + 4 + intf_index * 28
+                        if entry + 28 > len(blob):
+                            lines.append(f"  - Interface entry {intf_index}: truncated")
+                            break
+                        iid = blob[entry:entry + 16].hex()
+                        interface_vtable = u32(blob, entry + 16)
+                        impl_getter = u32(blob, entry + 20)
+                        impl_getter_code = u32(blob, entry + 24)
+                        lines.append(
+                            f"  - Interface entry {intf_index}: IID={iid}; "
+                            f"vtable=0x{interface_vtable:08X}; "
+                            f"implGetter=0x{impl_getter:08X}; "
+                            f"implGetterCode=0x{impl_getter_code:08X}"
+                        )
+                        interface_raw = va_to_raw(pe, interface_vtable)
+                        if interface_raw is None:
+                            lines.append("    - Interface vtable is not mapped to raw data")
+                            continue
+                        for method_index in range(128):
+                            method_offset = interface_raw + method_index * 4
+                            if method_offset + 4 > len(blob):
+                                break
+                            method_va = u32(blob, method_offset)
+                            method_raw = va_to_raw(pe, method_va)
+                            method_names = by_va.get(method_va, [])
+                            if not method_names:
+                                method_names = [
+                                    name for start, finish, name in proc_ranges
+                                    if start <= method_va < finish
+                                ]
+                            resolved = None
+                            if method_raw is not None and blob[method_raw] == 0xE9:
+                                displacement = struct.unpack_from("<i", blob, method_raw + 1)[0]
+                                destination = (method_va + 5 + displacement) & 0xFFFFFFFF
+                                resolved_names = by_va.get(destination, [])
+                                if not resolved_names:
+                                    resolved_names = [
+                                        name for start, finish, name in proc_ranges
+                                        if start <= destination < finish
+                                    ]
+                                if resolved_names:
+                                    resolved = f"jmp 0x{destination:08X} ({', '.join(resolved_names)})"
+                                else:
+                                    resolved = f"jmp 0x{destination:08X}"
+                            elif method_raw is not None and blob[method_raw:method_raw + 2] == b"\xFF\x25":
+                                iat_va = u32(blob, method_raw + 2)
+                                resolved = f"jmp [0x{iat_va:08X}]"
+                            if method_index < 3 or method_index in (13, 44, 89) or method_names or resolved:
+                                suffix = f"; {', '.join(method_names)}" if method_names else ""
+                                if resolved:
+                                    suffix += f"; {resolved}"
+                                lines.append(
+                                    f"    - VTable slot {method_index} (+0x{method_index * 4:X}): "
+                                    f"0x{method_va:08X}{suffix}"
+                                )
+                                if method_index in (13, 44, 89) and method_raw is not None:
+                                    slot_code = blob[method_raw:method_raw + 32]
+                                    slot_insns = list(md.disasm(slot_code, method_va))
+                                    for ins in slot_insns[:8]:
+                                        lines.append(
+                                            f"      - 0x{ins.address:08X}: {ins.mnemonic} {ins.op_str}"
+                                        )
+                else:
+                    lines.append("  - Entry count outside safety bound; table not expanded")
             for slot in SLOTS:
                 slot_raw = va_to_raw(pe, vmt_va + slot)
                 if slot_raw is None or slot_raw + 4 > len(blob):

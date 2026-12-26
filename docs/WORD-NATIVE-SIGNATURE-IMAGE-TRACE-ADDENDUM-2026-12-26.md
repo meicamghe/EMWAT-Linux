@@ -1,0 +1,267 @@
+# Native Word signature image trace — follow-up 2026-12-26
+
+This addendum records the completed 24-step native trace in GitHub Actions run `51987682110`, job `160738438227`, artifact `17927323260`. The trace used the checked-in `analysis-input/EmwatMethods.bpl1` and TD32 procedure bounds. Conclusions below are deliberately limited to the scanned binary/modules.
+
+
+## New evidence: +0x40 assignment is an explicit interface cast
+
+The completed signature-XML trace artifact (run `51998979859`, artifact `17932396004`) resolves helper `0x00401430` through the Delphi BPL `.idata` package-descriptor crosswalk (`tools/scan_bpl_package_imports.py`), IAT slot `0x0062EC40`, to the RTL import `@System@@IntfCast`. The generic PE import-directory view is a separate diagnostic and must not be used as a substitute for this package IAT map. This changes the interpretation of the `LoadDocument` sequence at `0x004B7936–0x004B7944`:
+
+- `EDX` receives the XML-derived source interface held in local `[EBP-0x50]`.
+- `EAX` receives the destination address `self + 0x40`.
+- `ECX` receives the address `0x004B8348`, used as the IID argument to `IntfCast`.
+- The helper is therefore an interface cast/store operation, not a generic property setter or a string-keyed collection assignment.
+
+This is stronger evidence than the earlier slot-only analysis: `TWordViwer+0x40` is populated by querying/casting the source XML interface for a specific IID. The GUID at `0x004B8348` has now been decoded directly from the PE bytes as `12f16c52-65a9-4a8d-b52b-8b9945407aa3`. An exact raw-IID match in `interface-tables.md` identifies the implementing class as `TXMLWorddocumentType` (VMT `0x00474074`, interface VTable `0x00473F28`, IOffset `0x50`). Therefore `TWordViwer+0x40` is the interface queried as `TXMLWorddocumentType`; it is not the `IXMLFieldsType` collection itself. The VTable slots used by the current traces resolve directly from `0x00473F28`: `+0xAC → 0x00473D81`, `+0xC0 → 0x00473DA9`, and `+0xC4 → 0x00473DB1`. The XML workflow now traces these three concrete procedures and their bounded direct callers. Their source-level property names remain unassigned until those procedure bodies and the exact interface RTTI are reconciled. The raw UTF-16 interpretation previously printed for `0x004B8348` is invalid for this use: the address is a GUID constant, not a string.
+
+The new workflow step `Decode TWordViwer IntfCast IID for XML interface field` decodes the 16-byte GUID and cross-references it against `interface-tables.md`. Until that artifact is available, the interface name remains unresolved. The distinct `+0x48` path and the `GetXmlFieldInfo` argument path remain separate.
+
+## New confirmed call path detail
+
+1. `TWordViwer.AddImagesToDoc` at `0x004C0410` receives an `IXMLFieldsType` collection and requests a node using collection slot `+0xB0` (the `GetNode` target already established in the interface map). It then passes the retrieved XML item and associated arguments to `GetCaptionItemFont` at `0x004C19C0`.
+2. `GetCaptionItemFont` at `0x004C19C0` reads `paramId` from its field-item interface at `+0xC0`, compares it with the literal `signData`, reads the configured separator and encryption values, decodes candidate content, and applies the native `0x400` size gate. Payloads passing that gate are handed to `0x004C17CC` for temporary-file staging.
+3. The same routine later traverses a nested XML object reachable from `[ESI+0x40]`, using repeated interface dispatches at `0x004C1D6F`, `0x004C1D9A`, `0x004C1DEC` and subsequent sites. The new trace records the concrete instruction sequences and separate collection/item VMT calls in `procedure-004C19C0.md`; it does not yet prove a stable relation between each decoded segment, a particular Word field range, and a particular cached graphic.
+4. `0x004C17CC` (`Createtiff.PrintWordDoc`) creates a temporary file and writes supplied bytes. The caller supplies a `.jpg` suffix, which is not proof of payload format. Later ImageGear processing and JPEG saving are a separate transform/staging stage.
+5. `FillImageField` at `0x004BC30C` remains a separate Word `Field.Result.Text` / `Range.Text` and lock/unlock path. This trace does not show it inserting or replacing an InlineShape.
+
+## Receiver separation inside GetCaptionItemFont
+
+A focused re-read of the complete `0x004C19C0–0x004C2B1F` procedure separates three receiver paths that must not be conflated:
+
+1. **The field-item argument** at `[EBP+8]` is used for the native signData configuration reads. The observed calls include interface displacement `+0xC0` for the parameter identifier, `+0xB8` for the separator, and `+0xB4` for encryption. This is the path that reaches the literal comparison with `signData`.
+2. **The viewer member at `[ESI+0x48]`** is passed to `GetXmlFieldInfo` at callsites `0x004C1A82` and `0x004C2329`. It is separate from the `[ESI+0x40]` traversal below.
+3. **The viewer member at `[ESI+0x40]`** is dereferenced repeatedly in the nested lookup loop beginning at `0x004C1D6A`. The first observed call is through displacement `+0xC0`; the returned interface is then queried through `+0xAC`. Each iteration obtains another interface through `+0xC0`, then performs further calls through `+0xAC`, `+0xB4`, `+0xC4`, and `+0x50` on the returned objects. The loop compares values and sets a match flag; the raw callsites are present in `procedure-004C19C0.md`.
+
+The `LoadDocument` body separately stores an XML-derived value at viewer offset `+0x40` through helper `0x00401430` at `0x004B7939`, then uses the same member in collection-like calls at `0x004B7963`, `0x004B79A4`, and `0x004B79CF`. This is a strong reason to trace the assignment helper and the string at `0x004B8348` before assigning a concrete interface name to the later `GetCaptionItemFont` receiver.
+
+**Important boundary:** the callsite shape does not, by itself, identify the IID or prove that the `[ESI+0x40]` receiver in the nested caption loop is an `IXMLFieldsType` instance. In particular, do not name its `+0xC0` call from the TD32 method label or a slot observed on a different concrete receiver. The updated signature-XML workflow now records the `0x00401430` helper, pointer references, the `0x004B8348` and caption-string literals, and read/write references to TWordViwer offsets `+0x40` and `+0x48`.
+
+This separates the known `signData` field-item path from the nested metadata lookup and the `GetXmlFieldInfo` path, but still does not associate a decoded segment with a specific Word field or Writer graphic.
+
+## TDocumentCProperty correction
+
+The new symbol inventory shows that the `TDocumentCProperty` name occurs as the value type parameter of Delphi generic dictionary/list/enumerator instantiations (for example `TDictionary<UnicodeString,TDocumentCProperty>`). The TD32 procedure list in this scan consists of those generic collection helpers; it does not expose a bounded `TDocumentCProperty` constructor/property-method set. The field-offset scan found zero bounded TD32 field accesses for this type. Therefore the previous instance-size/VMT candidate is not enough to define a property-record layout. Do not interpret offsets or assign fields to this record until a concrete allocation/initialization and read/write consumer is found.
+
+## Word picture insertion search result
+
+The bounded symbol and indirect-call scan found `TWordDocument.Get_InlineShapes` at `0x0042CA50`, but no direct `InlineShapes.AddPicture`, `InsertPicture`, or equivalent insertion symbol/callsite in the scanned modules. The `Get_InlineShapes` getter has no direct callers in the bounded TD32 set. This is negative evidence for the scanned code only; Word may evaluate `INCLUDEPICTURE` fields internally, or the insertion/update implementation may reside in an unscanned module or an indirect dispatch not yet resolved.
+
+## Safety decision
+
+- Keep production Writer graphic mutation disabled while exact segment-to-anchor association remains unproven.
+- Keep duplicate/missing anchor offsets unresolved; never use UNO enumeration order as a tie-breaker.
+- Do not infer signer identity or payload association from technical field names, index, ordering, byte length, or visual position.
+- The two-signer UNO fixture establishes only technical field-range-to-cached-graphic association by measured document offsets. It does not identify signers and does not link decoded `signData` segments to those graphics.
+
+## Next investigation
+
+1. Trace the nested XML object at `[ESI+0x40]` in `GetCaptionItemFont` through its actual interface identity and concrete item/collection VTables at each dispatch.
+2. Trace the decoded segment value and temporary path returned by `0x004C17CC` through ImageGear load/save to the final destination object or property.
+3. Search other binaries/modules and Word's field update event path for the consumer that binds a staged image to an exact `INCLUDEPICTURE`/field anchor.
+4. Only after that crosswalk exists, construct a two-signer test using explicit same-document signer metadata and exact anchor associations.
+
+No Linux package, offline installer, or Release artifact was built or published by this trace.
+
+## Native FillImageField and XML field-info dispatch (2026-12-27)
+
+The successful signature XML trace artifact adds a more direct native Word field path:
+
+- FillTextField at 0x004BC980 calls FillImageField at 0x004BC30C from two branches (call sites 0x004BC9CB and 0x004BCA10). The call is therefore part of the native per-field fill path, not merely a diagnostic or print-only helper.
+- The TD32 signature for FillImageField explicitly accepts WordXP _Document and WordXP Field interface values, plus a UnicodeString, TStringList, and scalar arguments. The function makes late-bound/interface calls against the document receiver at VTable displacements +0x2F0 and +0x2EC (0x004BC504 and 0x004BC577). It also invokes methods on the supplied Field interface and returned interface objects at other displacements (+0x40, +0x20, +0x38). These displacements are recorded as call sites only; no method names are assigned without the external WordXP type-library/VTable evidence.
+- The FillImageField body contains multiple validation/branch paths, then calls document dispatch methods. The current trace does not identify a direct InlineShapes.AddPicture or InsertPicture call. This supports treating FillImageField as a native image-field processing routine, but it does not yet prove which Word object/property receives the final image.
+- GetXmlFieldInfo at 0x004BCA88 is a large, bounded TD32 procedure whose signature includes IXMLFieldType. Its direct callers include GetCaptionItemFont at 0x004C1A82 and 0x004C2329, GetDocFieldIndex, and FillImgFldsForPrint. The function itself also uses the Word document dispatch slots +0x2F0 and +0x2EC in its lookup/update path. Its role is XML field metadata lookup/coordination; the trace has not shown it to be the final picture insertion call.
+- The previous Get_InlineShapes-labelled WordXP wrapper remains unresolved: its DispInvoke descriptor names AttachedTemplate and describes a property-put call, so its symbol name is not sufficient evidence of InlineShapes acquisition or image insertion.
+
+### Updated investigation targets
+
+The next CI trace now decodes the native FillImageField string/data constants (including 0x004BC6D4 through 0x004BC95C and the GetXmlFieldInfo constants around 0x004BF9A0–0x004BFBF0). The WordXP helper trace also includes TWordDocument.Get_Fields at 0x0042B55C and expands the symbol search for WordXP Fields/Field wrappers. These are intended to resolve the document-side dispatch and field collection contract; until the results are available, +0x2F0/+0x2EC remain unnamed.
+
+### Safety boundary
+
+Neither the FillImageField call chain nor GetXmlFieldInfo currently proves a one-to-one mapping from a decoded signData segment to a particular Word Field and Writer graphic. Keep the production Writer mutation disabled. The accepted-path segment ordinal remains distinct from Word Fields collection position and Writer twin occurrence; signer identity remains unknown unless explicit same-document metadata and exact field-anchor association agree.
+
+## WordXP Document wrapper cross-check (2026-12-27)
+
+The expanded WordXP helper artifact provides the body of TWordDocument.Get_Fields at 0x0042B55C. It obtains the default _Document interface through 0x0042ABA0, then invokes that interface at VTable displacement +0x80 and stores the returned interface. This is direct evidence for the wrapper's Fields-property dispatch slot; it does not name the high-offset document dispatches used elsewhere in FillImageField.
+
+The same artifact re-traces TWordDocument.Get_InlineShapes at 0x0042CA50. That wrapper constructs a generic DispInvoke call using the descriptor at 0x0042CACC rather than calling an InlineShapes getter slot. The descriptor has already been decoded in the earlier trace as an AttachedTemplate property-put operation. Therefore the TD32 symbol Get_InlineShapes is not reliable evidence that this code acquires the InlineShapes collection.
+
+The bounded direct-caller scan for Get_Fields at 0x0042B55C found no immediate callers. This is a bounded negative result only; virtual/indirect calls or callers outside the scanned module set remain possible.
+
+### Implication for FillImageField
+
+FillImageField's document receiver calls at +0x2F0 and +0x2EC remain unresolved and are distinct from the verified Fields-property slot +0x80. Do not identify either high-offset call as Fields, InlineShapes, AddPicture, or InsertPicture based on proximity or slot displacement. The WordXP helper workflow now retains the method bodies and symbol index needed to continue the exact type-library dispatch crosswalk.
+
+## AddImagesToDoc: direct bridge between Word Fields and XML field items (2026-12-27)
+
+The native trace now identifies AddImagesToDoc at 0x004C0410 as a direct caller of GetCaptionItemFont at 0x004C19C0 (call site 0x004C048C). Its TD32 signature includes a WordXP Fields interface and an IXMLFieldType interface parameter. Its only bounded direct caller is GetDocFieldIndex at 0x004C0A5D. GetDocFieldIndex is itself called by TWordViewer.GetDocFieldName at 0x004BBB2B.
+
+This is the strongest native-side bridge found so far: the Word Fields collection traversal and XML field-item lookup converge in GetDocFieldIndex, which calls AddImagesToDoc; AddImagesToDoc then calls GetCaptionItemFont, the routine that selects paramId=signData, reads separator/encryption metadata, decodes segments, and hands qualifying image bytes to the temporary-file/ImageGear path.
+
+AddImagesToDoc also calls a method on its WordXP Fields receiver at VTable displacement +0xB0 (0x004C0452), converts the returned value, and compares it with the embedded constant at 0x004C0510 before taking the GetCaptionItemFont branch. The property/method name and selector string are not assigned until the new literal-decoding artifact is available. Preserve the branch as an observed condition only; do not infer its semantic meaning from the displacement or TD32 symbol.
+
+### What this establishes—and what it does not
+
+- Established: GetDocFieldIndex -> AddImagesToDoc -> GetCaptionItemFont is a direct, statically bounded call chain.
+- Established: AddImagesToDoc carries both a WordXP Fields interface and an IXMLFieldType interface in its declared signature.
+- Not yet established: the exact identity of the Word Fields member returned at +0xB0, the meaning of the 0x004C0510 selector, or the exact argument-level association between a particular IXMLFieldType item and a particular Word Field object.
+- Not yet established: which final Word object/property receives the image bytes after ImageGear processing, or how that destination maps to the Writer graphic anchor.
+
+The latest workflow now traces AddImagesToDoc itself and decodes its selector/log literals at 0x004C04DC, 0x004C0510, and 0x004C052C, alongside the signData/signText literals. The next mapping must bind the XML field item's explicit id to the same-document Word Field selection without using collection order or technical twin names as a substitute.
+
+## Active Word field matching stage (2026-12-27)
+
+GetDocFieldIndex at 0x004C0550 iterates a WordXP Fields interface. Its bounded body reads the collection through VTable displacement +0x28, obtains per-item objects through +0x38, and queries additional per-item properties through +0x28 and +0x1C. It converts a string from the Word Field object and passes it to FindFieldInActiveFields at 0x004BC170. When the matching branch is taken, it obtains XML field information through GetXmlFieldInfo and later calls AddImagesToDoc at 0x004C0410.
+
+FindFieldInActiveFields receives a UnicodeString and performs bounded string operations through helpers 0x00401398 and 0x00401388 using embedded constants at 0x004BC23C, 0x004BC260, and 0x004BC274. These constants are now included in the literal-decoding workflow. Until their exact values and the source Word Field property are confirmed, the match key is not named as a field code, bookmark, identifier, or INCLUDEPICTURE expression.
+
+This provides a concrete staged route: Word Fields collection -> per-item Word Field properties -> FindFieldInActiveFields string match -> GetXmlFieldInfo / IXMLFieldType -> AddImagesToDoc -> GetCaptionItemFont. It is still not a same-document identity proof: the precise Word Field property and its equality relationship to the XML field id remain pending, as does the final Word picture destination and Writer anchor association.
+
+## TCaptionItem is not the raw IXMLFieldType interface (2026-12-27)
+
+GetCaptionItemFont is TD32-typed with a TCaptionItem argument. Its receiver uses virtual/interface calls at +0xC0 for the paramId comparison, +0xB8 for the separator, and +0xB4 for encryption. These offsets must not be attributed to IXMLFieldType:
+
+- In the verified IXMLFieldType VTable, +0xB4 is Set_Encryption, +0xB8 is Set_Separator, and +0xC0 is Set_ParamId. The corresponding getters are at different slots (+0xCC for Get_Encryption, +0xD0 for Get_Separator, +0xD8 for Get_ParamId).
+- Therefore the TCaptionItem receiver consumed by GetCaptionItemFont is not a raw IXMLFieldType pointer with the standard IXMLFieldType VTable. An intermediate TCaptionItem representation/wrapper is present between XML field-item metadata and the signData decoder.
+- GetCaptionItems at 0x004C2B20 has a dynamic-array-of-TCaptionItem signature and copies eight dwords (32 bytes) per input item into its local record before populating an image/caption object. The Delphi VMT scan finds no TCaptionItem VMT candidate, consistent with a record/dynamic-array element rather than a class instance.
+
+The XML collection-to-item chain is now verified through IXMLFieldsType -> IXMLFieldType. The separate conversion from IXMLFieldType to TCaptionItem, and the exact source of the three TCaptionItem getter slots, remain unresolved. Do not pass an IXMLFieldType object directly to GetCaptionItemFont or map its VTable slots by matching numeric offsets.
+
+## Qualification: second XML FieldType interface is a separate candidate (2026-12-27)
+
+The slot mismatch above is established only against the WordConfigRequestXML IXMLFieldType IID cbe7001d-902b-4edd-80a7-048e49c6bbd6. The same BPL also contains a separate WordRequestXML TXMLFieldType implementation at VMT 0x00617854, IID d9fbc309-e026-431e-a640-0b7476f0ef44, with a different interface VTable at 0x00617704. The two module-specific interfaces must not be conflated.
+
+The expanded Delphi interface tracer now samples 60 slots for both TXMLFieldType implementations (and the related XML field classes), rather than only the first 20. The next artifact will determine whether the WordRequestXML interface's +0xB4/+0xB8/+0xC0 slots match the TCaptionItem calls. Until then, the accurate statement is: GetCaptionItemFont's receiver does not match the WordConfigRequestXML IXMLFieldType VTable at those offsets; the WordRequestXML TXMLFieldType candidate remains open.
+
+The 32-byte TCaptionItem dynamic-array record still has no class VMT candidate, so it may contain an interface reference rather than being a class instance. The record-to-interface field offset and actual IID are not yet proven.
+
+## Clarification: TCaptionItem copy width is not yet a proven record size
+
+The 4C2B20 body copies eight dwords from the input pointer into a local block and then consumes those values separately. This is consistent with a 32-byte TCaptionItem record, but the copy width alone does not prove that it is one record rather than a packed group of values. Likewise, the current VMT scan's failure to find a TCaptionItem class VMT is a bounded negative result, not proof that the runtime receiver is not an object/interface wrapper. Keep the runtime receiver identity and exact record layout open until the full caller data flow and RTTI/type evidence agree.
+
+## Receiver contract exposed by AddImagesToDoc and GetCaptionItemFont (2026-12-27)
+
+The completed native-image literal trace resolves the AddImagesToDoc selector at 0x004C0510 as the UTF-16LE string image/*. At 0x004C0452, AddImagesToDoc calls VTable slot +0xB0 on ESI (the same receiver later passed as the first stack argument to GetCaptionItemFont), converts the returned value to a string, and compares it with image/*. Only the matching branch calls GetCaptionItemFont at 0x004C048C.
+
+GetCaptionItemFont then calls slots +0xC0, +0xB8, and +0xB4 on that same receiver to obtain the value compared with signData, the separator, and the encryption value respectively. Therefore this receiver's observable contract is a field-metadata interface with at least these getters:
+
+- +0xB0 -> mimetype (returned value compared with image/*)
+- +0xB4 -> encryption
+- +0xB8 -> separator
+- +0xC0 -> paramId (compared with signData)
+
+This receiver contract matches the expected shape of the separate WordRequestXML TXMLFieldType interface (IID d9fbc309-e026-431e-a640-0b7476f0ef44), not the WordConfigRequestXML IXMLFieldType interface whose same numeric slots are setters. The exact WordRequestXML VTable target-to-method crosswalk is being checked with the expanded 60-slot interface artifact; until that artifact confirms it, retain this as a receiver-contract match rather than an asserted IID identity.
+
+The AddImagesToDoc signature also carries a distinct WordConfigRequestXML IXMLFieldType parameter. This indicates two separate XML field-item domains participate in the bridge: the receiver used for mimetype/paramId/separator/encryption, and a separate configuration field interface. Do not merge their IDs or assume their interface identities are interchangeable.
+
+## signData segment-to-temporary-file writer (2026-12-27)
+
+The completed native trace confirms that GetCaptionItemFont calls the bounded helper at 0x004C17CC twice (call sites 0x004C1BD9 and 0x004C1CAA). Its TD32 symbol is Createtiff.PrintWordDoc(UnicodeString). The helper obtains a temporary path through 0x00454B9C using a constant at 0x004C1924, then creates/uses a stream object and writes the supplied decoded string bytes through an indirect stream method at +0x10. It returns a Boolean status and the generated path to GetCaptionItemFont.
+
+GetCaptionItemFont stores the returned path in its local temporary-path variable and then passes it to the image object at TWordViewer+0x24 through VTable slot +0x3C. The exact image-object method name and the final Word destination remain unresolved. The current trace therefore establishes the decoded signData -> temp-path -> file-stream write -> image-object load boundary, but not the later Word picture insertion.
+
+The filename/template and log constants at 0x004C1924, 0x004C193C, 0x004C1970, and 0x004C1998 are now included in the next workflow artifact. Their exact strings, including the file extension, are intentionally not inferred from the earlier .jpg suffix observation until the new raw constant decode is available.
+
+
+## TWordViewer+0x48 is the WordXP Document interface (2026-12-27)
+
+The previously distinct TWordViewer member +0x48 can now be typed from independent procedure signatures and event comparisons. TWordViewer.FillPrintDocFields at 0x004CB638 has the TD32 signature WordXP._Document plus WordXP.Fields; its caller GetDocFieldName passes TWordViewer+0x48 as the document argument. WordAppDocumentBeforeSave at 0x004CD154 and WordAppNewDocument at 0x004CD54C compare their incoming WordXP._Document interface against TWordViewer+0x48. This establishes +0x48 as the active WordXP Document COM interface, distinct from the XML root interface at +0x40.
+
+Consequently, GetCaptionItemFont's call to GetXmlFieldInfo at 0x004C1A82 / 0x004C2329 passes the active WordXP Document interface through EDX. GetXmlFieldInfo coordinates Word document field state with a separate WordConfigRequestXML IXMLFieldType argument; +0x48 is not itself the XML field-item interface. This clarifies the three separate objects in the native path: root XML document at +0x40, active WordXP Document at +0x48, and the field-metadata receiver passed as TCaptionItem to AddImagesToDoc/GetCaptionItemFont.
+
+## FillImageField storage-path log literals (2026-12-27)
+
+The literal-decoding artifact also recovered these native log strings from the FillImageField/GetCaptionItemFont region: `field value stored on Field.Result.Text area.`, `field value stored in CustomDocumentProperties[%d]`, `image[%d] added.`, and `No sign data. but calling (FillImageField) for clearing image fields area completed.` These messages show that the native implementation contains distinct field-result/custom-property storage paths and an explicit no-signData clearing branch. They are log evidence only; they do not prove that the signature image bytes are finally inserted through Field.Result.Text or CustomDocumentProperties, and the clearing behavior is not being reproduced in Linux while the mapping remains unresolved.
+
+## Strong VTable match: TXMLCaptionType is the native signData receiver candidate (2026-12-27)
+
+The expanded 60-slot interface artifact resolves a better candidate than either TXMLFieldType interface. WordConfigRequestXML.TXMLCaptionType has IID b0fdd711-a31e-4822-a3ad-d983d16a7b6d, VTable 0x004765BC, and IOffset 0x70. Its VTable entries at the exact native call displacements are:
+
+| Slot | VTable target | Native observed use |
+|---:|---:|---|
+| +0xB0 | 0x0044B650 | AddImagesToDoc reads value and compares with image/* |
+| +0xB4 | 0x0044B640 | GetCaptionItemFont reads encryption value |
+| +0xB8 | 0x0044B630 | GetCaptionItemFont reads separator |
+| +0xC0 | 0x0047A598 | GetCaptionItemFont reads value compared with signData |
+
+This is an exact slot-shape match to the receiver contract observed in AddImagesToDoc/GetCaptionItemFont. In contrast, WordRequestXML.TXMLFieldType has setter methods at +0xB0/+0xB4/+0xB8 and Get_Mimetype at +0xC0, so it is not a direct match for this receiver and is no longer the leading candidate.
+
+The remaining proof step is object provenance: trace the output of GetXmlFieldInfo / the TXmlWordConfigField lookup through GetDocFieldIndex into AddImagesToDoc's first stack argument and verify that it is the TXMLCaptionType interface (IID b0fdd711...). The workflow now traces the three generic XML getter targets (0x0044B630/640/650) and the custom +0xC0 target 0x0047A598 to resolve their exact method bodies and property names. Until the provenance edge is confirmed, describe TXMLCaptionType as the exact VTable-shape match and leading receiver candidate, not yet as a fully proven object identity.
+
+## TXMLCaptionsType collection candidate and item-return path (2026-12-27)
+
+The same wide VTable artifact identifies WordConfigRequestXML.TXMLCaptionsType as a separate collection interface: IID 59ea4a02-3e68-4a6d-b795-8adf354fcf67, VTable 0x00476218, IOffset 0x70. Its tail methods at +0xC0, +0xC4, +0xC8, +0xCC, and +0xD0 dispatch to 0x0047A25C, 0x0047A3AC, 0x0047A31C, 0x0047A450, and 0x0047A4B8 respectively. The adjacent TXMLCaptionType item interface has IID b0fdd711-a31e-4822-a3ad-d983d16a7b6d and the exact native signData receiver slot shape documented above.
+
+This provides a plausible collection-to-item route for the TCaptionItem receiver: TXMLCaptionsType -> TXMLCaptionType. The five collection target bodies are now included in the native XML trace to determine which method returns an item and to verify the returned IID by its IntfCast bytes. Until that is complete, the collection-to-item relationship is a trace target, not yet a confirmed runtime assignment.
+
+## Image object load/save receiver at TWordViewer+0x24 (2026-12-27)
+
+After PrintWordDoc writes the decoded segment to its temporary file, GetCaptionItemFont loads the returned path through the object stored at TWordViewer+0x24 using VTable slot +0x3C. The receiver's concrete class and the +0x3C method name have not yet been proven. The next trace expands TWordViewer field-reference scanning to include +0x24 and adds ImageEn classes (TImageEnIO, TImageEnView, TImageEnProc, TImageEnMIO) to the Delphi VMT/symbol inventory, alongside LoadFromFile/SaveToFileJpeg/SaveToFile method searches.
+
+The method is not named LoadFromFile solely from its path argument; it remains an unresolved image-object slot until the VMT and target body are matched.
+
+### Class/interface offsets for the caption collection and item
+
+- `TXMLCaptionType`: class VMT 0x00476704; interface-table pointer 0x0047E4D8; IOffset 0x70; IXMLCaptionType VTable 0x004765BC; IID b0fdd711-a31e-4822-a3ad-d983d16a7b6d.
+- `TXMLCaptionsType`: class VMT 0x00476368; interface-table pointer 0x0047E3A0; IOffset 0x70; IXMLCaptionsType VTable 0x00476218; IID 59ea4a02-3e68-4a6d-b795-8adf354fcf67.
+
+The interface pointers are therefore adjusted by +0x70 from their concrete class instances. Any provenance trace must distinguish the class-instance pointer, the adjusted interface pointer, and the `TCaptionItem` value passed to the Wordviewer routine.
+
+## Native same-document signText-to-image-field comparison discovered (2026-12-27)
+
+The full GetCaptionItemFont body exposes a second, independent traversal after the image payload is loaded. It enumerates a collection obtained from TWordViewer+0x40 through root-interface slot +0xC0; it obtains the collection count through +0xAC and each item through collection slot +0xC0. For each item it calls item slot +0xAC and compares the returned string with the literal `signText` at 0x004C287C. When that comparison matches, it calls item slot +0xB4 and compares the returned string with item slot +0xAC on the current TCaptionItem receiver.
+
+This is a native same-document value-to-value join, not an ordering heuristic: a `signText` item property is compared directly with a property of the current image/caption item. The leading interpretation is `signText.fieldId == imageItem.id`, because the two compared values are read from the signText item and the current TCaptionItem respectively, and the code uses the explicit `signText` discriminator. The exact attribute keys returned by +0xAC and +0xB4 are still pending the helper-body trace, so the fieldId/id labels remain provisional until 0x0044B648 and 0x0044B640 are decoded.
+
+The interface-table evidence fits this traversal: TXMLCaptionsType has collection slots +0xAC/+0xC0, while TXMLCaptionType has item slots +0xAC/+0xB4 and the MIME/encryption/separator/paramId accessors used by AddImagesToDoc/GetCaptionItemFont. The next trace also checks the IntfCast GUIDs at the root +0xC0 and collection +0xC0 boundaries to prove the concrete collection and item IIDs.
+
+This is the first native evidence of the exact same-document metadata join needed for signature ownership. It does not yet identify the final Writer graphic anchor; that remains a separate mapping stage. No Writer graphic is modified based on this finding until the raw property names and both IID transitions are confirmed.
+
+## Correction: signText collection is TXMLOptionalattributesType, not TXMLCaptionsType (2026-12-27)
+
+The raw root getter trace resolves the collection used by GetCaptionItemFont. TWordViewer+0x40 VTable slot +0xC0 dispatches to TXMLWorddocumentType.Get_Requestedtypes at 0x00477A34; its raw UTF-16LE key is `optional-attributes`, and its IntfCast IID is b45cd017-bc56-4543-af3f-78feb12719d8. The class/interface table identifies that IID as TXMLOptionalattributesType (class VMT 0x00475538, interface VTable 0x004753F0, IOffset 0x70).
+
+Therefore the collection enumerated at 0x004C1D67 is TXMLOptionalattributesType, not TXMLCaptionsType. Its +0xAC slot supplies the count, and its item-dispatch tail is +0xC0 -> 0x00478DFC, +0xC4 -> 0x00478EA0, +0xC8 -> 0x00478F08. Those three bodies are now added to the XML trace to identify the exact item-return method and its IntfCast IID.
+
+The previously documented TXMLCaptionsType interface (IID 59ea4a02-3e68-4a6d-b795-8adf354fcf67) is a distinct collection and is not the collection returned by the root `optional-attributes` property. Its presence remains valid, but it is no longer the leading source for the signText traversal.
+
+TXMLCaptionType (IID b0fdd711-a31e-4822-a3ad-d983d16a7b6d) remains the leading item-interface candidate because its +0xAC/+0xB4/+0xB0/+0xB8/+0xC0 slot shape matches the exact calls in GetCaptionItemFont/AddImagesToDoc. The TXMLOptionalattributesType item-dispatch IID must confirm or reject that candidate before it is treated as the proven item type.
+
+## Nested signText item traversal after field-id match (2026-12-27)
+
+After the signText discriminator and the value-to-value join, GetCaptionItemFont continues through the matched optional-attribute item. It calls item slot +0xC4 to obtain a nested interface, calls +0xC4 again on that returned object, and obtains a count through +0xAC. It then enumerates nested entries through +0xC4/+0xC0 and tests a Boolean-like value through +0x50. In the same routine, the nested count is compared with a count obtained from the current image object at TWordViewer+0x24.
+
+This is a further native relationship between the matched signText metadata and the image object, but the nested interface IID, exact collection semantics, and the meaning of the +0x50 Boolean are not yet proven. The current trace includes TXMLCaptionType +0xC4/+0xC8 targets (0x0047A63C/0x0047A6A4); the next step is to decode their returned interface IIDs and follow the nested collection's item methods before assigning signer-specific meaning.
+
+## Python join key review is gated on raw XML attribute keys
+
+The current Python `_inspect_sign_text_fields` candidate join compares `signText.fieldId` with the image field's explicit `fieldId` attribute. The native disassembly instead compares the value returned by optional-attribute item slot +0xB4 with the value returned by the current TCaptionItem slot +0xAC. If the generic XML helpers resolve these to `fieldId` and `id` respectively, the correct parser join will be `signText.fieldId` -> image field XML `id` (WordConfigField.field_id), not image field `fieldId`. That change is intentionally deferred until the 0x0044B640/0x0044B648 helper bodies and collection/item IID transitions confirm the raw attribute keys. The current parser remains candidate-only and no signer identity is assigned.
+
+## Join-key refinement from the captured XML shape (2026-12-27)
+
+The existing parser/test fixture shows the native-style XML shape explicitly: an outer `<signText>` element contains the logical field identifier as its text (for example `SignOfSender`), and a nested `<signText>` child contains the caption text. The corresponding image `<field>` carries a separate explicit `fieldId="SignOfSender"` attribute while its XML `id` contains the technical Start/End twin name.
+
+Accordingly, the most plausible reading of the native comparison is now `outer signText text/value == image TCaptionItem.fieldId`, not `signText.fieldId == image XML id`. In the disassembly, the optional-attribute item property at +0xB4 is compared directly with the current TCaptionItem property at +0xAC; the XML fixture and current parser map those values to the outer signText identifier and explicit image fieldId respectively. The earlier XML-id alternative is a rejected speculation unless the forthcoming raw helper trace proves otherwise.
+
+The current Python parser already extracts the outer signText text as a fallback identifier and matches it only to the image field's explicit `fieldId` attribute; it does not derive signer identity from the technical Start/End twin name or array order. Keep that behavior candidate-only until the collection +0xC0 return IID and the +0xAC/+0xB4 helper property keys are confirmed.
+
+## Working XML object graph for signText and nested caption items
+
+The control flow suggests the two collection interfaces play different roles rather than competing as alternative roots:
+
+1. Root TXMLWorddocumentType slot +0xC0 returns TXMLOptionalattributesType for the `optional-attributes` property (IID b45cd017-bc56-4543-af3f-78feb12719d8).
+2. The root collection's +0xC0 item method (0x00478DFC) is expected to return a TXMLCaptionType-like item. The GetCaptionItemFont loop calls item +0xAC and compares it with `signText`, then calls item +0xB4 and compares it with the current image TCaptionItem's +0xAC value.
+3. After the value match, the routine calls the matched item's +0xC4 method (0x0047A63C), then treats the returned interface as a collection: it calls +0xAC for a count and enumerates nested entries. The VTable shape of TXMLCaptionsType (IID 59ea4a02-3e68-4a6d-b795-8adf354fcf67) is a plausible match for this nested collection.
+4. The nested TXMLCaptionsType collection's +0xC0/+0xC4/+0xC8/+0xCC/+0xD0 methods are the targets 0x0047A25C/0x0047A3AC/0x0047A31C/0x0047A450/0x0047A4B8, which are now being traced to identify signer/caption item enumeration.
+
+This graph fits the observed XML fixture shape: an outer signText element carries the logical image-field identifier as its text, while nested signText/caption children carry caption text and formatting. It also explains why the native code compares the outer signText value to a property on the image item, then traverses a nested caption collection. Treat the item IIDs and exact property names as pending until the 0x00478DFC and 0x0047A63C bodies are decoded.
+
+## TXMLAttributeType ruled out as the direct optional-attribute item receiver
+
+The expanded VTable table shows that WordConfigRequestXML.TXMLAttributeType has setter targets at +0xAC/+0xB0/+0xB4/+0xB8, so it does not match the native code's use of +0xAC and +0xB4 as value-returning calls on the signText item. TXMLCaptionType remains the leading item-interface candidate because its +0xAC/+0xB0/+0xB4/+0xB8 entries dispatch to the generic XML value helpers 0x0044B648/0x0044B650/0x0044B640/0x0044B630, matching the native getter call pattern.
+
+The most coherent object graph is therefore: root optional-attributes collection -> TXMLCaptionType signText item -> nested TXMLCaptionsType collection via item +0xC4 -> TXMLCaptionType caption items via nested collection item dispatch. The image field currently processed by AddImagesToDoc/GetCaptionItemFont is also a TXMLCaptionType-like item, with +0xB0/+0xB4/+0xB8/+0xC0 supplying the image MIME, encryption, separator, and signData parameter values. This graph is a VTable-based working model; the collection +0xC0 return IID (0x00478DFC) and item +0xC4 return IID (0x0047A63C) remain the final confirmation points.
+
+## Additional TXMLCaptionType Get_Item symbol
+
+The expanded WordXP symbol index contains `WordConfigRequestXML.TXMLCaptionType.Get_Item(Integer)` at 0x0047A52C. This method is now included in the native XML trace with its callers because it may participate in the nested caption-item enumeration. Its role is not assigned from the symbol name alone; the body and caller argument flow must establish whether it is a collection accessor or a separate helper.
