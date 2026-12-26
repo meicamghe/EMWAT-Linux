@@ -187,3 +187,9 @@ The expanded 60-slot interface artifact resolves a better candidate than either 
 This is an exact slot-shape match to the receiver contract observed in AddImagesToDoc/GetCaptionItemFont. In contrast, WordRequestXML.TXMLFieldType has setter methods at +0xB0/+0xB4/+0xB8 and Get_Mimetype at +0xC0, so it is not a direct match for this receiver and is no longer the leading candidate.
 
 The remaining proof step is object provenance: trace the output of GetXmlFieldInfo / the TXmlWordConfigField lookup through GetDocFieldIndex into AddImagesToDoc's first stack argument and verify that it is the TXMLCaptionType interface (IID b0fdd711...). The workflow now traces the three generic XML getter targets (0x0044B630/640/650) and the custom +0xC0 target 0x0047A598 to resolve their exact method bodies and property names. Until the provenance edge is confirmed, describe TXMLCaptionType as the exact VTable-shape match and leading receiver candidate, not yet as a fully proven object identity.
+
+## TXMLCaptionsType collection candidate and item-return path (2026-12-27)
+
+The same wide VTable artifact identifies WordConfigRequestXML.TXMLCaptionsType as a separate collection interface: IID 59ea4a02-3e68-4a6d-b795-8adf354fcf67, VTable 0x00476218, IOffset 0x70. Its tail methods at +0xC0, +0xC4, +0xC8, +0xCC, and +0xD0 dispatch to 0x0047A25C, 0x0047A3AC, 0x0047A31C, 0x0047A450, and 0x0047A4B8 respectively. The adjacent TXMLCaptionType item interface has IID b0fdd711-a31e-4822-a3ad-d983d16a7b6d and the exact native signData receiver slot shape documented above.
+
+This provides a plausible collection-to-item route for the TCaptionItem receiver: TXMLCaptionsType -> TXMLCaptionType. The five collection target bodies are now included in the native XML trace to determine which method returns an item and to verify the returned IID by its IntfCast bytes. Until that is complete, the collection-to-item relationship is a trace target, not yet a confirmed runtime assignment.
