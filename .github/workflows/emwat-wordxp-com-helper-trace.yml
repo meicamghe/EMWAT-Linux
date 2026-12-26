@@ -97,6 +97,16 @@ jobs:
           base = pe.OPTIONAL_HEADER.ImageBase
           decoder = Cs(CS_ARCH_X86, CS_MODE_32)
           targets = (0x00403510, 0x00403488, 0x00403480, 0x00403528)
+          package_import_targets = (
+              0x0062EC40, 0x0062F3A0, 0x0062F3E4, 0x0062F3E8,
+              0x0062F394, 0x006302EC, 0x006302D0, 0x006302C4,
+          )
+          package_report = out.parent / "wordxp-bpl-package-import-crosswalk.md"
+          with package_report.open("w", encoding="utf-8") as report:
+              subprocess.run([
+                  sys.executable, "tools/scan_bpl_package_imports.py", binary,
+                  *[hex(value) for value in package_import_targets],
+              ], check=True, stdout=report)
           out = Path("parallel-re/wordxp-com-helpers/runtime-helper-windows.md")
           rows = ["# Raw PE disassembly windows for non-TD32 helper addresses", "",
                   "These addresses were not covered by TD32 procedure ranges. The following are bounded 0x100-byte disassembly windows, not asserted function boundaries.", ""]
@@ -133,8 +143,8 @@ jobs:
                           mapping[slot] = qualified
                       import_rows.append((dll, index, calculated_slot, entry_slot, qualified))
 
-          rows += ["## IAT target resolution", "",
-                   "FirstThunk/pIAT-derived VAs and pefile entry.address values are resolved in separate maps. Disagreements are evidence to investigate, not silently reconciled.", "",
+          rows += ["## PE import-directory diagnostic (not the Delphi BPL package IAT)", "",
+                   "This PE import-directory view is retained only as a separate diagnostic. It must not be used to resolve Delphi BPL package thunk slots; see the authoritative .idata package-descriptor crosswalk in `wordxp-bpl-package-import-crosswalk.md`.", "",
                    "| DLL | Index | FirstThunk/pIAT VA | pefile entry.address | Import |",
                    "|---|---:|---:|---:|---|"]
           for dll, index, calculated_slot, entry_slot, qualified in import_rows:
