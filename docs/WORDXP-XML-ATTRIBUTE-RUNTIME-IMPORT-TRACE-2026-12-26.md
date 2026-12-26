@@ -10,7 +10,7 @@ The bounded helper disassembly shows that the WordXP helper addresses are import
 
 | Thunk | IAT slot | Resolved import |
 |---|---:|---|
-| `0x00403510` | `0x0062F3A0` | unresolved by the ordinary import-table parser |
+| `0x00403510` | `0x0062F3A0` | `rtl230.bpl!System.Variants.VarFromDisp` |
 | `0x00403488` | `0x0062F3E4` | `rtl230.bpl!@System@Variants@@DispInvoke$qp8TVarDatarx8TVarDatap16System@TCallDescpv` |
 | `0x00403480` | `0x0062F3E8` | `rtl230.bpl!@System@Variants@@VarClr$qqrr8TVarData` |
 | `0x00403528` | `0x0062F394` | `rtl230.bpl!@System@Variants@@OleVarFromVar$qqrr8TVarDatarx8TVarData` |
@@ -18,7 +18,7 @@ The bounded helper disassembly shows that the WordXP helper addresses are import
 | `0x0044B4C0` | `0x006302D0` | `xmlrtl230.bpl!@Xml@Xmldoc@TXMLNode@SetAttribute$qqrx20System@UnicodeStringrx17System@OleVariant` |
 | `0x0044B4D8` | `0x006302C4` | `xmlrtl230.bpl!@Xml@Xmldoc@TXMLNode@GetChildNodes$qqrv` |
 
-The unresolved `0x0062F3A0` entry is not assigned a guessed function name. The WordXP helper workflow has been extended to inspect both ordinary and delay-load import tables and to retain the import-table provenance. Its next artifact will determine whether this slot was omitted because it is a delay import or remains unresolved.
+The earlier helper-workflow artifact printed this slot as unresolved. However, the independent bounded PE import parse recorded in `WORDXP-COM-VARIANT-DISPATCH-INLINESHAPES-TRACE-2026-12-26.md` resolves the same FirstThunk slot to `System.Variants.VarFromDisp`. The earlier unresolved line was therefore a reporting defect, not an unresolved binary import. The updated workflow now records both the FirstThunk-derived VA and pefile's `entry.address` for every import and fails the trace if this known slot no longer resolves to `VarFromDisp`.
 
 ## FieldId getter/setter body evidence
 
@@ -54,7 +54,6 @@ In particular:
 
 ## Next trace
 
-1. Run the updated WordXP COM helper workflow and inspect the ordinary/delay import result for `0x0062F3A0`.
-2. If still unresolved, inspect the PE import directory and raw IAT entry around `0x0062F3A0` without naming the target from neighboring thunks.
-3. Resolve the XML helper call semantics with receiver/interface evidence, then trace the exact metadata producer into the `GetXmlFieldInfo` / image-field consumer path.
-4. Continue the same-document metadata-to-anchor crosswalk before changing Linux Writer image placement.
+1. Re-run the updated WordXP COM helper workflow and verify the explicit `0x0062F3A0 → VarFromDisp` assertion and per-entry address cross-check.
+2. Resolve the XML helper call semantics with receiver/interface evidence, then trace the exact metadata producer into the `GetXmlFieldInfo` / image-field consumer path.
+3. Continue the same-document metadata-to-anchor crosswalk before changing Linux Writer image placement.
