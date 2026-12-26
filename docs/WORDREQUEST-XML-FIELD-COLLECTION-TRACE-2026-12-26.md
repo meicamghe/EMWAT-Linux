@@ -6,7 +6,7 @@ This note captures the WordRequestXML-specific portion of XML trace run 51994338
 
 ## Concrete WordRequestXML targets
 
-The trace identifies the WordRequestXML `TXMLFieldsType` VTable at `0x00617704` and the `TXMLFieldType` VTable at `0x00617704`'s associated XML interface map (field-item interface offset `+0x50`; collection interface offset `+0x70`). The same interface-relative displacement can target different methods when the concrete pointer is the collection versus an individual field item.
+The trace identifies the WordRequestXML `TXMLFieldsType` VTable at `0x00617360` and the `TXMLFieldType` VTable at `0x00617704` (field-item interface offset `+0x50`; collection interface offset `+0x70`). The same interface-relative displacement can target different methods when the concrete pointer is the collection versus an individual field item.
 
 Newly traced WordRequestXML procedures:
 
