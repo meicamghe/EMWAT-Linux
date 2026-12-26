@@ -199,3 +199,10 @@ This provides a plausible collection-to-item route for the TCaptionItem receiver
 After PrintWordDoc writes the decoded segment to its temporary file, GetCaptionItemFont loads the returned path through the object stored at TWordViewer+0x24 using VTable slot +0x3C. The receiver's concrete class and the +0x3C method name have not yet been proven. The next trace expands TWordViewer field-reference scanning to include +0x24 and adds ImageEn classes (TImageEnIO, TImageEnView, TImageEnProc, TImageEnMIO) to the Delphi VMT/symbol inventory, alongside LoadFromFile/SaveToFileJpeg/SaveToFile method searches.
 
 The method is not named LoadFromFile solely from its path argument; it remains an unresolved image-object slot until the VMT and target body are matched.
+
+### Class/interface offsets for the caption collection and item
+
+- `TXMLCaptionType`: class VMT 0x00476704; interface-table pointer 0x0047E4D8; IOffset 0x70; IXMLCaptionType VTable 0x004765BC; IID b0fdd711-a31e-4822-a3ad-d983d16a7b6d.
+- `TXMLCaptionsType`: class VMT 0x00476368; interface-table pointer 0x0047E3A0; IOffset 0x70; IXMLCaptionsType VTable 0x00476218; IID 59ea4a02-3e68-4a6d-b795-8adf354fcf67.
+
+The interface pointers are therefore adjusted by +0x70 from their concrete class instances. Any provenance trace must distinguish the class-instance pointer, the adjusted interface pointer, and the `TCaptionItem` value passed to the Wordviewer routine.
