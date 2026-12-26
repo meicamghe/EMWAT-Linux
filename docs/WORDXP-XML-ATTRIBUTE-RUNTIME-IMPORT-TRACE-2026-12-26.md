@@ -58,3 +58,22 @@ In particular:
 1. Re-run the WordXP COM helper workflow and verify the `.idata` package-descriptor crosswalk for the listed helper thunks; keep the generic PE import-directory diagnostic separate.
 2. Resolve the XML helper call semantics with receiver/interface evidence, then trace the exact metadata producer into the `GetXmlFieldInfo` / image-field consumer path.
 3. Continue the same-document metadata-to-anchor crosswalk before changing Linux Writer image placement.
+
+## Full TD32 getter/setter body cross-check (2026-12-27)
+
+The successful FieldId DOM crosswalk artifact provides complete TD32 procedure bodies for both XML modules. It confirms the asymmetry at the call-site level in both modules:
+
+| Module | Getter body | Getter key pointer | Setter body | Setter key pointer |
+|---|---:|---:|---:|---:|
+| WordConfigRequestXML | 0x00479200 | 0x00479278 = UTF-16LE type | 0x00479284 | 0x0047932C = UTF-16LE fieldId |
+| WordRequestXML | 0x0061AFD0 | 0x0061B048 = UTF-16LE type | 0x0061B054 | 0x0061B0FC = UTF-16LE fieldId |
+
+Both getter bodies call 0x0044B4C0 with the key pointer resolving to type. Both setter bodies call 0x0044B488 to obtain attribute-node access, then pass the fieldId key pointer through the subsequent interface calls. This repeats the same getter/setter key mismatch in two independently compiled XML modules.
+
+The exact conclusion is limited: the getter implementation passes the literal type to helper 0x0044B4C0, while the setter implementation passes fieldId to its attribute-node mutation path. The getter's returned value is not thereby proven to be the semantic FieldId, and the helper 0x0044B4C0 is not assigned a source-level XML method name by this evidence alone. The discrepancy remains open until the helper receiver and XML node implementation are traced.
+
+The artifact also shows that the literal keys are embedded as UTF-16LE data immediately before their associated TD32 procedure bodies. This is stronger than interpreting the generic PE import-directory table, but it does not resolve whether a producer or wrapper normalizes the two names elsewhere.
+
+### Implementation guardrail
+
+Do not use the Get_FieldId getter result as a trusted signer or image identity merely because the TD32 symbol says Get_FieldId. Do not replace the setter key, or change any XML field interpretation, based on this mismatch. Keep the XML attribute, interface property, native signText comparison, and Writer anchor identities as separate evidence domains until a same-document producer/consumer chain proves their equivalence.
