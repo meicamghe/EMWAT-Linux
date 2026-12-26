@@ -1,0 +1,96 @@
+name: EMWAT explicit FieldId contract trace
+
+on:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: emwat-fieldid-contract-${{ github.ref }}-${{ github.sha }}
+  cancel-in-progress: false
+
+jobs:
+  trace-fieldid-contract:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pip install pefile capstone
+      - name: Index and trace FieldId XML contracts in parallel
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p parallel-re/fieldid-contract
+          python tools/list_td32_symbols.py analysis-input/EmwatMethods.bpl1 \
+            TXMLAttributeType FieldId Get_FieldId Set_FieldId Get_Captions Get_Content \
+            > parallel-re/fieldid-contract/symbol-index.md
+          python tools/trace_delphi_interfaces.py analysis-input/EmwatMethods.bpl1 \
+            > parallel-re/fieldid-contract/interface-tables.md
+          python tools/resolve_delphi_vmt_slots.py analysis-input/EmwatMethods.bpl1 \
+            parallel-re/fieldid-contract/delphi-vmt-map.md
+          python - <<'PY'
+          from concurrent.futures import ThreadPoolExecutor, as_completed
+          from pathlib import Path
+          import re
+          import subprocess
+          import sys
+
+          binary = "analysis-input/EmwatMethods.bpl1"
+          out = Path("parallel-re/fieldid-contract")
+          source = (out / "symbol-index.md").read_text()
+          pattern = re.compile(r"^\|\s*`(0x[0-9A-Fa-f]+)`\s*\|\s*(\d+)\s*\|[^|]*\|\s*\d+\s*\|\s*`([^`]+)`\s*\|")
+          selected = []
+          for line in source.splitlines():
+              match = pattern.match(line)
+              if not match:
+                  continue
+              address, _size, symbol = match.groups()
+              if any(token.casefold() in symbol.casefold() for token in (
+                  "FieldId", "TXMLAttributeType", "Get_Captions", "Get_Content"
+              )):
+                  selected.append((address, symbol))
+          selected = sorted(set(selected))
+          if not selected:
+              raise SystemExit("No FieldId/XML attribute procedures resolved")
+          def trace(item):
+              address, symbol = item
+              safe = address.replace("0x", "")
+              subprocess.run([
+                  sys.executable, "tools/trace_td32_procedure.py",
+                  binary, address, str(out / f"procedure-{safe}.md")
+              ], check=True)
+              subprocess.run([
+                  sys.executable, "tools/trace_td32_callers.py",
+                  binary, address, str(out / f"callers-{safe}.md")
+              ], check=True)
+              return address, symbol
+          with ThreadPoolExecutor(max_workers=8) as pool:
+              futures = [pool.submit(trace, item) for item in selected]
+              for future in as_completed(futures):
+                  print("traced:", future.result())
+          # Preserve exact direct references to the shared XML DOM interface
+          # thunks. A setter's presence is not proof that it is populated in
+          # the active WordConfig document or consumed by native signText.
+          for address in ("0x0044B488", "0x0044B4D8", "0x0044B4B0"):
+              safe = address.replace("0x", "")
+              subprocess.run([
+                  sys.executable, "tools/trace_td32_procedure.py",
+                  binary, address, str(out / f"dom-thunk-{safe}.md")
+              ], check=True)
+              subprocess.run([
+                  sys.executable, "tools/trace_td32_callers.py",
+                  binary, address, str(out / f"dom-thunk-callers-{safe}.md")
+              ], check=True)
+          PY
+      - name: Upload explicit FieldId contract trace
+        uses: actions/upload-artifact@v4
+        with:
+          name: emwat-explicit-fieldid-contract
+          path: parallel-re/fieldid-contract/
+          if-no-files-found: error
+          retention-days: 30
