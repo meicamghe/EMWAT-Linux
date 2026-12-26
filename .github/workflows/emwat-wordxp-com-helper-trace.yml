@@ -235,13 +235,13 @@ jobs:
               if kind == "guid" and len(chunk) >= 16:
                   data_lines.append(f"- GUID (bytes_le): {uuid.UUID(bytes_le=chunk[:16])}")
               elif kind == "string":
-                  utf16 = chunk.decode("utf-16le", "replace").split("\\x00", 1)[0]
-                  ansi = chunk.split(b"\\x00", 1)[0].decode("ascii", "replace")
+                  utf16 = chunk.decode("utf-16le", "replace").split("\x00", 1)[0]
+                  ansi = chunk.split(b"\x00", 1)[0].decode("ascii", "replace")
                   data_lines += [f"- UTF-16LE candidate: {utf16!r}",
                                  f"- ASCII candidate: {ansi!r}"]
               data_lines.append("")
           Path("parallel-re/wordxp-com-helpers/xml-document-interface-data.md").write_text(
-              "\\n".join(data_lines), encoding="utf-8"
+              "\n".join(data_lines), encoding="utf-8"
           )
 
           PY
