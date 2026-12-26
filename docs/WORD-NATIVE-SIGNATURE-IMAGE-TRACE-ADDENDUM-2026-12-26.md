@@ -79,3 +79,15 @@ The next CI trace now decodes the native FillImageField string/data constants (i
 ### Safety boundary
 
 Neither the FillImageField call chain nor GetXmlFieldInfo currently proves a one-to-one mapping from a decoded signData segment to a particular Word Field and Writer graphic. Keep the production Writer mutation disabled. The accepted-path segment ordinal remains distinct from Word Fields collection position and Writer twin occurrence; signer identity remains unknown unless explicit same-document metadata and exact field-anchor association agree.
+
+## WordXP Document wrapper cross-check (2026-12-27)
+
+The expanded WordXP helper artifact provides the body of TWordDocument.Get_Fields at 0x0042B55C. It obtains the default _Document interface through 0x0042ABA0, then invokes that interface at VTable displacement +0x80 and stores the returned interface. This is direct evidence for the wrapper's Fields-property dispatch slot; it does not name the high-offset document dispatches used elsewhere in FillImageField.
+
+The same artifact re-traces TWordDocument.Get_InlineShapes at 0x0042CA50. That wrapper constructs a generic DispInvoke call using the descriptor at 0x0042CACC rather than calling an InlineShapes getter slot. The descriptor has already been decoded in the earlier trace as an AttachedTemplate property-put operation. Therefore the TD32 symbol Get_InlineShapes is not reliable evidence that this code acquires the InlineShapes collection.
+
+The bounded direct-caller scan for Get_Fields at 0x0042B55C found no immediate callers. This is a bounded negative result only; virtual/indirect calls or callers outside the scanned module set remain possible.
+
+### Implication for FillImageField
+
+FillImageField's document receiver calls at +0x2F0 and +0x2EC remain unresolved and are distinct from the verified Fields-property slot +0x80. Do not identify either high-offset call as Fields, InlineShapes, AddPicture, or InsertPicture based on proximity or slot displacement. The WordXP helper workflow now retains the method bodies and symbol index needed to continue the exact type-library dispatch crosswalk.
