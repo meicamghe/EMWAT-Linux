@@ -58,7 +58,8 @@ jobs:
 
           subprocess.run([
               sys.executable, "tools/list_td32_symbols.py", binary,
-              "Get_InlineShapes", "Get_AttachedTemplate", "Set_AttachedTemplate",\n              "Get_Fields", "TWordDocument", "InlineShapes",
+              "Get_InlineShapes", "Get_AttachedTemplate", "Set_AttachedTemplate",
+              "Get_Fields", "TWordDocument", "InlineShapes",
               "AddPicture", "InsertPicture"
           ], check=True, stdout=(out / "wordxp-com-symbol-index.md").open("w"))
 
