@@ -18,7 +18,7 @@ The bounded helper disassembly shows that the WordXP helper addresses are import
 | `0x0044B4C0` | `0x006302D0` | `xmlrtl230.bpl!@Xml@Xmldoc@TXMLNode@SetAttribute$qqrx20System@UnicodeStringrx17System@OleVariant` |
 | `0x0044B4D8` | `0x006302C4` | `xmlrtl230.bpl!@Xml@Xmldoc@TXMLNode@GetChildNodes$qqrv` |
 
-The earlier helper-workflow artifact printed this slot as unresolved. However, the independent bounded PE import parse recorded in `WORDXP-COM-VARIANT-DISPATCH-INLINESHAPES-TRACE-2026-12-26.md` resolves the same FirstThunk slot to `System.Variants.VarFromDisp`. The earlier unresolved line was therefore a reporting defect, not an unresolved binary import. The updated workflow now records both the FirstThunk-derived VA and pefile's `entry.address` for every import and fails the trace if this known slot no longer resolves to `VarFromDisp`.
+A subsequent workflow run exposed an address-map collision in the trace itself. When the FirstThunk-derived map and `pefile entry.address` map were merged, a later entry could overwrite an earlier symbol at the same numeric key. Separating ordinary and delay-load tables did not fully solve this: the two address interpretations must also remain separate within each table. The current trace therefore reports FirstThunk/pIAT-derived addresses and `entry.address` independently, lists collisions and disagreements, and deliberately makes no hard assertion for `0x0062F3A0` until the RVA/VA semantics and the actual IAT slot are reconciled against the PE bytes. The earlier `VarFromDisp` claim is retained only as a prior interpretation, not as a confirmed resolution.
 
 ## FieldId getter/setter body evidence
 
@@ -54,6 +54,6 @@ In particular:
 
 ## Next trace
 
-1. Re-run the updated WordXP COM helper workflow and verify the explicit `0x0062F3A0 → VarFromDisp` assertion and per-entry address cross-check.
+1. Re-run the WordXP COM helper workflow and reconcile the independently reported FirstThunk/pIAT and `entry.address` maps against raw PE import-descriptor and thunk bytes; do not treat the previous `VarFromDisp` assertion as confirmed.
 2. Resolve the XML helper call semantics with receiver/interface evidence, then trace the exact metadata producer into the `GetXmlFieldInfo` / image-field consumer path.
 3. Continue the same-document metadata-to-anchor crosswalk before changing Linux Writer image placement.
