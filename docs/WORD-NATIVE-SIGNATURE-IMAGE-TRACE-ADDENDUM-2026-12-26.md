@@ -116,3 +116,13 @@ GetDocFieldIndex at 0x004C0550 iterates a WordXP Fields interface. Its bounded b
 FindFieldInActiveFields receives a UnicodeString and performs bounded string operations through helpers 0x00401398 and 0x00401388 using embedded constants at 0x004BC23C, 0x004BC260, and 0x004BC274. These constants are now included in the literal-decoding workflow. Until their exact values and the source Word Field property are confirmed, the match key is not named as a field code, bookmark, identifier, or INCLUDEPICTURE expression.
 
 This provides a concrete staged route: Word Fields collection -> per-item Word Field properties -> FindFieldInActiveFields string match -> GetXmlFieldInfo / IXMLFieldType -> AddImagesToDoc -> GetCaptionItemFont. It is still not a same-document identity proof: the precise Word Field property and its equality relationship to the XML field id remain pending, as does the final Word picture destination and Writer anchor association.
+
+## TCaptionItem is not the raw IXMLFieldType interface (2026-12-27)
+
+GetCaptionItemFont is TD32-typed with a TCaptionItem argument. Its receiver uses virtual/interface calls at +0xC0 for the paramId comparison, +0xB8 for the separator, and +0xB4 for encryption. These offsets must not be attributed to IXMLFieldType:
+
+- In the verified IXMLFieldType VTable, +0xB4 is Set_Encryption, +0xB8 is Set_Separator, and +0xC0 is Set_ParamId. The corresponding getters are at different slots (+0xCC for Get_Encryption, +0xD0 for Get_Separator, +0xD8 for Get_ParamId).
+- Therefore the TCaptionItem receiver consumed by GetCaptionItemFont is not a raw IXMLFieldType pointer with the standard IXMLFieldType VTable. An intermediate TCaptionItem representation/wrapper is present between XML field-item metadata and the signData decoder.
+- GetCaptionItems at 0x004C2B20 has a dynamic-array-of-TCaptionItem signature and copies eight dwords (32 bytes) per input item into its local record before populating an image/caption object. The Delphi VMT scan finds no TCaptionItem VMT candidate, consistent with a record/dynamic-array element rather than a class instance.
+
+The XML collection-to-item chain is now verified through IXMLFieldsType -> IXMLFieldType. The separate conversion from IXMLFieldType to TCaptionItem, and the exact source of the three TCaptionItem getter slots, remain unresolved. Do not pass an IXMLFieldType object directly to GetCaptionItemFont or map its VTable slots by matching numeric offsets.
