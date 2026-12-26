@@ -2123,5 +2123,194 @@ class LibreOfficeIntegrationTests(unittest.TestCase):
                     adapter._cleanup(handle)
 
 
+    def test_two_signer_cached_includepicture_anchors_map_independently(self):
+        import base64
+        import struct
+        import zlib
+        from emwat_linux.image_mapping import inspect_word_image_mapping
+        from emwat_linux.word_config import parse_word_config
+
+        def png_pixel(red: int, green: int, blue: int) -> bytes:
+            def chunk(kind: bytes, data: bytes) -> bytes:
+                body = kind + data
+                return struct.pack(">I", len(data)) + body + struct.pack(
+                    ">I", zlib.crc32(body) & 0xFFFFFFFF
+                )
+            return (
+                b"\\x89PNG\\r\\n\\x1a\\n"
+                + chunk(b"IHDR", struct.pack(">IIBBBBB", 1, 1, 8, 2, 0, 0, 0))
+                + chunk(b"IDAT", zlib.compress(b"\\x00" + bytes((red, green, blue))))
+                + chunk(b"IEND", b"")
+            )
+
+        with tempfile.TemporaryDirectory(prefix="emwat-two-signer-cached-images-") as directory:
+            root = Path(directory)
+            image_payloads = (png_pixel(0, 0, 255), png_pixel(0, 255, 0))
+            image_uris = tuple((root / f"signature-{index}.png").as_uri()
+                               for index in range(2))
+            archive = io.BytesIO()
+            with zipfile.ZipFile(archive, "w", zipfile.ZIP_DEFLATED) as docx:
+                docx.writestr(
+                    "[Content_Types].xml",
+                    '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
+                    '<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">'
+                    '<Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>'
+                    '<Default Extension="xml" ContentType="application/xml"/>'
+                    '<Default Extension="png" ContentType="image/png"/>'
+                    '<Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/>'
+                    '<Override PartName="/docProps/custom.xml" ContentType="application/vnd.openxmlformats-officedocument.custom-properties+xml"/>'
+                    '</Types>',
+                )
+                docx.writestr(
+                    "_rels/.rels",
+                    '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
+                    '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">'
+                    '<Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/>'
+                    '<Relationship Id="rId2" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/custom-properties" Target="docProps/custom.xml"/>'
+                    '</Relationships>',
+                )
+                docx.writestr(
+                    "word/_rels/document.xml.rels",
+                    '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
+                    '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">'
+                    '<Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/image" Target="media/image1.png"/>'
+                    '<Relationship Id="rId2" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/image" Target="media/image2.png"/>'
+                    '</Relationships>',
+                )
+                for index, payload in enumerate(image_payloads, start=1):
+                    docx.writestr(f"word/media/image{index}.png", payload)
+
+                def signature_paragraph(index: int) -> str:
+                    suffix = str(index)
+                    start_name = f"SignOfSignerStart{suffix}"
+                    end_name = f"SignOfSignerEnd{suffix}"
+                    relationship = f"rId{index + 1}"
+                    image_name = f"signature-{suffix}.png"
+                    return (
+                        '<w:p><w:r><w:t>Signer placeholder </w:t></w:r>'
+                        '<w:r><w:fldChar w:fldCharType="begin"/></w:r>'
+                        f'<w:r><w:instrText xml:space="preserve"> DOCPROPERTY {start_name} </w:instrText></w:r>'
+                        '<w:r><w:fldChar w:fldCharType="separate"/></w:r>'
+                        f'<w:r><w:t>START{suffix}</w:t></w:r>'
+                        '<w:r><w:fldChar w:fldCharType="end"/></w:r>'
+                        '<w:r><w:fldChar w:fldCharType="begin"/></w:r>'
+                        '<w:r><w:instrText xml:space="preserve"> INCLUDEPICTURE "</w:instrText></w:r>'
+                        '<w:r><w:fldChar w:fldCharType="begin"/></w:r>'
+                        f'<w:r><w:instrText xml:space="preserve"> DOCPROPERTY {end_name} </w:instrText></w:r>'
+                        '<w:r><w:fldChar w:fldCharType="separate"/></w:r>'
+                        f'<w:r><w:t>{image_uris[index]}</w:t></w:r>'
+                        '<w:r><w:fldChar w:fldCharType="end"/></w:r>'
+                        '<w:r><w:instrText xml:space="preserve">" \\d</w:instrText></w:r>'
+                        '<w:r><w:fldChar w:fldCharType="separate"/></w:r>'
+                        '<w:r><w:drawing><wp:inline>'
+                        '<wp:extent cx="1270000" cy="254000"/>'
+                        f'<wp:docPr id="{index + 1}" name="Picture {index + 1}"/>'
+                        '<wp:cNvGraphicFramePr><a:graphicFrameLocks noChangeAspect="1"/></wp:cNvGraphicFramePr>'
+                        '<a:graphic><a:graphicData uri="http://schemas.openxmlformats.org/drawingml/2006/picture">'
+                        f'<pic:pic><pic:nvPicPr><pic:cNvPr id="{index}" name="{image_name}"/><pic:cNvPicPr/></pic:nvPicPr>'
+                        f'<pic:blipFill><a:blip r:embed="{relationship}"/><a:stretch><a:fillRect/></a:stretch></pic:blipFill>'
+                        '<pic:spPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="1270000" cy="254000"/></a:xfrm>'
+                        '<a:prstGeom prst="rect"/></pic:spPr></pic:pic>'
+                        '</a:graphicData></a:graphic></wp:inline></w:drawing></w:r>'
+                        '<w:r><w:fldChar w:fldCharType="end"/></w:r>'
+                        '<w:r><w:t> End signer block</w:t></w:r></w:p>'
+                    )
+
+                docx.writestr(
+                    "word/document.xml",
+                    '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
+                    '<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main" '
+                    'xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships" '
+                    'xmlns:wp="http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing" '
+                    'xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" '
+                    'xmlns:pic="http://schemas.openxmlformats.org/drawingml/2006/picture">'
+                    '<w:body>' + signature_paragraph(0) + signature_paragraph(1)
+                    + '<w:sectPr/></w:body></w:document>',
+                )
+                custom_properties = [
+                    '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
+                    '<Properties xmlns="http://schemas.openxmlformats.org/officeDocument/2006/custom-properties" '
+                    'xmlns:vt="http://schemas.openxmlformats.org/officeDocument/2006/docPropsVTypes">'
+                ]
+                for index in range(2):
+                    suffix = str(index)
+                    custom_properties.extend((
+                        f'<property fmtid="{{D5CDD505-2E9C-101B-9397-08002B2CF9AE}}" pid="{2 + index * 2}" name="SignOfSignerStart{suffix}"><vt:lpwstr>START{suffix}</vt:lpwstr></property>',
+                        f'<property fmtid="{{D5CDD505-2E9C-101B-9397-08002B2CF9AE}}" pid="{3 + index * 2}" name="SignOfSignerEnd{suffix}"><vt:lpwstr>{image_uris[index]}</vt:lpwstr></property>',
+                    ))
+                custom_properties.append("</Properties>")
+                docx.writestr("docProps/custom.xml", "".join(custom_properties))
+
+            config_xml = (
+                "<word-document status='edit'><fields>"
+                "<field id='SignOfSignerStart0†SignOfSignerEnd0' mimetype='image/png' paramId='signData' encryption='base64' separator='|'/>"
+                "<field id='SignOfSignerStart1†SignOfSignerEnd1' mimetype='image/png' paramId='signData' encryption='base64' separator='|'/>"
+                "</fields></word-document>"
+            )
+            config = parse_word_config(base64.b64encode(config_xml.encode()).decode())
+            request = EditWordDocumentRequest(
+                config=config,
+                document_bytes=archive.getvalue(),
+                sign_data_text="",
+                extra_parameters={},
+            )
+            adapter = LibreOfficeAdapter(
+                headless=True,
+                connect_timeout_seconds=30,
+                close_timeout_seconds=15,
+            )
+            handle = adapter.open_document(
+                request, on_modified=lambda: 1, on_saved=lambda: None
+            )
+            try:
+                catalog = adapter.inspect_document(handle)
+                fields_by_name = {
+                    item.custom_property_name: item
+                    for item in catalog.text_fields
+                    if item.custom_property_name is not None
+                }
+                self.assertEqual(len(catalog.graphic_object_details), 2)
+                self.assertTrue(all(name in fields_by_name for name in (
+                    "SignOfSignerStart0", "SignOfSignerEnd0",
+                    "SignOfSignerStart1", "SignOfSignerEnd1",
+                )))
+                graphics_by_offset = {
+                    item.anchor_start_offset: item
+                    for item in catalog.graphic_object_details
+                }
+                self.assertEqual(len(graphics_by_offset), 2)
+                for index in range(2):
+                    end_field = fields_by_name[f"SignOfSignerEnd{index}"]
+                    self.assertIsNotNone(end_field.anchor_start_offset)
+                    self.assertIsNotNone(end_field.anchor_text_length_chars)
+                    expected_offset = (
+                        end_field.anchor_start_offset + end_field.anchor_text_length_chars
+                    )
+                    self.assertIn(expected_offset, graphics_by_offset)
+                mapping = inspect_word_image_mapping(config, catalog)
+                self.assertEqual(len(mapping.candidates), 2)
+                self.assertEqual(
+                    {item.field_index for item in mapping.candidates}, {0, 1}
+                )
+                self.assertEqual(
+                    {item.match_kind for item in mapping.candidates},
+                    {"twin_end_anchor_offset"},
+                )
+                self.assertEqual(
+                    {item.matched_member for item in mapping.candidates},
+                    {"SignOfSignerEnd0", "SignOfSignerEnd1"},
+                )
+                self.assertEqual(
+                    len({item.writer_graphic_name for item in mapping.candidates}), 2
+                )
+                # This proves only each technical twin range's cached Writer
+                # graphic anchor. It does not pair signData segments or infer
+                # which signer owns either payload.
+            finally:
+                if handle.process.poll() is None:
+                    adapter._cleanup(handle)
+
+
+
 if __name__ == "__main__":
     unittest.main()
