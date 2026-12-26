@@ -95,6 +95,20 @@ jobs:
           out = Path("parallel-re/wordxp-com-helpers/runtime-helper-windows.md")
           rows = ["# Raw PE disassembly windows for non-TD32 helper addresses", "",
                   "These addresses were not covered by TD32 procedure ranges. The following are bounded 0x100-byte disassembly windows, not asserted function boundaries.", ""]
+          imports = {}
+          for descriptor in getattr(pe, "DIRECTORY_ENTRY_IMPORT", ()):
+              dll = descriptor.dll.decode("ascii", "replace") if descriptor.dll else "unknown-dll"
+              for entry in descriptor.imports:
+                  symbol = (entry.name.decode("ascii", "replace") if entry.name
+                            else f"ordinal-{entry.ordinal}")
+                  imports[entry.address] = f"{dll}!{symbol}"
+          rows += ["## IAT target resolution", "",
+                   "The thunk jumps below use these IAT slots; import names are taken from the PE import directory.", ""]
+          iat_slots = (0x0062F3A0, 0x0062F3E4, 0x0062F3E8, 0x0062F394,
+                       0x006302EC, 0x006302D0, 0x006302C4)
+          for slot in iat_slots:
+              rows.append(f"- 0x{slot:08X}: {imports.get(slot, 'not found in parsed import directory')}")
+          rows.append("")
           for target in targets:
               rva = target - base
               section = next((s for s in pe.sections
