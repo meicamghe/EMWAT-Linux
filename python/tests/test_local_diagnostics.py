@@ -288,6 +288,27 @@ def test_reports_image_payload_presence_and_lengths_without_serializing_payloads
             "matching_image_field_indices": [1],
         },
     ]
+    assert metadata["sign_text_reconciliation_count"] == 2
+    assert metadata["sign_text_reconciliation"] == [
+        {
+            "field_id": "SignOfSender",
+            "source_id": "optional-attribute:caption-config",
+            "image_field_index": 0,
+            "occurrence_count": 1,
+            "image_path_count": 1,
+            "count_basis": "direct_image_payload",
+            "count_status": "count_match_candidate",
+        },
+        {
+            "field_id": "SignOfSigner0",
+            "source_id": "optional-attribute:caption-config",
+            "image_field_index": 1,
+            "occurrence_count": 1,
+            "image_path_count": 1,
+            "count_basis": "decoded_external_segments",
+            "count_status": "count_match_candidate",
+        },
+    ]
     assert metadata["unresolved_external_parameters"] == [{
         "field_index": 1,
         "parameter_id": "signData",
@@ -308,6 +329,7 @@ def test_reports_image_payload_presence_and_lengths_without_serializing_payloads
     assert report["privacy"]["image_payload_metadata_included"] is True
     assert report["privacy"]["sign_text_field_metadata_included"] is True
     assert report["privacy"]["sign_text_caption_values_included"] is False
+    assert report["privacy"]["sign_text_segment_pairing_inferred"] is False
     assert "private-image-payload" not in encoded
     assert encoded_sign_data not in encoded
 
