@@ -18,7 +18,7 @@ This note corrects the interpretation of the `TXMLWorddocumentType` interface th
 | `0x004778C8` (root getter implementation) | `TXMLWorddocumentType.Get_Fields` | `fields` | `390ad4ca-ed8f-4420-adc5-3fd8b419a94e` | `TXMLFieldsType` |
 | `0x0047780C` | `TXMLWorddocumentType.Get_Settings` | `settings` | `e65cee08-bf03-4c26-b182-c36692386a5e` | `TXMLSettingsType` |
 | `0x00477980` | `TXMLWorddocumentType.Get_Optionalattributes` | `optional-attributes` | `b45cd017-bc56-4543-af3f-78feb12719d8` | `TXMLOptionalattributesType` |
-| `0x00477780` | `TXMLWorddocumentType.Get_Permission` | `permission` | No interface cast in this body; it returns the XML node/property result | Not resolved as a child interface here |
+| `0x00477780` | `TXMLWorddocumentType.Get_Permission` | `permission` | No interface cast observed; return contract not resolved by this trace | Unknown |
 | `0x0047763C` | `TXMLWorddocumentType.Get_ViewMode` | `view-mode` | N/A; string-valued getter | N/A |
 | `0x00477584` | `TXMLWorddocumentType.Set_Status` | `status` | N/A; setter | N/A |
 
