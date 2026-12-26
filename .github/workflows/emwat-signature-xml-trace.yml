@@ -237,25 +237,18 @@ jobs:
         shell: bash
         run: |
           targets=(
-            0x004B05A8
-            0x004B068C
-            0x004B06E8
-            0x004B069E
-            0x004B06C8
-            0x004B06CE
-            0x004B0774
-            0x004B0810
-            0x004B0796
-            0x004B07EC
-            0x004B07F2
+            0x004B05A8 0x004B068C 0x004B06E8 0x004B069E
+            0x004B06C8 0x004B06CE 0x004B0774 0x004B0810
+            0x004B0796 0x004B07EC 0x004B07F2
           )
-          for target in "${targets[@]}"; do
+          printf '%s\n' "${targets[@]}" | xargs -r -n1 -P4 bash -c '
+            target="$1"
             suffix="${target#0x}"
             python tools/trace_td32_procedure.py analysis-input/EmwatMethods.bpl1 \
               "$target" "parallel-re/signature-xml/vmt-procedure-$suffix.md" || true
             python tools/trace_td32_callers.py analysis-input/EmwatMethods.bpl1 \
               "$target" "parallel-re/signature-xml/vmt-callers-$suffix.md" || true
-          done
+          ' _
       - name: Trace native Word field-to-inline-shape update pipeline
         shell: bash
         run: |
