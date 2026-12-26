@@ -2118,3 +2118,12 @@ The same trace resolves WordConfig collection methods used by `LoadDocument`: co
 The successful trace artifact identifies `GetCaptionItems` at `0x004C2B20` and its two direct callers: `ResizeBitmapCanvas` (`0x004C4AED`) and `ProcessWords` (`0x004C54B9`). This is the caption-item/dynamic-array path used by image-caption processing. It is not a direct payload-to-graphic association routine and is not called directly by `AddImagesToDoc`.
 
 `AddImagesToDoc` (`0x004C0410`) calls `GetCaptionItemFont` (`0x004C19C0`) at `0x004C048C` after obtaining a Word field through its WordXP `Fields` collection. Keep these paths distinct: caption item parsing, caption/font rendering, Word field lookup, and signData payload staging are related stages, but none alone proves which of the two inline signature images belongs to which signer.
+
+
+## Addendum — two-signer cached-image fixture exposed Writer enumeration reordering (2026-12-26)
+
+A real LibreOffice UNO fixture now imports two nested `INCLUDEPICTURE` fields, each containing its own `DOCPROPERTY SignOfSignerEndN` result and cached inline image. It exposed a concrete ordering trap in the previous diagnostic pairing: UNO `getTextFields()` enumerated the four custom fields as Start0, End1, Start1, End0 (indices 0, 1, 2, 3), while their document anchor offsets retained the correct text positions. Pairing start/end occurrences by enumeration index therefore found only one of the two graphic candidates and marked the other twin range reversed.
+
+The mapping inventory has been corrected to pair start/end occurrences by measured `anchor_start_offset`, never by Writer enumeration index. If any required offset is unavailable, the range is now `offsets_unavailable` and no occurrence pair is emitted. A synthetic regression case preserves the out-of-order enumeration shape; the new UNO fixture checks that both technical twin ranges resolve to two distinct cached Writer graphics by exact result-end anchor offsets.
+
+This establishes only a same-document technical field-range-to-cached-graphic crosswalk. It does **not** associate either `signData` segment with a field, infer signer identity, or authorize automatic graphic replacement. The production adapter continues to skip staged image mutation until the native segment-to-field contract is independently proven.
