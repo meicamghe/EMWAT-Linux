@@ -181,7 +181,18 @@ def inspect_word_image_mapping(
                 and all(value is not None for value in start_positions.values())
                 and all(value is not None for value in end_positions.values())
             )
-            if offsets_available:
+            # Never use UNO enumeration indices to break equal-offset ties.
+            # If any two marker fields share a document offset, their relative
+            # order is not established by the available anchor evidence.
+            all_marker_offsets = (
+                [int(value) for value in start_positions.values()]
+                + [int(value) for value in end_positions.values()]
+            ) if offsets_available else []
+            offsets_ambiguous = (
+                offsets_available
+                and len(set(all_marker_offsets)) != len(all_marker_offsets)
+            )
+            if offsets_available and not offsets_ambiguous:
                 ordered_starts = sorted(
                     (int(offset), index) for index, offset in start_positions.items()
                 )
@@ -216,6 +227,8 @@ def inspect_word_image_mapping(
                 range_status = "missing_end"
             elif not offsets_available:
                 range_status = "offsets_unavailable"
+            elif offsets_ambiguous:
+                range_status = "offsets_ambiguous"
             elif candidate_pairs and (unmatched_starts or unmatched_ends):
                 range_status = "partial_candidates"
             elif len(candidate_pairs) == 1:
@@ -241,7 +254,11 @@ def inspect_word_image_mapping(
                 range_status=range_status,
             ))
         matches: list[ImageStructureCandidate] = []
-        field_ambiguous = False
+        field_ambiguous = bool(
+            identifier.first
+            and identifier.second
+            and offsets_ambiguous
+        )
         for member in mapping_members:
             exact = tuple(name for name in graphic_names if name == member)
             if len(exact) == 1:
