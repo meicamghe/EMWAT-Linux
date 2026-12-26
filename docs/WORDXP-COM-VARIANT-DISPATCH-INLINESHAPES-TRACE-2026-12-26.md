@@ -124,3 +124,19 @@ Two additional root procedures still need their literal crosswalk:
 The interface table identifies IID 390ad4ca-ed8f-4420-adc5-3fd8b419a94e as IXMLFieldsType / TXMLFieldsType, VTable 0x00474CBC, IOffset 0x70. Its tail slots +0xC0, +0xC4, and +0xC8 point respectively to the bounded bodies at 0x00478338 (TXMLFieldsType.Add), 0x004783DC (TXMLFieldsType.Insert), and 0x00478444 (TD32 symbol TXMLFieldType.Get_Id). The 0x00478444 body calls an internal interface slot +0x20 and then IntfCast with a GUID pointer at 0x004784A8. The new helper artifact explicitly decodes the Add/Insert/Get_Id GUID constants so the returned item interface can be matched byte-for-byte to IXMLFieldType rather than assumed from the method label.
 
 This is now the most direct XML route to validate: root procedure 0x00477980 reads property fields and casts to IXMLFieldsType; the collection's Get_Id path then appears to return a typed field item. The returned IID remains pending byte-level confirmation from the expanded artifact. Do not yet equate the collection lookup key with signText, signData segment ID, or Writer anchor identity.
+
+## Verified IXMLFieldsType collection-to-item IID chain (2026-12-27)
+
+The successful WordXP helper artifact now decodes all three GUID constants referenced by the TXMLFieldsType collection procedures. Each raw 16-byte value is exactly cbe7001d-902b-4edd-80a7-048e49c6bbd6, the IID recorded for IXMLFieldType / TXMLFieldType:
+
+| IXMLFieldsType VTable slot | TD32 body | Symbol | IntfCast IID at | Decoded IID |
+|---:|---:|---|---:|---|
+| +0xC0 | 0x00478338 | TXMLFieldsType.Add | 0x004783CC | IXMLFieldType |
+| +0xC4 | 0x004783DC | TXMLFieldsType.Insert | 0x00478434 | IXMLFieldType |
+| +0xC8 | 0x00478444 | TXMLFieldType.Get_Id (TD32 symbol) | 0x004784A8 | IXMLFieldType |
+
+This is a byte-verified collection-to-item interface boundary: the root procedure at 0x00477980 reads XML property fields and IntfCasts to IXMLFieldsType (IID 390ad4ca-ed8f-4420-adc5-3fd8b419a94e); the IXMLFieldsType tail methods above all return an interface whose IID is IXMLFieldType. The +0xC8 body receives an input through EDX, calls the collection's internal +0x20 method, and casts that result to IXMLFieldType. The TD32 label Get_Id is preserved, but the exact key semantics are not inferred solely from the symbol.
+
+The IXMLFieldType interface table then exposes the per-item configuration accessors, including Mimetype, Encryption, Separator, Concator, ParamId, and IsNew. This is the XML-side object that carries the metadata used by the native signData decoder. It does not yet prove the corresponding Word Field object or Writer anchor.
+
+Implementation distinction: Python WordField.field_id is read from the XML field node's id attribute. It is not read from the separate TXMLAttributeType.Get_FieldId getter, whose getter/setter key mismatch is documented in WORDXP-XML-ATTRIBUTE-RUNTIME-IMPORT-TRACE. Keep XML field id, XML attribute fieldId, native paramId, signText metadata, Word Field identity, and Writer anchor identity as separate values unless the native call chain explicitly connects them.
