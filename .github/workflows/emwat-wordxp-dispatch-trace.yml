@@ -41,7 +41,7 @@ jobs:
           binary = "analysis-input/EmwatMethods.bpl1"
           out = Path("parallel-re/wordxp-dispatch")
           source = (out / "wordxp-wrapper-symbols.md").read_text()
-          pattern = re.compile(r"^\\|\\s*\\x60(0x[0-9A-Fa-f]+)\\x60\\s*\\|\\s*(\\d+)\\s*\\|[^|]*\\|\\s*\\d+\\s*\\|\\s*\\x60([^\\x60]+)\\x60\\s*\\|")
+          pattern = re.compile(r"^\|\s*\x60(0x[0-9A-Fa-f]+)\x60\s*\|\s*(\d+)\s*\|[^|]*\|\s*\d+\s*\|\s*\x60([^\x60]+)\x60\s*\|")
           selected = []
           for line in source.splitlines():
               match = pattern.match(line)
@@ -52,7 +52,7 @@ jobs:
           if not selected:
               raise SystemExit("No WordXP wrapper procedures found")
           (out / "selected-wrappers.txt").write_text(
-              "\\n".join(f"{address} {symbol}" for address, symbol in selected) + "\\n"
+              "\n".join(f"{address} {symbol}" for address, symbol in selected) + "\n"
           )
 
           def trace(item):
