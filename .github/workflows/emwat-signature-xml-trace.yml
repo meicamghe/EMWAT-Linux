@@ -530,6 +530,7 @@ jobs:
           python - <<'PY'
           import pefile
           import uuid
+          import struct, subprocess, sys
           from pathlib import Path
 
           binary = Path("analysis-input/EmwatMethods.bpl1")
@@ -565,6 +566,27 @@ jobs:
               rows.append("No exact IID match in the generated interface-table report; keep the interface type unresolved.")
           out.write_text("\\n".join(rows), encoding="utf-8")
           print(f"Decoded IntfCast IID at 0x{va:08X}: {iid}; table matches={len(hits)}")
+          # The decoded IID resolves to TXMLWorddocumentType. Trace the
+          # exact root-interface slots consumed by LoadDocument/GetCaptionItemFont.
+          vtable = 0x00473F28
+          for slot, label in ((0xAC, "root-interface-slot-AC"),
+                              (0xC0, "root-interface-slot-C0"),
+                              (0xC4, "root-interface-slot-C4")):
+              slot_offset = pe.get_offset_from_rva(vtable + slot - pe.OPTIONAL_HEADER.ImageBase)
+              target = struct.unpack_from("<I", blob, slot_offset)[0]
+              rows += [f"- VTable {vtable:08X}+{slot:02X} -> 0x{target:08X}"]
+              safe = f"{target:08X}"
+              subprocess.run([
+                  sys.executable, "tools/trace_td32_procedure.py",
+                  str(binary), hex(target),
+                  f"parallel-re/signature-xml/viewer-interface-field/{label}-{safe}.md",
+              ], check=True)
+              subprocess.run([
+                  sys.executable, "tools/trace_td32_callers.py",
+                  str(binary), hex(target),
+                  f"parallel-re/signature-xml/viewer-interface-field/{label}-callers-{safe}.md",
+              ], check=False)
+          out.write_text("\\n".join(rows), encoding="utf-8")
           PY
 
       - uses: actions/upload-artifact@v4
