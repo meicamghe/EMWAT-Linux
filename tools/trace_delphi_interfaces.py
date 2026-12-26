@@ -161,7 +161,8 @@ def main():
                     "TXMLAttributeType", "TXMLFieldType", "TXMLFieldsType",
                     "TXMLWorddocumentType", "TXMLPermissionType",
                     "TXMLSettingsType", "TXMLOptionalattributesType",
-                    "TXMLRequestedtypesType",
+                    "TXMLRequestedtypesType", "TXMLCaptionType",
+                    "TXMLCaptionsType", "TXMLContentType", "TXMLStyleType",
                 }
                 slot_limit = 60 if name in wide_interface_classes else 20
                 for slot,target,desc in disasm_vtable(vt, count=slot_limit):
