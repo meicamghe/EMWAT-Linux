@@ -98,10 +98,16 @@ jobs:
           imports = {}
           for descriptor in getattr(pe, "DIRECTORY_ENTRY_IMPORT", ()):
               dll = descriptor.dll.decode("ascii", "replace") if descriptor.dll else "unknown-dll"
-              for entry in descriptor.imports:
+              first_thunk = int(descriptor.struct.FirstThunk)
+              for index, entry in enumerate(descriptor.imports):
                   symbol = (entry.name.decode("ascii", "replace") if entry.name
                             else f"ordinal-{entry.ordinal}")
-                  imports[entry.address] = f"{dll}!{symbol}"
+                  qualified = f"{dll}!{symbol}"
+                  # pefile's entry.address is useful, but derive the IAT VA
+                  # independently from FirstThunk + thunk index as a cross-check.
+                  slot_va = base + first_thunk + index * 4
+                  imports[slot_va] = qualified
+                  imports[int(entry.address)] = qualified
           rows += ["## IAT target resolution", "",
                    "The thunk jumps below use these IAT slots; import names are taken from the PE import directory.", ""]
           iat_slots = (0x0062F3A0, 0x0062F3E4, 0x0062F3E8, 0x0062F394,
