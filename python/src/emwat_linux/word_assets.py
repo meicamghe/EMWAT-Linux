@@ -278,12 +278,14 @@ def _inspect_sign_text_fields(
     config: WordDocumentConfig,
     decoded_fields: Sequence[object],
 ) -> tuple[SignTextFieldMetadata, ...]:
-    """Inventory signText field IDs and nested occurrence counts only.
+    """Inventory explicit fieldId/signText matches and nested counts only.
 
-    The native code matches signText node values to IXMLFieldType.Id and checks
-    nested occurrence counts against a per-field image-path list. This report
-    records those identifiers/counts but deliberately does not pair payload
-    segments or choose Writer graphics.
+    The native code compares signText node values with IXMLFieldType.Id. The
+    parser does not equate the XML `id` attribute or a Start/End marker-derived
+    name with that native property. It records an image match only when the
+    same image field carries an exact explicit `fieldId` attribute; absent
+    that evidence, the match list stays empty. This report never pairs payload
+    segments or chooses Writer graphics.
     """
     sources: list[tuple[str, str]] = []
     for index, attribute in enumerate(config.optional_attributes):
