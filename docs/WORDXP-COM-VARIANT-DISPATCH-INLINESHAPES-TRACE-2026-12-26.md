@@ -1,4 +1,4 @@
-# WordXP COM Variant Dispatch and InlineShapes Acquisition Trace — 2026-12-26
+# WordXP COM Variant Dispatch: Get_InlineShapes Label vs AttachedTemplate Descriptor — 2026-12-26
 
 ## Scope and evidence
 
@@ -30,7 +30,7 @@ Other XML runtime imports resolved in the same artifact:
 - `0x006302D0`: `xmlrtl230.bpl!Xml.Xmldoc.TXMLNode.SetAttribute`
 - `0x006302C4`: `xmlrtl230.bpl!Xml.Xmldoc.TXMLNode.GetChildNodes`
 
-## Exact Get_InlineShapes call sequence
+## Exact Get_InlineShapes-labelled call sequence
 
 Within `TWordDocument.Get_InlineShapes`:
 
@@ -42,8 +42,8 @@ Within `TWordDocument.Get_InlineShapes`:
 
 ## What this proves—and what it does not
 
-- The WordXP wrapper obtains an `IDispatch`-backed Variant and uses Delphi's `DispInvoke` machinery for late-bound COM dispatch.
-- The call descriptor bytes at `0x0042CACC` are the next concrete evidence needed to identify the dispatched member and argument/result contract. The wrapper's method name alone is not enough to assert that the target is `InlineShapes`, `AddPicture`, or `InsertPicture`.
+- The WordXP wrapper obtains an `IDispatch`-backed Variant and uses Delphi's `DispInvoke` machinery for late-bound COM dispatch.\n- The call descriptor text passed by the `Get_InlineShapes`-labelled body is `AttachedTemplate`; this contradicts the symbol label and blocks an `InlineShapes` interpretation until reconciled.
+- The call descriptor at `0x0042CACC` begins with these bytes and text:\n\n```text\n04 01 00 0c 41 74 74 61 63 68 65 64 54 65 6d 70 6c 61 74 65 00\n                  A  t  t  a  c  h  e  d  T  e  m  p  l  a  t  e\n```\n\nThe embedded member-name text is `AttachedTemplate`, despite the TD32 symbol label `TWordDocument.Get_InlineShapes`. The descriptor's exact RTL field layout and the meaning of the leading bytes still need to be checked against the matching Delphi RTL; however, because this pointer is passed directly to `DispInvoke`, the mismatch is strong evidence that this body must not yet be described as an `InlineShapes` property getter. The adjacent symbol index independently lists `Get_AttachedTemplate` at `0x0042C958` and `Set_AttachedTemplate` at `0x0042C9B0`. The next discriminating trace is to compare their dispatch descriptors and call-site argument/result handling. Until that is done, do not infer `InlineShapes`, `AddPicture`, or `InsertPicture` from the `Get_InlineShapes` symbol name.
 - The body does not contain a direct `call [vtable + displacement]` for this operation.
 - This trace does not prove that the operation inserts, replaces, or persists a signature image, and it does not establish a mapping from `signData` segments to Writer graphics.
 - No Writer image mutation is justified by this evidence.
