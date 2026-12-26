@@ -10,6 +10,20 @@ This addendum records the completed 24-step native trace in GitHub Actions run `
 4. `0x004C17CC` (`Createtiff.PrintWordDoc`) creates a temporary file and writes supplied bytes. The caller supplies a `.jpg` suffix, which is not proof of payload format. Later ImageGear processing and JPEG saving are a separate transform/staging stage.
 5. `FillImageField` at `0x004BC30C` remains a separate Word `Field.Result.Text` / `Range.Text` and lock/unlock path. This trace does not show it inserting or replacing an InlineShape.
 
+## Receiver separation inside GetCaptionItemFont
+
+A focused re-read of the complete `0x004C19C0–0x004C2B1F` procedure separates three receiver paths that must not be conflated:
+
+1. **The field-item argument** at `[EBP+8]` is used for the native signData configuration reads. The observed calls include interface displacement `+0xC0` for the parameter identifier, `+0xB8` for the separator, and `+0xB4` for encryption. This is the path that reaches the literal comparison with `signData`.
+2. **The viewer member at `[ESI+0x48]`** is passed to `GetXmlFieldInfo` at callsites `0x004C1A82` and `0x004C2329`. It is separate from the `[ESI+0x40]` traversal below.
+3. **The viewer member at `[ESI+0x40]`** is dereferenced repeatedly in the nested lookup loop beginning at `0x004C1D6A`. The first observed call is through displacement `+0xC0`; the returned interface is then queried through `+0xAC`. Each iteration obtains another interface through `+0xC0`, then performs further calls through `+0xAC`, `+0xB4`, `+0xC4`, and `+0x50` on the returned objects. The loop compares values and sets a match flag; the raw callsites are present in `procedure-004C19C0.md`.
+
+The `LoadDocument` body separately stores an XML-derived value at viewer offset `+0x40` through helper `0x00401430` at `0x004B7939`, then uses the same member in collection-like calls at `0x004B7963`, `0x004B79A4`, and `0x004B79CF`. This is a strong reason to trace the assignment helper and the string at `0x004B8348` before assigning a concrete interface name to the later `GetCaptionItemFont` receiver.
+
+**Important boundary:** the callsite shape does not, by itself, identify the IID or prove that the `[ESI+0x40]` receiver in the nested caption loop is an `IXMLFieldsType` instance. In particular, do not name its `+0xC0` call from the TD32 method label or a slot observed on a different concrete receiver. The updated signature-XML workflow now records the `0x00401430` helper, pointer references, the `0x004B8348` and caption-string literals, and read/write references to TWordViwer offsets `+0x40` and `+0x48`.
+
+This separates the known `signData` field-item path from the nested metadata lookup and the `GetXmlFieldInfo` path, but still does not associate a decoded segment with a specific Word field or Writer graphic.
+
 ## TDocumentCProperty correction
 
 The new symbol inventory shows that the `TDocumentCProperty` name occurs as the value type parameter of Delphi generic dictionary/list/enumerator instantiations (for example `TDictionary<UnicodeString,TDocumentCProperty>`). The TD32 procedure list in this scan consists of those generic collection helpers; it does not expose a bounded `TDocumentCProperty` constructor/property-method set. The field-offset scan found zero bounded TD32 field accesses for this type. Therefore the previous instance-size/VMT candidate is not enough to define a property-record layout. Do not interpret offsets or assign fields to this record until a concrete allocation/initialization and read/write consumer is found.
