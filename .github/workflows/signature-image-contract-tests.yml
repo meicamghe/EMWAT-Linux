@@ -1,20 +1,6 @@
 name: Signature image contract tests
 
 on:
-  push:
-    branches:
-      - fix/signature-sign-data-path-contract-20261219
-    paths:
-      - 'python/src/emwat_linux/emwat_field_catalog.py'
-      - 'python/src/emwat_linux/word_assets.py'
-      - 'python/src/emwat_linux/image_mapping.py'
-      - 'python/src/emwat_linux/libreoffice_adapter.py'
-      - 'python/tests/test_emwat_field_catalog.py'
-      - 'python/tests/test_word_assets.py'
-      - 'python/tests/test_image_mapping.py'
-      - 'python/tests/test_local_diagnostics.py'
-      - 'python/tests/test_libreoffice_adapter.py'
-      - '.github/workflows/signature-image-contract-tests.yml'
   pull_request:
     paths:
       - 'python/src/emwat_linux/emwat_field_catalog.py'
