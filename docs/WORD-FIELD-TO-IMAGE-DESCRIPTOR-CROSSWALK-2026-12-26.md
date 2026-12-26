@@ -10,6 +10,17 @@ This note follows the complete bounded TD32 bodies for `FillImgFldsForPrint` (`0
 4. When the descriptor flag is nonzero, `FillImgFldsForPrint` follows that link into `ImgFieldsList`, checks the associated list/count, and calls `WordAppDocumentBeforeClose` (`0x004CCBBC`) with the exact descriptor index and current Word field context. That routine dereferences the same `FieldsList` entry and linked `ImgFieldsList` entry, then calls `GetXmlFieldInfo` (`0x004BCA88`) using the associated item/configuration data.
 5. When the descriptor flag is zero, `FillImgFldsForPrint` calls `FillTextField` (`0x004BC980`) with mode zero. The body of `FillTextField` dispatches that mode directly to `FillImageField` (`0x004BC30C`). `FillImageField` writes the generated path through the Word Field result/range text interface and applies field locking, with document unprotect/protect around the write where required.
 
+## Newly confirmed orchestration
+
+The complete `GetFieldIndexInList` body (`0x004CB1B4`) adds an outer loop around the descriptor path:
+
+- It calls `FillPrintDocFields` (`0x004CB638`) to populate the per-document field/descriptor state.
+- It iterates the resulting Word field references and calls `FillImgFldsForPrint` (`0x004CCDC8`) for each applicable field.
+- After that loop it calls a Word Fields-interface slot at displacement `+0xDC` with argument `-1`. The current scan has not resolved the imported WordXP interface method name for this slot; do not call it `Fields.Update` or claim it refreshes INCLUDEPICTURE until the WordXP type-library slot map proves that contract.
+- The callsite is direct and confirmed at `0x004CB361`; the `+0xDC` dispatch is at `0x004CB375`.
+
+This establishes the high-level order `FillPrintDocFields → per-field FillImgFldsForPrint → unresolved Word Fields +0xDC dispatch`. It still does not prove how Word converts the written field result into a cached inline graphic.
+
 ## What this establishes
 
 The native implementation has an explicit, field-code-driven association chain:
