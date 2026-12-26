@@ -280,9 +280,11 @@ def _inspect_sign_text_fields(
 ) -> tuple[SignTextFieldMetadata, ...]:
     """Inventory explicit fieldId/signText join candidates and nested counts only.
 
-    The native code compares signText node values with IXMLFieldType.Id. This
-    parser-level candidate join is not asserted equivalent to that native
-    property, nor is it a signer-identity assignment. The parser does not
+    Native GetCaptionItemFont enumerates signText items and compares one
+    returned item property with a property on the current TCaptionItem
+    receiver. The exact XML attribute keys and IID transitions remain under
+    trace. This parser-level explicit fieldId join is candidate-only, not a
+    signer-identity assignment. The parser does not
     equate the XML `id` attribute or a Start/End marker-derived name with the
     native property. It records a candidate only when the same image field
     carries an exact explicit `fieldId` attribute; absent that evidence, the
