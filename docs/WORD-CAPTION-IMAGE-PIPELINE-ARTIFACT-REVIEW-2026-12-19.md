@@ -778,65 +778,51 @@ Writer graphic mutation is justified by this finding.
 
 ## IXMLFieldType vtable crosswalk — correction to the +0x34 hypothesis (2026-12-20)
 
-The earlier interface-table artifact (workflow run `50610882125`, artifact
-`17359244695`) provides the actual `WordConfigRequestXML.IXMLFieldType`
-implementation map:
+The WordConfigRequestXML `IXMLFieldType` implementation is class
+`TXMLFieldType` (VMT `0x004751E4`, interface VTable `0x00475084`,
+interface offset `0x50`). The concrete slot targets and observed body
+shapes are:
 
-- Interface IID: `cbe7001d-902b-4edd-80a7-048e49c6bbd6`.
-- Implementing class VMT: `0x004751E4`.
-- Interface VTable: `0x00475084`; interface offset `0x50`.
-- Interface slot `+0x34` is wrapper `0x00474F75`, which adjusts the
-  interface pointer by `-0x50` and jumps to XMLRTL helper `0x0044B5B8`.
-  It is **not** the ParamId property getter.
-- Interface slot `+0xB0` maps to `0x004785E8`. Although TD32 labels that
-  procedure `Set_Mimetype`, its body reads the XML `mimetype` attribute
-  into the caller's output string. This is independently confirmed by
-  `AddImagesToDoc` calling slot `+0xB0` at `0x004C0452` with an output
-  string address.
-- Slot `+0xB4` maps to the body reading `encryption`; `+0xB8` reads
-  `separator`; `+0xBC` reads `concator`; `+0xC0` maps to
-  `0x00478B10`, whose body reads `paramId`; `+0xC4` maps to
-  `0x00478C50`, whose body reads `IsNew`; `+0xC8` maps to
-  `0x00478568`, whose body reads `id`.
+| VTable offset | Concrete TD32 target | Observed body shape |
+| --- | --- | --- |
+| `+0xAC` | `Set_Id` (`0x004784B8`) | attribute-node/value extraction for `id` |
+| `+0xB0` | `Set_Mimetype` (`0x004785E8`) | attribute-node/value extraction for `mimetype` |
+| `+0xB4` | `Set_Encryption` (`0x00478730`) | attribute-node/value extraction for `encryption` |
+| `+0xB8` | `Set_Separator` (`0x00478880`) | attribute-node/value extraction for `separator` |
+| `+0xBC` | `Set_Concator` (`0x004789C8`) | attribute-node/value extraction for `concator` |
+| `+0xC0` | `Set_ParamId` (`0x00478B10`) | attribute-node/value extraction for `paramId` |
+| `+0xC4` | `Set_IsNew` (`0x00478C50`) | attribute-node/value extraction for `IsNew` |
+| `+0xC8` | `Get_Mimetype` (`0x00478568`) | calls `TXMLNode.SetAttribute` with literal `id` |
+| `+0xCC` | `Get_Encryption` (`0x004786A4`) | calls `TXMLNode.SetAttribute` with literal `mimetype` |
+| `+0xD0` | `Get_Separator` (`0x004787F0`) | calls `TXMLNode.SetAttribute` with literal `encryption` |
+| `+0xD4` | `Get_Concator` (`0x0047893C`) | calls `TXMLNode.SetAttribute` with literal `separator` |
+| `+0xD8` | `Get_ParamId` (`0x00478A84`) | calls `TXMLNode.SetAttribute` with literal `concator` |
+| `+0xDC` | `Get_IsNew` (`0x00478BC8`) | calls `TXMLNode.SetAttribute` with literal `paramId` |
+| `+0xE0` | `0x00478D04` | target not yet body-traced |
 
-This establishes the actual property-reader slots from both the interface
-thunks and the target method bodies. TD32 accessor names alone were
-misleading: for example, the interface's ParamId reader is slot `+0xC0`
-and reaches the procedure symbol `Set_ParamId`; the procedure symbol
-`Get_ParamId` reached at slot `+0xD8` reads `concator`.
+The first seven entries are the observed read-like attribute-node/value
+extraction group despite their TD32 `Set_*` names. The next six entries
+are setter-shaped at the observed callsite despite their TD32 `Get_*`
+names. Do not infer the property contract from the TD32 symbol names.
 
-The call at `GetXmlFieldInfo+0x004BE6DB` is therefore not a ParamId read:
-it invokes the inherited XML interface method at slot `+0x34`. Its
-XMLRTL helper import name is being resolved in the expanded trace workflow.
+The separate TD32 procedure `Get_Id` at `0x00478444` is not a direct
+target in this interface VTable. Its body uses a different VMT-dispatched
+helper path and must not be inserted into the slot sequence by assumption.
 
-The caller `AddImagesToDoc` pushes its `IXMLFieldType` interface
-argument (`esi`) as the first stack argument to `GetCaptionItemFont`.
-Accordingly, `GetCaptionItemFont` reads that interface at `[ebp+8]`;
-its `+0xC0` call at `0x004C1AF3` is the `IXMLFieldType` ParamId getter.
-The returned `paramId` is compared with literal `signData`; on a match,
-the method uses the external parameter stored in `TWordViwer+0xF4`.
-The same interface is queried at `+0xB8` for `separator` and `+0xB4`
-for `encryption`, which are then used while parsing the external
-parameter. This confirms that `paramId="signData"` selects the outer
-payload path.
+Slot `+0x34` remains an inherited XML-node operation, not ParamId. In
+`GetCaptionItemFont`, the call at `0x004C1AF3` through slot `+0xC0`
+reaches the read-like `Set_ParamId` body; the returned parameter is
+compared with literal `signData`. The same interface's `+0xB8` and
+`+0xB4` calls reach the read-like `Set_Separator` and
+`Set_Encryption` bodies. This supports the signData parameter selection
+path, but not the segment-to-signer or Writer-graphic association.
 
-Correction to the earlier record-layout hypothesis: this callsite proves
-that the interface pointer is passed separately as a stack argument; it
-does **not** prove that it is the first field of the `TCaptionItem`
-record. The separate `GetCaptionItems` procedure at `0x004C2B20`
-copies an eight-DWORD record and constructs a font object; the exact
-`TCaptionItem` field layout is still being recovered.
-
-### Remaining mapping boundary
-
-We have now separated two things that were previously conflated:
-(1) `IXMLFieldType` property access, including the `paramId="signData"`
-selection and its `separator`/`encryption` parsing settings, and
-(2) inherited XML-node interface calls inside `GetXmlFieldInfo`. The
-unresolved join is how each staged JPEG path is paired with the specific
-XML field item and native Word Field result. No Writer graphic update is
-enabled until that join is proven.
-
+The import table independently resolves thunk `0x0044B4C0` through IAT
+`0x006302D0` to `TXMLNode.SetAttribute(UnicodeString, OleVariant)`;
+adjacent thunk `0x0044B4B0` resolves through IAT `0x006302D8` to
+`TXMLNode.GetAttribute(UnicodeString)`. The higher-level property
+contract and return-value flow remain unresolved. The Python parser stays
+unchanged, and Writer graphic mutation remains disabled.
 
 ## Resolved the indirect XML interface slot used by GetXmlFieldInfo (2026-12-20)
 
@@ -2012,25 +1998,44 @@ The latest trace artifact exposed a naming error in the earlier helper scan: add
 
 The `IXMLFieldType` interface VTable for the WordConfigRequestXML implementation (`TXMLFieldType`, VTable `0x00475084`) has its typed property methods after the inherited XML-node interface methods. The interface-byte offsets map as follows:
 
-| VTable offset | Typed method |
-| --- | --- |
-| `+0xAC` | `Get_Id` |
-| `+0xB0` | `Set_Id` |
-| `+0xB4` | `Get_Mimetype` |
-| `+0xB8` | `Set_Mimetype` |
-| `+0xBC` | `Get_Encryption` |
-| `+0xC0` | `Set_Encryption` |
-| `+0xC4` | `Get_Separator` |
-| `+0xC8` | `Set_Separator` |
-| `+0xCC` | `Get_Concator` |
-| `+0xD0` | `Set_Concator` |
-| `+0xD4` | `Get_ParamId` |
-| `+0xD8` | `Set_ParamId` |
-| `+0xDC` | `Get_IsNew` |
-| `+0xE0` | `Set_IsNew` |
+| VTable offset | Concrete TD32 target | Observed body shape |
+| --- | --- | --- |
+| `+0xAC` | `Set_Id` (`0x004784B8`) | attribute-node/value extraction for `id` |
+| `+0xB0` | `Set_Mimetype` (`0x004785E8`) | attribute-node/value extraction for `mimetype` |
+| `+0xB4` | `Set_Encryption` (`0x00478730`) | attribute-node/value extraction for `encryption` |
+| `+0xB8` | `Set_Separator` (`0x00478880`) | attribute-node/value extraction for `separator` |
+| `+0xBC` | `Set_Concator` (`0x004789C8`) | attribute-node/value extraction for `concator` |
+| `+0xC0` | `Set_ParamId` (`0x00478B10`) | attribute-node/value extraction for `paramId` |
+| `+0xC4` | `Set_IsNew` (`0x00478C50`) | attribute-node/value extraction for `IsNew` |
+| `+0xC8` | `Get_Mimetype` (`0x00478568`) | calls `TXMLNode.SetAttribute` with literal `id` |
+| `+0xCC` | `Get_Encryption` (`0x004786A4`) | calls `TXMLNode.SetAttribute` with literal `mimetype` |
+| `+0xD0` | `Get_Separator` (`0x004787F0`) | calls `TXMLNode.SetAttribute` with literal `encryption` |
+| `+0xD4` | `Get_Concator` (`0x0047893C`) | calls `TXMLNode.SetAttribute` with literal `separator` |
+| `+0xD8` | `Get_ParamId` (`0x00478A84`) | calls `TXMLNode.SetAttribute` with literal `concator` |
+| `+0xDC` | `Get_IsNew` (`0x00478BC8`) | calls `TXMLNode.SetAttribute` with literal `paramId` |
+| `+0xE0` | `0x00478D04` | not yet traced |
 
 The corresponding WordConfigRequestXML implementation symbols are `Get_Id=0x00478444`, `Get_Mimetype=0x00478568`, `Get_Encryption=0x004786A4`, `Get_Separator=0x004787F0`, `Get_Concator=0x0047893C`, `Get_ParamId=0x00478A84`, and `Get_IsNew=0x00478BC8`; setter symbols are adjacent as shown by the table. The separate WordRequestXML unit has a parallel `TXMLFieldType` implementation for Id, Mimetype, Encryption, Separator and Concator, with distinct addresses. The workflow now traces the actual getter/setter bodies and callers in both units.
 
 Important distinction: `GetXmlFieldInfo`'s observed calls at interface offsets `+0x1C`, `+0x28`, and `+0x88` are inherited XML-node operations (`GetCollection`, `GetHasChildNodes`, and `HasAttribute`), not `IXMLFieldType.Get_Id` or the image payload accessors. The typed-property trace must therefore follow the call sites in the correct caller (including `LoadDocument`) rather than infer that `GetXmlFieldInfo` invokes every property getter.
 
 This closes the interface-name mapping, not yet the payload-to-Writer mapping. The `signText`/image-field reconciliation remains count-only; it still does not identify which signData segment belongs to which signer or which Writer graphic is the target. No automatic Writer graphic mutation is authorized by this finding.
+
+## Final accessor-map correction — concrete slot targets versus TD32 names (2026-12-26)
+
+The complete interface-table artifact (workflow run `51907952078`,
+artifact `17895709492`) supersedes the earlier alternating getter/setter
+offset table. In particular, the first seven typed slots `+0xAC` through
+`+0xC4` point to TD32-labelled `Set_*` methods whose bodies follow the
+read-like XML attribute-node/value extraction path. The next six slots
+`+0xC8` through `+0xDC` point to TD32-labelled `Get_*` methods whose
+bodies call XMLRTL `TXMLNode.SetAttribute` with shifted attribute-name
+literals. Slot `+0xE0` points to `0x00478D04`, now added to the trace
+workflow but not yet resolved. The standalone `Get_Id` procedure at
+`0x00478444` is not a direct target in this interface VTable.
+
+Do not use the former table that described `+0xAC` as `Get_Id`,
+`+0xB0` as `Set_Id`, or subsequent alternating getter/setter slots.
+The concrete targets and observed body shapes are documented in the
+crosswalk section above. No parser semantics or image-to-signer mapping
+has been changed.
