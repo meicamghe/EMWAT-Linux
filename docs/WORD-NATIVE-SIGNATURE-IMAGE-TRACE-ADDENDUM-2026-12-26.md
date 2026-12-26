@@ -244,3 +244,14 @@ The existing parser/test fixture shows the native-style XML shape explicitly: an
 Accordingly, the most plausible reading of the native comparison is now `outer signText text/value == image TCaptionItem.fieldId`, not `signText.fieldId == image XML id`. In the disassembly, the optional-attribute item property at +0xB4 is compared directly with the current TCaptionItem property at +0xAC; the XML fixture and current parser map those values to the outer signText identifier and explicit image fieldId respectively. The earlier XML-id alternative is a rejected speculation unless the forthcoming raw helper trace proves otherwise.
 
 The current Python parser already extracts the outer signText text as a fallback identifier and matches it only to the image field's explicit `fieldId` attribute; it does not derive signer identity from the technical Start/End twin name or array order. Keep that behavior candidate-only until the collection +0xC0 return IID and the +0xAC/+0xB4 helper property keys are confirmed.
+
+## Working XML object graph for signText and nested caption items
+
+The control flow suggests the two collection interfaces play different roles rather than competing as alternative roots:
+
+1. Root TXMLWorddocumentType slot +0xC0 returns TXMLOptionalattributesType for the `optional-attributes` property (IID b45cd017-bc56-4543-af3f-78feb12719d8).
+2. The root collection's +0xC0 item method (0x00478DFC) is expected to return a TXMLCaptionType-like item. The GetCaptionItemFont loop calls item +0xAC and compares it with `signText`, then calls item +0xB4 and compares it with the current image TCaptionItem's +0xAC value.
+3. After the value match, the routine calls the matched item's +0xC4 method (0x0047A63C), then treats the returned interface as a collection: it calls +0xAC for a count and enumerates nested entries. The VTable shape of TXMLCaptionsType (IID 59ea4a02-3e68-4a6d-b795-8adf354fcf67) is a plausible match for this nested collection.
+4. The nested TXMLCaptionsType collection's +0xC0/+0xC4/+0xC8/+0xCC/+0xD0 methods are the targets 0x0047A25C/0x0047A3AC/0x0047A31C/0x0047A450/0x0047A4B8, which are now being traced to identify signer/caption item enumeration.
+
+This graph fits the observed XML fixture shape: an outer signText element carries the logical image-field identifier as its text, while nested signText/caption children carry caption text and formatting. It also explains why the native code compares the outer signText value to a property on the image item, then traverses a nested caption collection. Treat the item IIDs and exact property names as pending until the 0x00478DFC and 0x0047A63C bodies are decoded.
