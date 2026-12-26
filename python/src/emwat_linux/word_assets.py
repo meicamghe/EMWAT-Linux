@@ -51,6 +51,8 @@ class ExternalImageParameterReference:
 
 @dataclass(frozen=True)
 class SignerMetadataSlot:
+    """Signer text metadata only; technical image twin IDs never identify a signer."""
+
     index: int
     person: str = ""
     department: str = ""
@@ -58,6 +60,8 @@ class SignerMetadataSlot:
     index_unit: str = ""
     signature_number: str = ""
     behalf_name: str = ""
+    # Retained as a compatibility field. It is intentionally always None:
+    # SignOfSignerStartN/EndN is a technical marker, not signer identity.
     signature_image_field_index: int | None = None
     present_families: tuple[str, ...] = ()
     missing_families: tuple[str, ...] = ()
@@ -128,7 +132,7 @@ _IMAGE_EXTENSIONS = {
 }
 _SIGNER_FAMILIES = (
     "department", "person", "unit", "index_unit",
-    "signature_number", "behalf_name", "signature_image",
+    "signature_number", "behalf_name",
 )
 _MAX_SIGNER_SLOT = 19
 
@@ -414,12 +418,10 @@ def inspect_word_assets(
             family = signer_field.family
             if family in slot:
                 raise WriterAssetMappingError("duplicate_signer_metadata_field")
-            if family == "signature_image":
-                if not field.is_image:
-                    raise WriterAssetMappingError("signer_signature_field_not_image")
-                slot[family] = str(index)
-            else:
-                slot[family] = _text_value(field)
+            # Only signer text metadata is grouped into numeric slots.
+            # Signature image twin IDs are deliberately not interpreted as
+            # identity, even when their suffix resembles a signer index.
+            slot[family] = _text_value(field)
 
         if field.is_image:
             mimetype = (field.mimetype or "").casefold()
@@ -499,10 +501,7 @@ def inspect_word_assets(
             index_unit=slots.get(index, {}).get("index_unit", ""),
             signature_number=slots.get(index, {}).get("signature_number", ""),
             behalf_name=slots.get(index, {}).get("behalf_name", ""),
-            signature_image_field_index=(
-                int(slots[index]["signature_image"])
-                if "signature_image" in slots.get(index, {}) else None
-            ),
+            signature_image_field_index=None,
             present_families=tuple(
                 family for family in _SIGNER_FAMILIES
                 if family in slots.get(index, {})
