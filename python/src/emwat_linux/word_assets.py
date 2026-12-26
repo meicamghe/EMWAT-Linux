@@ -304,10 +304,10 @@ def _inspect_sign_text_fields(
         # Only the explicit same-document fieldId metadata may join a
         # signText node to an image field. Never synthesize identity from
         # SignOfSigner/SignOfSender Start-End technical field names.
-        native_field_id = str(attributes.get("fieldId", "")).strip()
-        if not native_field_id:
+        explicit_field_id = str(attributes.get("fieldId", "")).strip()
+        if not explicit_field_id:
             continue
-        image_field_indices.setdefault(native_field_id.casefold(), []).append(index)
+        image_field_indices.setdefault(explicit_field_id.casefold(), []).append(index)
 
     result: list[SignTextFieldMetadata] = []
     for source_id, xml_fragment in sources:
