@@ -1990,3 +1990,17 @@ The completed trace artifact `emwat-signature-xml-trace` from run `51903254673` 
 The Linux parser now preserves nested optional-attribute XML and unknown extension sections without interpreting or exposing their text. The asset inventory additionally records `signText` node field IDs, nested occurrence counts, and candidate WordConfig image-field indices. It prefers an explicit `fieldId` attribute when present; only when that attribute is absent does it fall back to the base identity represented by a twin pair such as `SignOfSenderStart†SignOfSenderEnd` or `SignOfSignerStart0†SignOfSignerEnd0`. This is a diagnostic matching rule, not proof that the XML attribute and native `IXMLFieldType.Id` are identical. It deliberately does not pair signData segments or select Writer graphic objects. The open diagnostic exposes this inventory under `image_asset_metadata.sign_text_fields`; `word_writer_evidence.fields[*].native_field_id` also reports an explicit `fieldId` attribute when present. Neither report includes caption text. The Python bridge workflow now runs the pytest-style local-diagnostics suite separately (17 tests), in addition to the 535 unittest cases.
 
 **Remaining gate:** resolve how the per-field `ImgFieldsList` path list is grouped against the `signText` occurrences, then prove how the resulting Word field result or cached graphic maps to the imported Writer field/anchor. `TDocumentCProperty.Index` is not a Writer graphic index and must not be used as one. Keep automatic graphic mutation disabled until that join is fixture-backed.
+
+
+## 2026-12-26 — per-field signText count gate and bounded picture-API search
+
+The diagnostic now reports `sign_text_reconciliation` for every signText field and each matching WordConfig image-field index. It compares the nested occurrence count with a candidate path count:
+- direct image-field payload: one candidate path when non-empty;
+- external image parameter: decoded segment count when decoding succeeds;
+- invalid or unavailable payload: count unavailable.
+
+Statuses are `count_match_candidate`, `count_mismatch`, `unavailable`, and `unmatched`. This is only the native count-gate check; it does not assign individual segment indices to fields, and the privacy metadata explicitly records `sign_text_segment_pairing_inferred=false`.
+
+The completed trace run `51905762732` (artifact `17896075332`) also searched the Word inline-picture API surface. It found the `Get_InlineShapes` getter (`0x0042CA50`) but no direct callers in the scanned modules and no `InlineShapes.AddPicture` call. Combined with the confirmed fallback `TStringList.Text → Field.Result.Range.Set_Text` path, this supports a Word field-result/refresh mechanism rather than direct picture-object insertion in the traced code. This remains a bounded finding: it does not rule out Word's own later field rendering or a component outside the scanned modules.
+
+Latest relevant tests: 535 Python unittest cases and 18 local-diagnostics pytest cases pass. The count reconciliation is diagnostic-only; the Writer mutation gate remains closed pending a same-document fixture that proves both field-to-image targets.
