@@ -272,7 +272,11 @@ def inspect_word_image_mapping(
         field_ambiguous = bool(
             identifier.first
             and identifier.second
-            and (offsets_ambiguous or ranges_overlap)
+            and (
+                offsets_ambiguous
+                or ranges_overlap
+                or bool(unmatched_starts or unmatched_ends)
+            )
         )
         for member in mapping_members:
             exact = tuple(name for name in graphic_names if name == member)
