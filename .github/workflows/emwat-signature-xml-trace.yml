@@ -497,6 +497,32 @@ jobs:
             parallel-re/signature-xml/word-image-field-com-dispatch-slots.md \
             0x2EC 0x2F0 --modules=ScanRequestXML
 
+      - name: Resolve the TWordViwer XML interface field assignment path
+        shell: bash
+        run: |
+          set -euo pipefail
+          out=parallel-re/signature-xml/viewer-interface-field
+          mkdir -p "$out"
+          # LoadDocument stores the XML-derived value into TWordViwer +0x40
+          # through this helper. Resolve the helper and all nearby XML names
+          # before assigning an interface type to the receiver used later by
+          # GetCaptionItemFont.
+          python tools/trace_pe_target.py analysis-input/EmwatMethods.bpl1 \
+            0x00401430 "$out/helper-00401430.md" 320 ret
+          python tools/scan_pe_pointer_refs.py analysis-input/EmwatMethods.bpl1 \
+            0x00401430 "$out/helper-pointer-refs-00401430.md"
+          python tools/trace_td32_callers.py analysis-input/EmwatMethods.bpl1 \
+            0x00401430 "$out/helper-callers-00401430.md" || true
+          python tools/decode_pe_strings.py analysis-input/EmwatMethods.bpl1 \
+            0x004B8348 0x004C287C 0x004C289C 0x004C2730 \
+            0x004C2718 0x004C26E0 0x004C2AB4 \
+            > "$out/viewer-xml-property-and-caption-strings.md"
+          # Preserve read/write direction for all TWordViwer +0x40/+0x48
+          # references; property helper calls may hide the actual assignment.
+          python tools/scan_td32_class_field_refs.py analysis-input/EmwatMethods.bpl1 \
+            TWordViwer "$out/viewer-field-40-48-read-write.md" \
+            --offsets 0x40 0x48
+
       - uses: actions/upload-artifact@v4
         if: always()
         with:
