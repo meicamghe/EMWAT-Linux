@@ -132,6 +132,23 @@ class WordImageMappingTests(unittest.TestCase):
         self.assertEqual(report.candidates, ())
         self.assertEqual(report.ambiguous_image_field_indices, (0,))
 
+    def test_overlapping_or_nested_candidate_ranges_are_ambiguous(self):
+        report = inspect_word_image_mapping(
+            config("<field id='AStart†AEnd' mimetype='image/png'/>"),
+            catalog(
+                field_names=("AStart", "AEnd", "AStart", "AEnd"),
+                field_offsets_by_index={0: 100, 1: 250, 2: 200, 3: 300},
+            ),
+        )
+        twin = report.twin_field_presence[0]
+        self.assertEqual(twin.range_status, "overlapping_ranges")
+        self.assertEqual(twin.candidate_pairs, ())
+        self.assertIsNone(twin.ordered_pair)
+        self.assertEqual(twin.unmatched_start_field_indices, (0, 2))
+        self.assertEqual(twin.unmatched_end_field_indices, (1, 3))
+        self.assertEqual(report.candidates, ())
+        self.assertEqual(report.ambiguous_image_field_indices, (0,))
+
     def test_duplicate_end_and_cross_marker_offsets_are_also_ambiguous(self):
         for names, offsets in (
             (
