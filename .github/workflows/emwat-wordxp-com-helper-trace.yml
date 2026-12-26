@@ -101,7 +101,8 @@ jobs:
               0x0062EC40, 0x0062F3A0, 0x0062F3E4, 0x0062F3E8,
               0x0062F394, 0x006302EC, 0x006302D0, 0x006302C4,
           )
-          package_report = out.parent / "wordxp-bpl-package-import-crosswalk.md"
+          package_report = Path("parallel-re/wordxp-com-helpers/wordxp-bpl-package-import-crosswalk.md")
+          package_report.parent.mkdir(parents=True, exist_ok=True)
           with package_report.open("w", encoding="utf-8") as report:
               subprocess.run([
                   sys.executable, "tools/scan_bpl_package_imports.py", binary,
