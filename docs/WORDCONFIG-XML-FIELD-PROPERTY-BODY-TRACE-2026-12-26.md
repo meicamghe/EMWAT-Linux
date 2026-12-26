@@ -1,0 +1,45 @@
+# WordConfig IXMLFieldType Property-Body Trace — 2026-12-26
+
+## Scope
+
+This note records the completed TD32 procedure traces from the `emwat-signature-xml-trace` workflow. It is a reverse-engineering observation only; it does not change signature payload parsing, signer identity, Writer object association, or graphic mutation behavior.
+
+## Confirmed procedure identities
+
+The WordConfigRequestXML `TXMLFieldType` procedures are present at these VAs:
+
+| Property | Getter | Setter |
+|---|---:|---:|
+| Id | `0x00478444` | `0x004784B8` |
+| Mimetype | `0x00478568` | `0x004785E8` |
+| Encryption | `0x004786A4` | `0x00478730` |
+| Separator | `0x004787F0` | `0x00478880` |
+| Concator | `0x0047893C` | `0x004789C8` |
+| ParamId | `0x00478A84` | `0x00478B10` |
+| IsNew | `0x00478BC8` | `0x00478C50` |
+
+The WordRequestXML unit contains parallel Encryption/Separator/Concator getter/setter implementations at `0x0061A6F0`, `0x0061A77C`, `0x0061A83C`, `0x0061A8CC`, `0x0061A988`, and `0x0061AA14`.
+
+## Important implementation anomaly — do not normalize away
+
+The getter bodies for Mimetype, Encryption, Separator, Concator, ParamId, and IsNew each prepare a local result buffer and call the thunk at `0x0044B4C0). The import crosswalk resolves that thunk to `xmlrtl230.bpl!TXMLNode.SetAttribute` (IAT `0x006302D0`), not `GetAttribute`. The adjacent `0x0044B4B0` thunk resolves to `TXMLNode.GetAttribute` (IAT `0x006302D8`). The Id getter at `0x00478444` instead dispatches through the object VMT at displacement `+0x20`.
+
+This is a material mismatch between the Delphi property getter names/signatures and the imported XML helper observed in their bodies. It is **not** sufficient evidence to rename the methods, infer the XML attribute values, or change the Python WordConfig parser. Possible explanations (including import/thunk attribution, interface ABI details, or unusual generated implementation) remain unresolved. The current trace does not prove that the getter result equals the XML `id`, `mimetype`, `encryption`, `separator`, `concator`, `paramId`, or `isNew` attribute value.
+
+The direct-call xref scan reports no direct immediate CALL references to these property methods; expected VMT/interface dispatches are not covered by that scan. The known `LoadDocument` and `GetCaptionItemFont` indirect call sites therefore need to be correlated with a validated interface table and runtime fixture, not inferred from slot offsets alone.
+
+## Signature-path implications
+
+- Keep the existing distinction between the WordConfig XML `id` attribute and optional `fieldId` metadata. This trace does not establish their equivalence.
+- Do not map either property value to a signer or to a signData segment.
+- Do not infer the two signers from image order, image index, field labels, or payload length.
+- Keep signData staging and the no-mutation gate unchanged until a same-document fixture proves the exact field-to-anchor-to-graphic association.
+
+## Next evidence required
+
+1. Reconstruct the relevant interface VTable from a correctly bounded PE/interface-table record, including the inherited slots and the exact implementation target for each property.
+2. Resolve the actual XML import table entries independently from the thunk names and verify the callee ABI for `GetAttribute` versus `SetAttribute`.
+3. Trace the full indirect-call register/stack state at the `LoadDocument` and `GetCaptionItemFont` call sites.
+4. Compare a known WordConfig XML fixture with runtime property values from the same document. Only then update parser semantics or field-to-signature mapping.
+
+No Writer graphic mutation or release/package build is authorized by this research note.
