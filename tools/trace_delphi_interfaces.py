@@ -154,7 +154,17 @@ def main():
                       f"- Raw entry: {blob[e:e+ENTRY_SIZE].hex(' ')}"]
             if vt and va_raw(vt) is not None:
                 lines.append("- VTable slots:")
-                for slot,target,desc in disasm_vtable(vt):
+                # XML data-binding interfaces have long generated accessor
+                # tables. Sample their complete relevant tail so that a
+                # receiver slot can be crosswalked to an exact thunk/body.
+                wide_interface_classes = {
+                    "TXMLAttributeType", "TXMLFieldType", "TXMLFieldsType",
+                    "TXMLWorddocumentType", "TXMLPermissionType",
+                    "TXMLSettingsType", "TXMLOptionalattributesType",
+                    "TXMLRequestedtypesType",
+                }
+                slot_limit = 60 if name in wide_interface_classes else 20
+                for slot,target,desc in disasm_vtable(vt, count=slot_limit):
                     lines.append(f"  - +0x{slot*4:02X}: 0x{target:08X} — {desc}")
         lines.append("")
     # Decode the concrete Delphi tkInterface RTTI record for IIPEditor.
