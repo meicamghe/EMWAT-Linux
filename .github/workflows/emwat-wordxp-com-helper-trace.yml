@@ -105,9 +105,10 @@ jobs:
           decoder = Cs(CS_ARCH_X86, CS_MODE_32)
           targets = (
               0x00403510, 0x00403488, 0x00403480, 0x00403528,
-              # TXMLWorddocumentType interface targets: not TD32-bounded;
-              # retain raw disassembly windows without guessing method names.
-              0x00473D81, 0x00473DA9, 0x00473DB1,
+              # All TXMLWorddocumentType interface thunk targets, kept separate
+              # from their implementation bodies and without guessed method labels.
+              0x00473D81, 0x00473D89, 0x00473D91, 0x00473D99, 0x00473DA1,
+              0x00473DA9, 0x00473DB1, 0x00473DB9, 0x00473DC1,
               0x00477584, 0x00477A34, 0x00477B00,
               0x004776C4, 0x0047780C, 0x004778C8,
               0x00477980, 0x0047763C, 0x00477780,
