@@ -61,3 +61,21 @@ The bounded symbol and indirect-call scan found `TWordDocument.Get_InlineShapes`
 4. Only after that crosswalk exists, construct a two-signer test using explicit same-document signer metadata and exact anchor associations.
 
 No Linux package, offline installer, or Release artifact was built or published by this trace.
+
+## Native FillImageField and XML field-info dispatch (2026-12-27)
+
+The successful signature XML trace artifact adds a more direct native Word field path:
+
+- FillTextField at 0x004BC980 calls FillImageField at 0x004BC30C from two branches (call sites 0x004BC9CB and 0x004BCA10). The call is therefore part of the native per-field fill path, not merely a diagnostic or print-only helper.
+- The TD32 signature for FillImageField explicitly accepts WordXP _Document and WordXP Field interface values, plus a UnicodeString, TStringList, and scalar arguments. The function makes late-bound/interface calls against the document receiver at VTable displacements +0x2F0 and +0x2EC (0x004BC504 and 0x004BC577). It also invokes methods on the supplied Field interface and returned interface objects at other displacements (+0x40, +0x20, +0x38). These displacements are recorded as call sites only; no method names are assigned without the external WordXP type-library/VTable evidence.
+- The FillImageField body contains multiple validation/branch paths, then calls document dispatch methods. The current trace does not identify a direct InlineShapes.AddPicture or InsertPicture call. This supports treating FillImageField as a native image-field processing routine, but it does not yet prove which Word object/property receives the final image.
+- GetXmlFieldInfo at 0x004BCA88 is a large, bounded TD32 procedure whose signature includes IXMLFieldType. Its direct callers include GetCaptionItemFont at 0x004C1A82 and 0x004C2329, GetDocFieldIndex, and FillImgFldsForPrint. The function itself also uses the Word document dispatch slots +0x2F0 and +0x2EC in its lookup/update path. Its role is XML field metadata lookup/coordination; the trace has not shown it to be the final picture insertion call.
+- The previous Get_InlineShapes-labelled WordXP wrapper remains unresolved: its DispInvoke descriptor names AttachedTemplate and describes a property-put call, so its symbol name is not sufficient evidence of InlineShapes acquisition or image insertion.
+
+### Updated investigation targets
+
+The next CI trace now decodes the native FillImageField string/data constants (including 0x004BC6D4 through 0x004BC95C and the GetXmlFieldInfo constants around 0x004BF9A0–0x004BFBF0). The WordXP helper trace also includes TWordDocument.Get_Fields at 0x0042B55C and expands the symbol search for WordXP Fields/Field wrappers. These are intended to resolve the document-side dispatch and field collection contract; until the results are available, +0x2F0/+0x2EC remain unnamed.
+
+### Safety boundary
+
+Neither the FillImageField call chain nor GetXmlFieldInfo currently proves a one-to-one mapping from a decoded signData segment to a particular Word Field and Writer graphic. Keep the production Writer mutation disabled. The accepted-path segment ordinal remains distinct from Word Fields collection position and Writer twin occurrence; signer identity remains unknown unless explicit same-document metadata and exact field-anchor association agree.
