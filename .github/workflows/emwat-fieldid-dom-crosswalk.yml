@@ -62,8 +62,14 @@ jobs:
               nul = raw.split(b'\x00', 1)[0]
               n = raw[0]
               short = raw[1:1+n] if 0 < n <= 80 else b''
+              wide = raw.split(b'\\x00\\x00', 1)[0]
+              try:
+                  utf16 = wide.decode('utf-16le')
+              except UnicodeDecodeError:
+                  utf16 = ''
               return (f"0x{va:08X} raw={raw[:48].hex()} "
-                      f"cstr={printable(nul)!r} shortstr={printable(short)!r}")
+                      f"cstr={printable(nul)!r} shortstr={printable(short)!r} "
+                      f"utf16le={utf16!r}")
 
           targets = (
               "0x00403510", "0x00403488", "0x00403480", "0x00403528",
@@ -85,8 +91,10 @@ jobs:
           rows = ["# FieldId DOM helper crosswalk", "",
                   "Raw disassembly windows are bounded evidence, not verified function boundaries.", "",
                   "## Delphi XML attribute-name literals", ""]
-          for va in (0x00479278, 0x0047932C, 0x0061B048, 0x0061B0FC,
-                     0x004795D4, 0x00479688, 0x0061B234, 0x0061B2E8):
+          for va in (0x00479144, 0x004791F4,
+                     0x00479278, 0x0047932C, 0x0061AF14, 0x0061AFC4,
+                     0x0061B048, 0x0061B0FC, 0x004795D4, 0x00479688,
+                     0x0061B234, 0x0061B2E8):
               rows.append("- " + dump_string(va))
           rows += ["", "## Runtime helper windows", ""]
           for target in (0x00403510, 0x00403488, 0x00403480, 0x00403528,
