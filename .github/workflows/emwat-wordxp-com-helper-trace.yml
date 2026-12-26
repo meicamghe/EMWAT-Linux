@@ -1,0 +1,87 @@
+name: EMWAT WordXP COM helper trace
+
+on:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: emwat-wordxp-com-helper-${{ github.ref }}-${{ github.sha }}
+  cancel-in-progress: false
+
+jobs:
+  trace-wordxp-com-helpers:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pip install pefile capstone
+      - name: Trace Delphi COM helper implementations in parallel
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p parallel-re/wordxp-com-helpers
+          python - <<'PY'
+          from concurrent.futures import ThreadPoolExecutor, as_completed
+          from pathlib import Path
+          import subprocess
+          import sys
+
+          binary = "analysis-input/EmwatMethods.bpl1"
+          out = Path("parallel-re/wordxp-com-helpers")
+          targets = (
+              "0x00403510", "0x00403488", "0x00403480", "0x00403528",
+              "0x0042CA50", "0x0042ABA0",
+          )
+
+          def trace(address):
+              safe = address.replace("0x", "")
+              subprocess.run([
+                  sys.executable, "tools/trace_td32_procedure.py",
+                  binary, address, str(out / f"procedure-{safe}.md")
+              ], check=True)
+              subprocess.run([
+                  sys.executable, "tools/trace_td32_callers.py",
+                  binary, address, str(out / f"callers-{safe}.md")
+              ], check=True)
+              return address
+
+          with ThreadPoolExecutor(max_workers=6) as pool:
+              futures = [pool.submit(trace, address) for address in targets]
+              for future in as_completed(futures):
+                  print("traced helper and direct callers:", future.result())
+
+          subprocess.run([
+              sys.executable, "tools/list_td32_symbols.py", binary,
+              "Get_InlineShapes", "Get_Fields", "TWordDocument", "InlineShapes",
+              "AddPicture", "InsertPicture"
+          ], check=True, stdout=(out / "wordxp-com-symbol-index.md").open("w"))
+
+          # Capture the bounded WordXP interface call surface without assigning
+          # method names from offsets; receiver IID/type evidence is required.
+          subprocess.run([
+              sys.executable, "tools/scan_td32_indirect_vtable_calls.py",
+              binary, str(out / "wordxp-com-indirect-slots.md"),
+              "0x20", "0x24", "0x28", "0x2C", "0x30", "0x34",
+              "0x38", "0x3C", "0x40", "0x44", "0x48", "0x4C",
+              "0x50", "0x54", "0x58", "0x5C", "0x60", "0x64",
+              "0x68", "0x6C", "0x70", "0x74", "0x78", "0x7C",
+              "0x80", "0x84", "0x88", "0x8C", "0x90", "0x94",
+              "0x98", "0x9C", "0xA0", "0xA4", "0xA8", "0xAC",
+              "0xB0", "0xB4", "0xB8", "0xBC", "0xC0", "0xC4",
+              "0xC8", "0xCC", "0xD0", "0xD4", "0xD8", "0xDC",
+              "--modules=EmwatConsts"
+          ], check=True)
+          PY
+      - name: Upload WordXP COM helper trace
+        uses: actions/upload-artifact@v4
+        with:
+          name: emwat-wordxp-com-helper-trace
+          path: parallel-re/wordxp-com-helpers/
+          if-no-files-found: error
+          retention-days: 30
