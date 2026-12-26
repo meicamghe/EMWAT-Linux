@@ -13,7 +13,9 @@ TARGET_CLASSES = (
     "TEmwatMethod", "TEditWordDocument", "TScanDocument", "TWordViwer", "TEDPController",
     "TXMLResponseScanType", "TXMLScanedImageType", "TXMLConfigType", "TXMLOutputType",
     "TEmwatDocPrintHandler", "TWordDocument", "TXMLFieldType", "TXMLFieldsType", "TWordFields", "TWordField",
-    "TWordFieldCollection", "TWordRange", "TWordSelection", "TCaptionItem", "T7zArchive", "T7zPlugin", "T7zInArchive", "T7zOutArchive",
+    "TWordFieldCollection", "TWordRange", "TWordSelection", "TCaptionItem",
+    "TImageEnIO", "TImageEnView", "TImageEnProc", "TImageEnMIO",
+    "T7zArchive", "T7zPlugin", "T7zInArchive", "T7zOutArchive",
 )
 SLOTS = tuple(range(0x00, 0x300, 4))
 VMT_SELF = -88
