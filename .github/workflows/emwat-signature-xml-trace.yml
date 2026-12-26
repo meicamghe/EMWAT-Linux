@@ -407,7 +407,7 @@ jobs:
       - name: Trace native Word image-field update routines
         shell: bash
         run: |
-          for target in 0x004BC30C 0x004BC980; do
+          for target in 0x004C0410 0x004BC30C 0x004BC980; do
             suffix="${target#0x}"
             python tools/trace_td32_procedure.py analysis-input/EmwatMethods.bpl1 \
               "$target" "parallel-re/signature-xml/procedure-$suffix.md" || true
@@ -424,6 +424,8 @@ jobs:
             0x004BC938 0x004BC95C 0x004BFA0C 0x004BFA20 \
             0x004BFA50 0x004BFA84 0x004BF9A0 0x004BF9B0 \
             0x004BF9DC 0x004BFB50 0x004BFBF0 \
+            0x004C04DC 0x004C0510 0x004C052C \
+            0x004C25C4 0x004C260C 0x004C2718 0x004C287C \
             > parallel-re/signature-xml/native-image-field-literals.md
       - name: Resolve XML item-to-node conversion and lookup slots
         shell: bash
