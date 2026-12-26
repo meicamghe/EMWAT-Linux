@@ -275,6 +275,8 @@ jobs:
               # TXMLCaptionsType collection methods and their item return path.
               "0x0047A25C", "0x0047A3AC", "0x0047A31C",
               "0x0047A450", "0x0047A4B8",
+              # Root optional-attributes collection: Add/Insert/Get_Item targets.
+              "0x00478DFC", "0x00478EA0", "0x00478F08",
               "0x0044B630", "0x0044B640", "0x0044B648", "0x0044B650",
               "0x004C009C", "0x004C02EC", "0x004C0410", "0x004C17CC", "0x004BC2C4",
               "0x004C19C0", "0x004C2B20", "0x004C436C", "0x004C4D64", "0x004BFDB0",
@@ -306,6 +308,7 @@ jobs:
               "0x0047A598", "0x0047A63C", "0x0047A6A4",
               "0x0047A25C", "0x0047A3AC", "0x0047A31C",
               "0x0047A450", "0x0047A4B8",
+              "0x00478DFC", "0x00478EA0", "0x00478F08",
               "0x0044B630", "0x0044B640", "0x0044B648", "0x0044B650",
           )
           jobs = []
