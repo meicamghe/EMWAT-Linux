@@ -2015,7 +2015,7 @@ The `IXMLFieldType` interface VTable for the WordConfigRequestXML implementation
 | `+0xDC` | `Get_IsNew` (`0x00478BC8`) | calls `TXMLNode.SetAttribute` with literal `paramId` |
 | `+0xE0` | `0x00478D04` | not yet traced |
 
-The corresponding WordConfigRequestXML implementation symbols are `Get_Id=0x00478444`, `Get_Mimetype=0x00478568`, `Get_Encryption=0x004786A4`, `Get_Separator=0x004787F0`, `Get_Concator=0x0047893C`, `Get_ParamId=0x00478A84`, and `Get_IsNew=0x00478BC8`; setter symbols are adjacent as shown by the table. The separate WordRequestXML unit has a parallel `TXMLFieldType` implementation for Id, Mimetype, Encryption, Separator and Concator, with distinct addresses. The workflow now traces the actual getter/setter bodies and callers in both units.
+The TD32 procedure labels are not reliable semantic names for this interface mapping: the read-like attribute-node/value extraction group is named `Set_*`, while the setter-shaped `TXMLNode.SetAttribute` group is named `Get_*`. The standalone `Get_Id=0x00478444` body is not a direct target in this interface VTable. The separate WordRequestXML unit has a parallel `TXMLFieldType` implementation for Id, Mimetype, Encryption, Separator and Concator, with distinct addresses. The workflow now traces the actual getter/setter bodies and callers in both units.
 
 Important distinction: `GetXmlFieldInfo`'s observed calls at interface offsets `+0x1C`, `+0x28`, and `+0x88` are inherited XML-node operations (`GetCollection`, `GetHasChildNodes`, and `HasAttribute`), not `IXMLFieldType.Get_Id` or the image payload accessors. The typed-property trace must therefore follow the call sites in the correct caller (including `LoadDocument`) rather than infer that `GetXmlFieldInfo` invokes every property getter.
 
