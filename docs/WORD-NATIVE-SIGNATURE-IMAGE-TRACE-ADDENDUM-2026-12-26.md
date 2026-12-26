@@ -138,3 +138,18 @@ The 32-byte TCaptionItem dynamic-array record still has no class VMT candidate, 
 ## Clarification: TCaptionItem copy width is not yet a proven record size
 
 The 4C2B20 body copies eight dwords from the input pointer into a local block and then consumes those values separately. This is consistent with a 32-byte TCaptionItem record, but the copy width alone does not prove that it is one record rather than a packed group of values. Likewise, the current VMT scan's failure to find a TCaptionItem class VMT is a bounded negative result, not proof that the runtime receiver is not an object/interface wrapper. Keep the runtime receiver identity and exact record layout open until the full caller data flow and RTTI/type evidence agree.
+
+## Receiver contract exposed by AddImagesToDoc and GetCaptionItemFont (2026-12-27)
+
+The completed native-image literal trace resolves the AddImagesToDoc selector at 0x004C0510 as the UTF-16LE string image/*. At 0x004C0452, AddImagesToDoc calls VTable slot +0xB0 on ESI (the same receiver later passed as the first stack argument to GetCaptionItemFont), converts the returned value to a string, and compares it with image/*. Only the matching branch calls GetCaptionItemFont at 0x004C048C.
+
+GetCaptionItemFont then calls slots +0xC0, +0xB8, and +0xB4 on that same receiver to obtain the value compared with signData, the separator, and the encryption value respectively. Therefore this receiver's observable contract is a field-metadata interface with at least these getters:
+
+- +0xB0 -> mimetype (returned value compared with image/*)
+- +0xB4 -> encryption
+- +0xB8 -> separator
+- +0xC0 -> paramId (compared with signData)
+
+This receiver contract matches the expected shape of the separate WordRequestXML TXMLFieldType interface (IID d9fbc309-e026-431e-a640-0b7476f0ef44), not the WordConfigRequestXML IXMLFieldType interface whose same numeric slots are setters. The exact WordRequestXML VTable target-to-method crosswalk is being checked with the expanded 60-slot interface artifact; until that artifact confirms it, retain this as a receiver-contract match rather than an asserted IID identity.
+
+The AddImagesToDoc signature also carries a distinct WordConfigRequestXML IXMLFieldType parameter. This indicates two separate XML field-item domains participate in the bridge: the receiver used for mimetype/paramId/separator/encryption, and a separate configuration field interface. Do not merge their IDs or assume their interface identities are interchangeable.
