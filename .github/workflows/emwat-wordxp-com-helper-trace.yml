@@ -216,18 +216,21 @@ jobs:
           # Raw bytes remain authoritative; string/GUID interpretations are candidates.
           import uuid
           data_refs = (
-              ("root-status-property-name", 0x0047762C, "string"),
-              ("root-viewmode-property-name", 0x004776B4, "string"),
-              ("root-settings-property-name", 0x004778A0, "string"),
-              ("root-settings-interface-iid", 0x004778B8, "guid"),
-              ("root-fields-property-name", 0x0047795C, "string"),
-              ("root-fields-interface-iid", 0x00477970, "guid"),
-              ("root-optionalattributes-property-name", 0x00477A14, "string"),
-              ("root-optionalattributes-interface-iid", 0x00477A24, "guid"),
-              ("root-requestedtypes-property-name", 0x00477AC8, "string"),
-              ("root-requestedtypes-interface-iid", 0x00477AF0, "guid"),
-              ("root-permission-property-name", 0x00477B94, "string"),
-              ("root-permission-interface-iid", 0x00477BB4, "guid"),
+              ("root-proc-00477584-key", 0x0047762C, "string"),
+              ("root-proc-004776C4-key", 0x0047776C, "string"),
+              ("root-proc-0047763C-key", 0x004776B4, "string"),
+              ("root-proc-00477780-key", 0x004777F8, "string"),
+              ("root-proc-0047780C-key", 0x004778A0, "string"),
+              ("root-proc-0047780C-iid", 0x004778B8, "guid"),
+              ("root-proc-004778C8-key", 0x0047795C, "string"),
+              ("root-proc-004778C8-iid", 0x00477970, "guid"),
+              ("root-proc-00477980-key", 0x00477A14, "string"),
+              ("root-proc-00477980-iid", 0x00477A24, "guid"),
+              ("root-proc-00477A34-key", 0x00477AC8, "string"),
+              ("root-proc-00477A34-iid", 0x00477AF0, "guid"),
+              ("root-proc-00477B00-key", 0x00477B94, "string"),
+              ("root-proc-00477B00-iid", 0x00477BB4, "guid"),
+              ("root-proc-00477780-extra-key", 0x004777F8, "string"),
           )
           data_lines = ["# XML document interface referenced data", "",
                         "Raw bytes are authoritative; decoded strings/GUIDs are candidate interpretations.", ""]
