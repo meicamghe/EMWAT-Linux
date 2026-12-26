@@ -117,6 +117,21 @@ class WordAssetMappingTests(unittest.TestCase):
         self.assertFalse(hasattr(inventory.sign_text_fields[0], "segment_index"))
         self.assertFalse(hasattr(inventory.sign_text_fields[0], "target_name"))
 
+    def test_prefers_native_field_id_over_twin_field_name_base(self):
+        xml = (
+            "<word-document><fields>"
+            "<field id='OtherImageStart&#8224;OtherImageEnd' "
+            "fieldId='SignOfSender' mimetype='image/*' encryption='base64'/>"
+            "</fields><optional-attributes><attribute id='caption-config'>"
+            "<content><captions>"
+            "<signText>SignOfSender<signText>caption</signText></signText>"
+            "</captions></content></attribute></optional-attributes></word-document>"
+        )
+        inventory = inspect_word_assets(config(xml))
+        self.assertEqual(len(inventory.sign_text_fields), 1)
+        self.assertEqual(inventory.sign_text_fields[0].field_id, "SignOfSender")
+        self.assertEqual(inventory.sign_text_fields[0].matching_image_field_indices, (0,))
+
     def test_accepts_generic_image_mime_for_unresolved_external_parameter(self):
         inventory = inspect_word_assets(config(
             "<word-document><fields>"
