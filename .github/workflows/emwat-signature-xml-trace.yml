@@ -28,6 +28,8 @@ jobs:
             TXMLFieldType TXMLFieldsType TXMLCaptionType TXMLCaptionsType \
             TXMLContentType TXMLStyleType IXMLFieldType TWordViwer \
             Get_Mimetype Get_Encryption Get_Separator Get_ParamId \
+            TImageEnIO TImageEnView TImageEnProc TImageEnMIO \
+            LoadFromFile SaveToFileJpeg SaveToFile \
             GetXmlFieldInfo FillField AddImagesToDoc GetCaptionItemFont GetCaptionItems \
             EmbedTextToImage ProcessWords FillMSWFields SetFieldValue FillImgFldsForPrint \
             WordAppDocumentBeforeClose CollectFieldsSets GetDocFieldIndex FillTwinFields \
