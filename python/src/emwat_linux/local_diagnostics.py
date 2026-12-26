@@ -132,7 +132,7 @@ def _image_asset_metadata(
     asset_inventory: object | None,
     external_parameter_bindings: object | None,
 ) -> dict[str, object] | None:
-    """Return image payload lengths/presence only; never serialize image or signData bytes."""
+    """Return value-free image/signText counts; never serialize image or signData bytes."""
     if asset_inventory is None:
         return None
 
