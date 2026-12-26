@@ -236,3 +236,11 @@ This is a further native relationship between the matched signText metadata and 
 ## Python join key review is gated on raw XML attribute keys
 
 The current Python `_inspect_sign_text_fields` candidate join compares `signText.fieldId` with the image field's explicit `fieldId` attribute. The native disassembly instead compares the value returned by optional-attribute item slot +0xB4 with the value returned by the current TCaptionItem slot +0xAC. If the generic XML helpers resolve these to `fieldId` and `id` respectively, the correct parser join will be `signText.fieldId` -> image field XML `id` (WordConfigField.field_id), not image field `fieldId`. That change is intentionally deferred until the 0x0044B640/0x0044B648 helper bodies and collection/item IID transitions confirm the raw attribute keys. The current parser remains candidate-only and no signer identity is assigned.
+
+## Join-key refinement from the captured XML shape (2026-12-27)
+
+The existing parser/test fixture shows the native-style XML shape explicitly: an outer `<signText>` element contains the logical field identifier as its text (for example `SignOfSender`), and a nested `<signText>` child contains the caption text. The corresponding image `<field>` carries a separate explicit `fieldId="SignOfSender"` attribute while its XML `id` contains the technical Start/End twin name.
+
+Accordingly, the most plausible reading of the native comparison is now `outer signText text/value == image TCaptionItem.fieldId`, not `signText.fieldId == image XML id`. In the disassembly, the optional-attribute item property at +0xB4 is compared directly with the current TCaptionItem property at +0xAC; the XML fixture and current parser map those values to the outer signText identifier and explicit image fieldId respectively. The earlier XML-id alternative is a rejected speculation unless the forthcoming raw helper trace proves otherwise.
+
+The current Python parser already extracts the outer signText text as a fallback identifier and matches it only to the image field's explicit `fieldId` attribute; it does not derive signer identity from the technical Start/End twin name or array order. Keep that behavior candidate-only until the collection +0xC0 return IID and the +0xAC/+0xB4 helper property keys are confirmed.
