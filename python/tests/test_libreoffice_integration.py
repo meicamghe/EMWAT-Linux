@@ -2137,9 +2137,9 @@ class LibreOfficeIntegrationTests(unittest.TestCase):
                     ">I", zlib.crc32(body) & 0xFFFFFFFF
                 )
             return (
-                b"\\x89PNG\\r\\n\\x1a\\n"
+                b"\x89PNG\r\n\x1a\n"
                 + chunk(b"IHDR", struct.pack(">IIBBBBB", 1, 1, 8, 2, 0, 0, 0))
-                + chunk(b"IDAT", zlib.compress(b"\\x00" + bytes((red, green, blue))))
+                + chunk(b"IDAT", zlib.compress(b"\x00" + bytes((red, green, blue))))
                 + chunk(b"IEND", b"")
             )
 
