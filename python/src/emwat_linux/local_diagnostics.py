@@ -199,6 +199,35 @@ def _image_asset_metadata(
             **_external_parameter_decode_metadata(binding),
         })
 
+    sign_text_fields: list[dict[str, object]] = []
+    for item in getattr(asset_inventory, "sign_text_fields", ()):
+        field_id = getattr(item, "field_id", None)
+        source_id = getattr(item, "source_id", None)
+        occurrence_count = getattr(item, "occurrence_count", None)
+        text_lengths = getattr(item, "occurrence_text_lengths", None)
+        matching_indices = getattr(item, "matching_image_field_indices", None)
+        if (
+            not isinstance(field_id, str)
+            or not field_id
+            or not isinstance(source_id, str)
+            or not source_id
+            or type(occurrence_count) is not int
+            or occurrence_count < 0
+            or not isinstance(text_lengths, tuple)
+            or any(type(length) is not int or length < 0 for length in text_lengths)
+            or len(text_lengths) != occurrence_count
+            or not isinstance(matching_indices, tuple)
+            or any(type(index) is not int or index < 0 for index in matching_indices)
+        ):
+            raise TypeError("invalid_sign_text_metadata")
+        sign_text_fields.append({
+            "field_id": field_id,
+            "source_id": source_id,
+            "occurrence_count": occurrence_count,
+            "occurrence_text_lengths": list(text_lengths),
+            "matching_image_field_indices": list(matching_indices),
+        })
+
     image_errors: list[dict[str, object]] = []
     for item in getattr(asset_inventory, "image_errors", ()):
         field_index = getattr(item, "field_index", None)
@@ -230,6 +259,8 @@ def _image_asset_metadata(
         "image_errors": image_errors,
         "empty_image_field_indices": list(empty_indices),
         "unresolved_external_parameters": unresolved_metadata,
+        "sign_text_field_count": len(sign_text_fields),
+        "sign_text_fields": sign_text_fields,
     }
 
 
@@ -445,6 +476,8 @@ class LocalDiagnosticCollector:
                 "writer_anchor_text_included": False,
                 "image_payload_metadata_included": asset_inventory is not None,
                 "image_payload_format_diagnostics_included": asset_inventory is not None,
+                "sign_text_field_metadata_included": asset_inventory is not None,
+                "sign_text_caption_values_included": False,
                 "native_special_field_values_included": False,
                 "native_special_field_metadata_included": word_config_fields is not None,
                 "signature_field_pair_metadata_included": word_config_fields is not None,
