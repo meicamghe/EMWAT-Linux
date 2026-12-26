@@ -14,7 +14,7 @@ concurrency:
 jobs:
   trace-xml-field-contract:
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -452,15 +452,20 @@ jobs:
       - name: Trace generic XML DOM thunks and actual IXMLFieldType accessors
         shell: bash
         run: |
-          for target in 0x0044B498 0x0044B4A0 0x0044B4B0 0x0044B4D8 0x0044B488 0x0044B5A0 0x0044B5B0 0x0044B5C8 0x0044B5D0 0x0044B5E0; do
+          targets=(
+            0x0044B498 0x0044B4A0 0x0044B4B0 0x0044B4D8 0x0044B488
+            0x0044B5A0 0x0044B5B0 0x0044B5C8 0x0044B5D0 0x0044B5E0
+          )
+          printf '%s\\n' "${targets[@]}" | xargs -r -n1 -P4 bash -c '
+            target="$1"
             suffix="${target#0x}"
             python tools/trace_td32_procedure.py analysis-input/EmwatMethods.bpl1 \
               "$target" "parallel-re/signature-xml/xml-dom-thunk-$suffix.md" --skip-data || true
             python tools/trace_td32_callers.py analysis-input/EmwatMethods.bpl1 \
               "$target" "parallel-re/signature-xml/xml-dom-thunk-callers-$suffix.md" || true
-          done
+          ' _
 
-      - name: Trace actual WordConfig IXMLFieldType property methods
+      - name: Trace WordConfig and WordRequest XML field/collection methods
         shell: bash
         run: |
           targets=(
@@ -477,13 +482,14 @@ jobs:
             0x0061A83C 0x0061A8CC
             0x0061A988 0x0061AA14
           )
-          for target in "${targets[@]}"; do
+          printf '%s\\n' "${targets[@]}" | xargs -r -n1 -P4 bash -c '
+            target="$1"
             suffix="${target#0x}"
             python tools/trace_td32_procedure.py analysis-input/EmwatMethods.bpl1 \
               "$target" "parallel-re/signature-xml/field-property-$suffix.md" --skip-data || true
             python tools/trace_td32_callers.py analysis-input/EmwatMethods.bpl1 \
               "$target" "parallel-re/signature-xml/field-property-callers-$suffix.md" || true
-          done
+          ' _
 
       - name: Trace Word-side image-field dispatch and COM slots
         shell: bash
