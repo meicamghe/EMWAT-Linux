@@ -206,3 +206,13 @@ The method is not named LoadFromFile solely from its path argument; it remains a
 - `TXMLCaptionsType`: class VMT 0x00476368; interface-table pointer 0x0047E3A0; IOffset 0x70; IXMLCaptionsType VTable 0x00476218; IID 59ea4a02-3e68-4a6d-b795-8adf354fcf67.
 
 The interface pointers are therefore adjusted by +0x70 from their concrete class instances. Any provenance trace must distinguish the class-instance pointer, the adjusted interface pointer, and the `TCaptionItem` value passed to the Wordviewer routine.
+
+## Native same-document signText-to-image-field comparison discovered (2026-12-27)
+
+The full GetCaptionItemFont body exposes a second, independent traversal after the image payload is loaded. It enumerates a collection obtained from TWordViewer+0x40 through root-interface slot +0xC0; it obtains the collection count through +0xAC and each item through collection slot +0xC0. For each item it calls item slot +0xAC and compares the returned string with the literal `signText` at 0x004C287C. When that comparison matches, it calls item slot +0xB4 and compares the returned string with item slot +0xAC on the current TCaptionItem receiver.
+
+This is a native same-document value-to-value join, not an ordering heuristic: a `signText` item property is compared directly with a property of the current image/caption item. The leading interpretation is `signText.fieldId == imageItem.id`, because the two compared values are read from the signText item and the current TCaptionItem respectively, and the code uses the explicit `signText` discriminator. The exact attribute keys returned by +0xAC and +0xB4 are still pending the helper-body trace, so the fieldId/id labels remain provisional until 0x0044B648 and 0x0044B640 are decoded.
+
+The interface-table evidence fits this traversal: TXMLCaptionsType has collection slots +0xAC/+0xC0, while TXMLCaptionType has item slots +0xAC/+0xB4 and the MIME/encryption/separator/paramId accessors used by AddImagesToDoc/GetCaptionItemFont. The next trace also checks the IntfCast GUIDs at the root +0xC0 and collection +0xC0 boundaries to prove the concrete collection and item IIDs.
+
+This is the first native evidence of the exact same-document metadata join needed for signature ownership. It does not yet identify the final Writer graphic anchor; that remains a separate mapping stage. No Writer graphic is modified based on this finding until the raw property names and both IID transitions are confirmed.
