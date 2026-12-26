@@ -25,7 +25,9 @@ jobs:
         run: |
           mkdir -p parallel-re/signature-xml
           python tools/list_td32_symbols.py analysis-input/EmwatMethods.bpl1 \
-            TXMLFieldType TXMLFieldsType IXMLFieldType TWordViwer \
+            TXMLFieldType TXMLFieldsType TXMLCaptionType TXMLCaptionsType \
+            TXMLContentType TXMLStyleType IXMLFieldType TWordViwer \
+            Get_Mimetype Get_Encryption Get_Separator Get_ParamId \
             GetXmlFieldInfo FillField AddImagesToDoc GetCaptionItemFont GetCaptionItems \
             EmbedTextToImage ProcessWords FillMSWFields SetFieldValue FillImgFldsForPrint \
             WordAppDocumentBeforeClose CollectFieldsSets GetDocFieldIndex FillTwinFields \
