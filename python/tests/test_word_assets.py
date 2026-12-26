@@ -231,7 +231,9 @@ class WordAssetMappingTests(unittest.TestCase):
         self.assertEqual(inventory.signer_slots[0].index_unit, "Index unit")
         self.assertEqual(inventory.signer_slots[0].signature_number, "7")
         self.assertEqual(inventory.signer_slots[0].behalf_name, "For another")
-        self.assertEqual(inventory.signer_slots[19].signature_image_field_index, 6)
+        self.assertIsNone(inventory.signer_slots[19].signature_image_field_index)
+        # The technical twin marker remains on the image asset itself; its
+        # numeric suffix must not bind that image to signer slot 19.
         self.assertEqual(inventory.signer_slots[1].person, "")
         self.assertEqual(inventory.images[0].data, b"\x01\x02\x03")
         self.assertEqual(inventory.images[0].mimetype, "image/png")
@@ -272,7 +274,9 @@ class WordAssetMappingTests(unittest.TestCase):
         self.assertEqual(inventory.images[1].start_field_id, "SignOfSignerStart0")
         self.assertEqual(inventory.images[1].end_field_id, "SignOfSignerEnd0")
         self.assertEqual(inventory.images[1].data, b"\x01\x02\x03")
-        self.assertEqual(inventory.signer_slots[0].signature_image_field_index, 1)
+        self.assertIsNone(inventory.signer_slots[0].signature_image_field_index)
+        # signData and SignOfSignerN markers are separate structures until
+        # same-document signText/field-anchor evidence proves their join.
         self.assertEqual(inventory.unresolved_external_parameter_fields, ((0, "signData"),))
         self.assertEqual(inventory.empty_image_field_indices, ())
         reference = inventory.external_image_parameters[0]
