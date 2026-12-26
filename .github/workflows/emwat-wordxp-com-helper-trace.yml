@@ -39,6 +39,9 @@ jobs:
               "0x0042CA50", "0x0042ABA0", "0x0042C958", "0x0042C9B0",
               # Implementations reached by TXMLWorddocumentType root-interface thunks.
               "0x00477584", "0x00477A34", "0x00477B00",
+              # Remaining TXMLWorddocumentType interface thunk targets.
+              "0x004776C4", "0x0047780C", "0x004778C8",
+              "0x00477980", "0x0047763C", "0x00477780",
           )
 
           def trace(address):
@@ -106,6 +109,8 @@ jobs:
               # retain raw disassembly windows without guessing method names.
               0x00473D81, 0x00473DA9, 0x00473DB1,
               0x00477584, 0x00477A34, 0x00477B00,
+              0x004776C4, 0x0047780C, 0x004778C8,
+              0x00477980, 0x0047763C, 0x00477780,
           )
           package_import_targets = (
               0x0062EC40, 0x0062F3A0, 0x0062F3E4, 0x0062F3E8,
