@@ -117,6 +117,21 @@ class WordImageMappingTests(unittest.TestCase):
         self.assertEqual(twin.range_status, "offsets_unavailable")
         self.assertEqual(twin.candidate_pairs, ())
 
+    def test_duplicate_anchor_offsets_are_ambiguous_not_tiebroken_by_enumeration(self):
+        report = inspect_word_image_mapping(
+            config("<field id='AStart†AEnd' mimetype='image/png'/>"),
+            catalog(
+                field_names=("AStart", "AEnd", "AStart", "AEnd"),
+                field_offsets_by_index={0: 100, 1: 180, 2: 100, 3: 280},
+            ),
+        )
+        twin = report.twin_field_presence[0]
+        self.assertEqual(twin.range_status, "offsets_ambiguous")
+        self.assertEqual(twin.candidate_pairs, ())
+        self.assertIsNone(twin.ordered_pair)
+        self.assertEqual(report.candidates, ())
+        self.assertEqual(report.ambiguous_image_field_indices, (0,))
+
     def test_twin_pairs_follow_document_offsets_not_field_enumeration(self):
         report = inspect_word_image_mapping(
             config(
