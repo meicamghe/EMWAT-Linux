@@ -17,8 +17,9 @@ The bounded helper disassembly shows that the WordXP helper addresses are import
 | `0x0044B488` | `0x006302EC` | `xmlrtl230.bpl!@Xml@Xmldoc@TXMLNode@GetAttributeNodes$qqrv` |
 | `0x0044B4C0` | `0x006302D0` | `xmlrtl230.bpl!@Xml@Xmldoc@TXMLNode@SetAttribute$qqrx20System@UnicodeStringrx17System@OleVariant` |
 | `0x0044B4D8` | `0x006302C4` | `xmlrtl230.bpl!@Xml@Xmldoc@TXMLNode@GetChildNodes$qqrv` |
+| `0x00401430` | `0x0062EC40` | `rtl230.bpl!@System@@IntfCast$qqrr44System@%DelphiInterface$17System@IInterface%x44System@%DelphiInterface$17System@IInterface%rx5_GUID` |
 
-A subsequent workflow run exposed an address-map collision in the trace itself. When the FirstThunk-derived map and `pefile entry.address` map were merged, a later entry could overwrite an earlier symbol at the same numeric key. Separating ordinary and delay-load tables did not fully solve this: the two address interpretations must also remain separate within each table. The current trace therefore reports FirstThunk/pIAT-derived addresses and `entry.address` independently, lists collisions and disagreements, and deliberately makes no hard assertion for `0x0062F3A0` until the RVA/VA semantics and the actual IAT slot are reconciled against the PE bytes. The earlier `VarFromDisp` claim is retained only as a prior interpretation, not as a confirmed resolution.
+The authoritative crosswalk for Delphi BPL package thunks is the package descriptor walk in `.idata`, produced by `tools/scan_bpl_package_imports.py`; the ordinary PE import-directory/pefile `entry.address` view is a separate diagnostic and must not be treated as the BPL package IAT map. The completed signature-XML artifact (run `51998979859`, artifact `17932396004`) records the package-descriptor mappings below. The WordXP helper workflow now invokes the same package-table parser and labels its generic PE import view as non-authoritative for BPL thunk resolution.
 
 ## FieldId getter/setter body evidence
 
@@ -54,6 +55,6 @@ In particular:
 
 ## Next trace
 
-1. Re-run the WordXP COM helper workflow and reconcile the independently reported FirstThunk/pIAT and `entry.address` maps against raw PE import-descriptor and thunk bytes; do not treat the previous `VarFromDisp` assertion as confirmed.
+1. Re-run the WordXP COM helper workflow and verify the `.idata` package-descriptor crosswalk for the listed helper thunks; keep the generic PE import-directory diagnostic separate.
 2. Resolve the XML helper call semantics with receiver/interface evidence, then trace the exact metadata producer into the `GetXmlFieldInfo` / image-field consumer path.
 3. Continue the same-document metadata-to-anchor crosswalk before changing Linux Writer image placement.
