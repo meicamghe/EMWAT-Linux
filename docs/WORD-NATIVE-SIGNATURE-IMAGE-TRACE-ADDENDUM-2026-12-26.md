@@ -2,6 +2,20 @@
 
 This addendum records the completed 24-step native trace in GitHub Actions run `51987682110`, job `160738438227`, artifact `17927323260`. The trace used the checked-in `analysis-input/EmwatMethods.bpl1` and TD32 procedure bounds. Conclusions below are deliberately limited to the scanned binary/modules.
 
+
+## New evidence: +0x40 assignment is an explicit interface cast
+
+The completed signature-XML trace artifact (run `51998979859`, artifact `17932396004`) resolves helper `0x00401430` through IAT slot `0x0062EC40` to the RTL import `@System@@IntfCast`. This changes the interpretation of the `LoadDocument` sequence at `0x004B7936–0x004B7944`:
+
+- `EDX` receives the XML-derived source interface held in local `[EBP-0x50]`.
+- `EAX` receives the destination address `self + 0x40`.
+- `ECX` receives the address `0x004B8348`, used as the IID argument to `IntfCast`.
+- The helper is therefore an interface cast/store operation, not a generic property setter or a string-keyed collection assignment.
+
+This is stronger evidence than the earlier slot-only analysis: `TWordViwer+0x40` is populated by querying/casting the source XML interface for a specific IID. The exact IID bytes at `0x004B8348` still need decoding and matching to the generated Delphi interface tables before naming the resulting interface. The raw UTF-16 interpretation previously printed for `0x004B8348` is invalid for this use: the address is a GUID constant, not a string.
+
+The new workflow step `Decode TWordViwer IntfCast IID for XML interface field` decodes the 16-byte GUID and cross-references it against `interface-tables.md`. Until that artifact is available, the interface name remains unresolved. The distinct `+0x48` path and the `GetXmlFieldInfo` argument path remain separate.
+
 ## New confirmed call path detail
 
 1. `TWordViwer.AddImagesToDoc` at `0x004C0410` receives an `IXMLFieldsType` collection and requests a node using collection slot `+0xB0` (the `GetNode` target already established in the interface map). It then passes the retrieved XML item and associated arguments to `GetCaptionItemFont` at `0x004C19C0`.
