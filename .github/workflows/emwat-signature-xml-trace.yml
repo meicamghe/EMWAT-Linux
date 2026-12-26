@@ -569,9 +569,17 @@ jobs:
           # The decoded IID resolves to TXMLWorddocumentType. Trace the
           # exact root-interface slots consumed by LoadDocument/GetCaptionItemFont.
           vtable = 0x00473F28
-          for slot, label in ((0xAC, "root-interface-slot-AC"),
-                              (0xC0, "root-interface-slot-C0"),
-                              (0xC4, "root-interface-slot-C4")):
+          for slot, label in (
+              (0xAC, "root-interface-slot-AC"),
+              (0xB0, "root-interface-slot-B0"),
+              (0xB4, "root-interface-slot-B4"),
+              (0xB8, "root-interface-slot-B8"),
+              (0xBC, "root-interface-slot-BC"),
+              (0xC0, "root-interface-slot-C0"),
+              (0xC4, "root-interface-slot-C4"),
+              (0xC8, "root-interface-slot-C8"),
+              (0xCC, "root-interface-slot-CC"),
+          ):
               slot_offset = pe.get_offset_from_rva(vtable + slot - pe.OPTIONAL_HEADER.ImageBase)
               target = struct.unpack_from("<I", blob, slot_offset)[0]
               rows += [f"- VTable {vtable:08X}+{slot:02X} -> 0x{target:08X}"]
