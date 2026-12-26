@@ -59,7 +59,7 @@ jobs:
               def printable(data):
                   return ''.join(chr(b) if 32 <= b < 127 else '.' for b in data)
               # Report both NUL-terminated and Delphi short-string interpretations.
-              nul = raw.split(b'\\x00', 1)[0]
+              nul = raw.split(b'\x00', 1)[0]
               n = raw[0]
               short = raw[1:1+n] if 0 < n <= 80 else b''
               return (f"0x{va:08X} raw={raw[:48].hex()} "
@@ -100,7 +100,7 @@ jobs:
               for ins in decoder.disasm(blob[off:off+0x100], target):
                   rows.append(f"{ins.address:08X}  {ins.mnemonic:<8} {ins.op_str}")
               rows += ["```", ""]
-          (out / "fieldid-dom-helper-crosswalk.md").write_text("\\n".join(rows), encoding="utf-8")
+          (out / "fieldid-dom-helper-crosswalk.md").write_text("\n".join(rows), encoding="utf-8")
 
           # Exact procedure bodies and callers for both duplicated XML families.
           for address in ("0x00479200", "0x00479284", "0x0061AFD0", "0x0061B054",
