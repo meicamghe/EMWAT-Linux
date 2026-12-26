@@ -99,3 +99,28 @@ The root Get_Optionalattributes and Get_Settings / Get_Fields property and IID c
 ### Consequence for signature-image tracing
 
 The root interface is now distinguishable from the nested fields collection. The next exact boundary is the Get_Fields return value and its IXMLFieldsType collection methods, followed by the TXMLFieldType item interface (cbe7001d-902b-4edd-80a7-048e49c6bbd6). This narrows the XML-side route to field items, but does not establish that a particular field item is a signData segment, a Word image field, or a Writer graphic. No image mutation or signer identity assignment is justified by this crosswalk.
+
+## Correction: root-interface symbols do not name the XML child property (2026-12-27)
+
+The expanded helper artifact decodes the referenced constants and exposes a systematic mismatch between several TD32 method symbols and the actual XML property/IID pair passed to IntfCast. The previous subsection's symbol-name-based labels for Get_Settings / Get_Fields / Get_Optionalattributes / Get_Requestedtypes must not be used as the property crosswalk. The verified procedure-address crosswalk is:
+
+| TD32 implementation symbol | XML property UTF-16LE | IID passed to IntfCast | Interface-table class |
+|---|---|---|---|
+| TXMLWorddocumentType.Get_Settings (0x0047780C) | permission | 98be10e5-1f57-4bd5-a26d-9206ac14dfc5 | TXMLPermissionType |
+| TXMLWorddocumentType.Get_Fields (0x004778C8) | settings | e65cee08-bf03-4c26-b182-c36692386a5e | TXMLSettingsType |
+| TXMLWorddocumentType.Get_Optionalattributes (0x00477980) | fields | 390ad4ca-ed8f-4420-adc5-3fd8b419a94e | TXMLFieldsType |
+| TXMLWorddocumentType.Get_Requestedtypes (0x00477A34) | optional-attributes | b45cd017-bc56-4543-af3f-78feb12719d8 | TXMLOptionalattributesType |
+| TXMLPermissionType.Get_AllowPrint (0x00477B00; root VTable slot +0xC4) | requested-types | db55766a-d3ce-41fe-9c3d-e7a5b299f22d | TXMLRequestedtypesType |
+
+Therefore the root VTable symbol labels and XML child-property semantics are not interchangeable. The procedure symbol Get_Fields does not, in this observed implementation, fetch the XML property named fields; it fetches settings and casts to TXMLSettingsType. The property fields is reached by the body whose TD32 symbol is Get_Optionalattributes. Preserve both labels in reports and use the raw property bytes plus IID/interface-table match for semantic interpretation.
+
+Two additional root procedures still need their literal crosswalk:
+
+- Get_ViewMode at 0x0047763C calls helper 0x0044B4C0 with key pointer 0x004776B4; the current artifact decodes that pointer as status. This is another symbol/property mismatch.
+- Set_ViewMode at 0x004776C4 writes through helper 0x0044B488 using key pointer 0x0047776C. Get_Permission at 0x00477780 calls helper 0x0044B4C0 with key pointer 0x004777F8. The expanded helper workflow now captures both constants; their values are not assigned here before that artifact is available.
+
+### Fields collection to item boundary
+
+The interface table identifies IID 390ad4ca-ed8f-4420-adc5-3fd8b419a94e as IXMLFieldsType / TXMLFieldsType, VTable 0x00474CBC, IOffset 0x70. Its tail slots +0xC0, +0xC4, and +0xC8 point respectively to the bounded bodies at 0x00478338 (TXMLFieldsType.Add), 0x004783DC (TXMLFieldsType.Insert), and 0x00478444 (TD32 symbol TXMLFieldType.Get_Id). The 0x00478444 body calls an internal interface slot +0x20 and then IntfCast with a GUID pointer at 0x004784A8. The new helper artifact explicitly decodes the Add/Insert/Get_Id GUID constants so the returned item interface can be matched byte-for-byte to IXMLFieldType rather than assumed from the method label.
+
+This is now the most direct XML route to validate: root procedure 0x00477980 reads property fields and casts to IXMLFieldsType; the collection's Get_Id path then appears to return a typed field item. The returned IID remains pending byte-level confirmation from the expanded artifact. Do not yet equate the collection lookup key with signText, signData segment ID, or Writer anchor identity.
