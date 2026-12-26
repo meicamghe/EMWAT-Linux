@@ -134,3 +134,7 @@ The slot mismatch above is established only against the WordConfigRequestXML IXM
 The expanded Delphi interface tracer now samples 60 slots for both TXMLFieldType implementations (and the related XML field classes), rather than only the first 20. The next artifact will determine whether the WordRequestXML interface's +0xB4/+0xB8/+0xC0 slots match the TCaptionItem calls. Until then, the accurate statement is: GetCaptionItemFont's receiver does not match the WordConfigRequestXML IXMLFieldType VTable at those offsets; the WordRequestXML TXMLFieldType candidate remains open.
 
 The 32-byte TCaptionItem dynamic-array record still has no class VMT candidate, so it may contain an interface reference rather than being a class instance. The record-to-interface field offset and actual IID are not yet proven.
+
+## Clarification: TCaptionItem copy width is not yet a proven record size
+
+The 4C2B20 body copies eight dwords from the input pointer into a local block and then consumes those values separately. This is consistent with a 32-byte TCaptionItem record, but the copy width alone does not prove that it is one record rather than a packed group of values. Likewise, the current VMT scan's failure to find a TCaptionItem class VMT is a bounded negative result, not proof that the runtime receiver is not an object/interface wrapper. Keep the runtime receiver identity and exact record layout open until the full caller data flow and RTTI/type evidence agree.
