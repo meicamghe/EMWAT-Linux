@@ -2146,8 +2146,10 @@ class LibreOfficeIntegrationTests(unittest.TestCase):
         with tempfile.TemporaryDirectory(prefix="emwat-two-signer-cached-images-") as directory:
             root = Path(directory)
             image_payloads = (png_pixel(0, 0, 255), png_pixel(0, 255, 0))
-            image_uris = tuple((root / f"signature-{index}.png").as_uri()
-                               for index in range(2))
+            image_paths = tuple(root / f"signature-{index}.png" for index in range(2))
+            for image_path, payload in zip(image_paths, image_payloads):
+                image_path.write_bytes(payload)
+            image_uris = tuple(image_path.as_uri() for image_path in image_paths)
             archive = io.BytesIO()
             with zipfile.ZipFile(archive, "w", zipfile.ZIP_DEFLATED) as docx:
                 docx.writestr(
