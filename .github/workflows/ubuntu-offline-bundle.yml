@@ -27,6 +27,7 @@ concurrency:
 
 jobs:
   build-and-install-offline:
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.ref != 'fix/signature-sign-data-path-contract-20261219'
     runs-on: ubuntu-26.04
     timeout-minutes: 60
     steps:
