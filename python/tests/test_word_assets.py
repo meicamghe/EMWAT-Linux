@@ -122,6 +122,7 @@ class WordAssetMappingTests(unittest.TestCase):
             "<word-document><fields>"
             "<field id='SignOfSignerStart0&#8224;SignOfSignerEnd0' "
             "mimetype='image/*' encryption='base64'/>"
+            "<field id='SignOfSigner0' mimetype='image/*' encryption='base64'/>"
             "</fields><optional-attributes><attribute id='caption-config'>"
             "<content><captions><signText>SignOfSigner0"
             "<caption>signer caption</caption>"
