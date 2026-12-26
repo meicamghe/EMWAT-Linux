@@ -255,3 +255,9 @@ The control flow suggests the two collection interfaces play different roles rat
 4. The nested TXMLCaptionsType collection's +0xC0/+0xC4/+0xC8/+0xCC/+0xD0 methods are the targets 0x0047A25C/0x0047A3AC/0x0047A31C/0x0047A450/0x0047A4B8, which are now being traced to identify signer/caption item enumeration.
 
 This graph fits the observed XML fixture shape: an outer signText element carries the logical image-field identifier as its text, while nested signText/caption children carry caption text and formatting. It also explains why the native code compares the outer signText value to a property on the image item, then traverses a nested caption collection. Treat the item IIDs and exact property names as pending until the 0x00478DFC and 0x0047A63C bodies are decoded.
+
+## TXMLAttributeType ruled out as the direct optional-attribute item receiver
+
+The expanded VTable table shows that WordConfigRequestXML.TXMLAttributeType has setter targets at +0xAC/+0xB0/+0xB4/+0xB8, so it does not match the native code's use of +0xAC and +0xB4 as value-returning calls on the signText item. TXMLCaptionType remains the leading item-interface candidate because its +0xAC/+0xB0/+0xB4/+0xB8 entries dispatch to the generic XML value helpers 0x0044B648/0x0044B650/0x0044B640/0x0044B630, matching the native getter call pattern.
+
+The most coherent object graph is therefore: root optional-attributes collection -> TXMLCaptionType signText item -> nested TXMLCaptionsType collection via item +0xC4 -> TXMLCaptionType caption items via nested collection item dispatch. The image field currently processed by AddImagesToDoc/GetCaptionItemFont is also a TXMLCaptionType-like item, with +0xB0/+0xB4/+0xB8/+0xC0 supplying the image MIME, encryption, separator, and signData parameter values. This graph is a VTable-based working model; the collection +0xC0 return IID (0x00478DFC) and item +0xC4 return IID (0x0047A63C) remain the final confirmation points.
