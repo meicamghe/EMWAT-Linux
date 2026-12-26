@@ -334,6 +334,55 @@ def test_reports_image_payload_presence_and_lengths_without_serializing_payloads
     assert encoded_sign_data not in encoded
 
 
+def test_reports_sign_text_count_mismatch_and_unmatched_field(tmp_path):
+    collector = LocalDiagnosticCollector(tmp_path)
+    inventory = FakeAssetInventory(
+        images=(FakeImageAsset(0, "SignOfSignerStart0†SignOfSignerEnd0", "image/png", b"one-image"),),
+        sign_text_fields=(
+            FakeSignTextFieldMetadata(
+                "SignOfSigner0", "optional-attribute:caption-config", 2, (5, 6), (0,)
+            ),
+            FakeSignTextFieldMetadata(
+                "UnknownSignatureField", "extension:2", 1, (4,), ()
+            ),
+        ),
+    )
+    path = collector.write_open_report(
+        session_id="sign-text-count-mismatch",
+        evidence=None,
+        evidence_error=None,
+        template_mapping=None,
+        template_mapping_error=None,
+        image_mapping=None,
+        image_mapping_error=None,
+        asset_inventory=inventory,
+        asset_inventory_error=None,
+        field_catalog=None,
+        field_catalog_error=None,
+    )
+    metadata = json.loads(path.read_text(encoding="utf-8"))["capture"]["image_asset_metadata"]
+    assert metadata["sign_text_reconciliation"] == [
+        {
+            "field_id": "SignOfSigner0",
+            "source_id": "optional-attribute:caption-config",
+            "image_field_index": 0,
+            "occurrence_count": 2,
+            "image_path_count": 1,
+            "count_basis": "direct_image_payload",
+            "count_status": "count_mismatch",
+        },
+        {
+            "field_id": "UnknownSignatureField",
+            "source_id": "extension:2",
+            "image_field_index": None,
+            "occurrence_count": 1,
+            "image_path_count": None,
+            "count_basis": "none",
+            "count_status": "unmatched",
+        },
+    ]
+
+
 def test_letter_images_binding_is_never_decoded_with_sign_data_rules(tmp_path):
     collector = LocalDiagnosticCollector(tmp_path)
     secret_payload = '[{"imageName":"private.png","encoding":"base64","base64":"PRIVATE"}]'
