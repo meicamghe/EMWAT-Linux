@@ -271,7 +271,7 @@ jobs:
               "0x00454B9C", "0x004041BC", "0x004012F8", "0x00401378",
               "0x00401240", "0x00401428", "0x00403248",
               # TXMLCaptionType interface tail used by the native signData receiver.
-              "0x0047A598", "0x0047A63C", "0x0047A6A4",
+              "0x0047A52C", "0x0047A598", "0x0047A63C", "0x0047A6A4",
               # TXMLCaptionsType collection methods and their item return path.
               "0x0047A25C", "0x0047A3AC", "0x0047A31C",
               "0x0047A450", "0x0047A4B8",
@@ -305,7 +305,7 @@ jobs:
               "0x004D559C", "0x004D4C54", "0x004D6B54", "0x004D620C",
               "0x00454B9C", "0x004041BC", "0x004012F8", "0x00401378",
               "0x00401240", "0x00401428", "0x00403248",
-              "0x0047A598", "0x0047A63C", "0x0047A6A4",
+              "0x0047A52C", "0x0047A598", "0x0047A63C", "0x0047A6A4",
               "0x0047A25C", "0x0047A3AC", "0x0047A31C",
               "0x0047A450", "0x0047A4B8",
               "0x00478DFC", "0x00478EA0", "0x00478F08",
