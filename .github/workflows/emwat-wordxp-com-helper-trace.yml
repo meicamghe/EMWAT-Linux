@@ -230,7 +230,6 @@ jobs:
               ("root-proc-00477A34-iid", 0x00477AF0, "guid"),
               ("root-proc-00477B00-key", 0x00477B94, "string"),
               ("root-proc-00477B00-iid", 0x00477BB4, "guid"),
-              ("root-proc-00477780-extra-key", 0x004777F8, "string"),
           )
           data_lines = ["# XML document interface referenced data", "",
                         "Raw bytes are authoritative; decoded strings/GUIDs are candidate interpretations.", ""]
