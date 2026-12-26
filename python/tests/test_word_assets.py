@@ -117,6 +117,23 @@ class WordAssetMappingTests(unittest.TestCase):
         self.assertFalse(hasattr(inventory.sign_text_fields[0], "segment_index"))
         self.assertFalse(hasattr(inventory.sign_text_fields[0], "target_name"))
 
+    def test_counts_empty_sign_text_children_but_omits_them_from_caption_items(self):
+        xml = (
+            "<word-document><fields>"
+            "<field id='OtherImageStart&#8224;OtherImageEnd' "
+            "fieldId='SignOfSender' mimetype='image/*' encryption='base64'/>"
+            "</fields><optional-attributes><attribute id='caption-config'>"
+            "<content><captions><signText>SignOfSender"
+            "<caption></caption><caption>سلام</caption>"
+            "</signText></captions></content></attribute></optional-attributes></word-document>"
+        )
+        inventory = inspect_word_assets(config(xml))
+        metadata = inventory.sign_text_fields[0]
+        self.assertEqual(metadata.occurrence_count, 2)
+        self.assertEqual(metadata.occurrence_text_lengths, (0, 4))
+        self.assertEqual(len(metadata.caption_items), 1)
+        self.assertEqual(metadata.caption_items[0].text, "سلام")
+
     def test_parses_native_sign_text_caption_item_properties_without_repr_leak(self):
         xml = (
             "<word-document><fields>"
