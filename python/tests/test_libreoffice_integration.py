@@ -2290,7 +2290,7 @@ class LibreOfficeIntegrationTests(unittest.TestCase):
                     )
                     self.assertIn(expected_offset, graphics_by_offset)
                 mapping = inspect_word_image_mapping(config, catalog)
-                self.assertEqual(len(mapping.candidates), 2)
+                self.assertEqual(len(mapping.candidates), 2, repr(mapping))
                 self.assertEqual(
                     {item.field_index for item in mapping.candidates}, {0, 1}
                 )
