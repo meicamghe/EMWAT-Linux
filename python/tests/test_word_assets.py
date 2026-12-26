@@ -91,9 +91,9 @@ class WordAssetMappingTests(unittest.TestCase):
             "<field id='SignsStart&#8224;SignsEnd' mimetype='image/*' "
             "paramId='signData' encryption='base64'/>"
             "<field id='SignOfSenderStart&#8224;SignOfSenderEnd' "
-            "mimetype='image/*' encryption='base64'/>"
+            "fieldId='SignOfSender' mimetype='image/*' encryption='base64'/>"
             "<field id='SignOfSignerStart0&#8224;SignOfSignerEnd0' "
-            "mimetype='image/*' encryption='base64'/>"
+            "fieldId='SignOfSigner0' mimetype='image/*' encryption='base64'/>"
             "</fields><optional-attributes><attribute id='caption-config'>"
             "<content><captions>"
             "<signText>SignOfSender<signText>sender caption</signText></signText>"
@@ -116,6 +116,21 @@ class WordAssetMappingTests(unittest.TestCase):
         # No segment index or Writer target is inferred from XML order.
         self.assertFalse(hasattr(inventory.sign_text_fields[0], "segment_index"))
         self.assertFalse(hasattr(inventory.sign_text_fields[0], "target_name"))
+
+    def test_sign_text_does_not_match_technical_twin_name_without_explicit_field_id(self):
+        xml = (
+            "<word-document><fields>"
+            "<field id='SignOfSignerStart0&#8224;SignOfSignerEnd0' "
+            "mimetype='image/*' encryption='base64'/>"
+            "</fields><optional-attributes><attribute id='caption-config'>"
+            "<content><captions><signText>SignOfSigner0"
+            "<caption>signer caption</caption>"
+            "</signText></captions></content></attribute></optional-attributes></word-document>"
+        )
+        inventory = inspect_word_assets(config(xml))
+        self.assertEqual(len(inventory.sign_text_fields), 1)
+        self.assertEqual(inventory.sign_text_fields[0].field_id, "SignOfSigner0")
+        self.assertEqual(inventory.sign_text_fields[0].matching_image_field_indices, ())
 
     def test_counts_empty_sign_text_children_but_omits_them_from_caption_items(self):
         xml = (
