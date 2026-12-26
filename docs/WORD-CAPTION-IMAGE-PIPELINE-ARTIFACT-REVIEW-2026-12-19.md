@@ -2004,3 +2004,33 @@ Statuses are `count_match_candidate`, `count_mismatch`, `unavailable`, and `unma
 The completed trace run `51905762732` (artifact `17896075332`) also searched the Word inline-picture API surface. It found the `Get_InlineShapes` getter (`0x0042CA50`) but no direct callers in the scanned modules and no `InlineShapes.AddPicture` call. Combined with the confirmed fallback `TStringList.Text → Field.Result.Range.Set_Text` path, this supports a Word field-result/refresh mechanism rather than direct picture-object insertion in the traced code. This remains a bounded finding: it does not rule out Word's own later field rendering or a component outside the scanned modules.
 
 Latest relevant tests: 535 Python unittest cases and 18 local-diagnostics pytest cases pass. The count reconciliation is diagnostic-only; the Writer mutation gate remains closed pending a same-document fixture that proves both field-to-image targets.
+
+
+## 2026-12-26 — correct XML interface accessor crosswalk
+
+The latest trace artifact exposed a naming error in the earlier helper scan: addresses in the `0x0044B4xx–0x0044B6xx` range are mostly short import thunks into `xmlrtl230.bpl`, not standalone WordConfig field-property getters. Their actual XML DOM targets include `TXMLNode.GetAttribute`, `GetChildNodes`, `GetChildValue`, `GetCollection`, `GetHasChildNodes`, `GetIsTextElement`, `GetLocalName`, `GetNamespaceURI`, `GetNodeName`, `GetNodeType`, `GetNodeValue`, `GetOwnerDocument`, `GetParentNode`, `GetPrefix`, `GetReadOnly`, `GetText`, plus setters and namespace helpers. The new workflow names these artifacts `xml-dom-thunk-*` so they cannot be mistaken for the typed field accessors.
+
+The `IXMLFieldType` interface VTable for the WordConfigRequestXML implementation (`TXMLFieldType`, VTable `0x00475084`) has its typed property methods after the inherited XML-node interface methods. The interface-byte offsets map as follows:
+
+| VTable offset | Typed method |
+| --- | --- |
+| `+0xAC` | `Get_Id` |
+| `+0xB0` | `Set_Id` |
+| `+0xB4` | `Get_Mimetype` |
+| `+0xB8` | `Set_Mimetype` |
+| `+0xBC` | `Get_Encryption` |
+| `+0xC0` | `Set_Encryption` |
+| `+0xC4` | `Get_Separator` |
+| `+0xC8` | `Set_Separator` |
+| `+0xCC` | `Get_Concator` |
+| `+0xD0` | `Set_Concator` |
+| `+0xD4` | `Get_ParamId` |
+| `+0xD8` | `Set_ParamId` |
+| `+0xDC` | `Get_IsNew` |
+| `+0xE0` | `Set_IsNew` |
+
+The corresponding WordConfigRequestXML implementation symbols are `Get_Id=0x00478444`, `Get_Mimetype=0x00478568`, `Get_Encryption=0x004786A4`, `Get_Separator=0x004787F0`, `Get_Concator=0x0047893C`, `Get_ParamId=0x00478A84`, and `Get_IsNew=0x00478BC8`; setter symbols are adjacent as shown by the table. The separate WordRequestXML unit has a parallel `TXMLFieldType` implementation for Id, Mimetype, Encryption, Separator and Concator, with distinct addresses. The workflow now traces the actual getter/setter bodies and callers in both units.
+
+Important distinction: `GetXmlFieldInfo`'s observed calls at interface offsets `+0x1C`, `+0x28`, and `+0x88` are inherited XML-node operations (`GetCollection`, `GetHasChildNodes`, and `HasAttribute`), not `IXMLFieldType.Get_Id` or the image payload accessors. The typed-property trace must therefore follow the call sites in the correct caller (including `LoadDocument`) rather than infer that `GetXmlFieldInfo` invokes every property getter.
+
+This closes the interface-name mapping, not yet the payload-to-Writer mapping. The `signText`/image-field reconciliation remains count-only; it still does not identify which signData segment belongs to which signer or which Writer graphic is the target. No automatic Writer graphic mutation is authorized by this finding.
