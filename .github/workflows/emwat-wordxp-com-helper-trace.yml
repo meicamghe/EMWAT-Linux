@@ -38,6 +38,11 @@ jobs:
               "0x00403510", "0x00403488", "0x00403480", "0x00403528",
               "0x0042B55C", "0x0042CA50", "0x0042ABA0",
               "0x0042C958", "0x0042C9B0",
+              # XML field collection and item accessors used by the document field path.
+              "0x00478338", "0x004783DC", "0x00478444", "0x004784B8",
+              "0x00478568", "0x004785E8", "0x004786A4", "0x00478730",
+              "0x004787F0", "0x00478880", "0x0047893C", "0x004789C8",
+              "0x00478A84", "0x00478B10", "0x00478BC8", "0x00478C50",
               # Implementations reached by TXMLWorddocumentType root-interface thunks.
               "0x00477584", "0x00477A34", "0x00477B00",
               # Remaining TXMLWorddocumentType interface thunk targets.
@@ -230,6 +235,9 @@ jobs:
               ("root-proc-00477A34-iid", 0x00477AF0, "guid"),
               ("root-proc-00477B00-key", 0x00477B94, "string"),
               ("root-proc-00477B00-iid", 0x00477BB4, "guid"),
+              ("fields-add-return-iid", 0x004783CC, "guid"),
+              ("fields-insert-return-iid", 0x00478434, "guid"),
+              ("fields-get-id-return-iid", 0x004784A8, "guid"),
           )
           data_lines = ["# XML document interface referenced data", "",
                         "Raw bytes are authoritative; decoded strings/GUIDs are candidate interpretations.", ""]
