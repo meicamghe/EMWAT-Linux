@@ -262,7 +262,13 @@ def _inspect_sign_text_fields(
     for index, field in enumerate(decoded_fields):
         if not getattr(field, "is_image", False):
             continue
-        identity = _image_field_identity(str(getattr(field, "field_id", "")))
+        attributes = getattr(field, "attributes", {})
+        native_field_id = str(attributes.get("fieldId", "")).strip()
+        identity = (
+            native_field_id.casefold()
+            if native_field_id
+            else _image_field_identity(str(getattr(field, "field_id", "")))
+        )
         image_field_indices.setdefault(identity, []).append(index)
 
     result: list[SignTextFieldMetadata] = []
