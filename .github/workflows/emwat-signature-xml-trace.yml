@@ -523,6 +523,50 @@ jobs:
             TWordViwer "$out/viewer-field-40-48-read-write.md" \
             --offsets 0x40 0x48
 
+          # 0x00401430 is an IntfCast import thunk. The third register at
+          # LoadDocument's call site points to a GUID constant, not a string.
+          # Decode the exact GUID and cross-reference the generated interface
+          # table report; do not infer the interface from slot displacements.
+          python - <<'PY'
+          import pefile
+          import uuid
+          from pathlib import Path
+
+          binary = Path("analysis-input/EmwatMethods.bpl1")
+          blob = binary.read_bytes()
+          pe = pefile.PE(data=blob, fast_load=False)
+          va = 0x004B8348
+          offset = pe.get_offset_from_rva(va - pe.OPTIONAL_HEADER.ImageBase)
+          raw = blob[offset:offset + 16]
+          if len(raw) != 16:
+              raise SystemExit("GUID constant is truncated")
+          iid = str(uuid.UUID(bytes_le=raw))
+          report = Path("parallel-re/signature-xml/interface-tables.md")
+          text = report.read_text(encoding="utf-8") if report.exists() else ""
+          lines = text.splitlines()
+          hits = [i for i, line in enumerate(lines) if iid.lower() in line.lower()]
+          out = Path("parallel-re/signature-xml/viewer-interface-field/intfcast-guid-004B8348.md")
+          rows = [
+              "# TWordViwer +0x40 IntfCast IID",
+              "",
+              f"- Call-site GUID VA: `0x{va:08X}`",
+              f"- File offset: `0x{offset:08X}`",
+              f"- Raw GUID bytes: `{raw.hex(' ')}`",
+              f"- Decoded IID: `{iid}`",
+              "",
+              "## Interface-table cross-reference",
+              "",
+          ]
+          if hits:
+              for i in hits:
+                  rows.extend(lines[max(0, i-3):min(len(lines), i+5)])
+                  rows.append("")
+          else:
+              rows.append("No exact IID match in the generated interface-table report; keep the interface type unresolved.")
+          out.write_text("\\n".join(rows), encoding="utf-8")
+          print(f"Decoded IntfCast IID at 0x{va:08X}: {iid}; table matches={len(hits)}")
+          PY
+
       - uses: actions/upload-artifact@v4
         if: always()
         with:
