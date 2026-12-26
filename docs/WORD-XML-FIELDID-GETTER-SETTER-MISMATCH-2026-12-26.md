@@ -36,6 +36,17 @@ Both `Set_FieldId` procedures:
 
 This is consistent across WordConfigRequestXML and WordRequestXML.
 
+## Implementing-class interface-table evidence
+
+The completed explicit FieldId trace for commit `3e127126c0f6669081a88038d0f07a0b28038823` also recovered the Delphi implementing-class interface-table records:
+
+| XML family | Implementing class VMT | Interface IID | Interface VTable | IOffset |
+|---|---:|---|---:|---:|
+| WordConfigRequestXML | `0x0047590C` | `92cdc3b4-c798-4e73-9738-c8623901bfaf` | `0x004757B8` | `0x50` |
+| WordRequestXML | `0x00617F58` | `67c5cace-0d06-461e-aa10-84ab03139f47` | `0x00617E0C` | `0x50` |
+
+These are two distinct IIDs and two distinct interface VTables. The artifact's generic VTable dump sampled only the first 20 entries (`+0x00` through `+0x4C`); it did not map the `Get_FieldId` / `Set_FieldId` procedure bodies to their actual interface slots. The IID-to-source-interface names and the accessor slot indices therefore remain unresolved. Do not treat the IIDs alone as proof that either interface is `IXMLAttributeType` without the matching `tkInterface` RTTI/type-library declaration.
+
 ## What this proves — and what it does not
 
 1. The TD32 symbol label `Get_FieldId` is not a reliable description of the attribute read performed by its body: the body passes the literal `type`.
