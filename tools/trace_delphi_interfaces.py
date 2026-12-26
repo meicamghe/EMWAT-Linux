@@ -224,7 +224,8 @@ def main():
             slot_count = (
                 100 if interface_name in word_collection_interfaces or interface_name.startswith(("IDOM", "WordRange", "WordSelection"))
                 else 60 if interface_name.startswith((
-                    "IXMLField", "IXMLFields", "IXMLWord", "IXMLDocument",
+                    "IXMLField", "IXMLFields", "IXMLCaption", "IXMLCaptions",
+                    "IXMLContent", "IXMLStyle", "IXMLWord", "IXMLDocument",
                     "IXMLNode", "IXMLNamedNodeMap", "IXMLNodeCollection", "IXMLRoot",
                 ))
                 else 12
