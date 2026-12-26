@@ -98,7 +98,12 @@ jobs:
           pe = pefile.PE(data=blob, fast_load=False)
           base = pe.OPTIONAL_HEADER.ImageBase
           decoder = Cs(CS_ARCH_X86, CS_MODE_32)
-          targets = (0x00403510, 0x00403488, 0x00403480, 0x00403528)
+          targets = (
+              0x00403510, 0x00403488, 0x00403480, 0x00403528,
+              # TXMLWorddocumentType interface targets: not TD32-bounded;
+              # retain raw disassembly windows without guessing method names.
+              0x00473D81, 0x00473DA9, 0x00473DB1,
+          )
           package_import_targets = (
               0x0062EC40, 0x0062F3A0, 0x0062F3E4, 0x0062F3E8,
               0x0062F394, 0x006302EC, 0x006302D0, 0x006302C4,
