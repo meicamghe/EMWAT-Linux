@@ -232,6 +232,23 @@ jobs:
             python tools/trace_pe_target.py analysis-input/EmwatMethods.bpl1 \
               "$target" "parallel-re/signature-xml/xml-field-type-$suffix.md" 64 ret || true
           done
+      - name: Trace LoadDocument collection-versus-field interface dispatch
+        shell: bash
+        run: |
+          # LoadDocument obtains an IXMLFieldsType collection and then an
+          # individual IXMLFieldType. The same slot displacement can mean
+          # different methods on those distinct interface VTables.
+          for target in 0x00478338 0x004783DC 0x00478444; do
+            suffix="${target#0x}"
+            python tools/trace_td32_procedure.py analysis-input/EmwatMethods.bpl1 \
+              "$target" "parallel-re/signature-xml/fields-type-method-$suffix.md" --skip-data || true
+            python tools/trace_td32_callers.py analysis-input/EmwatMethods.bpl1 \
+              "$target" "parallel-re/signature-xml/fields-type-callers-$suffix.md" || true
+          done
+          python tools/trace_td32_procedure.py analysis-input/EmwatMethods.bpl1 \
+            0x004B7724 parallel-re/signature-xml/LoadDocument-4B7724.md --skip-data || true
+          python tools/trace_td32_callers.py analysis-input/EmwatMethods.bpl1 \
+            0x004B7724 parallel-re/signature-xml/callers-LoadDocument-4B7724.md || true
       - name: Trace TDocumentCProperty and XML field VMT accessors
         shell: bash
         run: |
