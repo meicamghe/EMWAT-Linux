@@ -226,3 +226,9 @@ Therefore the collection enumerated at 0x004C1D67 is TXMLOptionalattributesType,
 The previously documented TXMLCaptionsType interface (IID 59ea4a02-3e68-4a6d-b795-8adf354fcf67) is a distinct collection and is not the collection returned by the root `optional-attributes` property. Its presence remains valid, but it is no longer the leading source for the signText traversal.
 
 TXMLCaptionType (IID b0fdd711-a31e-4822-a3ad-d983d16a7b6d) remains the leading item-interface candidate because its +0xAC/+0xB4/+0xB0/+0xB8/+0xC0 slot shape matches the exact calls in GetCaptionItemFont/AddImagesToDoc. The TXMLOptionalattributesType item-dispatch IID must confirm or reject that candidate before it is treated as the proven item type.
+
+## Nested signText item traversal after field-id match (2026-12-27)
+
+After the signText discriminator and the value-to-value join, GetCaptionItemFont continues through the matched optional-attribute item. It calls item slot +0xC4 to obtain a nested interface, calls +0xC4 again on that returned object, and obtains a count through +0xAC. It then enumerates nested entries through +0xC4/+0xC0 and tests a Boolean-like value through +0x50. In the same routine, the nested count is compared with a count obtained from the current image object at TWordViewer+0x24.
+
+This is a further native relationship between the matched signText metadata and the image object, but the nested interface IID, exact collection semantics, and the meaning of the +0x50 Boolean are not yet proven. The current trace includes TXMLCaptionType +0xC4/+0xC8 targets (0x0047A63C/0x0047A6A4); the next step is to decode their returned interface IIDs and follow the nested collection's item methods before assigning signer-specific meaning.
