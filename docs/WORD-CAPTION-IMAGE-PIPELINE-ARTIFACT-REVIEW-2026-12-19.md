@@ -1974,3 +1974,19 @@ marker or anchor candidate exists. The remaining crosswalk must establish
 whether the source template's signature is represented in Writer as a
 field-result range, an existing graphic object, or both, and then associate
 the processed JPEG path with that exact object/range.
+
+
+## 2026-12-26 — custom-property guard, logging branch, and signText inventory
+
+The completed trace artifact `emwat-signature-xml-trace` from run `51903254673` (artifact `17894514423`) resolves an important boundary in `FillImageField` and corrects earlier overinterpretations:
+
+- `TWordViwer+0x64` is the `docCustomDocumentProperties` dictionary, typed as `TDictionary<System.UnicodeString, TDocumentCProperty>`.
+- The `TDocumentCProperty` VMT field table exposes `Index` at object offset `+0x04` and `Prop` at `+0x08`. Do not call the second field `Field`; that belongs to the separate `TXmlWordConfigField` record.
+- `AddCustomDocPropertiesToDic` (`0x004D1454`) walks child nodes of the XML object at `TWordViwer+0x40`. In its equals-delimited branch it constructs a `TDocumentCProperty`, assigns the loop's child-node ordinal to `Index`, and inserts it in the `+0x64` dictionary. The alternate branch constructs a `TXmlWordConfigField` for the `+0x68` dictionary. Other producers also create `TDocumentCProperty`; therefore Index semantics must be tied to the producer, not generalized.
+- In `FillImageField` (`0x004BC30C`), a matching `docCustomDocumentProperties` key causes the code to read the object's Index, build a small type-`0x11` record, call the shared global interface at `+0x18`, and exit. Other call sites use the same global interface for logging. This branch is not proven to insert an image and does not execute the Range text setter.
+- If the key is absent, the fallback branch obtains the `TStringList.Text` value, calls the Word field-result Range text setter, and then applies field locking/document protection. This is the confirmed Word-side text/path handoff.
+- The `TWordDocument.Get_InlineShapes` getter at `0x0042CA50` has no direct callers in the scanned modules; no direct `InlineShapes.AddPicture` call was found in this trace. This is a bounded negative finding, not proof that Word's later field refresh cannot render an inline picture.
+
+The Linux parser now preserves nested optional-attribute XML and unknown extension sections without interpreting or exposing their text. The asset inventory additionally records `signText` node field IDs, nested occurrence counts, and exact matching WordConfig image-field indices (for example the base IDs represented by `SignOfSenderStart†SignOfSenderEnd` and `SignOfSignerStart0†SignOfSignerEnd0`). It deliberately does not pair signData segments or select Writer graphic objects.
+
+**Remaining gate:** resolve how the per-field `ImgFieldsList` path list is grouped against the `signText` occurrences, then prove how the resulting Word field result or cached graphic maps to the imported Writer field/anchor. `TDocumentCProperty.Index` is not a Writer graphic index and must not be used as one. Keep automatic graphic mutation disabled until that join is fixture-backed.
