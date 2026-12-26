@@ -40,9 +40,24 @@ Within `TWordDocument.Get_InlineShapes`:
 4. `0x0042CAB9` calls thunk `0x00403480`; its imported target is `VarClr`, clearing the local variant during cleanup.
 5. The adjacent thunk `0x00403528` resolves to `OleVarFromVar`; it is not called by this particular bounded Get_InlineShapes body.
 
+## Descriptor layout and a stronger symbol/dispatch mismatch
+
+The bytes are consistent with the documented Delphi `TCallDesc` prefix: `CallType`, `ArgCount`, `NamedArgCount`, followed by `ArgTypes`; the zero-terminated member name follows the argument-type bytes. Embarcadero documents those fields in [System.TCallDesc](https://docwiki.embarcadero.com/Libraries/Alexandria/en/System.TCallDesc). Microsoft documents the matching Automation invoke flags in [IDispatch::Invoke](https://learn.microsoft.com/en-us/windows/win32/api/oaidl/nf-oaidl-idispatch-invoke).
+
+| Descriptor VA | Prefix | ArgTypes | Embedded member | Interpretation |
+|---|---|---|---|---|
+| `0x0042CACC` | `04 01 00` | `0C` | `AttachedTemplate` | `DISPATCH_PROPERTYPUT`, one argument, no named arguments |
+| `0x0042CA3C` | `01 00 00` | none | `AttachedTemplate` | `DISPATCH_METHOD`, zero arguments, no named arguments |
+
+The `0x0042CA50` body passes the first descriptor to `DispInvoke` with a parameter block based on the caller's `ESI) record. Its descriptor therefore describes a one-argument property put to `AttachedTemplate`, not an `InlineShapes` property get. This is a stronger mismatch than the name string alone.
+
+The adjacent symbol `TWordDocument.Set_AttachedTemplate` at `0x0042C9B0` passes the second descriptor (method call, zero arguments) to `DispInvoke`, then converts the result Variant to an OleVariant through `OleVarFromVar` and writes it through its `ESI)-supplied pointer. That implementation shape also does not match a straightforward property setter. Separately, `TWordDocument.Get_AttachedTemplate` at `0x0042C958` uses a direct interface call at `[vtable + 0x154]`.
+
+Thus three adjacent TD32 labels and their dispatch/argument behavior do not form a self-consistent getter/setter pair. The next step is to map these procedure addresses to the actual `TWordDocument` class/interface VMT slots and inspect the imported type-library declarations or equivalent RTTI before assigning source-level method names.
+
 ## What this proves—and what it does not
 
-- The WordXP wrapper obtains an `IDispatch`-backed Variant and uses Delphi's `DispInvoke` machinery for late-bound COM dispatch.\n- The call descriptor text passed by the `Get_InlineShapes`-labelled body is `AttachedTemplate`; this contradicts the symbol label and blocks an `InlineShapes` interpretation until reconciled.
+- The WordXP wrapper obtains an `IDispatch`-backed Variant and uses Delphi's `DispInvoke` machinery for late-bound COM dispatch.\n- The call descriptor passed by the `Get_InlineShapes`-labelled body is a one-argument `DISPATCH_PROPERTYPUT` to `AttachedTemplate`; this contradicts the symbol label and blocks an `InlineShapes` interpretation until reconciled.\n- The neighboring `Set_AttachedTemplate`-labelled body instead dispatches a zero-argument method named `AttachedTemplate` and copies the returned Variant to its supplied output pointer; this also needs VMT/type-library reconciliation.
 - The call descriptor at `0x0042CACC` begins with these bytes and text:\n\n```text\n04 01 00 0c 41 74 74 61 63 68 65 64 54 65 6d 70 6c 61 74 65 00\n                  A  t  t  a  c  h  e  d  T  e  m  p  l  a  t  e\n```\n\nThe embedded member-name text is `AttachedTemplate`, despite the TD32 symbol label `TWordDocument.Get_InlineShapes`. The descriptor's exact RTL field layout and the meaning of the leading bytes still need to be checked against the matching Delphi RTL; however, because this pointer is passed directly to `DispInvoke`, the mismatch is strong evidence that this body must not yet be described as an `InlineShapes` property getter. The adjacent symbol index independently lists `Get_AttachedTemplate` at `0x0042C958` and `Set_AttachedTemplate` at `0x0042C9B0`. The next discriminating trace is to compare their dispatch descriptors and call-site argument/result handling. Until that is done, do not infer `InlineShapes`, `AddPicture`, or `InsertPicture` from the `Get_InlineShapes` symbol name.
 - The body does not contain a direct `call [vtable + displacement]` for this operation.
 - This trace does not prove that the operation inserts, replaces, or persists a signature image, and it does not establish a mapping from `signData` segments to Writer graphics.
