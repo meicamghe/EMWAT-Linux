@@ -162,3 +162,9 @@ GetCaptionItemFont stores the returned path in its local temporary-path variable
 
 The filename/template and log constants at 0x004C1924, 0x004C193C, 0x004C1970, and 0x004C1998 are now included in the next workflow artifact. Their exact strings, including the file extension, are intentionally not inferred from the earlier .jpg suffix observation until the new raw constant decode is available.
 
+
+## TWordViewer+0x48 is the WordXP Document interface (2026-12-27)
+
+The previously distinct TWordViewer member +0x48 can now be typed from independent procedure signatures and event comparisons. TWordViewer.FillPrintDocFields at 0x004CB638 has the TD32 signature WordXP._Document plus WordXP.Fields; its caller GetDocFieldName passes TWordViewer+0x48 as the document argument. WordAppDocumentBeforeSave at 0x004CD154 and WordAppNewDocument at 0x004CD54C compare their incoming WordXP._Document interface against TWordViewer+0x48. This establishes +0x48 as the active WordXP Document COM interface, distinct from the XML root interface at +0x40.
+
+Consequently, GetCaptionItemFont's call to GetXmlFieldInfo at 0x004C1A82 / 0x004C2329 passes the active WordXP Document interface through EDX. GetXmlFieldInfo coordinates Word document field state with a separate WordConfigRequestXML IXMLFieldType argument; +0x48 is not itself the XML field-item interface. This clarifies the three separate objects in the native path: root XML document at +0x40, active WordXP Document at +0x48, and the field-metadata receiver passed as TCaptionItem to AddImagesToDoc/GetCaptionItemFont.
