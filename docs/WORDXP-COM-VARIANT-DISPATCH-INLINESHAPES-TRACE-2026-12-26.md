@@ -66,3 +66,36 @@ Thus three adjacent TD32 labels and their dispatch/argument behavior do not form
 ## Next trace
 
 Decode the `TCallDesc` data at `0x0042CACC` using the Delphi RTL call-descriptor layout from the matching RTL version, then trace the argument/result Variant lifecycle and the caller-side use of the returned value. Keep member-name identification tied to the descriptor's actual encoded data, not inferred from the wrapper name or a VTable offset.
+
+## Root XML document interface: complete method-slot crosswalk (2026-12-27)
+
+The LoadDocument IntfCast at 0x004B7939 stores IID 12f16c52-65a9-4a8d-b52b-8b9945407aa3 at TWordViwer+0x40. The exact IID entry in the generated Delphi interface tables identifies TXMLWorddocumentType, VMT 0x00474074, interface VTable 0x00473F28, IOffset 0x50. This is the root XML-document interface, not the fields collection itself.
+
+The VTable non-IUnknown slots map to the following thunk targets and TD32-bounded implementation bodies. Method labels below are actual BPL symbols, not names inferred from slot offsets.
+
+| Root interface slot | Thunk | Implementation | TD32 symbol |
+|---:|---:|---:|---|
+| +0xAC | 0x00473D81 | 0x00477584 | TXMLWorddocumentType.Set_Status |
+| +0xB0 | 0x00473D89 | 0x004776C4 | TXMLWorddocumentType.Set_ViewMode |
+| +0xB4 | 0x00473D91 | 0x0047780C | TXMLWorddocumentType.Get_Settings |
+| +0xB8 | 0x00473D99 | 0x004778C8 | TXMLWorddocumentType.Get_Fields |
+| +0xBC | 0x00473DA1 | 0x00477980 | TXMLWorddocumentType.Get_Optionalattributes |
+| +0xC0 | 0x00473DA9 | 0x00477A34 | TXMLWorddocumentType.Get_Requestedtypes |
+| +0xC4 | 0x00473DB1 | 0x00477B00 | TXMLPermissionType.Get_AllowPrint |
+| +0xC8 | 0x00473DB9 | 0x0047763C | TXMLWorddocumentType.Get_ViewMode |
+| +0xCC | 0x00473DC1 | 0x00477780 | TXMLWorddocumentType.Get_Permission |
+
+The thunk performs interface-pointer adjustment (add eax, -0x50) and jumps to the implementation. The three slots previously singled out (+0xAC, +0xC0, +0xC4) are only a subset of the root interface nine non-IUnknown methods.
+
+### XML property names and returned interface identities
+
+- Get_Settings reads the XML property name at 0x004778A0 and casts the returned node interface using the IID at 0x004778B8. The interface table contains TXMLSettingsType, IID e65cee08-bf03-4c26-b182-c36692386a5e; the raw constant crosswalk is retained in the CI artifact for byte-level confirmation.
+- Get_Fields reads the property name at 0x0047795C and casts using the IID at 0x00477970. The interface table independently identifies TXMLFieldsType / IXMLFieldsType, IID 390ad4ca-ed8f-4420-adc5-3fd8b419a94e, VTable 0x00474CBC, IOffset 0x70. The exact property-string/IID byte crosswalk is being captured by the expanded workflow rather than assumed from the symbol.
+- The procedure symbol Get_Requestedtypes at 0x00477A34 reads the UTF-16LE property name optional-attributes at 0x00477AC8 and passes IID bytes at 0x00477AF0 to IntfCast. Those bytes decode to b45cd017-bc56-4543-af3f-78feb12719d8, which the interface table maps to TXMLOptionalattributesType. The symbol name, XML property name, and returned interface type do not agree semantically; preserve this discrepancy instead of renaming the method or treating it as the requested-types collection.
+- The procedure symbol TXMLPermissionType.Get_AllowPrint at 0x00477B00 reads the UTF-16LE property name requested-types at 0x00477B94 and casts with IID bytes at 0x00477BB4. Those bytes decode to db55766a-d3ce-41fe-9c3d-e7a5b299f22d, mapped by the interface table to TXMLRequestedtypesType. Its placement in the root document VTable and its TD32 owner symbol are both preserved as observed; this is not enough to rename the method or claim it is a permission getter.
+
+The root Get_Optionalattributes and Get_Settings / Get_Fields property and IID constants are being extracted from the BPL in the expanded WordXP helper artifact. Until those bytes and their exact interface-table matches are available, no inferred child-interface mapping is promoted to a verified result.
+
+### Consequence for signature-image tracing
+
+The root interface is now distinguishable from the nested fields collection. The next exact boundary is the Get_Fields return value and its IXMLFieldsType collection methods, followed by the TXMLFieldType item interface (cbe7001d-902b-4edd-80a7-048e49c6bbd6). This narrows the XML-side route to field items, but does not establish that a particular field item is a signData segment, a Word image field, or a Writer graphic. No image mutation or signer identity assignment is justified by this crosswalk.
