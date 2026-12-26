@@ -126,3 +126,11 @@ GetCaptionItemFont is TD32-typed with a TCaptionItem argument. Its receiver uses
 - GetCaptionItems at 0x004C2B20 has a dynamic-array-of-TCaptionItem signature and copies eight dwords (32 bytes) per input item into its local record before populating an image/caption object. The Delphi VMT scan finds no TCaptionItem VMT candidate, consistent with a record/dynamic-array element rather than a class instance.
 
 The XML collection-to-item chain is now verified through IXMLFieldsType -> IXMLFieldType. The separate conversion from IXMLFieldType to TCaptionItem, and the exact source of the three TCaptionItem getter slots, remain unresolved. Do not pass an IXMLFieldType object directly to GetCaptionItemFont or map its VTable slots by matching numeric offsets.
+
+## Qualification: second XML FieldType interface is a separate candidate (2026-12-27)
+
+The slot mismatch above is established only against the WordConfigRequestXML IXMLFieldType IID cbe7001d-902b-4edd-80a7-048e49c6bbd6. The same BPL also contains a separate WordRequestXML TXMLFieldType implementation at VMT 0x00617854, IID d9fbc309-e026-431e-a640-0b7476f0ef44, with a different interface VTable at 0x00617704. The two module-specific interfaces must not be conflated.
+
+The expanded Delphi interface tracer now samples 60 slots for both TXMLFieldType implementations (and the related XML field classes), rather than only the first 20. The next artifact will determine whether the WordRequestXML interface's +0xB4/+0xB8/+0xC0 slots match the TCaptionItem calls. Until then, the accurate statement is: GetCaptionItemFont's receiver does not match the WordConfigRequestXML IXMLFieldType VTable at those offsets; the WordRequestXML TXMLFieldType candidate remains open.
+
+The 32-byte TCaptionItem dynamic-array record still has no class VMT candidate, so it may contain an interface reference rather than being a class instance. The record-to-interface field offset and actual IID are not yet proven.
