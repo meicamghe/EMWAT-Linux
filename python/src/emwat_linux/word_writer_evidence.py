@@ -29,7 +29,7 @@ class WordConfigFieldEvidence:
     external_parameter: str | None
     is_image: bool
     is_plain_text: bool
-    native_field_id: str | None = None
+    explicit_field_id: str | None = None
 
 
 @dataclass(frozen=True)
@@ -114,7 +114,7 @@ def build_word_writer_evidence_report(
                 external_parameter=field.attributes.get("paramId"),
                 is_image=bool(mimetype and mimetype.casefold().startswith("image/")),
                 is_plain_text=bool(mimetype and mimetype.casefold() == "text/plain"),
-                native_field_id=field.attributes.get("fieldId"),
+                explicit_field_id=field.attributes.get("fieldId"),
             )
         )
 
