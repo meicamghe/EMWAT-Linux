@@ -9,7 +9,7 @@ signData.
 from __future__ import annotations
 
 from collections.abc import Mapping, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 import xml.etree.ElementTree as ET
 from pathlib import Path
 
@@ -73,12 +73,26 @@ class WordImageAssetError:
 
 
 @dataclass(frozen=True)
+class SignTextCaptionItem:
+    text: str = field(repr=False)
+    font_name_rtl: str | None = None
+    font_name_ltr: str | None = None
+    font_style_rtl: str | None = None
+    font_style_ltr: str | None = None
+    font_size_rtl: str | None = None
+    font_size_ltr: str | None = None
+    align: str | None = None
+    valign: str | None = None
+
+
+@dataclass(frozen=True)
 class SignTextFieldMetadata:
     field_id: str
     source_id: str
     occurrence_count: int
     occurrence_text_lengths: tuple[int, ...]
     matching_image_field_indices: tuple[int, ...]
+    caption_items: tuple[SignTextCaptionItem, ...] = field(default=(), repr=False)
 
 
 @dataclass(frozen=True)
@@ -238,6 +252,42 @@ def _image_field_identity(field_id: str) -> str:
     return (start_prefix + start_suffix).casefold()
 
 
+
+def _xml_node_value(node: ET.Element, name: str, *, prefer_node_text: bool = False) -> str | None:
+    target = name.casefold()
+    if prefer_node_text:
+        value = (node.text or "").strip()
+        if value:
+            return value
+    for key, value in node.attrib.items():
+        if _local_xml_name(key) == target and value.strip():
+            return value.strip()
+    for child in list(node):
+        if _local_xml_name(child.tag) == target:
+            value = (child.text or "").strip()
+            if value:
+                return value
+    if not prefer_node_text:
+        value = (node.text or "").strip()
+        if value:
+            return value
+    return None
+
+
+def _parse_sign_text_caption_item(node: ET.Element) -> SignTextCaptionItem:
+    return SignTextCaptionItem(
+        text=_xml_node_value(node, "Text", prefer_node_text=True) or "",
+        font_name_rtl=_xml_node_value(node, "fontNameRTL"),
+        font_name_ltr=_xml_node_value(node, "fontNameLTR"),
+        font_style_rtl=_xml_node_value(node, "fontStyleRTL"),
+        font_style_ltr=_xml_node_value(node, "fontStyleLTR"),
+        font_size_rtl=_xml_node_value(node, "fontSizeRTL"),
+        font_size_ltr=_xml_node_value(node, "fontSizeLTR"),
+        align=_xml_node_value(node, "Align"),
+        valign=_xml_node_value(node, "VAlign"),
+    )
+
+
 def _inspect_sign_text_fields(
     config: WordDocumentConfig,
     decoded_fields: Sequence[object],
@@ -295,24 +345,28 @@ def _inspect_sign_text_fields(
             ).strip()
             if not field_id:
                 continue
-            nested = [
-                child for child in list(node)
-                if _local_xml_name(child.tag) == "signtext"
-            ]
+            # The native GetCaptionItems routine enumerates the selected
+            # signText node's direct child elements; their tag name is not
+            # used as the caption-item discriminator.
+            nested = [child for child in list(node) if isinstance(child.tag, str)]
             matches = tuple(
                 image_field_indices.get(field_id.casefold(), ())
             )
             if not nested and not matches:
                 continue
+            caption_items = tuple(
+                _parse_sign_text_caption_item(child) for child in nested
+            )
             result.append(
                 SignTextFieldMetadata(
                     field_id=field_id,
                     source_id=source_id,
-                    occurrence_count=len(nested),
+                    occurrence_count=len(caption_items),
                     occurrence_text_lengths=tuple(
-                        len((child.text or "").strip()) for child in nested
+                        len(item.text) for item in caption_items
                     ),
                     matching_image_field_indices=matches,
+                    caption_items=caption_items,
                 )
             )
     return tuple(result)
@@ -745,6 +799,7 @@ def apply_writer_graphic_updates(
 __all__ = [
     "ExternalImageParameterReference",
     "SignerMetadataSlot",
+    "SignTextCaptionItem",
     "SignTextFieldMetadata",
     "WordAssetInventory",
     "WordImageAsset",
