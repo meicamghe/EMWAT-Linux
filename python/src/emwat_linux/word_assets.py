@@ -10,6 +10,7 @@ from __future__ import annotations
 
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
+import xml.etree.ElementTree as ET
 from pathlib import Path
 
 from emwat_linux.emwat_field_catalog import parse_indexed_signer_field
@@ -72,6 +73,15 @@ class WordImageAssetError:
 
 
 @dataclass(frozen=True)
+class SignTextFieldMetadata:
+    field_id: str
+    source_id: str
+    occurrence_count: int
+    occurrence_text_lengths: tuple[int, ...]
+    matching_image_field_indices: tuple[int, ...]
+
+
+@dataclass(frozen=True)
 class WordAssetInventory:
     images: tuple[WordImageAsset, ...]
     signer_slots: tuple[SignerMetadataSlot, ...]
@@ -80,6 +90,7 @@ class WordAssetInventory:
     unresolved_external_parameter_fields: tuple[tuple[int, str], ...]
     external_image_parameters: tuple[ExternalImageParameterReference, ...] = ()
     image_errors: tuple[WordImageAssetError, ...] = ()
+    sign_text_fields: tuple[SignTextFieldMetadata, ...] = ()
 
 
 @dataclass(frozen=True)
@@ -205,6 +216,102 @@ def _text_value(field: DecodedWordField) -> str:
     return field.value
 
 
+
+def _local_xml_name(tag: str) -> str:
+    return tag.rsplit("}", 1)[-1].casefold()
+
+
+def _image_field_identity(field_id: str) -> str:
+    """Return the native XML image ID represented by a Start/End twin pair."""
+    parts = field_id.split("†")
+    if len(parts) != 2:
+        return field_id.casefold()
+    start, end = parts
+    start_at = start.rfind("Start")
+    end_at = end.rfind("End")
+    if start_at <= 0 or end_at <= 0:
+        return field_id.casefold()
+    start_prefix, start_suffix = start[:start_at], start[start_at + len("Start"):]
+    end_prefix, end_suffix = end[:end_at], end[end_at + len("End"):]
+    if start_prefix.casefold() != end_prefix.casefold() or start_suffix != end_suffix:
+        return field_id.casefold()
+    return (start_prefix + start_suffix).casefold()
+
+
+def _inspect_sign_text_fields(
+    config: WordDocumentConfig,
+    decoded_fields: Sequence[object],
+) -> tuple[SignTextFieldMetadata, ...]:
+    """Inventory signText field IDs and nested occurrence counts only.
+
+    The native code matches signText node values to IXMLFieldType.Id and checks
+    nested occurrence counts against a per-field image-path list. This report
+    records those identifiers/counts but deliberately does not pair payload
+    segments or choose Writer graphics.
+    """
+    sources: list[tuple[str, str]] = []
+    for index, attribute in enumerate(config.optional_attributes):
+        if attribute.content_xml:
+            label = attribute.attribute_id or str(index)
+            sources.append((f"optional-attribute:{label}", attribute.content_xml))
+    for index, xml_fragment in enumerate(config.extension_sections_xml):
+        if xml_fragment:
+            sources.append((f"extension:{index}", xml_fragment))
+
+    image_field_indices: dict[str, list[int]] = {}
+    for index, field in enumerate(decoded_fields):
+        if not getattr(field, "is_image", False):
+            continue
+        identity = _image_field_identity(str(getattr(field, "field_id", "")))
+        image_field_indices.setdefault(identity, []).append(index)
+
+    result: list[SignTextFieldMetadata] = []
+    for source_id, xml_fragment in sources:
+        try:
+            root = ET.fromstring(xml_fragment)
+        except ET.ParseError:
+            continue
+        parents = {
+            child: parent
+            for parent in root.iter()
+            for child in list(parent)
+        }
+        for node in root.iter():
+            if _local_xml_name(node.tag) != "signtext":
+                continue
+            parent = parents.get(node)
+            if parent is not None and _local_xml_name(parent.tag) == "signtext":
+                continue
+            field_id = (
+                node.attrib.get("fieldId")
+                or node.attrib.get("value")
+                or (node.text or "").strip()
+            ).strip()
+            if not field_id:
+                continue
+            nested = [
+                child for child in list(node)
+                if _local_xml_name(child.tag) == "signtext"
+            ]
+            matches = tuple(
+                image_field_indices.get(field_id.casefold(), ())
+            )
+            if not nested and not matches:
+                continue
+            result.append(
+                SignTextFieldMetadata(
+                    field_id=field_id,
+                    source_id=source_id,
+                    occurrence_count=len(nested),
+                    occurrence_text_lengths=tuple(
+                        len((child.text or "").strip()) for child in nested
+                    ),
+                    matching_image_field_indices=matches,
+                )
+            )
+    return tuple(result)
+
+
 def inspect_word_assets(
     config: WordDocumentConfig,
     *,
@@ -228,6 +335,7 @@ def inspect_word_assets(
         raise TypeError("strict_must_be_boolean")
 
     decoded = decode_word_fields(config)
+    sign_text_fields = _inspect_sign_text_fields(config, decoded)
     images: list[WordImageAsset] = []
     empty_indices: list[int] = []
     unresolved_external: list[tuple[int, str]] = []
@@ -351,6 +459,7 @@ def inspect_word_assets(
         unresolved_external_parameter_fields=tuple(unresolved_external),
         external_image_parameters=tuple(external_references),
         image_errors=tuple(image_errors),
+        sign_text_fields=sign_text_fields,
     )
 
 
@@ -630,6 +739,7 @@ def apply_writer_graphic_updates(
 __all__ = [
     "ExternalImageParameterReference",
     "SignerMetadataSlot",
+    "SignTextFieldMetadata",
     "WordAssetInventory",
     "WordImageAsset",
     "WordImageAssetError",
