@@ -103,7 +103,7 @@ class WordImageMappingTests(unittest.TestCase):
 
 
 
-    def test_reports_exact_twin_field_range_in_writer_enumeration_order(self):
+    def test_twin_range_is_unresolved_without_anchor_offsets(self):
         report = inspect_word_image_mapping(
             config(
                 "<field id='SignOfSignerStart0†SignOfSignerEnd0' mimetype='image/png'/>",
@@ -113,14 +113,37 @@ class WordImageMappingTests(unittest.TestCase):
         twin = report.twin_field_presence[0]
         self.assertEqual(twin.start_field_indices, (0,))
         self.assertEqual(twin.end_field_indices, (2,))
-        self.assertEqual(twin.ordered_pair, (0, 2))
-        self.assertEqual(twin.range_status, "ordered_candidate")
-        self.assertEqual(twin.candidate_pairs, ((0, 2),))
+        self.assertIsNone(twin.ordered_pair)
+        self.assertEqual(twin.range_status, "offsets_unavailable")
+        self.assertEqual(twin.candidate_pairs, ())
+
+    def test_twin_pairs_follow_document_offsets_not_field_enumeration(self):
+        report = inspect_word_image_mapping(
+            config(
+                "<field id='SignOfSignerStart0†SignOfSignerEnd0' mimetype='image/png'/>",
+                "<field id='SignOfSignerStart1†SignOfSignerEnd1' mimetype='image/png'/>",
+            ),
+            catalog(
+                field_names=(
+                    "SignOfSignerStart0", "SignOfSignerEnd1",
+                    "SignOfSignerStart1", "SignOfSignerEnd0",
+                ),
+                field_offsets_by_index={0: 100, 1: 300, 2: 200, 3: 180},
+            ),
+        )
+        first, second = report.twin_field_presence
+        self.assertEqual(first.candidate_pairs, ((0, 3),))
+        self.assertEqual(second.candidate_pairs, ((2, 1),))
+        self.assertEqual(first.range_status, "ordered_candidate")
+        self.assertEqual(second.range_status, "ordered_candidate")
 
     def test_reports_reversed_and_sequential_twin_field_occurrences(self):
         reversed_report = inspect_word_image_mapping(
             config("<field id='AStart†AEnd' mimetype='image/png'/>"),
-            catalog(field_names=("AEnd", "AStart")),
+            catalog(
+                field_names=("AEnd", "AStart"),
+                field_offsets_by_index={0: 200, 1: 100},
+            ),
         )
         self.assertEqual(reversed_report.twin_field_presence[0].range_status, "reversed")
         self.assertIsNone(reversed_report.twin_field_presence[0].ordered_pair)
@@ -128,7 +151,10 @@ class WordImageMappingTests(unittest.TestCase):
 
         repeated_report = inspect_word_image_mapping(
             config("<field id='AStart†AEnd' mimetype='image/png'/>"),
-            catalog(field_names=("AStart", "AEnd", "AStart", "AEnd")),
+            catalog(
+                field_names=("AStart", "AEnd", "AStart", "AEnd"),
+                field_offsets_by_index={0: 100, 1: 180, 2: 200, 3: 280},
+            ),
         )
         repeated = repeated_report.twin_field_presence[0]
         self.assertEqual(repeated.range_status, "multiple_ordered_candidates")
@@ -137,7 +163,10 @@ class WordImageMappingTests(unittest.TestCase):
 
         partial_report = inspect_word_image_mapping(
             config("<field id='AStart†AEnd' mimetype='image/png'/>"),
-            catalog(field_names=("AStart", "AEnd", "AStart")),
+            catalog(
+                field_names=("AStart", "AEnd", "AStart"),
+                field_offsets_by_index={0: 100, 1: 180, 2: 200},
+            ),
         )
         partial = partial_report.twin_field_presence[0]
         self.assertEqual(partial.range_status, "partial_candidates")
