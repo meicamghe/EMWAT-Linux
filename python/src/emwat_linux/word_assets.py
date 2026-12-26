@@ -354,16 +354,19 @@ def _inspect_sign_text_fields(
             )
             if not nested and not matches:
                 continue
-            caption_items = tuple(
+            parsed_items = tuple(
                 _parse_sign_text_caption_item(child) for child in nested
             )
+            # Native count gate uses ChildNodes.Count; GetCaptionItems then
+            # skips child nodes whose Text value is empty.
+            caption_items = tuple(item for item in parsed_items if item.text)
             result.append(
                 SignTextFieldMetadata(
                     field_id=field_id,
                     source_id=source_id,
-                    occurrence_count=len(caption_items),
+                    occurrence_count=len(nested),
                     occurrence_text_lengths=tuple(
-                        len(item.text) for item in caption_items
+                        len(item.text) for item in parsed_items
                     ),
                     matching_image_field_indices=matches,
                     caption_items=caption_items,
