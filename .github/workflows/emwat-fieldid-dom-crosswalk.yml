@@ -62,7 +62,7 @@ jobs:
               nul = raw.split(b'\x00', 1)[0]
               n = raw[0]
               short = raw[1:1+n] if 0 < n <= 80 else b''
-              wide = raw.split(b'\\x00\\x00', 1)[0]
+              wide = raw.split(b'\x00\x00', 1)[0]
               try:
                   utf16 = wide.decode('utf-16le')
               except UnicodeDecodeError:
