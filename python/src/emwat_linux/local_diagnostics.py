@@ -142,6 +142,11 @@ def _image_asset_metadata(
         if type(field_index) is int:
             bindings_by_index[field_index] = binding
 
+    image_error_indices = {
+        getattr(item, "field_index", None)
+        for item in getattr(asset_inventory, "image_errors", ())
+    }
+    image_path_counts: dict[int, tuple[int | None, str]] = {}
     images: list[dict[str, object]] = []
     for asset in getattr(asset_inventory, "images", ()):
         field_index = getattr(asset, "field_index", None)
@@ -155,6 +160,22 @@ def _image_asset_metadata(
             raise TypeError("invalid_image_asset_metadata")
         binding = bindings_by_index.get(field_index)
         binding_present = getattr(binding, "present", None) if binding is not None else None
+        if field_index in image_error_indices:
+            image_path_counts[field_index] = (None, "image_payload_error")
+        elif external_parameter is not None:
+            decode_metadata = _external_parameter_decode_metadata(binding)
+            if decode_metadata.get("decode_status") == "decoded":
+                image_path_counts[field_index] = (
+                    int(decode_metadata["decoded_segment_count"]),
+                    "decoded_external_segments",
+                )
+            else:
+                image_path_counts[field_index] = (None, "external_parameter_unavailable")
+        else:
+            image_path_counts[field_index] = (
+                1 if data else 0,
+                "direct_image_payload",
+            )
         raw_value = getattr(binding, "raw_value", None) if binding is not None else None
         if binding is not None and (not isinstance(binding_present, bool) or not isinstance(raw_value, str)):
             raise TypeError("invalid_external_parameter_metadata")
@@ -228,6 +249,43 @@ def _image_asset_metadata(
             "matching_image_field_indices": list(matching_indices),
         })
 
+    sign_text_reconciliation: list[dict[str, object]] = []
+    for item in getattr(asset_inventory, "sign_text_fields", ()):
+        matching_indices = getattr(item, "matching_image_field_indices", ())
+        field_id = getattr(item, "field_id", None)
+        source_id = getattr(item, "source_id", None)
+        occurrence_count = getattr(item, "occurrence_count", None)
+        if not matching_indices:
+            sign_text_reconciliation.append({
+                "field_id": field_id,
+                "source_id": source_id,
+                "image_field_index": None,
+                "occurrence_count": occurrence_count,
+                "image_path_count": None,
+                "count_basis": "none",
+                "count_status": "unmatched",
+            })
+            continue
+        for image_field_index in matching_indices:
+            path_count, count_basis = image_path_counts.get(
+                image_field_index, (None, "image_field_unavailable")
+            )
+            if path_count is None:
+                count_status = "unavailable"
+            elif path_count == occurrence_count:
+                count_status = "count_match_candidate"
+            else:
+                count_status = "count_mismatch"
+            sign_text_reconciliation.append({
+                "field_id": field_id,
+                "source_id": source_id,
+                "image_field_index": image_field_index,
+                "occurrence_count": occurrence_count,
+                "image_path_count": path_count,
+                "count_basis": count_basis,
+                "count_status": count_status,
+            })
+
     image_errors: list[dict[str, object]] = []
     for item in getattr(asset_inventory, "image_errors", ()):
         field_index = getattr(item, "field_index", None)
@@ -261,6 +319,8 @@ def _image_asset_metadata(
         "unresolved_external_parameters": unresolved_metadata,
         "sign_text_field_count": len(sign_text_fields),
         "sign_text_fields": sign_text_fields,
+        "sign_text_reconciliation_count": len(sign_text_reconciliation),
+        "sign_text_reconciliation": sign_text_reconciliation,
     }
 
 
@@ -478,6 +538,7 @@ class LocalDiagnosticCollector:
                 "image_payload_format_diagnostics_included": asset_inventory is not None,
                 "sign_text_field_metadata_included": asset_inventory is not None,
                 "sign_text_caption_values_included": False,
+                "sign_text_segment_pairing_inferred": False,
                 "native_special_field_values_included": False,
                 "native_special_field_metadata_included": word_config_fields is not None,
                 "signature_field_pair_metadata_included": word_config_fields is not None,
