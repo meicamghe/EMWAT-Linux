@@ -22,7 +22,7 @@ The WordRequestXML unit contains parallel Encryption/Separator/Concator getter/s
 
 ## Important implementation anomaly — do not normalize away
 
-The getter bodies for Mimetype, Encryption, Separator, Concator, ParamId, and IsNew each prepare a local result buffer and call the thunk at `0x0044B4C0). The import crosswalk resolves that thunk to `xmlrtl230.bpl!TXMLNode.SetAttribute` (IAT `0x006302D0`), not `GetAttribute`. The adjacent `0x0044B4B0` thunk resolves to `TXMLNode.GetAttribute` (IAT `0x006302D8`). The Id getter at `0x00478444` instead dispatches through the object VMT at displacement `+0x20`.
+The getter bodies for Mimetype, Encryption, Separator, Concator, ParamId, and IsNew each prepare a local result buffer and call the thunk at `0x0044B4C0`. The import crosswalk resolves that thunk to `xmlrtl230.bpl!TXMLNode.SetAttribute` (IAT `0x006302D0`), not `GetAttribute`. The adjacent `0x0044B4B0` thunk resolves to `TXMLNode.GetAttribute` (IAT `0x006302D8`). The Id getter at `0x00478444` instead dispatches through the object VMT at displacement `+0x20`.
 
 This is a material mismatch between the Delphi property getter names/signatures and the imported XML helper observed in their bodies. It is **not** sufficient evidence to rename the methods, infer the XML attribute values, or change the Python WordConfig parser. Possible explanations (including import/thunk attribution, interface ABI details, or unusual generated implementation) remain unresolved. The current trace does not prove that the getter result equals the XML `id`, `mimetype`, `encryption`, `separator`, `concator`, `paramId`, or `isNew` attribute value.
 
