@@ -133,7 +133,7 @@ class WordAssetMappingTests(unittest.TestCase):
         metadata = inventory.sign_text_fields[0]
         self.assertEqual(metadata.field_id, "SignOfSender")
         self.assertEqual(metadata.occurrence_count, 1)
-        self.assertEqual(metadata.occurrence_text_lengths, (12,))
+        self.assertEqual(metadata.occurrence_text_lengths, (13,))
         self.assertEqual(metadata.matching_image_field_indices, (0,))
         item = metadata.caption_items[0]
         self.assertEqual(item.text, "نام امضاکننده")
