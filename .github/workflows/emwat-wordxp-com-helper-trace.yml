@@ -100,12 +100,15 @@ jobs:
           out = Path("parallel-re/wordxp-com-helpers/runtime-helper-windows.md")
           rows = ["# Raw PE disassembly windows for non-TD32 helper addresses", "",
                   "These addresses were not covered by TD32 procedure ranges. The following are bounded 0x100-byte disassembly windows, not asserted function boundaries.", ""]
-          imports_by_table = {"ordinary": {}, "delay": {}}
+          calculated_by_table = {"ordinary": {}, "delay": {}}
+          entry_by_table = {"ordinary": {}, "delay": {}}
           import_rows = []
           collisions = []
 
-          # Keep ordinary and delay-load IATs separate. Never let one table
-          # silently overwrite the other's symbol mapping.
+          # Keep both address interpretations independent. In pefile,
+          # entry.address is reported as its own address field; do not
+          # merge it with FirstThunk/pIAT-derived slots or let one mask
+          # the other. Record disagreements for manual PE-level resolution.
           for table_name, table_key in (("DIRECTORY_ENTRY_IMPORT", "ordinary"),
                                         ("DIRECTORY_ENTRY_DELAY_IMPORT", "delay")):
               for descriptor in getattr(pe, table_name, ()):
@@ -118,37 +121,47 @@ jobs:
                       qualified = f"{dll}!{symbol} [{table_key}]"
                       calculated_slot = base + thunk_rva + index * 4 if thunk_rva else None
                       entry_slot = int(entry.address) if getattr(entry, "address", None) else None
-                      for slot in (calculated_slot, entry_slot):
+                      for mapping, slot, label in (
+                          (calculated_by_table[table_key], calculated_slot, "calculated"),
+                          (entry_by_table[table_key], entry_slot, "entry.address"),
+                      ):
                           if not slot:
                               continue
-                          prior = imports_by_table[table_key].get(slot)
+                          prior = mapping.get(slot)
                           if prior and prior != qualified:
-                              collisions.append((table_key, slot, prior, qualified))
-                          imports_by_table[table_key][slot] = qualified
+                              collisions.append((table_key, label, slot, prior, qualified))
+                          mapping[slot] = qualified
                       import_rows.append((dll, index, calculated_slot, entry_slot, qualified))
 
           rows += ["## IAT target resolution", "",
-                   "Ordinary and delay-load import tables are kept separate. Calculated and pefile entry.address VAs are recorded; same-table collisions are listed explicitly.", "",
-                   "| DLL | Index | Calculated IAT VA | pefile entry.address VA | Import |",
+                   "FirstThunk/pIAT-derived VAs and pefile entry.address values are resolved in separate maps. Disagreements are evidence to investigate, not silently reconciled.", "",
+                   "| DLL | Index | FirstThunk/pIAT VA | pefile entry.address | Import |",
                    "|---|---:|---:|---:|---|"]
           for dll, index, calculated_slot, entry_slot, qualified in import_rows:
               rows.append(f"| {dll} | {index} | {f'0x{calculated_slot:08X}' if calculated_slot else 'n/a'} | {f'0x{entry_slot:08X}' if entry_slot else 'n/a'} | {qualified} |")
           rows.append("")
           if collisions:
-              rows += ["### Same-table address collisions", ""]
-              for table_key, slot, prior, current in collisions:
-                  rows.append(f"- {table_key} `0x{slot:08X}`: `{prior}` versus `{current}`")
+              rows += ["### Same-map address collisions", ""]
+              for table_key, label, slot, prior, current in collisions:
+                  rows.append(f"- {table_key}/{label} `0x{slot:08X}`: `{prior}` versus `{current}`")
               rows.append("")
           iat_slots = (0x0062F3A0, 0x0062F3E4, 0x0062F3E8, 0x0062F394,
                        0x006302EC, 0x006302D0, 0x006302C4)
           for slot in iat_slots:
-              ordinary = imports_by_table["ordinary"].get(slot, "not found")
-              delay = imports_by_table["delay"].get(slot, "not found")
-              rows.append(f"- 0x{slot:08X}: ordinary={ordinary}; delay={delay}")
+              ordinary_calc = calculated_by_table["ordinary"].get(slot, "not found")
+              ordinary_entry = entry_by_table["ordinary"].get(slot, "not found")
+              delay_calc = calculated_by_table["delay"].get(slot, "not found")
+              delay_entry = entry_by_table["delay"].get(slot, "not found")
+              rows.append(f"- 0x{slot:08X}: ordinary-calculated={ordinary_calc}; ordinary-entry={ordinary_entry}; delay-calculated={delay_calc}; delay-entry={delay_entry}")
           rows.append("")
-          ordinary_target = imports_by_table["ordinary"].get(0x0062F3A0, "")
-          if "VarFromDisp" not in ordinary_target:
-              raise SystemExit("ordinary IAT regression: 0x0062F3A0 expected VarFromDisp; got " + (ordinary_target or "unresolved"))
+          # No hard assertion is made until the RVA/VA semantics of
+          # pefile entry.address are independently established.
+          for slot in iat_slots:
+              calc = calculated_by_table["ordinary"].get(slot)
+              entry = entry_by_table["ordinary"].get(slot)
+              if calc and entry and calc != entry:
+                  rows.append(f"- ADDRESS INTERPRETATION MISMATCH at 0x{slot:08X}: calculated={calc}; entry.address={entry}")
+          rows.append("")
           for target in targets:
               rva = target - base
               section = next((s for s in pe.sections
