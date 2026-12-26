@@ -142,7 +142,7 @@ class WordImageMappingTests(unittest.TestCase):
             config("<field id='AStart†AEnd' mimetype='image/png'/>"),
             catalog(
                 field_names=("AEnd", "AStart"),
-                field_offsets_by_index={0: 200, 1: 100},
+                field_offsets_by_index={0: 100, 1: 200},
             ),
         )
         self.assertEqual(reversed_report.twin_field_presence[0].range_status, "reversed")
