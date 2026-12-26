@@ -192,6 +192,7 @@ def inspect_word_image_mapping(
                 offsets_available
                 and len(set(all_marker_offsets)) != len(all_marker_offsets)
             )
+            ranges_overlap = False
             if offsets_available and not offsets_ambiguous:
                 ordered_starts = sorted(
                     (int(offset), index) for index, offset in start_positions.items()
@@ -217,6 +218,18 @@ def inspect_word_image_mapping(
                 unmatched_ends.extend(
                     index for _offset, index in ordered_ends[end_cursor:]
                 )
+                # A sequential pairing that yields intersecting ranges could
+                # also represent nested markers. Anchor positions alone do
+                # not prove the intended pairing, so fail closed.
+                ranges_overlap = any(
+                    start_positions[next_start] <= end_positions[current_end]
+                    for (_start, current_end), (next_start, _next_end)
+                    in zip(candidate_pairs_list, candidate_pairs_list[1:])
+                )
+                if ranges_overlap:
+                    candidate_pairs_list.clear()
+                    unmatched_starts = list(start_indices)
+                    unmatched_ends = list(end_indices)
             candidate_pairs = tuple(candidate_pairs_list)
             ordered_pair = candidate_pairs[0] if len(candidate_pairs) == 1 else None
             if not start_indices and not end_indices:
@@ -229,6 +242,8 @@ def inspect_word_image_mapping(
                 range_status = "offsets_unavailable"
             elif offsets_ambiguous:
                 range_status = "offsets_ambiguous"
+            elif ranges_overlap:
+                range_status = "overlapping_ranges"
             elif candidate_pairs and (unmatched_starts or unmatched_ends):
                 range_status = "partial_candidates"
             elif len(candidate_pairs) == 1:
@@ -257,7 +272,7 @@ def inspect_word_image_mapping(
         field_ambiguous = bool(
             identifier.first
             and identifier.second
-            and offsets_ambiguous
+            and (offsets_ambiguous or ranges_overlap)
         )
         for member in mapping_members:
             exact = tuple(name for name in graphic_names if name == member)
