@@ -27,3 +27,18 @@ The test now checks that both offsets are present and that the graphic is associ
 This establishes a structural association between a Writer graphic and a specific TextFrame. It does **not** establish that the frame or graphic is the Windows signer image, nor does it map a Word signer field to that Writer object. Native Word DOCPROPERTY-to-signData mapping and signer identity still require explicit same-document metadata and exact anchor association. Production image replacement remains fail-closed until that crosswalk is proven.
 
 No production signature-image mutation was enabled. No Debian package, Ubuntu offline installer, or final release was built.
+
+
+## Review-only signer co-residence candidate
+
+The image-mapping inventory now adds a deliberately non-operative candidate when a configured native signer marker (for example, SignOfSignerEnd0) and exactly one Writer graphic are both contained in one exact TextFrame. The candidate records the TextFrame name and graphic name with match kind text_frame_co_residence_review.
+
+This is not an accepted signer-to-image mapping and does not authorize mutation. It is emitted only as a review candidate. The inventory rejects the case as ambiguous when:
+- the signer marker appears in more than one TextFrame, including a duplicate frame that contains no graphic;
+- more than one matching signer field appears in a frame;
+- more than one graphic appears in the matching frame; or
+- the sole graphic has no usable structural name.
+
+Focused tests cover the unique candidate, multiple graphics in one frame, and repeated signer markers across frames. The signature-image contract workflow passed on the code revision preceding this documentation-only update (run 52093497319, commit a33f089d3121eb1f2c51fe08bf1998e1f3eec730).
+
+The candidate still does not join the native Word signData path to this TextFrame. Keep automatic mapping and image replacement disabled until the native path's exact Word field and Writer graphic identity are independently joined.
