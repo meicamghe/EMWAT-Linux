@@ -640,17 +640,37 @@ def _enumeration_items(
     return tuple(items)
 
 
-def _same_uno_identity(left: object, right: object) -> bool:
-    """Compare UNO object identity rather than proxies' Python wrapper identity."""
+def _same_uno_text_identity(left: object, right: object) -> bool:
+    """Compare XText story identity without relying on pyuno proxy equality.
+
+    LibreOffice versions may return distinct Python proxies for the same XText,
+    while uno.areSame is not exposed by every bundled pyuno module. Writer's
+    XTextRangeCompare distinguishes ranges in the same text story from ranges
+    in another TextFrame, even when both frames contain identical text.
+    """
+    if left is right:
+        return True
+    compare_starts = getattr(right, "compareRegionStarts", None)
+    compare_ends = getattr(right, "compareRegionEnds", None)
+    if callable(compare_starts) and callable(compare_ends):
+        try:
+            same_start = compare_starts(left.getStart(), right.getStart()) == 0
+            same_end = compare_ends(left.getEnd(), right.getEnd()) == 0
+            return same_start and same_end
+        except Exception:
+            pass
     try:
         import uno
 
-        return bool(uno.areSame(left, right))
+        are_same = getattr(uno, "areSame", None)
+        if callable(are_same):
+            return bool(are_same(left, right))
     except Exception:
-        try:
-            return bool(left == right)
-        except Exception:
-            return left is right
+        pass
+    try:
+        return bool(left == right)
+    except Exception:
+        return False
 
 
 def _frame_graphics_from_document(
@@ -671,7 +691,7 @@ def _frame_graphics_from_document(
             graphic = container.getByName(name)
             anchor = graphic.getAnchor()
             anchor_text = anchor.getText()
-            if not _same_uno_identity(anchor_text, frame_text):
+            if not _same_uno_text_identity(anchor_text, frame_text):
                 continue
             property_names = tuple(sorted(
                 str(item.Name)
@@ -893,7 +913,7 @@ def _text_frame_content_details(
         except Exception:
             warnings.append("text_frame_graphic_anchor_unavailable")
             continue
-        if not _same_uno_object(anchor_text, frame_text):
+        if not _same_uno_text_identity(anchor_text, frame_text):
             continue
         graphics.append(_text_frame_graphic_info(
             frame_text,
