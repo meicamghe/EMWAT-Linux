@@ -226,13 +226,15 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
         "TXMLCaptionType",
         "TXMLCaptionsType",
         "TXMLItemType",
+        "TXMLAttributeType",
     ];
     let signature_names = [
         "Close", "Save", "SaveAs2000", "Quit", "Connect", "ConnectTo", "Disconnect",
         "Create", "Destroy", "GetCaptionItemFont", "AddImagesToDoc", "GetDocFieldIndex",
         "GetXmlFieldInfo", "GetCaptionItems", "ProcessWords", "FillMSWFields",
         "Get_Mimetype", "Get_Encryption", "Get_Separator", "Get_ParamId",
-        "Set_Mimetype", "Set_Encryption", "Set_Separator", "Set_ParamId",
+        "Set_Id", "Set_Mimetype", "Set_Encryption", "Set_Separator", "Set_ParamId",
+        "Set_Type_", "Set_FieldId",
     ];
     for class in bin.classes().iter().filter(|class| signature_targets.contains(&class.name())) {
         writeln!(report)?;
@@ -268,7 +270,7 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
     let property_targets = [
         "TWordViwer", "TWordApplication", "TWordDocument",
         "TXMLWorddocumentType", "TXMLFieldsType", "TXMLFieldType",
-        "TXMLCaptionType", "TXMLCaptionsType", "TXMLItemType",
+        "TXMLCaptionType", "TXMLCaptionsType", "TXMLItemType", "TXMLAttributeType",
     ];
     for class in bin.classes().iter().filter(|class| property_targets.contains(&class.name())) {
         writeln!(report)?;
