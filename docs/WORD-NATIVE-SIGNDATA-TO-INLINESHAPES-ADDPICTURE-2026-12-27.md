@@ -177,3 +177,28 @@ Combining the previously traced `GetCaptionItemFont`/`ProcessWords` boundary wit
 `signData segment → Createtiff.PrintWordDoc temporary file → TStringList path entry → ProcessWords → TBitmap/Canvas text rasterization → TImageEnIO.SaveToFileJpeg(same path) → GetXmlFieldInfo TStringList item → Document.Range → Range.InlineShapes.AddPicture(FileName)`.
 
 Therefore the file inserted by Word `AddPicture` is the JPEG produced by `ProcessWords`, not the original opaque signData segment. The `.jpg` suffix on the earlier temporary file is not proof that its pre-ProcessWords bytes are already a valid JPEG. Linux parity must reproduce the rasterization/JPEG stage (including the caption text, font, style, sizing and layout inputs) and validate the resulting image bytes before any Writer insertion. The current Linux adapter's fail-closed `skipped_no_exact_mapping` remains correct; the existing raw staging layer must not be reinterpreted as the final picture payload.
+
+## Exact argument-stack proof for Range.Get_InlineShapes → InlineShapes.AddPicture
+
+The apparent signature mismatch at `0x004BED60` is resolved by the order in which the caller stages arguments:
+
+| Address | Stack action | Purpose |
+|---|---|---|
+| `0x004BECF0` | push `[EBP-0x10]` | hidden AddPicture return interface |
+| `0x004BED01` | push `[EBP-0x518]` | AddPicture Range = EmptyParam |
+| `0x004BED13` | push `[EBP-0x528]` | AddPicture SaveWithDocument = EmptyParam |
+| `0x004BED25` | push `[EBP-0x538]` | AddPicture LinkToFile = EmptyParam |
+| `0x004BED4D` | push WideString path | AddPicture FileName |
+| `0x004BED54` | push `[EBP-0x544]` | separate output argument for Range.Get_InlineShapes |
+| `0x004BED5D` | push Range receiver | receiver for getter |
+| `0x004BED60` | call Range `+0x164` | getter consumes its own output argument only |
+| `0x004BED71` | push returned InlineShapes receiver | receiver for AddPicture |
+| `0x004BED74` | call InlineShapes `+0x34` | consumes the staged AddPicture arguments and returns `[EBP-0x10]` |
+| `0x004BED8D` | push returned InlineShape | receiver for Select |
+| `0x004BED8F` | call InlineShape `+0x8C` | `InlineShape.Select` |
+
+The Office 10 type-library declarations independently match the three slot offsets and signatures: Range `Get_InlineShapes` index 82, InlineShapes `AddPicture` index 6, InlineShape `Select` index 28. The `AddPicture` optional parameters are passed as `EmptyParam`, not explicit booleans. This is the corrected call-frame interpretation and supersedes the older note that the call sequence was inconsistent with AddPicture.
+
+Proven native chain: `signData TStringList path → WideString FileName → Document.Range(Start, End) → Range.Get_InlineShapes → InlineShapes.AddPicture → InlineShape.Select`.
+
+Remaining work: identify the exact same-document correspondence between this Word InlineShape/Range and the LibreOffice Writer graphic/TextFrame anchor. The native insertion call is proven; the Linux-side anchor mapping is not.
