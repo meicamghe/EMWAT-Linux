@@ -47,3 +47,14 @@ Office 10 WordXP.pas exact interface crosswalk:
 - InlineShape IID `000209A8-0000-0000-C000-000000000046`, method index 28 `Select`, offset `+0x8C`.
 
 Thus the proven native chain is `Document.Range → Range.Get_InlineShapes → InlineShapes.AddPicture → InlineShape.Select`. The previous statement in this note that the call frame rules out this pair is superseded and withdrawn. The remaining unresolved join is from this exact Word InlineShape/Range to its corresponding LibreOffice Writer TextFrame/graphic anchor.
+## Range-bound argument materialization — integer variants confirmed
+
+The follow-up `range-addpicture-arguments` trace on source head `86c35fbabf135d28918d37877dd696c399b4d4db` resolves helper `0x004034E8` through IAT `0x0062F3B4` to `rtl230.bpl!@System@Variants@@OleVarFromInt`. Therefore the two values prepared immediately before the `_Document.Range` call are integer-valued OleVariants, not strings or interface pointers:
+
+- At `0x004BE83A–0x004BE843`, local `[EBP-0x28]` is set from `[EBP-0x60] + 1`.
+- At `0x004BE877–0x004BE882`, local `[EBP-0x38]` is set from `[EBP-0x60] - 0x2A`.
+- At `0x004BE8D2–0x004BE8E0`, the caller pushes `[EBP-0x38]` then `[EBP-0x28]` before invoking `_Document` slot `+0x2C8`; under the two-argument `Document.Range(Start, End)` ABI, `[EBP-0x28]` is the first argument and `[EBP-0x38]` is the second.
+
+The source value `[EBP-0x60]` is still not semantically resolved. It is populated by a nested interface/property chain earlier in `GetXmlFieldInfo`; do not identify it as `Field.Result.Start`, `Field.Result.End`, or a document offset until that receiver chain is crosswalked. The old `Field.Result.Start - 42` interpretation remains withdrawn. This trace only establishes the arithmetic and OleVariant types of the actual Range arguments.
+
+The `AddPicture` frame remains independently proven: three `EmptyParam` OleVariants, the generated JPEG path as FileName, `Range.Get_InlineShapes`, `InlineShapes.AddPicture`, and returned `InlineShape.Select`.
