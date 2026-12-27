@@ -39,3 +39,13 @@ The current Linux adapter completes only the first operation. It must continue t
 The XML trace job completed successfully across all 26 steps. On the same commit, the signature-image contract tests, LibreOffice UNO integration, Python bridge transport, explicit FieldId trace, FieldId DOM crosswalk, WordXP COM helper trace, and WordXP document dispatch trace completed successfully. Ubuntu offline installer and Debian package workflows were skipped. These are CI results, not a claim of a physical Almas end-to-end signature-display test.
 
 Artifact: `emwat-signature-xml-trace`, ID `17952348563`, SHA-256 `f61d8d6ee800938cbf9aff82a3f4ce7bc2f4a69f41f2b6fae8f382869ac1f835`.
+
+## Superseding follow-up: Word InlineShapes.AddPicture is proven (2026-12-27)
+
+The earlier bounded scan correctly found no direct picture insertion inside `FillImageField` or the misleading TD32 `Get_InlineShapes` wrapper. A later trace of the separate `GetXmlFieldInfo` path proves the actual native picture insertion:
+
+`Document.Range(Start, End) → Range.Get_InlineShapes (+0x164) → InlineShapes.AddPicture (+0x34) → InlineShape.Select (+0x8C)`.
+
+The call-frame concern is resolved by stack staging: AddPicture's hidden return interface, three optional `EmptyParam` values, and the generated WideString FileName are pushed before the getter's separate output-interface argument. The Range getter consumes only its own output argument, leaving the AddPicture frame for the next call. The exact Office 10 typelib IIDs/member indices and byte-level push order are documented in `WORD-NATIVE-SIGNDATA-TO-INLINESHAPES-ADDPICTURE-2026-12-27.md`.
+
+This supersedes the older conclusion that no Word picture-insertion method had been identified in the traced signature path. It does not supersede the still-open Writer-side mapping requirement: no exact Word InlineShape-to-Writer TextFrame/graphic anchor join has been proven.
