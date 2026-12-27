@@ -1949,7 +1949,35 @@ class LibreOfficeIntegrationTests(unittest.TestCase):
                 self.assertIsNotNone(
                     inspected_frame.contained_text_fields[0].relative_start_offset
                 )
-                self.assertEqual(len(inspected_frame.contained_graphic_objects), 1)
+                portion_diagnostics = []
+                paragraph_enumeration = frame_text.createEnumeration()
+                while paragraph_enumeration.hasMoreElements():
+                    paragraph = paragraph_enumeration.nextElement()
+                    portion_enumeration = paragraph.createEnumeration()
+                    while portion_enumeration.hasMoreElements():
+                        portion = portion_enumeration.nextElement()
+                        try:
+                            portion_type = portion.getPropertyValue("TextPortionType")
+                        except Exception:
+                            portion_type = "unavailable"
+                        try:
+                            portion_properties = tuple(sorted(
+                                str(item.Name)
+                                for item in portion.getPropertySetInfo().getProperties()
+                            ))
+                        except Exception:
+                            portion_properties = ()
+                        portion_diagnostics.append((str(portion_type), portion_properties))
+                global_graphic_names = tuple(item.name for item in catalog.graphic_objects)
+                self.assertEqual(
+                    len(inspected_frame.contained_graphic_objects),
+                    1,
+                    msg=(
+                        f"portion_diagnostics={portion_diagnostics!r}; "
+                        f"global_graphic_names={global_graphic_names!r}; "
+                        f"warnings={catalog.warnings!r}"
+                    ),
+                )
                 inspected_graphic = inspected_frame.contained_graphic_objects[0]
                 self.assertTrue(inspected_graphic.graphic_data_available)
                 self.assertIsNotNone(inspected_graphic.relative_start_offset)
