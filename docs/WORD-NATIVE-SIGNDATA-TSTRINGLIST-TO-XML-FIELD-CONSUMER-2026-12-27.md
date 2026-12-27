@@ -50,7 +50,7 @@ Still not proven:
 - Which specific Word field result or picture consumes each generated JPEG.
 - The same-document mapping from that Word consumer to the Writer graphic anchor.
 
-No signer identity is inferred from segment order, list order, image index, field ordinal, or payload size. No production code was changed; Writer graphic mutation remains fail-closed. No Linux package or release was built.
+Signer identity is linked only through the explicit same-document XML key join described below; it is not inferred from segment order, list order, image index, field ordinal, or payload size. No production code was changed; Writer graphic mutation remains fail-closed. No Linux package or release was built.
 
 
 ## Exact field-key matching and callback hand-off (artifact 17963861056)
@@ -113,3 +113,13 @@ The thunk at `0x004013E8` resolves to `@System@@DynArrayHigh` through IAT `0x006
 ## Superseding finding — downstream consumer is Word InlineShapes.AddPicture (2026-12-27)
 
 The previously unresolved `+0x164 → +0x34` sequence is now resolved by the exact Office 10 WordXP typelib and the native call-site stack. The receiver at `0x004BE8E0` is `Document.Range(Start, End)` (Word `Range`, IID `0002095E-0000-0000-C000-000000000046`); its `+0x164` method is `Range.Get_InlineShapes`; the returned `InlineShapes` interface (IID `000209A9-0000-0000-C000-000000000046`) is called at `+0x34`, which is `InlineShapes.AddPicture(FileName, LinkToFile, SaveWithDocument, Range)`. The path from the signData TStringList is the `FileName` argument. See [`WORD-NATIVE-SIGNDATA-TO-INLINESHAPES-ADDPICTURE-2026-12-27.md`](WORD-NATIVE-SIGNDATA-TO-INLINESHAPES-ADDPICTURE-2026-12-27.md). This proves native Word picture insertion but not the exact Word Range/Field → Writer graphic-anchor crosswalk; do not activate graphic mutation until that final join is established.
+
+## Explicit IXMLFieldType ↔ signText fieldId join
+
+The selected XML descriptor is `WordConfigRequestXML.IXMLFieldType`, carried from the `TXmlWordConfigField.Field` record through `GetDocFieldIndex` and `AddImagesToDoc` into `GetCaptionItemFont`. The TD32 `Set_*` interface labels used at slots `+0xAC/+0xB0/+0xB4/+0xB8/+0xC0` behave as var-AnsiString attribute readers in this path: `id`, `mimetype`, `encryption`, `separator`, and `paramId` respectively.
+
+`GetCaptionItemFont` enumerates the signText metadata items. For each item, `IXMLAttributeType +0xAC` returns its `type` attribute; the code compares it case-insensitively with `signText`. For a signText item, `IXMLAttributeType +0xB4` returns its `fieldId`; the code compares that value case-insensitively with the current `IXMLFieldType.id` from `+0xAC`.
+
+This establishes the explicit signer-metadata join: `type == signText && fieldId == currentField.id`. The matching signText item index is then passed to `StrToAlign` alongside the path-list index. At call site `0x004C2156`, `EDX` carries the matched signText item index and `ECX` carries the path-list index; `StrToAlign` stores them separately and uses both in nested collection/property lookups. The detailed interface/IID and call-boundary evidence is in `WORD-SIGNDATA-IXMLFIELDTYPE-RECEIVER-PROVENANCE-2026-12-27.md`.
+
+This closes the native field-to-signText metadata association. It does not yet close the path-index → resulting Word InlineShape → Writer graphic-anchor occurrence mapping. No graphic mutation is enabled.
