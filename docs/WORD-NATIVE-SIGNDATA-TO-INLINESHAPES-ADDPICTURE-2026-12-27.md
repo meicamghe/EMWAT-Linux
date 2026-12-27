@@ -233,3 +233,10 @@ The string pointer passed to InsertAfter is `0x004BFA0C`; its UTF-16LE contents 
 The TStringList loop runs from `Count - 1` down to zero. The RTL separator is inserted after each picture except the first processed/highest-index item. This is consistent with maintaining separation in a right-to-left picture sequence, but it does not prove which path/segment belongs to which resulting Writer graphic. Do not use separator count, image order, or the RTL mark itself as signer identity.
 
 Remaining trace target: determine whether the space+U+200F separator survives the Word-to-Writer conversion, and whether the same-frame field-end/graphic-anchor relationships remain exact when a field has multiple staged paths. Until that is established, multi-graphic occurrences within one field remain ambiguous.
+## Writer-side two-signer anchor validation
+
+The Writer integration fixture now verifies two signer end fields and two graphics in the same TextFrame, with a second same-text decoy frame. `XTextRangeCompare` links each graphic anchor start to the exact end of its named custom TextField portion. The mapping code requires exact field-name identity and fails closed if there are duplicate or unassociated graphics in the same frame, preventing partial updates when a signer may have multiple native signData images.
+
+Validation on commit `13ef349e62a03e9aa16cd91095e3690624f612c1`: 121 focused tests passed (run `52102953506`) and 54 real LibreOffice 26.2.7.3 UNO integration tests passed (run `52102953442`).
+
+This establishes the Writer-side field-end anchor relation for two signers in one frame. It still does not map each reverse-iterated native TStringList path to a particular Writer graphic occurrence. The staged update builder continues to reject this candidate kind; production mutation remains disabled.
