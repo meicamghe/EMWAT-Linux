@@ -102,3 +102,20 @@ The companion COM-helper artifact `emwat-wordxp-com-helper-trace` (run `52063754
 - `0x00403528` jumps through IAT `0x0062F394` to `rtl230.bpl!@System@Variants@@OleVarFromVar`.
 
 Therefore the `0x0042CA50` wrapper is using Delphi's generic Variant/IDispatch invocation machinery; its TD32 name alone is not an authoritative interface contract. This is consistent with the `AttachedTemplate` dispatch descriptor cross-identification above. The helper mapping is based on the Delphi BPL package-IAT crosswalk, not the ordinary PE import directory.
+
+
+## Exact-head rerun and validation — 2026-12-27
+
+The focused trace and regression workflows were rerun against branch head `ca27d7ca0b5523fd455b67715be04324867d1974` (the source head before this documentation-only update):
+
+- Word field print-refresh trace: run `52064214449`, completed successfully; artifact `17958006161` (`emwat-word-field-refresh-trace`). It re-emitted bounded bodies for `GetDocFieldIndex`, `AddImagesToDoc`, `GetCaptionItemFont`, `FillImageField`, `FillImgFldsForPrint`, and the related print/close event paths.
+- Signature image contract tests: run `52064214392`, success.
+- Python bridge transport: run `52064214396`, success.
+- LibreOffice UNO integration: run `52064214395`, success.
+- WordXP COM helper trace: run `52064214393`, success; artifact `17957038838`.
+- FieldId DOM crosswalk: run `52064214391`, success; artifact `17957372517`.
+- Explicit FieldId contract trace: run `52064214409`, success; artifact `17957148481`.
+- WordXP document dispatch and expanded XML field-contract traces were still in progress at the time of this update; no completion is claimed here.
+- Debian package run `52064214439` and Ubuntu offline-installer run `52064214506` were both skipped.
+
+These results validate the code on the exact `ca27d7c` head. The follow-on commit containing this section changes documentation only; do not describe the test runs above as having executed on that later documentation commit. No final package or Release was built.
