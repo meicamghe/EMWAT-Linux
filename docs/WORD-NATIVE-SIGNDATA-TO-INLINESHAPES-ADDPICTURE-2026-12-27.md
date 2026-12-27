@@ -163,3 +163,8 @@ Current exact bound lineage:
 - **End** (`[EBP-0x38]`): XML `IXMLFieldType` argument → slot `+0x40` returned interface → slot `+0x2C` integer → subtract `0x2A`.
 
 This distinction matters: do not label the second bound as another Word field's start/end until the XML receiver IID and both methods are identified.
+
+
+## Post-insertion behavior
+
+After `InlineShapes.AddPicture` returns the new `InlineShape` in `[EBP-0x10]`, the code immediately calls `InlineShape.Select` at `0x004BED8F`. It then obtains `Document.Application` through `_Document+0x20`, obtains the Application selection through `+0x3C`, and continues the per-image loop. The loop walks the TStringList entries in reverse index order (count-1 down to 0) and emits the native log `image[%d] added.` for each processed item. This confirms the native path is a repeated real Word InlineShape insertion operation, not just staging or a diagnostic count.
