@@ -72,13 +72,14 @@ def _anchor_marker_kind(field_name: str) -> str | None:
 def _text_frame_sign_end_candidate(
     catalog: WriterDocumentCatalog, member: str
 ) -> tuple[tuple[str, str, str] | None, bool]:
-    """Match one exact field-end anchor in a TextFrame, else review co-residence.
+    """Match a graphic whose XText anchor equals a named field's end.
 
     The native Word path places an InlineShape at Field.Result.End + 1. Writer
-    exposes the equivalent frame-local boundary as the custom field's start
-    offset plus its visible result length. Exact boundary matches can safely
-    distinguish multiple signer images in one frame. If that length/boundary
-    is unavailable, the weaker same-frame candidate remains review-only.
+    exposes the equivalent boundary through XTextRangeCompare: the graphic
+    anchor start and the TextField portion end compare equal in the same XText
+    story. This uses structural range identity without reading field values.
+    If that exact boundary is unavailable, the weaker same-frame candidate
+    remains review-only.
     """
     marker_kind = _anchor_marker_kind(member)
     if marker_kind is None:
@@ -104,28 +105,24 @@ def _text_frame_sign_end_candidate(
         return None, False
 
     frame, field = matching_frames[0]
-    if not frame.name:
+    if not frame.name or not field.custom_property_name:
         return None, True
-    field_start = field.relative_start_offset
-    field_length = field.relative_text_length_chars
-    if field_start is not None and field_length is not None:
-        field_end = field_start + field_length
-        exact_graphics = tuple(
-            graphic
-            for graphic in frame.contained_graphic_objects
-            if graphic.relative_start_offset == field_end
-        )
-        if len(exact_graphics) > 1:
+    exact_graphics = tuple(
+        graphic
+        for graphic in frame.contained_graphic_objects
+        if field.custom_property_name in graphic.coincident_field_names
+    )
+    if len(exact_graphics) > 1:
+        return None, True
+    if len(exact_graphics) == 1:
+        graphic_name = exact_graphics[0].name
+        if not graphic_name:
             return None, True
-        if len(exact_graphics) == 1:
-            graphic_name = exact_graphics[0].name
-            if not graphic_name:
-                return None, True
-            return (
-                frame.name,
-                graphic_name,
-                "text_frame_end_anchor_offset",
-            ), False
+        return (
+            frame.name,
+            graphic_name,
+            "text_frame_field_end_anchor",
+        ), False
 
     if len(frame.contained_graphic_objects) > 1:
         return None, True
