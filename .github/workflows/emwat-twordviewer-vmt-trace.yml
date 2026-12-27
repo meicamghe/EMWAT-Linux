@@ -1,0 +1,36 @@
+name: EMWAT TWordViewer VMT slot trace
+
+on:
+  push:
+    branches:
+      - fix/signature-sign-data-path-contract-20261219
+    paths:
+      - analysis-input/EmwatMethods.bpl1
+      - tools/inspect_delphi_vmt_address.py
+      - tools/analyze_emwat_td32.py
+      - .github/workflows/emwat-twordviewer-vmt-trace.yml
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  inspect:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install PE analysis dependencies
+        run: python -m pip install --upgrade pip pefile capstone
+      - name: Inspect concrete TWordViewer VMT and parent candidate
+        run: |
+          mkdir -p parallel-re/signature-xml
+          python tools/inspect_delphi_vmt_address.py analysis-input/EmwatMethods.bpl1 0x004B10A4 parallel-re/signature-xml/wordviewer-concrete-class-vmt.md
+          python tools/inspect_delphi_vmt_address.py analysis-input/EmwatMethods.bpl1 0x0062EEA4 parallel-re/signature-xml/wordviewer-parent-vmt-candidate.md
+      - uses: actions/upload-artifact@v4
+        with:
+          name: emwat-twordviewer-vmt-slot-trace
+          path: parallel-re/signature-xml/*.md
+          if-no-files-found: error
