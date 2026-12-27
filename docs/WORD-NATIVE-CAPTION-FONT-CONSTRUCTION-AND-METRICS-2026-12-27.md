@@ -1,0 +1,38 @@
+# Native caption font construction and text-layout inputs (2026-12-27)
+
+## Evidence
+
+Static trace artifact `17960888363`, workflow run `52071890591`, source head `2bea60f1da1e3cbe303890a79a92e04cd008990a`:
+
+- `ProcessWords-call-boundary.md`, `0x004C4DBC–0x004C57D3`.
+- `helper-004C2B20.md`, `0x004C2B20`.
+- `caption-and-raster-string-constants.md`.
+
+## Font object construction
+
+`ProcessWords` calls `0x004C2B20` before drawing each caption fragment. The helper receives a pointer to a 32-byte caption-layout record in EDX, a mode byte in ECX, and a floating-point scale factor as its stack argument.
+
+The helper:
+
+1. Constructs a VCL `TFont` object.
+2. Selects one of two name/size pairs from the caption record based on whether the mode byte equals 2. This is a concrete two-branch RTL/LTR-style selection mechanism, but the record offsets are not assigned semantic names here.
+3. If the selected font-name string is empty, uses the literal fallback `Tahoma`.
+4. Reads optional style strings and checks exact literals `bold`, `italic`, and `underline`; matching flags are ORed into the font style.
+5. Reads the current font size. If it is zero, substitutes 8. It multiplies that integer size by the supplied floating-point scale factor, converts the result to an integer, and sets the font size.
+6. Returns the configured font object to the caller, which assigns it to the bitmap Canvas using the exact VCL import `TCanvas.SetFont(TFont)`.
+
+This proves the native rasterizer does not simply use a fixed font. It constructs a font per caption/layout mode, with a Tahoma fallback, optional bold/italic/underline flags, and a scaled point-size-like integer passed to VCL.
+
+## Text layout
+
+After font assignment, `ProcessWords` measures each text fragment with VCL `TCustomCanvas.TextWidth(UnicodeString)` and `TextHeight(UnicodeString)`. It computes the drawing position and calls `TCanvas.TextOut(X,Y,Text)` at `0x004C559F`. The current horizontal cursor advances by the measured width. The vertical coordinate uses row height and a scale calculation based on the floating-point constant at `0x004C5BA4`.
+
+## Linux parity implications
+
+A correct Linux equivalent must use the selected RTL/LTR font name (including the Tahoma fallback), preserve style flags, apply the native scale factor, and measure text with metrics compatible with the target font. A generic default font or direct insertion of the staged source bytes cannot reproduce this rasterization.
+
+## Limits
+
+The 32-byte record's exact named field offsets, mode-byte semantics, source of the scale factor, precise pixel/DPI relationship, and font fallback behavior across Windows/LibreOffice remain unresolved. Do not equate the mode byte to RTL or LTR beyond the observed two-pair selection. No signer identity or Word-to-Writer image anchor mapping is established.
+
+No application code was changed. No package or release was built.
