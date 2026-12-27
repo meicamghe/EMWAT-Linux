@@ -148,3 +148,13 @@ The following workflows have now completed against the PR head `adf15dad5822dd53
 - Debian package and Ubuntu offline-installer workflows: skipped, as required by the no-final-package guardrail.
 
 At the time this note was written, WordXP COM helper, WordXP document dispatch, explicit FieldId, and expanded XML field-contract workflows were still running; no success is claimed for those four runs here. These are exact-head results for `adf15da`; subsequent documentation-only commits, if any, must not be described as having run these code workflows.
+
+
+## Additional exact-head reruns completed — 2026-12-27
+
+Two more focused traces completed successfully against source head `adf15dad5822dd53209d265dfab523e44bf28ffe`:
+
+- WordXP COM helper trace: run `52064768529`, success; artifact `17958480052` (`emwat-wordxp-com-helper-trace`). It again confirms the Delphi helper bodies route through the expected rtl230 package imports: `0x00403488` → `DispInvoke` at IAT `0x0062F3E4`; `0x00403510` → `VarFromDisp` at IAT `0x0062F3A0`; `0x00403528` → `OleVarFromVar` at IAT `0x0062F394`. The package descriptor/IAT crosswalk is the evidence; ordinary PE import enumeration is not.
+- Explicit FieldId contract trace: run `52064768533`, success; artifact `17957966546` (`emwat-explicit-fieldid-contract`). It reproduces both module-local getters passing the literal `type` to `0x0044B4C0`, and both setters passing `fieldId` into the `0x0044B488` DOM mutation path. This remains an accessor-body asymmetry, not proof of actual property semantics or signer identity.
+
+At this update, the expanded XML field-contract run `52064768624` remained in progress (9/29 steps), and WordXP document-dispatch run `52064768545` remained in progress (5/9 steps). No completion is claimed for either.
