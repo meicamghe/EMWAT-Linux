@@ -49,3 +49,10 @@ Documentation-only. No production code, signature mappings, Writer graphics, or 
 The direct-call scan shows GetCaptionItems (0x004C2B20) is called by ProcessWords at 0x004C54B9 and ResizeBitmapCanvas at 0x004C4AED. It is not a direct caller of GetCaptionItemFont. Its TFont construction therefore belongs to the downstream raster/font-layout path and must not be used to assign the runtime type of GetCaptionItemFont's [EBP+0x08] receiver.
 
 Keep these as separate boundaries: (a) AddImagesToDoc → GetCaptionItemFont, where the runtime receiver identity is unresolved; and (b) ProcessWords/ResizeBitmapCanvas → GetCaptionItems, which constructs TFont objects for the raster stage.
+## Invalid class-VMT tail probe rejected
+
+A targeted probe attempted to read +0xA8..+0xE0 as class VMT slots for TXMLFieldType, TXMLCaptionType, TXMLCaptionsType, and TXMLItemType. The results are not valid method pointers: for example TXMLFieldType VMT 0x004751E4 has reported instance size 0x5C, and +0xB0/+0xB4 read values beginning with x86 `E9` relative-jump instruction bytes (e.g. `0xFD6217E9`), not executable pointer addresses. Similar code-byte patterns appear for the other classes.
+
+These tail values are outside the inspected class VMT structure and are discarded. They do not identify the GetCaptionItemFont receiver. The workflow has been corrected to inspect only the class VMT heads; the runtime receiver must be resolved from its actual interface/object pointer provenance and a valid VTable, not by reading beyond the class VMT.
+
+Static artifact: workflow run 52101899305, artifact 17973895541, source head `da931fa80beb18cdfa9f9a23b83e57dfde66e459`. No method names or receiver IID are inferred from this invalid tail probe.
