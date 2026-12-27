@@ -91,3 +91,12 @@ The inspector now records `coincident_field_names` on each TextFrame graphic. It
 Validation on code commit `a3ff639ac7c7299e0132c41f5597b343341aad4c`: LibreOffice 26.2.7.3 integration passed 54 tests (run `52100976589`), including `test_inspect_text_frame_nested_field_and_graphic_without_values` and the two-signer cached INCLUDEPICTURE field-end test. Focused contract tests for the exact two-signer TextFrame mapping and duplicate-boundary rejection are queued on this commit.
 
 Important boundary: this improves the structural Word-field-end ↔ Writer-graphic association. It does not yet prove which staged signData path occurrence corresponds to that graphic. The staged-update builder intentionally accepts only the existing `twin_end_anchor_offset` occurrence candidates and rejects `text_frame_field_end_anchor`; the production adapter remains `skipped_no_exact_mapping`.
+## Two-signer TextFrame validation and fail-closed extra-graphic guard
+
+The real LibreOffice integration fixture now contains two explicit signer twin pairs (`SignOfSignerStart0/End0` and `SignOfSignerStart1/End1`) and two graphics in the same TextFrame. A second TextFrame has identical body text and a different custom field marker but no graphics. The inspector associates each first-frame graphic with its exact matching field end through `XTextRangeCompare`; the two candidates map to their respective named end fields without using graphic order or suffix similarity.
+
+The mapping layer also fails closed if a frame contains an additional graphic with no exact field-end association. This prevents updating only the first image when the native Word path may have inserted multiple signData pictures for one field. Duplicate graphics at the same field-end boundary, duplicate marker names, or unassociated graphics remain ambiguous. A one-graphic same-frame match without exact boundary evidence remains review-only.
+
+Validation on commit `13ef349e62a03e9aa16cd91095e3690624f612c1`: focused contract suite 121 passed (run `52102953506`); LibreOffice 26.2.7.3 UNO integration suite 54 passed (run `52102953442`), including `test_inspect_text_frame_nested_field_and_graphic_without_values` with two signer pairs in one frame.
+
+The staged update builder explicitly rejects `text_frame_field_end_anchor` candidates. This is intentional: the Word field-end ↔ Writer graphic boundary is now proven, but the native TStringList path occurrence ↔ resulting graphic occurrence join is not. No automatic Writer graphic mutation is enabled.
