@@ -205,7 +205,7 @@ jobs:
           # dispatches through slot +0x38 on a TCaptionItem-like receiver; this
           # VMT dump determines whether that slot can be tied to the XML caption
           # class rather than guessed from a TD32 method label.
-          python tools.inspect_delphi_vmt_address.py analysis-input/EmwatMethods.bpl1 \
+          python tools/inspect_delphi_vmt_address.py analysis-input/EmwatMethods.bpl1 \
             0x00476704 parallel-re/signature-xml/xml-word-config-caption-type-vmt.md
           python tools/scan_td32_class_field_refs.py analysis-input/EmwatMethods.bpl1 \
             TDocumentCProperty parallel-re/signature-xml/document-cproperty-fields.md \
