@@ -288,6 +288,13 @@ jobs:
               "0x004C19C0", "0x004C2B20", "0x004C2EFC", "0x004C4DBC", "0x004BFDB0",
               "0x004D559C", "0x004D4C54", "0x004D6B54", "0x004D620C",
               "0x004CB5E4", "0x004CCBBC", "0x004D1148",
+              # Caption/optional-attribute collection and item methods:
+              # capture callers and pointer references as well as procedure bodies
+              # so the Get_Item and nested collection return chain can be proven.
+              "0x0047A52C", "0x0047A598", "0x0047A63C", "0x0047A6A4",
+              "0x0047A25C", "0x0047A3AC", "0x0047A31C",
+              "0x0047A450", "0x0047A4B8",
+              "0x00478DFC", "0x00478EA0", "0x00478F08",
               # The class VMT pointer scan is needed to find the actual
               # TDocumentCProperty allocator/initializer; its VMT has no
               # TD32-bounded constructor method.
