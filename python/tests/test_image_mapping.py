@@ -398,6 +398,36 @@ class WordImageMappingTests(unittest.TestCase):
         self.assertEqual(report.ambiguous_image_field_indices, ())
         self.assertEqual(report.unmatched_image_field_indices, ())
 
+    def test_text_frame_field_end_name_match_is_case_insensitive(self):
+        frame = WriterTextFrameInfo(
+            name="HeaderFrame",
+            property_names=("AnchorType",),
+            contained_text_fields=(
+                WriterTextFrameFieldInfo(
+                    implementation_name="com.sun.star.comp.Writer.SwXTextField",
+                    supported_services=("com.sun.star.text.TextField.DocInfo.Custom",),
+                    custom_property_name="SignOfSignerEnd0",
+                ),
+            ),
+            contained_graphic_objects=(
+                WriterTextFrameGraphicInfo(
+                    "SignatureGraphic",
+                    ("GraphicURL",),
+                    coincident_field_names=("signofsignerend0",),
+                ),
+            ),
+        )
+        report = inspect_word_image_mapping(
+            config("<field id='SignOfSignerStart0†SignOfSignerEnd0' mimetype='image/png'/>"),
+            catalog("SignatureGraphic", text_frame_details=(frame,)),
+        )
+        self.assertEqual(len(report.candidates), 1)
+        self.assertEqual(
+            report.candidates[0].match_kind,
+            "text_frame_field_end_anchor",
+        )
+        self.assertEqual(report.candidates[0].writer_graphic_name, "SignatureGraphic")
+
     def test_exact_field_end_with_an_extra_unassociated_graphic_is_ambiguous(self):
         frame = WriterTextFrameInfo(
             name="HeaderFrame1",
