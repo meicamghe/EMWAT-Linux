@@ -1,4 +1,4 @@
-# GetXmlFieldInfo second Range bound: XML owner-document receiver narrowed (2026-12-27)
+# GetXmlFieldInfo second Range bound: XML owner-document Modified flag (2026-12-27)
 
 ## Source evidence
 
@@ -9,7 +9,7 @@
 
 ## Parameter and call-frame boundary
 
-The TD32 signature identifies an `IXMLFieldType` parameter. In the procedure body, the receiver at `0x004BE857` is loaded from `[EBP+0x1C]`. The code prepares a numeric/result local at `[EBP-0x60]` and an interface-result local at `[EBP-0x4C4]`.
+The TD32 signature includes an `IXMLFieldType` parameter. Caller-side stack preparation in `GetCaptionItemFont` supplies the interface local `[EBP-0x3C]` as the corresponding final stack argument; inside `GetXmlFieldInfo`, the receiver is read from `[EBP+0x1C]`.
 
 Relevant instructions:
 
@@ -36,42 +36,63 @@ Relevant instructions:
 004BE882  call     0x4034e8
 ```
 
-## Exact identity of the first interface call
+## Exact first interface call
 
-The `IXMLFieldType` interface table in `interface-tables.md` gives:
+The `IXMLFieldType` interface table gives:
 
 - IID: `cbe7001d-902b-4edd-80a7-048e49c6bbd6`.
 - Interface VTable: `0x00475084`.
 - Slot `+0x40`: thunk `0x00474F8D`, which adjusts the receiver by `-0x50` and jumps to `0x0044B5D0`.
-- The exact thunk trace `xmlrtl-helper-0044B5D0.md` resolves `0x0044B5D0` through IAT `0x00630248` to `xmlrtl230.bpl!TXMLNode.GetOwnerDocument`.
+- `xmlrtl-helper-0044B5D0.md` resolves that thunk through IAT `0x00630248` to `xmlrtl230.bpl!TXMLNode.GetOwnerDocument`.
 
-The official Delphi XML API contract declares `TXMLNode.GetOwnerDocument: IXMLDocument`. Therefore the first call returns an **IXMLDocument** interface, not an `IXMLNodeCollection`, Word object, or Writer anchor.
+The method returns `IXMLDocument`. The standard interface IID is `395950C3-7E5D-11D4-83DA-00C04F60B2DD`; Embarcadero documents it as `IXMLDocument = interface(IInterface)`, not as an `IXMLNode` descendant.
 
 References:
 - https://docwiki.embarcadero.com/Libraries/Athens/en/Xml.XMLDoc.TXMLNode.GetOwnerDocument
-- https://docwiki.embarcadero.com/Libraries/Athens/en/Xml.XMLIntf.IXMLNode
+- https://docwiki.embarcadero.com/Libraries/Athens/en/Xml.XMLIntf.IXMLDocument
+- https://www.cyberforum.ru/delphi-beginners/thread977870.html (copied `Xml.XMLIntf.pas` interface declaration, including accessor order)
 
-## Second call: explicit unresolved mismatch
+## Exact second interface call: IXMLDocument.GetModified
 
-The second virtual call at `0x004BE86F` is made on the interface returned by `GetOwnerDocument`, through slot `+0x2C`. The output/result local `[EBP-0x60]` is then adjusted by `0x2A` and passed into helper `0x004034E8`. The separate runtime import crosswalk maps `0x004034E8` to `rtl230.bpl!VarToUStr`; it is **not** `OleVarFromInt`.
+The returned `IXMLDocument` interface uses a separate vtable from `IXMLNode`. Its `Xml.XMLIntf.pas` declaration orders the property accessors as follows:
 
-There is a material unresolved ABI/type mismatch:
+1. `GetActive`
+2. `GetAsyncLoadState`
+3. `GetChildNodes`
+4. `GetDocumentElement`
+5. `GetDocumentNode`
+6. `GetDOMDocument`
+7. `GetEncoding`
+8. `GetFileName`
+9. `GetModified`
 
-- In the `IXMLFieldType` implementation table, inherited slot `+0x2C` resolves to the `TXMLNode.GetLocalName` thunk.
-- `IXMLDocument` descends from `IXMLNode`, so that inherited slot should be compatible with the same base-interface member.
-- `GetLocalName` is documented as returning a string, while this call frame's result local is adjusted as a 32-bit value before a Variant-to-UnicodeString helper is invoked.
+With the three `IInterface` slots preceding these methods, slot `+0x2C` is the ninth accessor: **`IXMLDocument.GetModified`**. The official API defines `Modified` as a Boolean indicating whether the XML document has been changed.
 
-Until the exact returned-interface vtable and safecall result layout are independently matched, do not name slot `+0x2C` or assign semantics to the resulting value. In particular, do not call it `Count`, `End`, or a character offset merely from the subsequent subtraction.
+Thus the native chain is now identified as:
 
-## Updated bound lineage
+`IXMLFieldType.GetOwnerDocument → IXMLDocument.GetModified → Boolean result`.
+
+References:
+- https://docwiki.embarcadero.com/Libraries/Athens/en/Xml.XMLIntf.IXMLDocument
+- https://docwiki.embarcadero.com/Libraries/Athens/en/Xml.XMLDoc.TXMLDocument.Modified
+
+## How the Boolean becomes the second Word Range argument
+
+After `GetModified`, native code reads the result from `[EBP-0x60]`, subtracts `0x2A` (42), and calls helper `0x004034E8`. The runtime import crosswalk identifies that helper as `rtl230.bpl!VarToUStr`. The resulting Unicode string is stored at `[EBP-0x38]`.
+
+At `0x004BE8E0`, `GetXmlFieldInfo` calls the WordXP `_Document.Range(var Start, var End)` wrapper. Based on the right-to-left stack argument order:
 
 - **Start** (`[EBP-0x28]`): matched primary-footer Word Field's `Field.Result.End + 1`.
-- **End candidate** (`[EBP-0x38]`): `IXMLFieldType.GetOwnerDocument` → returned `IXMLDocument` → unresolved slot `+0x2C` result → subtract `0x2A` → `VarToUStr` conversion.
+- **End** (`[EBP-0x38]`): Unicode-string conversion of `Boolean(IXMLDocument.Modified) - 42`.
 
-This narrows the source of the second Range argument to the XML owner-document interface associated with the selected field node, but its exact value/type remains unresolved. It does not establish a Writer frame/graphic or a final image-to-anchor identity.
+Therefore the second bound is **not** a collection count, field ordinal, or direct character offset. The observed transformation yields a string corresponding to `-42` or `-41`, depending on the XML document's Modified flag. The precise Word interpretation of that negative string is not yet validated; do not normalize it into an ordinary Writer text offset.
 
-## Safety and implementation decision
+## Updated decision
 
-Do not translate this value directly into a Writer text offset. Do not select a Writer frame or graphic by collection ordinal. Keep production graphic mutation disabled until the returned-interface slot and ABI are resolved and a same-document fixture proves the Word Range/InlineShape to Writer anchor relationship.
+The native Word insertion path is now bounded by:
+- Start: the matched Word field result end plus one.
+- End: the XML owner document's Modified flag transformed by subtracting 42 and converting to a Unicode string.
+
+This identifies the native inputs but still does not establish which Writer frame/graphic corresponds to the resulting Word Range or InlineShape. Do not select a Writer frame by ordinal or mutate Writer graphics based on these values. Keep production graphic mutation disabled until a same-document fixture proves the Word Range/InlineShape to Writer anchor relationship.
 
 No production application code was changed. No Linux package or release was built.
