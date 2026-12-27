@@ -410,8 +410,16 @@ class WordImageMappingTests(unittest.TestCase):
                 ),
             ),
             contained_graphic_objects=(
-                WriterTextFrameGraphicInfo("FrameImage1", ("GraphicURL",)),
-                WriterTextFrameGraphicInfo("FrameImage2", ("GraphicURL",)),
+                WriterTextFrameGraphicInfo(
+                    "FrameImage1",
+                    ("GraphicURL",),
+                    coincident_field_names=("SignOfSignerEnd0",),
+                ),
+                WriterTextFrameGraphicInfo(
+                    "FrameImage2",
+                    ("GraphicURL",),
+                    coincident_field_names=("SignOfSignerEnd0",),
+                ),
             ),
         )
         report = inspect_word_image_mapping(
