@@ -239,6 +239,7 @@ jobs:
             "0x00617854 xml-field-type-wordrequest"
             "0x00476704 xml-caption-type-wordconfig"
             "0x0061861C xml-caption-type-wordrequest"
+            "0x00476AFC xml-item-type-wordconfig"
             "0x00476368 xml-captions-type-wordconfig"
           )
           for item in "${targets[@]}"; do
