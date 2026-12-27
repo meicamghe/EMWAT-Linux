@@ -62,3 +62,14 @@ This is the first direct trace evidence connecting a generated JPEG path to a Wo
 - Linux Writer graphic mutation remains disabled until exact native-to-Writer mapping is proven.
 - No Debian package, Ubuntu offline installer, or final release was built.
 - PR #81 remains Draft/open/unmerged until explicit authorization.
+
+
+## Later exact Word picture-insertion crosswalk — scoped to the 0x004BED60 callsite (2026-12-27)
+
+A subsequent Office 10 WordXP type-library and stack-frame crosswalk resolves a separate call sequence in the same `GetXmlFieldInfo` procedure:
+
+`0x004BE8E0` obtains `Document.Range(Start, End)`; `0x004BED60` calls `Range.Get_InlineShapes` at Range slot `+0x164`; `0x004BED74` calls `InlineShapes.AddPicture` at collection slot `+0x34`; and `0x004BED8F` calls `InlineShape.Select` at slot `+0x8C`. The exact Office 10 WordXP.pas declarations give method indices 82, 6, and 28 respectively. The caller pre-stages AddPicture's hidden return interface, three optional OleVariant arguments, and the WideString FileName below the getter's separate output-interface argument.
+
+This later evidence supersedes the earlier generic conclusion that no picture-insertion method had been identified anywhere in the signature path, but it is scoped to the `0x004BED60/0x004BED74` callsite. It does **not** automatically resolve the earlier path-bearing call at `0x004BE6C7` (followed by `+0x34` at `0x004BE6DB`) described above. That earlier callsite has a different instruction address and stack frame and must be traced independently rather than silently treated as the same AddPicture operation.
+
+The native picture-insertion boundary is therefore established for the later callsite, while the earlier COM path, the per-path/field semantic join, and the same-document Writer anchor association remain open. No signer identity is inferred and production Writer graphic mutation remains disabled.
