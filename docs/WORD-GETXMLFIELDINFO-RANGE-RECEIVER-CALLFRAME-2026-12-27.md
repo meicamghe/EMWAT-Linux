@@ -69,3 +69,15 @@ The local `[EBP-0x60]` source chain begins with the `_Document` interface, not a
 - The returned interface is then traversed through slots `+0x40`, `+0x38`, `+0x30`, `+0x28`, `+0x88`, and `+0x28`; the last call writes the scalar at `[EBP-0x60]`.
 
 This proves that the range-bound scalar is derived through a `Document.Paragraphs` object chain. The exact returned interface IIDs and meanings of the subsequent slots are still being crosswalked; do not yet label `[EBP-0x60]` as a paragraph index, field offset, or `Field.Result` position. The new WordXP dispatch trace now includes `TParagraphs`, `TParagraph`, and `TRange` wrappers to resolve this chain.
+## Superseding correction — TWordDocument.Range wrapper is one-argument
+
+The fresh WordXP wrapper trace at `0x004314D0–0x0043154F` resolves TD32 symbol `TWordDocument.Range$qqrrx17System@OleVariantt1`. Its actual ABI is a one-explicit-argument convenience wrapper with an interface result:
+
+- `EDX` is saved as the single explicit `OleVariant` argument.
+- `ECX` is saved as the output-interface result pointer.
+- The wrapper initializes a local Variant with `EmptyParam` and passes that as the second COM Range argument.
+- It then calls `_Document` slot `+0x2C8` with the explicit first argument and `EmptyParam`.
+
+Therefore, the earlier wording that this wrapper is a two-explicit-argument `Range(var Start, End)` method is withdrawn. The wrapper confirms the `_Document.Range` dispatch slot and the first-argument path, but it does not independently confirm the second-argument ordering used by `GetXmlFieldInfo`.
+
+`GetXmlFieldInfo` at `0x004BE8E0` is a direct interface call and stages two OleVariant arguments itself. Its stack setup is still: push `[EBP-0x38]`, then `[EBP-0x28]`, then the document receiver. The two values remain `[EBP-0x28] = n+1` and `[EBP-0x38] = n-0x2A`, both constructed by `OleVarFromInt`. The semantic origin of `n` and the precise COM formal-order cross-check remain open; do not infer `Field.Result.Start/End` from the convenience wrapper.
