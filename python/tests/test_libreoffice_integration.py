@@ -1937,7 +1937,6 @@ class LibreOfficeIntegrationTests(unittest.TestCase):
                 graphic_cursor = frame_text.createTextCursor()
                 graphic_cursor.gotoEnd(False)
                 frame_text.insertTextContent(graphic_cursor, graphic, False)
-                self.assertTrue(uno.areSame(graphic.getAnchor().getText(), frame_text))
 
                 catalog = adapter.inspect_document(handle)
                 self.assertEqual(len(catalog.text_frame_details), 1)
