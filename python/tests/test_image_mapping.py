@@ -401,6 +401,7 @@ class WordImageMappingTests(unittest.TestCase):
     def test_exact_field_end_with_an_extra_unassociated_graphic_is_ambiguous(self):
         frame = WriterTextFrameInfo(
             name="HeaderFrame1",
+            property_names=(),
             contained_text_fields=(
                 WriterTextFrameFieldInfo(
                     implementation_name="com.sun.star.comp.Writer.SwXTextField",
