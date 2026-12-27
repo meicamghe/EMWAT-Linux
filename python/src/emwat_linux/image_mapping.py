@@ -115,6 +115,13 @@ def _text_frame_sign_end_candidate(
     if len(exact_graphics) > 1:
         return None, True
     if len(exact_graphics) == 1:
+        # Do not silently leave additional unassociated graphics behind: they
+        # may be further native signData segments for this same field.
+        if any(
+            not graphic.coincident_field_names
+            for graphic in frame.contained_graphic_objects
+        ):
+            return None, True
         graphic_name = exact_graphics[0].name
         if not graphic_name:
             return None, True
@@ -124,6 +131,11 @@ def _text_frame_sign_end_candidate(
             "text_frame_field_end_anchor",
         ), False
 
+    if any(
+        graphic.coincident_field_names
+        for graphic in frame.contained_graphic_objects
+    ):
+        return None, False
     if len(frame.contained_graphic_objects) > 1:
         return None, True
     if not frame.contained_graphic_objects:
