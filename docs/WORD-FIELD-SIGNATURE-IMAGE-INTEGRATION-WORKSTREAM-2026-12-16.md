@@ -922,3 +922,13 @@ Therefore the native routine is a field-result text setter, not a proven
 confirmed, but the exact prepared string, subsequent Word field refresh,
 and equivalent Writer range/graphic ownership remain open. The Writer
 adapter remains staged-only and must not mutate graphics by guessed order.
+
+### Superseding native Word picture-insertion finding (2026-12-27)
+
+The earlier section above correctly described `FillImageField` as a field-result text setter and did not find picture insertion in that routine. It should not be read as ruling out picture insertion elsewhere in the native signature pipeline. The later `GetXmlFieldInfo` call-frame analysis proves a separate direct Word picture insertion chain:
+
+`signData TStringList path → Document.Range(Start, End) → Range.Get_InlineShapes (+0x164) → InlineShapes.AddPicture (+0x34) → InlineShape.Select (+0x8C)`.
+
+The apparent argument mismatch at `Range +0x164` is resolved by the caller's staged stack: the AddPicture hidden result pointer, three `EmptyParam` optional arguments, and FileName path are pushed before the Range getter's own output pointer. The getter consumes only its own output pointer; the lower staged arguments remain for the immediate InlineShapes.AddPicture call. Office 10 WordXP.pas confirms Range IID `0002095E-0000-0000-C000-000000000046` method index 82, InlineShapes IID `000209A9-0000-0000-C000-000000000046` method index 6, and InlineShape IID `000209A8-0000-0000-C000-000000000046` method index 28.
+
+This resolves the native Word insertion API, but not the final Linux mapping. The selected Word Range derives from a same-document field/shape scan; the matching Writer TextFrame/graphic still requires an explicit same-document identity join. Keep automatic graphic mutation fail-closed.
