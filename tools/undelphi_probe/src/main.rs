@@ -219,6 +219,8 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
         "TWordDocument",
         "TWordApplication",
         "TWordViwer",
+        "TXMLWorddocumentType",
+        "TXMLFieldsType",
         "TXMLFieldType",
         "TXMLCaptionType",
         "TXMLCaptionsType",
@@ -264,7 +266,8 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
     writeln!(report, "## Target class properties")?;
     let property_targets = [
         "TWordViwer", "TWordApplication", "TWordDocument",
-        "TXMLFieldType", "TXMLCaptionType", "TXMLCaptionsType", "TXMLItemType",
+        "TXMLWorddocumentType", "TXMLFieldsType", "TXMLFieldType",
+        "TXMLCaptionType", "TXMLCaptionsType", "TXMLItemType",
     ];
     for class in bin.classes().iter().filter(|class| property_targets.contains(&class.name())) {
         writeln!(report)?;
