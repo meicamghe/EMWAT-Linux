@@ -79,7 +79,7 @@ Wordxp.Fields.Item(index)
   → n
 ```
 
-The direct `_Document.Range` call at `0x004BE8E0` then receives the two staged OleVariants. The precise formal assignment of `n+1` and `n-0x2A` to Range `Start` versus `End` remains unresolved until the two-argument COM call frame is matched against the Office10 typelib ABI. Do not label the values as `Start`/`End` yet. The prior `Field.Result.Start - 42` hypothesis is superseded and withdrawn.
+The direct `_Document.Range` call at `0x004BE8E0` receives the two staged OleVariants in the same stack order established by the generated one-argument `TWordDocument.Range` wrapper at `0x004314D0`: the wrapper pushes its explicit `EDX` argument after the optional second argument (`EmptyParam`), then pushes the document receiver. Matching that wrapper's order to the direct call establishes `Start = n+1` and `End = n-0x2A` (with `n = Field.Result.End`). Microsoft documents the formal order as `Range(Start, End)`. This is a reversed pair (`Start` exceeds `End` by 43); Word's exact normalization/returned insertion point for this direct COM call still needs runtime confirmation. Do not silently normalize it in Linux code. The prior `Field.Result.Start - 42` hypothesis is superseded and withdrawn.
 
 ## Superseding correction — TWordDocument.Range wrapper is one-argument
 
