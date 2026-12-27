@@ -212,3 +212,10 @@ The Linux-side real-LibreOffice tests now exercise the field-end pattern implied
 These tests are fixture-backed evidence that Writer exposes a structural field-end-to-graphic-anchor pattern compatible with the native Word range boundary. They do not establish that a specific real Almas letter's Word InlineShape is the same occurrence as a specific Writer graphic after conversion. Production mutation remains disabled until that real-document crosswalk and round-trip test are complete.
 
 Validation on code commit `6337da65477c9d8a406353ef0fa29130ad3ea8ac`: LibreOffice UNO integration passed (54 tests, run `52099651088`); focused signature-image tests passed (run `52099651194`); Python bridge passed (run `52099651091`).
+## TextFrame field-end identity counterpart in Writer (2026-12-27)
+
+The Linux inspector now compares each TextFrame graphic anchor start directly with the end of each named custom TextField portion via `XTextRangeCompare`. It records the exact field names whose end boundaries coincide with that graphic, without reading field values. The mapping layer matches the exact `SignOfSignerEndN` name and requires exactly one graphic at that field end; duplicate field names/graphics fail closed. This is a stronger Writer-side structural counterpart to the native Word `Field.Result.End + 1` boundary than simple same-frame co-residence.
+
+Real LibreOffice integration passed on code commit `a3ff639ac7c7299e0132c41f5597b343341aad4c` (54 tests, run `52100976589`), including the same-text decoy TextFrame test and the two-signer cached INCLUDEPICTURE anchor test. Unit tests cover two distinct signer end fields in one frame and reject duplicate exact-boundary graphics.
+
+This still does not map a particular decoded signData path to a particular graphic occurrence. Native GetXmlFieldInfo processes the per-field TStringList in reverse index order; `signText` child selection preserves source slots, but the path-list occurrence ↔ Writer graphic occurrence relationship is not yet proven. The staged update builder deliberately rejects this new TextFrame candidate kind, and production mutation remains disabled.
