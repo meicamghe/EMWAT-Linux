@@ -134,3 +134,17 @@ A source review of word_external_parameters.py and libreoffice_adapter.py confir
 - The staging layer does not validate or transcode the actual image format, insert a Writer graphic, or prove a Word Field-to-Writer anchor association. A .jpg suffix is only the native-compatible temporary filename convention; it is not evidence that the payload bytes are JPEG.
 
 The fail-closed state in _apply_staged_signature_graphics remains intentional. Do not remove it or route staged bytes to apply_writer_graphic_updates until the native field-code/result and same-document anchor crosswalk is established.
+
+
+## Exact PR-head rerun — 2026-12-27 (adf15da)
+
+The following workflows have now completed against the PR head `adf15dad5822dd53209d265dfab523e44bf28ffe`:
+
+- Word field print-refresh trace: run `52064768549`, success; artifact `17957773680` (`emwat-word-field-refresh-trace`). The rerun reproduces the collection walk: Fields.Count at `+0x28`, Fields.Item(index) at `+0x38`, Field.Code at `+0x28`, Range.Text at `+0x1C`, then native helper `0x004BC170`; the terminal collection call at `+0x40` remains the high-confidence Fields.Update mapping from the typed receiver and ABI crosswalk. Individual Field.Result calls remain separate.
+- FieldId DOM crosswalk: run `52064768550`, success; artifact `17957109248`. It again traces both module-local accessor bodies and generic DOM helper callers; the key-name asymmetry remains unresolved semantically and is not a signer-identity mapping.
+- LibreOffice UNO roundtrip integration: run `52064768537`, success (no artifact emitted by this workflow).
+- Signature image contract tests: run `52064768577`, success.
+- Python bridge transport: run `52064768539`, success.
+- Debian package and Ubuntu offline-installer workflows: skipped, as required by the no-final-package guardrail.
+
+At the time this note was written, WordXP COM helper, WordXP document dispatch, explicit FieldId, and expanded XML field-contract workflows were still running; no success is claimed for those four runs here. These are exact-head results for `adf15da`; subsequent documentation-only commits, if any, must not be described as having run these code workflows.
