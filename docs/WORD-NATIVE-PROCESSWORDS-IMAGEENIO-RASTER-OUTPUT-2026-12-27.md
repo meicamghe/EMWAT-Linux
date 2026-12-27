@@ -4,7 +4,7 @@
 
 This note records a bounded static crosswalk from completed workflow run `52071890591`, artifact `17960888363` (`imageenio-helper-crosswalk`), analyzed against PR #81 source head `2bea60f1da1e3cbe303890a79a92e04cd008990a`.
 
-Relevant procedure: `ProcessWords`, `0x004C4D64` (call-boundary artifact `ProcessWords-call-boundary.md`). ImageEnIO package import thunks are at `0x004B02FC`–`0x004B032C`.
+Relevant procedure: `ProcessWords`, `0x004C4DBC–0x004C57D3` (call-boundary artifact `ProcessWords-call-boundary.md`). The nearby routine at `0x004C4D64–0x004C4DB7` is a separate helper called by `ProcessWords`, not the `ProcessWords` entry point. ImageEnIO package import thunks are at `0x004B02FC`–`0x004B032C`.
 
 ## Exact package method identities
 
