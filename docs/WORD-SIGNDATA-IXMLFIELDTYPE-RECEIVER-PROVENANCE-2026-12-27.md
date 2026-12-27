@@ -51,11 +51,11 @@ Within one `GetCaptionItemFont` invocation:
 
 1. The routine sets/uses the field descriptor's `ParamId` local and takes the `signData` branch when that local equals the literal `signData`.
 2. Accepted signData segments pass through `Createtiff.PrintWordDoc`; returned temporary paths are added to the invocation's local `TStringList` at 0x004C1C01 or 0x004C1CD2.
-3. The routine enumerates the document's caption collection from the root document interface `[ESI+0x40]`. It looks for the `signText` item and compares that item's field key with the current `IXMLFieldType.Get_Id` result using `CompareText`.
+3. The routine enumerates the document's caption collection from the root document interface `[ESI+0x40]`. It selects the item whose type/name string compares equal to the literal `signText`, then compares a string property returned from that item with the current `IXMLFieldType.Get_Id` result using `CompareText`. The exact semantic name of that child-item property remains unresolved.
 4. On a match, it stores the matched signText item index in `[EBP-0x2A]`. The later call to `StrToAlign` at 0x004C2156 receives both the current path-list index EBX and that matched signText index.
 5. The same EBX is then used to retrieve the path from the local TStringList at 0x004C224B, and that path is passed to `ProcessWords` at 0x004C2259.
 
-This is a key-based signText association within the same field-processing invocation, not an assumption based on image order. The exact semantic interpretation of every value returned by `StrToAlign` remains separate from the proven key/index hand-off.
+This is a string-key-based signText association within the same field-processing invocation, not an assumption based on image order. The exact semantic name of the signText child's compared property and the interpretation of values returned by `StrToAlign` remain separate from the proven key/index hand-off.
 
 ## Remaining boundary
 
