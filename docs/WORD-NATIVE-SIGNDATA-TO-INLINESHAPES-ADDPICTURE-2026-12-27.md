@@ -202,3 +202,13 @@ The Office 10 type-library declarations independently match the three slot offse
 Proven native chain: `signData TStringList path → WideString FileName → Document.Range(Start, End) → Range.Get_InlineShapes → InlineShapes.AddPicture → InlineShape.Select`.
 
 Remaining work: identify the exact same-document correspondence between this Word InlineShape/Range and the LibreOffice Writer graphic/TextFrame anchor. The native insertion call is proven; the Linux-side anchor mapping is not.
+## Writer-side fixture crosswalk follow-up (2026-12-27)
+
+The Linux-side real-LibreOffice tests now exercise the field-end pattern implied by the native `Field.Result.End + 1` placement:
+
+- `test_two_signer_cached_includepicture_anchors_map_independently` imports a DOCX fixture with two explicit DOCPROPERTY twin pairs and nested INCLUDEPICTURE cached graphics. Each graphic anchor equals the corresponding `SignOfSignerEndN` field's start offset plus its visible result length. The mapping inventory returns two distinct `twin_end_anchor_offset` candidates, with no reliance on graphic enumeration order.
+- `test_inspect_text_frame_nested_field_and_graphic_without_values` imports two TextFrames with identical text and verifies the actual graphic is associated only with the frame containing the matching `SignOfSignerEnd0` marker; the second same-text frame is a decoy. The result is a review-only co-residence candidate.
+
+These tests are fixture-backed evidence that Writer exposes a structural field-end-to-graphic-anchor pattern compatible with the native Word range boundary. They do not establish that a specific real Almas letter's Word InlineShape is the same occurrence as a specific Writer graphic after conversion. Production mutation remains disabled until that real-document crosswalk and round-trip test are complete.
+
+Validation on code commit `6337da65477c9d8a406353ef0fa29130ad3ea8ac`: LibreOffice UNO integration passed (54 tests, run `52099651088`); focused signature-image tests passed (run `52099651194`); Python bridge passed (run `52099651091`).
