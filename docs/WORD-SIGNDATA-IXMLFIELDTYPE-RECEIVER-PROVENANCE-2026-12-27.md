@@ -18,7 +18,7 @@ This is an explicit XML attribute comparison in the native code, not an inferenc
 Interface/class identity:
 - Interface: `WordConfigRequestXML.IXMLFieldType`, IID `cbe7001d-902b-4edd-80a7-048e49c6bbd6`.
 - Interface VTable: `0x00475084`; interface offset `0x50`.
-- Implementing class: `WordResponseXML.TXMLFieldType`; actual class VMT `0x0047518C` (the address `0x004751E4` shown in an earlier crosswalk is the first virtual-slot address, not the class VMT).
+- Implementing class: `WordConfigRequestXML.TXMLFieldType`; actual class VMT `0x0047518C` (the address `0x004751E4` shown in an earlier crosswalk is the first virtual-slot address, not the class VMT).
 - RTTI record proof: `TXmlWordConfigField.Field` at `+0x08` and `TXmlWordConfigTwinField.Field` at `+0x10` are both `IXMLFieldType`.
 
 ## Why the TD32 `Set_*` names behave as getters here
