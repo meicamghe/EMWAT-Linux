@@ -105,3 +105,8 @@ The staged update builder explicitly rejects `text_frame_field_end_anchor` candi
 The exact field-end candidate now compares `custom_property_name` with each `coincident_field_names` entry using `casefold()`. This matches the native Word `CompareText` key semantics and avoids false negatives when DOCX/UNO preserves a different case spelling. A focused unit test verifies that `SignOfSignerEnd0` and `signofsignerend0` resolve to the same structural candidate.
 
 Validation: focused signature contract suite passed 122 tests on code head `ea0fc3497e5eb43193ba1e45790ea064e20b7a86` (run `52103214361`); real LibreOffice UNO integration passed 54 tests on the same production-code state (run `52103214226`).
+## Review-only candidate is not an update authorization
+
+The `text_frame_field_end_anchor` match kind is intentionally excluded from `build_staged_writer_graphic_updates`; that builder accepts only the stricter `twin_end_anchor_offset` candidate kind after its field/occurrence checks. `test_staged_sign_data_rejects_range_only_or_wrong_occurrence_candidates` explicitly verifies that a `text_frame_field_end_anchor` candidate is rejected. Therefore the TextFrame co-residence and field-end evidence remains diagnostic/review-only and cannot reach the Writer graphic setter through the staged update builder.
+
+This guard is unchanged by the case-insensitive field-name comparison. No production signature image mutation is enabled by the new TextFrame candidate.
