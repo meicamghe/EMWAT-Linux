@@ -45,7 +45,7 @@ This is the first direct evidence that the actual generated path strings, not ju
 
 Still not proven:
 
-- Which exact XML collection/interface and property receive each indexed path string; the local interface at `[EBP-0x0C]` and its slot `+0x164` need an exact receiver IID/VTable crosswalk.
+- Which exact interface and property receive each indexed path string; the local object at `[EBP-0x0C]` and its slot `+0x164` need an exact receiver IID/VTable crosswalk.
 - Whether that XML entry becomes a Word field result, picture, or another native descriptor.
 - Which specific Word field result or picture consumes each generated JPEG.
 - The same-document mapping from that Word consumer to the Writer graphic anchor.
