@@ -212,6 +212,11 @@ jobs:
           # its class VMT separately from TXMLCaptionType.
           python tools/inspect_delphi_vmt_address.py analysis-input/EmwatMethods.bpl1 \
             0x00476368 parallel-re/signature-xml/xml-word-config-captions-type-vmt.md
+          # GetCaptionItemFont receives the WordViewer instance in EDX and
+          # dispatches slot +0x38 on it. Inspect the actual TWordViewer class
+          # VMT (parent of TXmlWordConfigTwinField) to resolve that receiver.
+          python tools/inspect_delphi_vmt_address.py analysis-input/EmwatMethods.bpl1 \
+            0x0062EEA4 parallel-re/signature-xml/wordviewer-class-vmt.md
           python tools/scan_td32_class_field_refs.py analysis-input/EmwatMethods.bpl1 \
             TDocumentCProperty parallel-re/signature-xml/document-cproperty-fields.md \
             --offsets 0x04 0x08 0x0C 0x10 0x14 0x18 0x1C 0x20 0x24 0x28 0x2C
