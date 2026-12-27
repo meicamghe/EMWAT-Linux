@@ -155,12 +155,12 @@ This establishes a same-document chain from the requested DOCPROPERTY field key 
 
 ### Second Range bound is supplied through the XML field interface
 
-The second bound is **not** yet attributable to a second Word Field. At `0x004BE857–0x004BE882`, the routine uses its stack `IXMLFieldType` argument (`[EBP+0x1C]`, per the TD32 signature) through interface slot `+0x40`; the returned interface is then called through slot `+0x2C`, yielding an integer in `[EBP-0x60]`. The code subtracts `0x2A` and converts the result to the `[EBP-0x38]` OleVariant End bound. The exact returned IID and the names/semantics of these two XML-interface methods are still unresolved. The final gate checks `End - Start > 0` before `Range.SetRange`.
+The second bound is **not** yet attributable to a second Word Field. At `0x004BE857–0x004BE882`, the routine uses a stack interface value at `[EBP+0x1C]` through slot `+0x40`; the returned interface is then called through slot `+0x2C`, yielding an integer in `[EBP-0x60]`. The TD32 signature includes an `IXMLFieldType` parameter, but the exact register/stack parameter-to-interface binding for this call is still being cross-checked, so the receiver must remain unnamed for now. The code subtracts `0x2A` and converts the result to the `[EBP-0x38]` OleVariant End bound. The exact returned IID and the names/semantics of these two XML-interface methods are still unresolved. The final gate checks `End - Start > 0` before `Range.SetRange`.
 
 Current exact bound lineage:
 
 - **Start** (`[EBP-0x28]`): matched primary-footer Word Field's `Field.Result.End + 1`.
-- **End** (`[EBP-0x38]`): XML `IXMLFieldType` argument → slot `+0x40` returned interface → slot `+0x2C` integer → subtract `0x2A`.
+- **End** (`[EBP-0x38]`): stack interface at `[EBP+0x1C]` → slot `+0x40` returned interface → slot `+0x2C` integer → subtract `0x2A` (exact receiver IID/parameter binding pending).
 
 This distinction matters: do not label the second bound as another Word field's start/end until the XML receiver IID and both methods are identified.
 
