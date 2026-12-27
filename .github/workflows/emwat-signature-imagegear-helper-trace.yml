@@ -90,6 +90,15 @@ jobs:
           done
           python tools/trace_pe_range.py analysis-input/EmwatMethods.bpl1 0x004A0700 0x004A0760 sign-data-imageenio-trace/letterImages-json-key-range.md
           python tools/trace_pe_range.py analysis-input/EmwatMethods.bpl1 0x004A0A20 0x004A0A70 sign-data-imageenio-trace/letterImages-log-string-range.md
+      - name: Trace native signText and letterImages decoders
+        shell: bash
+        run: |
+          set -euo pipefail
+          for target in 0x004735D0 0x004735C4 0x0045518C 0x00455108 0x00455314; do
+            addr=${target#0x}
+            python tools/trace_pe_target.py analysis-input/EmwatMethods.bpl1 "${target}" "sign-data-imageenio-trace/native-decoder-${addr}.md" 1200 ret
+            python tools/scan_pe_pointer_refs.py analysis-input/EmwatMethods.bpl1 "${target}" "sign-data-imageenio-trace/native-decoder-refs-${addr}.md"
+          done
       - name: Crosswalk ImageEnIO and ImageEnMIO package IAT call sites
         shell: bash
         run: |
