@@ -158,3 +158,21 @@ Two more focused traces completed successfully against source head `adf15dad5822
 - Explicit FieldId contract trace: run `52064768533`, success; artifact `17957966546` (`emwat-explicit-fieldid-contract`). It reproduces both module-local getters passing the literal `type` to `0x0044B4C0`, and both setters passing `fieldId` into the `0x0044B488` DOM mutation path. This remains an accessor-body asymmetry, not proof of actual property semantics or signer identity.
 
 At this update, the expanded XML field-contract run `52064768624` remained in progress (9/29 steps), and WordXP document-dispatch run `52064768545` remained in progress (5/9 steps). No completion is claimed for either.
+
+
+## Production adapter boundary and staged-update helper audit — 2026-12-27
+
+A direct source review on the branch confirms that the image pipeline currently has two distinct layers which must not be conflated:
+
+1. `word_assets.build_staged_writer_graphic_updates` is a guarded candidate builder. It requires a `signData` staged segment, matching WordConfig field index and exact field ID, a unique candidate for the same (field index, accepted segment occurrence), the matching twin-end field ID, and `match_kind == twin_end_anchor_offset`. It also requires a concrete existing Writer graphic name and validates the staged payload against a recognized image format before producing an update.
+2. The production `LibreOfficeAdapter._apply_staged_signature_graphics` deliberately does **not** call that builder. Even when both inventories exist, it returns `skipped_no_exact_mapping` / `signature_segment_occurrence_mapping_unverified`. Its source comment explicitly states that native accepted-path-list index has not been proven equivalent to Writer twin occurrence index, and exact anchor equality alone is insufficient to identify the corresponding image.
+
+This confirms the current failure boundary is not a missing file write: the external payload is decoded and staged, while the production adapter intentionally withholds mutation because the native-to-Writer occurrence crosswalk is still unproven. The helper's strict candidate checks are safeguards once a crosswalk exists; they do not establish that crosswalk by themselves.
+
+Relevant source snapshots on branch `fix/signature-sign-data-path-contract-20261219`:
+
+- `word_assets.py`: blob `d23f0cb36131a1af823e972d9aa2502a052b577e`.
+- `libreoffice_adapter.py`: blob `6610fd285611438177706b019182d050a971ef7d`.
+- `test_word_assets.py`: blob `26a3792f28feab6ef28c292b729defb7fa367449`.
+
+The regression suite includes tests for exact end-anchor candidate eligibility, rejection of range-only/wrong-occurrence candidates, image payload signature/MIME agreement, validation before UNO mutation, rollback on partial failure, and refusal of implicit or ambiguous targets. These tests validate the safety boundary; they do not replace the missing native crosswalk evidence.
