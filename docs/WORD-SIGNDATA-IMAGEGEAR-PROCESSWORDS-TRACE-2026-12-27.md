@@ -54,7 +54,7 @@ The adjacent RTTI records define the renderer's text model:
 - `TLine` (8 bytes): `LineWidth` at `+0x00`, `LParts` dynamic array at `+0x04`.
 - `TWrapRecord` (12-byte record): `LineHeight` at `+0x00`, `Words` dynamic array at `+0x04`, `Lines` dynamic array at `+0x08`; its associated class metadata also names `LineCount`, `TotalHeight`, and `reset`.
 
-The raster path therefore preserves directional sub-runs inside a word: each `TStrPart.dir` selects the corresponding RTL/LTR font properties from `TCaptionItem`, while the segment's `Text` is measured and drawn at computed coordinates. This is the native mixed-direction layout model that a Linux renderer must preserve; treating a signature caption as one undifferentiated string can change shaping, font choice, and line placement.
+`ResizeBitmapCanvas` calls `0x004C468C` at `0x004C4A34` to split the caption string into `TStrPart` records. The helper walks Unicode code units, creates/merges directional sub-runs, and writes `dir` values `1`/`2` with each segment's text. The exact codepoint constants used by its classification branches (`0x004C49A8`, `0x004C49AC`, `0x004C49CC`) are being decoded in a focused helper run. The raster path therefore preserves directional sub-runs inside a word: each `TStrPart.dir` selects the corresponding RTL/LTR font properties from `TCaptionItem`, while the segment's `Text` is measured and drawn at computed coordinates. This is the native mixed-direction layout model that a Linux renderer must preserve; treating a signature caption as one undifferentiated string can change shaping, font choice, and line placement.
 
 ## Consequence for the Linux implementation
 
