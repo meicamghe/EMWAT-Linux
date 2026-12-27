@@ -64,7 +64,7 @@ jobs:
           # procedures by their TD32 names instead of guessing their start addresses.
           import re
           for line in (out / "symbol-index.md").read_text().splitlines():
-              match = re.match(r"\\| `(0x[0-9A-Fa-f]+)` \\| \\d+ \\| ([^|]+) \\| \\d+ \\| `([^|]+)` \\|", line)
+              match = re.match(r"\| `(0x[0-9A-Fa-f]+)` \| \d+ \| ([^|]+) \| \d+ \| `([^`]+)` \|", line)
               if not match:
                   continue
               address, _module, name = match.groups()
