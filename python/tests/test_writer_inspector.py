@@ -5,6 +5,7 @@ from emwat_linux.writer_inspector import (
     inspect_writer_protection,
     protection_allows_automatic_writes,
     _safe_enum_name,
+    _same_uno_text_identity,
 )
 
 
@@ -660,6 +661,40 @@ class WriterInspectorTests(unittest.TestCase):
             ("EMWATSubject", "EMWATLetterNumber"),
         )
 
+
+    def test_text_frame_identity_uses_text_story_not_proxy_equality(self):
+        class TextRange:
+            def __init__(self, story, position):
+                self.story = story
+                self.position = position
+
+        class TextStory:
+            def __init__(self, story):
+                self.story = story
+
+            def getStart(self):
+                return TextRange(self.story, 0)
+
+            def getEnd(self):
+                return TextRange(self.story, 12)
+
+            def compareRegionStarts(self, left, right):
+                if left.story != self.story or right.story != self.story:
+                    return -1
+                return (left.position > right.position) - (left.position < right.position)
+
+            def compareRegionEnds(self, left, right):
+                if left.story != self.story or right.story != self.story:
+                    return -1
+                return (left.position > right.position) - (left.position < right.position)
+
+        first_proxy = TextStory("frame-a")
+        same_frame_proxy = TextStory("frame-a")
+        other_frame_proxy = TextStory("frame-b")
+
+        self.assertIsNot(first_proxy, same_frame_proxy)
+        self.assertTrue(_same_uno_text_identity(first_proxy, same_frame_proxy))
+        self.assertFalse(_same_uno_text_identity(first_proxy, other_frame_proxy))
 
     def test_captures_paragraph_alignment_and_direction_without_text(self):
         class LayoutField(FakeField):
