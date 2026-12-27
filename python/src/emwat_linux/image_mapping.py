@@ -74,10 +74,12 @@ def _text_frame_sign_end_candidate(
 ) -> tuple[tuple[str, str, str] | None, bool]:
     """Match a graphic whose XText anchor equals a named field's end.
 
-    The native Word path places an InlineShape at Field.Result.End + 1. Writer
-    exposes the equivalent boundary through XTextRangeCompare: the graphic
-    anchor start and the TextField portion end compare equal in the same XText
-    story. This uses structural range identity without reading field values.
+    The native Word path inserts an InlineShape into a Range selected by
+    the native document/field lookup; the exact numeric Range bounds are still
+    being traced. Writer exposes a strong field association when the graphic
+    anchor start and the named TextField portion end compare equal in the same
+    XText story. This uses structural range identity without reading field
+    values.
     If that exact boundary is unavailable, the weaker same-frame candidate
     remains review-only. Even with one exact match, an additional graphic in
     the frame that has no explicit field-end association makes the mapping
