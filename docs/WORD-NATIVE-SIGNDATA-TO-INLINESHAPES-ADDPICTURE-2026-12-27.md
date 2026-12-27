@@ -258,7 +258,7 @@ An earlier sentence in step 7 above says the AddPicture return interface is stor
 The latest `GetCaptionItemFont`/`GetXmlFieldInfo` call-boundary trace closes the native side of the path chain:
 
 1. `GetCaptionItemFont` creates the local `TStringList` from accepted `signData` segments (`Createtiff.PrintWordDoc` temp paths → `TStringList.Add` → `ProcessWords`).
-2. In the same invocation, it finds the document caption entry whose type/name string is `signText`, compares that entry's child string property against the current `IXMLFieldType.Get_Id` result with `CompareText`, and stores the matched signText item index.
+2. In the same invocation, it finds the document caption entry whose type/name string is `signText`, compares that entry's child string property against the local ID string supplied to `IXMLFieldType.Set_Id` with `CompareText`; the origin of the local string and the exact child-property semantics remain unresolved, and stores the matched signText item index.
 3. The matched signText item index and the current path-list index are passed together to `StrToAlign` at `0x004C2156`.
 4. The same local `TStringList` is passed to `GetXmlFieldInfo` at `0x004C2329`.
 5. In `GetXmlFieldInfo`, `[EBP+0x10]` is that `TStringList`. The routine loops from `Count-1` down to zero, retrieves each indexed WideString path at `0x004BED26–0x004BED42`, gets the Range's InlineShapes collection at `0x004BED60`, and calls `InlineShapes.AddPicture` at `0x004BED74` with that path.
