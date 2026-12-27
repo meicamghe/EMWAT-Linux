@@ -34,3 +34,16 @@ Do not describe the proven path as `Range → InlineShapes → AddPicture`. What
 `Document.Range(Start, End) → Range-shaped receiver slot +0x164(path WideString, out interface) → returned interface slot +0x34()`.
 
 The WordXP typelib method order / interface IID mapping must be used to identify these slots and returned interfaces. Keep Linux image mutation fail-closed until the method identity and Writer-anchor join are established.
+
+## Superseding correction — Range +0x164 / returned +0x34 are proven Word picture insertion
+
+The prior conservative interpretation missed the stack layout. `GetXmlFieldInfo` stages the complete `InlineShapes.AddPicture` argument frame before calling the `Range.Get_InlineShapes` getter. The getter consumes only its own output-interface argument; the previously pushed AddPicture FileName, three optional OleVariants, and hidden result pointer remain on the stack for the subsequent call.
+
+At `0x004BECF0`, hidden AddPicture result `[EBP-0x10]` is pushed. The three `EmptyParam` OleVariants are pushed at `0x004BED01`, `0x004BED13`, and `0x004BED25` in reverse formal order (Range, SaveWithDocument, LinkToFile). The TStringList item is converted to WideString and pushed as FileName at `0x004BED4D`. The getter's own output pointer `[EBP-0x544]` is pushed at `0x004BED54`, then Range receiver `[EBP-0x0C]` is called at `0x004BED60` through `+0x164`. The returned InlineShapes receiver is called at `0x004BED74` through `+0x34`, consuming the staged AddPicture frame. Its returned InlineShape is selected through `+0x8C` at `0x004BED8F`.
+
+Office 10 WordXP.pas exact interface crosswalk:
+- Range IID `0002095E-0000-0000-C000-000000000046`, method index 82 `Get_InlineShapes`, offset `+0x164`.
+- InlineShapes IID `000209A9-0000-0000-C000-000000000046`, method index 6 `AddPicture`, offset `+0x34`.
+- InlineShape IID `000209A8-0000-0000-C000-000000000046`, method index 28 `Select`, offset `+0x8C`.
+
+Thus the proven native chain is `Document.Range → Range.Get_InlineShapes → InlineShapes.AddPicture → InlineShape.Select`. The previous statement in this note that the call frame rules out this pair is superseded and withdrawn. The remaining unresolved join is from this exact Word InlineShape/Range to its corresponding LibreOffice Writer TextFrame/graphic anchor.
