@@ -1974,8 +1974,7 @@ class LibreOfficeIntegrationTests(unittest.TestCase):
                     1,
                     msg=(
                         f"portion_diagnostics={portion_diagnostics!r}; "
-                        f"global_graphic_names={global_graphic_names!r}; "
-                        f"warnings={catalog.inspection_warnings!r}"
+                        f"global_graphic_names={global_graphic_names!r}"
                     ),
                 )
                 inspected_graphic = inspected_frame.contained_graphic_objects[0]
