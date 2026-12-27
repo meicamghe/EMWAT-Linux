@@ -1849,6 +1849,119 @@ class LibreOfficeIntegrationTests(unittest.TestCase):
                     adapter._cleanup(handle)
 
 
+    def test_inspect_text_frame_nested_field_and_graphic_without_values(self):
+        import uno
+
+        archive = io.BytesIO()
+        with zipfile.ZipFile(archive, "w", zipfile.ZIP_DEFLATED) as docx:
+            docx.writestr(
+                "[Content_Types].xml",
+                '<?xml version="1.0" encoding="UTF-8"?>'
+                '<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">'
+                '<Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>'
+                '<Default Extension="xml" ContentType="application/xml"/>'
+                '<Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/>'
+                '</Types>',
+            )
+            docx.writestr(
+                "_rels/.rels",
+                '<?xml version="1.0" encoding="UTF-8"?>'
+                '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">'
+                '<Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/>'
+                '</Relationships>',
+            )
+            docx.writestr(
+                "word/document.xml",
+                '<?xml version="1.0" encoding="UTF-8"?>'
+                '<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main">'
+                '<w:body><w:p><w:r><w:t>Frame host</w:t></w:r></w:p><w:sectPr/></w:body></w:document>',
+            )
+
+        config = WordDocumentConfig(
+            root_attributes={"status": "edit"},
+            permissions={},
+            settings=(),
+            fields=(),
+            optional_attributes=(),
+            requested_types=(),
+        )
+        request = EditWordDocumentRequest(
+            config=config,
+            document_bytes=archive.getvalue(),
+            sign_data_text="",
+            extra_parameters={},
+        )
+        with tempfile.TemporaryDirectory(prefix="emwat-text-frame-inventory-") as directory:
+            png_path = Path(directory) / "frame-image.png"
+            png_path.write_bytes(base64.b64decode(
+                "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII="
+            ))
+            adapter = LibreOfficeAdapter(
+                headless=True,
+                connect_timeout_seconds=30,
+                close_timeout_seconds=15,
+            )
+            handle = adapter.open_document(
+                request, on_modified=lambda: 1, on_saved=lambda: None
+            )
+            try:
+                document = handle.document
+                user_properties = document.getDocumentProperties().getUserDefinedProperties()
+                user_properties.addProperty("EMWATFrameMarker", 0, "private-field-value")
+
+                frame = document.createInstance("com.sun.star.text.TextFrame")
+                frame.setPropertyValue("Width", 5000)
+                frame.setPropertyValue("Height", 3000)
+                frame.setPropertyValue(
+                    "AnchorType",
+                    uno.Enum("com.sun.star.text.TextContentAnchorType", "AT_PARAGRAPH"),
+                )
+                document_text = document.getText()
+                document_cursor = document_text.createTextCursor()
+                document_text.insertTextContent(document_cursor, frame, False)
+
+                frame_text = frame.getText()
+                field = document.createInstance("com.sun.star.text.TextField.DocInfo.Custom")
+                field.setPropertyValue("Name", "EMWATFrameMarker")
+                field_cursor = frame_text.createTextCursor()
+                frame_text.insertTextContent(field_cursor, field, False)
+
+                graphic = document.createInstance("com.sun.star.text.TextGraphicObject")
+                graphic.setPropertyValue("GraphicURL", png_path.as_uri())
+                graphic.setPropertyValue(
+                    "AnchorType",
+                    uno.Enum("com.sun.star.text.TextContentAnchorType", "AS_CHARACTER"),
+                )
+                graphic.setPropertyValue("Width", 1000)
+                graphic.setPropertyValue("Height", 1000)
+                graphic_cursor = frame_text.createTextCursor()
+                graphic_cursor.gotoEnd(False)
+                frame_text.insertTextContent(graphic_cursor, graphic, False)
+
+                catalog = adapter.inspect_document(handle)
+                self.assertEqual(len(catalog.text_frame_details), 1)
+                inspected_frame = catalog.text_frame_details[0]
+                self.assertEqual(len(inspected_frame.contained_text_fields), 1)
+                self.assertEqual(
+                    inspected_frame.contained_text_fields[0].custom_property_name,
+                    "EMWATFrameMarker",
+                )
+                self.assertIsNotNone(
+                    inspected_frame.contained_text_fields[0].relative_start_offset
+                )
+                self.assertEqual(len(inspected_frame.contained_graphic_objects), 1)
+                inspected_graphic = inspected_frame.contained_graphic_objects[0]
+                self.assertTrue(inspected_graphic.graphic_data_available)
+                self.assertIsNotNone(inspected_graphic.relative_start_offset)
+                self.assertGreater(
+                    inspected_graphic.relative_start_offset,
+                    inspected_frame.contained_text_fields[0].relative_start_offset,
+                )
+                self.assertNotIn("private-field-value", repr(inspected_frame))
+                self.assertNotIn(png_path.as_uri(), repr(inspected_frame))
+            finally:
+                adapter._cleanup(handle)
+
     def test_import_cached_includepicture_graphic_at_named_docproperty_result_end(self):
         from emwat_linux.image_mapping import inspect_word_image_mapping
         from emwat_linux.word_config import parse_word_config
