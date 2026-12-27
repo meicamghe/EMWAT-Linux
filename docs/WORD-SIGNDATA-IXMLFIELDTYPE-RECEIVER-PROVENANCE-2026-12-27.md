@@ -44,3 +44,8 @@ This proves TFont objects participate in caption/font preparation. It does not p
 Static trace provenance: workflow run 52094715698, artifact 17970722702 (source head 4abf5942288deac1861e79703f1b8af3d631da6d), supplemented by workflow run 52096714330, artifact 17970328653 (source head 698fc427029507c712ecc2b34ba708f31c6cf5eb).
 
 Documentation-only. No production code, signature mappings, Writer graphics, or document content were changed. No package or final installer was built.
+## Separation from the ProcessWords font-rendering stage
+
+The direct-call scan shows GetCaptionItems (0x004C2B20) is called by ProcessWords at 0x004C54B9 and ResizeBitmapCanvas at 0x004C4AED. It is not a direct caller of GetCaptionItemFont. Its TFont construction therefore belongs to the downstream raster/font-layout path and must not be used to assign the runtime type of GetCaptionItemFont's [EBP+0x08] receiver.
+
+Keep these as separate boundaries: (a) AddImagesToDoc → GetCaptionItemFont, where the runtime receiver identity is unresolved; and (b) ProcessWords/ResizeBitmapCanvas → GetCaptionItems, which constructs TFont objects for the raster stage.
