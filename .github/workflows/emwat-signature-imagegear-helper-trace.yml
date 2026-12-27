@@ -32,7 +32,7 @@ jobs:
         run: |
           set -euo pipefail
           mkdir -p sign-data-imageenio-trace
-          targets=(004B02FC 004B031C 004B0304 004B030C)
+          targets=(004B02FC 004B031C 004B0304 004B030C 004C49EC 004D2EB4)
           pids=()
           for target in "${targets[@]}"; do
             (
