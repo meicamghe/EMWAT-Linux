@@ -42,3 +42,22 @@ This is not an accepted signer-to-image mapping and does not authorize mutation.
 Focused tests cover the unique candidate, multiple graphics in one frame, and repeated signer markers across frames. The signature-image contract workflow passed on the code revision preceding this documentation-only update (run 52093497319, commit a33f089d3121eb1f2c51fe08bf1998e1f3eec730).
 
 The candidate still does not join the native Word signData path to this TextFrame. Keep automatic mapping and image replacement disabled until the native path's exact Word field and Writer graphic identity are independently joined.
+
+## Cross-version XText story identity correction
+
+A direct UNO probe on LibreOffice 25.2.3.2 showed that:
+- uno.areSame is not exposed by that bundled Python UNO module.
+- frame.getText() and graphic.getAnchor().getText() can be distinct Python proxies for the same TextFrame; is and == both return false.
+- Two different TextFrames containing identical text also compare false with Python ==, so equality fallback alone produces false negatives for same-frame graphics.
+
+The production inspector now uses XTextRangeCompare.compareRegionStarts and compareRegionEnds on the XText objects before falling back to uno.areSame/proxy equality. On real LibreOffice 25.2.3.2, this returned 0 for both boundaries when comparing a graphic anchor's XText with its owning frame's XText, and a nonzero result when comparing against a second frame with identical text.
+
+The real UNO integration test was strengthened: it creates two TextFrames with the same text and same custom field marker, places one graphic only in the first, and asserts that the inspector reports the graphic only in its owning frame. The focused unit test also covers two different proxies for one story versus a different story.
+
+Validation:
+- Local direct UNO identity probe: LibreOffice 25.2.3.2, same-frame anchor/frame = true; cross-frame = false.
+- GitHub LibreOffice UNO integration workflow run 52096714418: success; 54 tests passed, including test_inspect_text_frame_nested_field_and_graphic_without_values.
+- Focused signature-image contract workflow run 52096714410: success.
+- Full Python bridge workflow run 52096714329: success.
+
+This remains structural diagnostic evidence only. Same-frame co-residence can produce a review-only candidate; it does not establish signer identity or authorize automatic graphic replacement.
