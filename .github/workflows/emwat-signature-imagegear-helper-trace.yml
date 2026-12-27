@@ -79,6 +79,17 @@ jobs:
           done
           python tools/trace_pe_range.py analysis-input/EmwatMethods.bpl1 0x004A0700 0x004A0760 sign-data-imageenio-trace/letterImages-json-key-range.md
           python tools/trace_pe_range.py analysis-input/EmwatMethods.bpl1 0x004A0A20 0x004A0A70 sign-data-imageenio-trace/letterImages-log-string-range.md
+      - name: Crosswalk ImageEnIO and ImageEnMIO package IAT call sites
+        shell: bash
+        run: |
+          set -euo pipefail
+          python tools/scan_pe_pointer_refs.py analysis-input/EmwatMethods.bpl1 0x00630D74 sign-data-imageenio-trace/refs-TImageEnMIO-LoadFromFileAuto.md
+          python tools/scan_pe_pointer_refs.py analysis-input/EmwatMethods.bpl1 0x00630D7C sign-data-imageenio-trace/refs-TImageEnMIO-GetParams.md
+          python tools/scan_pe_pointer_refs.py analysis-input/EmwatMethods.bpl1 0x00630D8C sign-data-imageenio-trace/refs-TImageEnMIO-SaveToFile.md
+          python tools/scan_pe_pointer_refs.py analysis-input/EmwatMethods.bpl1 0x00630EC0 sign-data-imageenio-trace/refs-TImageEnIO-SetAttachedBitmap.md
+          python tools/scan_pe_pointer_refs.py analysis-input/EmwatMethods.bpl1 0x00630EC8 sign-data-imageenio-trace/refs-TImageEnIO-SaveToFileJpeg.md
+          python tools/scan_pe_pointer_refs.py analysis-input/EmwatMethods.bpl1 0x00630ECC sign-data-imageenio-trace/refs-TIOParamsVals-SetDpi.md
+          python tools/scan_pe_pointer_refs.py analysis-input/EmwatMethods.bpl1 0x00630ED0 sign-data-imageenio-trace/refs-TImageEnIO-Constructor.md
       - name: Cross-check caption and wrapping record field references
         shell: bash
         run: |
