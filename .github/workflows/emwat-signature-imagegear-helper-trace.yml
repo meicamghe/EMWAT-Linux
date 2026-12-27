@@ -1,0 +1,63 @@
+name: EMWAT signData ImageEnIO helper crosswalk
+
+on:
+  push:
+    branches:
+      - 'fix/signature-sign-data-path-contract-20261219'
+    paths:
+      - '.github/workflows/emwat-signature-imagegear-helper-trace.yml'
+      - 'analysis-input/EmwatMethods.bpl1'
+      - 'tools/trace_pe_target.py'
+      - 'tools/trace_td32_procedure.py'
+      - 'tools/trace_td32_callers.py'
+      - 'tools/scan_pe_pointer_refs.py'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  imageenio-helper-crosswalk:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install static analysis dependencies
+        run: pip install pefile capstone
+      - name: Trace ImageEnIO construction and processing helpers concurrently
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p sign-data-imageenio-trace
+          targets=(004B02FC 004B031C 004B0304 004B030C)
+          pids=()
+          for target in "${targets[@]}"; do
+            (
+              set -euo pipefail
+              python tools/trace_pe_target.py analysis-input/EmwatMethods.bpl1 "0x$target" "sign-data-imageenio-trace/helper-$target.md" 1200 ret
+              python tools/trace_td32_callers.py analysis-input/EmwatMethods.bpl1 "0x$target" "sign-data-imageenio-trace/callers-$target.md"
+              python tools/scan_pe_pointer_refs.py analysis-input/EmwatMethods.bpl1 "0x$target" "sign-data-imageenio-trace/pointers-$target.md"
+            ) &
+            pids+=("$!")
+          done
+          status=0
+          for pid in "${pids[@]}"; do wait "$pid" || status=1; done
+          exit "$status"
+      - name: Cross-check ImageEnIO package import references
+        shell: bash
+        run: |
+          set -euo pipefail
+          for target in 00630EC8 00630ED0 00630ED8; do
+            python tools/scan_pe_pointer_refs.py analysis-input/EmwatMethods.bpl1 "0x$target" "sign-data-imageenio-trace/import-refs-$target.md"
+          done
+          python tools/trace_pe_target.py analysis-input/EmwatMethods.bpl1 0x004C4DBC sign-data-imageenio-trace/ProcessWords-call-boundary.md 1200 ret
+          python tools/trace_pe_target.py analysis-input/EmwatMethods.bpl1 0x004C19C0 sign-data-imageenio-trace/GetCaptionItemFont-call-boundary.md 1200 ret
+      - uses: actions/upload-artifact@v4
+        with:
+          name: emwat-signData-imageenio-helper-crosswalk
+          path: sign-data-imageenio-trace/
+          if-no-files-found: error
+          retention-days: 90
