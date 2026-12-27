@@ -105,6 +105,56 @@ jobs:
           python tools/scan_td32_indirect_vtable_calls.py analysis-input/EmwatMethods.bpl1 \
             parallel-re/word-field-refresh/word-document-dispatch-slots.md \
             0x80 0x2E8 0x2EC 0x2F0 --modules=ScanRequestXML
+      - name: Decode bounded runtime helper and list-consumer windows
+        shell: bash
+        run: |
+          set -euo pipefail
+          python - <<'PY'
+          from pathlib import Path
+          import pefile
+          from capstone import Cs, CS_ARCH_X86, CS_MODE_32
+
+          source = Path("analysis-input/EmwatMethods.bpl1")
+          blob = source.read_bytes()
+          pe = pefile.PE(data=blob, fast_load=False)
+          image = pe.OPTIONAL_HEADER.ImageBase
+          md = Cs(CS_ARCH_X86, CS_MODE_32)
+
+          def raw(va):
+              rva = va - image
+              for section in pe.sections:
+                  span = max(section.Misc_VirtualSize, section.SizeOfRawData)
+                  if section.VirtualAddress <= rva < section.VirtualAddress + span:
+                      offset = section.PointerToRawData + rva - section.VirtualAddress
+                      if offset < section.PointerToRawData + section.SizeOfRawData:
+                          return offset
+              return None
+
+          targets = {
+              0x00401358: "StringListItemConversionHelper",
+              0x004013E8: "StringListArgumentLengthHelper",
+              0x00403248: "FieldKeyComparisonHelper",
+              0x004BE533: "GetXmlFieldInfo_StringListGate",
+              0x004BE53D: "GetXmlFieldInfo_StringListCount",
+              0x004BE64E: "GetXmlFieldInfo_StringListLoop",
+              0x004BE69A: "GetXmlFieldInfo_StringListIndexedRead",
+              0x004BE6C1: "GetXmlFieldInfo_StringToObjectHandoff",
+              0x004CCCB0: "WordAppDocumentBeforeClose_GetXmlFieldInfoCall",
+          }
+          out = Path("parallel-re/word-field-refresh/runtime-helper-and-consumer-windows.md")
+          lines = ["# Bounded runtime helper and signature-list consumer windows", "",
+                   "Raw instruction windows are not function boundaries; labels describe call-site context only.", ""]
+          for va, label in targets.items():
+              offset = raw(va)
+              lines += [f"## {label} — 0x{va:08X}", ""]
+              if offset is None:
+                  lines += ["Address is not in a file-backed section.", ""]
+                  continue
+              for ins in md.disasm(blob[offset:offset+0x70], va):
+                  lines.append(f"- 0x{ins.address:08X}: {ins.mnemonic} {ins.op_str}")
+              lines.append("")
+          out.write_text("\n".join(lines) + "\n")
+          PY
       - name: Upload trace artifact
         uses: actions/upload-artifact@v4
         with:
