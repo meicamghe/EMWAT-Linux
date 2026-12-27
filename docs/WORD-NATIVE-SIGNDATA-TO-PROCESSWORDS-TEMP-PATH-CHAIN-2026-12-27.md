@@ -28,6 +28,12 @@ The native transformation chain is therefore:
 
 This materially narrows the signature image failure investigation: the staged Linux `signData` segment is an input to a native transformation, while the path passed to the final JPEG writer is a generated temporary path. A Linux implementation must not treat the original segment bytes as already-final JPEG output.
 
+## Downstream hand-off into the Word-field preparation layer
+
+After iterating the temporary-path list and calling `ProcessWords` for its indexed entries, `GetCaptionItemFont` passes the same TStringList object `[EBP-0x24]` to `FillMSWFields` at `0x004C2294`, together with the generated index array and the caller's field-selection arguments. It then invokes `GetXmlFieldInfo` at `0x004C2329` with the distinct WordXP document receiver stored at `[ESI+0x48]`.
+
+This is a concrete hand-off from the raster path into the Word-field preparation pipeline. The currently decoded `FillMSWFields` body identifies Word Field.Type reads and internal field-array/dictionary handling, but does not establish a direct Word picture insertion or an exact per-path-to-Field.Result association. Treat this as the next data-flow boundary to resolve, not as proof that the JPEG has already been attached to a picture field.
+
 ## Still unproven
 
 - The exact byte format/content emitted by `Createtiff.PrintWordDoc`; its name and extension do not prove TIFF/JPEG encoding.
