@@ -600,10 +600,13 @@ def build_staged_writer_graphic_updates(
     corresponding Writer twin end-field offset is eligible. A merely
     inside-range candidate is diagnostic, not sufficient for mutation.
     Staged segment_index is a per-config-field accepted-path ordinal; it is
-    not inherently a Writer twin occurrence index. This helper requires the
-    caller's candidate occurrence indices to match it, but that equality is
-    not proof of the native crosswalk. The production adapter deliberately
-    does not call this helper until that crosswalk is established.
+    not inherently a Writer twin occurrence index. Native Word currently
+    inserts the TStringList in descending order, while Writer occurrence order
+    is not proven to match it. Accordingly, this helper rejects more than one
+    staged segment per field and accepts only the sole index-zero candidate.
+    Even for one segment, exact native-to-Writer crosswalk proof is still
+    required; the production adapter deliberately does not call this helper
+    until that crosswalk is established.
     """
     if not isinstance(staged_segments, Sequence):
         raise TypeError("staged_signature_segments_must_be_sequence")
