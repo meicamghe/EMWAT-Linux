@@ -71,3 +71,11 @@ This establishes a same-invocation, case-insensitive ID-string comparison betwee
 Still open: the exact semantic name of the compared `signText` child property; the full meaning of the `StrToAlign` outputs and how they contribute to Word Range Start/End; whether all path-list entries yield one corresponding InlineShape; and the same-document Writer anchor crosswalk. The older `0x004BE6C7` callsite remains separate from the later typelib-confirmed `0x004BED60/0x004BED74` AddPicture callsite.
 
 No signer identity is inferred from segment order, payload size, or image ordinal. Production Writer mutation remains fail-closed; no package or release was built.
+
+## Combined native field → signText → path-list chain
+
+The XML descriptor and signText side of this chain is now resolved in `WORD-SIGNDATA-IXMLFIELDTYPE-RECEIVER-PROVENANCE-2026-12-27.md`: `GetDocFieldIndex` selects a `TXmlWordConfigField` by the document/config key; its `Field` member is `WordConfigRequestXML.IXMLFieldType`. `GetCaptionItemFont` reads that descriptor's `id` and matches a captions item whose `type` is `signText` and whose `fieldId` equals that `id` (case-insensitive).
+
+The same `GetCaptionItemFont` invocation passes the matched signText item index and the current signData `TStringList` path index separately to `StrToAlign`. The path list is then retained in the viewer `+0xEC` record and linked to the `+0xE8` DOCPROPERTY record. `FillImgFldsForPrint` later parses the actual Word `Field.Code`, matches the DOCPROPERTY key, follows the `+0xEC` link, and passes the corresponding path list to the native Word field/image consumer.
+
+Together, the native path now has explicit key joins at both ends: XML `IXMLFieldType.id ↔ signText.fieldId`, and Word `DOCPROPERTY key ↔ viewer +0xE8/+0xEC record`. This proves the field-level metadata/path association without relying on Word Fields enumeration order or image order. The remaining unresolved boundary is the per-path occurrence to resulting Word InlineShape and then Writer graphic anchor.
