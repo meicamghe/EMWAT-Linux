@@ -73,6 +73,18 @@ The same procedure's separate primary-footer branch matches the actual Word `DOC
 
 The picture insertion chain itself is typelib-verified. What remains unresolved is the successful branch's second bound and the corresponding Writer frame/graphic anchor.
 
+## Stronger alternative: WordXP Field.Result.Start - 42
+
+A separate Office 10 type-library crosswalk provides a more coherent candidate for the same call frame:
+
+- WordXP `Field` slot `+0x40` is `Field.Get_Result`.
+- WordXP `Range` slot `+0x2C` is `Range.Get_Start`.
+- The helper at `0x004034E8` is `OleVarFromInt`.
+
+If `[EBP+0x1C]` is a WordXP `Field` interface, the observed calls become `Field.Get_Result → Range.Get_Start → subtract 42 → OleVarFromInt`, giving `End = Field.Result.Start - 42`. This can be a positive document position and fits the later positive-range gate. The exact method order is recorded in `EmwatMethods-Strings.txt`; see also [the focused candidate trace](WORD-GETXMLFIELDINFO-WORDXP-FIELD-RESULT-START-CANDIDATE-2026-12-27.md).
+
+This is currently the stronger candidate, but it is **not accepted as fact**: the interface IID returned into `[EBP-0x3C]` by the caller's `TCaptionItem` slot `+0x38` call is not yet resolved. The earlier `IXMLFieldType → IXMLDocument.GetModified` chain remains only a conditional crosswalk and must not be used to assign the Range bound.
+
 ## Implementation decision
 
 Do not translate this candidate value directly into a Writer text offset. Do not select a Writer frame or graphic by collection ordinal. Keep production graphic mutation disabled until caller-to-callee parameter binding, the successful End-bound branch, and the same-document Writer anchor relationship are all proven.
