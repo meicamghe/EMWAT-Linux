@@ -20,7 +20,7 @@ The read-only Delphi RTTI probe (`undelphi-report.md`, artifact 17974211445, run
 3. `AddImagesToDoc` is declared with final parameter `WordConfigRequestXML.IXMLFieldType`; its prologue loads that pointer into ESI at 0x004C0429.
 4. At 0x004C0480 it pushes the same ESI pointer as the first stack argument to `GetCaptionItemFont` at 0x004C048C. No QueryInterface, IntfCast, or pointer adjustment occurs between these calls.
 
-The runtime interface identity is therefore `WordConfigRequestXML.IXMLFieldType`:
+The strongest supported interface view is `WordConfigRequestXML.IXMLFieldType`: the field record is declared as `IXMLFieldType`, the consuming method's TD32 signature names the WordConfigRequestXML unit, the same pointer is forwarded unchanged, and the observed slot calls match this interface's setter/getter table. The new RTTI probe is being extended to expose the numeric field type reference so the unit identity can be independently pinned to the interface TypeInfo address:
 - IID `cbe7001d-902b-4edd-80a7-048e49c6bbd6`.
 - Implementing class `TXMLFieldType`, VMT 0x004751E4.
 - Interface VTable 0x00475084; IOffset 0x50.
@@ -43,7 +43,7 @@ Call-site implications:
 - The +0xB8 and +0xB4 calls in the same routine are `Set_Separator` and `Set_Encryption` respectively. Their call arguments are setter inputs.
 - The +0xAC call at 0x004C1E3F is `Get_Id`. Its returned field key is converted and compared with the `signText` child key using the native case-insensitive `CompareText` helper 0x00403248 at 0x004C1E5D.
 
-This removes the need to hypothesize a WordRequestXML interface view or infer a receiver from a VMT displacement. The declared field type, selected record layout, unchanged pointer hand-off, IID, and method signatures agree.
+This makes a WordRequestXML interface view unnecessary for the current call-frame explanation. The selected record layout, unchanged pointer hand-off, WordConfigRequestXML signature, and setter/getter slot semantics agree. Final unit/IID confirmation remains gated on the numeric RTTI type reference; no class-VMT tail data is used.
 
 ## signData path to signText key association
 
