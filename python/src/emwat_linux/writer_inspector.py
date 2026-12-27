@@ -48,7 +48,6 @@ class WriterTextFrameFieldInfo:
     supported_services: tuple[str, ...] = ()
     custom_property_name: str | None = None
     relative_start_offset: int | None = None
-    relative_text_length_chars: int | None = None
 
 
 @dataclass(frozen=True)
@@ -62,6 +61,7 @@ class WriterTextFrameGraphicInfo:
     graphic_url_kind: str | None = None
     graphic_data_available: bool | None = None
     relative_start_offset: int | None = None
+    coincident_field_names: tuple[str, ...] = ()
 
 
 @dataclass(frozen=True)
@@ -775,6 +775,7 @@ def _text_frame_graphic_info(
     container_name: str,
     warning_prefix: str,
     warnings: list[str],
+    coincident_field_names: tuple[str, ...] = (),
 ) -> WriterTextFrameGraphicInfo:
     try:
         property_names = tuple(sorted(
@@ -833,6 +834,7 @@ def _text_frame_graphic_info(
         relative_start_offset=_anchor_offset_in_text(
             frame_text, graphic, warning_prefix, warnings
         ),
+        coincident_field_names=coincident_field_names,
     )
 
 
@@ -841,6 +843,7 @@ def _text_frame_content_details(
 ) -> tuple[tuple[WriterTextFrameFieldInfo, ...], tuple[WriterTextFrameGraphicInfo, ...]]:
     """Inventory frame fields and graphics by their actual XText anchor, never by order."""
     fields: list[WriterTextFrameFieldInfo] = []
+    field_ranges: list[tuple[str, object]] = []
     paragraphs = _enumeration_items(
         frame_text, "text_frame_content_enumeration_unavailable", warnings
     )
@@ -887,14 +890,6 @@ def _text_frame_content_details(
                     custom_name = str(field.getPropertyValue("Name"))
                 except Exception:
                     warnings.append(f"{prefix}_custom_field_name_unavailable")
-            try:
-                field_result_text = portion.getString()
-            except Exception:
-                field_result_text = None
-                warnings.append(f"{prefix}_field_result_length_unavailable")
-            field_result_length = (
-                len(field_result_text) if isinstance(field_result_text, str) else None
-            )
             fields.append(WriterTextFrameFieldInfo(
                 implementation_name=implementation,
                 supported_services=services,
@@ -902,8 +897,9 @@ def _text_frame_content_details(
                 relative_start_offset=_anchor_offset_in_text(
                     frame_text, field, prefix, warnings
                 ),
-                relative_text_length_chars=field_result_length,
             ))
+            if custom_name:
+                field_ranges.append((custom_name, portion))
 
     graphics: list[WriterTextFrameGraphicInfo] = []
     try:
@@ -925,12 +921,23 @@ def _text_frame_content_details(
             continue
         if not _same_uno_text_identity(anchor_text, frame_text):
             continue
+        coincident_fields: list[str] = []
+        compare_starts = getattr(frame_text, "compareRegionStarts", None)
+        if callable(compare_starts):
+            try:
+                graphic_start = anchor.getStart()
+                for field_name, field_range in field_ranges:
+                    if compare_starts(graphic_start, field_range.getEnd()) == 0:
+                        coincident_fields.append(field_name)
+            except Exception:
+                warnings.append("text_frame_graphic_field_end_compare_unavailable")
         graphics.append(_text_frame_graphic_info(
             frame_text,
             graphic,
             graphic_name,
             f"text_frame_graphic_{len(graphics)}",
             warnings,
+            tuple(coincident_fields),
         ))
     return tuple(fields), tuple(graphics)
 
