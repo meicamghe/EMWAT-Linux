@@ -119,3 +119,18 @@ The focused trace and regression workflows were rerun against branch head `ca27d
 - Debian package run `52064214439` and Ubuntu offline-installer run `52064214506` were both skipped.
 
 These results validate the code on the exact `ca27d7c` head. The follow-on commit containing this section changes documentation only; do not describe the test runs above as having executed on that later documentation commit. No final package or Release was built.
+
+
+## Linux SignData staging boundary and lifecycle review — 2026-12-27
+
+A source review of word_external_parameters.py and libreoffice_adapter.py confirms the current Linux path is a bounded staging implementation, not a signature-placement implementation:
+
+- Outer WordConfig parameters are bound to their exact paramId references in config-field order. Repeated references remain separate bindings; the raw parameter value is accounted once for aggregate size limits.
+- The signData decoder splits only on the captured separator. It supports strict Base64 decoding or URL decoding with plus-to-space behavior; concater/concator are retained as separate metadata and are not substituted for separator.
+- The native minimum-size gate is represented as decoded payload length >= 0x400 bytes. Segments below that threshold are not staged.
+- Staged files are created under the office session's private signature-assets directory. The directory is created with mode 0700 and checked for symlink/non-directory/group-or-other access; files are created with mkstemp and a .jpg suffix, then written as opaque decoded bytes.
+- Each staged record keeps both the accepted-path segment_index and original source_segment_index. Neither is a Word Fields collection ordinal nor a Writer twin occurrence, so neither may be used as signer identity or an anchor join.
+- The adapter removes the whole work_dir after a failed open cleanup path and after the document is confirmed closed and the office-process lease is released/stopped. This gives the staged payload a session-scoped lifetime.
+- The staging layer does not validate or transcode the actual image format, insert a Writer graphic, or prove a Word Field-to-Writer anchor association. A .jpg suffix is only the native-compatible temporary filename convention; it is not evidence that the payload bytes are JPEG.
+
+The fail-closed state in _apply_staged_signature_graphics remains intentional. Do not remove it or route staged bytes to apply_writer_graphic_updates until the native field-code/result and same-document anchor crosswalk is established.
