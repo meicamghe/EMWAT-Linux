@@ -32,7 +32,7 @@ jobs:
         run: |
           set -euo pipefail
           mkdir -p sign-data-imageenio-trace
-          targets=(004B02FC 004B031C 004B0304 004B030C 004C49EC 004D2EB4 004C2B20 004C4D64 004D2E78 004C468C 0040454C 0040455C 00404564 00404574)
+          targets=(004B02FC 004B031C 004B0304 004B030C 004C49EC 004D2EB4 004C2B20 004C4D64 004D2E78 004C468C 0040454C 0040455C 00404564 00404574 004C436C 004D2E88 004C468C)
           pids=()
           for target in "${targets[@]}"; do
             (
@@ -55,6 +55,7 @@ jobs:
           done
           python tools/trace_pe_target.py analysis-input/EmwatMethods.bpl1 0x004C4DBC sign-data-imageenio-trace/ProcessWords-call-boundary.md 1200 ret
           python tools/trace_pe_target.py analysis-input/EmwatMethods.bpl1 0x004C19C0 sign-data-imageenio-trace/GetCaptionItemFont-call-boundary.md 1200 ret
+          python tools/decode_pe_strings.py analysis-input/EmwatMethods.bpl1 0x004C1924 0x004C193C 0x004C1970 0x004C2730 0x004C2D3C 0x004C2D4C 0x004C2D68 0x004C2D84 0x004C2DA4 0x004C2DC8 0x004C4590 0x004C459C 0x004C5A70 0x004C5B50 0x004C5BA4 > sign-data-imageenio-trace/caption-and-raster-string-constants.md
       - uses: actions/upload-artifact@v4
         with:
           name: emwat-signData-imageenio-helper-crosswalk
