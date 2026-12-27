@@ -285,3 +285,8 @@ The signData descriptor and its matching signText child are now joined by native
 Thus the same-document match is `type == signText && fieldId == currentField.id`. The matching signText item index is retained and passed to `StrToAlign` alongside the current path-list index. This proves the metadata association, but not yet the individual path-to-Word-InlineShape-to-Writer-graphic occurrence mapping.
 
 See `WORD-SIGNDATA-IXMLFIELDTYPE-RECEIVER-PROVENANCE-2026-12-27.md` for the interface/IID and call-boundary evidence. A dedicated StrToAlign/Range-bound trace is now running to resolve how the two indices and the dynamic Word Range bounds are used.
+## StrToAlign two-index ABI clarification
+
+At `GetCaptionItemFont` call site `0x004C2156`, the matched signText item index (`[EBP-0x2A]`) is passed in `EDX`, while the current `TStringList` path index (`EBX`) is passed in `ECX`; `EAX` is the viewer and a string-result pointer is passed on the stack. `StrToAlign` stores `EDX` in its `EBX` register and stores `CL` in local `[EBP-0x05]`, then uses the signText item index to select the matched captions item and the path index in subsequent nested collection/property calls.
+
+This proves that the path index is used to select path-specific metadata beneath the already fieldId-matched signText item. It does not yet prove the resulting path-to-InlineShape-to-Writer-graphic occurrence mapping.
