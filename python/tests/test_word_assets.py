@@ -421,7 +421,11 @@ class WordAssetMappingTests(unittest.TestCase):
                 segment_index=0,
                 path=path,
             )
-            for match_kind, occurrence in (("twin_range_anchor", 0), ("twin_end_anchor_offset", 1)):
+            for match_kind, occurrence in (
+                ("twin_range_anchor", 0),
+                ("twin_end_anchor_offset", 1),
+                ("text_frame_field_end_anchor", 0),
+            ):
                 candidate = SimpleNamespace(
                     field_index=0,
                     field_id="SignsStart†SignsEnd",
