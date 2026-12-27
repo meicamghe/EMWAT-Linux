@@ -2092,7 +2092,7 @@ class LibreOfficeIntegrationTests(unittest.TestCase):
             finally:
                 adapter._cleanup(handle)
 
-    def test_rtl_separator_and_second_sign_data_graphic_block_partial_mapping(self):
+    def test_two_signer_rtl_separators_block_partial_multi_segment_mapping(self):
         import uno
         from emwat_linux.image_mapping import inspect_word_image_mapping
         from emwat_linux.word_config import parse_word_config
@@ -2153,6 +2153,7 @@ class LibreOfficeIntegrationTests(unittest.TestCase):
                 document = handle.document
                 user_properties = document.getDocumentProperties().getUserDefinedProperties()
                 user_properties.addProperty("SignOfSignerEnd0", 0, "private-field-value")
+                user_properties.addProperty("SignOfSignerEnd1", 0, "private-field-value-1")
 
                 frame = document.createInstance("com.sun.star.text.TextFrame")
                 frame.setPropertyValue("Width", 5000)
@@ -2197,6 +2198,20 @@ class LibreOfficeIntegrationTests(unittest.TestCase):
                 frame_text.insertString(separator_cursor, " \u200f", False)
                 second_graphic = insert_graphic()
 
+                second_field = document.createInstance(
+                    "com.sun.star.text.TextField.DocInfo.Custom"
+                )
+                second_field.setPropertyValue("Name", "SignOfSignerEnd1")
+                second_field_cursor = frame_text.createTextCursor()
+                second_field_cursor.gotoEnd(False)
+                frame_text.insertTextContent(second_field_cursor, second_field, False)
+
+                third_graphic = insert_graphic()
+                second_separator_cursor = frame_text.createTextCursor()
+                second_separator_cursor.gotoEnd(False)
+                frame_text.insertString(second_separator_cursor, " \u200f", False)
+                fourth_graphic = insert_graphic()
+
                 frame_name = frame.getName()
                 catalog = adapter.inspect_document(handle)
                 inspected_frame = next(
@@ -2205,7 +2220,7 @@ class LibreOfficeIntegrationTests(unittest.TestCase):
                 graphics_by_name = {
                     item.name: item for item in inspected_frame.contained_graphic_objects
                 }
-                self.assertEqual(len(inspected_frame.contained_graphic_objects), 2)
+                self.assertEqual(len(inspected_frame.contained_graphic_objects), 4)
                 self.assertEqual(
                     graphics_by_name[first_graphic.getName()].coincident_field_names,
                     ("SignOfSignerEnd0",),
@@ -2214,11 +2229,20 @@ class LibreOfficeIntegrationTests(unittest.TestCase):
                     graphics_by_name[second_graphic.getName()].coincident_field_names,
                     (),
                 )
-                self.assertIn("\u200f", frame_text.getString())
+                self.assertEqual(
+                    graphics_by_name[third_graphic.getName()].coincident_field_names,
+                    ("SignOfSignerEnd1",),
+                )
+                self.assertEqual(
+                    graphics_by_name[fourth_graphic.getName()].coincident_field_names,
+                    (),
+                )
+                self.assertEqual(frame_text.getString().count("\u200f"), 2)
 
                 mapping_xml = (
                     "<word-document><fields>"
                     "<field id='SignOfSignerStart0†SignOfSignerEnd0' mimetype='image/png'/>"
+                    "<field id='SignOfSignerStart1†SignOfSignerEnd1' mimetype='image/png'/>"
                     "</fields></word-document>"
                 )
                 mapping_config = parse_word_config(
@@ -2226,9 +2250,10 @@ class LibreOfficeIntegrationTests(unittest.TestCase):
                 )
                 mapping_report = inspect_word_image_mapping(mapping_config, catalog)
                 self.assertEqual(mapping_report.candidates, ())
-                self.assertEqual(mapping_report.ambiguous_image_field_indices, (0,))
+                self.assertEqual(mapping_report.ambiguous_image_field_indices, (0, 1))
                 self.assertEqual(mapping_report.unmatched_image_field_indices, ())
                 self.assertNotIn("private-field-value", repr(inspected_frame))
+                self.assertNotIn("private-field-value-1", repr(inspected_frame))
                 self.assertNotIn("\u200f", repr(inspected_frame))
                 self.assertNotIn(png_path.as_uri(), repr(inspected_frame))
             finally:
