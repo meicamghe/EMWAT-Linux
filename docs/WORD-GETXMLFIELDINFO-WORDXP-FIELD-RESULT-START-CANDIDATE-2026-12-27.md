@@ -83,13 +83,25 @@ The next decisive step is to identify:
 
 Until that is proven, retain `Field.Result.Start - 42` as a strong, falsifiable candidate—not an accepted mapping.
 
-## Caller-side uncertainty and a rejected shortcut
+## Corrected caller register map: slot +0x38 is on TWordViewer
 
-The caller at `GetCaptionItemFont+0x78` (`0x004C1A38`) performs an indirect call through slot `+0x38` on the object stored at `[EBP-0x18]`, with an output-interface local at `[EBP-0x3C]` and an integer argument. That output local is later passed as `GetXmlFieldInfo`'s stack receiver candidate at `[EBP+0x1C]`.
+The caller is `AddImagesToDoc` at `0x004C048C`. Its register setup immediately before the direct call to `GetCaptionItemFont` is:
 
-The class/interface identity of `[EBP-0x18]` and the returned IID at `[EBP-0x3C]` remain unresolved. The TD32 symbol `TXMLCaptionType.Get_Item` at `0x0047A52C` is **not** enough to identify this indirect call: its direct-caller scan found no direct CALL xrefs, and its decoded body does not visibly consume the mangled integer argument. Do not equate it with the `+0x38` call without a VMT/receiver crosswalk.
+```asm
+004C0481  mov eax, [ebp + 0x14]
+004C0484  mov eax, [eax - 4]       ; implementation-object candidate
+004C0487  mov ecx, [ebp - 4]       ; direction/mode
+004C048A  mov edx, edi             ; AddImagesToDoc's TWordViewer self
+004C048C  call 0x004C19C0
+```
 
-The decisive next step remains identifying the actual receiver VTable and output IID at `0x004C1A38`; only then can the WordXP Field candidate be accepted or rejected.
+The callee prologue stores EAX in ESI (its actual receiver) and EDX in `[EBP-0x18]`. At `0x004C1A43`, it dispatches slot `+0x38` on that `[EBP-0x18]` pointer. Therefore the `+0x38` receiver is the **TWordViewer instance**, not the TCaptionItem record or a TXMLCaptionType object. The TD32 procedure label's apparent class/parameter interpretation is not consistent with the caller's actual register setup.
+
+The interface output local `[EBP-0x3C]` is then passed by the same caller into `GetXmlFieldInfo` at `0x004C1A82), as the stack interface argument corresponding to `[EBP+0x1C]` in that callee. This is the interface whose IID must be identified.
+
+The parent VMT of the `TXmlWordConfigTwinField` class is `0x0062EEA4`, which is the TWordViewer VMT candidate. The trace workflow now inspects this VMT directly and resolves its slot `+0x38`; it also inspects the separate XML caption VMTs as controls. Do not equate the receiver with those XML classes unless the VMT evidence says so.
+
+The decisive next step is to resolve the actual target address at `TWordViewer VMT +0x38` and the interface IID written to `[EBP-0x3C]`. If that output is WordXP `Field`, the conditional `Field.Get_Result → Range.Get_Start → subtract 42` chain is confirmed. Until then, keep it as a strong candidate.
 
 ## Implementation boundary
 
