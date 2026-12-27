@@ -201,7 +201,10 @@ class FakeFrameParagraph:
         ])
 
 
-class FakeFrameText(FakeDocumentText):
+class FakeFrameText:
+    def createTextCursor(self):
+        return FakeDocumentTextCursor()
+
     def getString(self):
         return "signature placeholder"
 
