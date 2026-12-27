@@ -57,3 +57,13 @@ Not yet proven:
 Static trace artifact: workflow run 52094715698, artifact 17970722702 (emwat-signature-xml-trace), source head 4abf5942288deac1861e79703f1b8af3d631da6d. The later branch commits in this workstream change Writer TextFrame identity diagnostics and documentation, not the native Word binary input.
 
 Documentation-only. No production signature mapping, Writer graphic, or document content was modified. No package or final installer was built.
+## Exact descriptor acquisition in GetDocFieldIndex
+
+The later Word-field-refresh trace closes the preceding descriptor lookup boundary:
+
+1. GetDocFieldIndex (0x004C0550–0x004C1793) initializes output interface local [EBP-0x1C] and calls the overloaded GetXmlFieldInfo at 0x004C07B3. The key input is [EBP-0x08]; the call also receives output record/index storage and a flag byte.
+2. The exact overload is 0x004BFC18–0x004BFD34, TD32 symbol TWordViwer.GetXmlFieldInfo(UnicodeString, TXmlWordConfigField). It selects a TXmlWordConfigField record and copies the selected interface member at record offset +0x08 or +0x10 into the caller's output interface location [EBP+0x08]. The selected record index is copied from +0x04.
+3. The output interface remains in GetDocFieldIndex local [EBP-0x1C]. At 0x004C0A51, that exact pointer is pushed as an argument to AddImagesToDoc at 0x004C0A5D.
+4. AddImagesToDoc's declared argument type for that parameter is IXMLFieldType, and it forwards the same pointer to GetCaptionItemFont. This makes the selected XML field descriptor—not a guessed caption object—the receiver for the signData ParamId/encryption/separator reads.
+
+This adds a key-based descriptor-selection step before the previously documented AddImagesToDoc → GetCaptionItemFont property path. It still does not resolve the Word Range +0x164 method or the final Word-picture/Writer-anchor join.
