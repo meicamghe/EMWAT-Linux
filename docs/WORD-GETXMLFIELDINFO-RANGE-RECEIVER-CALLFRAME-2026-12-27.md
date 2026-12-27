@@ -102,3 +102,15 @@ _Document.Paragraphs
 The next calls are `+0x28` on that returned Range, then `+0x88`, then `+0x28` on successive returned interfaces. Their exact receiver IIDs/member names remain unresolved. The scalar `[EBP-0x60]` is therefore derived through a paragraph/tab-stop/range chain; it must not be labeled `Field.Result.Start` or a document field offset without identifying those remaining receivers.
 
 Method-order source: personal Library `EmwatMethods-Strings.txt`, Paragraphs sequence lines 133739–133745, Paragraph sequence lines 133817–133823, TabStops sequence lines 133976–133985.
+## Runtime helper crosswalk used to read the call frame
+
+The follow-up Delphi BPL package-descriptor scan resolves several helpers used by this procedure and its caller. These identities come from the `rtl230.bpl` package IAT, not from nearby symbol names:
+
+- `0x00401420` → `rtl230.bpl!@System@@IntfClear`: initializes/clears the interface-result locals before the nested getter chain. This is why `[EBP-0x60]` must not be casually described as a plain scalar throughout the whole procedure; the compiler reuses the same stack slot in different phases.
+- `0x00401478` → `rtl230.bpl!@System@@CheckAutoResult`: checks the result of the Delphi safecall dispatches.
+- `0x00401358` → `rtl230.bpl!@System@@WStrFromUStr`: converts the indexed `TStringList` item to `WideString` before the native downstream interface call.
+- `0x004013E0` → `rtl230.bpl!@System@@DynArrayLength`; `0x004013E8` → `rtl230.bpl!@System@@DynArrayHigh`; `0x004013F0` → `rtl230.bpl!@System@@DynArraySetLength`.
+
+At `GetCaptionItemFont` call site `0x004C2156`, `StrToAlign`'s byte return is saved and tested independently. The following `0x004013E0` call operates on a dynamic-array local and is `DynArrayLength`; it is not a conversion of the `StrToAlign` return into a Word Range position. The `StrToAlign` helper path therefore remains separate from the unresolved `Document.Range` bound source.
+
+Package import evidence: `emwat-signature-strtoalign-range-trace` artifact from workflow run `52118256544` (source head `88c51f4e32e8f8e2d8de1a88f419861398e1e891`).
