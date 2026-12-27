@@ -25,7 +25,8 @@ jobs:
         run: |
           mkdir -p parallel-re/wordxp-dispatch
           python tools/list_td32_symbols.py analysis-input/EmwatMethods.bpl1 \
-            TWordDocument TWordField TWordFields Range InlineShapes AddPicture InsertPicture \
+            TWordDocument TWordField TWordFields TParagraphs TParagraph TRange \
+            Paragraphs Paragraph Range InlineShapes AddPicture InsertPicture Selection \
             CustomDocumentProperties BuiltInDocumentProperties DocumentProperties DocumentProperty \
             > parallel-re/wordxp-dispatch/wordxp-wrapper-symbols.md
           python tools/scan_td32_indirect_vtable_calls.py analysis-input/EmwatMethods.bpl1 \
