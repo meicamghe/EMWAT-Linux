@@ -80,3 +80,14 @@ No package/release workflow is requested or enabled by this work. PR #81 remains
 ## Follow-up crosswalk (2026-12-27)
 
 The completed print-refresh trace on commit `2e59e49809f794c56123122469abea3806dc8ed0` is recorded in [WORD-FIELDS-COLLECTION-AND-FIELD-CODE-READ-CROSSWALK-2026-12-27.md](WORD-FIELDS-COLLECTION-AND-FIELD-CODE-READ-CROSSWALK-2026-12-27.md). It distinguishes `Fields.Update` (+0x40 on the collection receiver in `FillImgFldsForPrint`) from `Field.Result` (+0x40 on individual Field receivers in `FillPrintDocFields`). See Microsoft Learn: [Fields interface](https://learn.microsoft.com/en-us/dotnet/api/microsoft.office.interop.word.fields?view=word-pia) and [Fields.Update](https://learn.microsoft.com/en-us/office/vba/api/word.fields.update).
+
+
+## WordXP wrapper-name correction — InlineShapes is not established (2026-12-27)
+
+The follow-up artifact `emwat-wordxp-dispatch-trace` (run `52063251134`, source head `2e59e49809f794c56123122469abea3806dc8ed0`) traces the TD32-labelled `TWordDocument.Get_InlineShapes` wrapper at `0x0042CA50–0x0042CAE3`.
+
+- The body calls the generic helper at `0x00403488` with a descriptor pointer at `0x0042CACC`; it does not make a typed `InlineShapes` interface call or a direct `AddPicture` call.
+- The descriptor at `0x0042CACC` is the same descriptor independently decoded in the prior WordXP wrapper crosswalk as the `AttachedTemplate` property-put dispatch. Thus the TD32 label `Get_InlineShapes` is misleading for this body and must not be used as evidence that the native signature path acquires Word InlineShapes.
+- The scan found no direct callers of this wrapper other than the wrapper-internal call from its own body; the separately named `TfrmImageTools.InsertPicture` belongs to `TImageEnMView` in the image-tools UI and is not a Word document insertion API.
+
+This correction strengthens the existing boundary: no proven Word picture insertion API has yet been located in the traced signature path. Continue from the exact Word Field result/path and the `Fields.Update` refresh behavior; do not infer InlineShapes use from TD32 names. The artifact is trace evidence only; it does not establish a `signData` segment-to-Writer-anchor mapping.
