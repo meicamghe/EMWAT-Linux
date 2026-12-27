@@ -82,3 +82,12 @@ These fixture results align with the native Word trace: native code matches the 
 Validation on code commit `6337da65477c9d8a406353ef0fa29130ad3ea8ac`: LibreOffice UNO integration succeeded, 54 tests passed (run `52099651088`); signature-image focused tests succeeded (run `52099651194`); Python bridge succeeded (run `52099651091`); Word print-refresh trace succeeded (run `52099651117`).
 
 Both candidate types remain diagnostic. No production graphic replacement was enabled; the exact real-document occurrence crosswalk and round-trip acceptance remain required before mutation.
+## Exact TextFrame field-end identity (not text-length inference)
+
+The inspector now records `coincident_field_names` on each TextFrame graphic. It derives this metadata by comparing the graphic anchor's collapsed start range with the corresponding custom TextField text-portion end range using the owning TextFrame's `XTextRangeCompare.compareRegionStarts`. This is a direct range-boundary equality check inside one XText story; it does not read or retain the field result text, image bytes, or document body.
+
+`inspect_word_image_mapping` first matches the exact custom-property field name case-insensitively (for example `SignOfSignerEnd0`), then accepts a `text_frame_field_end_anchor` candidate only when exactly one graphic reports that field's end boundary. This supports distinct signer fields in the same TextFrame without using graphic order, field order, suffix similarity, or image enumeration index. Duplicate matching fields, duplicate exact-boundary graphics, or repeated same-name markers across frames remain ambiguous. If exact boundary metadata is unavailable, the old one-graphic co-residence path remains review-only.
+
+Validation on code commit `a3ff639ac7c7299e0132c41f5597b343341aad4c`: LibreOffice 26.2.7.3 integration passed 54 tests (run `52100976589`), including `test_inspect_text_frame_nested_field_and_graphic_without_values` and the two-signer cached INCLUDEPICTURE field-end test. Focused contract tests for the exact two-signer TextFrame mapping and duplicate-boundary rejection are queued on this commit.
+
+Important boundary: this improves the structural Word-field-end ↔ Writer-graphic association. It does not yet prove which staged signData path occurrence corresponds to that graphic. The staged-update builder intentionally accepts only the existing `twin_end_anchor_offset` occurrence candidates and rejects `text_frame_field_end_anchor`; the production adapter remains `skipped_no_exact_mapping`.
