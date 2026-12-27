@@ -240,3 +240,12 @@ The Writer integration fixture now verifies two signer end fields and two graphi
 Validation on commit `13ef349e62a03e9aa16cd91095e3690624f612c1`: 121 focused tests passed (run `52102953506`) and 54 real LibreOffice 26.2.7.3 UNO integration tests passed (run `52102953442`).
 
 This establishes the Writer-side field-end anchor relation for two signers in one frame. It still does not map each reverse-iterated native TStringList path to a particular Writer graphic occurrence. The staged update builder continues to reject this candidate kind; production mutation remains disabled.
+
+## Stack-local correction (2026-12-27)
+
+For clarity, the two interface locals in the insertion sequence are distinct:
+
+- `[EBP-0x544]` receives the output of `Range.Get_InlineShapes` and is the `InlineShapes` collection receiver for the following `+0x34` call.
+- `[EBP-0x10]` is the hidden result-interface output for `InlineShapes.AddPicture`; it receives the returned `InlineShape`, which is then called through `+0x8C` for `Select`.
+
+An earlier sentence in step 7 above says the AddPicture return interface is stored in `[EBP-0x544]`; that local reference is a transcription error and is superseded by this correction. The call sequence and the separate Writer-side identity gap are unchanged.
