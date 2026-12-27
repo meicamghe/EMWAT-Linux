@@ -110,3 +110,8 @@ Validation: focused signature contract suite passed 122 tests on code head `ea0f
 The `text_frame_field_end_anchor` match kind is intentionally excluded from `build_staged_writer_graphic_updates`; that builder accepts only the stricter `twin_end_anchor_offset` candidate kind after its field/occurrence checks. `test_staged_sign_data_rejects_range_only_or_wrong_occurrence_candidates` explicitly verifies that a `text_frame_field_end_anchor` candidate is rejected. Therefore the TextFrame co-residence and field-end evidence remains diagnostic/review-only and cannot reach the Writer graphic setter through the staged update builder.
 
 This guard is unchanged by the case-insensitive field-name comparison. No production signature image mutation is enabled by the new TextFrame candidate.
+## Native signer metadata cross-link
+
+The Windows/native side now proves a separate explicit metadata join: `IXMLFieldType.id` matches the `fieldId` of the captions item whose `type` is `signText`. See `WORD-SIGNDATA-IXMLFIELDTYPE-RECEIVER-PROVENANCE-2026-12-27.md`. This establishes which signText metadata item belongs to the native XML field; it does not yet identify every Writer graphic occurrence produced from that field's path list.
+
+Accordingly, the Writer `text_frame_field_end_anchor` remains review-only. Exact field-end/graphic-anchor co-residence plus native `fieldId` metadata is necessary, but path-list occurrence → Word InlineShape → Writer graphic occurrence is still the final missing join. Extra unassociated graphics continue to make the frame ambiguous.
