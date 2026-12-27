@@ -57,3 +57,8 @@ Other later callsites on the same local interface include `+0x164`, `+0x17C`, an
 4. Only after the same-document Word field and Writer anchor association are proven may Linux graphic-update behavior be enabled.
 
 No production code was changed. No Linux package or release was built.
+
+
+## Superseding confirmation (2026-12-27)
+
+The `+0x2C8` identification is now confirmed, not merely a candidate. The same binary's `TWordDocument.Range(var Start: OleVariant; var End: OleVariant)` wrapper at `0x004314D0` calls the same `_Document` slot `+0x2C8` at `0x00431519`; the exact Office 10 `_Document` typelib declaration maps that slot to `Range(Start, End): Range`. The returned IID is `0002095E-0000-0000-C000-000000000046`. The subsequent call chain is now resolved as `Range.Get_InlineShapes` (`+0x164`) followed by `InlineShapes.AddPicture` (`+0x34`). See [`WORD-NATIVE-SIGNDATA-TO-INLINESHAPES-ADDPICTURE-2026-12-27.md`](WORD-NATIVE-SIGNDATA-TO-INLINESHAPES-ADDPICTURE-2026-12-27.md) for the full crosswalk and the remaining Writer-anchor join.
