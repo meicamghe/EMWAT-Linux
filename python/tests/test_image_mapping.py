@@ -338,7 +338,7 @@ class WordImageMappingTests(unittest.TestCase):
         self.assertEqual(report.ambiguous_image_field_indices, ())
         self.assertEqual(report.unmatched_image_field_indices, ())
 
-    def test_two_signers_in_one_text_frame_map_by_exact_field_end_offsets(self):
+    def test_two_signers_in_one_text_frame_map_by_exact_field_end_identity(self):
         frame = WriterTextFrameInfo(
             name="HeaderFrame1",
             property_names=("AnchorType",),
@@ -347,23 +347,23 @@ class WordImageMappingTests(unittest.TestCase):
                     implementation_name="com.sun.star.comp.Writer.SwXTextField",
                     supported_services=("com.sun.star.text.TextField.DocInfo.Custom",),
                     custom_property_name="SignOfSignerEnd0",
-                    relative_start_offset=20,
-                    relative_text_length_chars=6,
                 ),
                 WriterTextFrameFieldInfo(
                     implementation_name="com.sun.star.comp.Writer.SwXTextField",
                     supported_services=("com.sun.star.text.TextField.DocInfo.Custom",),
                     custom_property_name="SignOfSignerEnd1",
-                    relative_start_offset=60,
-                    relative_text_length_chars=7,
                 ),
             ),
             contained_graphic_objects=(
                 WriterTextFrameGraphicInfo(
-                    "FrameImage0", ("GraphicURL",), relative_start_offset=26
+                    "FrameImage0",
+                    ("GraphicURL",),
+                    coincident_field_names=("SignOfSignerEnd0",),
                 ),
                 WriterTextFrameGraphicInfo(
-                    "FrameImage1", ("GraphicURL",), relative_start_offset=67
+                    "FrameImage1",
+                    ("GraphicURL",),
+                    coincident_field_names=("SignOfSignerEnd1",),
                 ),
             ),
         )
@@ -389,7 +389,7 @@ class WordImageMappingTests(unittest.TestCase):
         )
         self.assertEqual(
             {item.match_kind for item in report.candidates},
-            {"text_frame_end_anchor_offset"},
+            {"text_frame_field_end_anchor"},
         )
         self.assertEqual(
             {item.writer_text_frame_name for item in report.candidates},
