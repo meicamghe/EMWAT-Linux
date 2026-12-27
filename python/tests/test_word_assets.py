@@ -403,6 +403,74 @@ class WordAssetMappingTests(unittest.TestCase):
         self.assertEqual(updates[0].occurrence_index, 0)
         self.assertEqual(updates[0].data, PNG_PAYLOAD)
 
+    def test_staged_sign_data_rejects_multiple_segments_without_writer_order_crosswalk(self):
+        from types import SimpleNamespace
+        inventory = inspect_word_assets(config(
+            "<word-document><fields>"
+            "<field id='SignsStart&#8224;SignsEnd' mimetype='image/*' "
+            "paramId='signData' encryption='base64'/>"
+            "</fields></word-document>"
+        ))
+        segments = tuple(
+            SimpleNamespace(
+                field_index=0,
+                field_id="SignsStart†SignsEnd",
+                parameter_id="signData",
+                segment_index=index,
+                path=Path(f"not-read-{index}.png"),
+            )
+            for index in range(2)
+        )
+        candidates = tuple(
+            SimpleNamespace(
+                field_index=0,
+                field_id="SignsStart†SignsEnd",
+                matched_member="SignsEnd",
+                writer_graphic_name=f"Image{index + 1}",
+                match_kind="twin_end_anchor_offset",
+                occurrence_index=index,
+                twin_start_field_index=0,
+                twin_end_field_index=1,
+            )
+            for index in range(2)
+        )
+        with self.assertRaisesRegex(
+            WriterAssetMappingError,
+            "signature_multi_segment_writer_crosswalk_unproven",
+        ):
+            build_staged_writer_graphic_updates(segments, candidates, inventory)
+
+    def test_staged_sign_data_rejects_nonzero_single_segment_ordinal(self):
+        from types import SimpleNamespace
+        inventory = inspect_word_assets(config(
+            "<word-document><fields>"
+            "<field id='SignsStart&#8224;SignsEnd' mimetype='image/*' "
+            "paramId='signData' encryption='base64'/>"
+            "</fields></word-document>"
+        ))
+        segment = SimpleNamespace(
+            field_index=0,
+            field_id="SignsStart†SignsEnd",
+            parameter_id="signData",
+            segment_index=1,
+            path=Path("not-read.png"),
+        )
+        candidate = SimpleNamespace(
+            field_index=0,
+            field_id="SignsStart†SignsEnd",
+            matched_member="SignsEnd",
+            writer_graphic_name="Image1",
+            match_kind="twin_end_anchor_offset",
+            occurrence_index=1,
+            twin_start_field_index=0,
+            twin_end_field_index=1,
+        )
+        with self.assertRaisesRegex(
+            WriterAssetMappingError,
+            "signature_single_segment_occurrence_not_zero",
+        ):
+            build_staged_writer_graphic_updates((segment,), (candidate,), inventory)
+
     def test_staged_sign_data_rejects_range_only_or_wrong_occurrence_candidates(self):
         from types import SimpleNamespace
         inventory = inspect_word_assets(config(
