@@ -115,3 +115,17 @@ This guard is unchanged by the case-insensitive field-name comparison. No produc
 The Windows/native side now proves a separate explicit metadata join: `IXMLFieldType.id` matches the `fieldId` of the captions item whose `type` is `signText`. See `WORD-SIGNDATA-IXMLFIELDTYPE-RECEIVER-PROVENANCE-2026-12-27.md`. This establishes which signText metadata item belongs to the native XML field; it does not yet identify every Writer graphic occurrence produced from that field's path list.
 
 Accordingly, the Writer `text_frame_field_end_anchor` remains review-only. Exact field-end/graphic-anchor co-residence plus native `fieldId` metadata is necessary, but path-list occurrence → Word InlineShape → Writer graphic occurrence is still the final missing join. Extra unassociated graphics continue to make the frame ambiguous.
+## Multi-segment signData regression: RTL separator breaks partial mapping
+
+A new real LibreOffice regression test now reproduces the native multi-path insertion boundary:
+
+- One `SignOfSignerEnd0` custom field is inserted into a TextFrame.
+- The first graphic is inserted at that field-end boundary.
+- The native separator sequence `space + U+200F RIGHT-TO-LEFT MARK` is inserted.
+- A second graphic is inserted after the separator.
+
+The Writer inspector reports the first graphic as coincident with `SignOfSignerEnd0`, while the second graphic has no coincident field marker. The mapping inspector returns **no candidate** and marks the image field ambiguous, rather than replacing only the first image or assigning the second by enumeration order.
+
+Test: `test_rtl_separator_and_second_sign_data_graphic_block_partial_mapping`. It passed in the real LibreOffice 26.2.7.3 integration suite on code commit `22ace756ce102a5db028e308ef78e0db5df32685`; run `52106525309`; all 55 integration tests passed. The focused signature contract suite also passed on that commit (run `52106525287`).
+
+This is a positive fail-closed result: it validates the RTL separator's effect on Writer anchor identity and prevents partial signature replacement. It does not yet solve the native path-index → Word InlineShape → Writer graphic occurrence mapping.
