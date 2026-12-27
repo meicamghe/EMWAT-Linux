@@ -249,6 +249,14 @@ jobs:
               --slots=0xA8:0xE0
           done
 
+      - name: Upload targeted XML class VMT tail snapshot
+        uses: actions/upload-artifact@v4
+        with:
+          name: emwat-xml-vmt-tail
+          path: parallel-re/signature-xml/*-vmt-tail.md
+          if-no-files-found: error
+          retention-days: 30
+
       - name: Trace XML field-type interface getters
         shell: bash
         run: |
