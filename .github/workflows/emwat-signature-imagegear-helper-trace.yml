@@ -32,7 +32,7 @@ jobs:
         run: |
           set -euo pipefail
           mkdir -p sign-data-imageenio-trace
-          targets=(004B02FC 004B031C 004B0304 004B030C 004C49EC 004D2EB4 004C2B20 004C4D64 004D2E78 004C468C 00404544 0040454C 0040455C 00404564 00404574 00404654 005EE82C 0042C770 004013F8 004013E8 004C436C 004D2E88 004C468C 004B032C)
+          targets=(004B02FC 004B031C 004B0304 004B030C 004C49EC 004D2EB4 004C2B20 004C4D64 004D2E78 004C468C 00404544 0040454C 0040455C 00404564 00404574 00404654 004BB81C 005EE82C 0042C770 004013F8 004013E8 004C436C 004D2E88 004C468C 004B032C)
           pids=()
           for target in "${targets[@]}"; do
             (
@@ -55,6 +55,9 @@ jobs:
           done
           python tools/trace_pe_target.py analysis-input/EmwatMethods.bpl1 0x004C4DBC sign-data-imageenio-trace/ProcessWords-call-boundary.md 1200 ret
           python tools/trace_td32_procedure.py analysis-input/EmwatMethods.bpl1 0x005EE82C sign-data-imageenio-trace/PerformMethod-005EE82C.md --skip-data
+          python tools/trace_td32_procedure.py analysis-input/EmwatMethods.bpl1 0x004BB81C sign-data-imageenio-trace/GetDocFieldName-004BB81C.md --skip-data
+          python tools/trace_td32_callers.py analysis-input/EmwatMethods.bpl1 0x004BB81C sign-data-imageenio-trace/callers-GetDocFieldName-004BB81C.md
+          python tools/scan_pe_pointer_refs.py analysis-input/EmwatMethods.bpl1 0x004BB81C sign-data-imageenio-trace/pointers-GetDocFieldName-004BB81C.md
           python tools/trace_pe_target.py analysis-input/EmwatMethods.bpl1 0x004C19C0 sign-data-imageenio-trace/GetCaptionItemFont-call-boundary.md 1200 ret
           python tools/scan_td32_indirect_vtable_calls.py analysis-input/EmwatMethods.bpl1 sign-data-imageenio-trace/ScanRequestXML-word-com-slot-calls.md 0x20 0x28 0x30 0x38 0x3C 0x40 0x70 0x88 0x144 0x164 0x180 --modules=ScanRequestXML
           python tools/decode_pe_strings.py analysis-input/EmwatMethods.bpl1 0x004C1794 0x004C26B8 0x004C26BC 0x004C26C4 0x004C26E0 0x004C49A8 0x004C49AC 0x004C49CC 0x005EE9F4 0x005EEA0C 0x005EEA88 0x005EEAA0 0x005EEABC 0x005EEAD4 0x005EEB0C 0x004C1924 0x004C193C 0x004C1970 0x004C2730 0x004C2D3C 0x004C2D4C 0x004C2D68 0x004C2D84 0x004C2DA4 0x004C2DC8 0x004C4590 0x004C459C 0x004C5A70 0x004C5B50 0x004C5BA4 0x004CD094 0x004CD0D0 0x004CD0F0 0x004CD12C > sign-data-imageenio-trace/caption-and-raster-string-constants.md
