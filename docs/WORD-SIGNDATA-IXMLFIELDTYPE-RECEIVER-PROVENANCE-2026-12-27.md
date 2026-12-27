@@ -73,6 +73,17 @@ This is the required explicit fieldId/signText metadata relation. It is independ
 - In the `StrToAlign` prologue, `EBX := EDX` (the matched signText item index) and local byte `[EBP-0x05] := CL` (the path-list index). The function uses `EBX` to select the matched signText item from the root captions collection and uses `[EBP-0x05]` in subsequent nested collection/property calls. Thus the two indices are used together to select path-specific metadata under the already fieldId-matched signText item.
 - This proves a native fieldId → signText item → path-index metadata hand-off. The exact semantic names of the nested properties and the mapping from each processed path to its final Word InlineShape/Writer graphic occurrence remain unresolved.
 
+## Exact Word picture insertion boundary
+
+The path-list consumer in `GetXmlFieldInfo` is now proven to use the Word picture API, not merely a generic Range dispatch:
+
+1. `_Document.Range(Start, End)` returns the Range receiver.
+2. `Range.Get_InlineShapes` uses Range IID `0002095E-0000-0000-C000-000000000046`, method index 82, slot `+0x164`.
+3. The returned `InlineShapes` collection uses IID `000209A9-0000-0000-C000-000000000046`; slot `+0x34` is method index 6, `AddPicture(FileName, LinkToFile, SaveWithDocument, Range)`.
+4. The returned `InlineShape` uses IID `000209A8-0000-0000-C000-000000000046`; slot `+0x8C` is method index 28, `Select`.
+
+The native loop supplies the generated JPEG path as `FileName`, uses `EmptyParam` for the three optional arguments, and selects the inserted InlineShape. Between image insertions it adds a space plus U+200F RIGHT-TO-LEFT MARK. Exact call-frame and interface crosswalk evidence is in `WORD-GETXMLFIELDINFO-RANGE-RECEIVER-CALLFRAME-2026-12-27.md`.
+
 ## Writer-side validation and remaining boundary
 
 The Writer inspector now identifies a graphic anchor in a TextFrame by comparing the graphic anchor's text story and start range with the exact end range of the named custom TextField. Two signer pairs and two graphics in one real LibreOffice TextFrame were validated, with a second same-text decoy frame. Focused tests also ensure that extra unassociated graphics make the mapping ambiguous.
