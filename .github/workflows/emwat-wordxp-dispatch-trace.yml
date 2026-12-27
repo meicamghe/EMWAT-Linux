@@ -27,9 +27,10 @@ jobs:
           python tools/list_td32_symbols.py analysis-input/EmwatMethods.bpl1 \
             TWordDocument TWordField TWordFields TParagraphs TParagraph TRange \
             TTabStops TTabStop TabStops TabStop Paragraphs Paragraph Range \
-            TWordWindow TWindow TWordSelection TSelection WordWindow Window WordSelection \
-            InlineShapes AddPicture InsertPicture Selection TypeText Get_Selection \
-            Get_ActiveWindow \
+            TWordApplication TWordWindow TWindow TWordPane TPane Pane \
+            TWordSelection TSelection WordWindow Window WordSelection \
+            WordRange TWordRange InlineShapes AddPicture InsertPicture Selection \
+            TypeText InsertAfter InsertBefore Get_Range Get_Selection Get_ActiveWindow \
             CustomDocumentProperties BuiltInDocumentProperties DocumentProperties DocumentProperty \
             > parallel-re/wordxp-dispatch/wordxp-wrapper-symbols.md
           python tools/scan_td32_indirect_vtable_calls.py analysis-input/EmwatMethods.bpl1 \
@@ -60,8 +61,22 @@ jobs:
                   address, _size, symbol = match.groups()
                   selected.append((address, symbol))
           selected = sorted(set(selected))
+          wanted = (
+              "WordSelection@Get_Range",
+              "WordSelection@TypeText",
+              "WordRange@InsertAfter",
+              "WordRange@InsertBefore",
+              "TWordApplication@Get_Selection",
+              "TWordDocument@Get_Application",
+              "TWordDocument@Get_ActiveWindow",
+              "TWordWindow@Get_Selection",
+              "TWordPane@Get_Selection",
+              "WordWindow@Get_Selection",
+              "Pane@Get_Selection",
+          )
+          selected = [item for item in selected if any(token in item[1] for token in wanted)]
           if not selected:
-              raise SystemExit("No WordXP wrapper procedures found")
+              raise SystemExit("No targeted Word selection/range separator wrappers found")
           (out / "selected-wrappers.txt").write_text(
               "\n".join(f"{address} {symbol}" for address, symbol in selected) + "\n"
           )
