@@ -1921,10 +1921,32 @@ class LibreOfficeIntegrationTests(unittest.TestCase):
                 document_text.insertTextContent(document_cursor, frame, False)
 
                 frame_text = frame.getText()
+                frame_text.setString("same frame content")
                 field = document.createInstance("com.sun.star.text.TextField.DocInfo.Custom")
                 field.setPropertyValue("Name", "EMWATFrameMarker")
                 field_cursor = frame_text.createTextCursor()
+                field_cursor.gotoEnd(False)
                 frame_text.insertTextContent(field_cursor, field, False)
+
+                # A second frame has the same text and field marker but no
+                # graphic. Its XText proxy must not be confused with the first
+                # frame's XText when UNO proxy equality is unavailable.
+                second_frame = document.createInstance("com.sun.star.text.TextFrame")
+                second_frame.setPropertyValue("Width", 5000)
+                second_frame.setPropertyValue("Height", 3000)
+                second_frame.setPropertyValue(
+                    "AnchorType",
+                    uno.Enum("com.sun.star.text.TextContentAnchorType", "AT_PARAGRAPH"),
+                )
+                second_frame_cursor = document.getText().createTextCursor()
+                document.getText().insertTextContent(second_frame_cursor, second_frame, False)
+                second_frame_text = second_frame.getText()
+                second_frame_text.setString("same frame content")
+                second_field = document.createInstance("com.sun.star.text.TextField.DocInfo.Custom")
+                second_field.setPropertyValue("Name", "EMWATFrameMarker")
+                second_field_cursor = second_frame_text.createTextCursor()
+                second_field_cursor.gotoEnd(False)
+                second_frame_text.insertTextContent(second_field_cursor, second_field, False)
 
                 graphic = document.createInstance("com.sun.star.text.TextGraphicObject")
                 graphic.setPropertyValue("GraphicURL", png_path.as_uri())
@@ -1938,10 +1960,16 @@ class LibreOfficeIntegrationTests(unittest.TestCase):
                 graphic_cursor.gotoEnd(False)
                 frame_text.insertTextContent(graphic_cursor, graphic, False)
 
+                frame_name = frame.getName()
+                second_frame_name = second_frame.getName()
                 catalog = adapter.inspect_document(handle)
-                self.assertEqual(len(catalog.text_frame_details), 1)
-                inspected_frame = catalog.text_frame_details[0]
+                self.assertEqual(len(catalog.text_frame_details), 2)
+                frames_by_name = {item.name: item for item in catalog.text_frame_details}
+                inspected_frame = frames_by_name[frame_name]
+                other_frame = frames_by_name[second_frame_name]
                 self.assertEqual(len(inspected_frame.contained_text_fields), 1)
+                self.assertEqual(len(other_frame.contained_text_fields), 1)
+                self.assertEqual(len(other_frame.contained_graphic_objects), 0)
                 self.assertEqual(
                     inspected_frame.contained_text_fields[0].custom_property_name,
                     "EMWATFrameMarker",
