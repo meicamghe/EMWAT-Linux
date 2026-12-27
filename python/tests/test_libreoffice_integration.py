@@ -2000,7 +2000,7 @@ class LibreOfficeIntegrationTests(unittest.TestCase):
                 )
                 self.assertEqual(
                     mapping_report.candidates[0].writer_graphic_name,
-                    inspected_graphic.name,
+                    inspected_frame.contained_graphic_objects[0].name,
                 )
                 self.assertEqual(mapping_report.ambiguous_image_field_indices, ())
                 self.assertIsNotNone(
