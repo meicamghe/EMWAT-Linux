@@ -1,58 +1,75 @@
-# Native signData descriptor hand-off and runtime receiver mismatch (2026-12-27)
+# Native signData IXMLFieldType receiver and signText key join (2026-12-27)
 
-## Proven call boundary
+## Resolution: runtime receiver is WordConfigRequestXML.IXMLFieldType
 
-AddImagesToDoc at 0x004C0410 has a TD32 declaration whose final parameter is named WordConfigRequestXML.IXMLFieldType. Its body loads that stack argument into ESI, calls slot +0xB0 on it at 0x004C0452 with an output-string location, copies the returned string, and compares it with image/*. If the branch proceeds, it pushes the same ESI pointer as the first stack argument to GetCaptionItemFont at 0x004C048C.
+The earlier unresolved-receiver note is superseded by the field-layout and call-boundary cross-check below. The receiver passed into AddImagesToDoc/GetCaptionItemFont is the `IXMLFieldType` interface carried by the selected WordViewer field record. The TD32 parameter label `TCaptionItem` on GetCaptionItemFont does not describe the runtime pointer accurately.
 
-GetCaptionItemFont's TD32 declaration names its first stack parameter TCaptionItem, not IXMLFieldType. Its prologue preserves EDX and ECX as register parameters, while the first stack parameter is at [EBP+0x08]. That [EBP+0x08] value is used as a vtable receiver at slots +0x50, +0xC0, +0xB8, and +0xB4. The +0xC0 result is compared with literal signData. The same pointer value ESI from AddImagesToDoc is therefore passed into a callee whose debug type describes it as TCaptionItem.
+### Record field provenance
 
-GetDocFieldIndex calls the overloaded GetXmlFieldInfo at 0x004C07B3 and passes an output location at [EBP-0x1C]. The overload at 0x004BFC18–0x004BFD34 selects a TXmlWordConfigField record, copies a pointer from record offset +0x08 or +0x10 into that output location via the RTL IntfCopy thunk (0x00401428 → rtl230.bpl!@System@@IntfCopy), and copies the selected record index from +0x04. GetDocFieldIndex later forwards the same [EBP-0x1C] value to AddImagesToDoc at 0x004C0A5D.
+The read-only Delphi RTTI probe (`undelphi-report.md`, artifact 17974211445, run 52103806088, source head a4f46b375c0dfbe96564a2bd896b402f57adc36) resolves:
 
-This proves a key-selected managed interface/object pointer is carried from GetXmlFieldInfo through GetDocFieldIndex and AddImagesToDoc into GetCaptionItemFont. It does NOT, by itself, prove the runtime IID or concrete class of the pointer.
+- `TXmlWordConfigField` (VMT 0x004B0634, instance size 0x10): public `Field` at +0x08 has type `IXMLFieldType`.
+- `TXmlWordConfigTwinField` (VMT 0x004B071C, instance size 0x18): public `Field` at +0x10 has type `IXMLFieldType`; `Field1Name` and `Field2Name` are at +0x08 and +0x0C.
 
-## Why the runtime IID is still unresolved
+`GetXmlFieldInfo` overload 0x004BFC18–0x004BFD34 selects either the ordinary field record or twin-field record. The ordinary branch copies the selected record's +0x08 interface pointer to its output via `@System@@IntfCopy` at 0x004BFC89. The twin branch compares the requested key against the record's +0x08/+0x0C names and copies its +0x10 interface pointer at 0x004BFCFF. Both record variants therefore deliver an `IXMLFieldType` interface, not a `TCaptionItem` record.
 
-The static interface tables currently show:
+### Same-pointer hand-off
 
-- WordConfigRequestXML.IXMLFieldType: IID cbe7001d-902b-4edd-80a7-048e49c6bbd6; interface VTable 0x00475084; IOffset 0x50. Its +0xB0/+0xB4/+0xB8/+0xC0 slots route to setter thunks (Set_Mimetype, Set_Encryption, Set_Separator, Set_ParamId), not the getter pattern seen at the AddImagesToDoc/GetCaptionItemFont call sites.
-- WordRequestXML.IXMLFieldType: IID d9fbc309-e026-431e-a640-0b7476f0ef44; interface VTable 0x00617704; IOffset 0x50. Its +0xB0/+0xB4/+0xB8 slots are also setter thunks; +0xC0 is Get_Mimetype. This still does not explain the complete call pattern.
-- WordConfigRequestXML.IXMLCaptionType: IID b0fdd711-a31e-4822-a3ad-d983d16a7b6d; interface VTable 0x004765BC; IOffset 0x70. Its +0xB0/+0xB4/+0xB8 slots route to XMLNodeCollection operations, not the claimed mimetype/encryption/separator getters.
+1. `GetDocFieldIndex` receives the output interface from `GetXmlFieldInfo` in local `[EBP-0x1C]`.
+2. At 0x004C0A51–0x004C0A5D it pushes that exact pointer and calls `AddImagesToDoc`.
+3. `AddImagesToDoc` is declared with final parameter `WordConfigRequestXML.IXMLFieldType`; its prologue loads that pointer into ESI at 0x004C0429.
+4. At 0x004C0480 it pushes the same ESI pointer as the first stack argument to `GetCaptionItemFont` at 0x004C048C. No QueryInterface, IntfCast, or pointer adjustment occurs between these calls.
 
-Therefore the previous assertion that the direct signData receiver was conclusively IXMLFieldType is withdrawn. The previous TXMLCaptionType direct-receiver hypothesis is also not established by its interface VTable. The observed getter calls may use another interface view, a class/object VMT, or an incompletely identified interface type.
+The runtime interface identity is therefore `WordConfigRequestXML.IXMLFieldType`:
+- IID `cbe7001d-902b-4edd-80a7-048e49c6bbd6`.
+- Implementing class `TXMLFieldType`, VMT 0x004751E4.
+- Interface VTable 0x00475084; IOffset 0x50.
 
-## TCaptionItem and font-stage evidence
+## Correct interpretation of the interface slots
 
-GetCaptionItems at 0x004C2B20 copies eight 32-bit words (32 bytes) from an input item into a local block. It then constructs a VCL TFont instance through class reference 0x0062FB64 at 0x004C2B6B; the Delphi package import map identifies 0x0062FB64 as Vcl.Graphics.TFont. The routine populates font attributes and stores the resulting object in its dynamic-array result.
+The apparent getter/setter mismatch came from treating setter calls as getters. The WordConfigRequestXML IXMLFieldType VTable crosswalk gives:
 
-This proves TFont objects participate in caption/font preparation. It does not prove that the exact TCaptionItem pointer passed to GetCaptionItemFont is one of those TFont instances. Do not equate TCaptionItem with TFont, TXMLItemType, or an XML interface until the dynamic-array element layout and call-frame join are recovered.
+| Slot | Method | Target |
+|---|---|---:|
+| +0xAC | Get_Id | 0x004784B8 |
+| +0xB0 | Set_Mimetype | 0x004785E8 |
+| +0xB4 | Set_Encryption | 0x00478730 |
+| +0xB8 | Set_Separator | 0x00478880 |
+| +0xC0 | Set_ParamId | 0x00478B10 |
 
-## What is proven about signData processing
+Call-site implications:
+- `AddImagesToDoc` invokes +0xB0 with its local string buffer and then compares that same local value with `image/*`. This is a `Set_Mimetype` call; it is not evidence that +0xB0 is a getter.
+- `GetCaptionItemFont` invokes +0xC0 with its local string buffer, then compares that local value with `signData`. This is `Set_ParamId`; the comparison is on the local value, not a return value from the interface.
+- The +0xB8 and +0xB4 calls in the same routine are `Set_Separator` and `Set_Encryption` respectively. Their call arguments are setter inputs.
+- The +0xAC call at 0x004C1E3F is `Get_Id`. Its returned field key is converted and compared with the `signText` child key using the native case-insensitive `CompareText` helper 0x00403248 at 0x004C1E5D.
 
-- The same selected pointer returned from GetXmlFieldInfo is forwarded through GetDocFieldIndex and AddImagesToDoc into GetCaptionItemFont.
-- AddImagesToDoc reads a string from receiver slot +0xB0 and compares it with image/*.
-- GetCaptionItemFont reads a string from receiver slot +0xC0 and compares it with signData.
-- In the signData branch, the code processes accepted segments with Createtiff.PrintWordDoc and appends the resulting temporary paths to the TStringList later consumed by ProcessWords.
-- The exact runtime IID/class behind the receiver and the semantic names of its +0x50/+0xB0/+0xC0/+0xB8/+0xB4 slots remain unresolved.
+This removes the need to hypothesize a WordRequestXML interface view or infer a receiver from a VMT displacement. The declared field type, selected record layout, unchanged pointer hand-off, IID, and method signatures agree.
 
-## Next trace targets
+## signData path to signText key association
 
-1. Resolve the exact interface/object stored in TXmlWordConfigField offsets +0x08 and +0x10 for the signData branch, including its IID and interface offset.
-2. Recover the runtime VTable pointer used at AddImagesToDoc +0xB0 and GetCaptionItemFont +0x50/+0xC0/+0xB8/+0xB4. Distinguish an interface VTable from a class VMT.
-3. Decode the 32-byte TCaptionItem input/output element layout and determine how it relates to the TFont objects created by GetCaptionItems.
-4. Only then assign property names to the slots and continue the Word Range +0x164 / returned-interface +0x34 trace.
+Within one `GetCaptionItemFont` invocation:
 
-Static trace provenance: workflow run 52094715698, artifact 17970722702 (source head 4abf5942288deac1861e79703f1b8af3d631da6d), supplemented by workflow run 52096714330, artifact 17970328653 (source head 698fc427029507c712ecc2b34ba708f31c6cf5eb).
+1. The routine sets/uses the field descriptor's `ParamId` local and takes the `signData` branch when that local equals the literal `signData`.
+2. Accepted signData segments pass through `Createtiff.PrintWordDoc`; returned temporary paths are added to the invocation's local `TStringList` at 0x004C1C01 or 0x004C1CD2.
+3. The routine enumerates the document's caption collection from the root document interface `[ESI+0x40]`. It looks for the `signText` item and compares that item's field key with the current `IXMLFieldType.Get_Id` result using `CompareText`.
+4. On a match, it stores the matched signText item index in `[EBP-0x2A]`. The later call to `StrToAlign` at 0x004C2156 receives both the current path-list index EBX and that matched signText index.
+5. The same EBX is then used to retrieve the path from the local TStringList at 0x004C224B, and that path is passed to `ProcessWords` at 0x004C2259.
 
-Documentation-only. No production code, signature mappings, Writer graphics, or document content were changed. No package or final installer was built.
-## Separation from the ProcessWords font-rendering stage
+This is a key-based signText association within the same field-processing invocation, not an assumption based on image order. The exact semantic interpretation of every value returned by `StrToAlign` remains separate from the proven key/index hand-off.
 
-The direct-call scan shows GetCaptionItems (0x004C2B20) is called by ProcessWords at 0x004C54B9 and ResizeBitmapCanvas at 0x004C4AED. It is not a direct caller of GetCaptionItemFont. Its TFont construction therefore belongs to the downstream raster/font-layout path and must not be used to assign the runtime type of GetCaptionItemFont's [EBP+0x08] receiver.
+## Remaining boundary
 
-Keep these as separate boundaries: (a) AddImagesToDoc → GetCaptionItemFont, where the runtime receiver identity is unresolved; and (b) ProcessWords/ResizeBitmapCanvas → GetCaptionItems, which constructs TFont objects for the raster stage.
-## Invalid class-VMT tail probe rejected
+Still not proven by this trace alone:
+- Whether every generated JPEG becomes exactly one Word InlineShape in all document cases; the separate WordXP trace establishes the `Range.InlineShapes.AddPicture` call boundary and the field-result range preparation.
+- Whether a real Almas-produced DOCX always imports into Writer with the same field-end/graphic-anchor structure as the synthetic two-signer integration fixture.
+- A production-safe one-to-one mapping for multiple JPEG paths associated with one signer field. The current Linux candidate logic fails closed when the frame has multiple or unassociated graphics; review-only candidates do not authorize mutation.
 
-A targeted probe attempted to read +0xA8..+0xE0 as class VMT slots for TXMLFieldType, TXMLCaptionType, TXMLCaptionsType, and TXMLItemType. The results are not valid method pointers: for example TXMLFieldType VMT 0x004751E4 has reported instance size 0x5C, and +0xB0/+0xB4 read values beginning with x86 `E9` relative-jump instruction bytes (e.g. `0xFD6217E9`), not executable pointer addresses. Similar code-byte patterns appear for the other classes.
+## Evidence and validation
 
-These tail values are outside the inspected class VMT structure and are discarded. They do not identify the GetCaptionItemFont receiver. The workflow has been corrected to inspect only the class VMT heads; the runtime receiver must be resolved from its actual interface/object pointer provenance and a valid VTable, not by reading beyond the class VMT.
+- Delphi RTTI snapshot: artifact 17974211445, workflow run 52103806088, source head a4f46b375c0dfbe96564a2bd896b402f57adc36.
+- Native signData/XML procedure trace: artifact 17973477518, workflow run 52103214312.
+- The earlier invalid class-VMT tail probe is explicitly discarded; no receiver identity is inferred from those out-of-range values.
+- Focused signature contract tests passed (122 tests) on the code containing the case-insensitive field-end comparison and multi-image fail-closed guard.
+- LibreOffice UNO integration and round-trip workflow passed on the same production-code state; subsequent commits in this trace workstream have been analysis/workflow/documentation changes.
 
-Static artifact: workflow run 52101899305, artifact 17973895541, source head `da931fa80beb18cdfa9f9a23b83e57dfde66e459`. No method names or receiver IID are inferred from this invalid tail probe.
+No production signature mapping or Writer graphic mutation was enabled. PR #81 remains Draft/open/unmerged. No Debian package, offline installer, or final Linux release was built.
