@@ -123,3 +123,10 @@ The selected XML descriptor is `WordConfigRequestXML.IXMLFieldType`, carried fro
 This establishes the explicit signer-metadata join: `type == signText && fieldId == currentField.id`. The matching signText item index is then passed to `StrToAlign` alongside the path-list index. At call site `0x004C2156`, `EDX` carries the matched signText item index and `ECX` carries the path-list index; `StrToAlign` stores them separately and uses both in nested collection/property lookups. The detailed interface/IID and call-boundary evidence is in `WORD-SIGNDATA-IXMLFIELDTYPE-RECEIVER-PROVENANCE-2026-12-27.md`.
 
 This closes the native field-to-signText metadata association. It does not yet close the path-index → resulting Word InlineShape → Writer graphic-anchor occurrence mapping. No graphic mutation is enabled.
+## Superseding Range-bound source resolution — Field.Result.End
+
+The native path consumer's Range construction now has a stronger receiver crosswalk. In `GetXmlFieldInfo`, the interface saved at `[EBP-0x08]` is supplied by `Wordxp.Fields.Item(index)` at both relevant caller sites (`GetCaptionItemFont` `0x004C2316–0x004C2329`; `WordAppDocumentBeforeClose` `0x004CCCB0–0x004CCCC9`). On that typed Word `Field` receiver, slot `+0x40` is `Field.Get_Result`; on the returned Word `Range`, slot `+0x34` is `Range.Get_End`. Therefore the numeric `n` subsequently used to stage the direct `_Document.Range` arguments is exactly `Field.Result.End`.
+
+The code stages `n+1` and `n-0x2A` as OleVariants. The precise formal mapping of those two staged values to the `Document.Range` Start/End parameters remains unresolved; do not infer their order from push order alone. This supersedes any earlier suggestion that the value was `Field.Result.Start - 42` or that this specific Range-bound value came from the separate `Document.Paragraphs/TabStops` traversal.
+
+Evidence and exact call frames: `WORD-GETXMLFIELDINFO-RANGE-RECEIVER-CALLFRAME-2026-12-27.md`.
