@@ -12,10 +12,10 @@ This review records the completed 26-step trace in GitHub Actions run `520507703
 
 ## InlineShapes / picture insertion boundary
 
-- `TWordDocument.Get_InlineShapes` at `0x0042CA50–0x0042CAE3` is a generic `DispInvoke` wrapper. It constructs a dispatch call descriptor and invokes through the automation helper; the wrapper body alone does not identify a picture insertion operation.
-- The bounded symbol scan found only this WordXP `Get_InlineShapes` match for `get_inlineshapes`, `addpicture`, `insertpicture`, and `inlineshape`. The other `InsertPicture` symbol in the scanned BPL belongs to the Excel image-tools form, not the Word path.
-- No direct callers of the `Get_InlineShapes` wrapper were found in the scanned call-reference set. This is bounded negative evidence only; it does not rule out late-bound COM dispatch, external code, or a call path outside the scanned modules.
-- Consequently, no Word picture insertion API name, COM dispatch descriptor, or target collection is assigned from this artifact.
+- `TWordDocument.Get_InlineShapes` at `0x0042CA50–0x0042CAE3` is a generic `DispInvoke` wrapper whose TD32 label conflicts with its embedded call descriptor. The descriptor at `0x0042CACC` encodes a one-argument `DISPATCH_PROPERTYPUT` to `AttachedTemplate`, not an `InlineShapes` property get. This mismatch was established in `WORDXP-COM-VARIANT-DISPATCH-INLINESHAPES-TRACE-2026-12-26.md` and remains the controlling interpretation.
+- The bounded symbol scan found only this WordXP `Get_InlineShapes`-labelled wrapper for `get_inlineshapes`, `addpicture`, `insertpicture`, and `inlineshape`. The other `InsertPicture` symbol in the scanned BPL belongs to the Excel image-tools form, not the Word path.
+- No direct callers of the wrapper were found in the scanned call-reference set. This is bounded negative evidence only; it does not rule out late-bound COM dispatch, external code, or a call path outside the scanned modules.
+- Consequently, the wrapper must not be used as evidence for a Word `InlineShapes` collection or picture insertion API. The actual Word picture insertion route remains unresolved.
 
 ## Consequence for the Linux implementation
 
@@ -29,7 +29,7 @@ The current Linux adapter completes only the first operation. It must continue t
 
 ## Next bounded investigation
 
-- Resolve the exact WordXP Call Descriptor bytes behind `Get_InlineShapes` and enumerate its dispatch name/arguments rather than relying on TD32 wrapper labels.
+- Reconcile the `Get_InlineShapes` TD32 label with its already-decoded `AttachedTemplate` property-put descriptor by locating the correct class/VTable slot and caller; do not treat it as an InlineShapes getter.
 - Trace the concrete `Document.Fields.Update` / field-update caller in the before-print path and inspect the source field codes in a same-document fixture. Specifically test whether the image-bearing Word fields are `INCLUDEPICTURE` fields whose result text is the generated file path.
 - Trace ImageGear `LoadFromFile` / caption processing / `SaveToFileJpeg` as one dataflow, preserving the original payload and generated output as distinct artifacts.
 - Keep production Writer graphic mutation disabled until the resulting output file is tied to a specific field anchor by explicit same-document metadata.
