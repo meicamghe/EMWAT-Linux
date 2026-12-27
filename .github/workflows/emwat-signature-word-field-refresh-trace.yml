@@ -69,7 +69,7 @@ jobs:
                   continue
               address, _module, name = match.groups()
               if "FillPrintDocFields" in name or "WordAppDocumentBeforePrint" in name:
-                  targets[address] = name.split("@")[0] + "-" + name.rsplit("@", 1)[-1]
+                  targets[address] = re.sub(r"[^A-Za-z0-9_.-]+", "_", name)
 
           def run_one(item):
               address, name = item
