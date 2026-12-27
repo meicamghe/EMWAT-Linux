@@ -1968,7 +1968,7 @@ class LibreOfficeIntegrationTests(unittest.TestCase):
                         except Exception:
                             portion_properties = ()
                         portion_diagnostics.append((str(portion_type), portion_properties))
-                global_graphic_names = tuple(item.name for item in catalog.graphic_objects)
+                global_graphic_names = tuple(catalog.graphic_objects)
                 self.assertEqual(
                     len(inspected_frame.contained_graphic_objects),
                     1,
