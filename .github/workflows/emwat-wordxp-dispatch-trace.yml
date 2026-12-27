@@ -26,10 +26,17 @@ jobs:
           mkdir -p parallel-re/wordxp-dispatch
           python tools/list_td32_symbols.py analysis-input/EmwatMethods.bpl1 \
             TWordDocument TWordField TWordFields InlineShapes AddPicture InsertPicture \
+            CustomDocumentProperties BuiltInDocumentProperties DocumentProperties DocumentProperty \
             > parallel-re/wordxp-dispatch/wordxp-wrapper-symbols.md
           python tools/scan_td32_indirect_vtable_calls.py analysis-input/EmwatMethods.bpl1 \
             parallel-re/wordxp-dispatch/all-module-document-slots-2ec-2f0.md \
             0x2EC 0x2F0
+          # GetXmlFieldInfo obtains its path consumer from _Document slot +0x2C8.
+          # Trace the downstream collection-like calls separately; offsets alone
+          # do not name the receiver methods or establish the returned IID.
+          python tools/scan_td32_indirect_vtable_calls.py analysis-input/EmwatMethods.bpl1 \
+            parallel-re/wordxp-dispatch/getxml-document-property-slots.md \
+            0x2C8 0x164 0x17C 0x88 0x34 --modules=ScanRequestXML
       - name: Trace WordXP wrapper bodies in parallel
         shell: bash
         run: |
