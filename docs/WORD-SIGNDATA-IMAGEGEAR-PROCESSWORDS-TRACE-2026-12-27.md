@@ -15,19 +15,19 @@ Trace evidence:
 ## Confirmed data and image preparation chain
 
 1. `GetCaptionItemFont` reads `signData`, splits it using the configured separator and applies the native decoded-size threshold `0x400`.
-2. Accepted decoded segments are passed to `0x004C17CC` at call sites `0x004C1BD9` and `0x004C1CAA`. That helper creates a temporary path and writes the supplied buffer to a stream. The path is added to the per-call string list.
+2. Accepted decoded segments are passed to `0x004C17CC` at call sites `0x004C1BD9` and `0x004C1CAA`. The helper creates a temporary path, stores that path in the caller's output string, constructs a `System.Classes.TFileStream` (IAT `0x0062F800`) for that path, and writes the supplied UnicodeString payload through the stream. The path is then added to the per-call string list.
 3. At `0x004C224B`, `GetCaptionItemFont` retrieves a string-list item into local `[EBP-0x10C]`; at `0x004C2259`, it passes that path in EDX to `ProcessWords`. Thus the path supplied to `ProcessWords` comes from the collected temporary-file path list.
 4. `ProcessWords` creates an ImageEnIO object: `0x004C4EC5` calls thunk `0x004B02FC`, which jumps through IAT `0x00630ED0` to `PKIECtrl23.bpl!Imageenio.TImageEnIO.Create(TComponent)`.
 5. It creates a VCL `TBitmap` instance through the class reference at IAT `0x0062FB48`, then calls `0x004B031C` at `0x004C4EE2`. This thunk jumps through IAT `0x00630EC0` to `TImageEnIO.SetAttachedBitmap(TBitmap)`.
 6. Later, `ProcessWords` obtains the `TIOParamsVals` subobject at ImageEnIO offset `+0x1E4` and calls `0x004B0304` at `0x004C5668`. The thunk jumps through IAT `0x00630ECC` to `TIOParamsVals.SetDpi(Integer)`; the integer argument is the routine's stack parameter.
-7. At `0x004C5684`, `ProcessWords` calls `0x004B030C` with the ImageEnIO instance and the path previously retrieved from the string list. This thunk jumps through IAT `0x00630EC8` to `TImageEnIO.SaveToFileJpeg(WideString)`.
+7. At `0x004C5684`, `ProcessWords` calls `0x004B030C` with the ImageEnIO instance and the path previously retrieved from the string list. This thunk jumps through IAT `0x00630EC8` to `TImageEnIO.SaveToFileJpeg(WideString)`. Because the list contains the path returned by `PrintWordDoc`, the JPEG save targets the same temporary path that was first opened as a TFileStream for the UnicodeString payload.
 
 **This resolves the previous uncertainty:** the native `ProcessWords` path does invoke `SaveToFileJpeg`, and the destination is the path retrieved from the temporary-path list. The code creates/attaches a bitmap, sets the output DPI, and saves JPEG data at that path. The earlier conclusion that no direct SaveToFileJpeg call had been established is superseded by this focused thunk/caller crosswalk.
 
 ## What this does and does not prove
 
-- The accepted `signData` segment bytes are first written to a temporary file by `0x004C17CC`; `ProcessWords` then saves a JPEG using a path selected from the collected path list. This establishes a native raster-output stage, not a direct Word picture insertion API.
-- The exact bitmap-composition logic that populates the attached `TBitmap` still needs its own trace. `ProcessWords` calls helper `0x004C49EC` inside its image-building loop; that helper is now the next high-priority target.
+- The accepted decoded `signData` segment is passed as a UnicodeString payload to `0x004C17CC`, which writes it to a temporary file. `ProcessWords` later saves JPEG data to the same path. This is a transform/output stage; it is not evidence that the original staged bytes themselves are JPEG image data or that the file is inserted into Word at that point.
+- The exact bitmap-composition logic still needs its own trace. `ProcessWords` constructs a VCL `TBitmap`, attaches it to ImageEnIO, calls `GetCaptionItems` (`0x004C2B20`) and helper `0x004C49EC`, then accesses the bitmap's canvas through helper `0x00404654`. A virtual canvas call at slot `+0x90` is visible, but its exact method name and the full pixel-generation semantics are not yet established. The helper `0x004C49EC` traverses structured item arrays and performs geometry/metric calculations; it is not yet proven to decode the staged file bytes as an image.
 - The native output path and JPEG generation do not establish which Word `Field` consumes the result, whether it becomes `Field.Result` or a different picture object, or which Writer graphic is its counterpart.
 - Do not use the TD32-labelled `Get_InlineShapes` wrapper as insertion proof: its dispatch descriptor was independently crosswalked to `AttachedTemplate`, not an InlineShapes getter.
 - `Fields.Update` remains confirmed in the separate print-refresh path, but it does not identify the specific field type or image being refreshed.
@@ -43,7 +43,7 @@ Linux must preserve the two distinct stages:
 
 ## Next trace targets
 
-1. Trace `0x004C49EC` and `0x004D2EB4` to determine how the attached `TBitmap` is populated from the decoded segment data and field geometry.
+1. Trace `0x004C2B20`, `0x004C49EC`, `0x004C2B20` callers, and canvas helpers to determine how caption items and geometry populate the attached `TBitmap`; map the canvas virtual slot `+0x90`.
 2. Trace the output-path list construction and the native image-field consumer after `ProcessWords`.
 3. Establish the exact Word `Field` and its result/picture association, then match it to the same-document Writer anchor offsets.
 4. Keep signer identity unknown unless explicit same-document signer metadata and exact field-anchor association are both present.
