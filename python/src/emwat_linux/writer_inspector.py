@@ -43,6 +43,27 @@ class WriterGraphicObjectInfo:
 
 
 @dataclass(frozen=True)
+class WriterTextFrameFieldInfo:
+    implementation_name: str
+    supported_services: tuple[str, ...] = ()
+    custom_property_name: str | None = None
+    relative_start_offset: int | None = None
+
+
+@dataclass(frozen=True)
+class WriterTextFrameGraphicInfo:
+    name: str | None
+    property_names: tuple[str, ...]
+    anchor_type: str | None = None
+    width: int | None = None
+    height: int | None = None
+    visible: bool | None = None
+    graphic_url_kind: str | None = None
+    graphic_data_available: bool | None = None
+    relative_start_offset: int | None = None
+
+
+@dataclass(frozen=True)
 class WriterTextFrameInfo:
     name: str
     property_names: tuple[str, ...]
@@ -55,6 +76,8 @@ class WriterTextFrameInfo:
     text_length_chars: int | None = None
     anchor_marker_kind: str | None = None
     anchor_start_offset: int | None = None
+    contained_text_fields: tuple[WriterTextFrameFieldInfo, ...] = ()
+    contained_graphic_objects: tuple[WriterTextFrameGraphicInfo, ...] = ()
 
 
 @dataclass(frozen=True)
@@ -571,6 +594,182 @@ def _graphic_object_details(
     return tuple(details)
 
 
+def _anchor_offset_in_text(
+    text_object: object, content: object, warning_prefix: str, warnings: list[str]
+) -> int | None:
+    """Return a frame-relative anchor offset without retaining text or field values."""
+    getter = getattr(content, "getAnchor", None)
+    if not callable(getter):
+        warnings.append(f"{warning_prefix}_anchor_unavailable")
+        return None
+    try:
+        anchor = getter()
+        if anchor is None:
+            return None
+        cursor = text_object.createTextCursor()
+        cursor.gotoRange(anchor.getStart(), True)
+        selected = cursor.getString()
+    except Exception:
+        warnings.append(f"{warning_prefix}_anchor_position_unavailable")
+        return None
+    return len(selected) if isinstance(selected, str) else None
+
+
+def _enumeration_items(
+    access: object, warning: str, warnings: list[str], *, optional: bool = False
+) -> tuple[object, ...]:
+    create = getattr(access, "createEnumeration", None)
+    if not callable(create):
+        if not optional:
+            warnings.append(warning)
+        return ()
+    try:
+        enumeration = create()
+    except Exception:
+        warnings.append(warning)
+        return ()
+    items: list[object] = []
+    while True:
+        try:
+            if not enumeration.hasMoreElements():
+                break
+            items.append(enumeration.nextElement())
+        except Exception:
+            warnings.append(warning.replace("_unavailable", "_incomplete"))
+            break
+    return tuple(items)
+
+
+def _text_frame_content_details(
+    frame_text: object, frame_name: str, warnings: list[str]
+) -> tuple[tuple[WriterTextFrameFieldInfo, ...], tuple[WriterTextFrameGraphicInfo, ...]]:
+    """Inventory only field identity and graphic structure inside one text frame."""
+    fields: list[WriterTextFrameFieldInfo] = []
+    graphics: list[WriterTextFrameGraphicInfo] = []
+    paragraphs = _enumeration_items(
+        frame_text, "text_frame_content_enumeration_unavailable", warnings
+    )
+    for paragraph_index, paragraph in enumerate(paragraphs):
+        portions = _enumeration_items(
+            paragraph,
+            "text_frame_portion_enumeration_unavailable",
+            warnings,
+            optional=True,
+        )
+        for portion_index, portion in enumerate(portions):
+            get_property = getattr(portion, "getPropertyValue", None)
+            if not callable(get_property):
+                continue
+            try:
+                portion_type = str(get_property("TextPortionType"))
+            except Exception:
+                continue
+            prefix = f"text_frame_{paragraph_index}_{portion_index}"
+            if portion_type == "TextField":
+                try:
+                    field = get_property("TextField")
+                except Exception:
+                    warnings.append(f"{prefix}_field_unavailable")
+                    continue
+                if field is None:
+                    continue
+                try:
+                    implementation = str(field.getImplementationName())
+                except Exception:
+                    implementation = type(field).__name__
+                    warnings.append(f"{prefix}_field_implementation_name_unavailable")
+                try:
+                    services = tuple(
+                        sorted(str(item) for item in field.getSupportedServiceNames())
+                    )
+                except Exception:
+                    services = ()
+                    warnings.append(f"{prefix}_field_services_unavailable")
+                custom_name = None
+                if "com.sun.star.text.TextField.DocInfo.Custom" in services:
+                    try:
+                        custom_name = str(field.getPropertyValue("Name"))
+                    except Exception:
+                        warnings.append(f"{prefix}_custom_field_name_unavailable")
+                fields.append(WriterTextFrameFieldInfo(
+                    implementation_name=implementation,
+                    supported_services=services,
+                    custom_property_name=custom_name,
+                    relative_start_offset=_anchor_offset_in_text(
+                        frame_text, field, prefix, warnings
+                    ),
+                ))
+            elif portion_type == "TextGraphicObject":
+                try:
+                    graphic = get_property("TextGraphicObject")
+                except Exception:
+                    try:
+                        graphic = get_property("TextContent")
+                    except Exception:
+                        warnings.append(f"{prefix}_graphic_unavailable")
+                        continue
+                if graphic is None:
+                    continue
+                try:
+                    property_names = tuple(sorted(
+                        str(item.Name)
+                        for item in graphic.getPropertySetInfo().getProperties()
+                    ))
+                except Exception:
+                    property_names = ()
+                    warnings.append(f"{prefix}_graphic_properties_unavailable")
+
+                def read(name: str) -> object | None:
+                    if name not in property_names:
+                        return None
+                    try:
+                        return graphic.getPropertyValue(name)
+                    except Exception:
+                        warnings.append(f"{prefix}_{name.lower()}_unavailable")
+                        return None
+
+                size = read("Size")
+                width = getattr(size, "Width", None) if size is not None else None
+                height = getattr(size, "Height", None) if size is not None else None
+                width = width if type(width) is int else None
+                height = height if type(height) is int else None
+                graphic_url = read("GraphicURL")
+                graphic_url_kind = None
+                if isinstance(graphic_url, str):
+                    lowered = graphic_url.casefold()
+                    if not graphic_url:
+                        graphic_url_kind = "empty"
+                    elif lowered.startswith("vnd.sun.star.graphicobject:"):
+                        graphic_url_kind = "embedded"
+                    elif lowered.startswith("file:"):
+                        graphic_url_kind = "file"
+                    elif lowered.startswith("data:"):
+                        graphic_url_kind = "data"
+                    elif lowered.startswith("private:"):
+                        graphic_url_kind = "private"
+                    else:
+                        graphic_url_kind = "other"
+                graphic_data = read("Graphic")
+                visible_value = read("Visible")
+                name_value = read("Name")
+                graphics.append(WriterTextFrameGraphicInfo(
+                    name=name_value if isinstance(name_value, str) else None,
+                    property_names=property_names,
+                    anchor_type=_safe_enum_name(read("AnchorType")),
+                    width=width,
+                    height=height,
+                    visible=visible_value if isinstance(visible_value, bool) else None,
+                    graphic_url_kind=graphic_url_kind,
+                    graphic_data_available=(
+                        graphic_data is not None if "Graphic" in property_names else None
+                    ),
+                    relative_start_offset=_anchor_offset_in_text(
+                        frame_text, graphic, prefix, warnings
+                    ),
+                ))
+    return tuple(fields), tuple(graphics)
+
+
 def _text_frame_details(
     document: object, warnings: list[str]
 ) -> tuple[WriterTextFrameInfo, ...]:
@@ -595,13 +794,21 @@ def _text_frame_details(
                 anchor_start_offset,
             ) = _shape_metadata(document, frame, properties, "text_frame", warnings)
             text_length = None
+            frame_text = None
             get_text = getattr(frame, "getText", None)
             if callable(get_text):
                 try:
-                    text = get_text().getString()
-                    text_length = len(text) if isinstance(text, str) else None
+                    frame_text = get_text()
+                    text_value = frame_text.getString()
+                    text_length = len(text_value) if isinstance(text_value, str) else None
                 except Exception:
                     warnings.append("text_frame_text_length_unavailable")
+            contained_fields: tuple[WriterTextFrameFieldInfo, ...] = ()
+            contained_graphics: tuple[WriterTextFrameGraphicInfo, ...] = ()
+            if frame_text is not None:
+                contained_fields, contained_graphics = _text_frame_content_details(
+                    frame_text, name, warnings
+                )
             details.append(WriterTextFrameInfo(
                 name=name,
                 property_names=properties,
@@ -614,6 +821,8 @@ def _text_frame_details(
                 text_length_chars=text_length,
                 anchor_marker_kind=anchor_marker_kind,
                 anchor_start_offset=anchor_start_offset,
+                contained_text_fields=contained_fields,
+                contained_graphic_objects=contained_graphics,
             ))
         except Exception:
             warnings.append("text_frame_properties_unavailable")
@@ -661,6 +870,8 @@ __all__ = [
     "WriterDocumentCatalog",
     "WriterGraphicObjectInfo",
     "WriterTextFieldInfo",
+    "WriterTextFrameFieldInfo",
+    "WriterTextFrameGraphicInfo",
     "WriterTextFrameInfo",
     "WriterProtectionReport",
     "inspect_writer_document",
