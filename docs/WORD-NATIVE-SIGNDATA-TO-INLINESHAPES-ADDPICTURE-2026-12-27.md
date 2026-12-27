@@ -76,3 +76,36 @@ Still unresolved: the exact meaning/conversion of the two Variant values, the se
 ### Header-shape selection is an enumeration, not a signer ordinal
 
 The `Shapes.Item` argument is sourced from `EBX` at `0x004BE000–0x004BE0AB`. In this search path, `EBX` is initialized to `1` at `0x004BDA44`; the no-match branch increments it at `0x004BE47E` and loops back to inspect another shape. Thus the code enumerates header shapes starting at one and selects one through its subsequent range/text checks. The exact predicate and the semantic identity of the selected shape are not yet decoded. Never treat this shape index as signer number, signData segment index, or Writer frame ordinal.
+
+
+## Variant helper crosswalk and AddPicture defaults (artifact 17964049692)
+
+The new runtime-import crosswalk resolves the helpers used to prepare the range and picture call:
+
+- `0x004034E8 → IAT 0x0062F3B4 → rtl230.bpl!@System@Variants@@OleVarFromInt`.
+- `0x00403498 → IAT 0x0062F3DC → rtl230.bpl!@System@Variants@@VarToInteger`.
+- `0x00403550 → IAT 0x0062F380 → rtl230.bpl!@System@Variants@EmptyParam`.
+- `0x00403560 → IAT 0x0062F378 → rtl230.bpl!@System@Variants@@VarSub`.
+- `0x00403570 → IAT 0x0062F370 → rtl230.bpl!@System@Variants@@VarCmpNE`.
+- `0x00403578 → IAT 0x0062F36C → rtl230.bpl!@System@Variants@@VarCmpGT`.
+
+### Range bounds
+
+- The two local values `[EBP-0x28]` and `[EBP-0x38]` are OleVariants initialized through `OleVarFromInt` and later populated/compared as numeric values.
+- At `0x004BE510–0x004BE528`, `VarToInteger([EBP-0x38])` is pushed first (the final `End` argument), then `VarToInteger([EBP-0x28])` (the first `Start` argument), and the returned TextFrame `Range` receives `SetRange(Start, End)` through slot `+0x180`.
+- At `0x004BE8E0`, the same two OleVariant values are passed to `_Document.Range(Start, End)`, in the same logical order.
+- Therefore the native picture placement uses a numeric Word Range whose Start comes from `[EBP-0x28]` and End from `[EBP-0x38]`. The algorithm that derives those two numbers from the selected header shape/text still needs exact decoding.
+
+### AddPicture optional arguments and returned object
+
+The stack at `0x004BECF0–0x004BED74` now resolves exactly against the typelib signature:
+
+`InlineShapes.AddPicture(FileName, LinkToFile, SaveWithDocument, Range): InlineShape`
+
+- Three consecutive argument temporaries `[EBP-0x518]`, `[EBP-0x528]`, and `[EBP-0x538]` are each populated by `EmptyParam` (`0x00403550`). In reverse stack order they correspond to optional `Range`, `SaveWithDocument`, and `LinkToFile`; the call therefore omits all three optional values rather than supplying explicit booleans or a separate range.
+- The path converted to WideString is the `FileName` argument.
+- `[EBP-0x544]` is the output interface for `Range.Get_InlineShapes`.
+- `[EBP-0x10]` is the hidden result interface for `InlineShapes.AddPicture`, i.e. the returned Word `InlineShape`.
+- Immediately after insertion, `0x004BED89` calls the returned `InlineShape` through slot `+0x8C`; the exact `InlineShape` typelib maps this to `InlineShape.Select`.
+
+This closes the native Word insertion operation through the returned picture object. It still does not identify which Writer text-frame/graphic object corresponds to this selected Word InlineShape. Do not map the selected shape by collection ordinal or turn the numeric Word range into a Writer offset without a same-document fixture-backed crosswalk.
