@@ -270,6 +270,21 @@ jobs:
             python tools/trace_pe_target.py analysis-input/EmwatMethods.bpl1 \
               "$target" "parallel-re/signature-xml/xml-field-type-$suffix.md" 64 ret || true
           done
+      - name: Trace IXMLFieldType and IXMLAttributeType var-string accessors
+        shell: bash
+        run: |
+          targets=(
+            0x004784B8 0x004785E8 0x00478730 0x00478880 0x00478B10
+            0x0047901C 0x00479284
+          )
+          for target in "${targets[@]}"; do
+            suffix="${target#0x}"
+            python tools/trace_td32_procedure.py analysis-input/EmwatMethods.bpl1 \
+              "$target" "parallel-re/signature-xml/var-string-accessor-$suffix.md" --skip-data || true
+            python tools/trace_td32_callers.py analysis-input/EmwatMethods.bpl1 \
+              "$target" "parallel-re/signature-xml/var-string-accessor-callers-$suffix.md" || true
+          done
+
       - name: Trace LoadDocument collection-versus-field interface dispatch
         shell: bash
         run: |
