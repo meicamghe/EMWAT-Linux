@@ -163,6 +163,7 @@ def main():
                     "TXMLSettingsType", "TXMLOptionalattributesType",
                     "TXMLRequestedtypesType", "TXMLCaptionType",
                     "TXMLCaptionsType", "TXMLContentType", "TXMLStyleType",
+                    "TXMLAttributeType", "TXMLItemType", "TXMLTypeType",
                 }
                 slot_limit = 60 if name in wide_interface_classes else 20
                 for slot,target,desc in disasm_vtable(vt, count=slot_limit):
@@ -172,7 +173,7 @@ def main():
     # Win32 tkInterface TTypeData: IntfParent (4), IntfFlags (1), GUID (16), UnitName (ShortString).
     lines += ["## Selected interface RTTI decode", ""]
     ii_hits=[]
-    interface_names=("IIPEditor","IImageProcessor","IResultImage","IResultImageUnit","IProcessResult","Fields","Field","_Document","Document","Range","_Range","StoryRanges","StoryRange","FormFields","FormField","Selection","Tables","IXMLFieldType","IXMLFieldsType","IXMLCaptionType","IXMLCaptionsType","IXMLContentType","IXMLStyleType","IXMLWordConfig","IXMLWordConfigType","IXMLWord","IXMLWordType","IXMLDocument","IXMLDocumentType","IXMLNode","IXMLNodeList","IXMLNamedNodeMap","IXMLNodeCollection","IXMLRoot","IXMLWordDocument","IXMLWordDocumentType","IXMLWorddocument","IXMLWorddocumentType",
+    interface_names=("IIPEditor","IImageProcessor","IResultImage","IResultImageUnit","IProcessResult","Fields","Field","_Document","Document","Range","_Range","StoryRanges","StoryRange","FormFields","FormField","Selection","Tables","IXMLFieldType","IXMLFieldsType","IXMLCaptionType","IXMLCaptionsType","IXMLAttributeType","IXMLItemType","IXMLTypeType","IXMLContentType","IXMLStyleType","IXMLWordConfig","IXMLWordConfigType","IXMLWord","IXMLWordType","IXMLDocument","IXMLDocumentType","IXMLNode","IXMLNodeList","IXMLNamedNodeMap","IXMLNodeCollection","IXMLRoot","IXMLWordDocument","IXMLWordDocumentType","IXMLWorddocument","IXMLWorddocumentType",
         "WordRange","WordRangeDisp","WordSelection","WordSelectionDisp",
         "WordFields","WordField","Documents","DocumentsDisp","Words","WordsDisp",
         "IDOMNode","IDOMNodeList","IDOMNamedNodeMap","IDOMAttr","IDOMText",
@@ -225,7 +226,8 @@ def main():
                 100 if interface_name in word_collection_interfaces or interface_name.startswith(("IDOM", "WordRange", "WordSelection"))
                 else 60 if interface_name.startswith((
                     "IXMLField", "IXMLFields", "IXMLCaption", "IXMLCaptions",
-                    "IXMLContent", "IXMLStyle", "IXMLWord", "IXMLDocument",
+                    "IXMLAttribute", "IXMLItem", "IXMLType", "IXMLContent",
+                    "IXMLStyle", "IXMLWord", "IXMLDocument",
                     "IXMLNode", "IXMLNamedNodeMap", "IXMLNodeCollection", "IXMLRoot",
                 ))
                 else 12
