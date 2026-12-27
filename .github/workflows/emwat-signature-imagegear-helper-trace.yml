@@ -32,7 +32,7 @@ jobs:
         run: |
           set -euo pipefail
           mkdir -p sign-data-imageenio-trace
-          targets=(004B02FC 004B031C 004B0304 004B030C 004C49EC 004D2EB4 004C2B20 004C4D64 004D2E78 004C468C 00404544 0040454C 0040455C 00404564 00404574 00404654 004A0148 004A017E 004A0C08 004BB81C 005EE82C 0042C770 004013F8 004013E8 004C436C 004D2E88 004C468C 004B032C)
+          targets=(004B02FC 004B031C 004B0304 004B030C 004C49EC 004D2EB4 004C2B20 004C4D64 004D2E78 004C468C 00404544 0040454C 0040455C 00404564 00404574 00404654 004A0148 004A017E 004A0C08 004AFE88 004AFEB8 004AFF08 004AFF10 004BB81C 005EE82C 0042C770 004013F8 004013E8 004C436C 004D2E88 004C468C 004B032C)
           pids=()
           for target in "${targets[@]}"; do
             (
@@ -56,6 +56,12 @@ jobs:
           python tools/trace_pe_target.py analysis-input/EmwatMethods.bpl1 0x004C4DBC sign-data-imageenio-trace/ProcessWords-call-boundary.md 1200 ret
           python tools/trace_td32_procedure.py analysis-input/EmwatMethods.bpl1 0x005EE82C sign-data-imageenio-trace/PerformMethod-005EE82C.md --skip-data
           python tools/trace_td32_procedure.py analysis-input/EmwatMethods.bpl1 0x004BB81C sign-data-imageenio-trace/GetDocFieldName-004BB81C.md --skip-data
+          for target in 0x004AFE88 0x004AFEB8 0x004AFF08 0x004AFF10; do
+            addr=${target#0x}
+            python tools/trace_td32_procedure.py analysis-input/EmwatMethods.bpl1 "${target}" "sign-data-imageenio-trace/EmbedTextToImage-helper-${addr}.md" --skip-data
+            python tools/trace_td32_callers.py analysis-input/EmwatMethods.bpl1 "${target}" "sign-data-imageenio-trace/EmbedTextToImage-helper-callers-${addr}.md"
+            python tools/trace_pe_target.py analysis-input/EmwatMethods.bpl1 "${target}" "sign-data-imageenio-trace/EmbedTextToImage-helper-extended-${addr}.md" 1000 ret
+          done
           python tools/trace_td32_callers.py analysis-input/EmwatMethods.bpl1 0x004BB81C sign-data-imageenio-trace/callers-GetDocFieldName-004BB81C.md
           python tools/scan_pe_pointer_refs.py analysis-input/EmwatMethods.bpl1 0x004BB81C sign-data-imageenio-trace/pointers-GetDocFieldName-004BB81C.md
           python tools/trace_pe_target.py analysis-input/EmwatMethods.bpl1 0x004C19C0 sign-data-imageenio-trace/GetCaptionItemFont-call-boundary.md 1200 ret
