@@ -110,3 +110,21 @@ The decisive next step is to obtain or identify the exact module image that owns
 The WordXP `Range.InlineShapes.AddPicture` insertion path and same-document DOCPROPERTY-to-signData path association remain separately proven by the existing native trace. This candidate only narrows the TextFrame/Range boundary. It does not identify a Writer frame or graphic by ordinal, image size, technical suffix, or visual position.
 
 No production application code was changed. No Linux package or release was built.
+
+
+## Focused VMT result: the BPL slot target is not a procedure entry
+
+A focused trace workflow inspected the concrete class candidate and then traced the slot target as a TD32 address:
+
+- Workflow: `EMWAT TWordViewer VMT slot trace`
+- Run: `52093223149`
+- Head: `44f26ea20f5927f433388cd02000803a403bb3c9`
+- VMT: `TWordViwer` candidate at `0x004B10A4`
+- Slot: `+0x38`
+- Stored target: `0x004C31F0`
+
+The independent TD32 procedure lookup resolves `0x004C31F0` to an interior address at offset `+0x2F4` inside `ScanRequestXML.StrToAlign`, whose procedure range is `0x004C2EFC–0x004C436B`. It is not a separate TD32 procedure entry. The BPL's candidate VMT slot therefore cannot be accepted as the runtime method invoked at `GetCaptionItemFont`'s `+0x38` call.
+
+The caller-register trace still shows that the dispatch receiver is the `TWordViewer` pointer supplied by `AddImagesToDoc`; what remains unresolved is the runtime VMT behind that pointer. The BPL's static class candidate is insufficient, and the actual object may use a VMT from one of the executable modules that loads this package. Do not assign a method name or output IID from this slot value.
+
+The conditional `Field.Get_Result → Range.Get_Start → subtract 42` interpretation remains unconfirmed. No production signature-image mapping was changed.
