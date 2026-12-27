@@ -142,3 +142,8 @@ The final Word picture insertion loop at `0x004BECD3–0x004BEE09` confirms that
 - The loop then performs the native separator operation and decrements `EBX` at `0x004BEE08` before continuing at `0x004BECE7`.
 
 This establishes reverse list traversal for the native Word insertion sequence. It is **not** a signer identity rule: Linux must not assign signer identities from reverse path order, list ordinal, InlineShape ordinal, or Writer graphic enumeration. The exact per-path-to-Writer-graphic occurrence join remains open.
+## Multi-segment writer update guard
+
+Because the native Word loop inserts a field's `TStringList` from last item to first, but the DOCX/Writer graphic occurrence order is not yet proven to preserve or reverse that sequence, `build_staged_writer_graphic_updates` now fails closed for more than one staged segment per config field. A single-segment field is accepted by the helper only at its sole ordinal zero and only with one exact `twin_end_anchor_offset` candidate. The production adapter still does not call this helper; this guard is defensive and does not enable automatic image mutation.
+
+Regression validation on code commit `c06542d1bb6ccc6215c0c53cbeef9bc60fad7f1d`: focused signature/image contract suite **124 passed** (`52122646058`).
