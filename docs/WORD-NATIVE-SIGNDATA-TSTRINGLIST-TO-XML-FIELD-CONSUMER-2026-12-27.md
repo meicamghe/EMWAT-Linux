@@ -139,7 +139,7 @@ The final Word picture insertion loop at `0x004BECD3–0x004BEE09` confirms that
 - `0x004BED60`: invokes `Range.Get_InlineShapes` on the previously constructed Word Range.
 - `0x004BED74`: invokes `InlineShapes.AddPicture` with that path and the three optional parameters prepared as `EmptyParam`.
 - `0x004BED8F`: selects the returned InlineShape through its typed `Select` slot.
-- The loop then performs the native separator operation and decrements `EBX` at `0x004BEE08` before continuing at `0x004BECE7`.
+- The loop then performs the native separator operation and decrements `EBX` at `0x004BEE08` before continuing at `0x004BECE7`. The separator call frame is `Document/interface slot +0x20 → returned interface slot +0x3C → returned interface slot +0x144` with the literal at `0x004BFA0C`; exact receiver IIDs and member names for those three calls remain unresolved. Do not name the final call `Selection.TypeText` or `Range.InsertAfter` from the displacement alone, even though those are plausible API-level candidates.
 
 This establishes reverse list traversal for the native Word insertion sequence. It is **not** a signer identity rule: Linux must not assign signer identities from reverse path order, list ordinal, InlineShape ordinal, or Writer graphic enumeration. The exact per-path-to-Writer-graphic occurrence join remains open.
 ## Multi-segment writer update guard
