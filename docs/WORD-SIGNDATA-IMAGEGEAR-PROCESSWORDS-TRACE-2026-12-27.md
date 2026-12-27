@@ -1,55 +1,56 @@
-# Word signData image preparation: ImageGear and ProcessWords boundary (2026-12-27)
+# Word signData image preparation: ImageEnIO and ProcessWords trace (2026-12-27)
 
 ## Scope and evidence
 
-This note records a bounded re-read of the native traces already attached to the PR branch. It does not claim that a particular decoded segment is assigned to a particular Word picture or LibreOffice Writer graphic.
+This is a static-analysis crosswalk of the captured Windows binary. It is not a runtime trace of an Almas letter and does not establish signer identity or a Word-to-Writer anchor mapping.
 
-Relevant trace inputs:
+Trace evidence:
 
-- `procedure-004C19C0-GetCaptionItemFont.md` — `GetCaptionItemFont`, VA `0x004C19C0–0x004C2B1F`.
-- `procedure-004C17CC.md` — `Createtiff.PrintWordDoc`, VA `0x004C17CC–0x004C19BF`.
-- `procedure-004C4DBC.md` — `ProcessWords`, VA `0x004C4DBC–0x004C5CDB`.
-- `xmlrtl-package-imports.md` — Delphi BPL package import descriptors, including ImageEnIO symbols.
+- `GetCaptionItemFont`: `0x004C19C0–0x004C2B1F`.
+- `ProcessWords`: `0x004C4DBC–0x004C5CDB`.
+- `Createtiff.PrintWordDoc`: `0x004C17CC–0x004C19BF`.
+- ImageEnIO and VCL Graphics package import descriptors from the Delphi BPL package map.
+- Focused helper crosswalk artifact: workflow run `52065688456`, artifact `17957967498`.
 
-These are static-analysis artifacts for the captured Windows binary, not a runtime trace of an Almas letter.
+## Confirmed data and image preparation chain
 
-## Confirmed path segments
+1. `GetCaptionItemFont` reads `signData`, splits it using the configured separator and applies the native decoded-size threshold `0x400`.
+2. Accepted decoded segments are passed to `0x004C17CC` at call sites `0x004C1BD9` and `0x004C1CAA`. That helper creates a temporary path and writes the supplied buffer to a stream. The path is added to the per-call string list.
+3. At `0x004C224B`, `GetCaptionItemFont` retrieves a string-list item into local `[EBP-0x10C]`; at `0x004C2259`, it passes that path in EDX to `ProcessWords`. Thus the path supplied to `ProcessWords` comes from the collected temporary-file path list.
+4. `ProcessWords` creates an ImageEnIO object: `0x004C4EC5` calls thunk `0x004B02FC`, which jumps through IAT `0x00630ED0` to `PKIECtrl23.bpl!Imageenio.TImageEnIO.Create(TComponent)`.
+5. It creates a VCL `TBitmap` instance through the class reference at IAT `0x0062FB48`, then calls `0x004B031C` at `0x004C4EE2`. This thunk jumps through IAT `0x00630EC0` to `TImageEnIO.SetAttachedBitmap(TBitmap)`.
+6. Later, `ProcessWords` obtains the `TIOParamsVals` subobject at ImageEnIO offset `+0x1E4` and calls `0x004B0304` at `0x004C5668`. The thunk jumps through IAT `0x00630ECC` to `TIOParamsVals.SetDpi(Integer)`; the integer argument is the routine's stack parameter.
+7. At `0x004C5684`, `ProcessWords` calls `0x004B030C` with the ImageEnIO instance and the path previously retrieved from the string list. This thunk jumps through IAT `0x00630EC8` to `TImageEnIO.SaveToFileJpeg(WideString)`.
 
-1. `GetCaptionItemFont` reads the configured `signData` value from the caption/field-item path. The code iterates the configured split segments and applies the native decoded-size threshold `0x400`.
-2. For each accepted segment, `GetCaptionItemFont` calls `0x004C17CC` at call sites `0x004C1BD9` and `0x004C1CAA`. The helper creates a temporary file and writes the supplied decoded buffer through a stream. The generated filename uses a `.jpg` suffix, which is not evidence that the byte stream is JPEG.
-3. `GetCaptionItemFont` creates a `TStringList` through the `rtl230.bpl` constructor import at IAT `0x0062F810`. The helper-produced paths are passed to a method on that list at `0x004C1C01` / `0x004C1CD2`; this establishes path collection, but this note does not assign an unverified method name to those virtual slots.
-4. After caption-field processing, `GetCaptionItemFont` calls `ProcessWords` at `0x004C2259`. This is the boundary where the collected temporary-file paths are handed to the image-processing routine.
-5. The `ProcessWords` trace references the ImageEnIO package class metadata/import path: it loads the IAT entry at `0x00630ED8` and passes it into helper `0x004B02FC` at `0x004C4EC0`; it then calls helper `0x004B031C` at `0x004C4EE2`. Later it calls `0x004B0304` and `0x004B030C` at `0x004C5668` and `0x004C5684`.
-6. The Delphi BPL import descriptor identifies IAT `0x00630EC8` as `Imageenio.TImageEnIO.SaveToFileJpeg(WideString)`, and `0x00630ED0` as the `TImageEnIO` constructor. This identifies available package methods, not their invocation from `ProcessWords`.
+**This resolves the previous uncertainty:** the native `ProcessWords` path does invoke `SaveToFileJpeg`, and the destination is the path retrieved from the temporary-path list. The code creates/attaches a bitmap, sets the output DPI, and saves JPEG data at that path. The earlier conclusion that no direct SaveToFileJpeg call had been established is superseded by this focused thunk/caller crosswalk.
 
-## Important boundary: ImageGear is not yet a proven Word insertion API
+## What this does and does not prove
 
-The current artifact set does **not** show a direct call/reference to IAT `0x00630EC8` from the decoded `GetCaptionItemFont` or `ProcessWords` procedure bytes. The `0x004B02FC`, `0x004B031C`, `0x004B0304`, and `0x004B030C` helper bodies have not yet been crosswalked to their exact ImageEnIO operations. Therefore:
+- The accepted `signData` segment bytes are first written to a temporary file by `0x004C17CC`; `ProcessWords` then saves a JPEG using a path selected from the collected path list. This establishes a native raster-output stage, not a direct Word picture insertion API.
+- The exact bitmap-composition logic that populates the attached `TBitmap` still needs its own trace. `ProcessWords` calls helper `0x004C49EC` inside its image-building loop; that helper is now the next high-priority target.
+- The native output path and JPEG generation do not establish which Word `Field` consumes the result, whether it becomes `Field.Result` or a different picture object, or which Writer graphic is its counterpart.
+- Do not use the TD32-labelled `Get_InlineShapes` wrapper as insertion proof: its dispatch descriptor was independently crosswalked to `AttachedTemplate`, not an InlineShapes getter.
+- `Fields.Update` remains confirmed in the separate print-refresh path, but it does not identify the specific field type or image being refreshed.
 
-- Do not yet state that `ProcessWords` invokes `SaveToFileJpeg` at a particular call site.
-- Do not infer the source file, intermediate raster format, or output filename from the `.jpg` suffix.
-- Do not infer that the helper output is inserted into Word through `InlineShapes`; the separately traced TD32-labelled `Get_InlineShapes` wrapper was shown to use an `AttachedTemplate` dispatch descriptor, not an InlineShapes getter.
-- `Fields.Update` is confirmed in the separate print-refresh path, but it does not prove which field type or image is refreshed.
+## Linux adapter consequence
 
-## Consequence for the Linux adapter
+Linux must preserve the two distinct stages:
 
-Linux correctly keeps two operations separate:
+1. Decode and stage the accepted `signData` segments as opaque, session-private inputs.
+2. Produce or update a Writer graphic only after the native raster-output path, exact Word field consumer, and same-document Writer anchor are crosswalked.
 
-- Decode and stage the accepted `signData` segments as opaque, session-private files.
-- Mutate a Writer graphic only after a same-document native-to-Writer crosswalk proves the exact target.
-
-The current `LibreOfficeAdapter._apply_staged_signature_graphics` intentionally returns `skipped_no_exact_mapping` when staged segments exist. The candidate builder's exact twin-end anchor checks are necessary safety conditions, but they do not prove that native accepted-segment ordinal equals Writer twin occurrence ordinal. No production image mutation is enabled by this note.
+`LibreOfficeAdapter._apply_staged_signature_graphics` therefore remains fail-closed with `skipped_no_exact_mapping`. A staged-segment index, a temporary filename, or a Writer twin occurrence is not sufficient signer or anchor identity. No production Writer image mutation is enabled.
 
 ## Next trace targets
 
-- Trace helper bodies and callers for `0x004B02FC`, `0x004B031C`, `0x004B0304`, and `0x004B030C`.
-- Scan references/call sites for ImageEnIO IAT `0x00630EC8` and constructor IAT `0x00630ED0` using the Delphi BPL package-import map, not the generic PE import directory.
-- Follow the path list returned from `GetCaptionItemFont` through `ProcessWords` to the exact output path and then to the Word Field result/refresh consumer.
-- Only after that, compare the same document's Word field result and Writer graphic anchor offsets. Keep signer identity unknown unless explicit same-document signer metadata and exact field-anchor association are both present.
+1. Trace `0x004C49EC` and `0x004D2EB4` to determine how the attached `TBitmap` is populated from the decoded segment data and field geometry.
+2. Trace the output-path list construction and the native image-field consumer after `ProcessWords`.
+3. Establish the exact Word `Field` and its result/picture association, then match it to the same-document Writer anchor offsets.
+4. Keep signer identity unknown unless explicit same-document signer metadata and exact field-anchor association are both present.
 
 ## Validation guardrails
 
-- No source-code behavior was changed by this analysis.
+- This update changes analysis documentation only; no application behavior changed.
 - No Writer graphic mutation was enabled.
-- No Debian package, Ubuntu offline installer, or final release was built.
+- Debian package and Ubuntu offline-installer jobs remain skipped; no final release was built.
 - PR #81 remains Draft/open/unmerged until explicit authorization.
