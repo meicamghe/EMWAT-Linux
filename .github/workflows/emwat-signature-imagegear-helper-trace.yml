@@ -64,6 +64,7 @@ jobs:
           python tools/trace_td32_callers.py analysis-input/EmwatMethods.bpl1 0x004CE030 sign-data-imageenio-trace/callers-WordAppDocumentBeforePrintBGPrint-004CE030.md
           python tools/trace_pe_target.py analysis-input/EmwatMethods.bpl1 0x004CDC2C sign-data-imageenio-trace/WordAppDocumentBeforePrint-004CDC2C-extended.md 1400 ret
           python tools/trace_pe_target.py analysis-input/EmwatMethods.bpl1 0x004CE030 sign-data-imageenio-trace/WordAppDocumentBeforePrintBGPrint-004CE030-extended.md 5200 ret
+          python tools/trace_pe_range.py analysis-input/EmwatMethods.bpl1 0x004B1030 0x004B1110 sign-data-imageenio-trace/TWordViewer-VMT-raw-range.md
           python tools/trace_td32_procedure.py analysis-input/EmwatMethods.bpl1 0x004A0A68 sign-data-imageenio-trace/letterImages-CreateImageFile-helper-004A0A68.md --skip-data
           python tools/trace_td32_callers.py analysis-input/EmwatMethods.bpl1 0x004A0A68 sign-data-imageenio-trace/letterImages-CreateImageFile-helper-callers-004A0A68.md
           python tools/trace_pe_target.py analysis-input/EmwatMethods.bpl1 0x004A0A68 sign-data-imageenio-trace/letterImages-CreateImageFile-helper-extended-004A0A68.md 1000 ret
