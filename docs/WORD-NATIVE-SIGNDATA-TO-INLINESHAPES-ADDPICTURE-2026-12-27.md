@@ -16,7 +16,7 @@ The previous trace proved that the signature path list is enumerated by `GetXmlF
 4. At `0x004BED60`, the code calls that Range receiver through slot `+0x164`. In the exact Range interface declaration, zero-based method index `(0x164 - 0x1C) / 4 = 82` is `Get_InlineShapes: InlineShapes`.
 5. The getter returns Word `InlineShapes`, IID `000209A9-0000-0000-C000-000000000046`, into `[EBP-0x544]`.
 6. At `0x004BED74`, the returned InlineShapes receiver is called through slot `+0x34`. In the exact InlineShapes declaration, zero-based method index `(0x34 - 0x1C) / 4 = 6` is `AddPicture(const FileName: WideString; var LinkToFile: OleVariant; var SaveWithDocument: OleVariant; var Range: OleVariant): InlineShape`.
-7. The WideString path retrieved from the signData TStringList was pushed before the Range getter so it remains on the call stack for the subsequent `AddPicture` call. Three OleVariant temporaries are initialized immediately before this sequence and passed as the three optional AddPicture arguments. The AddPicture return interface is stored in `[EBP-0x544]`.
+7. The WideString path retrieved from the signData TStringList was pushed before the Range getter so it remains on the call stack for the subsequent `AddPicture` call. Three OleVariant temporaries are initialized immediately before this sequence and passed as the three optional AddPicture arguments. The Range.Get_InlineShapes collection output is stored in `[EBP-0x544]`; the AddPicture return interface is stored separately in `[EBP-0x10]` and is the receiver for the following `InlineShape.Select` call.
 
 This is a direct, typelib-verified Word picture insertion call. It supersedes the earlier conservative statement that no picture insertion method had been identified in `GetXmlFieldInfo`. The exact chain is:
 
@@ -249,3 +249,6 @@ For clarity, the two interface locals in the insertion sequence are distinct:
 - `[EBP-0x10]` is the hidden result-interface output for `InlineShapes.AddPicture`; it receives the returned `InlineShape`, which is then called through `+0x8C` for `Select`.
 
 An earlier sentence in step 7 above says the AddPicture return interface is stored in `[EBP-0x544]`; that local reference is a transcription error and is superseded by this correction. The call sequence and the separate Writer-side identity gap are unchanged.
+
+
+**Call-frame transcription correction:** The paragraph above is the authoritative local assignment. `[EBP-0x544]` is the `InlineShapes` collection returned by `Range.Get_InlineShapes`; `[EBP-0x10]` is the returned `InlineShape` from `InlineShapes.AddPicture`. Any earlier reference in this document that assigns the AddPicture result to `[EBP-0x544]` is a transcription error. The three optional OleVariant parameters are initialized with `EmptyParam`; do not describe them as explicit True/False values.
