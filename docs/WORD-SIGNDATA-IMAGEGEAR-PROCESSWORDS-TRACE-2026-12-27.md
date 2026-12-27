@@ -45,6 +45,17 @@ Linux must preserve the two distinct stages:
 
 The TD32 class-field table independently names the relevant viewer members: `TWordViewer+0xE8 = FieldsList`, `+0xEC = ImgFieldsList`, and `+0xF4 = SignData`. `GetCaptionItemFont` reads `SignData` from `[ESI+0xF4]` at `0x004C1A18` and `0x004C1B0B`. Its `TCaptionItem` argument is a separate typed input supplied through `AddImagesToDoc`; the native renderer uses that record's font/style/text metadata while processing the viewer's SignData string. The current trace does not yet prove the exact serialization relationship between each SignData segment and each TCaptionItem record, so no signer or segment-to-caption identity is inferred.
 
+## RTL/LTR mixed-run and line-layout records
+
+The adjacent RTTI records define the renderer's text model:
+
+- `TStrPart` (8 bytes): `dir` enum at `+0x00`, `Text` UnicodeString at `+0x04`.
+- `TWord` (12 bytes): `NewLine` at `+0x00`, `FText` UnicodeString at `+0x04`, `SParts` dynamic array at `+0x08`.
+- `TLine` (8 bytes): `LineWidth` at `+0x00`, `LParts` dynamic array at `+0x04`.
+- `TWrapRecord` (12-byte record): `LineHeight` at `+0x00`, `Words` dynamic array at `+0x04`, `Lines` dynamic array at `+0x08`; its associated class metadata also names `LineCount`, `TotalHeight`, and `reset`.
+
+The raster path therefore preserves directional sub-runs inside a word: each `TStrPart.dir` selects the corresponding RTL/LTR font properties from `TCaptionItem`, while the segment's `Text` is measured and drawn at computed coordinates. This is the native mixed-direction layout model that a Linux renderer must preserve; treating a signature caption as one undifferentiated string can change shaping, font choice, and line placement.
+
 ## Consequence for the Linux implementation
 
 The Windows sequence is now materially clearer: the decoded `signData` segment is first written as a UnicodeString payload to a temporary path; the native renderer then configures a `TFont` from `TCaptionItem`, measures and positions text, draws it through `TCanvas.TextOut` onto a `TBitmap`, and saves the bitmap as JPEG to that same path. Therefore the `.jpg` filename created by `PrintWordDoc` is only a temporary path convention until `ProcessWords` completes. The decoded segment bytes must not be treated as a finished JPEG or inserted directly into Writer. The exact serialization mapping from each decoded segment to the `TCaptionItem` text/metadata remains to be proven; the rendering operation itself is now established.
