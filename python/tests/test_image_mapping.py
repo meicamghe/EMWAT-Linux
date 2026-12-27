@@ -363,7 +363,7 @@ class WordImageMappingTests(unittest.TestCase):
         self.assertEqual(report.unmatched_image_field_indices, ())
 
     def test_repeated_signer_field_across_text_frames_remains_ambiguous(self):
-        def frame(name, graphic_name):
+        def frame(name, graphic_name=None):
             return WriterTextFrameInfo(
                 name=name,
                 property_names=("AnchorType",),
@@ -375,7 +375,8 @@ class WordImageMappingTests(unittest.TestCase):
                     ),
                 ),
                 contained_graphic_objects=(
-                    WriterTextFrameGraphicInfo(graphic_name, ("GraphicURL",)),
+                    (WriterTextFrameGraphicInfo(graphic_name, ("GraphicURL",)),)
+                    if graphic_name is not None else ()
                 ),
             )
 
@@ -386,7 +387,7 @@ class WordImageMappingTests(unittest.TestCase):
                 "FrameImage2",
                 text_frame_details=(
                     frame("HeaderFrame1", "FrameImage1"),
-                    frame("HeaderFrame2", "FrameImage2"),
+                    frame("HeaderFrame2"),
                 ),
             ),
         )
