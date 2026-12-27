@@ -1967,7 +1967,25 @@ class LibreOfficeIntegrationTests(unittest.TestCase):
                             ))
                         except Exception:
                             portion_properties = ()
-                        portion_diagnostics.append((str(portion_type), portion_properties))
+                        nested_diagnostics = []
+                        for candidate_name in ("TextGraphicObject", "TextContent", "TextFrame"):
+                            try:
+                                nested = portion.getPropertyValue(candidate_name)
+                                nested_services = tuple(sorted(
+                                    str(item) for item in nested.getSupportedServiceNames()
+                                ))
+                                nested_properties = tuple(sorted(
+                                    str(item.Name)
+                                    for item in nested.getPropertySetInfo().getProperties()
+                                ))
+                                nested_diagnostics.append((
+                                    candidate_name, nested_services, nested_properties
+                                ))
+                            except Exception:
+                                continue
+                        portion_diagnostics.append((
+                            str(portion_type), portion_properties, tuple(nested_diagnostics)
+                        ))
                 global_graphic_names = tuple(catalog.graphic_objects)
                 self.assertEqual(
                     len(inspected_frame.contained_graphic_objects),
