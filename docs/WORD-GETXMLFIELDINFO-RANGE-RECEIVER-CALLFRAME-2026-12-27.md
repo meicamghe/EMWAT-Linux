@@ -81,3 +81,24 @@ The fresh WordXP wrapper trace at `0x004314D0–0x0043154F` resolves TD32 symbol
 Therefore, the earlier wording that this wrapper is a two-explicit-argument `Range(var Start, End)` method is withdrawn. The wrapper confirms the `_Document.Range` dispatch slot and the first-argument path, but it does not independently confirm the second-argument ordering used by `GetXmlFieldInfo`.
 
 `GetXmlFieldInfo` at `0x004BE8E0` is a direct interface call and stages two OleVariant arguments itself. Its stack setup is still: push `[EBP-0x38]`, then `[EBP-0x28]`, then the document receiver. The two values remain `[EBP-0x28] = n+1` and `[EBP-0x38] = n-0x2A`, both constructed by `OleVarFromInt`. The Office 10 `_Document.Range` typelib signature is `Range(Start, End)`, so the direct COM call receives `Start = n+1` and `End = n-0x2A`; the one-argument Delphi convenience wrapper does not supply independent evidence for the second argument. The semantic origin of `n` remains open; do not infer `Field.Result.Start/End` from the convenience wrapper.
+## WordXP Paragraphs/TabStops/Paragraph chain crosswalk
+
+The Library Office 10 WordXP method sequence resolves the first three nested interface calls in the `[EBP-0x60]` source chain:
+
+1. `_Document +0x70` is `Document.Paragraphs` (the `TWordDocument.Get_Paragraphs` wrapper independently dispatches the same slot).
+2. `Paragraphs +0x40` is `Paragraphs.Get_TabStops`: the collection method sequence places `Get__NewEnum`, `Get_Count`, `Get_First`, `Get_Last`, `Get_Application`, `Get_Creator`, and `Get_Parent` before `Get_Format`, `Set_Format`, and `Get_TabStops`.
+3. `TabStops +0x38` is `TabStops.Get_Parent`: the `TabStops` sequence starts `ClearAll`, `Before`, `After`, `Get__NewEnum`, `Get_Count`, `Get_Application`, `Get_Creator`, `Get_Parent`.
+4. The returned parent is a `Paragraph` interface; `Paragraph +0x30` is `Paragraph.Get_Range` because the Paragraph sequence starts `Get_DropCap`, `Get_IsStyleSeparator`, `SelectNumber`, `DropCap`, `IsStyleSeparator`, then `Get_Range`.
+
+Thus the proven prefix is:
+
+```text
+_Document.Paragraphs
+  → Paragraphs.Get_TabStops
+  → TabStops.Get_Parent
+  → Paragraph.Get_Range
+```
+
+The next calls are `+0x28` on that returned Range, then `+0x88`, then `+0x28` on successive returned interfaces. Their exact receiver IIDs/member names remain unresolved. The scalar `[EBP-0x60]` is therefore derived through a paragraph/tab-stop/range chain; it must not be labeled `Field.Result.Start` or a document field offset without identifying those remaining receivers.
+
+Method-order source: personal Library `EmwatMethods-Strings.txt`, Paragraphs sequence lines 133739–133745, Paragraph sequence lines 133817–133823, TabStops sequence lines 133976–133985.
