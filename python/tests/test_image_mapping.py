@@ -338,6 +338,66 @@ class WordImageMappingTests(unittest.TestCase):
         self.assertEqual(report.ambiguous_image_field_indices, ())
         self.assertEqual(report.unmatched_image_field_indices, ())
 
+    def test_two_signers_in_one_text_frame_map_by_exact_field_end_offsets(self):
+        frame = WriterTextFrameInfo(
+            name="HeaderFrame1",
+            property_names=("AnchorType",),
+            contained_text_fields=(
+                WriterTextFrameFieldInfo(
+                    implementation_name="com.sun.star.comp.Writer.SwXTextField",
+                    supported_services=("com.sun.star.text.TextField.DocInfo.Custom",),
+                    custom_property_name="SignOfSignerEnd0",
+                    relative_start_offset=20,
+                    relative_text_length_chars=6,
+                ),
+                WriterTextFrameFieldInfo(
+                    implementation_name="com.sun.star.comp.Writer.SwXTextField",
+                    supported_services=("com.sun.star.text.TextField.DocInfo.Custom",),
+                    custom_property_name="SignOfSignerEnd1",
+                    relative_start_offset=60,
+                    relative_text_length_chars=7,
+                ),
+            ),
+            contained_graphic_objects=(
+                WriterTextFrameGraphicInfo(
+                    "FrameImage0", ("GraphicURL",), relative_start_offset=26
+                ),
+                WriterTextFrameGraphicInfo(
+                    "FrameImage1", ("GraphicURL",), relative_start_offset=67
+                ),
+            ),
+        )
+        report = inspect_word_image_mapping(
+            config(
+                "<field id='SignOfSignerStart0†SignOfSignerEnd0' mimetype='image/png'/>",
+                "<field id='SignOfSignerStart1†SignOfSignerEnd1' mimetype='image/png'/>",
+            ),
+            catalog(
+                "FrameImage0",
+                "FrameImage1",
+                text_frame_details=(frame,),
+            ),
+        )
+        self.assertEqual(len(report.candidates), 2)
+        by_member = {item.matched_member: item for item in report.candidates}
+        self.assertEqual(
+            {member: item.writer_graphic_name for member, item in by_member.items()},
+            {
+                "SignOfSignerEnd0": "FrameImage0",
+                "SignOfSignerEnd1": "FrameImage1",
+            },
+        )
+        self.assertEqual(
+            {item.match_kind for item in report.candidates},
+            {"text_frame_end_anchor_offset"},
+        )
+        self.assertEqual(
+            {item.writer_text_frame_name for item in report.candidates},
+            {"HeaderFrame1"},
+        )
+        self.assertEqual(report.ambiguous_image_field_indices, ())
+        self.assertEqual(report.unmatched_image_field_indices, ())
+
     def test_multiple_graphics_in_signer_text_frame_remain_ambiguous(self):
         frame = WriterTextFrameInfo(
             name="HeaderFrame1",
