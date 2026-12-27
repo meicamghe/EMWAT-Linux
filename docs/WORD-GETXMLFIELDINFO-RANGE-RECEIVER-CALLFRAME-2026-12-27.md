@@ -58,17 +58,29 @@ The follow-up `range-addpicture-arguments` trace on source head `86c35fbabf135d2
 The source value `[EBP-0x60]` is still not semantically resolved. It is populated by a nested interface/property chain earlier in `GetXmlFieldInfo`; do not identify it as `Field.Result.Start`, `Field.Result.End`, or a document offset until that receiver chain is crosswalked. The old `Field.Result.Start - 42` interpretation remains withdrawn. This trace only establishes the arithmetic and OleVariant types of the actual Range arguments.
 
 The `AddPicture` frame remains independently proven: three `EmptyParam` OleVariants, the generated JPEG path as FileName, `Range.Get_InlineShapes`, `InlineShapes.AddPicture`, and returned `InlineShape.Select`.
-## First receiver in the Range-bound source chain
+## Exact source of the numeric Range-bound value at 0x004BE8E0
 
-The local `[EBP-0x60]` source chain begins with the `_Document` interface, not a `Word.Field` receiver:
+The value in `[EBP-0x60]` immediately before the direct `_Document.Range` call at `0x004BE8E0` is now identified as **`Word.Field.Result.End`**. The receiver chain is separate from the `Document.Paragraphs → TabStops` branch traced elsewhere in this overloaded routine; the stack slot is reused across branches, so its earlier Paragraphs-chain interpretation must not be applied to this call site.
 
-- `GetCaptionItemFont` calls this `GetXmlFieldInfo` overload with the WordXP document interface from viewer member `[ESI+0x48]` in `EDX` (call site `0x004C2329`).
-- The callee prologue saves `EDX` to `[EBP-0x04]` (`0x004BCABC`).
-- At `0x004BCB99`, the code dispatches slot `+0x70` on `[EBP-0x04]`.
-- The WordXP wrapper `TWordDocument.Get_Paragraphs` at `0x0042B3EC` dispatches the same `_Document` slot `+0x70`; this identifies the call as `Document.Paragraphs`.
-- The returned interfaces are then traversed through slots `+0x40`, `+0x38`, `+0x30`, `+0x28`, `+0x88`, and `+0x28`. The output local `[EBP-0x60]` was initialized with `rtl230.bpl!IntfClear` before this chain; the exact return type and final getter semantics are not yet established.
+Call-frame evidence:
 
-This proves that the value later used to prepare the Range arguments is obtained through a `Document.Paragraphs` object chain. It does **not** yet prove that `[EBP-0x60]` is a paragraph index, a field offset, a Range endpoint, or a `Field.Result` position. Although the code later feeds this local through `OleVarFromInt` after adding 1 or subtracting `0x2A`, its source object's semantic identity remains unresolved. The new WordXP dispatch trace now includes `TParagraphs`, `TParagraph`, and `TRange` wrappers to resolve this chain.
+1. `GetXmlFieldInfo` saves its `ECX` interface argument in `[EBP-0x08]` at `0x004BCABC`.
+2. Both active callers supply that argument from `Wordxp.Fields.Item(index)`: `GetCaptionItemFont` at `0x004C2316–0x004C2329` returns the item into `[EBP-0x114]`, then passes it in `ECX`; `WordAppDocumentBeforeClose` at `0x004CCCB0–0x004CCCC9` returns the item into `[EBP-0x10]`, then passes it in `ECX`.
+3. The typed receiver is therefore `Wordxp.Field` (IID `0002092F-0000-0000-C000-000000000046`). At `0x004BE81F`, `[EBP-0x08]` is called through slot `+0x40`, which the WordXP Field typelib identifies as `Field.Get_Result`.
+4. The returned interface is a Word `Range` (IID `0002095E-0000-0000-C000-000000000046`). At `0x004BE832`, its slot `+0x34` is `Range.Get_End`.
+5. The returned integer is stored at `[EBP-0x60]`; immediately after the getter, the code derives two OleVariants from it: `n+1` at `0x004BE83A–0x004BE843` and `n-0x2A` at `0x004BE877–0x004BE882`.
+
+Thus `n = Field.Result.End` is proven by the exact receiver chain, not inferred from field enumeration or image ordering:
+
+```text
+Wordxp.Fields.Item(index)
+  → Wordxp.Field.Get_Result
+  → Wordxp.Range.Get_End
+  → n
+```
+
+The direct `_Document.Range` call at `0x004BE8E0` then receives the two staged OleVariants. The precise formal assignment of `n+1` and `n-0x2A` to Range `Start` versus `End` remains unresolved until the two-argument COM call frame is matched against the Office10 typelib ABI. Do not label the values as `Start`/`End` yet. The prior `Field.Result.Start - 42` hypothesis is superseded and withdrawn.
+
 ## Superseding correction — TWordDocument.Range wrapper is one-argument
 
 The fresh WordXP wrapper trace at `0x004314D0–0x0043154F` resolves TD32 symbol `TWordDocument.Range$qqrrx17System@OleVariantt1`. Its actual ABI is a one-explicit-argument convenience wrapper with an interface result:
