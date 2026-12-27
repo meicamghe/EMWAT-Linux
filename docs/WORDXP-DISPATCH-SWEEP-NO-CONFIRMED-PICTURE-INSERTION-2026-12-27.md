@@ -26,3 +26,8 @@ The latest complete WordXP wrapper sweep still does not identify a native Word p
 The next useful target is the actual consumer of the JPEG path passed to `TImageEnIO.SaveToFileJpeg`, including any field code or document data structure that later references that path.
 
 No application code was changed. No package or release was built.
+
+
+## Superseding finding — native AddPicture call proven (2026-12-27)
+
+The earlier conclusion above was correct for the wrapper sweep in isolation but is superseded by the subsequent direct call-site + exact Office 10 typelib crosswalk in [`WORD-NATIVE-SIGNDATA-TO-INLINESHAPES-ADDPICTURE-2026-12-27.md`](WORD-NATIVE-SIGNDATA-TO-INLINESHAPES-ADDPICTURE-2026-12-27.md). `GetXmlFieldInfo` calls `_Document.Range(Start, End)` at `0x004BE8E0`, then `Range.Get_InlineShapes` at `0x004BED60`, then `InlineShapes.AddPicture` at `0x004BED74`. The actual picture insertion was inside `GetXmlFieldInfo`, not the misleading `TWordDocument.Get_InlineShapes` generic dispatch wrapper discussed above. The exact WordXP typelib IIDs and slot indices prove the receiver/member chain. The resulting Word Range-to-Writer anchor identity is still unresolved; keep Linux graphic mutation disabled.
