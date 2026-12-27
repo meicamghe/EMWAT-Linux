@@ -33,3 +33,22 @@ Keep the Linux signature-image path fail-closed. Do not equate the generated JPE
 2. Identify the exact receiver IID for the subsequent `+0x164` and `+0x34` calls, then crosswalk their signatures.
 3. Search generic `DispInvoke` descriptor tables and dynamic Automation calls around the native path-list loop for a real `InlineShapes.AddPicture` invocation, without relying on TD32 labels alone.
 4. Only then attempt a field/result/shape/Writer-anchor join.
+
+
+## Superseding update — exact WordXP typelib and staged AddPicture frame (2026-12-27)
+
+The earlier conclusion above that no verified \`InlineShapes.AddPicture\` call was established is superseded for the later callsite at \`0x004BED60/0x004BED74\`. The exact generated Office 10 \`WordXP.pas\` from \`MSWORD.OLB\` (2003-12-11) declares:
+
+- Word \`Range\` IID \`0002095E-0000-0000-C000-000000000046\`: \`Get_InlineShapes\` is method index 82, offset \`+0x164\`.
+- Word \`InlineShapes\` IID \`000209A9-0000-0000-C000-000000000046\`: \`AddPicture\` is method index 6, offset \`+0x34\`.
+- Word \`InlineShape\` IID \`000209A8-0000-0000-C000-000000000046\`: \`Select\` is method index 28, offset \`+0x8C\`.
+
+The caller pre-stages AddPicture's hidden result pointer, three optional OleVariant arguments, and the generated WideString FileName below the Range getter's own output pointer. The getter consumes its own output pointer; the lower arguments remain for the immediate InlineShapes.AddPicture call. This resolves the apparent signature mismatch noted in the original artifact review.
+
+The confirmed later call chain is:
+
+\`Document.Range(Start, End) → Range.Get_InlineShapes → InlineShapes.AddPicture(FileName, LinkToFile, SaveWithDocument, Range) → InlineShape.Select\`.
+
+This update is scoped to the \`0x004BED60/0x004BED74\` call sequence. The distinct earlier callsite at \`0x004BE6C7\` described in the Word COM image-consumer note remains separately unresolved until its own receiver and stack frame are crosswalked. Neither callsite resolution proves the final Word InlineShape-to-Writer graphic/anchor identity. Production Writer mutation remains fail-closed.
+
+See [\`WORD-NATIVE-SIGNDATA-TO-INLINESHAPES-ADDPICTURE-2026-12-27.md\`](WORD-NATIVE-SIGNDATA-TO-INLINESHAPES-ADDPICTURE-2026-12-27.md) and [\`WORD-RANGE-INLINESHAPES-SLOT-ORDER-CROSSCHECK-2026-12-27.md\`](WORD-RANGE-INLINESHAPES-SLOT-ORDER-CROSSCHECK-2026-12-27.md) for the full member-order and stack evidence.
