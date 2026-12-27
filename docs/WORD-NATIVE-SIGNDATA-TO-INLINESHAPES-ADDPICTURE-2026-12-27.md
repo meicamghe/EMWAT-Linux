@@ -219,3 +219,17 @@ The Linux inspector now compares each TextFrame graphic anchor start directly wi
 Real LibreOffice integration passed on code commit `a3ff639ac7c7299e0132c41f5597b343341aad4c` (54 tests, run `52100976589`), including the same-text decoy TextFrame test and the two-signer cached INCLUDEPICTURE anchor test. Unit tests cover two distinct signer end fields in one frame and reject duplicate exact-boundary graphics.
 
 This still does not map a particular decoded signData path to a particular graphic occurrence. Native GetXmlFieldInfo processes the per-field TStringList in reverse index order; `signText` child selection preserves source slots, but the path-list occurrence ↔ Writer graphic occurrence relationship is not yet proven. The staged update builder deliberately rejects this new TextFrame candidate kind, and production mutation remains disabled.
+## Post-insertion RTL separator and loop order
+
+After each `InlineShapes.AddPicture` call, the native code queries the returned InlineShape and checks the current TStringList index against `Count - 1`. For every iteration except the first processed (highest) index, it:
+
+1. Calls `InlineShape.Select` at `0x004BED8F`.
+2. Calls `_Document.Get_Application` through slot `+0x20` (Office10 `_Document` IID `0002096B-0000-0000-C000-000000000046`).
+3. Calls `_Application.Get_Selection` through slot `+0x3C` (Office10 `_Application` IID `00020970-0000-0000-C000-000000000046`).
+4. Calls `Selection.InsertAfter(WideString)` through slot `+0x144` (Office10 `Selection` IID `00020975-0000-0000-C000-000000000046`, method index 74).
+
+The string pointer passed to InsertAfter is `0x004BFA0C`; its UTF-16LE contents are a space followed by U+200F RIGHT-TO-LEFT MARK. This is an RTL layout separator inserted between pictures, not a signer ID or image ID. The literal `[FillTextField]. ` is at a different address (`0x004BC95C`) and is unrelated to this InsertAfter call; it is a separate FillTextField diagnostic string.
+
+The TStringList loop runs from `Count - 1` down to zero. The RTL separator is inserted after each picture except the first processed/highest-index item. This is consistent with maintaining separation in a right-to-left picture sequence, but it does not prove which path/segment belongs to which resulting Writer graphic. Do not use separator count, image order, or the RTL mark itself as signer identity.
+
+Remaining trace target: determine whether the space+U+200F separator survives the Word-to-Writer conversion, and whether the same-frame field-end/graphic-anchor relationships remain exact when a field has multiple staged paths. Until that is established, multi-graphic occurrences within one field remain ambiguous.
