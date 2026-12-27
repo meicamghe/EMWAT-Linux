@@ -22,7 +22,7 @@ The read-only Delphi RTTI probe (`undelphi-report.md`, artifact 17974211445, run
 
 The interface unit is now independently confirmed by the numeric RTTI field reference. The updated Delphi probe reports `type-ref=0x00473AB4` for both `TXmlWordConfigField.Field` and `TXmlWordConfigTwinField.Field`; the recovered interface TypeInfo at `0x00473AB8` is `WordConfigRequestXML.IXMLFieldType`. This agrees with the AddImagesToDoc TD32 parameter type, unchanged pointer hand-off, and the WordConfig interface slot crosswalk:
 - IID `cbe7001d-902b-4edd-80a7-048e49c6bbd6`.
-- Implementing class `TXMLFieldType`, VMT 0x004751E4.
+- Implementing class `TXMLFieldType` in unit `WordConfigRequestXML`, class VMT base 0x0047518C (its first virtual-slot table begins at 0x004751E4). The interface TypeInfo is 0x00473AB8; the RTTI extended-field reference is 0x00473AB4.
 - Interface VTable 0x00475084; IOffset 0x50.
 
 ## Correct interpretation of the interface slots
