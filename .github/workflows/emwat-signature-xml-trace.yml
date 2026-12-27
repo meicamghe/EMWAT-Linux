@@ -648,6 +648,37 @@ jobs:
           out.write_text("\\n".join(rows), encoding="utf-8")
           PY
 
+      - name: Resolve Range bounds and AddPicture argument preparation
+        shell: bash
+        run: |
+          set -euo pipefail
+          out=parallel-re/signature-xml/range-addpicture-arguments
+          mkdir -p "$out"
+          # Decode the Variant/String helpers used to prepare the two
+          # Document.Range arguments and the three InlineShapes.AddPicture
+          # optional OleVariant arguments. Keep helper names unresolved until
+          # their package imports/signatures are cross-checked.
+          for address in 0x004034E8 0x00403498 0x00403578 0x00403570 0x00403560 0x00403490 0x00403550 0x00403560; do
+            suffix="${address#0x}"
+            python tools/trace_td32_procedure.py analysis-input/EmwatMethods.bpl1 \
+              "$address" "$out/procedure-$suffix.md" || true
+            python tools/trace_td32_callers.py analysis-input/EmwatMethods.bpl1 \
+              "$address" "$out/callers-$suffix.md" || true
+            python tools/trace_pe_target.py analysis-input/EmwatMethods.bpl1 \
+              "$address" "$out/pe-target-$suffix.md" 64 ret || true
+          done
+          # In GetXmlFieldInfo, +0x2C8 returns Word Range, +0x164 is
+          # Range.InlineShapes, and +0x34 on that returned collection is
+          # InlineShapes.AddPicture. Scan all indirect calls in this module
+          # around those slots to identify other position/range operations.
+          python tools/scan_td32_indirect_vtable_calls.py analysis-input/EmwatMethods.bpl1 \
+            "$out/scanrequestxml-range-picture-slots.md" \
+            0x34 0x164 0x180 0x2C8 --modules=ScanRequestXML
+          python tools/trace_td32_procedure.py analysis-input/EmwatMethods.bpl1 \
+            0x004BCA88 "$out/GetXmlFieldInfo-complete.md"
+          python tools/trace_td32_procedure.py analysis-input/EmwatMethods.bpl1 \
+            0x004C19C0 "$out/GetCaptionItemFont-complete.md"
+
       - uses: actions/upload-artifact@v4
         if: always()
         with:
