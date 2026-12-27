@@ -586,7 +586,7 @@ class WriterInspectorTests(unittest.TestCase):
         self.assertEqual(catalog.graphic_object_details[0].name, "Image1")
         self.assertEqual(
             catalog.graphic_object_details[0].property_names,
-            ("AnchorType", "Graphic", "GraphicURL", "Size", "Visible"),
+            ("AnchorType", "Graphic", "GraphicURL", "Name", "Size", "Visible"),
         )
         graphic = catalog.graphic_object_details[0]
         self.assertEqual(graphic.anchor_type, "AT_PARAGRAPH")
