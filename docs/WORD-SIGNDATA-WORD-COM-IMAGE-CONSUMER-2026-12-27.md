@@ -1,0 +1,62 @@
+# Word signData image consumer: native COM dispatch crosswalk (2026-12-27)
+
+## Scope
+
+This note follows the JPEG paths produced by `GetCaptionItemFont/ProcessWords` into the native Word-facing consumer. It records exact call sites and argument flow, but does not yet assign method names to the late-bound COM slots.
+
+Evidence source: completed XML trace workflow run `52065417864`, artifact `17958596861`, especially `WordViewer-image-field-consumer-4BCA88.md`, `procedure-004CCDC8.md`, `native-image-field-literals.md`, and `word-picture-interface-slots.md`.
+
+## Sign-field selection during print refresh
+
+`FillImgFldsForPrint` (`0x004CCDC8–0x004CD153`) iterates the Word `Fields` collection:
+
+- `Fields.Count` is read at `0x004CCE15`.
+- `Fields.Item(index)` is read at `0x004CCE55`.
+- `Field.Code` is obtained at `0x004CCE63`, then `Range.Text` at `0x004CCE71`.
+- The extracted field-code text is passed to `FindFieldInActivefields` at `0x004CCE8D`.
+- It is also tested by `TRegEx.IsMatch` through thunk `0x004B032C` at `0x004CCEA5`.
+
+The exact regex literal at `0x004CD094` is:
+
+`^sign.*end[0-2]?[0-9]?$`
+
+The matching branch skips that field in this loop. Non-matching fields proceed through the field-list/twin-field logic and can reach `FillTextField` at `0x004CCF04` or `0x004CCF5B`. After the collection loop, the routine calls `Fields.Update` at `0x004CCFBB` (receiver typed as Word `Fields`, no input args, Long result).
+
+## JPEG path handoff into GetXmlFieldInfo
+
+`GetXmlFieldInfo` (`0x004BCA88–0x004BFC17`) receives an image-path collection in its stack argument at `[EBP+0x10]`. The code reads its count at `0x004BE542` and retrieves indexed path strings through its item accessor at `0x004BE69A`.
+
+For each path, the code copies the path into a local string and makes an indirect COM call at `0x004BE6C7`:
+
+- Receiver: interface pointer held in `[EBP-0x0C]`.
+- Input: the path string from the image-path collection.
+- Output: interface pointer stored in `[EBP-0x4A8]`.
+- Follow-up: calls slot `+0x34` on that returned interface at `0x004BE6DB`.
+
+The same receiver/slot family appears earlier in the loop at `0x004BE5C4` and `0x004BE607`, with output interface temporaries `[EBP-0x464]` and `[EBP-0x46C]`. The exact interface type and method names for `+0x164` and the returned object's `+0x28/+0x30/+0x34` calls remain unresolved.
+
+The routine then obtains another interface chain from `[EBP-0x04]` using slots `+0x20` and `+0x3C` at `0x004BE71C` and `0x004BE72D`. It invokes slot `+0x144` on the resulting interface at `0x004BE740`, passing the literal at `0x004BFA0C`, decoded as a space followed by U+200F RIGHT-TO-LEFT MARK. Immediately after that operation, it logs `image[%d] added.` at `0x004BE76C`.
+
+This is the first direct trace evidence connecting a generated JPEG path to a Word-facing COM object operation followed by the native “image added” diagnostic. It is strong evidence of an image-placement stage, but the current evidence does **not** justify naming slot `+0x164` as `InlineShapes.AddPicture`, `Shapes.AddPicture`, or any other specific method. Likewise, the RTL-marker call at `+0x144` is not yet assigned a method name.
+
+## Important distinctions
+
+- The path passed to the `+0x164` call comes from the image-path collection populated upstream by the native caption/raster path.
+- The COM object returned from `+0x164` is retained long enough for a further `+0x34` call; it is not simply a fire-and-forget string setter.
+- `Fields.Update` is a separate print-refresh operation. Its presence does not itself identify the insertion method or field-to-image association.
+- The regex is a sign-field classifier used by the print-refresh routine; it is not proof of signer identity.
+- No evidence here maps a particular JPEG path to a signer, Word Field identity, or LibreOffice Writer anchor.
+
+## Next proof targets
+
+1. Resolve the interface returned by the `[EBP-0x04] +0x20` and then `+0x3C` sequence.
+2. Resolve the interface created at `[EBP-0x0C]` through the earlier `[EBP-0x04] +0x70` call, including its exact type and `+0x164` method.
+3. Crosswalk the returned interface's `+0x34` call and the RTL-marker interface's `+0x144` call against the Office XP typelib.
+4. Only then bind each generated JPEG path to the exact Word field/result and same-document Writer anchor. Keep signer identity unknown unless explicit same-document signer metadata and the exact field-anchor association are both established.
+
+## Guardrails
+
+- Static-analysis only; no Word automation or image mutation was executed.
+- Linux Writer graphic mutation remains disabled until exact native-to-Writer mapping is proven.
+- No Debian package, Ubuntu offline installer, or final release was built.
+- PR #81 remains Draft/open/unmerged until explicit authorization.
