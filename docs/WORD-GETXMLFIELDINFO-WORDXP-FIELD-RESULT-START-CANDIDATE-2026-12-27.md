@@ -46,6 +46,17 @@ In `GetXmlFieldInfo` (`0x004BCA88–0x004BFC17`):
 
 The runtime import crosswalk resolves `0x004034E8` to `rtl230.bpl!OleVarFromInt`. Thus the second Range bound is a numeric OleVariant, not a Unicode string.
 
+## New signature evidence: do not promote the Word Field candidate
+
+The Library symbol dump `EmwatMethods-Strings.txt` exposes **two overloads** of `GetXmlFieldInfo`:
+
+1. `GetXmlFieldInfo(UnicodeString, var Integer, var OleVariant, var UnicodeString, IXMLFieldType)`
+2. `GetXmlFieldInfo(UnicodeString, var TXmlWordConfigField)`
+
+The exact mangled signatures are recorded at lines 95411–95412 and repeated in the TD32 symbol table at line 115508. This is important because the stack receiver candidate at `[EBP+0x1C]` may be the final `IXMLFieldType` parameter of overload 1, not a WordXP `Field`. The current caller frame must be mapped against the selected overload and Delphi register calling convention before interpreting its VTable.
+
+Therefore, the `WordXP Field.Result.Start - 42` interpretation below is **withdrawn as a likely mapping** and retained only as a falsifiable alternative if caller-side evidence proves the receiver is a WordXP `Field`. The slot crosswalk itself remains valid, but it does not identify this receiver.
+
 ## Candidate interpretation
 
 If `[EBP+0x1C]` is `WordXP.Field`, then:
