@@ -24,6 +24,8 @@ The matching branch skips that field in this loop. Non-matching fields proceed t
 
 ## JPEG path handoff into GetXmlFieldInfo
 
+The `TWordViewer` class field table names `+0xE8` as `FieldsList`, `+0xEC` as `ImgFieldsList`, and `+0xF4` as `SignData`. `GetCaptionItemFont` reads `SignData` from `[ESI+0xF4]` and constructs a local `TStringList` of temporary output paths. That local list is passed to `GetXmlFieldInfo` and is the collection consumed by the loop below. The current trace does not yet prove that this local list is the same object as the persistent `TWordViewer+0xEC ImgFieldsList` member.
+
 `GetXmlFieldInfo` (`0x004BCA88–0x004BFC17`) receives the image-path `TStringList` in its stack argument at `[EBP+0x10]`. In the caller `GetCaptionItemFont`, this list is constructed at local `[EBP-0x24]`, populated with the temporary paths returned by `0x004C17CC`, and passed through the call's stack arguments. A separate local dynamic array at `[EBP-0x10]` is cleared by `DynArrayClear` thunk `0x004013F8` and queried by `DynArrayHigh` thunk `0x004013E8`; it is not the path list. The code reads the path-list count at `0x004BE542` and retrieves indexed path strings through its item accessor at `0x004BE69A`.
 
 For each path, the code copies the path into a local string and makes an indirect COM call at `0x004BE6C7`:
