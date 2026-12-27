@@ -398,6 +398,42 @@ class WordImageMappingTests(unittest.TestCase):
         self.assertEqual(report.ambiguous_image_field_indices, ())
         self.assertEqual(report.unmatched_image_field_indices, ())
 
+    def test_exact_field_end_with_an_extra_unassociated_graphic_is_ambiguous(self):
+        frame = WriterTextFrameInfo(
+            name="HeaderFrame1",
+            contained_text_fields=(
+                WriterTextFrameFieldInfo(
+                    implementation_name="com.sun.star.comp.Writer.SwXTextField",
+                    supported_services=("com.sun.star.text.TextField.DocInfo.Custom",),
+                    custom_property_name="SignOfSignerEnd0",
+                ),
+            ),
+            contained_graphic_objects=(
+                WriterTextFrameGraphicInfo(
+                    "FrameImage0",
+                    ("GraphicURL",),
+                    coincident_field_names=("SignOfSignerEnd0",),
+                ),
+                WriterTextFrameGraphicInfo(
+                    "FrameImageExtra",
+                    ("GraphicURL",),
+                ),
+            ),
+        )
+        report = inspect_word_image_mapping(
+            config(
+                "<field id='SignOfSignerStart0†SignOfSignerEnd0' mimetype='image/png'/>"
+            ),
+            catalog(
+                "FrameImage0",
+                "FrameImageExtra",
+                text_frame_details=(frame,),
+            ),
+        )
+        self.assertEqual(report.candidates, ())
+        self.assertEqual(report.ambiguous_image_field_indices, (0,))
+        self.assertEqual(report.unmatched_image_field_indices, ())
+
     def test_multiple_graphics_in_signer_text_frame_remain_ambiguous(self):
         frame = WriterTextFrameInfo(
             name="HeaderFrame1",
