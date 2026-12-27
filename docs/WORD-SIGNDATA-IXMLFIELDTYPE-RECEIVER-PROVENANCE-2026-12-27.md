@@ -41,3 +41,10 @@ GetCaptionItems at 0x004C2B20 returns a dynamic array of TCaptionItem values and
 Static trace provenance: workflow run 52094715698, artifact 17970722702 (source head 4abf5942288deac1861e79703f1b8af3d631da6d), supplemented by workflow run 52096714330, artifact 17970328653 (source head 698fc427029507c712ecc2b34ba708f31c6cf5eb).
 
 Documentation-only. No production code, signature mappings, Writer graphics, or document content were changed. No package or final installer was built.
+## TCaptionItem layout evidence
+
+GetCaptionItems at 0x004C2B20 is declared as returning a dynamic array of TCaptionItem. Its entry copies eight 32-bit words from the input element into a local 32-byte block (0x004C2B3D–0x004C2B4A), then constructs an object through class reference 0x0062FB64 at 0x004C2B6B and populates it through several helper calls. The interface/class identity behind that class reference must be resolved from its RTTI/VMT before using it as the GetCaptionItemFont receiver.
+
+GetCaptionItemFont's first parameter is declared TCaptionItem and is used as a vtable receiver at [EBP+0x08]. This is a concrete type/call-frame mismatch with AddImagesToDoc's TD32 final parameter name IXMLFieldType. The same pointer value is forwarded, but whether it is an interface pointer, an object pointer, or a record containing an object pointer is not yet established.
+
+IXMLItemType (IID 0958d056-f66b-4b2f-b967-2fe2897409ce; VTable 0x00476994; IOffset 0x50) is a candidate because GetCaptionItems constructs TXMLItemType objects, but the direct runtime join from that constructor to AddImagesToDoc/GetCaptionItemFont has not been proven. Keep it as a trace target only.
