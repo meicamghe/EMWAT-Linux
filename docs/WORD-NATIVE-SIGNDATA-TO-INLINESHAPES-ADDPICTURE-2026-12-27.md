@@ -266,3 +266,11 @@ The latest `GetCaptionItemFont`/`GetXmlFieldInfo` call-boundary trace closes the
 This proves that the signData-derived path list is consumed as Word picture filenames within the same field-processing call, and that the native code also selects a signText entry by a string-key comparison. It does not prove which of multiple reverse-iterated paths becomes which Writer graphic after DOCX import. Do not use reverse order or the RTL separator as signer identity.
 
 Trace provenance: `GetCaptionItemFont`/`GetXmlFieldInfo`/`StrToAlign` artifact 17974018261, run 52104343511; native source input `analysis-input/EmwatMethods.bpl1`. The exact WordXP Range/InlineShapes member crosswalk is documented above.
+## Case-insensitive signer-end field identity validation
+
+The exact TextFrame field-end candidate now compares the `SignOfSignerEndN` name case-insensitively, matching the native `CompareText` behavior used by the Word field-key join. A unit test covers differing case between the imported custom field name and the graphic's coincident-field metadata.
+
+Validation on code head `ea0fc3497e5eb43193ba1e45790ea064e20b7a86`:
+- Focused signature contract suite: **122 passed**, workflow run `52103214361`.
+- Real LibreOffice 26.2.7.3 UNO integration: **54 passed**, including `test_inspect_text_frame_nested_field_and_graphic_without_values` and `test_two_signer_cached_includepicture_anchors_map_independently`, workflow run `52103214226`.
+- These tests validate structural candidate detection and fail-closed behavior; they do not enable production graphic replacement.
