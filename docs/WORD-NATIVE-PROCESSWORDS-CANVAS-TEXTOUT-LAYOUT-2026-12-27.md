@@ -35,9 +35,11 @@ This is a concrete native caption-rendering algorithm and narrows the Linux pari
 
 ## Output path boundary
 
-`GetCaptionItemFont` calls `ProcessWords` at `0x004C2259`. Immediately before that call, at `0x004C224B`, it invokes slot `+0x0C` on the object in `[EBP-0x24]`, passing index EBX and an output string pointer `[EBP-0x10C]`. The same object is queried through slot `+0x14` for a count earlier in the loop. The object is constructed from class reference `[0x0062F810]` at `0x004C1AC2`; its concrete class and interface/property names are not yet established.
+`GetCaptionItemFont` constructs the object at `[EBP-0x24]` using class reference `[0x0062F810]` at `0x004C1AC2`. The package-import crosswalk identifies that class reference as `System.Classes.TStringList`. Later, the method obtains a string from the list through slot `+0x0C` at `0x004C224B`, with index EBX and output pointer `[EBP-0x10C]`; the same list's count is queried through slot `+0x14`.
 
-The returned indexed string is passed in EDX to `ProcessWords`. `ProcessWords` preserves entry EDX in `[EBP-0x1C]`, copies it into `[EBP-0xE4]`, and passes it to `TImageEnIO.SaveToFileJpeg`. This narrows the destination's origin to a caption-related indexed collection item supplied by `GetCaptionItemFont`; it is not constructed inside `ProcessWords`. The exact collection type, item semantics, and whether the value is a fully qualified filename or another path-like value remain unresolved. It is not the text value written by the separately traced Word `Field.Result.Text` path.
+The list is populated in the same method: after each accepted segment is passed to `Createtiff.PrintWordDoc` at `0x004C1BD9` (or `0x004C1CAA` in the second branch), the returned temporary-path string in `[EBP-0x0C]` is added to the `TStringList` through slot `+0x3C` at `0x004C1C01` / `0x004C1CD2`. Later, the indexed list item is passed in EDX to `ProcessWords` at `0x004C2259`; `ProcessWords` forwards it to `TImageEnIO.SaveToFileJpeg`.
+
+This establishes the concrete path chain: accepted signData segment → `Createtiff.PrintWordDoc` temporary path → `TStringList.Add` → `TStringList.Strings[index]` → `ProcessWords` → `SaveToFileJpeg`. The exact semantic type/format of the temporary-path value and its eventual Word consumer are still unresolved. It is not the text value written by the separately traced Word `Field.Result.Text` path.
 
 ## Scope limits
 
