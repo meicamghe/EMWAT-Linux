@@ -61,3 +61,12 @@ Validation:
 - Full Python bridge workflow run 52096714329: success.
 
 This remains structural diagnostic evidence only. Same-frame co-residence can produce a review-only candidate; it does not establish signer identity or authorize automatic graphic replacement.
+## Native Word InlineShape insertion boundary now proven
+
+The later same-day native trace resolves the Word-side insertion operation that was previously open. In `GetXmlFieldInfo`, the native code prepares a Word `InlineShapes.AddPicture` call, using the selected signData path as `FileName`, then calls `InlineShape.Select`. The exact Office 10 WordXP typelib crosswalk and the staged argument stack are recorded in `WORD-NATIVE-SIGNDATA-TO-INLINESHAPES-ADDPICTURE-2026-12-27.md`.
+
+This strengthens the native-to-Writer comparison: the Windows side creates a real inline picture at a `Document.Range` computed from the field/shape scan; the Linux side detects actual Writer graphics anchored in a specific TextFrame and can emit a review-only candidate when exactly one `SignOfSignerEndN` marker and exactly one graphic co-reside in that frame.
+
+These are still not a proven one-to-one mapping. The Word trace includes both primary-footer DOCPROPERTY field scanning and primary-header Shape/TextFrame range discovery; the selected Word Range's story/semantic identity has not yet been joined to a specific Writer TextFrame. TextFrame co-residence is a structural candidate, not signer authorization. No automatic mapping or graphic mutation is enabled.
+
+Latest Writer identity validation remains: LibreOffice 25.2.3.2 direct UNO probe (same-frame proxy identity true; distinct same-text frame false), with GitHub UNO integration and focused signature contract tests successful on commit `b87feb03afb0bcb932a0fcf43cd29e73e6fb613d` (runs `52098158511` and `52098158636`).
