@@ -36,6 +36,17 @@ jobs:
             analysis-input/EmwatMethods.bpl1 analysis-output/undelphi \
             2>&1 | tee analysis-output/undelphi/build-and-probe.log
 
+      - name: Upload early Delphi RTTI metadata snapshot
+        uses: actions/upload-artifact@v4
+        with:
+          name: emwat-undelphi-rtti-snapshot
+          path: |
+            analysis-output/undelphi/undelphi-report.md
+            analysis-output/undelphi/rea-method-seeds.tsv
+            analysis-output/undelphi/input-sha256.txt
+          if-no-files-found: error
+          retention-days: 30
+
       - name: Install PE analysis dependencies
         uses: actions/setup-python@v5
         with:
