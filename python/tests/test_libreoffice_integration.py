@@ -1977,6 +1977,10 @@ class LibreOfficeIntegrationTests(unittest.TestCase):
                     "SignOfSignerEnd0",
                 )
                 self.assertEqual(
+                    inspected_frame.contained_text_fields[0].relative_text_length_chars,
+                    len("private-field-value"),
+                )
+                self.assertEqual(
                     other_frame.contained_text_fields[0].custom_property_name,
                     "OtherFrameMarker",
                 )
@@ -1992,7 +1996,7 @@ class LibreOfficeIntegrationTests(unittest.TestCase):
                 self.assertEqual(len(mapping_report.candidates), 1)
                 self.assertEqual(
                     mapping_report.candidates[0].match_kind,
-                    "text_frame_co_residence_review",
+                    "text_frame_end_anchor_offset",
                 )
                 self.assertEqual(
                     mapping_report.candidates[0].writer_text_frame_name,
