@@ -39,11 +39,12 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          for target in 0x00403498 0x004034E8 0x00401358 0x004013E8; do
+          for target in 0x00403498 0x004034E8 0x00401358 0x004013E0 0x004013E8 0x004013F0 0x00401420 0x00401478; do
             addr=${target#0x}
             python tools/trace_pe_target.py analysis-input/EmwatMethods.bpl1 "${target}" "parallel-re/signature-strtoalign/helper-${addr}.md" 700 ret
             python tools/trace_td32_callers.py analysis-input/EmwatMethods.bpl1 "${target}" "parallel-re/signature-strtoalign/helper-callers-${addr}.md"
           done
+          python tools/scan_bpl_package_imports.py analysis-input/EmwatMethods.bpl1 0x0062EC48 0x0062EC1C 0x0062EC60 0x0062EC68 > parallel-re/signature-strtoalign/runtime-helper-package-imports.md
           python tools/scan_pe_pointer_refs.py analysis-input/EmwatMethods.bpl1 0x004C2EFC parallel-re/signature-strtoalign/StrToAlign-pointer-refs.md
           python tools/scan_td32_indirect_vtable_calls.py analysis-input/EmwatMethods.bpl1 parallel-re/signature-strtoalign/WordXP-range-and-textframe-slots.md 0x34 0x50 0x88 0x90 0x164 0x180 --modules=ScanRequestXML
       - name: Upload trace evidence
