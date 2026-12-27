@@ -33,7 +33,7 @@ For each path, the code copies the path into a local string and makes an indirec
 - Output: interface pointer stored in `[EBP-0x4A8]`.
 - Follow-up: calls slot `+0x34` on that returned interface at `0x004BE6DB`.
 
-The same receiver/slot family appears earlier in the loop at `0x004BE5C4` and `0x004BE607`, with output interface temporaries `[EBP-0x464]` and `[EBP-0x46C]`. The exact interface type and method names for `+0x164` and the returned object's `+0x28/+0x30/+0x34` calls remain unresolved.
+The same receiver/slot family appears earlier in the loop at `0x004BE5C4` and `0x004BE607`, with output interface temporaries `[EBP-0x464]` and `[EBP-0x46C]`. The exact interface type and method names for `+0x164` and the returned object's `+0x28/+0x30/+0x34` calls remain unresolved. The WordXP wrapper crosswalk shows `TWordDocument.Get_Paragraphs` using document-interface slot `+0x70` (wrapper VA `0x0042B41D`). Since the `[EBP-0x04]` receiver in this routine is the Word document interface passed from `TWordViewer+0x48`, the `[EBP-0x0C]` object is a strong `Document.Paragraphs`-collection candidate. However, the subsequent `+0x164` call's path-string argument does not fit an obvious Paragraphs collection member, so this receiver/method association remains provisional rather than a resolved AddPicture mapping.
 
 The routine then obtains another interface chain from `[EBP-0x04]` using slots `+0x20` and `+0x3C` at `0x004BE71C` and `0x004BE72D`. It invokes slot `+0x144` on the resulting interface at `0x004BE740`, passing the literal at `0x004BFA0C`, decoded as a space followed by U+200F RIGHT-TO-LEFT MARK. Immediately after that operation, it logs `image[%d] added.` at `0x004BE76C`.
 
@@ -49,8 +49,8 @@ This is the first direct trace evidence connecting a generated JPEG path to a Wo
 
 ## Next proof targets
 
-1. Resolve the interface returned by the `[EBP-0x04] +0x20` and then `+0x3C` sequence.
-2. Resolve the interface created at `[EBP-0x0C]` through the earlier `[EBP-0x04] +0x70` call, including its exact type and `+0x164` method.
+1. Verify the runtime interface identity behind `[EBP-0x04]` and the interface returned by its `+0x70` getter; reconcile the provisional `Document.Paragraphs` crosswalk with the path-bearing `+0x164` call.
+2. Resolve the interface returned by the `[EBP-0x04] +0x20` and then `+0x3C` sequence, including the `+0x144` RTL-marker call.
 3. Crosswalk the returned interface's `+0x34` call and the RTL-marker interface's `+0x144` call against the Office XP typelib.
 4. Only then bind each generated JPEG path to the exact Word field/result and same-document Writer anchor. Keep signer identity unknown unless explicit same-document signer metadata and the exact field-anchor association are both established.
 
