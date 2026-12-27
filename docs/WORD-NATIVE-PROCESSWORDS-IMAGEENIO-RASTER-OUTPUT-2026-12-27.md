@@ -28,6 +28,17 @@ The decoded call boundary gives this concrete sequence:
 
 This proves that `ProcessWords` creates an ImageEnIO object, attaches a bitmap, and saves a JPEG to a path supplied by its caller. It is the strongest direct evidence so far for the native caption-raster output stage.
 
+## Resolved caller-supplied output-path origin
+
+A later completed trace of `GetCaptionItemFont` (workflow run `52075875816`, artifact `17962702059`) resolves the source of the path passed to `ProcessWords`:
+
+- `[0x0062F810]` is the imported `System.Classes.TStringList` class reference used to construct the object at `0x004C1AC2`.
+- Accepted signData segments are passed to `Createtiff.PrintWordDoc` at `0x004C1BD9` / `0x004C1CAA`, which returns a temporary-path string.
+- That path is added to the TStringList at `0x004C1C01` / `0x004C1CD2`.
+- The indexed string is retrieved from the same list at `0x004C224B` and passed to `ProcessWords` at `0x004C2259`.
+
+See `docs/WORD-NATIVE-SIGNDATA-TO-PROCESSWORDS-TEMP-PATH-CHAIN-2026-12-27.md` for the complete call-boundary sequence. Thus the destination is a generated temporary path returned by the native segment transformation, not an arbitrary path assembled by ProcessWords.
+
 ## What this does not prove
 
 - The decoded boundary does not by itself prove the bitmap's pixel contents or which exact `TBitmap` producer populated it. The bitmap is constructed and attached; its full producer/assignment path still needs to be followed.
