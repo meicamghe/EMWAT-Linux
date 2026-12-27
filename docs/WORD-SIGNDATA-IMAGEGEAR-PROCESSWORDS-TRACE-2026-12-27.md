@@ -41,6 +41,12 @@ Linux must preserve the two distinct stages:
 
 `LibreOfficeAdapter._apply_staged_signature_graphics` therefore remains fail-closed with `skipped_no_exact_mapping`. A staged-segment index, a temporary filename, or a Writer twin occurrence is not sufficient signer or anchor identity. No production Writer image mutation is enabled.
 
+## Consequence for the Linux implementation
+
+The Windows sequence is now materially clearer: the decoded `signData` segment is first written as a UnicodeString payload to a temporary path; the native renderer then configures a `TFont` from `TCaptionItem`, measures and positions text, draws it through `TCanvas.TextOut` onto a `TBitmap`, and saves the bitmap as JPEG to that same path. Therefore the `.jpg` filename created by `PrintWordDoc` is only a temporary path convention until `ProcessWords` completes. The decoded segment bytes must not be treated as a finished JPEG or inserted directly into Writer. The exact serialization mapping from each decoded segment to the `TCaptionItem` text/metadata remains to be proven; the rendering operation itself is now established.
+
+This changes the likely Linux implementation target from “insert each decoded segment as an image” to “reproduce the native caption/font/layout rasterization, then associate each rendered output with the exact Word field and Writer anchor.” No such production renderer or image mutation has been enabled yet.
+
 ## Next trace targets
 
 1. Trace the remaining Word field consumer and the exact mapping from each generated JPEG to its Word field and Writer anchor; the bitmap's text-rendering operation is now resolved.
