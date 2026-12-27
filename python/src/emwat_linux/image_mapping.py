@@ -69,18 +69,21 @@ def _anchor_marker_kind(field_name: str) -> str | None:
     }.get(compact)
 
 
-def _text_frame_co_residence_candidate(
+def _text_frame_sign_end_candidate(
     catalog: WriterDocumentCatalog, member: str
-) -> tuple[tuple[str, str] | None, bool]:
-    """Return one exact same-frame signer-field/graphic pair, or ambiguity.
+) -> tuple[tuple[str, str, str] | None, bool]:
+    """Match one exact field-end anchor in a TextFrame, else review co-residence.
 
-    Co-residence is review evidence only: it does not authorize replacing a
-    graphic, and multiple matching frames or graphics remain ambiguous.
+    The native Word path places an InlineShape at Field.Result.End + 1. Writer
+    exposes the equivalent frame-local boundary as the custom field's start
+    offset plus its visible result length. Exact boundary matches can safely
+    distinguish multiple signer images in one frame. If that length/boundary
+    is unavailable, the weaker same-frame candidate remains review-only.
     """
     marker_kind = _anchor_marker_kind(member)
     if marker_kind is None:
         return None, False
-    matching_frames: list[object] = []
+    matching_frames: list[tuple[object, object]] = []
     ambiguous = False
     for frame in catalog.text_frame_details:
         matching_fields = tuple(
@@ -92,14 +95,38 @@ def _text_frame_co_residence_candidate(
         if len(matching_fields) > 1:
             ambiguous = True
         elif matching_fields:
-            matching_frames.append(frame)
+            matching_frames.append((frame, matching_fields[0]))
     if len(matching_frames) > 1:
         ambiguous = True
     if ambiguous:
         return None, True
     if not matching_frames:
         return None, False
-    frame = matching_frames[0]
+
+    frame, field = matching_frames[0]
+    if not frame.name:
+        return None, True
+    field_start = field.relative_start_offset
+    field_length = field.relative_text_length_chars
+    if field_start is not None and field_length is not None:
+        field_end = field_start + field_length
+        exact_graphics = tuple(
+            graphic
+            for graphic in frame.contained_graphic_objects
+            if graphic.relative_start_offset == field_end
+        )
+        if len(exact_graphics) > 1:
+            return None, True
+        if len(exact_graphics) == 1:
+            graphic_name = exact_graphics[0].name
+            if not graphic_name:
+                return None, True
+            return (
+                frame.name,
+                graphic_name,
+                "text_frame_end_anchor_offset",
+            ), False
+
     if len(frame.contained_graphic_objects) > 1:
         return None, True
     if not frame.contained_graphic_objects:
@@ -107,7 +134,11 @@ def _text_frame_co_residence_candidate(
     graphic_name = frame.contained_graphic_objects[0].name
     if not graphic_name:
         return None, True
-    return (frame.name, graphic_name), False
+    return (
+        frame.name,
+        graphic_name,
+        "text_frame_co_residence_review",
+    ), False
 
 
 def _field_anchor_end_offset(field) -> int | None:
@@ -429,26 +460,28 @@ def inspect_word_image_mapping(
             and not field_ambiguous
             and len(candidate_pairs) <= 1
         ):
-            frame_candidates: list[tuple[str, str, str]] = []
+            frame_candidates: list[tuple[str, str, str, str]] = []
             frame_ambiguous = False
             for member in mapping_members:
-                pair, is_ambiguous = _text_frame_co_residence_candidate(
+                pair, is_ambiguous = _text_frame_sign_end_candidate(
                     catalog, member
                 )
                 frame_ambiguous = frame_ambiguous or is_ambiguous
                 if pair is not None:
-                    frame_name, graphic_name = pair
-                    frame_candidates.append((member, frame_name, graphic_name))
+                    frame_name, graphic_name, match_kind = pair
+                    frame_candidates.append(
+                        (member, frame_name, graphic_name, match_kind)
+                    )
             if frame_ambiguous or len(frame_candidates) > 1:
                 field_ambiguous = True
             elif len(frame_candidates) == 1:
-                member, frame_name, graphic_name = frame_candidates[0]
+                member, frame_name, graphic_name, match_kind = frame_candidates[0]
                 matches.append(ImageStructureCandidate(
                     field_index,
                     field.field_id,
                     member,
                     graphic_name,
-                    "text_frame_co_residence_review",
+                    match_kind,
                     writer_text_frame_name=frame_name,
                 ))
 
