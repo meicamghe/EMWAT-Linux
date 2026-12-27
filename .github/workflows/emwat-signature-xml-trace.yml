@@ -227,13 +227,13 @@ jobs:
             --offsets 0x04 0x08 0x0C 0x10 0x14 0x18 0x1C 0x20 0x24 0x28 0x2C
           python tools/trace_delphi_interfaces.py analysis-input/EmwatMethods.bpl1 \
             parallel-re/signature-xml/document-cproperty-interfaces.md
-      - name: Inspect XML field and caption class VMT tail slots
+      - name: Inspect concrete XML field and caption class VMT heads
         shell: bash
         run: |
           # The interface tables identify both WordConfigRequestXML and
           # WordRequestXML implementations. Dump the corresponding concrete
-          # class VMT tails so +0xB0/+0xB4/+0xB8/+0xC0 are not inferred from
-          # interface-table slots or TD32 labels alone.
+          # class VMT tails to verify class identities and leading VMT metadata. Do not treat
+          # addresses beyond the VMT's published structure as method slots.
           targets=(
             "0x004751E4 xml-field-type-wordconfig"
             "0x00617854 xml-field-type-wordrequest"
@@ -245,15 +245,14 @@ jobs:
           for item in "${targets[@]}"; do
             read -r address name <<< "$item"
             python tools/inspect_delphi_vmt_address.py analysis-input/EmwatMethods.bpl1 \
-              "$address" "parallel-re/signature-xml/${name}-vmt-tail.md" \
-              --slots=0xA8:0xE0
+              "$address" "parallel-re/signature-xml/${name}-vmt-head.md"
           done
 
-      - name: Upload targeted XML class VMT tail snapshot
+      - name: Upload targeted XML class VMT head snapshot
         uses: actions/upload-artifact@v4
         with:
-          name: emwat-xml-vmt-tail
-          path: parallel-re/signature-xml/*-vmt-tail.md
+          name: emwat-xml-vmt-heads
+          path: parallel-re/signature-xml/*-vmt-head.md
           if-no-files-found: error
           retention-days: 30
 
