@@ -1908,7 +1908,10 @@ class LibreOfficeIntegrationTests(unittest.TestCase):
             try:
                 document = handle.document
                 user_properties = document.getDocumentProperties().getUserDefinedProperties()
+                user_properties.addProperty("SignOfSignerStart0", 0, "start-value-0")
                 user_properties.addProperty("SignOfSignerEnd0", 0, "private-field-value")
+                user_properties.addProperty("SignOfSignerStart1", 0, "start-value-1")
+                user_properties.addProperty("SignOfSignerEnd1", 0, "private-field-value-1")
                 user_properties.addProperty("OtherFrameMarker", 0, "other-private-value")
 
                 frame = document.createInstance("com.sun.star.text.TextFrame")
@@ -1924,11 +1927,38 @@ class LibreOfficeIntegrationTests(unittest.TestCase):
 
                 frame_text = frame.getText()
                 frame_text.setString("same frame content")
-                field = document.createInstance("com.sun.star.text.TextField.DocInfo.Custom")
-                field.setPropertyValue("Name", "SignOfSignerEnd0")
-                field_cursor = frame_text.createTextCursor()
-                field_cursor.gotoEnd(False)
-                frame_text.insertTextContent(field_cursor, field, False)
+                def insert_custom_field(text_object, field_name):
+                    field = document.createInstance(
+                        "com.sun.star.text.TextField.DocInfo.Custom"
+                    )
+                    field.setPropertyValue("Name", field_name)
+                    cursor = text_object.createTextCursor()
+                    cursor.gotoEnd(False)
+                    text_object.insertTextContent(cursor, field, False)
+                    return field
+
+                def insert_frame_graphic(text_object):
+                    graphic = document.createInstance(
+                        "com.sun.star.text.TextGraphicObject"
+                    )
+                    graphic.setPropertyValue("GraphicURL", png_path.as_uri())
+                    graphic.setPropertyValue(
+                        "AnchorType",
+                        uno.Enum("com.sun.star.text.TextContentAnchorType", "AS_CHARACTER"),
+                    )
+                    graphic.setPropertyValue("Width", 1000)
+                    graphic.setPropertyValue("Height", 1000)
+                    cursor = text_object.createTextCursor()
+                    cursor.gotoEnd(False)
+                    text_object.insertTextContent(cursor, graphic, False)
+                    return graphic
+
+                insert_custom_field(frame_text, "SignOfSignerStart0")
+                insert_custom_field(frame_text, "SignOfSignerEnd0")
+                first_graphic = insert_frame_graphic(frame_text)
+                insert_custom_field(frame_text, "SignOfSignerStart1")
+                insert_custom_field(frame_text, "SignOfSignerEnd1")
+                second_graphic = insert_frame_graphic(frame_text)
 
                 # A second frame has identical text but a different field
                 # marker and no graphic. Its XText proxy must not be confused
@@ -1950,18 +1980,6 @@ class LibreOfficeIntegrationTests(unittest.TestCase):
                 second_field_cursor.gotoEnd(False)
                 second_frame_text.insertTextContent(second_field_cursor, second_field, False)
 
-                graphic = document.createInstance("com.sun.star.text.TextGraphicObject")
-                graphic.setPropertyValue("GraphicURL", png_path.as_uri())
-                graphic.setPropertyValue(
-                    "AnchorType",
-                    uno.Enum("com.sun.star.text.TextContentAnchorType", "AS_CHARACTER"),
-                )
-                graphic.setPropertyValue("Width", 1000)
-                graphic.setPropertyValue("Height", 1000)
-                graphic_cursor = frame_text.createTextCursor()
-                graphic_cursor.gotoEnd(False)
-                frame_text.insertTextContent(graphic_cursor, graphic, False)
-
                 frame_name = frame.getName()
                 second_frame_name = second_frame.getName()
                 catalog = adapter.inspect_document(handle)
@@ -1969,12 +1987,21 @@ class LibreOfficeIntegrationTests(unittest.TestCase):
                 frames_by_name = {item.name: item for item in catalog.text_frame_details}
                 inspected_frame = frames_by_name[frame_name]
                 other_frame = frames_by_name[second_frame_name]
-                self.assertEqual(len(inspected_frame.contained_text_fields), 1)
+                self.assertEqual(len(inspected_frame.contained_text_fields), 4)
                 self.assertEqual(len(other_frame.contained_text_fields), 1)
+                self.assertEqual(len(inspected_frame.contained_graphic_objects), 2)
                 self.assertEqual(len(other_frame.contained_graphic_objects), 0)
                 self.assertEqual(
-                    inspected_frame.contained_text_fields[0].custom_property_name,
-                    "SignOfSignerEnd0",
+                    {
+                        field.custom_property_name
+                        for field in inspected_frame.contained_text_fields
+                    },
+                    {
+                        "SignOfSignerStart0",
+                        "SignOfSignerEnd0",
+                        "SignOfSignerStart1",
+                        "SignOfSignerEnd1",
+                    },
                 )
                 self.assertEqual(
                     other_frame.contained_text_fields[0].custom_property_name,
@@ -1983,32 +2010,57 @@ class LibreOfficeIntegrationTests(unittest.TestCase):
                 mapping_xml = (
                     "<word-document><fields>"
                     "<field id='SignOfSignerStart0†SignOfSignerEnd0' mimetype='image/png'/>"
+                    "<field id='SignOfSignerStart1†SignOfSignerEnd1' mimetype='image/png'/>"
                     "</fields></word-document>"
                 )
                 mapping_config = parse_word_config(
                     base64.b64encode(mapping_xml.encode("utf-8")).decode("ascii")
                 )
                 mapping_report = inspect_word_image_mapping(mapping_config, catalog)
-                self.assertEqual(len(mapping_report.candidates), 1)
+                self.assertEqual(len(mapping_report.candidates), 2)
                 self.assertEqual(
-                    mapping_report.candidates[0].match_kind,
-                    "text_frame_field_end_anchor",
+                    {item.match_kind for item in mapping_report.candidates},
+                    {"text_frame_field_end_anchor"},
                 )
                 self.assertEqual(
-                    mapping_report.candidates[0].writer_text_frame_name,
-                    frame_name,
+                    {item.writer_text_frame_name for item in mapping_report.candidates},
+                    {frame_name},
+                )
+                candidates_by_member = {
+                    item.matched_member: item for item in mapping_report.candidates
+                }
+                graphics_by_name = {
+                    item.name: item for item in inspected_frame.contained_graphic_objects
+                }
+                self.assertEqual(
+                    set(candidates_by_member),
+                    {"SignOfSignerEnd0", "SignOfSignerEnd1"},
                 )
                 self.assertEqual(
-                    mapping_report.candidates[0].writer_graphic_name,
-                    inspected_frame.contained_graphic_objects[0].name,
+                    {
+                        member: candidate.writer_graphic_name
+                        for member, candidate in candidates_by_member.items()
+                    },
+                    {
+                        "SignOfSignerEnd0": first_graphic.getName(),
+                        "SignOfSignerEnd1": second_graphic.getName(),
+                    },
                 )
                 self.assertEqual(
-                    inspected_frame.contained_graphic_objects[0].coincident_field_names,
+                    graphics_by_name[first_graphic.getName()].coincident_field_names,
                     ("SignOfSignerEnd0",),
                 )
+                self.assertEqual(
+                    graphics_by_name[second_graphic.getName()].coincident_field_names,
+                    ("SignOfSignerEnd1",),
+                )
                 self.assertEqual(mapping_report.ambiguous_image_field_indices, ())
-                self.assertIsNotNone(
-                    inspected_frame.contained_text_fields[0].relative_start_offset
+                self.assertEqual(mapping_report.unmatched_image_field_indices, ())
+                self.assertTrue(
+                    all(
+                        field.relative_start_offset is not None
+                        for field in inspected_frame.contained_text_fields
+                    )
                 )
                 portion_diagnostics = []
                 paragraph_enumeration = frame_text.createEnumeration()
@@ -2025,16 +2077,16 @@ class LibreOfficeIntegrationTests(unittest.TestCase):
                 global_graphic_names = tuple(catalog.graphic_objects)
                 self.assertEqual(
                     len(inspected_frame.contained_graphic_objects),
-                    1,
+                    2,
                     msg=(
                         f"portion_diagnostics={portion_diagnostics!r}; "
                         f"global_graphic_names={global_graphic_names!r}"
                     ),
                 )
-                inspected_graphic = inspected_frame.contained_graphic_objects[0]
-                self.assertTrue(inspected_graphic.graphic_data_available)
-                self.assertIsNotNone(inspected_graphic.relative_start_offset)
-                self.assertIsInstance(inspected_graphic.relative_start_offset, int)
+                for inspected_graphic in inspected_frame.contained_graphic_objects:
+                    self.assertTrue(inspected_graphic.graphic_data_available)
+                    self.assertIsNotNone(inspected_graphic.relative_start_offset)
+                    self.assertIsInstance(inspected_graphic.relative_start_offset, int)
                 self.assertNotIn("private-field-value", repr(inspected_frame))
                 self.assertNotIn(png_path.as_uri(), repr(inspected_frame))
             finally:
