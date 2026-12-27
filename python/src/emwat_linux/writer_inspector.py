@@ -640,8 +640,100 @@ def _enumeration_items(
     return tuple(items)
 
 
+def _same_uno_identity(left: object, right: object) -> bool:
+    """Compare UNO object identity rather than proxies' Python wrapper identity."""
+    try:
+        import uno
+
+        return bool(uno.areSame(left, right))
+    except Exception:
+        try:
+            return bool(left == right)
+        except Exception:
+            return left is right
+
+
+def _frame_graphics_from_document(
+    document: object, frame_text: object, warnings: list[str]
+) -> tuple[WriterTextFrameGraphicInfo, ...]:
+    """Find document graphics whose actual anchor XText is this frame's XText."""
+    try:
+        container = document.getGraphicObjects()
+        names = tuple(sorted(str(name) for name in container.getElementNames()))
+    except Exception:
+        warnings.append("text_frame_graphic_container_unavailable")
+        return ()
+
+    graphics: list[WriterTextFrameGraphicInfo] = []
+    for name in names:
+        prefix = "text_frame_graphic"
+        try:
+            graphic = container.getByName(name)
+            anchor = graphic.getAnchor()
+            anchor_text = anchor.getText()
+            if not _same_uno_identity(anchor_text, frame_text):
+                continue
+            property_names = tuple(sorted(
+                str(item.Name)
+                for item in graphic.getPropertySetInfo().getProperties()
+            ))
+        except Exception:
+            warnings.append("text_frame_graphic_anchor_unavailable")
+            continue
+
+        def read(name: str) -> object | None:
+            if name not in property_names:
+                return None
+            try:
+                return graphic.getPropertyValue(name)
+            except Exception:
+                warnings.append(f"{prefix}_{name.lower()}_unavailable")
+                return None
+
+        size = read("Size")
+        width = getattr(size, "Width", None) if size is not None else None
+        height = getattr(size, "Height", None) if size is not None else None
+        width = width if type(width) is int else None
+        height = height if type(height) is int else None
+        graphic_url = read("GraphicURL")
+        graphic_url_kind = None
+        if isinstance(graphic_url, str):
+            lowered = graphic_url.casefold()
+            if not graphic_url:
+                graphic_url_kind = "empty"
+            elif lowered.startswith("vnd.sun.star.graphicobject:"):
+                graphic_url_kind = "embedded"
+            elif lowered.startswith("file:"):
+                graphic_url_kind = "file"
+            elif lowered.startswith("data:"):
+                graphic_url_kind = "data"
+            elif lowered.startswith("private:"):
+                graphic_url_kind = "private"
+            else:
+                graphic_url_kind = "other"
+        graphic_data = read("Graphic")
+        visible_value = read("Visible")
+        anchor_type_value = read("AnchorType")
+        graphics.append(WriterTextFrameGraphicInfo(
+            name=name,
+            property_names=property_names,
+            anchor_type=_safe_enum_name(anchor_type_value),
+            width=width,
+            height=height,
+            visible=visible_value if isinstance(visible_value, bool) else None,
+            graphic_url_kind=graphic_url_kind,
+            graphic_data_available=(
+                graphic_data is not None if "Graphic" in property_names else None
+            ),
+            relative_start_offset=_anchor_offset_in_text(
+                frame_text, graphic, prefix, warnings
+            ),
+        ))
+    return tuple(graphics)
+
+
 def _text_frame_content_details(
-    frame_text: object, warnings: list[str]
+    document: object, frame_text: object, warnings: list[str]
 ) -> tuple[tuple[WriterTextFrameFieldInfo, ...], tuple[WriterTextFrameGraphicInfo, ...]]:
     """Inventory only field identity and graphic structure inside one text frame."""
     fields: list[WriterTextFrameFieldInfo] = []
@@ -767,6 +859,13 @@ def _text_frame_content_details(
                         frame_text, graphic, prefix, warnings
                     ),
                 ))
+    # Writer does not expose every anchored graphic as a TextPortion in all
+    # frame/anchor combinations. Supplement portion enumeration by comparing
+    # each document graphic's actual anchor XText identity with this frame.
+    for graphic in _frame_graphics_from_document(document, frame_text, warnings):
+        key = (graphic.name, graphic.relative_start_offset)
+        if not any((item.name, item.relative_start_offset) == key for item in graphics):
+            graphics.append(graphic)
     return tuple(fields), tuple(graphics)
 
 
@@ -807,7 +906,7 @@ def _text_frame_details(
             contained_graphics: tuple[WriterTextFrameGraphicInfo, ...] = ()
             if frame_text is not None:
                 contained_fields, contained_graphics = _text_frame_content_details(
-                    frame_text, warnings
+                    document, frame_text, warnings
                 )
             details.append(WriterTextFrameInfo(
                 name=name,
