@@ -70,3 +70,15 @@ This strengthens the native-to-Writer comparison: the Windows side creates a rea
 These are still not a proven one-to-one mapping. The Word trace includes both primary-footer DOCPROPERTY field scanning and primary-header Shape/TextFrame range discovery; the selected Word Range's story/semantic identity has not yet been joined to a specific Writer TextFrame. TextFrame co-residence is a structural candidate, not signer authorization. No automatic mapping or graphic mutation is enabled.
 
 Latest Writer identity validation remains: LibreOffice 25.2.3.2 direct UNO probe (same-frame proxy identity true; distinct same-text frame false), with GitHub UNO integration and focused signature contract tests successful on commit `b87feb03afb0bcb932a0fcf43cd29e73e6fb613d` (runs `52098158511` and `52098158636`).
+## Fixture-backed Writer field-end and TextFrame crosswalk validation
+
+The Writer-side mapping now has two complementary real-LibreOffice fixture proofs, both read-only:
+
+1. `test_two_signer_cached_includepicture_anchors_map_independently` builds a DOCX with two explicit `DOCPROPERTY SignOfSignerStartN/SignOfSignerEndN` twin pairs and nested cached `INCLUDEPICTURE` graphics. After import through LibreOffice, each graphic's `anchor_start_offset` equals the corresponding `SignOfSignerEndN` field's `anchor_start_offset + anchor_text_length_chars`. `inspect_word_image_mapping` returns two distinct `twin_end_anchor_offset` candidates, one for each signer. The mapping is based on the exact named field-result end boundary, not graphic order or collection index.
+2. `test_inspect_text_frame_nested_field_and_graphic_without_values` builds two TextFrames with identical text. Only the first contains `SignOfSignerEnd0` and one graphic; the second contains a different marker and no graphic. The inspector associates the graphic only with its actual owning TextFrame, and the mapping inventory emits one `text_frame_co_residence_review` candidate for that frame.
+
+These fixture results align with the native Word trace: native code matches the DOCPROPERTY key, derives a picture-placement Start from the Word Field result end plus one, and inserts through `Range.InlineShapes.AddPicture`. The fixture proves the corresponding Writer-side end-anchor pattern can be detected, including two signers, but it does not prove that every real Almas document uses this exact exported structure or that all TextFrame/header/footer variants are covered.
+
+Validation on code commit `6337da65477c9d8a406353ef0fa29130ad3ea8ac`: LibreOffice UNO integration succeeded, 54 tests passed (run `52099651088`); signature-image focused tests succeeded (run `52099651194`); Python bridge succeeded (run `52099651091`); Word print-refresh trace succeeded (run `52099651117`).
+
+Both candidate types remain diagnostic. No production graphic replacement was enabled; the exact real-document occurrence crosswalk and round-trip acceptance remain required before mutation.
