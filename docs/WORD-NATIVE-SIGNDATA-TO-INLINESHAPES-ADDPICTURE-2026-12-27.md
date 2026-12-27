@@ -274,3 +274,14 @@ Validation on code head `ea0fc3497e5eb43193ba1e45790ea064e20b7a86`:
 - Focused signature contract suite: **122 passed**, workflow run `52103214361`.
 - Real LibreOffice 26.2.7.3 UNO integration: **54 passed**, including `test_inspect_text_frame_nested_field_and_graphic_without_values` and `test_two_signer_cached_includepicture_anchors_map_independently`, workflow run `52103214226`.
 - These tests validate structural candidate detection and fail-closed behavior; they do not enable production graphic replacement.
+## Explicit descriptor-to-signText key join
+
+The signData descriptor and its matching signText child are now joined by native XML attributes, not by order:
+
+- The current `WordConfigRequestXML.IXMLFieldType` descriptor exposes its `id` through the var-string accessor at interface slot `+0xAC` (TD32 label `Set_Id`).
+- The captions collection item exposes its `type` through `IXMLAttributeType +0xAC` (TD32 label `Set_Type_`); the code compares it case-insensitively with `signText`.
+- For a `signText` item, `IXMLAttributeType +0xB4` (TD32 label `Set_FieldId`) returns its `fieldId`; the code compares that value case-insensitively with the current `IXMLFieldType.id`.
+
+Thus the same-document match is `type == signText && fieldId == currentField.id`. The matching signText item index is retained and passed to `StrToAlign` alongside the current path-list index. This proves the metadata association, but not yet the individual path-to-Word-InlineShape-to-Writer-graphic occurrence mapping.
+
+See `WORD-SIGNDATA-IXMLFIELDTYPE-RECEIVER-PROVENANCE-2026-12-27.md` for the interface/IID and call-boundary evidence. A dedicated StrToAlign/Range-bound trace is now running to resolve how the two indices and the dynamic Word Range bounds are used.
