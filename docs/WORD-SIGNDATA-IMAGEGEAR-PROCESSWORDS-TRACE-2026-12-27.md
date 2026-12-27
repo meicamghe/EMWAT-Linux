@@ -41,6 +41,10 @@ Linux must preserve the two distinct stages:
 
 `LibreOfficeAdapter._apply_staged_signature_graphics` therefore remains fail-closed with `skipped_no_exact_mapping`. A staged-segment index, a temporary filename, or a Writer twin occurrence is not sufficient signer or anchor identity. No production Writer image mutation is enabled.
 
+## TWordViewer data members at the native boundary
+
+The TD32 class-field table independently names the relevant viewer members: `TWordViewer+0xE8 = FieldsList`, `+0xEC = ImgFieldsList`, and `+0xF4 = SignData`. `GetCaptionItemFont` reads `SignData` from `[ESI+0xF4]` at `0x004C1A18` and `0x004C1B0B`. Its `TCaptionItem` argument is a separate typed input supplied through `AddImagesToDoc`; the native renderer uses that record's font/style/text metadata while processing the viewer's SignData string. The current trace does not yet prove the exact serialization relationship between each SignData segment and each TCaptionItem record, so no signer or segment-to-caption identity is inferred.
+
 ## Consequence for the Linux implementation
 
 The Windows sequence is now materially clearer: the decoded `signData` segment is first written as a UnicodeString payload to a temporary path; the native renderer then configures a `TFont` from `TCaptionItem`, measures and positions text, draws it through `TCanvas.TextOut` onto a `TBitmap`, and saves the bitmap as JPEG to that same path. Therefore the `.jpg` filename created by `PrintWordDoc` is only a temporary path convention until `ProcessWords` completes. The decoded segment bytes must not be treated as a finished JPEG or inserted directly into Writer. The exact serialization mapping from each decoded segment to the `TCaptionItem` text/metadata remains to be proven; the rendering operation itself is now established.
