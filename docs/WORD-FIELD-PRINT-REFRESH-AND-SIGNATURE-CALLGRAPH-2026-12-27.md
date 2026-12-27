@@ -91,3 +91,14 @@ The follow-up artifact `emwat-wordxp-dispatch-trace` (run `52063251134`, source 
 - The scan found no direct callers of this wrapper other than the wrapper-internal call from its own body; the separately named `TfrmImageTools.InsertPicture` belongs to `TImageEnMView` in the image-tools UI and is not a Word document insertion API.
 
 This correction strengthens the existing boundary: no proven Word picture insertion API has yet been located in the traced signature path. Continue from the exact Word Field result/path and the `Fields.Update` refresh behavior; do not infer InlineShapes use from TD32 names. The artifact is trace evidence only; it does not establish a `signData` segment-to-Writer-anchor mapping.
+
+
+### Dispatch helper resolution for the wrapper correction
+
+The companion COM-helper artifact `emwat-wordxp-com-helper-trace` (run `52063754143`, completed successfully) resolves the helper thunks used by this wrapper:
+
+- `0x00403488` jumps through IAT `0x0062F3E4` to `rtl230.bpl!@System@Variants@@DispInvoke`.
+- `0x00403510` jumps through IAT `0x0062F3A0` to `rtl230.bpl!@System@Variants@@VarFromDisp`.
+- `0x00403528` jumps through IAT `0x0062F394` to `rtl230.bpl!@System@Variants@@OleVarFromVar`.
+
+Therefore the `0x0042CA50` wrapper is using Delphi's generic Variant/IDispatch invocation machinery; its TD32 name alone is not an authoritative interface contract. This is consistent with the `AttachedTemplate` dispatch descriptor cross-identification above. The helper mapping is based on the Delphi BPL package-IAT crosswalk, not the ordinary PE import directory.
