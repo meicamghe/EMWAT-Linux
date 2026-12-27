@@ -91,7 +91,7 @@ def _text_frame_sign_end_candidate(
             field
             for field in frame.contained_text_fields
             if field.custom_property_name is not None
-            and _anchor_marker_kind(field.custom_property_name) == marker_kind
+            and field.custom_property_name.casefold() == member.casefold()
         )
         if len(matching_fields) > 1:
             ambiguous = True
