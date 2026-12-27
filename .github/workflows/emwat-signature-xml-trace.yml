@@ -271,12 +271,14 @@ jobs:
             python tools/trace_pe_target.py analysis-input/EmwatMethods.bpl1 \
               "$target" "parallel-re/signature-xml/xml-field-type-$suffix.md" 64 ret || true
           done
-      - name: Trace IXMLFieldType and IXMLAttributeType var-string accessors
+      - name: Trace IXMLFieldType and IXMLAttributeType property accessors
         shell: bash
         run: |
           targets=(
             0x004784B8 0x004785E8 0x00478730 0x00478880 0x00478B10
-            0x0047901C 0x00479284
+            0x0047901C 0x0047914C 0x00479284 0x004793C4 0x00479534
+            0x004795E4 0x00479698 0x004790CC 0x00479200 0x0047933C
+            0x00479494
           )
           for target in "${targets[@]}"; do
             suffix="${target#0x}"
