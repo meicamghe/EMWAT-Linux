@@ -72,6 +72,14 @@ The next decisive step is to identify:
 
 Until that is proven, retain `Field.Result.Start - 42` as a strong, falsifiable candidate—not an accepted mapping.
 
+## Caller-side uncertainty and a rejected shortcut
+
+The caller at `GetCaptionItemFont+0x78` (`0x004C1A38`) performs an indirect call through slot `+0x38` on the object stored at `[EBP-0x18]`, with an output-interface local at `[EBP-0x3C]` and an integer argument. That output local is later passed as `GetXmlFieldInfo`'s stack receiver candidate at `[EBP+0x1C]`.
+
+The class/interface identity of `[EBP-0x18]` and the returned IID at `[EBP-0x3C]` remain unresolved. The TD32 symbol `TXMLCaptionType.Get_Item` at `0x0047A52C` is **not** enough to identify this indirect call: its direct-caller scan found no direct CALL xrefs, and its decoded body does not visibly consume the mangled integer argument. Do not equate it with the `+0x38` call without a VMT/receiver crosswalk.
+
+The decisive next step remains identifying the actual receiver VTable and output IID at `0x004C1A38`; only then can the WordXP Field candidate be accepted or rejected.
+
 ## Implementation boundary
 
 The WordXP `Range.InlineShapes.AddPicture` insertion path and same-document DOCPROPERTY-to-signData path association remain separately proven by the existing native trace. This candidate only narrows the TextFrame/Range boundary. It does not identify a Writer frame or graphic by ordinal, image size, technical suffix, or visual position.
