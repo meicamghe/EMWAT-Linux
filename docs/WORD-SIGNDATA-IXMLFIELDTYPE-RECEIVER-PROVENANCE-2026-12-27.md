@@ -53,14 +53,16 @@ Within one `GetCaptionItemFont` invocation:
 2. Accepted signData segments pass through `Createtiff.PrintWordDoc`; returned temporary paths are added to the invocation's local `TStringList` at 0x004C1C01 or 0x004C1CD2.
 3. The routine enumerates the document's caption collection from the root document interface `[ESI+0x40]`. It selects the item whose type/name string compares equal to the literal `signText`, then compares a string property returned from that item with the current `IXMLFieldType.Get_Id` result using `CompareText`. The exact semantic name of that child-item property remains unresolved.
 4. On a match, it stores the matched signText item index in `[EBP-0x2A]`. The later call to `StrToAlign` at 0x004C2156 receives both the current path-list index EBX and that matched signText index.
-5. The same EBX is then used to retrieve the path from the local TStringList at 0x004C224B, and that path is passed to `ProcessWords` at 0x004C2259.
+5. The same EBX is then used to retrieve the path from the local TStringList at 0x004C224B, and that path is passed to `ProcessWords` at 0x004C2259. The same local TStringList is then passed from this GetCaptionItemFont invocation into the later GetXmlFieldInfo call at 0x004C2329.
 
 This is a string-key-based signText association within the same field-processing invocation, not an assumption based on image order. The exact semantic name of the signText child's compared property and the interpretation of values returned by `StrToAlign` remain separate from the proven key/index hand-off.
 
 ## Remaining boundary
 
+Cross-stage Word insertion is now confirmed by the companion GetXmlFieldInfo trace: its `[EBP+0x10]` parameter is the same `TStringList`; it iterates from `Count-1` down to zero, retrieves each indexed WideString path, calls `Range.Get_InlineShapes` at 0x004BED60, then calls `InlineShapes.AddPicture` at 0x004BED74. The Range object is prepared earlier from `Document.Range(Start, End)` at 0x004BE8E0. Thus the signData-derived list is consumed as Word picture filenames in this branch; insertion order is reverse list-index order, but final visual order is not inferred.
+
 Still not proven by this trace alone:
-- Whether every generated JPEG becomes exactly one Word InlineShape in all document cases; the separate WordXP trace establishes the `Range.InlineShapes.AddPicture` call boundary and the field-result range preparation.
+- Whether every generated path succeeds as exactly one Word InlineShape in every document case; the traced loop proves the AddPicture call sequence, not successful COM insertion for all possible inputs.
 - Whether a real Almas-produced DOCX always imports into Writer with the same field-end/graphic-anchor structure as the synthetic two-signer integration fixture.
 - A production-safe one-to-one mapping for multiple JPEG paths associated with one signer field. The current Linux candidate logic fails closed when the frame has multiple or unassociated graphics; review-only candidates do not authorize mutation.
 
