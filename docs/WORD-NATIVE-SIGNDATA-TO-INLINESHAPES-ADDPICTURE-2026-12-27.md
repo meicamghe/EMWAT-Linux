@@ -168,3 +168,12 @@ This distinction matters: do not label the second bound as another Word field's 
 ## Post-insertion behavior
 
 After `InlineShapes.AddPicture` returns the new `InlineShape` in `[EBP-0x10]`, the code immediately calls `InlineShape.Select` at `0x004BED8F`. It then obtains `Document.Application` through `_Document+0x20`, obtains the Application selection through `+0x3C`, and continues the per-image loop. The loop walks the TStringList entries in reverse index order (count-1 down to 0) and emits the native log `image[%d] added.` for each processed item. This confirms the native path is a repeated real Word InlineShape insertion operation, not just staging or a diagnostic count.
+
+
+## Full native raster-to-Word chain and Linux parity requirement
+
+Combining the previously traced `GetCaptionItemFont`/`ProcessWords` boundary with the current `GetXmlFieldInfo` consumer gives the complete native path:
+
+`signData segment → Createtiff.PrintWordDoc temporary file → TStringList path entry → ProcessWords → TBitmap/Canvas text rasterization → TImageEnIO.SaveToFileJpeg(same path) → GetXmlFieldInfo TStringList item → Document.Range → Range.InlineShapes.AddPicture(FileName)`.
+
+Therefore the file inserted by Word `AddPicture` is the JPEG produced by `ProcessWords`, not the original opaque signData segment. The `.jpg` suffix on the earlier temporary file is not proof that its pre-ProcessWords bytes are already a valid JPEG. Linux parity must reproduce the rasterization/JPEG stage (including the caption text, font, style, sizing and layout inputs) and validate the resulting image bytes before any Writer insertion. The current Linux adapter's fail-closed `skipped_no_exact_mapping` remains correct; the existing raw staging layer must not be reinterpreted as the final picture payload.
