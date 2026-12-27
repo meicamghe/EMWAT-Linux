@@ -109,3 +109,22 @@ The stack at `0x004BECF0–0x004BED74` now resolves exactly against the typelib 
 - Immediately after insertion, `0x004BED89` calls the returned `InlineShape` through slot `+0x8C`; the exact `InlineShape` typelib maps this to `InlineShape.Select`.
 
 This closes the native Word insertion operation through the returned picture object. It still does not identify which Writer text-frame/graphic object corresponds to this selected Word InlineShape. Do not map the selected shape by collection ordinal or turn the numeric Word range into a Writer offset without a same-document fixture-backed crosswalk.
+
+
+## Additional range-discovery branch: primary footer fields
+
+The same `GetXmlFieldInfo` procedure also has a separate, typelib-resolved path at `0x004BCB97–0x004BCBF0`:
+
+| Native call site | Receiver / slot | Office 10 WordXP member |
+|---|---|---|
+| `0x004BCB99` | `_Document +0x70` | `Document.Sections` |
+| `0x004BCBA7` | `Sections +0x40` | `Sections.Item(1)` |
+| `0x004BCBB5` | `Section +0x38` | `Section.Footers` |
+| `0x004BCBC3` | `HeadersFooters +0x30` | `Footers.Item(1)` (primary footer) |
+| `0x004BCBD1` | `HeaderFooter +0x28` | `HeaderFooter.Range` |
+| `0x004BCBDF` | `Range +0x88` | `Range.Fields` |
+| `0x004BCBF0` | `Fields +0x28` | `Fields.Count` |
+
+This means the function does not inspect only the primary header text frame: it also enumerates fields in the first section's primary footer. The header-shape/TextFrame branch and the footer-Fields branch are both real native paths in the same method. The later selected numeric range and picture insertion still require a complete control-flow join to determine which footer field or header shape supplied the final Start/End pair for a particular signData item.
+
+Do not simplify this to "the signature is in the header" or "the signature is in the footer." The evidence shows both structural collections are scanned; the selected story and its exact Writer counterpart remain unresolved.
