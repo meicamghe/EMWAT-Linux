@@ -65,11 +65,11 @@ The completed Word field-refresh trace for source commit `2eb6ee4` provides the 
 - It initializes the result byte to `0xFF`, the no-match sentinel.
 - It walks records from index zero upward.
 - Each record is 16 bytes; the first managed-string pointer is loaded from `viewer+0xE8 + index*16`.
-- The candidate key is compared with the caller-supplied key through helper `0x00403248`; its zero return is treated as a match. The thunk resolves through IAT `0x0062F2F4`, but the exact imported RTL symbol and its case/locale semantics are not yet established.
+- The candidate key is compared with the caller-supplied key through helper `0x00403248`; its zero return is treated as a match. The BPL package-import crosswalk resolves this thunk through IAT `0x0062F2F4` to `rtl230.bpl!@System@Sysutils@CompareText$qqrx20System@UnicodeStringt1`. Therefore this key match uses Delphi `CompareText` semantics (case-insensitive UnicodeString comparison), not a bytewise or case-sensitive comparison.
 - A zero comparison result stores the current index and exits immediately.
 - If no record matches, the function returns `0xFF`.
 
-This confirms the Word-field-to-record association is comparison-key-based and first-match, not Word Fields enumeration order. Until the imported comparison routine is identified, do not call the comparison case-sensitive or case-insensitive. It also exposes a collision risk: duplicate keys resolve to the first record; the routine itself does not reject duplicates. The helper is an imported thunk; the new CI trace now resolves the package import behind IAT `0x0062F2F4` so the comparison semantics can be named only after that result is inspected.
+This confirms the Word-field-to-record association is comparison-key-based and first-match, not Word Fields enumeration order. The comparison is case-insensitive; do not assume locale-invariant behavior beyond the imported `CompareText` routine's documented semantics. It also exposes a collision risk: duplicate keys resolve to the first record; the routine itself does not reject duplicates. The imported comparison identity is now resolved by the package-import crosswalk. The separate helper `0x004013E0` used to obtain the `+0xE8` dynamic-array bound is still pending its adjacent IAT mapping.
 
 ### WordAppDocumentBeforeClose is the bridge into GetXmlFieldInfo
 
@@ -98,3 +98,13 @@ The call sequence proves the path string is handed into a downstream object oper
 ### Safety boundary
 
 Do not use the first-match behavior as signer identity. Duplicate keys, missing metadata, and the still-unresolved path-to-picture/Writer-anchor mapping must remain fail-closed. No production code was changed.
+
+
+## Runtime import crosswalk refinement (artifact 17963911217)
+
+The exact import map now resolves two previously anonymous helper thunks:
+
+- `0x00403248 → IAT 0x0062F2F4 → rtl230.bpl!@System@Sysutils@CompareText`. This confirms the field-key scan is case-insensitive at the Delphi UnicodeString comparison layer. It returns zero for a match; the caller stops on the first zero result.
+- `0x00401358 → IAT 0x0062ECAC → rtl230.bpl!@System@@WStrFromUStr`. The indexed TStringList value is converted from UnicodeString to WideString before the downstream interface call at slot `+0x164`.
+
+The thunk at `0x004013E8` resolves to `@System@@DynArrayHigh` through IAT `0x0062EC64`. The separate call at `0x004013E0` in `CollectFieldsSets` uses the adjacent thunk/IAT and is being resolved separately; do not conflate the two.
