@@ -110,7 +110,10 @@ def _text_frame_sign_end_candidate(
     exact_graphics = tuple(
         graphic
         for graphic in frame.contained_graphic_objects
-        if field.custom_property_name in graphic.coincident_field_names
+        if any(
+            name.casefold() == field.custom_property_name.casefold()
+            for name in graphic.coincident_field_names
+        )
     )
     if len(exact_graphics) > 1:
         return None, True
