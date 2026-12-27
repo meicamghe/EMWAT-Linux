@@ -43,7 +43,7 @@ Linux must preserve the two distinct stages:
 
 ## Next trace targets
 
-1. Resolve the bitmap/canvas helper thunks (`0x00404544`, `0x00404654`) and the remaining canvas virtual slot `+0x90` to determine the exact draw operation and full bitmap pixel-generation behavior.
+1. Trace the remaining Word field consumer and the exact mapping from each generated JPEG to its Word field and Writer anchor; the bitmap's text-rendering operation is now resolved.
 2. Trace the output-path list construction and the native image-field consumer after `ProcessWords`.
 3. Establish the exact Word `Field` and its result/picture association, then match it to the same-document Writer anchor offsets.
 4. Keep signer identity unknown unless explicit same-document signer metadata and exact field-anchor association are both present.
