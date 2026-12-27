@@ -60,6 +60,8 @@ The adjacent RTTI records define the renderer's text model:
 
 The Windows sequence is now materially clearer: the decoded `signData` segment is first written as a UnicodeString payload to a temporary path; the native renderer then configures a `TFont` from `TCaptionItem`, measures and positions text, draws it through `TCanvas.TextOut` onto a `TBitmap`, and saves the bitmap as JPEG to that same path. Therefore the `.jpg` filename created by `PrintWordDoc` is only a temporary path convention until `ProcessWords` completes. The decoded segment bytes must not be treated as a finished JPEG or inserted directly into Writer. The exact serialization mapping from each decoded segment to the `TCaptionItem` text/metadata remains to be proven; the rendering operation itself is now established.
 
+In the traced `ProcessWords` call chain, no ImageEnIO `LoadFromFile`/`LoadFromStream` operation is present: it constructs a fresh `TBitmap`, attaches it to `TImageEnIO`, sets DPI, and calls `SaveToFileJpeg`. Thus the prior bytes written to the temporary path are not consumed as a source image by this routine; the path is reused as the generated JPEG destination. This conclusion is scoped to the traced native path, not every possible image path in the application.
+
 This changes the likely Linux implementation target from “insert each decoded segment as an image” to “reproduce the native caption/font/layout rasterization, then associate each rendered output with the exact Word field and Writer anchor.” No such production renderer or image mutation has been enabled yet.
 
 ## Next trace targets
