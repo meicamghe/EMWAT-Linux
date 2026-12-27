@@ -24,9 +24,10 @@ Byte-level callsite evidence:
 - `GetFieldIndexInList` calls `FillImgFldsForPrint` at `0x004CB361`.
 - `FillImgFldsForPrint` calls `GetXmlFieldInfo` at `0x004CCE8D`; it then selects a branch that calls `FillTextField` at `0x004CCF04` or `0x004CCF5B`.
 - `FillTextField` dispatches empty and `text/plain` descriptors to `FillImageField`, as documented in the earlier control-flow correction.
-- `FillImgFldsForPrint` receives a Word `Fields` interface and makes indirect calls through that receiver's slots `+0x28`, `+0x38`, and `+0x40`. This is direct evidence that the print-time path enumerates/queries Word field objects. The exact member names for those collection slots are not assigned here without the matching `WordXP.pas` Fields interface declaration crosswalk.
+- `FillImgFldsForPrint` receives a typed Word `Fields` interface. At `0x004CCE15`, `+0x28` returns the collection count; at `0x004CCE55`, `+0x38` takes the one-based index and returns the `Field` interface. The returned Field then exposes `Field.Code` at `+0x28`, followed by `Range.Text` at `+0x1C`.
+- At the end of the same procedure, `0x004CCFBB` calls the original Fields receiver at `+0x40`, with no explicit input arguments and a 32-bit return-value output pointer. Given the typed receiver, its adjacent Count/Item calls, the Fields interface IID `00020930-0000-0000-C000-000000000046`, and Microsoft's documented no-argument `Fields.Update()` method returning Long, this is a high-confidence cross-identification as `Fields.Update`.
 
-This is a native print-preparation/field-refresh path. It is **not** evidence that the code invokes the Word `Fields.Update` method: no such method call has been identified in this trace. The earlier broad symbol search for `Update` included unrelated Excel wrappers and must not be used to claim a Word Fields.Update call.
+This is now direct evidence that the print-time path calls Word's `Fields.Update` after processing the collection. This does not establish that every updated field is an `INCLUDEPICTURE` field or that a specific staged `signData` segment becomes a particular Writer graphic.
 
 ## Finding 2 — native image preparation is a separate branch
 
@@ -65,7 +66,7 @@ No direct trace yet joins a particular decoded `signData` segment or generated o
 
 ## Remaining proof targets
 
-- Resolve the exact WordXP `Fields` collection slots `+0x28`, `+0x38`, and `+0x40` from the exact interface declaration and correlate the item returned by the collection with the field code/result.
+- Resolve the remaining WordXP collection member used at `GetFieldIndexInList +0xDC` and correlate it with the descriptor refresh flow; do not conflate it with the now cross-identified `Fields.Update` at `FillImgFldsForPrint +0x40`.
 - Trace the concrete field-code read and check whether the image-bearing field code is `INCLUDEPICTURE` (or another field type) whose result contains the generated temporary-file path.
 - Trace the ImageGear object receiver and exact load/process/save methods in `GetCaptionItemFont`; distinguish source `signData`, helper output, and `SaveToFileJpeg` output.
 - Find the consumer that turns the generated file path into the displayed Word image. Do not use the TD32 `Get_InlineShapes` label: its call descriptor was independently decoded as an `AttachedTemplate` property-put, not an InlineShapes getter.
@@ -75,3 +76,7 @@ No direct trace yet joins a particular decoded `signData` segment or generated o
 The source artifact's XML trace job completed successfully on `db385fd...`. A new focused workflow, `.github/workflows/emwat-signature-word-field-refresh-trace.yml`, has been added on the PR branch to re-run the print-refresh and native-image call graph against the current head. At the time this note was written, no workflow run for the new head had been returned by the GitHub Actions run query; this note does not claim that new workflow has passed.
 
 No package/release workflow is requested or enabled by this work. PR #81 remains Draft/open and unmerged.
+
+## Follow-up crosswalk (2026-12-27)
+
+The completed print-refresh trace on commit `2e59e49809f794c56123122469abea3806dc8ed0` is recorded in [WORD-FIELDS-COLLECTION-AND-FIELD-CODE-READ-CROSSWALK-2026-12-27.md](WORD-FIELDS-COLLECTION-AND-FIELD-CODE-READ-CROSSWALK-2026-12-27.md). It distinguishes `Fields.Update` (+0x40 on the collection receiver in `FillImgFldsForPrint`) from `Field.Result` (+0x40 on individual Field receivers in `FillPrintDocFields`). See Microsoft Learn: [Fields interface](https://learn.microsoft.com/en-us/dotnet/api/microsoft.office.interop.word.fields?view=word-pia) and [Fields.Update](https://learn.microsoft.com/en-us/office/vba/api/word.fields.update).
