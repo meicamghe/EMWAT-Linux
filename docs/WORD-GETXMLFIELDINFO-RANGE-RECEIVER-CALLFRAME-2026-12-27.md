@@ -66,9 +66,9 @@ The local `[EBP-0x60]` source chain begins with the `_Document` interface, not a
 - The callee prologue saves `EDX` to `[EBP-0x04]` (`0x004BCABC`).
 - At `0x004BCB99`, the code dispatches slot `+0x70` on `[EBP-0x04]`.
 - The WordXP wrapper `TWordDocument.Get_Paragraphs` at `0x0042B3EC` dispatches the same `_Document` slot `+0x70`; this identifies the call as `Document.Paragraphs`.
-- The returned interface is then traversed through slots `+0x40`, `+0x38`, `+0x30`, `+0x28`, `+0x88`, and `+0x28`; the last call writes the scalar at `[EBP-0x60]`.
+- The returned interfaces are then traversed through slots `+0x40`, `+0x38`, `+0x30`, `+0x28`, `+0x88`, and `+0x28`. The output local `[EBP-0x60]` was initialized with `rtl230.bpl!IntfClear` before this chain; the exact return type and final getter semantics are not yet established.
 
-This proves that the range-bound scalar is derived through a `Document.Paragraphs` object chain. The exact returned interface IIDs and meanings of the subsequent slots are still being crosswalked; do not yet label `[EBP-0x60]` as a paragraph index, field offset, or `Field.Result` position. The new WordXP dispatch trace now includes `TParagraphs`, `TParagraph`, and `TRange` wrappers to resolve this chain.
+This proves that the value later used to prepare the Range arguments is obtained through a `Document.Paragraphs` object chain. It does **not** yet prove that `[EBP-0x60]` is a paragraph index, a field offset, a Range endpoint, or a `Field.Result` position. Although the code later feeds this local through `OleVarFromInt` after adding 1 or subtracting `0x2A`, its source object's semantic identity remains unresolved. The new WordXP dispatch trace now includes `TParagraphs`, `TParagraph`, and `TRange` wrappers to resolve this chain.
 ## Superseding correction — TWordDocument.Range wrapper is one-argument
 
 The fresh WordXP wrapper trace at `0x004314D0–0x0043154F` resolves TD32 symbol `TWordDocument.Range$qqrrx17System@OleVariantt1`. Its actual ABI is a one-explicit-argument convenience wrapper with an interface result:
