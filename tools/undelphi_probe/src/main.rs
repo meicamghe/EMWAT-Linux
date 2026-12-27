@@ -145,11 +145,12 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
                     .unwrap_or_else(|| format!("type-ref 0x{:X}", field.type_ref));
                 writeln!(
                     report,
-                    "  - [{:?}] `+0x{:X}` `{}`: `{}`",
+                    "  - [{:?}] `+0x{:X}` `{}`: `{}` (type-ref=`0x{:08X}`)",
                     field.visibility,
                     field.offset,
                     field.name(),
-                    ty
+                    ty,
+                    field.type_ref
                 )?;
             }
         }
