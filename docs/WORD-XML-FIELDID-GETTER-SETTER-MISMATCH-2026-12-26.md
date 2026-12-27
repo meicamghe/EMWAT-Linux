@@ -76,3 +76,15 @@ Keep the existing fail-closed policy:
 3. Find the native consumer of the relevant `IXMLFieldType.Id` value and compare it with the `signText` node lookup in the same document.
 4. Use a paired native capture to validate the actual attribute/value on a document containing multiple signers.
 
+
+
+## Independent rerun confirmation — 2026-12-27
+
+A fresh explicit FieldId trace completed successfully on the same source head ca27d7ca0b5523fd455b67715be04324867d1974 (run 52064214409, artifact 17957148481, emwat-explicit-fieldid-contract). The rerun emitted full procedure bodies for both copies of the generated XML class:
+
+- WordResponseXML.TXMLAttributeType.Get_FieldId at 0x00479200 still passes the literal at 0x00479278 to the generic XML getter 0x0044B4C0; that literal is type.
+- WordResponseXML.TXMLAttributeType.Set_FieldId at 0x00479284 still passes the literal at 0x0047932C through the DOM setter path 0x0044B488; that literal is fieldId.
+- The parallel GScanPreview.WordRequestXML.TXMLAttributeType copy repeats the same behavior at 0x0061AFD0 (getter literal type) and 0x0061B054 (setter literal fieldId).
+- The artifact's interface table lists the same IID cbe7001d-902b-4edd-80a7-048e49c6bbd6 for the two module-local TXMLAttributeType implementations. This is a class/interface-table observation, not proof that the two objects share runtime identity or that the accessor slots are resolved.
+
+This independent rerun confirms the accessor-body asymmetry is reproducible in both module copies. It does not resolve the actual IXMLAttributeType slot mapping, the helper's runtime DOM semantics, or any signer/image identity relationship. The fail-closed Linux policy remains unchanged.
