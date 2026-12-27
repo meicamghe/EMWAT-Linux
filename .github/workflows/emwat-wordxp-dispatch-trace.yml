@@ -36,7 +36,7 @@ jobs:
           # do not name the receiver methods or establish the returned IID.
           python tools/scan_td32_indirect_vtable_calls.py analysis-input/EmwatMethods.bpl1 \
             parallel-re/wordxp-dispatch/getxml-document-property-slots.md \
-            0x2C8 0x164 0x17C 0x88 0x34 --modules=Wordviewer
+            0x2C8 0x164 0x17C 0x88 0x34 --modules=ScanRequestXML
       - name: Trace WordXP wrapper bodies in parallel
         shell: bash
         run: |
