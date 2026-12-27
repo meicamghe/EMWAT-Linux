@@ -130,3 +130,15 @@ The native path consumer's Range construction now has a stronger receiver crossw
 The code stages `n+1` and `n-0x2A` as OleVariants. Matching the direct call's stack layout with the generated `TWordDocument.Range` wrapper at `0x004314D0` establishes the formal order: `Start = n+1`, `End = n-0x2A`, where `n = Field.Result.End`. This is a reversed pair (Start is 43 greater than End). Microsoft documents the API order as `Range(Start, End)`; whether Word normalizes this particular reversed call to a collapsed insertion point, and at which position, still requires runtime confirmation. Do not silently normalize it in Linux code. This supersedes any earlier suggestion that the value was `Field.Result.Start - 42` or that this specific Range-bound value came from the separate `Document.Paragraphs/TabStops` traversal.
 
 Evidence and exact call frames: `WORD-GETXMLFIELDINFO-RANGE-RECEIVER-CALLFRAME-2026-12-27.md`.
+## Exact multi-segment insertion iteration
+
+The final Word picture insertion loop at `0x004BECD3–0x004BEE09` confirms that the per-field `TStringList` is consumed from the last item to the first:
+
+- `0x004BECD3–0x004BECDE`: obtains `TStringList.Count`, then initializes `EBX = Count - 1`; zero-count exits.
+- `0x004BED2E–0x004BED36`: reads `Strings[EBX]` from the same list and converts the item to `WideString`.
+- `0x004BED60`: invokes `Range.Get_InlineShapes` on the previously constructed Word Range.
+- `0x004BED74`: invokes `InlineShapes.AddPicture` with that path and the three optional parameters prepared as `EmptyParam`.
+- `0x004BED8F`: selects the returned InlineShape through its typed `Select` slot.
+- The loop then performs the native separator operation and decrements `EBX` at `0x004BEE08` before continuing at `0x004BECE7`.
+
+This establishes reverse list traversal for the native Word insertion sequence. It is **not** a signer identity rule: Linux must not assign signer identities from reverse path order, list ordinal, InlineShape ordinal, or Writer graphic enumeration. The exact per-path-to-Writer-graphic occurrence join remains open.
