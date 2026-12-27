@@ -10,6 +10,7 @@ from emwat_linux.word_assets import (
     build_writer_graphic_updates,
     build_staged_writer_graphic_updates,
     inspect_word_assets,
+    select_sign_text_caption_item_for_segment,
 )
 from emwat_linux.word_config import parse_word_config
 
@@ -149,6 +150,21 @@ class WordAssetMappingTests(unittest.TestCase):
         self.assertEqual(metadata.occurrence_text_lengths, (0, 4))
         self.assertEqual(len(metadata.caption_items), 1)
         self.assertEqual(metadata.caption_items[0].text, "سلام")
+        self.assertEqual(
+            tuple(item.source_child_index for item in metadata.caption_item_slots),
+            (0, 1),
+        )
+        self.assertEqual(
+            tuple(item.text for item in metadata.caption_item_slots),
+            ("", "سلام"),
+        )
+        self.assertEqual(metadata.caption_items[0].source_child_index, 1)
+        self.assertIsNone(select_sign_text_caption_item_for_segment(metadata, 0))
+        self.assertEqual(
+            select_sign_text_caption_item_for_segment(metadata, 1).text,
+            "سلام",
+        )
+        self.assertIsNone(select_sign_text_caption_item_for_segment(metadata, 2))
 
     def test_parses_native_sign_text_caption_item_properties_without_repr_leak(self):
         xml = (
@@ -178,6 +194,7 @@ class WordAssetMappingTests(unittest.TestCase):
         self.assertEqual(item.font_size_ltr, "10")
         self.assertEqual(item.align, "right")
         self.assertEqual(item.valign, "middle")
+        self.assertEqual(item.source_child_index, 0)
         self.assertNotIn("نام امضاکننده", repr(inventory.sign_text_fields))
 
     def test_prefers_native_field_id_over_twin_field_name_base(self):

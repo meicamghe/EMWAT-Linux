@@ -87,6 +87,7 @@ class SignTextCaptionItem:
     font_size_ltr: str | None = None
     align: str | None = None
     valign: str | None = None
+    source_child_index: int = -1
 
 
 @dataclass(frozen=True)
@@ -97,6 +98,7 @@ class SignTextFieldMetadata:
     occurrence_text_lengths: tuple[int, ...]
     matching_image_field_indices: tuple[int, ...]
     caption_items: tuple[SignTextCaptionItem, ...] = field(default=(), repr=False)
+    caption_item_slots: tuple[SignTextCaptionItem, ...] = field(default=(), repr=False)
 
 
 @dataclass(frozen=True)
@@ -260,7 +262,11 @@ def _xml_node_value(node: ET.Element, name: str, *, prefer_node_text: bool = Fal
     return None
 
 
-def _parse_sign_text_caption_item(node: ET.Element) -> SignTextCaptionItem:
+def _parse_sign_text_caption_item(
+    node: ET.Element,
+    *,
+    source_child_index: int = -1,
+) -> SignTextCaptionItem:
     return SignTextCaptionItem(
         text=_xml_node_value(node, "Text", prefer_node_text=True) or "",
         font_name_rtl=_xml_node_value(node, "fontNameRTL"),
@@ -271,6 +277,7 @@ def _parse_sign_text_caption_item(node: ET.Element) -> SignTextCaptionItem:
         font_size_ltr=_xml_node_value(node, "fontSizeLTR"),
         align=_xml_node_value(node, "Align"),
         valign=_xml_node_value(node, "VAlign"),
+        source_child_index=source_child_index,
     )
 
 
@@ -278,18 +285,14 @@ def _inspect_sign_text_fields(
     config: WordDocumentConfig,
     decoded_fields: Sequence[object],
 ) -> tuple[SignTextFieldMetadata, ...]:
-    """Inventory explicit fieldId/signText join candidates and nested counts only.
+    """Inventory signText children and explicit fieldId join candidates.
 
-    Native GetCaptionItemFont enumerates signText items and compares one
-    returned item property with a property on the current TCaptionItem
-    receiver. The exact XML attribute keys and IID transitions remain under
-    trace. This parser-level explicit fieldId join is candidate-only, not a
-    signer-identity assignment. The parser does not
-    equate the XML `id` attribute or a Start/End marker-derived name with the
-    native property. It records a candidate only when the same image field
-    carries an exact explicit `fieldId` attribute; absent that evidence, the
-    candidate list stays empty. This report never pairs payload segments or
-    chooses Writer graphics.
+    Native GetCaptionItemFont selects a direct signText child by the accepted
+    temporary-path index, then skips that child if its Text is empty. Preserve
+    every original child slot here; the compact caption_items tuple mirrors
+    the native non-empty TCaptionItems output. Explicit fieldId-to-image-field
+    matches remain candidate-only and never assign signer identity or Writer
+    graphic targets.
     """
     sources: list[tuple[str, str]] = []
     for index, attribute in enumerate(config.optional_attributes):
@@ -347,10 +350,15 @@ def _inspect_sign_text_fields(
             if not nested and not matches:
                 continue
             parsed_items = tuple(
-                _parse_sign_text_caption_item(child) for child in nested
+                _parse_sign_text_caption_item(
+                    child,
+                    source_child_index=child_index,
+                )
+                for child_index, child in enumerate(nested)
             )
-            # Native count gate uses ChildNodes.Count; GetCaptionItems then
-            # skips child nodes whose Text value is empty.
+            # Native path index addresses the original child slot. Native
+            # StrToAlign skips empty Text values when building its compact
+            # TCaptionItems array, but later slots must not shift left here.
             caption_items = tuple(item for item in parsed_items if item.text)
             result.append(
                 SignTextFieldMetadata(
@@ -362,9 +370,29 @@ def _inspect_sign_text_fields(
                     ),
                     matching_image_field_indices=matches,
                     caption_items=caption_items,
+                    caption_item_slots=parsed_items,
                 )
             )
     return tuple(result)
+
+
+def select_sign_text_caption_item_for_segment(
+    metadata: SignTextFieldMetadata,
+    accepted_segment_index: int,
+) -> SignTextCaptionItem | None:
+    """Select the native same-index signText child for an accepted signData path.
+
+    This preserves the source XML child index; it does not identify a signer.
+    Empty or out-of-range child slots produce no caption item.
+    """
+    if not isinstance(metadata, SignTextFieldMetadata):
+        raise TypeError("invalid_sign_text_field_metadata")
+    if type(accepted_segment_index) is not int or accepted_segment_index < 0:
+        raise ValueError("invalid_accepted_segment_index")
+    if accepted_segment_index >= len(metadata.caption_item_slots):
+        return None
+    item = metadata.caption_item_slots[accepted_segment_index]
+    return item if item.text else None
 
 
 def inspect_word_assets(
