@@ -48,6 +48,7 @@ class WriterTextFrameFieldInfo:
     supported_services: tuple[str, ...] = ()
     custom_property_name: str | None = None
     relative_start_offset: int | None = None
+    relative_text_length_chars: int | None = None
 
 
 @dataclass(frozen=True)
@@ -886,6 +887,14 @@ def _text_frame_content_details(
                     custom_name = str(field.getPropertyValue("Name"))
                 except Exception:
                     warnings.append(f"{prefix}_custom_field_name_unavailable")
+            try:
+                field_result_text = portion.getString()
+            except Exception:
+                field_result_text = None
+                warnings.append(f"{prefix}_field_result_length_unavailable")
+            field_result_length = (
+                len(field_result_text) if isinstance(field_result_text, str) else None
+            )
             fields.append(WriterTextFrameFieldInfo(
                 implementation_name=implementation,
                 supported_services=services,
@@ -893,6 +902,7 @@ def _text_frame_content_details(
                 relative_start_offset=_anchor_offset_in_text(
                     frame_text, field, prefix, warnings
                 ),
+                relative_text_length_chars=field_result_length,
             ))
 
     graphics: list[WriterTextFrameGraphicInfo] = []
