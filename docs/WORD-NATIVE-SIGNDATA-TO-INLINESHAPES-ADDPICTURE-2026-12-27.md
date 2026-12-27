@@ -252,3 +252,17 @@ An earlier sentence in step 7 above says the AddPicture return interface is stor
 
 
 **Call-frame transcription correction:** The paragraph above is the authoritative local assignment. `[EBP-0x544]` is the `InlineShapes` collection returned by `Range.Get_InlineShapes`; `[EBP-0x10]` is the returned `InlineShape` from `InlineShapes.AddPicture`. Any earlier reference in this document that assigns the AddPicture result to `[EBP-0x544]` is a transcription error. The three optional OleVariant parameters are initialized with `EmptyParam`; do not describe them as explicit True/False values.
+
+## Same-invocation signData → signText → Word InlineShape hand-off (2026-12-27)
+
+The latest `GetCaptionItemFont`/`GetXmlFieldInfo` call-boundary trace closes the native side of the path chain:
+
+1. `GetCaptionItemFont` creates the local `TStringList` from accepted `signData` segments (`Createtiff.PrintWordDoc` temp paths → `TStringList.Add` → `ProcessWords`).
+2. In the same invocation, it finds the document caption entry whose type/name string is `signText`, compares that entry's child string property against the current `IXMLFieldType.Get_Id` result with `CompareText`, and stores the matched signText item index.
+3. The matched signText item index and the current path-list index are passed together to `StrToAlign` at `0x004C2156`.
+4. The same local `TStringList` is passed to `GetXmlFieldInfo` at `0x004C2329`.
+5. In `GetXmlFieldInfo`, `[EBP+0x10]` is that `TStringList`. The routine loops from `Count-1` down to zero, retrieves each indexed WideString path at `0x004BED26–0x004BED42`, gets the Range's InlineShapes collection at `0x004BED60`, and calls `InlineShapes.AddPicture` at `0x004BED74` with that path.
+
+This proves that the signData-derived path list is consumed as Word picture filenames within the same field-processing call, and that the native code also selects a signText entry by a string-key comparison. It does not prove which of multiple reverse-iterated paths becomes which Writer graphic after DOCX import. Do not use reverse order or the RTL separator as signer identity.
+
+Trace provenance: `GetCaptionItemFont`/`GetXmlFieldInfo`/`StrToAlign` artifact 17974018261, run 52104343511; native source input `analysis-input/EmwatMethods.bpl1`. The exact WordXP Range/InlineShapes member crosswalk is documented above.
