@@ -641,7 +641,7 @@ def _enumeration_items(
 
 
 def _text_frame_content_details(
-    frame_text: object, frame_name: str, warnings: list[str]
+    frame_text: object, warnings: list[str]
 ) -> tuple[tuple[WriterTextFrameFieldInfo, ...], tuple[WriterTextFrameGraphicInfo, ...]]:
     """Inventory only field identity and graphic structure inside one text frame."""
     fields: list[WriterTextFrameFieldInfo] = []
@@ -807,7 +807,7 @@ def _text_frame_details(
             contained_graphics: tuple[WriterTextFrameGraphicInfo, ...] = ()
             if frame_text is not None:
                 contained_fields, contained_graphics = _text_frame_content_details(
-                    frame_text, name, warnings
+                    frame_text, warnings
                 )
             details.append(WriterTextFrameInfo(
                 name=name,
