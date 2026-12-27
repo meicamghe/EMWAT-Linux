@@ -36,6 +36,8 @@ jobs:
             analysis-input/EmwatMethods.bpl1 analysis-output/undelphi \
             2>&1 | tee analysis-output/undelphi/build-and-probe.log
 
+      # The probe report includes numeric extended-field type references so
+      # the WordViewer IXMLFieldType unit identity can be checked against its IID.
       - name: Upload early Delphi RTTI metadata snapshot
         uses: actions/upload-artifact@v4
         with:
