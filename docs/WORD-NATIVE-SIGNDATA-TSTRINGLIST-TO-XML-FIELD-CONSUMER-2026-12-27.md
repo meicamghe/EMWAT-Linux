@@ -108,3 +108,8 @@ The exact import map now resolves two previously anonymous helper thunks:
 - `0x00401358 → IAT 0x0062ECAC → rtl230.bpl!@System@@WStrFromUStr`. The indexed TStringList value is converted from UnicodeString to WideString before the downstream interface call at slot `+0x164`.
 
 The thunk at `0x004013E8` resolves to `@System@@DynArrayHigh` through IAT `0x0062EC64`. The separate call at `0x004013E0` in `CollectFieldsSets` uses the adjacent thunk/IAT and is being resolved separately; do not conflate the two.
+
+
+## Superseding finding — downstream consumer is Word InlineShapes.AddPicture (2026-12-27)
+
+The previously unresolved `+0x164 → +0x34` sequence is now resolved by the exact Office 10 WordXP typelib and the native call-site stack. The receiver at `0x004BE8E0` is `Document.Range(Start, End)` (Word `Range`, IID `0002095E-0000-0000-C000-000000000046`); its `+0x164` method is `Range.Get_InlineShapes`; the returned `InlineShapes` interface (IID `000209A9-0000-0000-C000-000000000046`) is called at `+0x34`, which is `InlineShapes.AddPicture(FileName, LinkToFile, SaveWithDocument, Range)`. The path from the signData TStringList is the `FileName` argument. See [`WORD-NATIVE-SIGNDATA-TO-INLINESHAPES-ADDPICTURE-2026-12-27.md`](WORD-NATIVE-SIGNDATA-TO-INLINESHAPES-ADDPICTURE-2026-12-27.md). This proves native Word picture insertion but not the exact Word Range/Field → Writer graphic-anchor crosswalk; do not activate graphic mutation until that final join is established.
