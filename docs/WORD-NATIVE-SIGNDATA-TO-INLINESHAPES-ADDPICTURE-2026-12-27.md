@@ -128,3 +128,8 @@ The same `GetXmlFieldInfo` procedure also has a separate, typelib-resolved path 
 This means the function does not inspect only the primary header text frame: it also enumerates fields in the first section's primary footer. The header-shape/TextFrame branch and the footer-Fields branch are both real native paths in the same method. The later selected numeric range and picture insertion still require a complete control-flow join to determine which footer field or header shape supplied the final Start/End pair for a particular signData item.
 
 Do not simplify this to "the signature is in the header" or "the signature is in the footer." The evidence shows both structural collections are scanned; the selected story and its exact Writer counterpart remain unresolved.
+
+
+### Word API defaults for omitted optional parameters
+
+Microsoft's Word API reference confirms that `LinkToFile` defaults to `False`, `SaveWithDocument` defaults to `False`, and omitting `Range` lets Word place the picture automatically. Because the native call passes `EmptyParam` for all three optional parameters, the source code does not explicitly request a linked image or a separate Range override. With `LinkToFile=False`, Word creates an independent copy of the file; this is consistent with the temporary source path being consumed during insertion rather than retained as a live file link. Reference: https://learn.microsoft.com/en-us/office/vba/api/word.inlineshapes.addpicture
