@@ -100,3 +100,8 @@ The mapping layer also fails closed if a frame contains an additional graphic wi
 Validation on commit `13ef349e62a03e9aa16cd91095e3690624f612c1`: focused contract suite 121 passed (run `52102953506`); LibreOffice 26.2.7.3 UNO integration suite 54 passed (run `52102953442`), including `test_inspect_text_frame_nested_field_and_graphic_without_values` with two signer pairs in one frame.
 
 The staged update builder explicitly rejects `text_frame_field_end_anchor` candidates. This is intentional: the Word field-end ↔ Writer graphic boundary is now proven, but the native TStringList path occurrence ↔ resulting graphic occurrence join is not. No automatic Writer graphic mutation is enabled.
+## Case-insensitive signer field-name comparison
+
+The exact field-end candidate now compares `custom_property_name` with each `coincident_field_names` entry using `casefold()`. This matches the native Word `CompareText` key semantics and avoids false negatives when DOCX/UNO preserves a different case spelling. A focused unit test verifies that `SignOfSignerEnd0` and `signofsignerend0` resolve to the same structural candidate.
+
+Validation: focused signature contract suite passed 122 tests on code head `ea0fc3497e5eb43193ba1e45790ea064e20b7a86` (run `52103214361`); real LibreOffice UNO integration passed 54 tests on the same production-code state (run `52103214226`).
