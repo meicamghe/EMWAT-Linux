@@ -69,7 +69,9 @@ This is the required explicit fieldId/signText metadata relation. It is independ
 - The same list is passed to `ProcessWords`, then into `FillMSWFields`; the viewer's `+0xEC` records retain the list and are linked to `+0xE8` records selected by parsed Word `DOCPROPERTY` keys.
 - `FillImgFldsForPrint` enumerates Word Fields, parses each `Field.Code`/`Range.Text`, matches the property key case-insensitively, selects the matching `+0xE8` record, and follows its link to the corresponding `+0xEC` `TStringList`.
 - The native `GetXmlFieldInfo` consumer iterates that list from `Count - 1` down to zero. Each path is used in the Word range/InlineShapes insertion path. Between pictures, the code selects the returned InlineShape and calls `Selection.InsertAfter` with a space plus U+200F RIGHT-TO-LEFT MARK.
-- In the same `GetCaptionItemFont` invocation, `StrToAlign` receives both the current path-list index `EBX` and the matched signText item index `[EBP-0x2A]`. This proves that the path-processing call carries the explicitly matched signText item index alongside the path-list index; it does not, by itself, prove which final Writer graphic corresponds to each individual path occurrence.
+- At the `GetCaptionItemFont` call site `0x004C2156`, the code passes the matched signText item index from `[EBP-0x2A]` in `EDX`, the current path-list index `EBX` in `ECX`, the viewer in `EAX`, and an output-string pointer on the stack.
+- In the `StrToAlign` prologue, `EBX := EDX` (the matched signText item index) and local byte `[EBP-0x05] := CL` (the path-list index). The function uses `EBX` to select the matched signText item from the root captions collection and uses `[EBP-0x05]` in subsequent nested collection/property calls. Thus the two indices are used together to select path-specific metadata under the already fieldId-matched signText item.
+- This proves a native fieldId → signText item → path-index metadata hand-off. The exact semantic names of the nested properties and the mapping from each processed path to its final Word InlineShape/Writer graphic occurrence remain unresolved.
 
 ## Writer-side validation and remaining boundary
 
