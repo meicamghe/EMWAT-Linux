@@ -160,7 +160,7 @@ jobs:
         run: |
           set -euo pipefail
           python tools/scan_bpl_package_imports.py analysis-input/EmwatMethods.bpl1 \
-            0x0062F2F4 0x0062F2F8 0x0062ECAC 0x0062EC64 \
+            0x0062F2F4 0x0062F2F8 0x0062ECAC 0x0062EC64 0x0062EC68 \
             > parallel-re/word-field-refresh/native-string-runtime-imports.md
       - name: Upload trace artifact
         uses: actions/upload-artifact@v4
