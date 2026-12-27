@@ -614,6 +614,21 @@ def build_staged_writer_graphic_updates(
     if not staged_segments:
         return ()
 
+    # Native Word consumes one signData TStringList from last item to first,
+    # inserting each InlineShape and a separator. Writer occurrence order is
+    # not yet proven to correspond to accepted path ordinals. Until that
+    # crosswalk is established, only a single segment per config field can be
+    # considered; its sole occurrence is necessarily index zero.
+    segment_counts: dict[int, int] = {}
+    for segment in staged_segments:
+        field_index = getattr(segment, "field_index", None)
+        if type(field_index) is int:
+            segment_counts[field_index] = segment_counts.get(field_index, 0) + 1
+    if any(count > 1 for count in segment_counts.values()):
+        raise WriterAssetMappingError(
+            "signature_multi_segment_writer_crosswalk_unproven"
+        )
+
     assets_by_index = {asset.field_index: asset for asset in inventory.images}
     if len(assets_by_index) != len(inventory.images):
         raise WriterAssetMappingError("duplicate_image_field_index")
@@ -652,6 +667,10 @@ def build_staged_writer_graphic_updates(
             or not isinstance(path_value, (str, Path))
         ):
             raise WriterAssetMappingError("invalid_staged_signature_segment")
+        if occurrence_index != 0:
+            raise WriterAssetMappingError(
+                "signature_single_segment_occurrence_not_zero"
+            )
         if parameter_id.casefold() != "signdata":
             raise WriterAssetMappingError("unexpected_staged_external_parameter")
         asset = assets_by_index.get(field_index)
