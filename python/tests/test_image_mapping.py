@@ -7,6 +7,9 @@ from emwat_linux.writer_inspector import (
     WriterDocumentCatalog,
     WriterGraphicObjectInfo,
     WriterTextFieldInfo,
+    WriterTextFrameFieldInfo,
+    WriterTextFrameGraphicInfo,
+    WriterTextFrameInfo,
 )
 
 
@@ -24,6 +27,7 @@ def catalog(
     field_offsets_by_index=None,
     field_anchor_lengths=None,
     graphic_offsets=None,
+    text_frame_details=(),
 ):
     anchor_markers = anchor_markers or {}
     field_offsets = field_offsets or {}
@@ -57,6 +61,7 @@ def catalog(
         text_fields=text_fields, custom_document_properties=(),
         custom_document_properties_in_info_order=(),
         graphic_object_details=details,
+        text_frame_details=tuple(text_frame_details),
     )
 
 
@@ -299,6 +304,94 @@ class WordImageMappingTests(unittest.TestCase):
         self.assertEqual(report.candidates[0].writer_graphic_name, "Image1")
         self.assertEqual(report.candidates[0].matched_member, "SignOfSignerEnd0")
         self.assertEqual(report.candidates[0].match_kind, "twin_end_anchor_offset")
+
+    def test_signer_field_and_single_graphic_in_same_text_frame_are_review_candidate(self):
+        frame = WriterTextFrameInfo(
+            name="HeaderFrame1",
+            property_names=("AnchorType",),
+            contained_text_fields=(
+                WriterTextFrameFieldInfo(
+                    implementation_name="com.sun.star.comp.Writer.SwXTextField",
+                    supported_services=("com.sun.star.text.TextField.DocInfo.Custom",),
+                    custom_property_name="SignOfSignerEnd0",
+                    relative_start_offset=19,
+                ),
+            ),
+            contained_graphic_objects=(
+                WriterTextFrameGraphicInfo(
+                    name="FrameImage1",
+                    property_names=("Graphic", "GraphicURL"),
+                    relative_start_offset=19,
+                ),
+            ),
+        )
+        report = inspect_word_image_mapping(
+            config("<field id='SignOfSignerStart0†SignOfSignerEnd0' mimetype='image/png'/>"),
+            catalog("FrameImage1", text_frame_details=(frame,)),
+        )
+        self.assertEqual(len(report.candidates), 1)
+        candidate = report.candidates[0]
+        self.assertEqual(candidate.writer_graphic_name, "FrameImage1")
+        self.assertEqual(candidate.matched_member, "SignOfSignerEnd0")
+        self.assertEqual(candidate.match_kind, "text_frame_co_residence_review")
+        self.assertEqual(candidate.writer_text_frame_name, "HeaderFrame1")
+        self.assertEqual(report.ambiguous_image_field_indices, ())
+        self.assertEqual(report.unmatched_image_field_indices, ())
+
+    def test_multiple_graphics_in_signer_text_frame_remain_ambiguous(self):
+        frame = WriterTextFrameInfo(
+            name="HeaderFrame1",
+            property_names=("AnchorType",),
+            contained_text_fields=(
+                WriterTextFrameFieldInfo(
+                    implementation_name="com.sun.star.comp.Writer.SwXTextField",
+                    supported_services=("com.sun.star.text.TextField.DocInfo.Custom",),
+                    custom_property_name="SignOfSignerEnd0",
+                ),
+            ),
+            contained_graphic_objects=(
+                WriterTextFrameGraphicInfo("FrameImage1", ("GraphicURL",)),
+                WriterTextFrameGraphicInfo("FrameImage2", ("GraphicURL",)),
+            ),
+        )
+        report = inspect_word_image_mapping(
+            config("<field id='SignOfSignerStart0†SignOfSignerEnd0' mimetype='image/png'/>"),
+            catalog("FrameImage1", "FrameImage2", text_frame_details=(frame,)),
+        )
+        self.assertEqual(report.candidates, ())
+        self.assertEqual(report.ambiguous_image_field_indices, (0,))
+        self.assertEqual(report.unmatched_image_field_indices, ())
+
+    def test_repeated_signer_field_across_text_frames_remains_ambiguous(self):
+        def frame(name, graphic_name):
+            return WriterTextFrameInfo(
+                name=name,
+                property_names=("AnchorType",),
+                contained_text_fields=(
+                    WriterTextFrameFieldInfo(
+                        implementation_name="com.sun.star.comp.Writer.SwXTextField",
+                        supported_services=("com.sun.star.text.TextField.DocInfo.Custom",),
+                        custom_property_name="SignOfSignerEnd0",
+                    ),
+                ),
+                contained_graphic_objects=(
+                    WriterTextFrameGraphicInfo(graphic_name, ("GraphicURL",)),
+                ),
+            )
+
+        report = inspect_word_image_mapping(
+            config("<field id='SignOfSignerStart0†SignOfSignerEnd0' mimetype='image/png'/>"),
+            catalog(
+                "FrameImage1",
+                "FrameImage2",
+                text_frame_details=(
+                    frame("HeaderFrame1", "FrameImage1"),
+                    frame("HeaderFrame2", "FrameImage2"),
+                ),
+            ),
+        )
+        self.assertEqual(report.candidates, ())
+        self.assertEqual(report.ambiguous_image_field_indices, (0,))
 
     def test_missing_docproperty_result_length_does_not_guess_end_anchor(self):
         report = inspect_word_image_mapping(
