@@ -151,3 +151,15 @@ Thus the native code does not choose the picture destination solely by field enu
 The other Range bound `[EBP-0x38]` is still produced by a separate branch in the same routine and its exact semantic lineage is not fully resolved. The full `SetRange` call uses Start=`[EBP-0x28]` and End=`[EBP-0x38]`; a positive `End - Start` check gates the call. Do not invent the second bound's meaning.
 
 This establishes a same-document chain from the requested DOCPROPERTY field key to its Word Field.Result range and then to the generated signData path's InlineShapes.AddPicture operation. The corresponding LibreOffice Writer frame/graphic anchor is still unproven and remains fail-closed.
+
+
+### Second Range bound is supplied through the XML field interface
+
+The second bound is **not** yet attributable to a second Word Field. At `0x004BE857–0x004BE882`, the routine uses its stack `IXMLFieldType` argument (`[EBP+0x1C]`, per the TD32 signature) through interface slot `+0x40`; the returned interface is then called through slot `+0x2C`, yielding an integer in `[EBP-0x60]`. The code subtracts `0x2A` and converts the result to the `[EBP-0x38]` OleVariant End bound. The exact returned IID and the names/semantics of these two XML-interface methods are still unresolved. The final gate checks `End - Start > 0` before `Range.SetRange`.
+
+Current exact bound lineage:
+
+- **Start** (`[EBP-0x28]`): matched primary-footer Word Field's `Field.Result.End + 1`.
+- **End** (`[EBP-0x38]`): XML `IXMLFieldType` argument → slot `+0x40` returned interface → slot `+0x2C` integer → subtract `0x2A`.
+
+This distinction matters: do not label the second bound as another Word field's start/end until the XML receiver IID and both methods are identified.
