@@ -1,38 +1,46 @@
-# Word Range +0x164 vs InlineShapes: type-library slot cross-check (2026-12-27)
+# Word Range +0x164: type-library slot-order contradiction (2026-12-27)
 
-## Result
+## Correction to the earlier slot claim
 
-The native call at 0x004BED60 must not be named Range.InlineShapes or InlineShapes.AddPicture from its displacement.
+The earlier revision of this note incorrectly placed Get_LanguageIDFarEast at +0x164 and treated Get_InlineShapes as WordRange member 81. The extracted Library string map does not support that exact mapping.
 
-The Office 10 WordXP wrapper string map in the Library file EmwatMethods-Strings.txt records the WordRange interface members in order beginning at lines 131906 onward. The sequence establishes:
+In EmwatMethods-Strings.txt, the WordRange declaration block begins at line 131745. The ordered member list starts at line 131746 with Get_FormattedText. The independently established WordXP.Range slots place Get_Text and Set_Text at +0x1C and +0x20, so Get_FormattedText is member 3. Counting the declaration list from there:
 
-- Get_Text = custom member 1
-- Set_Text = custom member 2
-- Get_FormattedText = custom member 3
-- Set_FormattedText = custom member 4
-- Get_Start = custom member 5, consistent with the independently mapped VTable slot +0x2C.
-- Get_InlineShapes = custom member 81.
-- Get_NextStoryRange = custom member 82.
-- Get_LanguageIDFarEast = custom member 83.
+- Get_LanguageIDFarEast at line 131786 is member 43, not member 83.
+- CheckSynonyms at line 131826 is member 83.
+- With seven IUnknown/IDispatch base entries, member 83 would map to +0x164.
+- Get_InlineShapes appears later in a separate symbol-name block (line 131988) but is absent from the ordered WordRange declaration block at lines 131745–131839. It cannot be assigned a vtable ordinal from that symbol-name occurrence alone.
 
-With the seven IUnknown/IDispatch base entries, custom member 81 maps to +0x15C, while custom member 83 maps to +0x164. This cross-check therefore does not support interpreting +0x164 as the Range.InlineShapes getter. The member at +0x164 is also a no-argument language-ID getter in this Office10 wrapper order, inconsistent with the native call's explicit string argument and interface-result storage.
+This is a candidate ordinal calculation from the extracted declaration order, not a final semantic assignment: the exact Office10 WordXP.pas interface declaration and runtime receiver IID still need to be cross-checked.
 
-Microsoft's Word object model separately defines Range.InlineShapes as a read-only property returning an InlineShapes collection; InlineShapes.AddPicture is a collection method with FileName, LinkToFile, SaveWithDocument, and Range arguments. The native call frame at 0x004BED60 does not match that four-argument signature.
+Microsoft documents Range.CheckSynonyms as a parameterless method that displays the Thesaurus dialog. That signature does not match the native +0x164 call frame, which passes a WideString path and an output-interface location. Therefore +0x164 must NOT be named CheckSynonyms either. The mismatch is evidence that at least one premise remains unresolved (receiver IID/type, declaration-order source, or call-frame interpretation).
 
 ## Native call-frame evidence
 
 In GetXmlFieldInfo (0x004BCA88–0x004BFC17):
 
-1. 0x004BE8E0 calls _Document slot +0x2C8 with two OleVariant range bounds and stores the returned interface in local [EBP-0x0C]. The wrapper crosswalk identifies this as Document.Range(Start, End).
+1. At 0x004BE8E0, a receiver is called at slot +0x2C8 with two OleVariant bounds; the output interface is stored in local [EBP-0x0C]. The independently traced TWordDocument.Range wrapper uses this slot and returns a Range-shaped interface.
 2. The signature-list item is retrieved by index at 0x004BED26–0x004BED38.
-3. 0x004BED3C calls the proven WStrFromUStr helper, converting the list's UnicodeString item to WideString.
-4. 0x004BED60 calls slot +0x164 on the Range-shaped local, passing that WideString and an output-interface location.
-5. 0x004BED74 then calls slot +0x34 on the returned interface, with no explicit arguments.
+3. At 0x004BED3C, the proven WStrFromUStr helper converts the list's UnicodeString item to WideString.
+4. At 0x004BED60, slot +0x164 is called on local [EBP-0x0C], with the WideString and an output-interface location.
+5. At 0x004BED74, slot +0x34 is called on the returned interface, with no explicit arguments.
 
-The same Range-shaped receiver uses slot +0x164 at 0x004BE979, 0x004BE9BC, 0x004BEC45, and 0x004BEC92 with different argument/result layouts. Do not assign a semantic name based on displacement alone.
+The same local is used as receiver for +0x164 at 0x004BE979 and 0x004BE9BC, and for +0x88 at 0x004BEC45 and 0x004BEC92, with different argument/result layouts. Local [EBP-0x0C] is initialized at 0x004BCF22 and assigned through the Document.Range call at 0x004BE8E0; the decoded body shows no intervening explicit reassignment before the path call. This supports the Range-shaped provenance, but the apparent method-signature mismatch prevents naming the slot.
+
+## Picture insertion cross-check
+
+Microsoft's Word object model defines Range.InlineShapes as a read-only property returning an InlineShapes collection. InlineShapes.AddPicture is a collection method with FileName, LinkToFile, SaveWithDocument, and Range arguments. The native +0x164 frame is not a direct match for that four-argument AddPicture signature, and the slot ordinal is not proven to be Range.InlineShapes.
+
+Sources:
+- https://learn.microsoft.com/en-us/office/vba/api/word.range.checksynonyms
+- https://learn.microsoft.com/en-us/office/vba/api/word.range.inlineshapes
+- https://learn.microsoft.com/en-us/office/vba/api/word.inlineshapes.addpicture
 
 ## Conclusion and next target
 
-The Range.InlineShapes → InlineShapes.AddPicture interpretation is not supported by this slot/order/signature cross-check. The exact runtime receiver interface and method target at +0x164, plus the returned interface target at +0x34, remain unresolved. Keep the native path-string hand-off as proven, but do not claim a Word picture insertion API until the runtime interface IID and exact method signature are recovered.
+Keep the native path-string hand-off as proven:
+signData TStringList item → WideString conversion → call on the Range-shaped local → returned interface → slot +0x34.
+
+Do not label +0x164 as InlineShapes, AddPicture, CheckSynonyms, InsertFile, or any other method until the exact runtime receiver IID and the actual Office10 WordXP interface declaration/signature are matched. The returned interface's IID and +0x34 member remain unresolved.
 
 This is documentation-only. No production code, Writer graphics, or image mappings were changed. No Debian package, Ubuntu offline installer, or release artifact was built.
