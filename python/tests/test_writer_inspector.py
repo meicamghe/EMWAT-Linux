@@ -13,9 +13,11 @@ class FakeContainer:
         self.names = names
 
     def getElementNames(self):
-        return self.names
+        return tuple(self.names) if isinstance(self.names, dict) else self.names
 
-    def getByName(self, _name):
+    def getByName(self, name):
+        if isinstance(self.names, dict):
+            return self.names[name]
         return FakeGraphic()
 
 
@@ -29,6 +31,15 @@ class FakeAnchor:
 
     def getStart(self):
         return self
+
+
+class FakeFrameAnchor(FakeAnchor):
+    def __init__(self, text, offset, frame_text):
+        super().__init__(text, offset)
+        self.frame_text = frame_text
+
+    def getText(self):
+        return self.frame_text
 
 
 class FakeSize:
@@ -160,6 +171,12 @@ class FakeDocumentProperties:
 
 
 class FakeFrameGraphic(FakeGraphic):
+    def __init__(self, frame_text):
+        self.frame_text = frame_text
+
+    def getAnchor(self):
+        return FakeFrameAnchor("signature", 30, self.frame_text)
+
     def getPropertySetInfo(self):
         return type("PropertyInfo", (), {
             "getProperties": lambda _self: [
@@ -194,14 +211,20 @@ class FakeTextPortion:
 
 
 class FakeFrameParagraph:
+    def __init__(self, graphic):
+        self.graphic = graphic
+
     def createEnumeration(self):
         return FakeEnumeration([
             FakeTextPortion("TextField", FakeCustomPropertyField()),
-            FakeTextPortion("TextGraphicObject", FakeFrameGraphic()),
+            FakeTextPortion("TextGraphicObject", self.graphic),
         ])
 
 
 class FakeFrameText:
+    def __init__(self):
+        self.graphic = None
+
     def createTextCursor(self):
         return FakeDocumentTextCursor()
 
@@ -209,10 +232,15 @@ class FakeFrameText:
         return "signature placeholder"
 
     def createEnumeration(self):
-        return FakeEnumeration([FakeFrameParagraph()])
+        return FakeEnumeration([FakeFrameParagraph(self.graphic)])
 
 
 class FakeFrame:
+    def __init__(self):
+        self.text = FakeFrameText()
+        self.graphic = FakeFrameGraphic(self.text)
+        self.text.graphic = self.graphic
+
     def getPropertySetInfo(self):
         return type("PropertyInfo", (), {
             "getProperties": lambda _self: [
@@ -236,12 +264,12 @@ class FakeFrame:
         return FakeAnchor("frame-anchor", 40)
 
     def getText(self):
-        return FakeFrameText()
+        return self.text
 
 
 class FakeFrameContainer(FakeContainer):
-    def getByName(self, _name):
-        return FakeFrame()
+    def __init__(self, frame):
+        super().__init__({"Frame1": frame})
 
 
 class FakeDocumentTextCursor:
@@ -261,6 +289,9 @@ class FakeDocumentText:
 
 
 class FakeDocument:
+    def __init__(self):
+        self.frame = FakeFrame()
+
     def getText(self):
         return FakeDocumentText()
 
@@ -277,10 +308,10 @@ class FakeDocument:
         return FakeContainer(["Table1"])
 
     def getTextFrames(self):
-        return FakeFrameContainer(["Frame1"])
+        return FakeFrameContainer(self.frame)
 
     def getGraphicObjects(self):
-        return FakeContainer(["Image1"])
+        return FakeContainer({"Image1": self.frame.graphic})
 
     def getDocumentIndexes(self):
         return FakeContainer([])
