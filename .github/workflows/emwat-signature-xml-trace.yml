@@ -227,6 +227,27 @@ jobs:
             --offsets 0x04 0x08 0x0C 0x10 0x14 0x18 0x1C 0x20 0x24 0x28 0x2C
           python tools/trace_delphi_interfaces.py analysis-input/EmwatMethods.bpl1 \
             parallel-re/signature-xml/document-cproperty-interfaces.md
+      - name: Inspect XML field and caption class VMT tail slots
+        shell: bash
+        run: |
+          # The interface tables identify both WordConfigRequestXML and
+          # WordRequestXML implementations. Dump the corresponding concrete
+          # class VMT tails so +0xB0/+0xB4/+0xB8/+0xC0 are not inferred from
+          # interface-table slots or TD32 labels alone.
+          targets=(
+            "0x004751E4 xml-field-type-wordconfig"
+            "0x00617854 xml-field-type-wordrequest"
+            "0x00476704 xml-caption-type-wordconfig"
+            "0x0061861C xml-caption-type-wordrequest"
+            "0x00476368 xml-captions-type-wordconfig"
+          )
+          for item in "${targets[@]}"; do
+            read -r address name <<< "$item"
+            python tools/inspect_delphi_vmt_address.py analysis-input/EmwatMethods.bpl1 \
+              "$address" "parallel-re/signature-xml/${name}-vmt-tail.md" \
+              --slots=0xA8:0xE0
+          done
+
       - name: Trace XML field-type interface getters
         shell: bash
         run: |
