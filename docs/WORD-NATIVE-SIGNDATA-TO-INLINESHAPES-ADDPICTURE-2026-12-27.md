@@ -133,3 +133,21 @@ Do not simplify this to "the signature is in the header" or "the signature is in
 ### Word API defaults for omitted optional parameters
 
 Microsoft's Word API reference confirms that `LinkToFile` defaults to `False`, `SaveWithDocument` defaults to `False`, and omitting `Range` lets Word place the picture automatically. Because the native call passes `EmptyParam` for all three optional parameters, the source code does not explicitly request a linked image or a separate Range override. With `LinkToFile=False`, Word creates an independent copy of the file; this is consistent with the temporary source path being consumed during insertion rather than retained as a live file link. Reference: https://learn.microsoft.com/en-us/office/vba/api/word.inlineshapes.addpicture
+
+
+## Same-document DOCPROPERTY field → AddPicture range join
+
+A further read of the same `GetXmlFieldInfo` body closes the field-key-to-Word-range side of the insertion path:
+
+1. It obtains `Document.Sections.Item(1).Footers.Item(1).Range.Fields` and reads `Fields.Count`.
+2. It enumerates `Fields.Item(EBX)` starting at index 1. For each Word Field it reads `Field.Code` (slot `+0x28`) and then `Range.Text` (slot `+0x1C`).
+3. At `0x004BCDF4`, the code passes that field-code text to `0x004BC170`, the native `DOCPROPERTY` key parser.
+4. At `0x004BCE05`, it compares the parsed key with the requested UnicodeString key argument. A non-match advances to the next Field; a match enters the range-preparation branch.
+5. For the matching Field, it obtains `Field.Result` through Word Field slot `+0x40`, yielding a Word `Range`, then reads `Range.End` through Range slot `+0x34` at `0x004BCF0C`.
+6. The returned integer is incremented by one and converted to an OleVariant at `0x004BCF14–0x004BCF1D`, becoming the `[EBP-0x28]` Start-bound value used later by `TextFrame.TextRange.SetRange` and `Document.Range`.
+
+Thus the native code does not choose the picture destination solely by field enumeration order: it scans the primary-footer Fields collection and matches the actual `DOCPROPERTY` key in each Field.Code.Text before using that Field's Result range to derive the insertion boundary. The loop is ordinal only as a traversal mechanism; the key comparison is the selector.
+
+The other Range bound `[EBP-0x38]` is still produced by a separate branch in the same routine and its exact semantic lineage is not fully resolved. The full `SetRange` call uses Start=`[EBP-0x28]` and End=`[EBP-0x38]`; a positive `End - Start` check gates the call. Do not invent the second bound's meaning.
+
+This establishes a same-document chain from the requested DOCPROPERTY field key to its Word Field.Result range and then to the generated signData path's InlineShapes.AddPicture operation. The corresponding LibreOffice Writer frame/graphic anchor is still unproven and remains fail-closed.
