@@ -51,3 +51,50 @@ Still not proven:
 - The same-document mapping from that Word consumer to the Writer graphic anchor.
 
 No signer identity is inferred from segment order, list order, image index, field ordinal, or payload size. No production code was changed; Writer graphic mutation remains fail-closed. No Linux package or release was built.
+
+
+## Exact field-key matching and callback hand-off (artifact 17963861056)
+
+The completed Word field-refresh trace for source commit `2eb6ee4` provides the full TD32 body of two previously targeted routines.
+
+### CollectFieldsSets is a first-match exact-comparison scan
+
+`CollectFieldsSets` is exactly `0x004CB5E4–0x004CB637` (84 bytes):
+
+- It obtains the dynamic-array length from viewer member `+0xE8` through helper `0x004013E0`.
+- It initializes the result byte to `0xFF`, the no-match sentinel.
+- It walks records from index zero upward.
+- Each record is 16 bytes; the first managed-string pointer is loaded from `viewer+0xE8 + index*16`.
+- The candidate key is compared with the caller-supplied key through helper `0x00403248`.
+- A zero comparison result stores the current index and exits immediately.
+- If no record matches, the function returns `0xFF`.
+
+This confirms the Word-field-to-record association is key-based and first-match, not Word Fields enumeration order. It also exposes a collision risk: duplicate keys resolve to the first record; the routine itself does not reject duplicates. The helper is an imported thunk, so its exact RTL comparison symbol remains pending the package-import crosswalk.
+
+### WordAppDocumentBeforeClose is the bridge into GetXmlFieldInfo
+
+The full body at `0x004CCBBC–0x004CCDC7` is TD32-named `TWordViwer.WordAppDocumentBeforeClose(TObject, Wordxp._Document)`. It:
+
+1. Receives the selected `+0xE8` record index in the low byte of EAX.
+2. Reads that record's link byte at offset `+0x0C`.
+3. Uses the link byte to select a corresponding `+0xEC` record.
+4. Reads the associated metadata/list fields, including the `TStringList` pointer at `+0x08` and the managed string pointer at `+0x0C`.
+5. Calls a method on a local object through VTable slot `+0x38`, passing the selected record data.
+6. Calls `GetXmlFieldInfo` at `0x004CCCC9` with that selected record's `TStringList` as its stack argument.
+
+The callback name indicates a document-close event path; it must not be mislabeled as a generic post-print routine. The actual field-key selection occurs earlier in `FillImgFldsForPrint → CollectFieldsSets`; this callback then forwards the selected per-field record into XML-field preparation.
+
+### Indexed path-string read and unresolved receiver
+
+Inside `GetXmlFieldInfo`, the per-item loop reads each list string with:
+
+- list count: VTable slot `+0x14`;
+- indexed item: VTable slot `+0x0C`, with index in EDX and output string location in ECX;
+- string conversion/copy helper: `0x00401358`;
+- downstream local-object call: VTable slot `+0x164`, followed by slot `+0x34` on the returned/local interface.
+
+The call sequence proves the path string is handed into a downstream object operation. It does not yet identify that receiver's IID, the property/member represented by `+0x164`, or the final Word picture/result consumer.
+
+### Safety boundary
+
+Do not use the first-match behavior as signer identity. Duplicate keys, missing metadata, and the still-unresolved path-to-picture/Writer-anchor mapping must remain fail-closed. No production code was changed.
