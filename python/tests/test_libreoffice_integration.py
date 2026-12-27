@@ -21,6 +21,7 @@ from emwat_linux.bridge import BridgeResponse
 from emwat_linux.protocol import WORD_RESPONSE_CONTENT_TYPE
 
 from emwat_linux.editword_request import EditWordDocumentRequest
+from emwat_linux.image_mapping import inspect_word_image_mapping
 from emwat_linux.libreoffice_adapter import LibreOfficeAdapter, _CFB_SIGNATURE, _OfficeHandle, _stop_process
 from emwat_linux.recovery_store import RecoverySnapshotStore, RecoveryStoreError
 from emwat_linux.office_adapter import CloseDisposition
@@ -1907,7 +1908,8 @@ class LibreOfficeIntegrationTests(unittest.TestCase):
             try:
                 document = handle.document
                 user_properties = document.getDocumentProperties().getUserDefinedProperties()
-                user_properties.addProperty("EMWATFrameMarker", 0, "private-field-value")
+                user_properties.addProperty("SignOfSignerEnd0", 0, "private-field-value")
+                user_properties.addProperty("OtherFrameMarker", 0, "other-private-value")
 
                 frame = document.createInstance("com.sun.star.text.TextFrame")
                 frame.setPropertyValue("Width", 5000)
@@ -1923,14 +1925,14 @@ class LibreOfficeIntegrationTests(unittest.TestCase):
                 frame_text = frame.getText()
                 frame_text.setString("same frame content")
                 field = document.createInstance("com.sun.star.text.TextField.DocInfo.Custom")
-                field.setPropertyValue("Name", "EMWATFrameMarker")
+                field.setPropertyValue("Name", "SignOfSignerEnd0")
                 field_cursor = frame_text.createTextCursor()
                 field_cursor.gotoEnd(False)
                 frame_text.insertTextContent(field_cursor, field, False)
 
-                # A second frame has the same text and field marker but no
-                # graphic. Its XText proxy must not be confused with the first
-                # frame's XText when UNO proxy equality is unavailable.
+                # A second frame has identical text but a different field
+                # marker and no graphic. Its XText proxy must not be confused
+                # with the first frame's XText when UNO proxy equality is unavailable.
                 second_frame = document.createInstance("com.sun.star.text.TextFrame")
                 second_frame.setPropertyValue("Width", 5000)
                 second_frame.setPropertyValue("Height", 3000)
@@ -1943,7 +1945,7 @@ class LibreOfficeIntegrationTests(unittest.TestCase):
                 second_frame_text = second_frame.getText()
                 second_frame_text.setString("same frame content")
                 second_field = document.createInstance("com.sun.star.text.TextField.DocInfo.Custom")
-                second_field.setPropertyValue("Name", "EMWATFrameMarker")
+                second_field.setPropertyValue("Name", "OtherFrameMarker")
                 second_field_cursor = second_frame_text.createTextCursor()
                 second_field_cursor.gotoEnd(False)
                 second_frame_text.insertTextContent(second_field_cursor, second_field, False)
@@ -1972,8 +1974,35 @@ class LibreOfficeIntegrationTests(unittest.TestCase):
                 self.assertEqual(len(other_frame.contained_graphic_objects), 0)
                 self.assertEqual(
                     inspected_frame.contained_text_fields[0].custom_property_name,
-                    "EMWATFrameMarker",
+                    "SignOfSignerEnd0",
                 )
+                self.assertEqual(
+                    other_frame.contained_text_fields[0].custom_property_name,
+                    "OtherFrameMarker",
+                )
+                mapping_xml = (
+                    "<word-document><fields>"
+                    "<field id='SignOfSignerStart0†SignOfSignerEnd0' mimetype='image/png'/>"
+                    "</fields></word-document>"
+                )
+                mapping_config = parse_word_config(
+                    base64.b64encode(mapping_xml.encode("utf-8")).decode("ascii")
+                )
+                mapping_report = inspect_word_image_mapping(mapping_config, catalog)
+                self.assertEqual(len(mapping_report.candidates), 1)
+                self.assertEqual(
+                    mapping_report.candidates[0].match_kind,
+                    "text_frame_co_residence_review",
+                )
+                self.assertEqual(
+                    mapping_report.candidates[0].writer_text_frame_name,
+                    frame_name,
+                )
+                self.assertEqual(
+                    mapping_report.candidates[0].writer_graphic_name,
+                    inspected_graphic.name,
+                )
+                self.assertEqual(mapping_report.ambiguous_image_field_indices, ())
                 self.assertIsNotNone(
                     inspected_frame.contained_text_fields[0].relative_start_offset
                 )
