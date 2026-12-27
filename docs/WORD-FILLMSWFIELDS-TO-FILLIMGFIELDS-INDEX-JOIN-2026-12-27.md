@@ -61,12 +61,12 @@ No production code was changed. No signer identity is inferred from segment orde
 
 The earlier statement that the exact list element/path-to-signText association was wholly unproven is narrowed by the later `WORD-SIGNDATA-IXMLFIELDTYPE-RECEIVER-PROVENANCE-2026-12-27.md` trace:
 
-- The selected field record carries `WordConfigRequestXML.IXMLFieldType`; the local string supplied to its `Set_Id` slot is compared case-insensitively with a string property of the selected `signText` child in the same `GetCaptionItemFont` invocation. The origin of the local ID string and the exact child-property semantics remain unresolved.
+- The selected field record carries `WordConfigRequestXML.IXMLFieldType`; the XML `id` value returned by its +0xAC method (TD32 label `Set_Id`, body semantics `Get_Id`) is compared case-insensitively with a string property of the selected `signText` child in the same `GetCaptionItemFont` invocation. The exact child-property semantics remain unresolved.
 - On a match, the child collection index is saved in `[EBP-0x2A]`.
 - The current `signData` path-list index remains in `EBX`. `StrToAlign` at `0x004C2156` receives both the path-list index and the matched `signText` child index.
 - The same `EBX` is subsequently used to retrieve the current path from the invocation's local `TStringList` and pass it to `ProcessWords` at `0x004C2259`.
 
-This establishes a same-invocation, case-insensitive string comparison between the field-processing context and a `signText` child index, alongside the exact path-list index being processed. It is not a join based on the Word Fields collection ordinal or graphic enumeration order.
+This establishes a same-invocation, case-insensitive ID-string comparison between the selected `IXMLFieldType` and a `signText` child index, alongside the exact path-list index being processed. It is not a join based on the Word Fields collection ordinal or graphic enumeration order.
 
 Still open: the exact semantic name of the compared `signText` child property; the full meaning of the `StrToAlign` outputs and how they contribute to Word Range Start/End; whether all path-list entries yield one corresponding InlineShape; and the same-document Writer anchor crosswalk. The older `0x004BE6C7` callsite remains separate from the later typelib-confirmed `0x004BED60/0x004BED74` AddPicture callsite.
 
