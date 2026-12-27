@@ -71,3 +71,8 @@ The two local Variant values at `[EBP-0x28]` and `[EBP-0x38]` are passed through
 This narrows the insertion-boundary origin to a text range obtained from a shape's TextFrame under Section 1's primary Header collection. The selected Shape index is dynamic (EBX); do not infer a signer or graphic identity from its ordinal. The code's later `Document.Range` call is the actual parent Range used for `InlineShapes.AddPicture`.
 
 Still unresolved: the exact meaning/conversion of the two Variant values, the selected header Shape's semantic identity, and the final mapping to the corresponding Writer frame/graphic anchor. The follow-up workflow now traces helper `0x00403498` and the Variant construction helpers before naming their semantics. This is evidence for the range's structural origin, not yet proof that the Writer object with the same visual position or collection index is the correct target.
+
+
+### Header-shape selection is an enumeration, not a signer ordinal
+
+The `Shapes.Item` argument is sourced from `EBX` at `0x004BE000–0x004BE0AB`. In this search path, `EBX` is initialized to `1` at `0x004BDA44`; the no-match branch increments it at `0x004BE47E` and loops back to inspect another shape. Thus the code enumerates header shapes starting at one and selects one through its subsequent range/text checks. The exact predicate and the semantic identity of the selected shape are not yet decoded. Never treat this shape index as signer number, signData segment index, or Writer frame ordinal.
