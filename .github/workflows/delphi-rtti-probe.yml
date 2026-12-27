@@ -5,6 +5,7 @@ on:
   push:
     branches:
       - work/parallel-closure-2026-11-28
+      - fix/signature-sign-data-path-contract-20261219
     paths:
       - "analysis-input/EmwatMethods.bpl1"
       - "tools/undelphi_probe/**"
