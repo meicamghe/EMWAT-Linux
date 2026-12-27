@@ -35,9 +35,9 @@ This is a concrete native caption-rendering algorithm and narrows the Linux pari
 
 ## Output path boundary
 
-`GetCaptionItemFont` calls `ProcessWords` at `0x004C2259`. Its EDX argument is the result returned by an indexed interface call at `0x004C224B` (receiver `[EBP-0x24]`, index EBX, output `[EBP-0x10C]`). `ProcessWords` preserves this value from entry EDX in `[EBP-0x1C]`, then copies it into `[EBP-0xE4]` and passes it to `SaveToFileJpeg`.
+`GetCaptionItemFont` calls `ProcessWords` at `0x004C2259`. Immediately before that call, at `0x004C224B`, it invokes slot `+0x0C` on the object in `[EBP-0x24]`, passing index EBX and an output string pointer `[EBP-0x10C]`. The same object is queried through slot `+0x14` for a count earlier in the loop. The object is constructed from class reference `[0x0062F810]` at `0x004C1AC2`; its concrete class and interface/property names are not yet established.
 
-Thus the JPEG destination is supplied by the caller through an indexed caption-related interface result. The exact interface IID/property name and whether the value is a fully qualified filename or another path-like value still require resolution. It is not the text value written by the separately traced Word `Field.Result.Text` path.
+The returned indexed string is passed in EDX to `ProcessWords`. `ProcessWords` preserves entry EDX in `[EBP-0x1C]`, copies it into `[EBP-0xE4]`, and passes it to `TImageEnIO.SaveToFileJpeg`. This narrows the destination's origin to a caption-related indexed collection item supplied by `GetCaptionItemFont`; it is not constructed inside `ProcessWords`. The exact collection type, item semantics, and whether the value is a fully qualified filename or another path-like value remain unresolved. It is not the text value written by the separately traced Word `Field.Result.Text` path.
 
 ## Scope limits
 
