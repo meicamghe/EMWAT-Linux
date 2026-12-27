@@ -99,9 +99,9 @@ The callee prologue stores EAX in ESI (its actual receiver) and EDX in `[EBP-0x1
 
 The interface output local `[EBP-0x3C]` is then passed by the same caller into `GetXmlFieldInfo` at `0x004C1A82), as the stack interface argument corresponding to `[EBP+0x1C]` in that callee. This is the interface whose IID must be identified.
 
-The parent VMT of `TXmlWordConfigTwinField` is `0x0062EEA4`, which is the TWordViewer VMT candidate. The trace inspected that address against `EmwatMethods.bpl1`; its class-name metadata resolves to `TWordViwer`, but its leading slots decode as non-code data rather than valid method pointers. This means the VMT address is not safely resolvable from this BPL image alone (the owning executable/module may be external, or the captured image mapping may differ). The repository currently contains no matching main executable binary.
+The class scan identifies a concrete `TWordViwer` VMT candidate at `0x004B10A4` (self-pointer, class-name and instance-size checks pass; instance size `0x11C`). Its parent pointer is `0x0062EEA4`. A separate direct inspection of `0x0062EEA4` produces non-code leading slots and is not sufficient to treat that address as the concrete receiver VMT; it remains an unresolved parent/external candidate.
 
-The XML caption controls also do not identify the call: `TXMLCaptionType` has `Get_Item` at VMT slot `+0x44` (target `0x0047A52C`), not `+0x38`. Therefore the `GetCaptionItemFont` call remains a TWordViewer `+0x38` dispatch whose target and output IID are unresolved.
+The XML caption controls do not identify the call: `TXMLCaptionType` has `Get_Item` at VMT slot `+0x44` (target `0x0047A52C`), not `+0x38`. The trace workflow now inspects both TWordViewer candidates separately, especially `0x004B10A4`, to resolve the actual `+0x38` target. Until that result is available, the target and output IID remain unresolved.
 
 The decisive next step is to obtain or identify the exact module image that owns TWordViewer VMT `0x0062EEA4`, then resolve slot `+0x38` and the interface IID written to `[EBP-0x3C]`. If that output is WordXP `Field`, the conditional `Field.Get_Result → Range.Get_Start → subtract 42` chain is confirmed. Until then, keep it as a strong candidate.
 
