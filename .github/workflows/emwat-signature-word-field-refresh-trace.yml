@@ -1,0 +1,98 @@
+name: EMWAT Word field print-refresh trace
+
+on:
+  pull_request:
+    paths:
+      - ".github/workflows/emwat-signature-word-field-refresh-trace.yml"
+      - "analysis-input/EmwatMethods.bpl1"
+      - "tools/trace_td32_procedure.py"
+      - "tools/trace_td32_callers.py"
+      - "tools/scan_pe_pointer_refs.py"
+      - "tools/scan_td32_indirect_vtable_calls.py"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: emwat-word-field-refresh-${{ github.ref }}-${{ github.sha }}
+  cancel-in-progress: false
+
+jobs:
+  trace-word-field-refresh:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install pefile capstone
+      - name: Trace print refresh and native signature consumers in parallel
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p parallel-re/word-field-refresh
+          python tools/list_td32_symbols.py analysis-input/EmwatMethods.bpl1 \
+            BGPrintWithGamPrintOptions FillImgFldsForPrint AddImagesToDoc \
+            FillMSWFields GetCaptionItemFont GetDocFieldIndex GetDocFieldName \
+            GetFieldIndexInList GetXmlFieldInfo FillTextField FillImageField \
+            > parallel-re/word-field-refresh/symbol-index.md
+
+          python - <<'PY'
+          from concurrent.futures import ThreadPoolExecutor, as_completed
+          from pathlib import Path
+          import subprocess, sys
+
+          binary = "analysis-input/EmwatMethods.bpl1"
+          out = Path("parallel-re/word-field-refresh")
+          targets = {
+              "0x004C5FF8": "BGPrintWithGamPrintOptions",
+              "0x004CCDC8": "FillImgFldsForPrint",
+              "0x004C0410": "AddImagesToDoc",
+              "0x004C009C": "FillMSWFields",
+              "0x004C19C0": "GetCaptionItemFont",
+              "0x004C0550": "GetDocFieldIndex",
+              "0x004BB81C": "GetDocFieldName",
+              "0x004CB1B4": "GetFieldIndexInList",
+              "0x004BCA88": "GetXmlFieldInfo",
+              "0x004BC980": "FillTextField",
+              "0x004BC30C": "FillImageField",
+          }
+
+          def run_one(item):
+              address, name = item
+              safe = address[2:]
+              subprocess.run([sys.executable, "tools/trace_td32_procedure.py",
+                  binary, address, str(out / f"procedure-{safe}-{name}.md")], check=True)
+              subprocess.run([sys.executable, "tools/trace_td32_callers.py",
+                  binary, address, str(out / f"callers-{safe}-{name}.md")], check=True)
+              subprocess.run([sys.executable, "tools/scan_pe_pointer_refs.py",
+                  binary, address, str(out / f"pointers-{safe}-{name}.md")], check=True)
+              return address, name
+
+          with ThreadPoolExecutor(max_workers=6) as pool:
+              futures = [pool.submit(run_one, item) for item in targets.items()]
+              for future in as_completed(futures):
+                  print("completed", *future.result())
+          PY
+      - name: Scan Word Fields collection and field result dispatches
+        shell: bash
+        run: |
+          set -euo pipefail
+          python tools/scan_td32_indirect_vtable_calls.py analysis-input/EmwatMethods.bpl1 \
+            parallel-re/word-field-refresh/word-fields-collection-slots.md \
+            0x28 0x38 0x40 --modules=ScanRequestXML
+          python tools/scan_td32_indirect_vtable_calls.py analysis-input/EmwatMethods.bpl1 \
+            parallel-re/word-field-refresh/word-field-result-slots.md \
+            0x20 0x30 0x38 0x40 0x44 --modules=ScanRequestXML
+          python tools/scan_td32_indirect_vtable_calls.py analysis-input/EmwatMethods.bpl1 \
+            parallel-re/word-field-refresh/word-document-dispatch-slots.md \
+            0x80 0x2E8 0x2EC 0x2F0 --modules=ScanRequestXML
+      - name: Upload trace artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: emwat-word-field-refresh-trace
+          path: parallel-re/word-field-refresh/
+          if-no-files-found: error
+          retention-days: 30
