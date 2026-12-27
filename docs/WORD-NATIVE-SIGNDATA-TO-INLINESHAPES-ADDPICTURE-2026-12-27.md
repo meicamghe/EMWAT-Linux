@@ -36,3 +36,38 @@ Still to establish:
 Do not yet enable Writer graphic mutation. Keep the existing fail-closed `skipped_no_exact_mapping` behavior until the Writer-side anchor identity is proven and round-trip tested.
 
 No production code was changed. No Linux package or release was built.
+
+
+## Range-bound origin: section primary-header text frame (2026-12-27)
+
+A second typelib crosswalk in the same `GetXmlFieldInfo` body explains how the two Range boundary values are prepared before the later `Document.Range(Start, End)` picture insertion:
+
+| Native call site | Receiver / slot | Office 10 WordXP member |
+|---|---|---|
+| `0x004BE056` | `_Document +0x70` | `Document.Sections` |
+| `0x004BE067` | `Sections +0x40` | `Sections.Item(1)` → `Section` |
+| `0x004BE078` | `Section +0x34` | `Section.Headers` |
+| `0x004BE089` | `HeadersFooters +0x30` | `Headers.Item(1)` → `HeaderFooter` |
+| `0x004BE09A` | `HeaderFooter +0x48` | `HeaderFooter.Shapes` |
+| `0x004BE0AB` | `Shapes +0x30` | `Shapes.Item(index)` → `Shape` |
+| `0x004BE0BC` | `Shape +0x8C` | `Shape.TextFrame` |
+| `0x004BE0D0` | `TextFrame +0x50` | `TextFrame.TextRange` → `Range` |
+| `0x004BE528` | returned `Range +0x180` | `Range.SetRange(Start, End)` |
+
+The exact interface IIDs in the referenced Office 10 typelib are:
+
+- `_Document`: `0002096B-0000-0000-C000-000000000046`
+- `Sections`: `0002095A-0000-0000-C000-000000000046`
+- `Section`: `00020959-0000-0000-C000-000000000046`
+- `HeadersFooters`: `00020984-0000-0000-C000-000000000046`
+- `HeaderFooter`: `00020985-0000-0000-C000-000000000046`
+- `Shapes`: `0002099F-0000-0000-C000-000000000046`
+- `Shape`: `000209A0-0000-0000-C000-000000000046`
+- `TextFrame`: `000209B2-0000-0000-C000-000000000046`
+- `Range`: `0002095E-0000-0000-C000-000000000046`
+
+The two local Variant values at `[EBP-0x28]` and `[EBP-0x38]` are passed through helper `0x00403498` to `Range.SetRange` as its Start/End arguments. The same Variant locals are then passed to `Document.Range(Start, End)` at `0x004BE8E0`, whose returned Range supplies the InlineShapes collection for AddPicture.
+
+This narrows the insertion-boundary origin to a text range obtained from a shape's TextFrame under Section 1's primary Header collection. The selected Shape index is dynamic (EBX); do not infer a signer or graphic identity from its ordinal. The code's later `Document.Range` call is the actual parent Range used for `InlineShapes.AddPicture`.
+
+Still unresolved: the exact meaning/conversion of the two Variant values, the selected header Shape's semantic identity, and the final mapping to the corresponding Writer frame/graphic anchor. The follow-up workflow now traces helper `0x00403498` and the Variant construction helpers before naming their semantics. This is evidence for the range's structural origin, not yet proof that the Writer object with the same visual position or collection index is the correct target.
