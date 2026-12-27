@@ -57,7 +57,7 @@ No signer identity is inferred from segment order, list order, image index, fiel
 
 The completed Word field-refresh trace for source commit `2eb6ee4` provides the full TD32 body of two previously targeted routines.
 
-### CollectFieldsSets is a first-match exact-comparison scan
+### CollectFieldsSets is a first-match zero-result comparison scan
 
 `CollectFieldsSets` is exactly `0x004CB5E4–0x004CB637` (84 bytes):
 
@@ -65,11 +65,11 @@ The completed Word field-refresh trace for source commit `2eb6ee4` provides the 
 - It initializes the result byte to `0xFF`, the no-match sentinel.
 - It walks records from index zero upward.
 - Each record is 16 bytes; the first managed-string pointer is loaded from `viewer+0xE8 + index*16`.
-- The candidate key is compared with the caller-supplied key through helper `0x00403248`.
+- The candidate key is compared with the caller-supplied key through helper `0x00403248`; its zero return is treated as a match. The thunk resolves through IAT `0x0062F2F4`, but the exact imported RTL symbol and its case/locale semantics are not yet established.
 - A zero comparison result stores the current index and exits immediately.
 - If no record matches, the function returns `0xFF`.
 
-This confirms the Word-field-to-record association is key-based and first-match, not Word Fields enumeration order. It also exposes a collision risk: duplicate keys resolve to the first record; the routine itself does not reject duplicates. The helper is an imported thunk, so its exact RTL comparison symbol remains pending the package-import crosswalk.
+This confirms the Word-field-to-record association is comparison-key-based and first-match, not Word Fields enumeration order. Until the imported comparison routine is identified, do not call the comparison case-sensitive or case-insensitive. It also exposes a collision risk: duplicate keys resolve to the first record; the routine itself does not reject duplicates. The helper is an imported thunk; the new CI trace now resolves the package import behind IAT `0x0062F2F4` so the comparison semantics can be named only after that result is inspected.
 
 ### WordAppDocumentBeforeClose is the bridge into GetXmlFieldInfo
 
