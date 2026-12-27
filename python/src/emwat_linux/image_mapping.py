@@ -80,7 +80,7 @@ def _text_frame_co_residence_candidate(
     marker_kind = _anchor_marker_kind(member)
     if marker_kind is None:
         return None, False
-    matches: list[tuple[str, str]] = []
+    matching_frames: list[object] = []
     ambiguous = False
     for frame in catalog.text_frame_details:
         matching_fields = tuple(
@@ -91,23 +91,23 @@ def _text_frame_co_residence_candidate(
         )
         if len(matching_fields) > 1:
             ambiguous = True
-            continue
-        if not matching_fields:
-            continue
-        if len(frame.contained_graphic_objects) != 1:
-            if frame.contained_graphic_objects:
-                ambiguous = True
-            continue
-        graphic_name = frame.contained_graphic_objects[0].name
-        if not graphic_name:
-            ambiguous = True
-            continue
-        matches.append((frame.name, graphic_name))
-    if len(matches) > 1:
+        elif matching_fields:
+            matching_frames.append(frame)
+    if len(matching_frames) > 1:
         ambiguous = True
     if ambiguous:
         return None, True
-    return (matches[0] if matches else None), False
+    if not matching_frames:
+        return None, False
+    frame = matching_frames[0]
+    if len(frame.contained_graphic_objects) > 1:
+        return None, True
+    if not frame.contained_graphic_objects:
+        return None, False
+    graphic_name = frame.contained_graphic_objects[0].name
+    if not graphic_name:
+        return None, True
+    return (frame.name, graphic_name), False
 
 
 def _field_anchor_end_offset(field) -> int | None:
