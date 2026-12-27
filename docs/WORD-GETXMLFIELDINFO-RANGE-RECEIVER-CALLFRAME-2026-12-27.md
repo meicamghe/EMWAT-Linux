@@ -58,3 +58,14 @@ The follow-up `range-addpicture-arguments` trace on source head `86c35fbabf135d2
 The source value `[EBP-0x60]` is still not semantically resolved. It is populated by a nested interface/property chain earlier in `GetXmlFieldInfo`; do not identify it as `Field.Result.Start`, `Field.Result.End`, or a document offset until that receiver chain is crosswalked. The old `Field.Result.Start - 42` interpretation remains withdrawn. This trace only establishes the arithmetic and OleVariant types of the actual Range arguments.
 
 The `AddPicture` frame remains independently proven: three `EmptyParam` OleVariants, the generated JPEG path as FileName, `Range.Get_InlineShapes`, `InlineShapes.AddPicture`, and returned `InlineShape.Select`.
+## First receiver in the Range-bound source chain
+
+The local `[EBP-0x60]` source chain begins with the `_Document` interface, not a `Word.Field` receiver:
+
+- `GetCaptionItemFont` calls this `GetXmlFieldInfo` overload with the WordXP document interface from viewer member `[ESI+0x48]` in `EDX` (call site `0x004C2329`).
+- The callee prologue saves `EDX` to `[EBP-0x04]` (`0x004BCABC`).
+- At `0x004BCB99`, the code dispatches slot `+0x70` on `[EBP-0x04]`.
+- The WordXP wrapper `TWordDocument.Get_Paragraphs` at `0x0042B3EC` dispatches the same `_Document` slot `+0x70`; this identifies the call as `Document.Paragraphs`.
+- The returned interface is then traversed through slots `+0x40`, `+0x38`, `+0x30`, `+0x28`, `+0x88`, and `+0x28`; the last call writes the scalar at `[EBP-0x60]`.
+
+This proves that the range-bound scalar is derived through a `Document.Paragraphs` object chain. The exact returned interface IIDs and meanings of the subsequent slots are still being crosswalked; do not yet label `[EBP-0x60]` as a paragraph index, field offset, or `Field.Result` position. The new WordXP dispatch trace now includes `TParagraphs`, `TParagraph`, and `TRange` wrappers to resolve this chain.
