@@ -29,9 +29,9 @@ The interface VTable slots used by the signData path are labelled with `Set_*` n
 |---|---|---|
 | `+0xAC` | `Set_Id` (`0x004784B8`) | Reads `id` into caller's `var AnsiString` |
 | `+0xB0` | `Set_Mimetype` (`0x004785E8`) | Reads `mimetype` into caller's `var AnsiString` |
-| `+0xB4` | `Set_Encryption` (`0x004786A4` / setter body `0x00478730`) | Reads `encryption` into caller's `var AnsiString` |
-| `+0xB8` | `Set_Separator` (`0x004787F0` / setter body `0x00478880`) | Reads `separator` into caller's `var AnsiString` |
-| `+0xC0` | `Set_ParamId` (`0x00478A84` / setter body `0x00478B10`) | Reads `paramId` into caller's `var AnsiString` |
+| `+0xB4` | `Set_Encryption` (`0x00478730`) | Reads `encryption` into caller's `var AnsiString` |
+| `+0xB8` | `Set_Separator` (`0x00478880`) | Reads `separator` into caller's `var AnsiString` |
+| `+0xC0` | `Set_ParamId` (`0x00478B10`) | Reads `paramId` into caller's `var AnsiString` |
 
 The method bodies retrieve the named XML attribute through the XML node/attribute helpers, obtain its UnicodeString value, then call the RTL `LStrFromUStr` helper to write it into the caller's AnsiString variable. The helper thunk is `0x004012F8`; its package import is `rtl230.bpl!@System@@LStrFromUStr` at IAT `0x0062ECDC`.
 
