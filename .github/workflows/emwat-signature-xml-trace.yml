@@ -235,12 +235,13 @@ jobs:
           # class VMT tails to verify class identities and leading VMT metadata. Do not treat
           # addresses beyond the VMT's published structure as method slots.
           targets=(
-            "0x004751E4 xml-field-type-wordconfig"
-            "0x00617854 xml-field-type-wordrequest"
-            "0x00476704 xml-caption-type-wordconfig"
-            "0x0061861C xml-caption-type-wordrequest"
-            "0x00476AFC xml-item-type-wordconfig"
-            "0x00476368 xml-captions-type-wordconfig"
+            "0x0047518C xml-field-type-wordconfig"
+            "0x006177FC xml-field-type-wordrequest"
+            "0x004766AC xml-caption-type-wordconfig"
+            "0x006185C4 xml-caption-type-wordrequest"
+            "0x00476AA4 xml-item-type-wordconfig"
+            "0x00476310 xml-captions-type-wordconfig"
+            "0x004758B4 xml-attribute-type-wordconfig"
           )
           for item in "${targets[@]}"; do
             read -r address name <<< "$item"
