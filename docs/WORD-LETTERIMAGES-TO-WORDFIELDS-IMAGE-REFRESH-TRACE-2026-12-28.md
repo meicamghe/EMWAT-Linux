@@ -60,3 +60,26 @@ After the field loop, `FillImgFldsForPrint` calls `Fields.Update` (+0x40) on the
 The `signData` path has a separate caption/rasterization flow through `GetCaptionItemFont`, GEAR32 resolution handling, and ImageEnIO JPEG output. Do not merge it with `letterImages` or use the caption JPEG as the signature bitmap without proof.
 
 No Writer graphic mutation is authorized by this trace.
+
+## Producer-side array construction
+
+The same print-refresh artifact traces `FillMSWFields` at `0x004C009C`, which directly constructs the two arrays consumed above. It is called from `GetDocFieldIndex` (`0x004C0550`) and from `GetCaptionItemFont` (`0x004C19C0`).
+
+Observed writes in `FillMSWFields`:
+- `FieldsList` at viewer offset `+0xE8`: dynamic-array length is increased; a 16-byte record is populated with a UnicodeString at `+0x00`, a flag byte at `+0x04`, a UnicodeString/value pointer at `+0x08`, and, for the image branch, the corresponding `ImgFieldsList` index byte at `+0x0C`.
+- When the flag selects the image branch, `ImgFieldsList` at viewer offset `+0xEC` is extended by one 16-byte record. The record receives a UnicodeString at `+0x00`, a byte at `+0x04`, a newly created `TStringList` object at `+0x08`, and a dynamic array at `+0x0C`.
+- The `TStringList` receives an item through its virtual `Add` slot (+0x30); the returned item index is stored in the record's byte at `+0x04`.
+- The dynamic array at `ImgFieldsList[imageIndex]+0x0C` is allocated to the source length and populated by copying 16-bit words from the source buffer. The consumer later obtains its length with the Delphi dynamic-array helper.
+
+This confirms that `FieldsList` and `ImgFieldsList` are constructed records, not simple parallel string lists. The exact semantic types of the `ImgFieldsList` string, `TStringList` item, and UTF-16 code-unit array are not yet fully established; do not relabel them as signer names or image filenames without tracing the call arguments and the later `GetXmlFieldInfo` conversion.
+
+## Current end-to-end boundary
+
+The current native chain is now:
+1. `FillMSWFields` constructs `FieldsList` / `ImgFieldsList` records.
+2. `CollectFieldsSets` resolves a Word field key to a `FieldsList` byte index.
+3. `FillImgFldsForPrint` selects the text or image-list branch.
+4. The image-list branch enters `0x004CCBBC` and calls `GetXmlFieldInfo`.
+5. `GetXmlFieldInfo` invokes Word `InlineShapes.AddPicture`.
+
+The exact mapping from the source data arguments in `FillMSWFields` to the final `AddPicture` filename is the remaining high-value join.
