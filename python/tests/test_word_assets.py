@@ -560,7 +560,7 @@ class WordAssetMappingTests(unittest.TestCase):
             raw_path = Path(temp) / "staged.raw"
             raw_path.write_bytes(b"opaque decoded signData source bytes")
             rasterized_path = Path(temp) / "processed.jpg"
-            rasterized_path.write_bytes(b"\\xff\\xd8\\xff" + b"\\x00" * 12)
+            rasterized_path.write_bytes(b"\xff\xd8\xff" + b"\x00" * 12)
             segment = SimpleNamespace(
                 field_index=0,
                 field_id="SignsStart†SignsEnd",
