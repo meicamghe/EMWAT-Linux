@@ -137,6 +137,40 @@ _SIGNER_FAMILIES = (
     "signature_number", "behalf_name",
 )
 _MAX_SIGNER_SLOT = 19
+_NATIVE_ALIGNMENT_TOKENS = (
+    ("right", 1),
+    ("center", 2),
+    ("left", 3),
+    ("top", 4),
+    ("middle", 5),
+    ("bottom", 6),
+)
+
+
+def _native_alignment_value(value: str | None, *, default: int) -> int:
+    """Mirror the native GetImageResolution string-to-alignment helper."""
+    if value is None or not value:
+        return default
+    for token, ordinal in _NATIVE_ALIGNMENT_TOKENS:
+        if token in value:
+            return ordinal
+    return 0
+
+
+def resolve_sign_text_alignment_values(
+    item: SignTextCaptionItem,
+) -> tuple[int, int]:
+    """Return native (Align, VAlign) ordinals for a signText caption item.
+
+    The native record defaults missing Align to center (2) and missing VAlign
+    to bottom (6). Unknown non-empty values map to zero. The token search
+    order mirrors the native helper; this function does not infer signer
+    identity or any Word/Writer anchor.
+    """
+    return (
+        _native_alignment_value(item.align, default=2),
+        _native_alignment_value(item.valign, default=6),
+    )
 
 
 def _resolve_image_mimetype(mimetype: str, data: bytes) -> str:
