@@ -376,22 +376,27 @@ def _inspect_sign_text_fields(
     return tuple(result)
 
 
-def select_sign_text_caption_item_for_segment(
+def select_sign_text_caption_item_for_source_child(
     metadata: SignTextFieldMetadata,
-    accepted_segment_index: int,
+    source_child_index: int,
 ) -> SignTextCaptionItem | None:
-    """Select the native same-index signText child for an accepted signData path.
+    """Select a signText child by its original XML child index.
 
-    This preserves the source XML child index; it does not identify a signer.
-    Empty or out-of-range child slots produce no caption item.
+    The native call frame carries this child index separately from the
+    accepted signData path-list index. Callers must supply the independently
+    established source-child index; this helper must never derive it from a
+    staged segment ordinal. Empty or out-of-range child slots produce no
+    caption item, and the index does not identify a signer.
     """
     if not isinstance(metadata, SignTextFieldMetadata):
         raise TypeError("invalid_sign_text_field_metadata")
-    if type(accepted_segment_index) is not int or accepted_segment_index < 0:
-        raise ValueError("invalid_accepted_segment_index")
-    if accepted_segment_index >= len(metadata.caption_item_slots):
+    if type(source_child_index) is not int or source_child_index < 0:
+        raise ValueError("invalid_source_child_index")
+    if source_child_index >= len(metadata.caption_item_slots):
         return None
-    item = metadata.caption_item_slots[accepted_segment_index]
+    item = metadata.caption_item_slots[source_child_index]
+    if item.source_child_index != source_child_index:
+        raise WriterAssetMappingError("sign_text_source_child_index_mismatch")
     return item if item.text else None
 
 
