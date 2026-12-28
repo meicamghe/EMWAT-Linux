@@ -50,6 +50,21 @@ Thus the same string-list-shaped parameter participates in two distinct native A
 
 The collection's concrete producer and type are resolved by the later caller-side stack trace below: it is the `TStringList` created in `GetCaptionItemFont` at `0x004C1AC2–0x004C1AC7`, populated with accepted signData temporary paths, and passed at `0x004C2329`. The two loops therefore consume the accepted signData path list, not an unidentified path collection. The subsequent ProcessWords/JPEG trace proves that each path is also the output filename passed to `TImageEnIO.SaveToFileJpeg`; see [the closed native path-chain trace](WORD-PROCESSWORDS-SIGNDATA-TO-JPEG-SAME-PATH-TRACE-2026-12-28.md).
 
+## The AddPicture receiver Range is created through Document.Paragraphs
+
+The receiver used by the AddPicture calls is the interface local `[EBP-0x0C]`. It is initialized once at the start of the first Word object chain and is later passed as the receiver for `Range.Get_InlineShapes` at `0x004BED60`.
+
+The first call in that chain is now cross-identified:
+
+- `GetXmlFieldInfo` calls `[DocumentVTable+0x70]` at `0x004BCF65`, with the output interface pointer `[EBP-0xEC]`.
+- The TD32-named wrapper `TWordDocument.Get_Paragraphs` at `0x0042B3EC` independently calls the same interface slot `+0x70` at `0x0042B41D`. This establishes that the slot is `_Document.Paragraphs`, and `[EBP-0xEC]` is the returned Paragraphs collection.
+- The caller then traverses additional returned interfaces through slots `+0x40`, `+0x38`, `+0x30`, and `+0x28`; two integer arguments with value `1` are pushed in this chain.
+- The final returned interface is stored in `[EBP-0x0C]`. The later `Range.Get_InlineShapes` call at `0x004BED60` uses that exact local as its Range receiver.
+
+The intermediate interface types and the exact semantic names of slots `+0x40/+0x38/+0x30/+0x28` are not yet cross-identified. Therefore this proves the AddPicture target Range is derived from a `Document.Paragraphs` traversal, but it does not yet prove which paragraph, subrange, field, or bookmark it represents. Do not infer that the first index value `1` means the target is always the first document paragraph without resolving the intermediate collection types and branch conditions.
+
+Static source: `analysis-input/EmwatMethods.bpl1`, Git blob SHA `9b1943c6f9bef982e93bb635f7db6ef732e56d36`; `GetXmlFieldInfo` procedure trace artifact `18030343343`; WordXP wrapper symbol index artifact `18031560938`.
+
 ## Caption-path callsites and exact path-list argument mapping
 
 `GetCaptionItemFont` (`0x004C19C0–0x004C2B1F`) calls `GetXmlFieldInfo` at two callsites:
@@ -94,7 +109,8 @@ The high-confidence interpretation of the document slot `+0x70` is `_Document.Ra
 ### Not proven
 
 - Whether the two AddPicture loops execute in mutually exclusive branches or represent distinct insertion passes.
-- Which AddPicture/InlineShape corresponds to each Writer graphic and its exact document anchor.
+- The exact intermediate interface names and method semantics in the Document.Paragraphs → Range chain used to obtain `[EBP-0x0C]`.
+- Which AddPicture/InlineShape corresponds to each Word field and each Writer graphic anchor.
 - Native rasterization parity at pixel level, including caption geometry and fonts.
 - Explicit signer identity and correct two-signer image association. No list order or index is a signer identity.
 
