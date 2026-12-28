@@ -568,7 +568,7 @@ class WordAssetMappingTests(unittest.TestCase):
             path = Path(temp) / "staged.raw"
             path.write_bytes(b"opaque decoded signData source bytes")
             rasterized_path = Path(temp) / "processed.jpg"
-            rasterized_path.write_bytes(PNG_PAYLOAD)
+            rasterized_path.write_bytes(JPEG_PAYLOAD)
             segment = SimpleNamespace(
                 field_index=0,
                 field_id="SignsStart†SignsEnd",
