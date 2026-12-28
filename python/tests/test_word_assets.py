@@ -230,18 +230,20 @@ class WordAssetMappingTests(unittest.TestCase):
         self.assertEqual(resolve_sign_text_alignment_values(items[1]), (2, 6))
         self.assertEqual(resolve_sign_text_alignment_values(items[2]), (0, 0))
 
-    def test_native_alignment_token_search_order_matches_binary(self):
+    def test_native_alignment_tokens_use_case_insensitive_exact_comparison(self):
         xml = (
             "<word-document><fields>"
             "<field id='OtherImageStart&#8224;OtherImageEnd' "
             "fieldId='SignOfSender' mimetype='image/*' encryption='base64'/>"
             "</fields><optional-attributes><attribute id='caption-config'>"
             "<content><captions><signText>SignOfSender"
-            "<caption Align='left-right' VAlign='bottom-middle'>order</caption>"
+            "<caption Align='RIGHT' VAlign='MIDDLE'>case-insensitive</caption>"
+            "<caption Align='left-right' VAlign='bottom-middle'>not exact</caption>"
             "</signText></captions></content></attribute></optional-attributes></word-document>"
         )
-        item = inspect_word_assets(config(xml)).sign_text_fields[0].caption_items[0]
-        self.assertEqual(resolve_sign_text_alignment_values(item), (1, 5))
+        items = inspect_word_assets(config(xml)).sign_text_fields[0].caption_items
+        self.assertEqual(resolve_sign_text_alignment_values(items[0]), (1, 5))
+        self.assertEqual(resolve_sign_text_alignment_values(items[1]), (0, 0))
 
     def test_prefers_native_field_id_over_twin_field_name_base(self):
         xml = (
