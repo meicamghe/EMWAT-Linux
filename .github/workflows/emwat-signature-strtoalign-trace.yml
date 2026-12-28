@@ -14,7 +14,7 @@ concurrency:
 jobs:
   trace-strtoalign-range-bounds:
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -37,13 +37,13 @@ jobs:
           python tools/trace_td32_callers.py analysis-input/EmwatMethods.bpl1 0x004BCA88 parallel-re/signature-strtoalign/GetXmlFieldInfo-callers.md
           python tools/trace_td32_procedure.py analysis-input/EmwatMethods.bpl1 0x004C4DBC parallel-re/signature-strtoalign/ProcessWords-procedure.md --skip-data
           python tools/trace_td32_callers.py analysis-input/EmwatMethods.bpl1 0x004C4DBC parallel-re/signature-strtoalign/ProcessWords-callers.md
-      - name: Trace numeric, string, and dynamic-array record helpers
+      - name: Trace record, Variant, and OleVariant helpers
         shell: bash
         run: |
           set -euo pipefail
-          for target in 0x00403498 0x004034E8 0x00403230 0x004013D0 0x00401348 0x00401240 0x00401350 0x00401270 0x004012F8 0x00401490 0x00401358 0x004013E0 0x004013E8 0x004013F0 0x00401420 0x00401478; do
+          for target in 0x00403498 0x004034E8 0x00403230 0x004013D0 0x00401348 0x00401240 0x00401350 0x00401270 0x004012F8 0x00401490 0x00401358 0x004013E0 0x004013E8 0x004013F0 0x00401420 0x00401478 0x00403550 0x00403490 0x00403498 0x00403560 0x00403570 0x00403578; do
             addr=${target#0x}
-            python tools/trace_pe_target.py analysis-input/EmwatMethods.bpl1 "${target}" "parallel-re/signature-strtoalign/helper-${addr}.md" 700 ret
+            python tools/trace_pe_target.py analysis-input/EmwatMethods.bpl1 "${target}" "parallel-re/signature-strtoalign/helper-${addr}.md" 900 ret
             python tools/trace_td32_callers.py analysis-input/EmwatMethods.bpl1 "${target}" "parallel-re/signature-strtoalign/helper-callers-${addr}.md"
           done
           python tools/scan_bpl_package_imports.py analysis-input/EmwatMethods.bpl1 0x0062EC48 0x0062EC1C 0x0062EC60 0x0062EC68 0x0062ECB4 0x0062ED38 0x0062ECB0 0x0062ED20 0x0062ECDC 0x0062EC10 > parallel-re/signature-strtoalign/runtime-helper-package-imports.md
