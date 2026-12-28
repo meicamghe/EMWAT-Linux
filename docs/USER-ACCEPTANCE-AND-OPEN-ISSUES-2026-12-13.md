@@ -1,3 +1,9 @@
+# Current acceptance register — 2026-12-28
+
+**Authoritative status:** [Current consolidated status](CURRENT-STATUS-2026-12-28.md). This dated register below is retained as historical acceptance evidence; old “latest” labels, heads and CI claims are superseded by the 2026-12-28 checkpoint unless explicitly reaffirmed there.
+
+---
+
 # EMWAT Linux — consolidated progress, user acceptance and open issues
 
 **Updated:** 2026-12-15  
