@@ -68,7 +68,7 @@ The separate `GetCaptionItems` consumer at `0x004C2B20` copies exactly eight dwo
 - The first/second dword pair at `+0x00` and `+0x04` is used as the direction-selected font name.
 - The UnicodeString pair at `+0x08` and `+0x0C` is used as the direction-selected font style. The consumer compares the selected style string against four static constants and sets the corresponding TFont style flags.
 - The dword pair at `+0x10` and `+0x14` is passed to the font-size setter for the selected direction.
-- The bytes at `+0x18` and `+0x19` are read by ProcessWords during caption placement/geometry preparation.
+- The bytes at `+0x18` and `+0x19` are produced by separate calls to helper `0x004C2DE0`, after the respective XML values are converted through `WStrToPWChar`; ProcessWords reads them for horizontal and vertical placement. The helper's exact text-to-enum mapping is still being traced.
 - The string at `+0x1C` is read by ProcessWords as the caption text.
 
 The raw Delphi RTTI dump at `0x004B09B8` also contains the `TDirection` enum TypeInfo at `0x004B0A80`. Its enumerators are ordered `dUknown=0`, `dRTL=1`, and `dLTR=2` (the binary spells the first name `dUknown`). The `GetCaptionItems` branch compares the direction with `2`; therefore value `2` selects the second/LTR member of each pair, while `dRTL` and `dUknown` select the first/RTL member.
