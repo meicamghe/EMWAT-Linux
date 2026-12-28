@@ -685,8 +685,21 @@ def build_staged_writer_graphic_updates(
             or not str(rasterized_path_value)
         ):
             raise WriterAssetMappingError("signature_rasterized_output_required")
-        if Path(rasterized_path_value).resolve() == Path(path_value).resolve():
-            raise WriterAssetMappingError("signature_rasterized_output_must_be_separate")
+        rasterized_path = Path(rasterized_path_value)
+        raw_path = Path(path_value)
+        try:
+            if rasterized_path.is_symlink() or not rasterized_path.is_file():
+                raise WriterAssetMappingError(
+                    "signature_rasterized_output_not_regular_file"
+                )
+            if rasterized_path.samefile(raw_path):
+                raise WriterAssetMappingError(
+                    "signature_rasterized_output_must_be_separate"
+                )
+        except OSError as exc:
+            raise WriterAssetMappingError(
+                "signature_rasterized_image_unavailable"
+            ) from exc
         if parameter_id.casefold() != "signdata":
             raise WriterAssetMappingError("unexpected_staged_external_parameter")
         asset = assets_by_index.get(field_index)
