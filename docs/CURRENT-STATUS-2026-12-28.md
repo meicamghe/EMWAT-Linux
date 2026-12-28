@@ -130,3 +130,12 @@ Do not convert old symptoms into confirmed current defects unless reproduced. Th
 ## Documentation authority
 
 This document is the current consolidated status. `README.md`, `docs/PROJECT-STATUS.md`, `docs/SESSION-HANDOFF.md`, `docs/USER-ACCEPTANCE-AND-OPEN-ISSUES-2026-12-13.md`, and `docs/RELEASE-ACCEPTANCE-MATRIX.md` should link here and retain older dated material as history. Focused trace documents remain authoritative only for their specific technical evidence. Re-check GitHub before changing branch, PR, workflow or issue status.
+
+
+## Documentation reconciliation validation — 2026-12-28 (latest update)
+
+The documentation reconciliation was committed as docs-only changes on PR #81 branch head `9152ab2122777cfc70460ac9764c8ff9c873e1cd`. The previous code/evidence checkpoint remains `12f251a8370e8d8969617670cbf1cc76998d2bc9`; the reconciliation changed documentation files only and did not modify runtime source, tests, native code, workflows or packaging.
+
+A fresh pull-request workflow cycle was triggered for the documentation head. At the latest poll, the signature contract, Python bridge, UNO and reverse-engineering trace workflows were queued; Debian package and Ubuntu offline-installer workflows were intentionally skipped. Do not claim the documentation head's fresh CI is green until those queued workflows finish. The earlier completed workflow evidence listed above applies to code head `12f251a8370e8d8969617670cbf1cc76998d2bc9`, not automatically to the newer docs head.
+
+The new current-status document's internal Markdown links were checked against the branch tree; all five linked technical/workstream documents exist. The refreshed branch remains PR #81, Draft/open/unmerged. The integration branch and `main` were not modified by this documentation commit.
