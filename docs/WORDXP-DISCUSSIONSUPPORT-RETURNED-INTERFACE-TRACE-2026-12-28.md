@@ -30,9 +30,9 @@ Four direct callers are present:
 
 After the call, each caller dereferences the interface variable that was cleared before the COM call and invokes VTable displacement `+0x80` on it.
 
-In `GetCaptionItemFont`, the scalar returned by `+0x80` participates in a comparison and assignment used by the caption/field-index path. In `ProcessWords`, the first scalar returned by `+0x80` is divided by the caller-supplied DPI value and used as a scale factor before caption rasterization. A second scalar is retained in a separate local.
+The preceding call in `GetCaptionItemFont` is `GetImageResolution` (`0x004C436C`), which uses GEAR32 `IG_load_file`, `IG_image_resolution_get`, `IG_image_resolution_set`, and `IG_image_delete`; its output local is a normalized image-resolution value. The scalar local associated with `DiscussionSupport` is compared against that resolution value and may replace/cap it before caption processing. In `ProcessWords`, the scalar associated with the same helper path is divided by the caller-supplied DPI value and used as a scale factor before caption rasterization. This context makes a numeric image-layout/resolution property plausible, but does not identify the returned interface's `+0x80` member.
 
-The returned interface's IID/type, the exact member behind `+0x80`, and the argument mapping of the internal `DiscussionSupport` method remain unresolved. The use of the scalar in two contexts does not prove that it is a Word Range boundary.
+The returned interface's IID/type, the exact member behind `+0x80`, and the argument mapping of the internal `DiscussionSupport` method remain unresolved. In particular, do not call the scalar a field index or a Word Range boundary; the confirmed consumer context is image-resolution comparison and raster scaling.
 
 ## Consequence for Linux implementation
 
