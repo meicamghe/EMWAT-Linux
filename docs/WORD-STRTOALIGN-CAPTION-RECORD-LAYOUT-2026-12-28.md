@@ -73,7 +73,7 @@ The VCL package import crosswalk resolves the relevant calls:
 
 | Thunk | Imported method |
 |---|---|
-| `0x00404FFC` | `TFont.Create` |
+| `0x004044FC` | `TFont.Create` |
 | `0x0040450C` | `TFont.SetName` |
 | `0x0040451C` | `TFont.SetSize` |
 | `0x00404514` | `TFont.GetSize` |
