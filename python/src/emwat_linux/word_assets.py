@@ -287,12 +287,14 @@ def _inspect_sign_text_fields(
 ) -> tuple[SignTextFieldMetadata, ...]:
     """Inventory signText children and explicit fieldId join candidates.
 
-    Native GetCaptionItemFont selects a direct signText child by the accepted
-    temporary-path index, then skips that child if its Text is empty. Preserve
-    every original child slot here; the compact caption_items tuple mirrors
-    the native non-empty TCaptionItems output. Explicit fieldId-to-image-field
-    matches remain candidate-only and never assign signer identity or Writer
-    graphic targets.
+    Native GetCaptionItemFont passes distinct index-like values into
+    StrToAlign: the accepted temporary-path loop index and a byte selected by
+    the nested signText lookup. The static trace shows that StrToAlign builds
+    a compact non-empty caption array, but the complete relationship between
+    those inputs and each original XML child slot remains under verification.
+    Preserve every original child slot; never derive source_child_index from
+    an accepted-path ordinal. Explicit fieldId-to-image-field matches remain
+    candidate-only and never assign signer identity or Writer graphic targets.
     """
     sources: list[tuple[str, str]] = []
     for index, attribute in enumerate(config.optional_attributes):
@@ -356,9 +358,10 @@ def _inspect_sign_text_fields(
                 )
                 for child_index, child in enumerate(nested)
             )
-            # Native path index addresses the original child slot. Native
-            # StrToAlign skips empty Text values when building its compact
-            # TCaptionItems array, but later slots must not shift left here.
+            # Preserve original XML child slots independently from the
+            # accepted signData path-list index. Native StrToAlign compacts
+            # non-empty caption records; the exact per-invocation join from
+            # its two index-like inputs to this child slot is not yet proven.
             caption_items = tuple(item for item in parsed_items if item.text)
             result.append(
                 SignTextFieldMetadata(
