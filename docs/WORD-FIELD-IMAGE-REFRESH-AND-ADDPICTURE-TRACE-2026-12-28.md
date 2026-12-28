@@ -146,7 +146,7 @@ Implementation detail: `editword_request.py` preserves all external `paramId` bi
 
 The existing full `SeparteImages` disassembly provides one more boundary:
 - `SeparteImages` calls `0x004A0E88` on the input string before calling `CreateImageFile` (`0x004A0BA8`). The TD32 string table contains the decorated `Createtiff.TiffOut` symbol, and `0x004A0E88` is the immediate next procedure after `CreateImageFile`; treat this as the `TiffOut` candidate pending the dedicated body trace.
-- Later in `SeparteImages`, it constructs a thread-like object from class reference `0x0062F800` and invokes its first virtual method at `+0x00`. The TD32 string table contains `Createtiff.THიდPrintingThread.Execute` (THidePrintingThread.Execute) and `Zanprinter.SetPrinterForTiffout`, consistent with the hidden TIFF worker path.
+- Later in `SeparteImages`, it constructs a thread-like object from class reference `0x0062F800` and invokes its first virtual method at `+0x00`. The TD32 string table contains `Createtiff.THidePrintingThread.Execute` (THidePrintingThread.Execute) and `Zanprinter.SetPrinterForTiffout`, consistent with the hidden TIFF worker path.
 - `CreateImageFile` (`0x004A0BA8–0x004A0E87`) separately splits the input into items, converts each item through helpers, and calls `PrintWordDoc` (`0x004A0A68`) to write the resulting buffer to an intermediate file. The `SeparteImages` procedure then builds the XML image-field collection.
 
 The order matters: `TiffOut` is called before `CreateImageFile`, while the thread-like worker is invoked later. Do not simplify this into a direct JPEG-to-TIFF conversion until the `TiffOut`, conversion helpers, and worker method bodies are traced. The ImageEnIO workflow now targets `0x004A0E88` and the conversion helpers.
