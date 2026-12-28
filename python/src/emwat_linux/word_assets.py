@@ -738,7 +738,7 @@ def build_staged_writer_graphic_updates(
         # TImageEnIO.SaveToFileJpeg; the source field's MIME describes the
         # incoming payload, not this rasterized output.
         mimetype = "image/jpeg"
-        if not data.startswith(b"\xff\xd8\xff"):
+        if not data.startswith(b"\xff\xd8\xff") or not data.endswith(b"\xff\xd9"):
             raise WriterAssetMappingError("signature_rasterized_output_not_jpeg")
         _validate_writer_graphic_payload(mimetype, data)
         updates.append(WriterGraphicUpdate(
