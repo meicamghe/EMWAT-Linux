@@ -12,6 +12,7 @@ from emwat_linux.word_assets import (
     build_staged_writer_graphic_updates,
     inspect_word_assets,
     select_sign_text_caption_item_for_source_child,
+    resolve_sign_text_alignment_values,
 )
 from emwat_linux.word_config import parse_word_config
 
@@ -198,6 +199,49 @@ class WordAssetMappingTests(unittest.TestCase):
         self.assertEqual(item.valign, "middle")
         self.assertEqual(item.source_child_index, 0)
         self.assertNotIn("نام امضاکننده", repr(inventory.sign_text_fields))
+
+    def test_resolves_native_horizontal_and_vertical_alignment_ordinals(self):
+        xml = (
+            "<word-document><fields>"
+            "<field id='OtherImageStart&#8224;OtherImageEnd' "
+            "fieldId='SignOfSender' mimetype='image/*' encryption='base64'/>"
+            "</fields><optional-attributes><attribute id='caption-config'>"
+            "<content><captions><signText>SignOfSender"
+            "<caption Align='right' VAlign='middle'>caption</caption>"
+            "</signText></captions></content></attribute></optional-attributes></word-document>"
+        )
+        item = inspect_word_assets(config(xml)).sign_text_fields[0].caption_items[0]
+        self.assertEqual(resolve_sign_text_alignment_values(item), (1, 5))
+
+    def test_native_alignment_defaults_and_unknown_values(self):
+        xml = (
+            "<word-document><fields>"
+            "<field id='OtherImageStart&#8224;OtherImageEnd' "
+            "fieldId='SignOfSender' mimetype='image/*' encryption='base64'/>"
+            "</fields><optional-attributes><attribute id='caption-config'>"
+            "<content><captions><signText>SignOfSender"
+            "<caption>default alignment</caption>"
+            "<caption Align='center' VAlign='bottom'>explicit defaults</caption>"
+            "<caption Align='diagonal' VAlign='unknown'>unknown</caption>"
+            "</signText></captions></content></attribute></optional-attributes></word-document>"
+        )
+        items = inspect_word_assets(config(xml)).sign_text_fields[0].caption_items
+        self.assertEqual(resolve_sign_text_alignment_values(items[0]), (2, 6))
+        self.assertEqual(resolve_sign_text_alignment_values(items[1]), (2, 6))
+        self.assertEqual(resolve_sign_text_alignment_values(items[2]), (0, 0))
+
+    def test_native_alignment_token_search_order_matches_binary(self):
+        xml = (
+            "<word-document><fields>"
+            "<field id='OtherImageStart&#8224;OtherImageEnd' "
+            "fieldId='SignOfSender' mimetype='image/*' encryption='base64'/>"
+            "</fields><optional-attributes><attribute id='caption-config'>"
+            "<content><captions><signText>SignOfSender"
+            "<caption Align='left-right' VAlign='bottom-middle'>order</caption>"
+            "</signText></captions></content></attribute></optional-attributes></word-document>"
+        )
+        item = inspect_word_assets(config(xml)).sign_text_fields[0].caption_items[0]
+        self.assertEqual(resolve_sign_text_alignment_values(item), (1, 5))
 
     def test_prefers_native_field_id_over_twin_field_name_base(self):
         xml = (
