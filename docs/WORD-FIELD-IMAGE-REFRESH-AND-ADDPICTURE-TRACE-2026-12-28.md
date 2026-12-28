@@ -138,3 +138,6 @@ A read-through of the current Linux implementation shows the likely missing bran
 - `build_staged_writer_graphic_updates` currently requires a separately produced JPEG `rasterized_path` and an exact safe Writer anchor mapping. There is no corresponding external `letterImages` TIFF asset/anchor producer.
 
 This means Linux currently has a safe `signData` staging boundary and inline-image inspection, but no demonstrated equivalent of the Windows `letterImages → intermediate files → GAM TIFF/image-tif fields → GetXmlFieldInfo → AddPicture` route. If the VMT join confirms that this is the signer-image path, this is the implementation gap to address. Do not route `letterImages` through the `signData` decoder or enable Writer mutation until the field/anchor association is proven.
+
+
+Implementation detail: `editword_request.py` preserves all external `paramId` bindings in the request, but `libreoffice_adapter.py` explicitly skips every binding whose `parameter_id` is not `signData`. Thus `letterImages` is currently captured as metadata and then ignored by the adapter; it is not accidentally decoded with the signData rules. This is the precise Linux-side missing branch to implement after the native parser/anchor join is closed.
