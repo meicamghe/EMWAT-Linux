@@ -223,3 +223,12 @@ The 2026-12-28 native signData raster trace was also corrected: `ProcessWords` i
 - Exact-head CI for dbb56b68f550177401ebe77a183750cff8041364 has no runs at checkpoint time. Earlier workflows for head 7357c4e34c6b8be144911faa11903065e57c5a62 remained queued/pending; UNO run 52284197998 was cancelled. Do not claim current CI green.
 - Debian package and Ubuntu offline-installer workflows were skipped on the earlier code head; no package, offline installer, or final release was created. Package creation remains prohibited until explicit user authorization.
 - Production Writer graphic mutation remains disabled and signer identity is never inferred from order/index/size/technical labels.
+
+
+## Live GitHub checkpoint — 2026-12-28 (later refresh)
+
+- GitHub PR #81 currently reports head `cc11c9fe73a7afb5899ade387edd6f21263887c6`, base `integration/reconcile-main-20261215`, state open, Draft, unmerged, and mergeable=true. This supersedes the older SHA recorded in the earlier late-parallel checkpoint above.
+- Fresh pull_request workflows for this exact head are queued/pending across signature contract tests, Python bridge transport, native Word/XML traces, and the TWordViewer VMT trace. LibreOffice UNO integration is pending. No exact-head success is claimed at this checkpoint.
+- On this exact head, Ubuntu 26.04 offline installer run `52284849797` and Debian package run `52284849935` are both skipped. No package or release was created.
+- The prior queued VMT run `52284449539` belongs to an earlier head and has no artifact yet; it is not evidence for the current head.
+- The earlier source-load-negative paragraph in `WORD-LETTERIMAGES-AND-SIGNDATA-NATIVE-TRACE-2026-12-12.md` is now explicitly marked superseded by the exact `LoadFromFileAuto` trace. No application code was changed in this checkpoint; production Writer graphic mutation remains disabled.
