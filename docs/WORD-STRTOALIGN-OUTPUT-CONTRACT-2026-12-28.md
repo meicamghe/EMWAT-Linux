@@ -42,14 +42,14 @@ Representative direct writes:
 - Alignment bytes: `0x004C334B–0x004C3380` and `0x004C3A84` / `0x004C3B31`.
 - Font-size fields: `0x004C35CE`, `0x004C3629`, `0x004C394C`, `0x004C39D7`.
 - Caption text: `0x004C3C0E–0x004C3C40`.
-- The record index is advanced independently from the XML child index; empty caption children are skipped before compact output records are appended.
+- The procedure keeps a record-slot counter and an XML-child counter in separate locals (`[EBP-0x0C]` and `[EBP-0x0B]`). They are advanced at the loop tail, but this trace alone does not establish a general compacting rule or a stable ordinal relationship to Word/Writer fields. Do not use either counter as signer or graphic identity.
 
 The caller consumes the resulting caption array in `ProcessWords`; that routine performs the subsequent bitmap/caption rendering work.
 
 ## Explicit non-findings
 
 - `StrToAlign` is not a Word `Document.Range` or `Range` constructor. Its traced body is building caption metadata records; no Word Range interface dispatch is established in this procedure.
-- The accepted staged-path index and matched `signText` XML-child index are not interchangeable. The compact output-record index is a third index.
+- The accepted staged-path index and matched `signText` XML-child index are not interchangeable. The internal record-slot and XML-child counters are local iteration state, not Word/Writer ordinals.
 - This trace does not establish a payload-segment-to-Word-Range-to-Writer-graphic mapping.
 - It does not establish signer identity.
 - It does not authorize production Writer graphic mutation.
