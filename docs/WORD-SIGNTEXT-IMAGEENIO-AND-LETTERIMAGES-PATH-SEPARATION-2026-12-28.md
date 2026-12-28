@@ -1,0 +1,66 @@
+# Native signText ImageEnIO and letterImages path separation (2026-12-28)
+
+## Scope and evidence
+
+This note records the successful static trace artifact from workflow run 52263789110
+(artifact `emwat-signData-imageenio-helper-crosswalk`, head
+`adc4862cbbeea9a3d884a638b473cf1b5aee727c`). It distinguishes the signText
+caption rasterization path from the independent letterImages file-generation path.
+It does not claim Linux rasterization parity or a Writer anchor crosswalk.
+
+## signText / ProcessWords ImageEnIO path
+
+The TD32-bounded `ProcessWords` procedure is `0x004C4DBC–0x004C57D4`.
+Its callsites establish the following concrete ImageEnIO operations:
+
+- `0x004C4EC5 → 0x004B02FC`: the thunk resolves through IAT `0x00630ED0`
+  to `PKIECtrl23.bpl!TImageEnIO.Create(TComponent)`. The caller obtains the
+  instance and stores it at `[EBP-0x50]`.
+- `0x004C4EE2 → 0x004B031C`: the thunk resolves through IAT `0x00630EC0`
+  to `TImageEnIO.SetAttachedBitmap(TBitmap)`. The receiver is the instance
+  at `[EBP-0x50]`; the bitmap argument is prepared by the preceding
+  `0x00404614` call and held at `[EBP-0x28]`.
+- `0x004C5668 → 0x004B0304`: the thunk resolves through IAT `0x00630ECC`
+  to `TIOParamsVals.SetDpi(Integer)`. The receiver is the ImageEnIO
+  `IOParams` object reached through `[EBP-0x50]+0x1E4`; the DPI value is
+  supplied from `[EBP+8]` (the ProcessWords parameter).
+- `0x004C5684 → 0x004B030C`: the thunk resolves through IAT `0x00630EC8`
+  to `TImageEnIO.SaveToFileJpeg(WideString)`. The receiver is
+  `[EBP-0x50]`; the destination path is the WideString at `[EBP-0xE4]`,
+  prepared immediately before the call.
+
+The procedure also invokes the Delphi dynamic-method dispatcher at
+`0x004C4F02` with `SI=-20` and a string/path argument. This note does not
+assign a method name to that dynamic dispatch: the exact class VMT/dynamic
+method mapping is not part of this artifact's proof.
+
+Consequently, native ImageEnIO JPEG output is directly established. This is
+stronger than inferring JPEG from a temporary filename suffix. It still does
+not prove which individual decoded signData segment becomes which Writer
+graphic, nor does it provide a Linux ImageEnIO-equivalent rasterizer.
+
+## Independent letterImages file-generation path
+
+The distinct `letterImages` path calls `CreateImageFile` at
+`0x004A0C96`. Its helper `0x004A0A68–0x004A0BA7` is named
+`Createtiff.PrintWordDoc` in TD32 and performs these operations:
+
+- creates a stream using the VCL file-stream constructor with mode `0xFF00`;
+- obtains the supplied UnicodeString's byte length and buffer;
+- writes that buffer through the stream vtable at `+0x10`;
+- closes/releases the stream on normal and exception paths.
+
+This helper is a raw string-buffer-to-file write. It is not the ImageEnIO
+`SaveToFileJpeg` call and does not, by itself, establish TIFF or JPEG encoding.
+The two data paths must remain separate in the Linux bridge.
+
+## Implementation boundary
+
+- Keep `signData` decoding/staging separate from `letterImages` extraction.
+- Do not interpret the `.jpg` staging suffix as proof of JPEG bytes.
+- Native ImageEnIO confirms the Windows caption output is JPEG, but Linux still
+  needs a validated rasterization implementation and same-document fixture
+  evidence for segment → Word Range/InlineShape → Writer graphic anchor.
+- Keep production Writer graphic mutation fail-closed until that crosswalk is
+  demonstrated. Do not infer signer identity from ordering, indices, sizes,
+  or technical twin labels.
