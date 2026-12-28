@@ -91,6 +91,13 @@ class SignTextCaptionItem:
 
 
 @dataclass(frozen=True)
+class SignTextFontSettings:
+    font_name: str
+    font_size: int
+    style_flags: int
+
+
+@dataclass(frozen=True)
 class SignTextFieldMetadata:
     field_id: str
     source_id: str
@@ -145,6 +152,12 @@ _NATIVE_ALIGNMENT_TOKENS = (
     ("middle", 5),
     ("bottom", 6),
 )
+_NATIVE_FONT_STYLE_FLAGS = (
+    ("bold", 0x01),
+    ("italic", 0x02),
+    ("underline", 0x04),
+    ("strikeout", 0x08),
+)
 
 
 def _native_alignment_value(value: str | None, *, default: int) -> int:
@@ -171,6 +184,55 @@ def resolve_sign_text_alignment_values(
     return (
         _native_alignment_value(item.align, default=2),
         _native_alignment_value(item.valign, default=6),
+    )
+
+
+def resolve_sign_text_font_settings(
+    item: SignTextCaptionItem,
+    *,
+    direction: int,
+    scale: float,
+) -> SignTextFontSettings:
+    """Mirror native GetCaptionItems font selection and scaled-size rules.
+
+    Native direction value 2 selects the LTR triplet; all other values select
+    RTL. Empty font names default to Tahoma, a zero size defaults to 8, the
+    selected size is multiplied by the ProcessWords scale and Delphi Round
+    semantics (nearest, ties-to-even), and style words are detected as
+    case-insensitive substrings.
+    """
+    if direction == 2:
+        font_name = item.font_name_ltr
+        font_style = item.font_style_ltr
+        raw_size = item.font_size_ltr
+    else:
+        font_name = item.font_name_rtl
+        font_style = item.font_style_rtl
+        raw_size = item.font_size_rtl
+
+    font_name = font_name or "Tahoma"
+    try:
+        font_size = int(raw_size or 0)
+    except (TypeError, ValueError) as exc:
+        raise WriterAssetMappingError("invalid_sign_text_font_size") from exc
+    if font_size == 0:
+        font_size = 8
+
+    try:
+        scaled_size = round(font_size * float(scale))
+    except (TypeError, ValueError, OverflowError) as exc:
+        raise WriterAssetMappingError("invalid_sign_text_font_scale") from exc
+
+    normalized_style = (font_style or "").lower()
+    style_flags = 0
+    for token, flag in _NATIVE_FONT_STYLE_FLAGS:
+        if token in normalized_style:
+            style_flags |= flag
+
+    return SignTextFontSettings(
+        font_name=font_name,
+        font_size=scaled_size,
+        style_flags=style_flags,
     )
 
 
