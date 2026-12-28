@@ -64,3 +64,15 @@ The two data paths must remain separate in the Linux bridge.
 - Keep production Writer graphic mutation fail-closed until that crosswalk is
   demonstrated. Do not infer signer identity from ordering, indices, sizes,
   or technical twin labels.
+
+## 2026-12-28 consumer-path follow-up
+
+The later `GetXmlFieldInfo` and `SeparteImages` traces add a candidate consumer for the independent `letterImages` path:
+
+- `SeparteImages` (`0x004A0148`) builds a temporary path list from the `letterImages` input, then constructs a per-image XML field collection. It calls `CreateImageFile` for intermediate payload files and also uses the separate `CreateTiff.TiffOut` / GAM virtual-printer worker path with `.tif` output; the LoadDocument field loop compares MIME against `image/tif`.
+- `LoadDocument` passes the returned XML image-field collection to the root XML document interface at `+0x68`.
+- On the no-signData branch, `GetCaptionItemFont` calls `GetXmlFieldInfo` (`0x004BCA88`) using a TStrings-like filename list and an XML field interface. This is consistent with the collection produced by `SeparteImages` being consumed for Word picture insertion.
+
+The exact collection → viewer virtual slot `+0x38` → `GetXmlFieldInfo` filename-list join remains pending the current VMT crosswalk. Treat this as a candidate letterImages-to-AddPicture path, not a fully closed mapping. The `.jpg` intermediate suffix is not proof of JPEG encoding; the final letterImages field path is associated with TIFF/`image/tif` and must remain distinct from the signText ImageEnIO JPEG path.
+
+The signText path also has a narrowed source-pixel boundary: `ProcessWords` creates a TBitmap via `0x00404614`, attaches it to ImageEnIO, and draws caption text. No direct `TBitmap.LoadFromFile/LoadFromStream` or `TImageEnIO.LoadFromFile` call is identified in its direct call graph. The exact bitmap/canvas helper semantics are still under VMT review; do not assume the caption JPEG contains the original signer bitmap.
