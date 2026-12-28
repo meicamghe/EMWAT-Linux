@@ -83,3 +83,16 @@ The current native chain is now:
 5. `GetXmlFieldInfo` invokes Word `InlineShapes.AddPicture`.
 
 The exact mapping from the source data arguments in `FillMSWFields` to the final `AddPicture` filename is the remaining high-value join.
+
+## Exact AddPicture filename source
+
+The call boundary at `GetXmlFieldInfo` (`0x004BCA88`) now establishes the filename source:
+- The helper `0x004CCBBC` passes the `ImgFieldsList[imageIndex]+0x08` object into the `GetXmlFieldInfo` stack arguments.
+- `GetXmlFieldInfo` uses that object at `[EBP+0x10]` as a VCL `TStrings`/ `TStringList` receiver: it calls virtual slot `+0x0C` with the current item index and an output string location.
+- The returned UnicodeString is converted to the Word-compatible WideString form and pushed as the filename argument to `InlineShapes.AddPicture` at `0x004BED74`.
+- The same list object's `Count` is read through slot `+0x14`; the insertion loop walks item indices from `Count-1` down to zero.
+- `FillMSWFields` creates the `TStringList` object at `ImgFieldsList+0x08` and adds the source string through `TStringList.Add` (+0x30). The returned Add index is stored at `ImgFieldsList+0x04`.
+
+Therefore the final Word picture filename is **a string item in the per-entry TStringList at ImgFieldsList+0x08**, not the raw dynamic-array value at ImgFieldsList+0x0C. The dynamic array and its length are separate arguments to `GetXmlFieldInfo`; their semantic role remains unresolved.
+
+The exact origin of the string passed to `TStringList.Add` (and whether it is always the path emitted by the `letterImages` file writer) remains the last source-side join. Do not equate list order with signer identity.
