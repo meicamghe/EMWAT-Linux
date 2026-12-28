@@ -48,6 +48,21 @@ The helper previously left unnamed at `0x00401140` is now cross-identified:
 
 This is a dynamic-method crosswalk, not a guess from the routine name. ImageEn documents that `LoadFromFileAuto` determines the file format from the file contents rather than relying on the filename extension ([official ImageEn method reference](https://www.imageen.com/help/index.php?topic=TImageEnIO.LoadFromFileAuto&m=12)). The native code therefore reads the staged file by content, then later writes JPEG output to the same path.
 
+## Native caption text is measured and drawn onto the bitmap
+
+The same `ProcessWords` body contains the actual caption overlay path; it is not merely a format conversion:
+
+- `0x004C51DB–0x004C51E7` initializes per-line/per-position accumulators before traversing the caption records.
+- `0x004C5259` calls the native text-layout helper `0x004C49EC` with the selected caption record and width/layout inputs. Its trace shows construction and traversal of `TWrapRecord`, `TLine`, and `TStrPart`-shaped records; the precise field names/geometry contract of every member is not yet fully crosswalked.
+- For each text part, `0x004C54B9` calls `GetCaptionItems` (`0x004C2B20`) with the current `TCaptionItem`, direction, and scale. The typed consumer chooses the RTL/LTR font name, style, and size; empty font names default to Tahoma and a zero size defaults to 8.
+- The returned font is applied to the bitmap canvas through `TCanvas.SetFont` thunk `0x00404574`.
+- Text measurement uses `TCustomCanvas.TextWidth` thunk `0x00404564` and `TCustomCanvas.TextHeight` thunk `0x0040455C` on that same canvas.
+- The canvas is obtained from the bitmap through `TBitmap.GetCanvas` thunk `0x00404654`.
+- At `0x004C559F`, the code dispatches through the canvas vtable at `+0x90`. The receiver is the `TCanvas` returned by `TBitmap.GetCanvas`; the register/stack argument layout is X in EDX, Y in ECX, and the caption WideString on the stack. This is a high-confidence cross-identification as `TCanvas.TextOut(X, Y, Text)`.
+- The same loops branch on `TCaptionItem.Align` at `+0x18` and `VAlign` at `+0x19` to calculate the text placement. The vertical branches distinguish top (4), middle (5), and bottom (6); horizontal branches distinguish right (1), center (2), and left (3).
+
+This closes another important part of the native pipeline: accepted signData is loaded into a bitmap, the caption metadata is converted into direction-specific font settings, text dimensions are measured, and the caption is drawn onto the bitmap before the JPEG save. The exact wrapping-record geometry and pixel-level parity still require a dedicated crosswalk/runtime fixture; this trace does not justify claiming pixel-identical Linux rendering.
+
 ## ProcessWords uses the same path for its JPEG output argument
 
 `ProcessWords` (`0x004C4DBC–0x004C5CDB`) receives:
