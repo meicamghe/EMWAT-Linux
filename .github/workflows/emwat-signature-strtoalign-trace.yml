@@ -35,6 +35,8 @@ jobs:
           python tools/trace_td32_callers.py analysis-input/EmwatMethods.bpl1 0x004C19C0 parallel-re/signature-strtoalign/GetCaptionItemFont-callers.md
           python tools/trace_td32_procedure.py analysis-input/EmwatMethods.bpl1 0x004BCA88 parallel-re/signature-strtoalign/GetXmlFieldInfo-procedure.md --skip-data
           python tools/trace_td32_callers.py analysis-input/EmwatMethods.bpl1 0x004BCA88 parallel-re/signature-strtoalign/GetXmlFieldInfo-callers.md
+          python tools/trace_td32_procedure.py analysis-input/EmwatMethods.bpl1 0x0042B41D parallel-re/signature-strtoalign/WordXP-Document-Get-Paragraphs.md --skip-data
+          python tools/trace_td32_procedure.py analysis-input/EmwatMethods.bpl1 0x0042BE22 parallel-re/signature-strtoalign/WordXP-Document-Get-Content.md --skip-data
           python tools/trace_td32_procedure.py analysis-input/EmwatMethods.bpl1 0x004C4DBC parallel-re/signature-strtoalign/ProcessWords-procedure.md --skip-data
           python tools/trace_td32_callers.py analysis-input/EmwatMethods.bpl1 0x004C4DBC parallel-re/signature-strtoalign/ProcessWords-callers.md
       - name: Trace record, Variant, and OleVariant helpers
