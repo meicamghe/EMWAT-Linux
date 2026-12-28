@@ -1,3 +1,7 @@
+
+
+> **Current handoff (2026-12-28):** See [current consolidated status](CURRENT-STATUS-2026-12-28.md) for exact branch/PR heads, CI state, open gates and immediate continuation. The dated notes below are historical evidence and must not override that checkpoint.
+
 # Latest session handoff — 2026-12-15 (repository-wide audit)
 
 Read [repository-wide audit](REPOSITORY-WIDE-AUDIT-2026-12-15.md), [user acceptance register](USER-ACCEPTANCE-AND-OPEN-ISSUES-2026-12-13.md), and [release acceptance matrix](RELEASE-ACCEPTANCE-MATRIX.md) first. Those are the current status authorities; older handoff snapshots below are historical.
