@@ -599,6 +599,11 @@ def build_staged_writer_graphic_updates(
     Only a same-document graphic whose anchor offset exactly equals the
     corresponding Writer twin end-field offset is eligible. A merely
     inside-range candidate is diagnostic, not sufficient for mutation.
+    The segment's original path contains raw decoded signData bytes; native
+    Word rasterizes those bytes and caption metadata through ProcessWords before
+    AddPicture. This helper therefore requires a distinct rasterized_path
+    produced by the Linux rasterization stage and never reads the raw staging
+    file as the final Writer image.
     Staged segment_index is a per-config-field accepted-path ordinal; it is
     not inherently a Writer twin occurrence index. Native Word currently
     inserts the TStringList in descending order, while Writer occurrence order
@@ -661,6 +666,7 @@ def build_staged_writer_graphic_updates(
         parameter_id = getattr(segment, "parameter_id", None)
         occurrence_index = getattr(segment, "segment_index", None)
         path_value = getattr(segment, "path", None)
+        rasterized_path_value = getattr(segment, "rasterized_path", None)
         if (
             type(field_index) is not int
             or type(occurrence_index) is not int
@@ -674,6 +680,13 @@ def build_staged_writer_graphic_updates(
             raise WriterAssetMappingError(
                 "signature_single_segment_occurrence_not_zero"
             )
+        if (
+            not isinstance(rasterized_path_value, (str, Path))
+            or not str(rasterized_path_value)
+        ):
+            raise WriterAssetMappingError("signature_rasterized_output_required")
+        if Path(rasterized_path_value).resolve() == Path(path_value).resolve():
+            raise WriterAssetMappingError("signature_rasterized_output_must_be_separate")
         if parameter_id.casefold() != "signdata":
             raise WriterAssetMappingError("unexpected_staged_external_parameter")
         asset = assets_by_index.get(field_index)
@@ -705,9 +718,9 @@ def build_staged_writer_graphic_updates(
         seen_targets.add(target_name)
 
         try:
-            data = Path(path_value).read_bytes()
+            data = Path(rasterized_path_value).read_bytes()
         except OSError as exc:
-            raise WriterAssetMappingError("staged_signature_image_unavailable") from exc
+            raise WriterAssetMappingError("signature_rasterized_image_unavailable") from exc
         mimetype = _resolve_image_mimetype(asset.mimetype, data)
         _validate_writer_graphic_payload(mimetype, data)
         updates.append(WriterGraphicUpdate(
