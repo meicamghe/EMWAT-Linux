@@ -37,6 +37,8 @@ jobs:
           targets = (
               "0x00403510", "0x00403488", "0x00403480", "0x00403528",
               "0x0042B55C", "0x0042CA50", "0x0042ABA0",
+              # Application.DiscussionSupport getter used by caption-bound and raster-scale paths.
+              "0x0043E210", "0x00445B70",
               "0x0042C958", "0x0042C9B0",
               # XML field collection and item accessors used by the document field path.
               "0x00478338", "0x004783DC", "0x00478444", "0x004784B8",
@@ -72,6 +74,7 @@ jobs:
               "Get_InlineShapes", "Get_AttachedTemplate", "Set_AttachedTemplate",
               "Get_Fields", "TWordDocument", "TWordFields", "TWordField",
               "Get_Item", "Get_Count", "Get_Code", "Get_Result", "Set_Result",
+              "DiscussionSupport", "DefaultWebOptions", "SetDefaultTheme", "GetDefaultTheme",
               "InlineShapes", "AddPicture", "InsertPicture"
           ], check=True, stdout=(out / "wordxp-com-symbol-index.md").open("w"))
 
