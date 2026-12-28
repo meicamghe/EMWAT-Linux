@@ -45,7 +45,8 @@ jobs:
             python tools/trace_td32_callers.py analysis-input/EmwatMethods.bpl1 "${target}" "parallel-re/signature-strtoalign/helper-callers-${addr}.md"
           done
           python tools/scan_bpl_package_imports.py analysis-input/EmwatMethods.bpl1 0x0062EC48 0x0062EC1C 0x0062EC60 0x0062EC68 > parallel-re/signature-strtoalign/runtime-helper-package-imports.md
-          python tools/scan_pe_pointer_refs.py analysis-input/EmwatMethods.bpl1 0x004C2EFC 0x004B09B8 parallel-re/signature-strtoalign/StrToAlign-pointer-refs.md
+          python tools/scan_pe_pointer_refs.py analysis-input/EmwatMethods.bpl1 0x004C2EFC parallel-re/signature-strtoalign/StrToAlign-pointer-refs.md
+          python tools/scan_pe_pointer_refs.py analysis-input/EmwatMethods.bpl1 0x004B09B8 parallel-re/signature-strtoalign/StrToAlign-dynarray-typeinfo-pointer-refs.md
           python tools/scan_td32_indirect_vtable_calls.py analysis-input/EmwatMethods.bpl1 parallel-re/signature-strtoalign/WordXP-range-and-textframe-slots.md 0x34 0x50 0x88 0x90 0x164 0x180 --modules=ScanRequestXML
       - name: Upload trace evidence
         uses: actions/upload-artifact@v4
