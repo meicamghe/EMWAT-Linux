@@ -124,7 +124,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          for target in 0x004A0148 0x004A017E 0x004A0C08; do
+          for target in 0x004A0148 0x004A017E 0x004A0E88 0x004A0BA8 0x004A0C08; do
             addr=${target#0x}
             python tools/trace_td32_procedure.py analysis-input/EmwatMethods.bpl1 "${target}" "sign-data-imageenio-trace/letterImages-procedure-${addr}.md" --skip-data
             python tools/trace_td32_callers.py analysis-input/EmwatMethods.bpl1 "${target}" "sign-data-imageenio-trace/letterImages-callers-${addr}.md"
