@@ -177,7 +177,7 @@ def resolve_sign_text_alignment_values(
     """Return native (Align, VAlign) ordinals for a signText caption item.
 
     The native record defaults missing Align to center (2) and missing VAlign
-    to bottom (6). Unknown non-empty values map to zero. The token search
+    to bottom (6). Unknown non-empty values map to zero. The token check
     order mirrors the native helper; this function does not infer signer
     identity or any Word/Writer anchor.
     """
