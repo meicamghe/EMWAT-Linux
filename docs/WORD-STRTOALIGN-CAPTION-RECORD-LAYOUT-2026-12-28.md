@@ -65,6 +65,36 @@ Observed record offsets:
 
 The occupied offsets and semantic names are now confirmed by the raw Delphi `TCaptionItem` record RTTI at `0x004B08AC`; the enum ordinals are independently confirmed by the native string-to-byte converter and its decoded constants.
 
+## Direction-specific font selection and scaling
+
+The native `GetCaptionItems` routine is `0x004C2B20–0x004C2D27`. It copies the 0x20-byte `TCaptionItem` record, creates a VCL `TFont`, and selects the LTR fields only when the direction enum is exactly `2`; direction values `0` (unknown) and `1` (RTL) use the RTL fields.
+
+The VCL package import crosswalk resolves the relevant calls:
+
+| Thunk | Imported method |
+|---|---|
+| `0x00404FFC` | `TFont.Create` |
+| `0x0040450C` | `TFont.SetName` |
+| `0x0040451C` | `TFont.SetSize` |
+| `0x00404514` | `TFont.GetSize` |
+| `0x00404524` | `TFont.GetStyle` |
+| `0x0040452C` | `TFont.SetStyle` |
+| `0x00403230` | RTL `LowerCase(UnicodeString)` |
+| `0x00401398` | RTL `Pos(UnicodeString, UnicodeString, Offset)` |
+
+The actual callsites select the direction-specific font name, size, and style string. An empty font name is replaced with `Tahoma`. A zero font size is replaced with `8`; the selected size is multiplied by the ProcessWords scale and passed through Delphi `System.Round` before `TFont.SetSize`.
+
+The style string is lowercased and searched with RTL `Pos` (starting at offset 1), so style tokens are case-insensitive substrings, not exact whole-string matches. The native VCL style bits are ORed into the current `TFont.Style` value:
+
+| Token | VCL style bit |
+|---|---:|
+| `bold` | `0x01` |
+| `italic` | `0x02` |
+| `underline` | `0x04` |
+| `strikeout` | `0x08` |
+
+A pure Python mirror, `resolve_sign_text_font_settings()`, now implements the direction choice, Tahoma/8 defaults, scale multiplication with ties-to-even rounding, and case-insensitive substring style flags. Focused tests cover RTL/LTR selection, unknown-direction fallback, all four style flags, and rounding. This helper is metadata-only; it is not yet connected to a Linux rasterizer or Writer graphic mutation.
+
 ## Alignment string-to-enum conversion
 
 The TD32 symbol at `0x004C2DE0` is named `GetImageResolution`, but its actual body in this call path is a string-to-byte alignment enum mapper. Each token check calls thunk `0x00403248`, which jumps through IAT `0x0062F2F4`. The Delphi BPL `.idata` package-descriptor crosswalk for the exact input binary resolves that IAT slot to `rtl230.bpl!@System@Sysutils@CompareText`. The helper therefore performs case-insensitive exact string comparison: a zero return means equal, and the caller then returns that token's ordinal. It does not perform substring matching.
