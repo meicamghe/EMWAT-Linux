@@ -66,6 +66,7 @@ jobs:
           python tools/scan_bpl_package_imports.py analysis-input/EmwatMethods.bpl1 0x0062EC48 0x0062EC1C 0x0062EC60 0x0062EC68 0x0062ECB4 0x0062ED38 0x0062ECB0 0x0062ED20 0x0062ECDC 0x0062EC10 > parallel-re/signature-strtoalign/runtime-helper-package-imports.md
           python tools/scan_pe_pointer_refs.py analysis-input/EmwatMethods.bpl1 0x004C2EFC parallel-re/signature-strtoalign/StrToAlign-pointer-refs.md
           python tools/scan_pe_pointer_refs.py analysis-input/EmwatMethods.bpl1 0x004B09B8 parallel-re/signature-strtoalign/StrToAlign-dynarray-typeinfo-pointer-refs.md
+          python tools/scan_pe_pointer_refs.py analysis-input/EmwatMethods.bpl1 0x004B08AC parallel-re/signature-strtoalign/TCaptionItem-record-typeinfo-pointer-refs.md
           python tools/list_td32_symbols.py analysis-input/EmwatMethods.bpl1 TCaptionItem TWordViwer > parallel-re/signature-strtoalign/TCaptionItem-symbol-index.md
           python tools/scan_td32_class_field_refs.py analysis-input/EmwatMethods.bpl1 TCaptionItem parallel-re/signature-strtoalign/TCaptionItem-field-refs.md --offsets 0x0 0x4 0x8 0xC 0x10 0x14 0x18 0x1C 0x20 0x24 0x28 0x2C 0x30 0x34 0x38 0x3C 0x40
           python tools/scan_pe_pointer_refs.py analysis-input/EmwatMethods.bpl1 0x00622E54 parallel-re/signature-strtoalign/TCaptionItem-static-type-table-refs.md
@@ -80,6 +81,7 @@ jobs:
           image_base = pe.OPTIONAL_HEADER.ImageBase
           for label, va, size in (
               ("captionitem-dynarray-typeinfo", 0x004B09B8, 256),
+              ("captionitem-record-typeinfo", 0x004B08AC, 256),
               ("captionitem-static-type-table", 0x00622E54, 256),
               ("captionitem-debug-type-table", 0x00882B6A, 256),
           ):
