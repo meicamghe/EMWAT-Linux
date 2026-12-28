@@ -105,17 +105,32 @@ Do not convert old symptoms into confirmed current defects unless reproduced. Th
 - Native SANE/scan pipeline and printer compatibility work have separate contracts. Physical printer, scanner, duplex ADF and complete Almas method-registry acceptance are not claimed.
 - Print-to-PDF is sufficient for the currently agreed non-hardware print acceptance; no physical device is required to proceed with core letter work.
 
-## Open GitHub tracking
+## GitHub issue register — audited 2026-12-28
 
-- [Issue #23 — primary LibreOffice profile](https://github.com/meicamghe/EMWAT-Linux/issues/23)
-- [Issue #24 — reboot/first-request repeatability](https://github.com/meicamghe/EMWAT-Linux/issues/24)
-- [Issue #31 — signData / letterImages pipeline](https://github.com/meicamghe/EMWAT-Linux/issues/31)
-- [Issue #37 — read-only/protected letter semantics](https://github.com/meicamghe/EMWAT-Linux/issues/37)
-- [Issue #44 — licensing, security policy and proprietary asset provenance](https://github.com/meicamghe/EMWAT-Linux/issues/44)
-- [PR #47 — integration candidate](https://github.com/meicamghe/EMWAT-Linux/pull/47)
-- [PR #79 — Recovery restore error UX](https://github.com/meicamghe/EMWAT-Linux/pull/79)
-- [PR #80 — safe Word state capture metadata](https://github.com/meicamghe/EMWAT-Linux/pull/80)
-- [PR #81 — signData staging and native trace](https://github.com/meicamghe/EMWAT-Linux/pull/81)
+The repository has **10 open issues** and **2 recently closed issues** at this checkpoint. None of the open issues below is silently considered complete merely because related code or a PR exists.
+
+### Open — product/release and user acceptance
+- [#31 — per-letter signData and letterImages pipeline](https://github.com/meicamghe/EMWAT-Linux/issues/31): active signature/image release blocker. New native AddPicture and ImageEnIO findings narrow the Windows path, but Linux rasterization, same-document segment→Word→Writer anchor mapping and letterImages parsing remain incomplete.
+- [#37 — read-only/protected letter semantics](https://github.com/meicamghe/EMWAT-Linux/issues/37): partially implemented fail-closed read-only gate; password-on-explicit-edit parity and paired fixture acceptance remain open.
+- [#23 — primary LibreOffice profile/settings](https://github.com/meicamghe/EMWAT-Linux/issues/23): open; temporary per-letter profile still does not satisfy safe reuse of the user's real profile and saved preferences.
+- [#24 — reboot/first-request repeatability](https://github.com/meicamghe/EMWAT-Linux/issues/24): one successful reboot/first-letter cycle is user-observed; repeat requests, leak checks and another reboot cycle remain outstanding.
+- [#44 — public repository licensing/security/proprietary asset provenance](https://github.com/meicamghe/EMWAT-Linux/issues/44): open governance/security concern. No license or security contact should be invented; public asset rights and history-aware cleanup require explicit review.
+
+### Open — runtime lifecycle and desktop responsiveness
+- [#33 — exit systemd service after supervised bridge runtime failure](https://github.com/meicamghe/EMWAT-Linux/issues/33): source-audit finding remains open until the service supervisor failure path and exact-head tests are revalidated.
+- [#35 — GTK stop/restart timeouts and graceful Writer drain](https://github.com/meicamghe/EMWAT-Linux/issues/35): open; stop/restart may wait for active documents and must not report a false timeout.
+- [#39 — move systemd health/status polling off GTK main thread](https://github.com/meicamghe/EMWAT-Linux/issues/39): open; background polling and responsive UI acceptance are not recorded as complete.
+- [#41 — terminate the complete EMWAT-owned LibreOffice process group](https://github.com/meicamghe/EMWAT-Linux/issues/41): open; per-document descendant/process-group cleanup is not proven.
+
+### Open — separate research track
+- [#3 — IGLZW32S TIFF LZW ABI/native decoder research](https://github.com/meicamghe/EMWAT-Linux/issues/3): open research track; explicitly not a release blocker unless the confirmed Linux image workflow requires this codec.
+
+### Closed
+- [#43 — clean integration branch and stacked PR reconciliation](https://github.com/meicamghe/EMWAT-Linux/issues/43): closed as completed on 2026-12-16. This closes the branch-creation/reconciliation task, not the integration PR or release gate.
+- [#45 — narrow static reverse-engineering workflow triggers/artifact retention](https://github.com/meicamghe/EMWAT-Linux/issues/45): closed as completed on 2026-12-16.
+
+**Issue hygiene finding:** all 10 open issues have no labels and no assignees in the current GitHub listing. The state split is coherent, but triage metadata is incomplete. Do not bulk-close issues #33/#35/#39/#41 based only on age; first verify the current source and acceptance evidence. The open issues were last updated between 2026-12-15 and 2026-12-18, so #24 and #31 in particular need a dated progress update reflecting the 2026-12-28 user test and native signature trace.
+
 
 ## Non-negotiable project constraints
 
