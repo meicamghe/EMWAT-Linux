@@ -232,3 +232,12 @@ The 2026-12-28 native signData raster trace was also corrected: `ProcessWords` i
 - On this exact head, Ubuntu 26.04 offline installer run `52284849797` and Debian package run `52284849935` are both skipped. No package or release was created.
 - The prior queued VMT run `52284449539` belongs to an earlier head and has no artifact yet; it is not evidence for the current head.
 - The earlier source-load-negative paragraph in `WORD-LETTERIMAGES-AND-SIGNDATA-NATIVE-TRACE-2026-12-12.md` is now explicitly marked superseded by the exact `LoadFromFileAuto` trace. No application code was changed in this checkpoint; production Writer graphic mutation remains disabled.
+
+
+## Live exact-head checkpoint — 2026-12-28 (subsequent parallel refresh)
+
+- A fresh GitHub read reports PR #81 head `48737a3b6eb1dda447b426d30d3345fa35a39802`, open, Draft, unmerged, and mergeable=true. This supersedes the older SHA values above.
+- Exact-head pull_request workflows are queued: LibreOffice UNO integration, signature contract tests, Python bridge transport, and native traces for Word/XML/FieldId/StrToAlign/ImageEnIO/TWordViewer. The current poll does not provide successful conclusions for these runs; do not call the exact head CI-green.
+- Debian package and Ubuntu offline-installer workflows are skipped on this head. No package or release was built.
+- A review of the Range-bound source notes found an inaccurate summary bullet claiming both bounds were based on the same Field.Result.End. That wording is corrected in `WORD-GETXMLFIELDINFO-FIELD-RESULT-END-RANGE-ORIGIN-2026-12-28.md`: only the Start bound is traced to Field.Result.End + 1; the End bound comes from a separate interface path with a -0x2A adjustment and unresolved semantics.
+- No runtime code was changed in this checkpoint. The Writer image-update path remains fail-closed; no signer identity is inferred from list order, image order, or technical indices.
