@@ -124,11 +124,11 @@ class ExternalParameterBindingTests(unittest.TestCase):
             "<word-document><fields>"
             "<field id='A' paramId='missing' encryption='base64'/>"
             "<field id='B' paramId='empty' encryption='base64'/>"
-            "<field id='C' paramId='unknown' encryption='rot13'/>"
+            "<field id='C' paramId='signData' encryption='rot13'/>"
             "</fields></word-document>"
         )
         missing, empty, unknown = resolve_external_parameter_bindings(
-            parsed, {"empty": "", "unknown": "opaque"}
+            parsed, {"empty": "", "signData": "opaque"}
         )
         self.assertEqual(decode_external_parameter_segments(missing), ())
         self.assertEqual(decode_external_parameter_segments(empty), ())
@@ -138,6 +138,39 @@ class ExternalParameterBindingTests(unittest.TestCase):
             decode_external_parameter_segments(unknown)
 
 
+
+    def test_letter_images_binding_is_preserved_but_not_decoded_as_sign_data(self):
+        parsed = config(
+            "<word-document><fields><field id='LetterImage0' "
+            "paramId='letterImages' mimetype='image/tif' encryption='base64' "
+            "separator='&amp;'/></fields></word-document>"
+        )
+        binding = resolve_external_parameter_bindings(
+            parsed, {"letterImages": base64.b64encode(b"opaque").decode("ascii")}
+        )[0]
+        self.assertEqual(binding.parameter_id, "letterImages")
+        self.assertTrue(binding.present)
+        with self.assertRaisesRegex(
+            ExternalParameterResolutionError, "unsupported_external_parameter_kind"
+        ):
+            decode_external_parameter_segments(binding)
+
+    def test_stager_rejects_letter_images_segments(self):
+        from emwat_linux.word_external_parameters import DecodedExternalParameterSegment
+
+        segment = DecodedExternalParameterSegment(
+            field_index=0,
+            field_id="LetterImage0",
+            parameter_id="letterImages",
+            segment_index=0,
+            payload=b"L" * 1024,
+        )
+        with TemporaryDirectory() as temp:
+            with self.assertRaisesRegex(
+                ExternalParameterResolutionError, "unsupported_external_parameter_kind"
+            ):
+                stage_external_parameter_segments((segment,), Path(temp) / "assets")
+            self.assertFalse((Path(temp) / "assets").exists())
 
     def test_stages_native_qualified_segments_as_private_jpg_suffixed_files(self):
         payload = b"\\xff\\xd8\\xff" + (b"signature-image" * 100)
