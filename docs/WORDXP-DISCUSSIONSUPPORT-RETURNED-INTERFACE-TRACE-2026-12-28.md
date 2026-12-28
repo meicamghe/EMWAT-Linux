@@ -53,3 +53,12 @@ The follow-up all-module TD32 scan (workflow run `52278177258`, artifact `180432
 It also finds `+0x2CC` as `TWordDocument.Activate` and `TWordApplication.DiscussionSupport` in different wrapper contexts. This confirms both offsets are receiver-specific and cannot be named from displacement alone.
 
 The PIA parameter name `Range` makes a Word Range object a plausible receiver for the first output, but the native-to-PIA argument mapping and concrete IID remain unproven. No `Range.End` or other Range member name is assigned to `+0x80`.
+
+## Caller-side scalar type and lifetime
+
+The full caller windows in the WordXP COM helper artifact (run `52280108839`, artifact `18044980965`) sharpen the output contract without resolving the member name:
+
+- In `GetCaptionItemFont`, the first call writes through the output local at `[EBP-0x100]`; the returned integer is compared with the current resolution cap at `[EBP-0x28]`. The second call writes through the same `[EBP-0x100]` local and then copies it to `[EBP-0x28]`.
+- In `ProcessWords`, the first call writes through `[EBP-0x60]`; that value is loaded as a signed 32-bit integer (`FILD dword ptr [EBP-0x60]`) and divided by the caller-supplied DPI (`FILD dword ptr [EBP+8]`) to form the raster scale factor. The second call writes through `[EBP-0x60]` again; that value is copied to `[EBP-0x74]` before the caption draw path continues.
+
+This establishes that the consumed output is a 32-bit integer scalar used in image-resolution/raster-scaling arithmetic. It does not identify the COM member at `+0x80`, the returned interface IID, or any Word field/anchor. The scalar must not be interpreted as a field ordinal.
