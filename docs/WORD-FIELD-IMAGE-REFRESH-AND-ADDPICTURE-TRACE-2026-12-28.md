@@ -78,7 +78,7 @@ No Writer graphic mutation is authorized by this trace.
 
 This is a strong end-to-end connection from the `signData` caption-rasterization path to native Word picture insertion. The exact source-list +0x1C method name and the cardinality semantics remain open: if the source list has multiple paths, it is not yet proven whether +0x1C returns a single item or a serialized list. The dedicated `TStringList` VMT slot trace is now queued.
 
-This does **not** yet prove whether the generated JPEG preserves/uses the original signer bitmap. `ProcessWords` attaches a newly created `TBitmap`, draws caption text, and saves JPEG; the preceding helper `0x00404614` prepares that bitmap, and its source-pixel provenance is now explicitly queued for tracing. Keep the separate `letterImages` payload path distinct until its own consumer is traced.
+The source-pixel question is now narrower. In `ProcessWords`, `0x00404614` is called with the `TBitmap` class reference at `0x0062FB48` and returns the newly created bitmap that is attached to ImageEnIO. The direct call graph contains no identified `TBitmap.LoadFromFile/LoadFromStream` or `TImageEnIO.LoadFromFile` call. Before JPEG save, `ProcessWords` calls helper `0x004C4D64`; that helper obtains graphics/font state through the bitmap and dispatches virtual slot `+0x6C`. The receiver's exact class/method identity is pending the focused `TBitmap/TCanvas/TFont` VMT trace. This is consistent with caption-only rasterization, but does not yet prove that no source pixels are copied through a virtual/helper path. Keep the separate `letterImages` payload path distinct until its own consumer is traced.
 
 ## All direct GetXmlFieldInfo callsites
 
@@ -107,3 +107,13 @@ The complete `SeparteImages` procedure (`0x004A0148`) adds useful producer-side 
 - The procedure returns the constructed collection to `LoadDocument`, which passes it to the root XML document interface at +0x68.
 
 This confirms that `letterImages` produces an XML image-field collection built from extracted path strings. It makes the no-signData `GetCaptionItemFont` call a strong candidate consumer of that collection. The exact join from the returned collection to the viewer +0x38 getter and then to the `GetXmlFieldInfo` filename list remains pending; do not mark the letterImages-to-AddPicture path fully closed yet.
+
+### ProcessWords bitmap provenance — narrowed, not closed
+
+The call boundary at `0x004C4DBC` shows:
+- `0x004C4ED4` calls `0x00404614` with class reference `0x0062FB48`, then stores the returned object in `[EBP-0x28]`.
+- The same object is passed to `TImageEnIO.SetAttachedBitmap` at `0x004C4EE2`.
+- The traced direct call list contains no identified `TBitmap.LoadFromFile/LoadFromStream` or `TImageEnIO.LoadFromFile` call.
+- Before `SaveToFileJpeg`, `ProcessWords` calls `0x004C4D64` at `0x004C533D`. That helper obtains graphics/font state from the bitmap and invokes a virtual method at slot `+0x6C`; exact receiver/method semantics are pending the focused graphics VMT crosswalk.
+
+The current evidence therefore points toward a caption-rasterization bitmap, not a proven copy of the original signer image. Do not conclude it is blank until the +0x6C receiver and any helper-side bitmap copy/assign operations are resolved.
