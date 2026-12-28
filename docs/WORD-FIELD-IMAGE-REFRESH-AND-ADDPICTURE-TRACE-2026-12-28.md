@@ -119,7 +119,7 @@ This confirms that `letterImages` produces an XML image-field collection built f
 ### ProcessWords bitmap provenance — narrowed, not closed
 
 The call boundary at `0x004C4DBC` shows:
-- `0x004C4ED4` calls `0x00404614` with class reference `0x0062FB48`, then stores the returned object in `[EBP-0x28]`.
+-  `0x004C4ED4` calls `0x00404614` with class reference `0x0062FB48`; its thunk resolves through IAT `0x0062FAA0` to `vcl230.bpl!TBitmap.Create`. The returned object is stored in `[EBP-0x28]`.
 - The same object is passed to `TImageEnIO.SetAttachedBitmap` at `0x004C4EE2`.
 - The traced direct call list contains no identified `TBitmap.LoadFromFile/LoadFromStream` or `TImageEnIO.LoadFromFile` call.
 - Before `SaveToFileJpeg`, `ProcessWords` calls `0x004C4D64` at `0x004C533D`. That helper obtains graphics/font state from the bitmap and invokes a virtual method at slot `+0x6C`; exact receiver/method semantics are pending the focused graphics VMT crosswalk.
