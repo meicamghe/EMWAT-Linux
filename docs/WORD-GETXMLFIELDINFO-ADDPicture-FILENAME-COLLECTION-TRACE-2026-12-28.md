@@ -50,16 +50,25 @@ Thus the same string-list-shaped parameter participates in two distinct native A
 
 The evidence establishes a string-list-shaped indexed collection: `+0x14` behaves as Count, `+0x0C` returns a UnicodeString item, and that item is converted to WideString before being passed as the AddPicture filename in both loops. This narrows the parameter to a path-string collection, but does **not** establish its concrete Delphi class/interface name or prove whether each path was created by ProcessWords, by the earlier signData temp-file writer, or by another producer.
 
-## Caption-path callsites and the unresolved formal-argument join
+## Caption-path callsites and exact path-list argument mapping
 
 `GetCaptionItemFont` (`0x004C19C0–0x004C2B1F`) calls `GetXmlFieldInfo` at two callsites:
 
-- `0x004C1A82`
-- `0x004C2329`
+- `0x004C1A82`: an earlier/preflight invocation. Its stack argument mapping is separate and is not used as evidence for the accepted signData path list.
+- `0x004C2329`: the later image-field invocation, after the accepted path list has been created and populated.
 
-Both callsites prepare multiple stack arguments before the direct call. The value at `[EBP+0x10]` in `GetCaptionItemFont` is also forwarded in EDX to `FillMSWFields` at `0x004C2294`, and a value from the caller frame is pushed among the arguments prepared for each `GetXmlFieldInfo` call. However, the pre-call interface dispatches and the open-array lowering in the `GetXmlFieldInfo` prologue mean that the exact mapping from each caller-frame slot to the callee's formal `[EBP+0x10]` collection parameter has not yet been reconciled. Therefore this trace does not yet prove that the collection enumerated for AddPicture is the accepted signData path list, the ProcessWords output list, or any particular caller-local object.
+At the later callsite, stack balance resolves the callee's collection argument exactly:
 
-Within `GetCaptionItemFont`, the accepted temporary-path loop index (`EBX`) and the byte passed as the second index-like argument to `StrToAlign` (`[EBP-0x2A]`) remain separate. This trace does not collapse those values into a signer index or Word/Writer field ordinal.
+1. `GetCaptionItemFont` creates a `TStringList` at `0x004C1AC2–0x004C1AC7`, storing the object in local `[EBP-0x24]`.
+2. Each accepted temporary path produced by the native segment writer is added to that list through its `Add` method (slot `+0x3C`); the list is then iterated with Count (`+0x14`) and indexed Strings (`+0x0C`).
+3. Before the direct `GetXmlFieldInfo` call at `0x004C2329`, the caller leaves six stack arguments after the preceding interface dispatch consumes its own three arguments. In order at the callee these map to:
+   - `[EBP+0x08]`: dynamic-array bound/count;
+   - `[EBP+0x0C]`: dynamic-array data pointer;
+   - `[EBP+0x10]`: the exact caller local `[EBP-0x24]` — the same `TStringList` of accepted temporary image paths;
+   - `[EBP+0x14]`, `[EBP+0x18]`, and `[EBP+0x1C]`: the remaining caller arguments.
+4. The `GetXmlFieldInfo` AddPicture loops enumerate that `[EBP+0x10]` list. Thus the filenames supplied to `InlineShapes.AddPicture` come from the same `TStringList` populated with accepted native signData temporary paths.
+
+The `[EBP+0x10]` collection is therefore no longer merely a string-list-shaped candidate: its concrete object provenance is the `TStringList` created and populated by `GetCaptionItemFont` before the `0x004C2329` invocation. The earlier `0x004C1A82` call remains a distinct preflight invocation.
 
 ## What this proves and what remains open
 
@@ -72,8 +81,7 @@ Within `GetCaptionItemFont`, the accepted temporary-path loop index (`EBX`) and 
 
 ### Not proven
 
-- The concrete runtime type and producer/population site of the `[EBP+0x10]` collection.
-- Whether its items are raw signData staging paths, ProcessWords output paths, previously prepared image paths, or a mixture.
+- Whether each of the two AddPicture loops runs on every invocation or under mutually exclusive document/field conditions.
 - Whether a particular AddPicture call corresponds to a particular signData segment, XML signText child, signer, or Word field.
 - The corresponding LibreOffice Writer graphic and its exact document anchor.
 - Native rasterization parity or correct two-signer image association.
