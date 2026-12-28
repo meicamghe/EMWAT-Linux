@@ -1,0 +1,65 @@
+name: EMWAT TCaptionItem record and caption processing trace
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened]
+    paths:
+      - '.github/workflows/trace-captionitem-record-contract.yml'
+      - 'analysis-input/EmwatMethods.bpl1'
+      - 'tools/trace_td32_procedure.py'
+      - 'tools/trace_td32_callers.py'
+      - 'tools/trace_pe_target.py'
+      - 'tools/scan_pe_pointer_refs.py'
+      - 'tools/list_td32_symbols.py'
+      - 'tools/scan_td32_class_field_refs.py'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  captionitem-record-contract:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install static-analysis dependencies
+        run: pip install pefile capstone
+      - name: Trace TCaptionItem construction, caption rendering and consumers in parallel
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p captionitem-trace
+          targets=(004C2B20 004C436C 004C19C0 004C2EFC 004C4DBC)
+          pids=()
+          for target in "${targets[@]}"; do
+            (
+              set -e
+              python tools/trace_td32_procedure.py analysis-input/EmwatMethods.bpl1 "0x$target" "captionitem-trace/procedure-$target.md" --skip-data
+              python tools/trace_td32_callers.py analysis-input/EmwatMethods.bpl1 "0x$target" "captionitem-trace/callers-$target.md"
+            ) &
+            pids+=("$!")
+          done
+          status=0
+          for pid in "${pids[@]}"; do wait "$pid" || status=1; done
+          exit "$status"
+      - name: Resolve TCaptionItem type references and class field layout
+        shell: bash
+        run: |
+          set -euo pipefail
+          python tools/list_td32_symbols.py analysis-input/EmwatMethods.bpl1 TCaptionItem TWordViwer > captionitem-trace/symbol-index.md
+          python tools/scan_td32_class_field_refs.py analysis-input/EmwatMethods.bpl1 TCaptionItem captionitem-trace/TCaptionItem-fields.md --offsets 0x0 0x4 0x8 0xC 0x10 0x14 0x18 0x1C 0x20 0x24 0x28 0x2C 0x30 0x34 0x38 0x3C 0x40
+          python tools/scan_pe_pointer_refs.py analysis-input/EmwatMethods.bpl1 0x004B09B8 captionitem-trace/TCaptionItem-dynarray-typeinfo-refs.md
+          python tools/scan_pe_pointer_refs.py analysis-input/EmwatMethods.bpl1 0x00622E54 captionitem-trace/TCaptionItem-static-type-table-refs.md
+          python tools/scan_pe_pointer_refs.py analysis-input/EmwatMethods.bpl1 0x00882B6A captionitem-trace/TCaptionItem-debug-type-table-refs.md
+          python tools/trace_pe_target.py analysis-input/EmwatMethods.bpl1 0x004B09B8 captionitem-trace/TCaptionItem-dynarray-typeinfo.md 256 ret
+      - name: Upload caption record and consumer evidence
+        uses: actions/upload-artifact@v4
+        with:
+          name: emwat-captionitem-record-contract
+          path: captionitem-trace/
+          if-no-files-found: error
+          retention-days: 30
