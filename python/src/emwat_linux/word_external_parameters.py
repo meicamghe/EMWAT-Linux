@@ -104,6 +104,8 @@ def decode_external_parameter_segments(
         raise ValueError("max_total_decoded_bytes_must_be_positive")
     if not binding.present or not binding.raw_value:
         return ()
+    if binding.parameter_id.casefold() != "signdata":
+        raise ExternalParameterResolutionError("unsupported_external_parameter_kind")
     if len(binding.raw_value) > 64 * 1024 * 1024:
         raise ExternalParameterResolutionError("external_parameter_size_exceeded")
 
@@ -186,6 +188,8 @@ def stage_external_parameter_segments(
         not isinstance(item, DecodedExternalParameterSegment) for item in segments
     ):
         raise TypeError("invalid_external_parameter_segments")
+    if any(item.parameter_id.casefold() != "signdata" for item in segments):
+        raise ExternalParameterResolutionError("unsupported_external_parameter_kind")
     root = Path(directory)
     root.mkdir(mode=0o700, parents=True, exist_ok=True)
     if root.is_symlink() or not root.is_dir():
