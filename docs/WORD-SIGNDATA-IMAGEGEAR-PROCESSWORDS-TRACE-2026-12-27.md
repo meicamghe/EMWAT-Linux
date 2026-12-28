@@ -93,3 +93,10 @@ This changes the likely Linux implementation target from “insert each decoded 
 - No Writer graphic mutation was enabled.
 - Debian package and Ubuntu offline-installer jobs remain skipped; no final release was built.
 - PR #81 remains Draft/open/unmerged until explicit authorization.
+
+
+## Correction — native source image is loaded before caption rendering (2026-12-28)
+
+The later exact dynamic-method crosswalk in `WORD-PROCESSWORDS-SIGNDATA-TO-JPEG-SAME-PATH-TRACE-2026-12-28.md` supersedes any earlier statement in this document that the staged file is not loaded by `ProcessWords`. At `0x004C4EFE`, the code dispatches dynamic method ID `-20` on the `TImageEnIO` instance with the current path as a WideString. The RTL dispatcher thunk resolves to `@System@@CallDynaInst`; the ImageEn dynamic-method signature crosswalk identifies this call as `TImageEnIO.LoadFromFileAuto(const FileName: WideString): Boolean`. It occurs after `TBitmap.Create` and `TImageEnIO.SetAttachedBitmap(TBitmap)`, and before caption drawing and `SaveToFileJpeg`. Therefore the source file at the accepted signData path is loaded into the attached bitmap before the caption overlay; the output JPEG is then saved to that same path. The earlier conclusion that the bitmap was merely a fresh caption canvas with unresolved source pixels is withdrawn.
+
+This correction establishes the native input-load stage, not Linux ImageEnIO parity, pixel-identical rendering, signer identity, or the accepted-path occurrence → Word InlineShape → Writer graphic-anchor mapping. Production Writer mutation remains fail-closed.
