@@ -279,6 +279,29 @@ class WordAssetMappingTests(unittest.TestCase):
         settings = resolve_sign_text_font_settings(item, direction=0, scale=1.25)
         self.assertEqual((settings.font_name, settings.font_size, settings.style_flags), ("Tahoma", 10, 0))
 
+    def test_caption_settings_support_named_child_elements_without_text_fallback(self):
+        xml = (
+            "<word-document><fields>"
+            "<field id='OtherImageStart&#8224;OtherImageEnd' "
+            "fieldId='SignOfSender' mimetype='image/*' encryption='base64'/>"
+            "</fields><optional-attributes><attribute id='caption-config'>"
+            "<content><captions><signText>SignOfSender"
+            "<caption>Visible caption"
+            "<fontNameRTL>Nazanin</fontNameRTL>"
+            "<fontStyleRTL>semiBold+Italicized</fontStyleRTL>"
+            "<fontSizeRTL>12</fontSizeRTL>"
+            "<Align>right</Align><VAlign>middle</VAlign>"
+            "</caption></signText></captions></content></attribute>"
+            "</optional-attributes></word-document>"
+        )
+        item = inspect_word_assets(config(xml)).sign_text_fields[0].caption_items[0]
+        self.assertEqual(item.text, "Visible caption")
+        self.assertEqual(item.font_name_rtl, "Nazanin")
+        self.assertEqual(item.font_size_rtl, "12")
+        self.assertEqual(resolve_sign_text_alignment_values(item), (1, 5))
+        settings = resolve_sign_text_font_settings(item, direction=1, scale=1.0)
+        self.assertEqual((settings.font_name, settings.font_size, settings.style_flags), ("Nazanin", 12, 0x03))
+
     def test_native_font_style_words_are_case_insensitive_substrings(self):
         xml = (
             "<word-document><fields>"
