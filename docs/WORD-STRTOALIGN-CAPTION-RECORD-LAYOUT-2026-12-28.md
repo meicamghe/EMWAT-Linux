@@ -71,7 +71,23 @@ The separate `GetCaptionItems` consumer at `0x004C2B20` copies exactly eight dwo
 - The bytes at `+0x18` and `+0x19` are read by ProcessWords during caption placement/geometry preparation.
 - The string at `+0x1C` is read by ProcessWords as the caption text.
 
-This grouping matches the independent Python signText metadata model (`font_name_rtl/ltr`, `font_style_rtl/ltr`, `font_size_rtl/ltr`, `align`, `valign`, `text`). The direction value that selects the first versus second member of each pair has not yet been crosswalked to RTL versus LTR; therefore the pair grouping is established, but the per-slot RTL/LTR ordering is still intentionally left unnamed.
+The raw Delphi RTTI dump at `0x004B09B8` also contains the `TDirection` enum TypeInfo at `0x004B0A80`. Its enumerators are ordered `dUknown=0`, `dRTL=1`, and `dLTR=2` (the binary spells the first name `dUknown`). The `GetCaptionItems` branch compares the direction with `2`; therefore value `2` selects the second/LTR member of each pair, while `dRTL` and `dUknown` select the first/RTL member.
+
+The record field mapping is now:
+
+| Offset | Native meaning |
+|---|---|
+| `+0x00` | `fontNameRTL` |
+| `+0x04` | `fontNameLTR` |
+| `+0x08` | `fontStyleRTL` |
+| `+0x0C` | `fontStyleLTR` |
+| `+0x10` | `fontSizeRTL` |
+| `+0x14` | `fontSizeLTR` |
+| `+0x18` | `Align` (horizontal) |
+| `+0x19` | `VAlign` (vertical) |
+| `+0x1C` | `Text` |
+
+This matches the independent Python signText metadata model (`font_name_rtl/ltr`, `font_style_rtl/ltr`, `font_size_rtl/ltr`, `align`, `valign`, `text`). The native direction enum and branch now establish the RTL/LTR ordering rather than leaving it inferred.
 
 The same consumer applies the floating-point scale parameter to the selected font-size dword before setting the font size. If the selected size resolves to zero, it substitutes a default size of 8. If the selected font-name field is empty, it substitutes `Tahoma`.
 
