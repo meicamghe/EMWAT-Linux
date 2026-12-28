@@ -19,6 +19,9 @@
 - RTTI trace head: `0703aeeb332519e6be336ad14e52cbc160878ad9`
 - RTTI trace artifact: `18034130000` (`emwat-signature-strtoalign-range-trace`), including raw record TypeInfo at `0x004B08AC` and dynamic-array TypeInfo at `0x004B09B8`.
 - Earlier RTTI trace artifact: `18033615766` (`emwat-signature-strtoalign-range-trace`), including the initial `TCaptionItems` and `TDirection` raw TypeInfo dump.
+- Alignment-token trace workflow: `52254288156`
+- Alignment-token trace head: `3896dda80614619173dec03707daf02ad1befbaa`
+- Alignment-token artifact: `18034095533`, containing `TCaptionItem-style-string-constants.md` with the six exact Align/VAlign tokens.
 
 The field-reference scan returned zero class methods for `TCaptionItem`; that is expected for a record type and is not evidence that the record has no fields.
 
@@ -64,9 +67,18 @@ The record has at least these observed occupied offsets. Do not promote the raw 
 
 ## Alignment string-to-enum conversion
 
-The TD32 symbol at `0x004C2DE0` is named `GetImageResolution`, but its actual body in this call path is a string-to-byte enum mapper: it checks the input string against six static tokens and returns ordinal values 1 through 6, or 0 when none match. `StrToAlign` calls it for both the horizontal and vertical alignment values and stores the returned byte at `+0x18` and `+0x19`, respectively.
+The TD32 symbol at `0x004C2DE0` is named `GetImageResolution`, but its actual body in this call path is a string-to-byte alignment enum mapper. It searches the input for these lower-case tokens and returns the first matching ordinal (or 0 when none match):
 
-When no alignment value is present, `StrToAlign` writes defaults `Align=2` and `VAlign=6`. The six literal tokens and their ordinal meanings are being decoded separately; the TD32 routine name is not being treated as semantic proof.
+| Token | Enum value | Field |
+|---|---:|---|
+| `right` | 1 | Align |
+| `center` | 2 | Align |
+| `left` | 3 | Align |
+| `top` | 4 | VAlign |
+| `middle` | 5 | VAlign |
+| `bottom` | 6 | VAlign |
+
+`StrToAlign` calls it for both horizontal and vertical values and stores the returned byte at `+0x18` (`Align`) and `+0x19` (`VAlign`), respectively. When no value is present, it writes defaults `Align=2` (center) and `VAlign=6` (bottom). An unknown token produces zero. The literal strings are decoded from the binary at `0x004C2E70` through `0x004C2EEC`; the TD32 routine name is not used as semantic proof.
 
 ## High-confidence semantic field grouping from the typed consumer
 
