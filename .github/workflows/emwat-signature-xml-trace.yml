@@ -44,6 +44,8 @@ jobs:
 
           python tools/inspect_delphi_vmt_address.py analysis-input/EmwatMethods.bpl1 \
             0x004B10A4 parallel-re/signature-xml/twordviewer-vmt.md
+          python tools/inspect_delphi_vmt_address.py analysis-input/EmwatMethods.bpl1 \
+            0x004B10E4 parallel-re/signature-xml/twordviewer-vmt-plus-0x40-candidate.md
 
           python tools/scan_td32_class_field_refs.py analysis-input/EmwatMethods.bpl1 \
             TWordViwer parallel-re/signature-xml/twordviewer-field-refs.md \
