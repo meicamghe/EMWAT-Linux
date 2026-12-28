@@ -1,3 +1,7 @@
+> **Status note — 2026-12-28:** This provenance review is a historical audit of PR #47 at its recorded checkpoint. Current branch heads, PR states, CI and release gates are maintained in [CURRENT-STATUS-2026-12-28.md](CURRENT-STATUS-2026-12-28.md). Re-run GitHub provenance checks before merging; this file is not a live PR dashboard.
+
+---
+
 # PR #47 — provenance and scope audit (2026-12-19)
 
 ## Snapshot
