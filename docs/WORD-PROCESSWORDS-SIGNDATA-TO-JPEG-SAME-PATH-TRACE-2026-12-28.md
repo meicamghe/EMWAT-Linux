@@ -37,6 +37,17 @@ The native routine named `EmbedTextToImage` (`0x004C436C–0x004C4653`) does not
 
 The method name is misleading in this path: the decoded body is an image-resolution probe/normalizer, not the routine that draws caption text. The actual caption layout and drawing work is in `ProcessWords`. The two 80-bit conversion constants are being decoded from raw bytes separately; their numeric values are not assumed here.
 
+## Exact native input loader: TImageEnIO.LoadFromFileAuto
+
+The helper previously left unnamed at `0x00401140` is now cross-identified:
+
+- Its thunk target is IAT `0x0062EDB8`.
+- The exact BPL `.idata` package-descriptor walk maps that slot to `rtl230.bpl!@System@@CallDynaInst`.
+- The callsite at `0x004C4EFE` has `SI=0xFFEC` (dynamic method ID `-20`), EAX=`TImageEnIO`, and EDX=the WideString path.
+- The method's dynamic signature and argument match ImageEn's official declaration: `TImageEnIO.LoadFromFileAuto(const FileName: WideString): Boolean; dynamic`.
+
+This is a dynamic-method crosswalk, not a guess from the routine name. ImageEn documents that `LoadFromFileAuto` determines the file format from the file contents rather than relying on the filename extension ([official ImageEn method reference](https://www.imageen.com/help/index.php?topic=TImageEnIO.LoadFromFileAuto&m=12)). The native code therefore reads the staged file by content, then later writes JPEG output to the same path.
+
 ## ProcessWords uses the same path for its JPEG output argument
 
 `ProcessWords` (`0x004C4DBC–0x004C5CDB`) receives:
@@ -52,7 +63,7 @@ At entry, EDX is saved as `[EBP-0x1C]`. The image I/O sequence is:
 2. `0x004C4ED4`: constructs a `TBitmap`.
 3. `0x004C4EE2`: calls `TImageEnIO.SetAttachedBitmap` through thunk `0x004B031C`, attaching that bitmap.
 4. `0x004C4EF0`: converts the current path string `[EBP-0x1C]` from UnicodeString to WideString through `rtl230.bpl!@System@@WStrFromUStr`.
-5. `0x004C4EFE`: calls helper `0x00401140` with the `TImageEnIO` object and converted path. The exact method/loader contract behind this helper is still unresolved; do not rename it to LoadFromFileAuto without proof.
+5. `0x004C4EFE`: calls helper `0x00401140` with the `TImageEnIO` object and converted path. The helper is an RTL dynamic-method dispatcher: thunk `0x00401140` jumps through IAT `0x0062EDB8`, which the exact BPL `.idata` package-descriptor crosswalk resolves to `rtl230.bpl!@System@@CallDynaInst`. Immediately before the call, the native code loads `SI=0xFFEC` (dynamic method ID `-20`), EAX is the `TImageEnIO` instance, and EDX is the WideString path. This matches the official ImageEn declaration `function LoadFromFileAuto(const FileName: WideString): Boolean; dynamic;`. The method analyzes file contents instead of trusting the extension, so the native `.jpg` temp suffix is not required for input format detection.
 6. `0x004C5668`: calls `TIOParamsVals.SetDpi` through thunk `0x004B0304`, passing the same scalar received at `[EBP+8]` from the `EmbedTextToImage` result.
 7. `0x004C5676`: converts the original path string `[EBP-0x1C]` to WideString again.
 8. `0x004C5684`: calls `TImageEnIO.SaveToFileJpeg` through thunk `0x004B030C`, with EAX pointing to the same `TImageEnIO` instance and EDX holding that converted path.
@@ -76,8 +87,8 @@ This closes the native file-path chain:
 
 ## Still unresolved
 
-- Exact helper contract at `0x00401140` (input image load/decode method and any flags).
 - Exact `EmbedTextToImage` return-value meaning and how it derives the DPI/resolution scalar.
+- Pixel-level parity of ImageEn's JPEG encoder and VCL text rendering when reproduced on Linux.
 - Whether the two AddPicture loops execute in mutually exclusive branches or represent distinct insertion passes.
 - Which AddPicture InlineShape/Range anchor corresponds to each Writer graphic in a same-document fixture.
 - Explicit signer identity and field association. Path order, accepted-path index, XML child index, and image order are not signer identity.
