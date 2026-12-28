@@ -75,6 +75,9 @@ jobs:
               "Get_Fields", "TWordDocument", "TWordFields", "TWordField",
               "Get_Item", "Get_Count", "Get_Code", "Get_Result", "Set_Result",
               "DiscussionSupport", "DefaultWebOptions", "SetDefaultTheme", "GetDefaultTheme",
+              # Crosswalk the returned Range interface slot +0x80 against WordXP Range accessors.
+              "Get_End", "Set_End", "Get_Start", "Set_Start", "Get_StoryType",
+              "Get_Text", "Set_Text", "Get_Application", "Get_Creator", "Get_Parent",
               "InlineShapes", "AddPicture", "InsertPicture"
           ], check=True, stdout=(out / "wordxp-com-symbol-index.md").open("w"))
 
