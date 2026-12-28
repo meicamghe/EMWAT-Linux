@@ -65,3 +65,17 @@ The `letterImages` XML parser/file writer (`0x004A0148`, `0x004A0BA8`, `0x004A0C
 - Identify any stable same-document signer mapping. Do not infer identity from array order, image index, size, or technical suffix.
 
 No Writer graphic mutation is authorized by this trace.
+
+## signData caption JPEG path into the image-list producer
+
+`GetCaptionItemFont` provides the currently traced image-branch caller:
+- It creates the source `TStringList` at `0x004C1AC0` using class reference `0x0062F810`.
+- Accepted external `signData` segments are decoded and written to per-segment temporary paths through `0x004C17CC`; the resulting path is added to the source list through its virtual slot `+0x3C` (exact VMT method name pending).
+- The routine iterates the source list using Count (+0x14) and Strings[index] (+0x0C). For each accepted path it calls `ProcessWords` (`0x004C4DBC)); the ImageEnIO stage creates a fresh `TBitmap`, sets DPI, and writes a JPEG back to that path through `TImageEnIO.SaveToFileJpeg`.
+- It then calls `FillMSWFields` at `0x004C2294` with image-branch flag 1, the caption dynamic array, and the source `TStringList` object.
+- `FillMSWFields` obtains a string from that source list through virtual slot `+0x1C`, then stores it as an item in the per-entry list at `ImgFieldsList+0x08`.
+- The later `GetXmlFieldInfo` consumer retrieves an item from that per-entry list through +0x0C and uses it as the `InlineShapes.AddPicture` filename.
+
+This is a strong end-to-end connection from the `signData` caption-rasterization path to native Word picture insertion. The exact source-list +0x1C method name and the cardinality semantics remain open: if the source list has multiple paths, it is not yet proven whether +0x1C returns a single item or a serialized list. The dedicated `TStringList` VMT slot trace is now queued.
+
+This does **not** prove that the generated caption JPEG contains the original signer bitmap; `ProcessWords` draws caption text on a fresh bitmap. Keep the separate `letterImages` payload path distinct until its own consumer is traced.
