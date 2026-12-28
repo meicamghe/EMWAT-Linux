@@ -17,7 +17,8 @@
 - Consumer trace artifact: `18032407737` (`emwat-captionitem-record-contract`), containing `procedure-004C2B20.md` (`GetCaptionItems`), `procedure-004C436C.md` (`EmbedTextToImage`), and the symbol index.
 - Dynamic-array RTTI trace workflow: `52252960823`
 - RTTI trace head: `0703aeeb332519e6be336ad14e52cbc160878ad9`
-- RTTI trace artifact: `18033615766` (`emwat-signature-strtoalign-range-trace`), including the raw bytes at `0x004B09B8`.
+- RTTI trace artifact: `18034130000` (`emwat-signature-strtoalign-range-trace`), including raw record TypeInfo at `0x004B08AC` and dynamic-array TypeInfo at `0x004B09B8`.
+- Earlier RTTI trace artifact: `18033615766` (`emwat-signature-strtoalign-range-trace`), including the initial `TCaptionItems` and `TDirection` raw TypeInfo dump.
 
 The field-reference scan returned zero class methods for `TCaptionItem`; that is expected for a record type and is not evidence that the record has no fields.
 
@@ -79,21 +80,23 @@ The separate `GetCaptionItems` consumer at `0x004C2B20` copies exactly eight dwo
 
 The raw Delphi RTTI dump at `0x004B09B8` also contains the `TDirection` enum TypeInfo at `0x004B0A80`. Its enumerators are ordered `dUknown=0`, `dRTL=1`, and `dLTR=2` (the binary spells the first name `dUknown`). The `GetCaptionItems` branch compares the direction with `2`; therefore value `2` selects the second/LTR member of each pair, while `dRTL` and `dUknown` select the first/RTL member.
 
-The record field mapping is now:
+The raw Delphi record RTTI at `0x004B08AC` identifies the type as `TCaptionItem`, gives record size `0x20`, and lists all nine field names with exact offsets and type-info pointers:
 
-| Offset | Native meaning |
-|---|---|
-| `+0x00` | `fontNameRTL` |
-| `+0x04` | `fontNameLTR` |
-| `+0x08` | `fontStyleRTL` |
-| `+0x0C` | `fontStyleLTR` |
-| `+0x10` | `fontSizeRTL` |
-| `+0x14` | `fontSizeLTR` |
-| `+0x18` | `Align` (horizontal) |
-| `+0x19` | `VAlign` (vertical) |
-| `+0x1C` | `Text` |
+| Offset | RTTI field name | Type-info pointer | Native type |
+|---|---|---:|---|
+| `+0x00` | `fontNameRTL` | `0x0062EEC4` | UnicodeString |
+| `+0x04` | `fontNameLTR` | `0x0062EEC4` | UnicodeString |
+| `+0x08` | `fontStyleRTL` | `0x0062EEC4` | UnicodeString |
+| `+0x0C` | `fontStyleLTR` | `0x0062EEC4` | UnicodeString |
+| `+0x10` | `fontSizeRTL` | `0x0062EF04` | Integer/dword |
+| `+0x14` | `fontSizeLTR` | `0x0062EF04` | Integer/dword |
+| `+0x18` | `Align` | `0x004B0848` | Shared alignment enum |
+| `+0x19` | `VAlign` | `0x004B0848` | Shared alignment enum |
+| `+0x1C` | `Text` | `0x0062EEC4` | UnicodeString |
 
-This matches the independent Python signText metadata model (`font_name_rtl/ltr`, `font_style_rtl/ltr`, `font_size_rtl/ltr`, `align`, `valign`, `text`). The native direction enum and branch now establish the RTL/LTR ordering rather than leaving it inferred.
+The record RTTI also lists five managed UnicodeString fields at offsets `0x00`, `0x04`, `0x08`, `0x0C`, and `0x1C`. This is direct field-name/type metadata, not merely an inference from the consumer or Python parser.
+
+This exactly matches the independent Python signText metadata model (`font_name_rtl/ltr`, `font_style_rtl/ltr`, `font_size_rtl/ltr`, `align`, `valign`, `text`). The native `TDirection` enum and consumer branch establish the RTL/LTR selection order.
 
 The same consumer applies the floating-point scale parameter to the selected font-size dword before setting the font size. If the selected size resolves to zero, it substitutes a default size of 8. If the selected font-name field is empty, it substitutes `Tahoma`.
 
