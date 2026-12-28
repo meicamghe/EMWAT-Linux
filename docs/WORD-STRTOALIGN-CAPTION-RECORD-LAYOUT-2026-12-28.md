@@ -53,6 +53,18 @@ Observed record offsets:
 
 The record has at least these observed occupied offsets. Do not promote the raw offset table into semantic field names without matching Delphi RTTI/type information or a verified runtime value crosswalk.
 
+## High-confidence semantic field grouping from the typed consumer
+
+The separate `GetCaptionItems` consumer at `0x004C2B20` copies exactly eight dwords from a `TCaptionItem` record and uses the `TDirection` argument to select one of two parallel font-property groups:
+
+- The first/second dword pair at `+0x00` and `+0x04` is used as the direction-selected font name.
+- The UnicodeString pair at `+0x08` and `+0x0C` is used as the direction-selected font style. The consumer compares the selected style string against four static constants and sets the corresponding TFont style flags.
+- The dword pair at `+0x10` and `+0x14` is passed to the font-size setter for the selected direction.
+- The bytes at `+0x18` and `+0x19` are read by ProcessWords during caption placement/geometry preparation.
+- The string at `+0x1C` is read by ProcessWords as the caption text.
+
+This grouping matches the independent Python signText metadata model (`font_name_rtl/ltr`, `font_style_rtl/ltr`, `font_size_rtl/ltr`, `align`, `valign`, `text`). The direction value that selects the first versus second member of each pair has not yet been crosswalked to RTL versus LTR; therefore the pair grouping is established, but the per-slot RTL/LTR ordering is still intentionally left unnamed.
+
 ## Compact output index is a third coordinate
 
 `StrToAlign` maintains `[EBP-0x0C]` as its compact output-record index. It increments this byte after emitting a non-empty caption record. This is distinct from both inputs:
