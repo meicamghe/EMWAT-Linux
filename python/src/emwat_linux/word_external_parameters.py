@@ -153,6 +153,11 @@ class StagedExternalParameterSegment:
     the accepted-path ordinal within that field after short segments are
     skipped; source_segment_index retains the original split ordinal. Neither
     index is inherently a Word Fields ordinal or Writer twin occurrence.
+
+    path contains the original decoded signData bytes written by the native
+    staging step. Those bytes are input to ImageGear/ProcessWords, not the
+    final picture inserted into Word. rasterized_path is populated only after
+    a separate Linux rasterization step has produced the final JPEG/bitmap.
     """
 
     field_index: int
@@ -162,6 +167,7 @@ class StagedExternalParameterSegment:
     path: Path
     payload_length_bytes: int
     source_segment_index: int | None = None
+    rasterized_path: Path | None = None
 
 
 def stage_external_parameter_segments(
