@@ -1,52 +1,68 @@
-# Word Range +0x164 call-site audit after the complete XML trace
+# Word Range +0x164 call-site audit — corrected with staged AddPicture arguments
 
 Date: 2026-12-28
 
-Source: GitHub Actions run 52229042799, artifact emwat-signature-xml-trace, source commit 26166dd8b13ae72a6ce134a942eb332797d66528. The XML workflow completed successfully. This note distinguishes confirmed receiver/call-frame facts from unresolved COM member names.
+Source evidence:
+- XML trace run 52229042799, artifact 18023547511, source commit 26166dd8b13ae72a6ce134a942eb332797d66528.
+- StrToAlign/Word Range-bound trace run 52230800007, artifact 18024376239, source commit 8f2e79ec635341b05598d1b35e86e7f7f4d47514.
+- Office 10 WordXP.pas generated from MSWORD.OLB (2003-12-11).
 
-## 1. Receiver provenance is confirmed
+## 1. Receiver provenance
 
-In GetXmlFieldInfo (0x004BCA88–0x004BFC17), at 0x004BE8E0, the code calls the saved WordXP _Document receiver at slot +0x2C8, with three output pointers. The call's output interface is stored in local [EBP-0x0C].
+In `GetXmlFieldInfo` (`0x004BCA88–0x004BFC17`), at `0x004BE8E0`, the code calls the saved WordXP `_Document` receiver at slot `+0x2C8`, with the two Range-bound OleVariant inputs and an output interface pointer. The output is stored in local `[EBP-0x0C]`.
 
-The earlier WordXP wrapper crosswalk establishes that _Document.Range(var Start: OleVariant; var End: OleVariant) is the two-argument Range-producing member at this receiver slot. Thus the local [EBP-0x0C] is a Range-shaped WordXP interface produced by Document.Range. This receiver provenance is stronger than the old TD32 symbol label and does not depend on the name of the caller.
+The WordXP wrapper crosswalk identifies `_Document.Range(var Start: OleVariant; var End: OleVariant)` at this receiver slot. Thus `[EBP-0x0C]` is the Range interface returned by `Document.Range`.
 
-## 2. Slot +0x164 has multiple observed argument shapes
+## 2. Corrected path-bearing call at 0x004BED60
 
-The complete trace contains six calls on the same Range-shaped receiver at slot +0x164:
+The earlier call-shape-only interpretation was incomplete because it treated the stack at the getter call as if it contained only arguments for that call. The native caller deliberately pre-stages the lower arguments for the immediately following AddPicture call.
 
-| Call VA | Observed explicit arguments after receiver | Immediate result use |
+Exact order:
+
+1. `0x004BECF0`: push hidden result-interface output `[EBP-0x10]` for the later AddPicture call.
+2. `0x004BECF6–0x004BED25`: initialize three OleVariant temporaries with `EmptyParam` and push them in reverse formal-parameter order: Range `[EBP-0x518]`, SaveWithDocument `[EBP-0x528]`, LinkToFile `[EBP-0x538]`.
+3. `0x004BED26–0x004BED36`: retrieve the current TStringList item by index and convert it to WideString.
+4. `0x004BED47–0x004BED4D`: push that WideString as AddPicture's first formal argument, FileName.
+5. `0x004BED4E–0x004BED60`: push the output-interface argument for `Range.Get_InlineShapes`, push Range receiver `[EBP-0x0C]`, and call slot `+0x164`. This getter consumes its own output argument; the lower pre-staged AddPicture arguments remain on the stack.
+6. `0x004BED6B–0x004BED74`: push the returned InlineShapes receiver `[EBP-0x544]` and call slot `+0x34`. The remaining stack is exactly FileName, LinkToFile, SaveWithDocument, Range, and the hidden InlineShape result pointer expected by AddPicture.
+7. `0x004BED89–0x004BED95`: call the returned InlineShape `[EBP-0x10]` through slot `+0x8C`.
+
+The call sequence is therefore confirmed as:
+
+`Document.Range(Start, End) → Range.Get_InlineShapes → InlineShapes.AddPicture(FileName, EmptyParam, EmptyParam, EmptyParam) → InlineShape.Select`.
+
+## 3. Office 10 typelib crosswalk
+
+The exact WordXP interface member order confirms:
+
+- Range IID `0002095E-0000-0000-C000-000000000046`: method index 82 is `Get_InlineShapes`; slot calculation `0x1C + 82*4 = +0x164`.
+- InlineShapes IID `000209A9-0000-0000-C000-000000000046`: method index 6 is `AddPicture(FileName, LinkToFile, SaveWithDocument, Range): InlineShape`; slot `+0x34`.
+- InlineShape IID `000209A8-0000-0000-C000-000000000046`: method index 28 is `Select`; slot `+0x8C`.
+
+This corrects the earlier statement in this file that the path-bearing call could not be named as the conventional getter/AddPicture pair. That statement failed to account for the arguments staged below the getter's own output parameter.
+
+## 4. Other +0x164 callsites remain distinct
+
+The complete XML trace records six calls on the Range-shaped receiver at slot `+0x164`:
+
+| Call VA | Observed shape | Interpretation |
 |---|---|---|
-| 0x004BE5C4 | two output-pointer addresses | returned object local queried at +0x28; another output is used as a count |
-| 0x004BE607 | integer 1, output pointer | returned object queried at +0x30; second output object queried at +0x88 |
-| 0x004BE6C7 | WideString path, output pointer | returned object receives a no-explicit-argument call at +0x34 |
-| 0x004BE979 | output-pointer address | returned object queried at +0x28; count controls a loop |
-| 0x004BE9BC | integer 1, output pointer | returned object queried at +0x30; second output object queried at +0x88 |
-| 0x004BED60 | WideString path, output pointer | returned object receives a no-explicit-argument call at +0x34 |
+| `0x004BE5C4` | two output-pointer addresses | separate call path; do not infer AddPicture |
+| `0x004BE607` | integer 1 + output pointer | separate call path |
+| `0x004BE6C7` | WideString path + output pointer | separate path-bearing call; not conflated with the proven later call |
+| `0x004BE979` | output-pointer address | separate call path |
+| `0x004BE9BC` | integer 1 + output pointer | separate call path |
+| `0x004BED60` | WideString path + output pointer, with lower AddPicture args pre-staged | confirmed Range.Get_InlineShapes call followed by InlineShapes.AddPicture |
 
-The repeated call shape at 0x004BE6C7 and 0x004BED60 confirms that a path string read from the signature TStringList reaches a Range-shaped receiver and produces another interface object. It does not by itself identify the member as InlineShapes.AddPicture.
+The method identity at `+0x164` is confirmed for the `0x004BED60` callsite by the stack layout and Office 10 typelib. Do not automatically assign the same semantic interpretation to every other callsite without examining its own stack staging and call sequence.
 
-The other call shapes also show that +0x164 is used for more than a single conventional AddPicture call. The returned interface's IID and exact VTable mapping for slots +0x28, +0x30, +0x34, and +0x88 remain required before naming the member or its returned object.
+## 5. Remaining boundary
 
-## 3. The TD32 Get_InlineShapes wrapper is not evidence of this call
+The native Word picture-insertion boundary is closed for the `0x004BED60` callsite. This does not close the final Linux/LibreOffice association:
 
-The wrapper at 0x0042CA50–0x0042CAE3 is labelled TWordDocument.Get_InlineShapes, but its body:
+- the exact mapping from each generated JPEG/path and matched Word field key to the resulting Word InlineShape must be preserved;
+- the resulting Word InlineShape must then be joined to the correct Writer graphic anchor in the same document;
+- multiple segments per field and ambiguous/missing anchors must fail closed;
+- signer identity must come only from explicit same-document signer metadata and verified field anchors, never image order, segment order, payload size, ordinal, or technical marker suffix.
 
-- obtains a default WordXP interface through 0x0042ABA0;
-- converts it with VarFromDisp;
-- invokes generic DispInvoke using descriptor 0x0042CACC;
-- uses a descriptor already cross-checked as the AttachedTemplate property-put dispatch descriptor;
-- has no typed InlineShapes receiver call or direct AddPicture call.
-
-Therefore this wrapper's TD32 name is not accepted as proof of InlineShapes acquisition. The symbol search finds only this wrapper and an unrelated ImageEn UI TfrmImageTools.InsertPicture; neither establishes the signature insertion path.
-
-## 4. Decision and next proof obligation
-
-Do not label Range slot +0x164 as Range.InlineShapes, InlineShapes.AddPicture, or any other named Word member yet. Do not map the returned interface's +0x34 call to InlineShape.Select without its IID and typelib slot crosswalk.
-
-Next trace must identify:
-1. the exact Office10/WordXP interface IID returned by Document.Range and the actual slot order for the observed receiver;
-2. the IID returned by each +0x164 call and the exact members at +0x28, +0x30, +0x34, and +0x88;
-3. the argument types and output ownership for each overload/dispatch path;
-4. whether the path-bearing call is a picture insertion operation and how its result maps to the specific Word Field key and then the LibreOffice Writer graphic anchor.
-
-Until those are proven, the production signature-image mapping remains unchanged.
+Production Writer graphic mutation remains disabled until that same-document crosswalk is proven.
