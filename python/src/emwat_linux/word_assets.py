@@ -151,8 +151,9 @@ def _native_alignment_value(value: str | None, *, default: int) -> int:
     """Mirror the native GetImageResolution string-to-alignment helper."""
     if value is None or not value:
         return default
+    normalized = value.casefold()
     for token, ordinal in _NATIVE_ALIGNMENT_TOKENS:
-        if token in value:
+        if normalized == token:
             return ordinal
     return 0
 
