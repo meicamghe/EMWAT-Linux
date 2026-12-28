@@ -52,6 +52,8 @@ jobs:
           python tools/trace_td32_callers.py analysis-input/EmwatMethods.bpl1 0x004C2B20 parallel-re/signature-strtoalign/GetCaptionItems-callers.md
           python tools/trace_td32_procedure.py analysis-input/EmwatMethods.bpl1 0x004C436C parallel-re/signature-strtoalign/EmbedTextToImage-procedure.md --skip-data
           python tools/trace_td32_callers.py analysis-input/EmwatMethods.bpl1 0x004C436C parallel-re/signature-strtoalign/EmbedTextToImage-callers.md
+          python tools/trace_td32_procedure.py analysis-input/EmwatMethods.bpl1 0x004C2DE0 parallel-re/signature-strtoalign/GetImageResolution-procedure.md --skip-data
+          python tools/trace_td32_callers.py analysis-input/EmwatMethods.bpl1 0x004C2DE0 parallel-re/signature-strtoalign/GetImageResolution-callers.md
       - name: Trace record, Variant, and OleVariant helpers
         shell: bash
         run: |
