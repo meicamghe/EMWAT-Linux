@@ -67,7 +67,9 @@ The occupied offsets and semantic names are now confirmed by the raw Delphi `TCa
 
 ## Alignment string-to-enum conversion
 
-The TD32 symbol at `0x004C2DE0` is named `GetImageResolution`, but its actual body in this call path is a string-to-byte alignment enum mapper. It searches the input for these lower-case tokens and returns the first matching ordinal (or 0 when none match):
+The TD32 symbol at `0x004C2DE0` is named `GetImageResolution`, but its actual body in this call path is a string-to-byte alignment enum mapper. Each token check calls thunk `0x00403248`, which jumps through IAT `0x0062F2F4`. The Delphi BPL `.idata` package-descriptor crosswalk for the exact input binary resolves that IAT slot to `rtl230.bpl!@System@Sysutils@CompareText`. The helper therefore performs case-insensitive exact string comparison: a zero return means equal, and the caller then returns that token's ordinal. It does not perform substring matching.
+
+The exact token checks are in this order, and return the listed ordinal (or 0 when no exact case-insensitive token matches):
 
 | Token | Enum value | Field |
 |---|---:|---|
@@ -80,7 +82,9 @@ The TD32 symbol at `0x004C2DE0` is named `GetImageResolution`, but its actual bo
 
 `StrToAlign` calls it for both horizontal and vertical values and stores the returned byte at `+0x18` (`Align`) and `+0x19` (`VAlign`), respectively. When no value is present, it writes defaults `Align=2` (center) and `VAlign=6` (bottom). An unknown token produces zero. The literal strings are decoded from the binary at `0x004C2E70` through `0x004C2EEC`; the TD32 routine name is not used as semantic proof.
 
-A pure Python mirror, `resolve_sign_text_alignment_values()` in `python/src/emwat_linux/word_assets.py`, now implements the same token order, absent-value defaults, and unknown-value result. Focused tests cover all three behaviors. This helper is metadata-only and is not yet wired to rasterization or Writer graphic mutation.
+A pure Python mirror, `resolve_sign_text_alignment_values()` in `python/src/emwat_linux/word_assets.py`, now implements the same case-insensitive exact comparison, absent-value defaults, and unknown-value result. Tests cover upper-case tokens and reject substring-only values such as `left-right` and `bottom-middle`. The helper is metadata-only and is not wired to rasterization or Writer graphic mutation.
+
+The exact binary used for the package import crosswalk is `analysis-input/EmwatMethods.bpl1`, Git blob SHA `9b1943c6f9bef982e93bb635f7db6ef732e56d36`. The `.idata` descriptor walk identifies `0x0062F2F4` as an IAT entry under `rtl230.bpl`, with import name `@System@Sysutils@CompareText$qqrx20System@UnicodeStringt1`.
 
 ## High-confidence semantic field grouping from the typed consumer
 
