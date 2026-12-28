@@ -21,8 +21,8 @@ The procedure repeatedly addresses records as `base + index*0x20`. Its writes an
 
 | Offset | Observed operation | Safe interpretation |
 |---|---|---|
-| `+0x00` | helper `0x00401348` assignment | managed value; exact type/helper unresolved |
-| `+0x04` | helper `0x00401348` assignment | second managed value; exact type/helper unresolved |
+| `+0x00` | helper `0x00401348` → `UStrFromLStr` | UnicodeString populated from AnsiString |
+| `+0x04` | helper `0x00401348` → `UStrFromLStr` | second UnicodeString populated from AnsiString |
 | `+0x08` | `UStrAsg` | UnicodeString field |
 | `+0x0C` | `UStrAsg` | second UnicodeString field |
 | `+0x10` | direct 32-bit getter result store | 32-bit scalar |
@@ -31,7 +31,7 @@ The procedure repeatedly addresses records as `base + index*0x20`. Its writes an
 | `+0x19` | byte store; constant `6` in one branch, otherwise helper-derived | byte field/flag; semantic name unresolved |
 | `+0x1C` | `UStrFromWStr` | UnicodeString field populated from WideString |
 
-The two scalar values at `+0x10` and `+0x14` are returned by distinct interface calls at the corresponding field-index path. The byte fields at `+0x18/+0x19` are also written by direct or helper-derived values. No semantic names are assigned to these fields.
+The two scalar values at `+0x10` and `+0x14` are returned by distinct interface calls at the corresponding field-index path. The byte fields at `+0x18/+0x19` are also written by direct or helper-derived values. No semantic names are assigned to these fields. The complete BPL import crosswalk proves `0x00401348` targets `rtl230.bpl!UStrFromLStr`, so the first two fields are not generic unknown managed values: they are UnicodeString destinations populated from AnsiString sources.
 
 ## Consequence for ProcessWords
 
@@ -48,3 +48,20 @@ This confirms the 32-byte records are passed intact to the native caption raster
 The prior workflow only requested a small subset of runtime IAT slots. The workflow has now been updated to include `0x0062ECB4`, `0x0062ED38`, `0x0062ECB0`, `0x0062ED20`, `0x0062ECDC`, and `0x0062EC10` in the Delphi BPL package-import crosswalk. This should resolve the remaining helper identities where they are package imports, rather than relying on thunk displacement or naming guesses.
 
 No production mapping or Writer graphic mutation was changed. No package or release was built.
+
+
+## Follow-up import resolution (run 52228449185)
+
+The rerun on this document's source head completed successfully and resolves the remaining first-field helper:
+
+- `0x00401348` → IAT `0x0062ECB4` → `rtl230.bpl!@System@@UStrFromLStr`.
+- `0x00401240` → IAT `0x0062ED38` → `rtl230.bpl!@System@@UStrAsg`.
+- `0x00401350` → IAT `0x0062ECB0` → `rtl230.bpl!@System@@UStrFromWStr`.
+
+Call-site pairing in `StrToAlign` shows `0x00401348` populates offsets `+0x00` and `+0x04`; `0x00401240` populates `+0x08` and `+0x0C`; `0x00401350` populates `+0x1C`. Therefore the five managed-string fields are all UnicodeString destinations, but their source string encodings differ:
+
+- `+0x00/+0x04`: AnsiString → UnicodeString.
+- `+0x08/+0x0C`: UnicodeString assignment.
+- `+0x1C`: WideString → UnicodeString.
+
+The new caller crosswalk also finds `ProcessWords` reading an element's `+0x1C) field at `0x004C5095`. This is direct evidence that the final string field is consumed by the raster routine, but the complete ProcessWords record-consumption trace is still required before assigning meanings to other fields. The next trace workflow now adds the complete ProcessWords procedure and call-boundary evidence.
