@@ -13,6 +13,7 @@ from emwat_linux.word_assets import (
     inspect_word_assets,
     select_sign_text_caption_item_for_source_child,
     resolve_sign_text_alignment_values,
+    resolve_sign_text_font_settings,
 )
 from emwat_linux.word_config import parse_word_config
 
@@ -244,6 +245,53 @@ class WordAssetMappingTests(unittest.TestCase):
         items = inspect_word_assets(config(xml)).sign_text_fields[0].caption_items
         self.assertEqual(resolve_sign_text_alignment_values(items[0]), (1, 5))
         self.assertEqual(resolve_sign_text_alignment_values(items[1]), (0, 0))
+
+    def test_native_font_selection_uses_direction_and_scales_with_round(self):
+        xml = (
+            "<word-document><fields>"
+            "<field id='OtherImageStart&#8224;OtherImageEnd' "
+            "fieldId='SignOfSender' mimetype='image/*' encryption='base64'/>"
+            "</fields><optional-attributes><attribute id='caption-config'>"
+            "<content><captions><signText>SignOfSender"
+            "<caption fontNameRTL='Nazanin' fontNameLTR='Times New Roman' "
+            "fontStyleRTL='BOLD italic' fontStyleLTR='underline strikeout' "
+            "fontSizeRTL='12' fontSizeLTR='7'>caption</caption>"
+            "</signText></captions></content></attribute></optional-attributes></word-document>"
+        )
+        item = inspect_word_assets(config(xml)).sign_text_fields[0].caption_items[0]
+        rtl = resolve_sign_text_font_settings(item, direction=1, scale=1.5)
+        ltr = resolve_sign_text_font_settings(item, direction=2, scale=1.5)
+        self.assertEqual((rtl.font_name, rtl.font_size, rtl.style_flags), ("Nazanin", 18, 3))
+        # Delphi System.Round uses nearest/ties-to-even: 7 * 1.5 = 10.5 -> 10.
+        self.assertEqual((ltr.font_name, ltr.font_size, ltr.style_flags), ("Times New Roman", 10, 12))
+
+    def test_native_font_defaults_and_unknown_direction_select_rtl(self):
+        xml = (
+            "<word-document><fields>"
+            "<field id='OtherImageStart&#8224;OtherImageEnd' "
+            "fieldId='SignOfSender' mimetype='image/*' encryption='base64'/>"
+            "</fields><optional-attributes><attribute id='caption-config'>"
+            "<content><captions><signText>SignOfSender"
+            "<caption fontNameRTL='' fontSizeRTL='0'>caption</caption>"
+            "</signText></captions></content></attribute></optional-attributes></word-document>"
+        )
+        item = inspect_word_assets(config(xml)).sign_text_fields[0].caption_items[0]
+        settings = resolve_sign_text_font_settings(item, direction=0, scale=1.25)
+        self.assertEqual((settings.font_name, settings.font_size, settings.style_flags), ("Tahoma", 10, 0))
+
+    def test_native_font_style_words_are_case_insensitive_substrings(self):
+        xml = (
+            "<word-document><fields>"
+            "<field id='OtherImageStart&#8224;OtherImageEnd' "
+            "fieldId='SignOfSender' mimetype='image/*' encryption='base64'/>"
+            "</fields><optional-attributes><attribute id='caption-config'>"
+            "<content><captions><signText>SignOfSender"
+            "<caption fontStyleRTL='semiBold+Italicized+underline+strikeout'>caption</caption>"
+            "</signText></captions></content></attribute></optional-attributes></word-document>"
+        )
+        item = inspect_word_assets(config(xml)).sign_text_fields[0].caption_items[0]
+        settings = resolve_sign_text_font_settings(item, direction=1, scale=1.0)
+        self.assertEqual(settings.style_flags, 0x0F)
 
     def test_prefers_native_field_id_over_twin_field_name_base(self):
         xml = (
