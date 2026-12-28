@@ -1,43 +1,44 @@
-# WordViewer / ImageProcessing GEAR image-helper crosswalk (2026-12-27)
+# WordViewer / GEAR image-resolution helper crosswalk (2026-12-28 correction)
 
 ## Evidence
 
-Binary trace artifact `17960888363`, workflow run `52071890591`, source head `2bea60f1da1e3cbe303890a79a92e04cd008990a`:
+The exact IAT-backed trace from workflow run `52278177227`, artifact `18042043581`, re-resolves the helper at `0x004C436C` and its GEAR32PD imports. This supersedes the earlier import-name assignment in this document.
 
-- `helper-004C436C.md`: method body `0x004C436C–0x004C4580`.
-- `EmbedTextToImage-helper-extended-004AFE88.md` and `EmbedTextToImage-helper-extended-004AFEB8.md`: IAT-backed GEAR thunk identities.
-- `EmbedTextToImage-helper-callers-004AFE88.md`, `...004AFEB8.md`, `...004AFF08.md`, `...004AFF10.md`: direct call-site inventory.
+- `0x004C436C`: native helper called by `GetCaptionItemFont` at `0x004C2186`.
+- `0x004AFE88`: GEAR thunk.
+- `0x004AFF08`: GEAR thunk.
+- `0x004AFF10`: GEAR thunk.
+- `0x004AFEB8`: GEAR thunk.
 
-## Exact GEAR thunk identities
+## Corrected exact GEAR thunk identities
 
-The PE IAT mapping identifies these calls:
+The executable thunk disassembly and PE IAT mapping establish:
 
-- `0x004AFE88` → `GEAR32PD.DLL!IG_save_file` (IAT `0x00630D34`).
-- `0x004AFEB8` → `GEAR32PD.DLL!IG_image_delete` (IAT `0x00630D1C`).
-- `0x004AFF08` → `GEAR32PD.DLL!IG_image_resolution_set` (IAT `0x00630CF4`).
-- `0x004AFF10` → `GEAR32PD.DLL!IG_IP_color_promote` (IAT `0x00630CF0`).
+- `0x004AFE88` → IAT `0x00630D34` → `GEAR32PD.DLL!IG_load_file`.
+- `0x004AFF08` → IAT `0x00630CF4` → `GEAR32PD.DLL!IG_image_resolution_get`.
+- `0x004AFF10` → IAT `0x00630CF0` → `GEAR32PD.DLL!IG_image_resolution_set`.
+- `0x004AFEB8` → IAT `0x00630D1C` → `GEAR32PD.DLL!IG_image_delete`.
 
-## Calls inside the WordViewer method
+The earlier assignments of `IG_save_file` to `0x004AFE88`, `IG_image_resolution_set` to `0x004AFF08`, and `IG_IP_color_promote` to `0x004AFF10` are withdrawn. These were incorrect IAT crosswalks.
 
-Within `0x004C436C–0x004C4580`:
+## Confirmed helper behavior
 
-1. A native decoder/helper at `0x00455108` processes the incoming value and returns an intermediate value used by the next GEAR call.
-2. `IG_save_file` is called at `0x004C43C7`.
-3. If the returned status allows continuation, `IG_image_resolution_set` is called at `0x004C43EE` with six stack arguments, including five local output/input values populated by the preceding GEAR operation.
-4. A unit-dependent conversion branch adjusts four numeric values using one of two floating-point constants at `0x004C4590` and `0x004C459C`.
-5. `IG_IP_color_promote` is called at `0x004C44D7` with six stack arguments.
-6. The intermediate image handle is released through `IG_image_delete` at `0x004C44E0`.
-7. The method stores a resulting numeric value through its caller-provided output pointer and reports an error through the application's logging helper when the GEAR operation fails.
+`0x004C436C`:
+1. Processes/decodes the incoming filename value through helper `0x00455108`.
+2. Calls `IG_load_file` to load the image into a GEAR image handle.
+3. Calls `IG_image_resolution_get` to read image-resolution metadata.
+4. Converts the returned values using the floating-point constants at `0x004C4590` (39.37) or `0x004C459C` (0.3937), depending on the resolution unit.
+5. Applies the normalized resolution through `IG_image_resolution_set`.
+6. Releases the image handle through `IG_image_delete`.
+7. Writes a normalized numeric resolution value through the caller-provided output pointer.
 
-The direct call-site scan also shows `IG_image_delete` called from `TGearImgProc.PaintCanvas`, `TGearImgProc.NotifyEditor`, `TGearImgProc.SavePage`, and scanner-preview methods. Thus this thunk is a shared image-resource lifecycle operation, not a Word-specific picture-insertion API.
+This is an image-load/resolution-probe-and-normalization helper. It does **not** call `IG_save_file` or `IG_IP_color_promote` in the traced body.
 
 ## Boundary relative to the signature raster path
 
-This is a distinct GEAR image-processing branch. It proves that WordViewer/ImageProcessing code performs GEAR save/validation, resolution adjustment, color promotion, and image-handle cleanup. It does **not** prove that this branch consumes the JPEG emitted by `ProcessWords`, inserts a picture into Word, or maps a signature field to a Writer graphic anchor.
+This helper is called before `ProcessWords` and supplies the DPI/resolution input used by the later caption rasterization. Keep it separate from the ImageEnIO output stage:
 
-Keep the two paths separate until a caller/data-flow join is found:
+- Pre-render metadata stage: GEAR32PD `IG_load_file` → `IG_image_resolution_get` → `IG_image_resolution_set` → `IG_image_delete`.
+- Caption output stage: VCL `TBitmap` → `TImageEnIO.SetAttachedBitmap` → `TIOParamsVals.SetDpi` → `TImageEnIO.SaveToFileJpeg`.
 
-- `ProcessWords`: VCL `TBitmap` canvas → `TImageEnIO.SetAttachedBitmap` → `SaveToFileJpeg`.
-- GEAR helper: decoder/intermediate value → GEAR save/resolution/color operations → image-handle cleanup.
-
-No signer identity or Word-to-Writer anchor mapping is established. No application code was changed. No package or release was built.
+This trace does not establish a Word field consumer, signer identity, or Writer graphic anchor. No application code was changed. No package or release was built.
