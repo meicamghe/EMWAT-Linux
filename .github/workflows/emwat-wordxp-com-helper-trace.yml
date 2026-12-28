@@ -100,6 +100,14 @@ jobs:
               sys.executable, "tools/trace_delphi_interfaces.py",
               binary, str(out / "wordxp-delphi-interface-tables.md")
           ], check=True)
+          # Include Wordviewer / ScanRequestXML consumers as well as EmwatConsts
+          # wrappers. This is necessary to crosswalk the +0x80 call on the
+          # DiscussionSupport output interface without assuming a receiver type.
+          subprocess.run([
+              sys.executable, "tools/scan_td32_indirect_vtable_calls.py",
+              binary, str(out / "wordxp-all-module-slot-80-2cc.md"),
+              "0x80", "0x2CC"
+          ], check=True)
           PY
       - name: Disassemble non-TD32 Delphi runtime helpers
         shell: bash
