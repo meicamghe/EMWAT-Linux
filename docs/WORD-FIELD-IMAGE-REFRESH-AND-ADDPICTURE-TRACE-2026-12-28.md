@@ -152,3 +152,6 @@ The existing full `SeparteImages` disassembly provides one more boundary:
 The order matters: `TiffOut` is called before `CreateImageFile`, while the thread-like worker is invoked later. Do not simplify this into a direct JPEG-to-TIFF conversion until the `TiffOut`, conversion helpers, and worker method bodies are traced. The ImageEnIO workflow now targets `0x004A0E88` and the conversion helpers.
 
 TD32 symbol inventory also contains `Createtiff.TiffOut`, `Createtiff.THidePrintingThread.Execute` (THidePrintingThread.Execute), `Zanprinter.SetPrinterForTiffout`, `Iemio.TImageEnMIO.SaveToFileTIFF`, and `Graphicex.TTIFFGraphic.SaveToTifFile`. These names establish available native TIFF/printing components, not yet that every one is called by this exact `letterImages` path. The targeted ImageEnIO/IEMIO IAT and caller crosswalk is required before assigning the actual encoder/worker call chain.
+
+
+At the `SeparteImages` callsite (`0x004A02B8`), `EAX` carries the input UnicodeString, `EDX` points to an output AnsiString local, and the caller tests `AL` as a success flag. This matches the decorated `TiffOut(const UnicodeString; var AnsiString): Boolean` signature. The output string's exact semantic (final TIFF path vs. printer/job result) remains unresolved until the `0x004A0E88` body is traced.
