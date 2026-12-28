@@ -1,6 +1,15 @@
 name: EMWAT signData StrToAlign and Word Range-bound trace
 
 on:
+  push:
+    branches:
+      - fix/signature-sign-data-path-contract-20261219
+    paths:
+      - .github/workflows/emwat-signature-strtoalign-trace.yml
+      - analysis-input/EmwatMethods.bpl1
+      - tools/trace_pe_target.py
+      - tools/trace_td32_procedure.py
+      - tools/trace_td32_callers.py
   pull_request:
   workflow_dispatch:
 
