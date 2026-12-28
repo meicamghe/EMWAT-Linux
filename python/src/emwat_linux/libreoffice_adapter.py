@@ -97,6 +97,7 @@ _SAFE_SIGNATURE_GRAPHIC_ERROR_CODES = frozenset({
     "staged_signature_image_unavailable",
     "signature_rasterized_output_required",
     "signature_rasterized_output_must_be_separate",
+    "signature_rasterized_output_not_regular_file",
     "signature_rasterized_image_unavailable",
     "signature_rasterized_output_not_jpeg",
     "signature_segment_occurrence_gap",
