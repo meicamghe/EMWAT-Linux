@@ -12,6 +12,7 @@ on:
       - 'tools/trace_td32_callers.py'
       - 'tools/scan_pe_pointer_refs.py'
       - 'tools/resolve_delphi_vmt_slots.py'
+      - 'tools/resolve_signature_graphics_vmt_slots.py'
   pull_request:
     paths:
       - '.github/workflows/emwat-signature-imagegear-helper-trace.yml'
@@ -167,6 +168,11 @@ jobs:
         run: |
           set -euo pipefail
           python tools/resolve_delphi_vmt_slots.py analysis-input/EmwatMethods.bpl1 sign-data-imageenio-trace/TStringList-VMT-slots.md
+      - name: Resolve TBitmap, TCanvas, and TFont VMT methods used by ProcessWords
+        shell: bash
+        run: |
+          set -euo pipefail
+          python tools/resolve_signature_graphics_vmt_slots.py analysis-input/EmwatMethods.bpl1 sign-data-imageenio-trace/Graphics-VMT-slots.md
       - uses: actions/upload-artifact@v4
         with:
           name: emwat-signData-imageenio-helper-crosswalk
