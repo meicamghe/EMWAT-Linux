@@ -34,16 +34,16 @@ The method identities are cross-checked against the Office 10 WordXP typelib use
 
 This establishes that the AddPicture filename is the string representation of an item returned by the collection passed at `[EBP+0x10]`. It does **not** by itself establish the collection's concrete Delphi class/interface name, nor prove that each item is a ProcessWords-produced JPEG or a staged signData path.
 
-## Same collection parameter is forwarded through the native caption path
+## Caption-path callsites and the unresolved formal-argument join
 
 `GetCaptionItemFont` (`0x004C19C0–0x004C2B1F`) calls `GetXmlFieldInfo` at two callsites:
 
 - `0x004C1A82`
 - `0x004C2329`
 
-At both sites, the value held in `[EBP+0x10]` of `GetCaptionItemFont` is forwarded as the `GetXmlFieldInfo` collection argument. The same parameter is also forwarded to `FillMSWFields` at `0x004C2294`.
+Both callsites prepare multiple stack arguments before the direct call. The value at `[EBP+0x10]` in `GetCaptionItemFont` is also forwarded in EDX to `FillMSWFields` at `0x004C2294`, and a value from the caller frame is pushed among the arguments prepared for each `GetXmlFieldInfo` call. However, the pre-call interface dispatches and the open-array lowering in the `GetXmlFieldInfo` prologue mean that the exact mapping from each caller-frame slot to the callee's formal `[EBP+0x10]` collection parameter has not yet been reconciled. Therefore this trace does not yet prove that the collection enumerated for AddPicture is the accepted signData path list, the ProcessWords output list, or any particular caller-local object.
 
-Within `GetCaptionItemFont`, the accepted temporary-path loop index (`EBX)) and the byte passed as the second index-like argument to `StrToAlign` (`[EBP-0x2A]`) remain separate. This trace does not collapse those values into a signer index or Word/Writer field ordinal.
+Within `GetCaptionItemFont`, the accepted temporary-path loop index (`EBX`) and the byte passed as the second index-like argument to `StrToAlign` (`[EBP-0x2A]`) remain separate. This trace does not collapse those values into a signer index or Word/Writer field ordinal.
 
 ## What this proves and what remains open
 
