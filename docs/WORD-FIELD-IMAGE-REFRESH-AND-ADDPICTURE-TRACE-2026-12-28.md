@@ -39,7 +39,7 @@ When the flag is nonzero, `FillImgFldsForPrint` reads `TWordViwer+0xEC` (`ImgFie
 - The traced `GetDocFieldIndex` calls pass zero in the image-branch flag slot; those calls populate the `FieldsList` text/value record and do not append an `ImgFieldsList` image record.
 - The traced `GetCaptionItemFont` call at `0x004C2294` passes flag `1`; this enters the image branch. Its source object argument is the local `TStringList` created at `0x004C1AC0`.
 
-That source `TStringList` is populated from accepted external `signData` segments: each accepted decoded segment is written through `0x004C17CC` to a temporary path and the path is added to the list. The image branch of `FillMSWFields` creates a new `TStringList` at `ImgFieldsList+0x08`, obtains a string from the source list through virtual slot `+0x1C`, and adds that string through the new list's `Add` slot (+0x30). The returned Add index is stored at `ImgFieldsList+0x04`.
+That source `TStringList` is populated from accepted external `signData` segments: each accepted decoded segment is written through `0x004C17CC` to a temporary path and the path is added to the list. The image branch of `FillMSWFields` creates a new object at `ImgFieldsList+0x08`, obtains a string from the source list through virtual slot `+0x1C`, then calls virtual slot `+0x30` on the new object with that string. The EAX return is stored at `ImgFieldsList+0x04`. The exact method identities of source slot `+0x1C`, destination slot `+0x30`, and source-list path insertion slot `+0x3C` are pending the concrete VMT crosswalk; do not label them `GetTextStr`, `Add`, or `AddObject` until that crosswalk completes.
 
 The exact meaning of source-list slot `+0x1C` is being cross-checked against the concrete VMT; do not yet assume it returns one path rather than the list's serialized text. The source list is iterated by `GetCaptionItemFont`, so cardinality and one-path-per-record behavior need explicit confirmation.
 
@@ -70,7 +70,7 @@ No Writer graphic mutation is authorized by this trace.
 
 `GetCaptionItemFont` provides the currently traced image-branch caller:
 - It creates the source `TStringList` at `0x004C1AC0` using class reference `0x0062F810`.
-- Accepted external `signData` segments are decoded and written to per-segment temporary paths through `0x004C17CC`; the resulting path is added to the source list through its virtual slot `+0x3C` (exact VMT method name pending).
+- Accepted external `signData` segments are decoded and written to per-segment temporary paths through `0x004C17CC`; the resulting path is passed to source-list virtual slot `+0x3C` (exact VMT method name pending).
 - The routine iterates the source list using Count (+0x14) and Strings[index] (+0x0C). For each accepted path it calls `ProcessWords` (`0x004C4DBC)); the ImageEnIO stage creates a fresh `TBitmap`, sets DPI, and writes a JPEG back to that path through `TImageEnIO.SaveToFileJpeg`.
 - It then calls `FillMSWFields` at `0x004C2294` with image-branch flag 1, the caption dynamic array, and the source `TStringList` object.
 - `FillMSWFields` obtains a string from that source list through virtual slot `+0x1C`, then stores it as an item in the per-entry list at `ImgFieldsList+0x08`.
