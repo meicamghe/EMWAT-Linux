@@ -58,10 +58,13 @@ The first call in that chain is now cross-identified:
 
 - `GetXmlFieldInfo` calls `[DocumentVTable+0x70]` at `0x004BCF65`, with the output interface pointer `[EBP-0xEC]`.
 - The TD32-named wrapper `TWordDocument.Get_Paragraphs` at `0x0042B3EC` independently calls the same interface slot `+0x70` at `0x0042B41D`. This establishes that the slot is `_Document.Paragraphs`, and `[EBP-0xEC]` is the returned Paragraphs collection.
-- The caller then traverses additional returned interfaces through slots `+0x40`, `+0x38`, `+0x30`, and `+0x28`; two integer arguments with value `1` are pushed in this chain.
-- The final returned interface is stored in `[EBP-0x0C]`. The later `Range.Get_InlineShapes` call at `0x004BED60` uses that exact local as its Range receiver.
+- The caller then invokes slot `+0x40` on the returned Paragraphs collection with index `1` and an output interface pointer. This matches the Office Word `Paragraphs.Item(Int32)` property, which returns a Paragraph object ([Microsoft reference](https://learn.microsoft.com/en-us/dotnet/api/microsoft.office.interop.word.paragraphs.item?view=word-pia)).
+- Slot `+0x38` on that returned Paragraph is called with an output interface pointer and no input value. This matches the `Paragraph.Range` property, which returns a Range object ([Microsoft reference](https://learn.microsoft.com/en-us/dotnet/api/microsoft.office.interop.word.paragraph.range?view=word-pia)).
+- The resulting Range is then called through slot `+0x30` with index `1` and an output interface pointer. This is an indexed Range member returning another interface; its exact member name/type is still unresolved.
+- Slot `+0x28` on that returned interface is called with an output interface pointer and no input value. It returns the final interface stored in `[EBP-0x0C]`.
+- The later `Range.Get_InlineShapes` call at `0x004BED60` uses that exact final local as its Range receiver.
 
-The intermediate interface types and the exact semantic names of slots `+0x40/+0x38/+0x30/+0x28` are not yet cross-identified. Therefore this proves the AddPicture target Range is derived from a `Document.Paragraphs` traversal, but it does not yet prove which paragraph, subrange, field, or bookmark it represents. Do not infer that the first index value `1` means the target is always the first document paragraph without resolving the intermediate collection types and branch conditions.
+This proves the AddPicture target Range is derived from `Document.Paragraphs → Paragraphs.Item(1) → Paragraph.Range`, followed by one indexed Range member at `+0x30` and a final Range-returning getter at `+0x28`. The latter two interface/method identities remain unresolved, so the final target is not yet proven to be the first paragraph's whole range, a particular word/character, a field, or a bookmark. Do not infer the final anchor from the two literal index values alone.
 
 Static source: `analysis-input/EmwatMethods.bpl1`, Git blob SHA `9b1943c6f9bef982e93bb635f7db6ef732e56d36`; `GetXmlFieldInfo` procedure trace artifact `18030343343`; WordXP wrapper symbol index artifact `18031560938`.
 
