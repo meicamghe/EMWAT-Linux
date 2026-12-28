@@ -1,0 +1,67 @@
+# Word field image refresh and AddPicture filename contract — 2026-12-28
+
+## Evidence
+
+This trace combines Word field print-refresh run `52278177222`, artifact `18041898998`, the native Word picture-insertion trace for `GetXmlFieldInfo` (`0x004BCA88`), and the signature XML trace run `52278177255`, artifact `18043302296`.
+
+## Field-name to FieldsList mapping
+
+`TWordViwer.CollectFieldsSets` at `0x004CB5E4`:
+- reads the dynamic array at `TWordViwer+0xE8` (`FieldsList`);
+- obtains its length via the Delphi dynamic-array helper;
+- iterates entries at a 16-byte stride (`index * 0x10`);
+- compares the UnicodeString pointer at entry offset `+0x00` with the requested field name using `0x00403248`;
+- `0x00403248` resolves to `rtl230.bpl!System.SysUtils.CompareText(UnicodeString, UnicodeString)`;
+- returns the matching byte index, or `0xFF` when no entry matches.
+
+This proves case-insensitive field-name lookup for this collection. It does not establish signer identity.
+
+## FieldsList record fields consumed by FillImgFldsForPrint
+
+`FillImgFldsForPrint` at `0x004CCDC8`:
+- iterates the Word `Fields` collection via `Fields.Count` (+0x28) and `Fields.Item` (+0x38);
+- reads `Field.Code.Text` and parses the field name through `GetDocFieldName` (`0x004BB81C`);
+- applies regex `^sign.*end[0-2]?[0-9]?$` at `0x004CD094`; a positive match skips that field in this loop;
+- treats `SignsArea` (`0x004CD0D0`) as a separate special case and calls `FillTextField` (`0x004BC980`);
+- otherwise calls `CollectFieldsSets` (`0x004CB5E4`) to obtain the FieldsList index.
+
+For a matched entry, the code indexes `FieldsList` at a 16-byte stride:
+- `+0x00`: field-name UnicodeString used by `CollectFieldsSets`;
+- `+0x04`: flag byte used to select the text/value path versus the image-list path;
+- `+0x08`: value passed to `FillTextField` when the flag is zero;
+- `+0x0C`: signed byte used as an index into `ImgFieldsList` when the flag is nonzero.
+
+When the flag is nonzero, `FillImgFldsForPrint` reads `TWordViwer+0xEC` (`ImgFieldsList`) using that image index, checks the associated list count, then calls `0x004CCBBC`.
+
+## ImgFieldsList producer and caller distinction
+
+`FillMSWFields` at `0x004C009C` constructs the arrays. Its callers include `GetDocFieldIndex` (`0x004C0550`) and `GetCaptionItemFont` (`0x004C19C0`), but their stack flags differ:
+- The traced `GetDocFieldIndex` calls pass zero in the image-branch flag slot; those calls populate the `FieldsList` text/value record and do not append an `ImgFieldsList` image record.
+- The traced `GetCaptionItemFont` call at `0x004C2294` passes flag `1`; this enters the image branch. Its source object argument is the local `TStringList` created at `0x004C1AC0`.
+
+That source `TStringList` is populated from accepted external `signData` segments: each accepted decoded segment is written through `0x004C17CC` to a temporary path and the path is added to the list. The image branch of `FillMSWFields` creates a new `TStringList` at `ImgFieldsList+0x08`, obtains a string from the source list through virtual slot `+0x1C`, and adds that string through the new list's `Add` slot (+0x30). The returned Add index is stored at `ImgFieldsList+0x04`.
+
+The exact meaning of source-list slot `+0x1C` is being cross-checked against the concrete VMT; do not yet assume it returns one path rather than the list's serialized text. The source list is iterated by `GetCaptionItemFont`, so cardinality and one-path-per-record behavior need explicit confirmation.
+
+## Exact AddPicture filename source
+
+The call boundary at `GetXmlFieldInfo` (`0x004BCA88`) establishes the final filename source:
+- The helper `0x004CCBBC` passes the `ImgFieldsList[imageIndex]+0x08` object into `GetXmlFieldInfo` stack arguments.
+- `GetXmlFieldInfo` uses that object at `[EBP+0x10]` as a VCL `TStrings` receiver: it calls virtual slot `+0x0C` with the current item index and an output string location.
+- The returned UnicodeString is converted to the Word-compatible WideString form and pushed as the filename argument to `InlineShapes.AddPicture` at `0x004BED74`.
+- The same list object's `Count` is read through slot `+0x14`; the insertion loop walks item indices from `Count-1` down to zero.
+
+Therefore the final Word picture filename comes from a string item in the per-entry `TStringList` at `ImgFieldsList+0x08`. It is not taken directly from the raw dynamic-array member at `ImgFieldsList+0x0C`; that member and its length are separate arguments to `GetXmlFieldInfo`, and their semantics remain unresolved.
+
+## Separate letterImages path
+
+The `letterImages` XML parser/file writer (`0x004A0148`, `0x004A0BA8`, `0x004A0C08`) is a separate ingress. It decodes payload strings and writes bytes to temporary files with a `.jpg` suffix, but the suffix does not validate the bytes as JPEG. The current evidence does **not** prove that these files populate the `ImgFieldsList` consumed above. Do not merge this path with the `signData` caption-rasterization path.
+
+## Remaining proof obligations
+
+- Resolve source-list virtual slot `+0x1C` from the `TStringList` VMT and confirm whether it returns a single path or serialized list text.
+- Trace the source string added to the per-entry `ImgFieldsList` list and its exact relationship to the `ProcessWords` JPEG destination.
+- Determine whether/how the separate `letterImages` output is consumed by a distinct `GetXmlFieldInfo` call.
+- Identify any stable same-document signer mapping. Do not infer identity from array order, image index, size, or technical suffix.
+
+No Writer graphic mutation is authorized by this trace.
