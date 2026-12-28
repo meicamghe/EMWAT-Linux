@@ -1,14 +1,27 @@
+param(
+    # Optional runtime value captured from the distinct native XML-interface
+    # End-bound path. Without it, the script runs a synthetic control only.
+    [Nullable[int]]$ObservedXmlEndBound = $null,
+    # Synthetic control offset; NOT asserted to be the native End formula.
+    [int]$SyntheticEndOffset = -42
+)
+
 # Diagnostic only: run on Windows with Microsoft Word installed.
-# Creates an unsaved temporary document, probes the native reversed Range
-# arguments, inserts one temporary 1x1 PNG through Range.InlineShapes.AddPicture,
-# prints structural offsets only, then closes Word without saving.
+# Creates an unsaved temporary document and a temporary DOCVARIABLE field.
+# The native trace establishes that Field.Result.End + 1 supplies the first
+# Range bound. The second bound comes from a distinct XML-interface path whose
+# runtime IID/member/value is unresolved. This script therefore never labels
+# n-42 as the native End bound: it is used only as a synthetic control unless
+# ObservedXmlEndBound is supplied from an independently captured runtime trace.
+# No existing document is opened or saved.
+
 $ErrorActionPreference = "Stop"
 
 $word = $null
 $document = $null
 $field = $null
 $fieldResult = $null
-$nativeRange = $null
+$probeRange = $null
 $forwardRange = $null
 $inlineShapes = $null
 $inlineShape = $null
@@ -50,24 +63,35 @@ try {
     $fieldResult = $field.Result
     $n = [int]$fieldResult.End
 
-    $nativeStart = $n + 1
-    $nativeEnd = $n - 0x2A
-    $nativeRangeError = $null
-    $nativeRangeValues = $null
-    try {
-        $nativeRange = $document.Range($nativeStart, $nativeEnd)
-        $nativeRangeValues = Get-RangeValues -RangeObject $nativeRange
+    $probeStart = $n + 1
+    $observedEndWasProvided = $null -ne $ObservedXmlEndBound
+    if ($observedEndWasProvided) {
+        $probeEnd = [int]$ObservedXmlEndBound
+        $probeEndMode = "observed_xml_end_bound"
     }
-    catch {
-        $nativeRangeError = $_.Exception.Message
+    else {
+        $probeEnd = $n + $SyntheticEndOffset
+        $probeEndMode = "synthetic_control_only"
     }
 
-    $forwardStart = $n - 0x2A
-    $forwardEnd = $n + 1
+    $probeRangeError = $null
+    $probeRangeValues = $null
+    try {
+        $probeRange = $document.Range($probeStart, $probeEnd)
+        $probeRangeValues = Get-RangeValues -RangeObject $probeRange
+    }
+    catch {
+        $probeRangeError = $_.Exception.Message
+    }
+
+    # Forward-order control uses the same endpoints only to observe Word's
+    # normalization behavior; it is not asserted to be the native call.
     $forwardRangeError = $null
     $forwardRangeValues = $null
     try {
-        $forwardRange = $document.Range($forwardStart, $forwardEnd)
+        $low = [Math]::Min($probeStart, $probeEnd)
+        $high = [Math]::Max($probeStart, $probeEnd)
+        $forwardRange = $document.Range($low, $high)
         $forwardRangeValues = Get-RangeValues -RangeObject $forwardRange
     }
     catch {
@@ -79,9 +103,9 @@ try {
     $selectionStart = $null
     $selectionEnd = $null
     $pictureError = $null
-    if ($null -ne $nativeRange) {
+    if ($null -ne $probeRange) {
         try {
-            $inlineShapes = $nativeRange.InlineShapes
+            $inlineShapes = $probeRange.InlineShapes
             $missing = [System.Reflection.Missing]::Value
             $inlineShape = $inlineShapes.AddPicture($pngPath, $missing, $missing, $missing)
             $pictureStart = [int]$inlineShape.Range.Start
@@ -100,14 +124,15 @@ try {
         WordVersion = [string]$word.Version
         FieldResultStart = [int]$fieldResult.Start
         FieldResultEnd = $n
-        NativeRangeInputStart = $nativeStart
-        NativeRangeInputEnd = $nativeEnd
-        NativeRange = $nativeRangeValues
-        NativeRangeError = $nativeRangeError
-        ForwardRangeInputStart = $forwardStart
-        ForwardRangeInputEnd = $forwardEnd
-        ForwardRange = $forwardRangeValues
-        ForwardRangeError = $forwardRangeError
+        NativeStartBoundFormula = "Field.Result.End + 1"
+        ProbeStart = $probeStart
+        ProbeEnd = $probeEnd
+        ProbeEndMode = $probeEndMode
+        NativeEndBoundSource = "distinct XML interface path; not resolved by this synthetic document"
+        ProbeRange = $probeRangeValues
+        ProbeRangeError = $probeRangeError
+        ForwardOrderControl = $forwardRangeValues
+        ForwardOrderControlError = $forwardRangeError
         InsertedInlineShapeStart = $pictureStart
         InsertedInlineShapeEnd = $pictureEnd
         SelectedRangeStart = $selectionStart
@@ -132,7 +157,7 @@ finally {
         try { $word.Quit(0) } catch {}
     }
     foreach ($comObject in @(
-        $selectionRange, $inlineShape, $inlineShapes, $nativeRange,
+        $selectionRange, $inlineShape, $inlineShapes, $probeRange,
         $forwardRange, $fieldResult, $field, $document, $word
     )) {
         if ($null -ne $comObject) {
