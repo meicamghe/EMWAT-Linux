@@ -39,3 +39,17 @@ The returned interface's IID/type, the exact member behind `+0x80`, and the argu
 Do not model `0x00445B70` as `Document.Range`, `Range.End`, or a generic range-bound helper. Keep both consumers unresolved until the interface output type, the `+0x80` member, and the three-argument Office XP method contract are independently cross-walked.
 
 No Writer graphic mutation or signer-image association is authorized by this trace.
+
+## All-module VTable cross-check
+
+The follow-up all-module TD32 scan (workflow run `52278177258`, artifact `18043216147`) finds `+0x80` on several independently typed WordXP receivers:
+- `TWordDocument.Get_Fields`;
+- `TWordFont.Get_Size`;
+- `TWordParagraphFormat.Get_SpaceBefore`;
+- `TWordLetterContent.Get_RecipientReference`;
+- `TWordApplication.Get_Visible`;
+- the four signature-path consumers listed above.
+
+It also finds `+0x2CC` as `TWordDocument.Activate` and `TWordApplication.DiscussionSupport` in different wrapper contexts. This confirms both offsets are receiver-specific and cannot be named from displacement alone.
+
+The PIA parameter name `Range` makes a Word Range object a plausible receiver for the first output, but the native-to-PIA argument mapping and concrete IID remain unproven. No `Range.End` or other Range member name is assigned to `+0x80`.
