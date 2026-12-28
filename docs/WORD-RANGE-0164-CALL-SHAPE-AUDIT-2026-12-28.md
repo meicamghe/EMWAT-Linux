@@ -41,7 +41,7 @@ Office 10 typelib crosswalk:
 Thus `0x004BED60` is confirmed as:
 `Document.Range(Start, End) → Range.Get_InlineShapes → InlineShapes.AddPicture(FileName, OleVariantArg1, OleVariantArg2, OleVariantArg3) → InlineShape.Select`.
 
-The three OleVariant placeholders are prepared through helper `0x00403550`. Their exact tag/value is not called `EmptyParam` until the helper trace resolves it.
+The three OleVariant placeholders are initialized through helper `0x00403550`. The completed import-thunk trace resolves `0x00403550 → [0x0062F380] → rtl230.bpl!@System@Variants@EmptyParam$qqrv`; all three arguments are therefore Delphi `EmptyParam`. See [WORD-RANGE-ADDPicture-EMPTY-PARAM-HELPER-TRACE-2026-12-28.md](WORD-RANGE-ADDPicture-EMPTY-PARAM-HELPER-TRACE-2026-12-28.md).
 
 ## 3. Other callsites: evidence-bounded classification
 
@@ -63,7 +63,7 @@ The explicit Range is created at `0x004BE8E0` using local OleVariants `[EBP-0x28
 ## 5. Remaining proof work
 
 1. Resolve the nested Paragraphs-rooted interface chain that populates `[EBP-0x0C]` before `0x004BE8E0`, including each receiver IID and each +0x40/+0x38/+0x30/+0x28 member.
-2. Resolve helper `0x00403550` to establish the three OleVariant tag/value contracts.
+2. Helper `0x00403550` is resolved as `System.Variants.EmptyParam`; the three confirmed AddPicture optional arguments are closed.
 3. Resolve the exact second Range bound from the XML/interface producer.
 4. Preserve the exact mapping from each generated JPEG/path and matched Word field key to each resulting Word InlineShape.
 5. Join each Word InlineShape to the correct Writer graphic anchor in the same document. Missing, duplicate, or ambiguous anchors must fail closed.
