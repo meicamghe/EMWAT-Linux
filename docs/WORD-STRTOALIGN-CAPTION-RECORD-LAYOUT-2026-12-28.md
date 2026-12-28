@@ -1,0 +1,79 @@
+# StrToAlign caption-record layout and dual-index contract — 2026-12-28
+
+## Source and reproducibility
+
+- Repository: `meicamghe/EMWAT-Linux`
+- Feature branch: `fix/signature-sign-data-path-contract-20261219`
+- Trace workflow: `52251257851`
+- Trace head: `f31792255e621901038630ce4ab08eba8e737e77`
+- Artifact: `emwat-signature-strtoalign-range-trace` (produced by the same run; inspect the artifact before treating helper names as resolved).
+- Primary trace files: `StrToAlign-procedure.md`, `GetCaptionItemFont-StrToAlign-callsite.md`, `GetCaptionItemFont-procedure.md`, `ProcessWords-procedure.md`.
+
+This is static x86/Delphi evidence. It does not substitute for a same-document Word/Writer runtime fixture.
+
+## Two independent indices at the StrToAlign boundary
+
+At the `GetCaptionItemFont → StrToAlign` callsite `0x004C2156`:
+
+- ECX is loaded from EBX, the current accepted temporary-path loop index.
+- EDX is loaded from the byte at `[EBP-0x2A]`, which is selected from the matched `signText` XML child lookup.
+- EAX is the viewer/object argument.
+
+At `StrToAlign` entry (`0x004C2EFC`):
+
+- `[EBP-0x5]` receives CL, i.e. the accepted-path index from ECX.
+- EBX receives EDX, i.e. the selected source XML child index.
+- ESI receives EAX, the viewer/object argument.
+
+The body uses these separately while traversing XML interfaces: it obtains XML objects through the viewer's `+0x40` root-interface member, then applies the two index values in separate interface calls. Neither value is a signer number or a Writer/Word field ordinal.
+
+## Caption output record size and observed fields
+
+The dynamic-array output built by `StrToAlign` is addressed with a 0x20-byte record stride. The disassembly repeatedly computes `index * 4` and then uses an x86 scaled index of 8, i.e. `index * 0x20`. `ProcessWords` uses the same stride when reading these records.
+
+Observed record offsets:
+
+| Offset | Observed operation | Safe conclusion |
+|---|---|---|
+| `+0x00` | `StrToAlign` calls RTL string/interface helpers using this slot as the destination | Record field exists; exact semantic name/type is not assigned here |
+| `+0x04` | Similar helper sequence using this slot | Record field exists; exact semantic name/type is not assigned here |
+| `+0x08` | RTL string assignment/conversion helper writes this slot | Record field exists; semantic name unresolved |
+| `+0x0C` | RTL string assignment/conversion helper writes this slot | Record field exists; semantic name unresolved |
+| `+0x10` | A dword returned by an XML interface call is stored here | Dword field; semantic name unresolved |
+| `+0x14` | A second dword returned by an XML interface call is stored here | Dword field; semantic name unresolved |
+| `+0x18` | Byte value written by StrToAlign; ProcessWords reads it | Formatting/control byte; exact enum name unresolved |
+| `+0x19` | Byte value written by StrToAlign; ProcessWords reads it | Formatting/control byte; exact enum name unresolved |
+| `+0x1C` | String slot is assigned; ProcessWords reads it as a string value | String field consumed by ProcessWords; exact semantic name unresolved |
+
+The record has at least these observed occupied offsets. Do not promote the raw offset table into semantic field names without matching Delphi RTTI/type information or a verified runtime value crosswalk.
+
+## Compact output index is a third coordinate
+
+`StrToAlign` maintains `[EBP-0x0C]` as its compact output-record index. It increments this byte after emitting a non-empty caption record. This is distinct from both inputs:
+
+1. accepted temporary-path index (ECX / `[EBP-0x05]`);
+2. original selected signText child index (EDX / EBX);
+3. compact non-empty caption-record index (`[EBP-0x0C]`).
+
+Empty caption entries can therefore be skipped in the compact output without shifting the original XML child index. None of these indices is a signer identity.
+
+## ProcessWords consumption
+
+`ProcessWords` (`0x004C4DBC–0x004C5CDB`) receives:
+
+- ECX: the caption-record dynamic array;
+- EDX: the current path string;
+- EAX: the viewer/object argument.
+
+It indexes the same 0x20-byte caption records. It reads the string at `+0x1C` and the two control bytes at `+0x18` and `+0x19` in its text/geometry preparation loops. It then invokes native helpers including `0x004B02FC`, `0x004B0304`, and `0x004B030C`. Their complete input/output and file-format contracts remain unresolved; this record trace does not prove which helper writes the final JPEG or how that path is returned to the AddPicture collection.
+
+## Remaining unknowns
+
+- Exact Delphi record type name and semantic names for offsets `+0x00` through `+0x1C`.
+- Exact type/meaning of the two control bytes at `+0x18` and `+0x19`.
+- Full contracts of helpers `0x004B02FC`, `0x004B0304`, and `0x004B030C`.
+- Whether ProcessWords' output path is inserted into the collection later enumerated by `GetXmlFieldInfo` for `InlineShapes.AddPicture`.
+- Same-document association of each AddPicture InlineShape with a Writer graphic anchor.
+- Signer identity; no inference is allowed from either index or record order.
+
+Production Writer graphic mutation remains disabled. No final Linux package, offline installer, or release is built.
