@@ -61,6 +61,12 @@ Observed record offsets:
 
 The record has at least these observed occupied offsets. Do not promote the raw offset table into semantic field names without matching Delphi RTTI/type information or a verified runtime value crosswalk.
 
+## Alignment string-to-enum conversion
+
+The TD32 symbol at `0x004C2DE0` is named `GetImageResolution`, but its actual body in this call path is a string-to-byte enum mapper: it checks the input string against six static tokens and returns ordinal values 1 through 6, or 0 when none match. `StrToAlign` calls it for both the horizontal and vertical alignment values and stores the returned byte at `+0x18` and `+0x19`, respectively.
+
+When no alignment value is present, `StrToAlign` writes defaults `Align=2` and `VAlign=6`. The six literal tokens and their ordinal meanings are being decoded separately; the TD32 routine name is not being treated as semantic proof.
+
 ## High-confidence semantic field grouping from the typed consumer
 
 The separate `GetCaptionItems` consumer at `0x004C2B20` copies exactly eight dwords from a `TCaptionItem` record and uses the `TDirection` argument to select one of two parallel font-property groups:
