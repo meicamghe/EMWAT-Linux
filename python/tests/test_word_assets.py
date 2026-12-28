@@ -17,7 +17,7 @@ from emwat_linux.word_config import parse_word_config
 
 
 PNG_PAYLOAD = b"\x89PNG\r\n\x1a\n" + b"\x00" * 8
-JPEG_PAYLOAD = b"\xff\xd8\xff" + b"\x00" * 8
+JPEG_PAYLOAD = b"\xff\xd8\xff" + b"\x00" * 8 + b"\xff\xd9"
 PNG_BASE64 = "iVBORw0KGgoAAAAAAAAAAA=="
 
 
@@ -523,6 +523,44 @@ class WordAssetMappingTests(unittest.TestCase):
             raw_path.write_bytes(b"opaque decoded signData source bytes")
             rasterized_path = Path(temp) / "processed.png"
             rasterized_path.write_bytes(PNG_PAYLOAD)
+            segment = SimpleNamespace(
+                field_index=0,
+                field_id="SignsStart†SignsEnd",
+                parameter_id="signData",
+                segment_index=0,
+                path=raw_path,
+                rasterized_path=rasterized_path,
+            )
+            with self.assertRaisesRegex(
+                WriterAssetMappingError, "signature_rasterized_output_not_jpeg"
+            ):
+                build_staged_writer_graphic_updates(
+                    (segment,), (candidate,), inventory
+                )
+
+    def test_staged_sign_data_rejects_truncated_jpeg_raster_output(self):
+        from types import SimpleNamespace
+        inventory = inspect_word_assets(config(
+            "<word-document><fields>"
+            "<field id='SignsStart&#8224;SignsEnd' mimetype='image/*' "
+            "paramId='signData' encryption='base64'/>"
+            "</fields></word-document>"
+        ))
+        candidate = SimpleNamespace(
+            field_index=0,
+            field_id="SignsStart†SignsEnd",
+            matched_member="SignsEnd",
+            writer_graphic_name="Image1",
+            match_kind="twin_end_anchor_offset",
+            occurrence_index=0,
+            twin_start_field_index=0,
+            twin_end_field_index=1,
+        )
+        with tempfile.TemporaryDirectory() as temp:
+            raw_path = Path(temp) / "staged.raw"
+            raw_path.write_bytes(b"opaque decoded signData source bytes")
+            rasterized_path = Path(temp) / "processed.jpg"
+            rasterized_path.write_bytes(b"\\xff\\xd8\\xff" + b"\\x00" * 12)
             segment = SimpleNamespace(
                 field_index=0,
                 field_id="SignsStart†SignsEnd",
