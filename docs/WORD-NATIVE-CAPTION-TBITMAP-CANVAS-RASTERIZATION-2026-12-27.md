@@ -50,9 +50,9 @@ Keep `_apply_staged_signature_graphics` fail-closed. No application code was cha
 ## Follow-up: constructor helper and bitmap-source boundary (2026-12-28)
 
 The follow-up call-boundary trace resolves the constructor wrapper used at the bitmap creation site:
-- `0x004C4ED4` loads class reference `[0x0062FB48]` and calls `0x00404614`; the returned TBitmap object is stored in `[EBP-0x28]`.
+- `0x004C4ED4` loads class reference `[0x0062FB48]` and calls `0x00404614`; the helper thunk resolves through IAT `0x0062FAA0` to `vcl230.bpl!TBitmap.Create`. The returned TBitmap object is stored in `[EBP-0x28]`.
 - The same object is passed to `TImageEnIO.SetAttachedBitmap(TBitmap)` at `0x004C4EE2`.
-- The direct `ProcessWords` call graph contains no identified `TBitmap.LoadFromFile/LoadFromStream` or `TImageEnIO.LoadFromFile` call. This is evidence against assuming that the staged raw `signData` file is loaded as the bitmap source, but it does not exclude a helper-side copy/assign path.
+- The direct `ProcessWords` call graph contains no identified `TBitmap.LoadFromFile/LoadFromStream` or `TImageEnIO.LoadFromFile` call. The constructor thunk is specifically `TBitmap.Create`, not a loader. This is evidence against assuming that the staged raw `signData` file is loaded as the bitmap source, but it does not exclude a helper-side copy/assign path.
 - `ProcessWords` also calls helper `0x004C4D64` at `0x004C533D`; this helper obtains bitmap graphics/font state and dispatches a graphics virtual method at `+0x6C`. Its receiver and method name are not yet proven.
 - The Canvas drawing dispatch at `0x004C559F` remains a separate unresolved VMT call at `+0x90`.
 
