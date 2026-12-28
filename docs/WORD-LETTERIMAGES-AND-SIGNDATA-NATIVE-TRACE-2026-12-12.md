@@ -296,3 +296,24 @@ The full `FillImgFldsForPrint` (`0x004CCDC8`) and `FillImageField` (`0x004BC30C`
 The sample's `SignOfSenderStart/SignOfSenderEnd` and `SignOfSignerStart0/SignOfSignerEnd0` pairs satisfy the native sign-end naming pattern. This is the first concrete link between the sample's active signature fields and the native image-field selection rule. It still does not prove which specific `signData` segment belongs to which pair; that requires the `FillTextField` and caption-list trace.
 
 **Linux implementation consequence:** select signature destinations by the proven field IDs and native end-field rule, then map each image path through the field-aware list. Do not assign images by field index, XML order, or the `Image1` graphic name.
+
+
+## Superseding correction — source-pixel preservation is not established (2026-12-28)
+
+The earlier wording above that described the caption pipeline as "load source image → preserve/normalize DPI → render caption → save" is too broad and is withdrawn as a pixel-data claim.
+
+The later exact helper traces establish two separate behaviors:
+
+1. `EmbedTextToImage` (`0x004C436C`) calls GEAR32PD `IG_load_file`, reads and normalizes image-resolution metadata with `IG_image_resolution_get/set`, then deletes the GEAR image handle. The traced helper has no pixel-read, pixel-copy, draw, or `IG_save_file` call. It therefore proves a metadata probe/normalization operation, not preservation or composition of source pixels.
+2. `ProcessWords` (`0x004C4DBC)) constructs a fresh `TBitmap`, attaches it to `TImageEnIO`, sets DPI, renders caption text/style runs, and saves the result through `TImageEnIO.SaveToFileJpeg`. The traced body has no `LoadFromFile` or `LoadFromStream` call.
+
+Accordingly, the native path confirms a generated caption JPEG, but does **not** establish that the original decoded `signData` segment's image pixels are present in that JPEG. The original file is loaded by the preceding GEAR helper only for resolution metadata in the traced body. Do not describe this as a source-signature-preserving transform until a pixel-bearing source-to-bitmap call is found.
+
+This also means the caption JPEG cannot currently be treated as the user's handwritten signature bitmap. The separate `letterImages` path remains independent and must be traced from its own payload producer through the Word picture consumer.
+
+Evidence:
+- `WORD-SIGNDATA-IMAGEGEAR-PROCESSWORDS-TRACE-2026-12-27.md`, updated 2026-12-28.
+- `WORDVIEWER-GEAR-IMAGE-HELPER-CROSSWALK-2026-12-27.md`, corrected exact IAT mapping.
+- `WORD-SIGNTEXT-IMAGEENIO-AND-LETTERIMAGES-PATH-SEPARATION-2026-12-28.md`.
+
+No Writer graphic mutation or signer-image association is authorized by this correction.
