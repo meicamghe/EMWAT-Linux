@@ -15,7 +15,7 @@ In `AddImagesToDoc` (`0x004C0410`):
 
 - `0x004C0450–0x004C0452` obtains a property from the supplied field-like interface through slot `+0xB0`.
 - `0x004C0458–0x004C0466` copies and compares that value with the literal `image/*` at `0x004C0510`.
-- Equality falls through to the call at `0x004C048C`, which invokes `GetCaptionItemFont` (`0x004C19C0)).
+- Equality falls through to the call at `0x004C048C`, which invokes `GetCaptionItemFont` (`0x004C19C0`).
 - The surrounding routine logs `twin filling start.` and `twin filling end.` at `0x004C043A` and `0x004C0491`.
 
 This establishes an explicit MIME gate for the caption/image-processing path. It does not identify a signer or a Writer target.
