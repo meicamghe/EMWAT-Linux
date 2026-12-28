@@ -88,3 +88,12 @@ The signature XML trace found three direct callers of `GetXmlFieldInfo` (`0x004B
 3. `WordAppDocumentBeforeClose` at `0x004CCCC9`: called from `FillImgFldsForPrint` and passes the per-entry `ImgFieldsList` data.
 
 The first callsite may be the route by which XML-backed images (potentially including `letterImages`) reach Word, but the current evidence does not establish that identity. Do not claim that `letterImages` is consumed by any of these three paths until the first call's stack arguments and XML object provenance are joined.
+
+## Candidate XML/letterImages consumer call
+
+There is now a concrete candidate path for the separate `letterImages` ingress:
+- `LoadDocument` (`0x004B7724`) calls `GetImagesFromXML` (`0x004A0148`) with the `letterImages` XML string, then calls the root XML document interface at `+0x68` with the returned object.
+- On the early branch of `GetCaptionItemFont` (`0x004C19C0`), when the input field's `+0x50` flag is false and viewer `SignData` at `+0xF4` is null, it calls the viewer's virtual slot `+0x38` twice. The first result is retained in local `[EBP-0x3C]`; the second in `[EBP-0x40]`.
+- It then calls `GetXmlFieldInfo` (`0x004BCA88`) with the WordXP document interface and those two local objects. From the call stack, `[EBP+0x10]` inside `GetXmlFieldInfo` is the first object; that routine treats it as the indexed string-list receiver used to obtain AddPicture filenames. The second object is the XML field interface supplied in ECX.
+
+This is consistent with the XML collection produced by `GetImagesFromXML` being consumed through the no-signData branch, but the exact viewer +0x38 method identity and proof that its collection is the object assigned by the root +0x68 setter remain pending. The VMT trace now includes `TWordViwer` and `TXMLWorddocumentType` to resolve that. Until then, label this a candidate `letterImages`-to-AddPicture path, not a fully closed proof.
