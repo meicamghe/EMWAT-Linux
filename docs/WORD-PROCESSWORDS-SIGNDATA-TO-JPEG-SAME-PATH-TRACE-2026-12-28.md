@@ -61,6 +61,12 @@ The same `ProcessWords` body contains the actual caption overlay path; it is not
 - At `0x004C559F`, the code dispatches through the canvas vtable at `+0x90`. The receiver is the `TCanvas` returned by `TBitmap.GetCanvas`; the register/stack argument layout is X in EDX, Y in ECX, and the caption WideString on the stack. This is a high-confidence cross-identification as `TCanvas.TextOut(X, Y, Text)`.
 - The same loops branch on `TCaptionItem.Align` at `+0x18` and `VAlign` at `+0x19` to calculate the text placement. The vertical branches distinguish top (4), middle (5), and bottom (6); horizontal branches distinguish right (1), center (2), and left (3).
 
+The text-layout helper `0x004C468C` also classifies individual UTF-16 code units with RTL `CharInSet` thunk `0x00403220` at two callsites. The exact BPL import is `rtl230.bpl!@System@Sysutils@CharInSet`. Its two 32-byte `TSysCharSet` masks at `0x004C49AC` and `0x004C49CC` decode to:
+- ASCII letters `A–Z` and `a–z`;
+- ASCII letters plus digits `0–9` and space.
+
+Embarcadero defines `TSysCharSet` as a set of `AnsiChar`; the WideChar overload of `CharInSet` still checks membership in that ANSI-character set ([CharInSet reference](https://docwiki.embarcadero.com/Libraries/Alexandria/en/System.SysUtils.CharInSet), [TSysCharSet reference](https://docwiki.embarcadero.com/Libraries/Florence/en/System.SysUtils.TSysCharSet)). Therefore Unicode code points above `U+00FF` cannot be members of either mask. The helper's exact downstream grouping effect on Persian/Arabic captions and contextual shaping is not yet validated with a runtime fixture; do not assume that the native word segmentation is Unicode-category-aware.
+
 This closes another important part of the native pipeline: accepted signData is loaded into a bitmap, the caption metadata is converted into direction-specific font settings, text dimensions are measured, and the caption is drawn onto the bitmap before the JPEG save. The exact wrapping-record geometry and pixel-level parity still require a dedicated crosswalk/runtime fixture; this trace does not justify claiming pixel-identical Linux rendering.
 
 ## ProcessWords uses the same path for its JPEG output argument
