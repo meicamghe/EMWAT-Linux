@@ -4,10 +4,16 @@
 
 - Repository: `meicamghe/EMWAT-Linux`
 - Feature branch: `fix/signature-sign-data-path-contract-20261219`
-- Trace workflow: `52251257851`
-- Trace head: `f31792255e621901038630ce4ab08eba8e737e77`
-- Artifact: `emwat-signature-strtoalign-range-trace` (produced by the same run; inspect the artifact before treating helper names as resolved).
+- StrToAlign trace workflow: `52251699904`
+- Trace head: `356de87a0ee576904f1b2770e06fc32e0fab8d86`
+- StrToAlign artifact: `18032581904` (`emwat-signature-strtoalign-range-trace`).
+- RTL helper crosswalk workflow: `52251699920`
+- RTL helper crosswalk head: `356de87a0ee576904f1b2770e06fc32e0fab8d86`
+- RTL helper artifact: `18031528127` (`emwat-wordxp-com-helper-trace`).
 - Primary trace files: `StrToAlign-procedure.md`, `GetCaptionItemFont-StrToAlign-callsite.md`, `GetCaptionItemFont-procedure.md`, `ProcessWords-procedure.md`.
+- Helper crosswalk: `runtime-helper-windows.md`.
+
+
 
 This is static x86/Delphi evidence. It does not substitute for a same-document Word/Writer runtime fixture.
 
@@ -35,15 +41,15 @@ Observed record offsets:
 
 | Offset | Observed operation | Safe conclusion |
 |---|---|---|
-| `+0x00` | `StrToAlign` calls RTL string/interface helpers using this slot as the destination | Record field exists; exact semantic name/type is not assigned here |
-| `+0x04` | Similar helper sequence using this slot | Record field exists; exact semantic name/type is not assigned here |
-| `+0x08` | RTL string assignment/conversion helper writes this slot | Record field exists; semantic name unresolved |
-| `+0x0C` | RTL string assignment/conversion helper writes this slot | Record field exists; semantic name unresolved |
-| `+0x10` | A dword returned by an XML interface call is stored here | Dword field; semantic name unresolved |
-| `+0x14` | A second dword returned by an XML interface call is stored here | Dword field; semantic name unresolved |
+| `+0x00` | Passed as the destination to thunk `0x00401348`, resolved to `rtl230.bpl!@System@@WStrToPWChar` | WideString-to-PWideChar conversion destination; semantic name unresolved |
+| `+0x04` | Same `WStrToPWChar` conversion pattern as `+0x00` | WideString-to-PWideChar conversion destination; semantic name unresolved |
+| `+0x08` | Written by thunk `0x00401240`, resolved to `rtl230.bpl!@System@@UStrAsg` | UnicodeString field; semantic name unresolved |
+| `+0x0C` | Written by the same `UStrAsg` thunk | UnicodeString field; semantic name unresolved |
+| `+0x10` | A dword returned by an XML interface call through slot `+0xB4` is stored here | Dword field; getter receiver/value crosswalk still required before assigning a semantic name |
+| `+0x14` | A second dword returned by an XML interface call through slot `+0xB4` is stored here | Dword field; getter receiver/value crosswalk still required before assigning a semantic name |
 | `+0x18` | Byte value written by StrToAlign; ProcessWords reads it | Formatting/control byte; exact enum name unresolved |
 | `+0x19` | Byte value written by StrToAlign; ProcessWords reads it | Formatting/control byte; exact enum name unresolved |
-| `+0x1C` | String slot is assigned; ProcessWords reads it as a string value | String field consumed by ProcessWords; exact semantic name unresolved |
+| `+0x1C` | ProcessWords reads it as a string value; StrToAlign passes its address to thunk `0x00401350`, resolved to `rtl230.bpl!@System@@WStrEqual` | WideString comparison field; exact semantic name unresolved |
 
 The record has at least these observed occupied offsets. Do not promote the raw offset table into semantic field names without matching Delphi RTTI/type information or a verified runtime value crosswalk.
 
