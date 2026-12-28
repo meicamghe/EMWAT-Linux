@@ -22,17 +22,17 @@ The trace is static x86/Delphi analysis. It is not a same-document runtime captu
 
 In `TWordViwer.GetXmlFieldInfo` (`0x004BCA88–0x004BFC17`), the loop at `0x004BECD3–0x004BEE0C` uses the parameter stored at `[EBP+0x10]` as an indexed collection:
 
-1. `0x004BECD3–0x004BECD8`: obtains the collection interface and calls its `+0x14` slot to get the item count.
-2. `0x004BED2C–0x004BED33`: calls the same interface's `+0x0C` slot with the current zero-based index and receives an item interface/value.
-3. `0x004BED36–0x004BED42`: passes the returned value through RTL helper `0x00401358`, producing the string held at `[EBP-0x53C]`.
-4. `0x004BED47`: pushes that string as the filename argument for the next Word call sequence.
-5. `0x004BED60`: calls WordXP Range.Get_InlineShapes (slot `+0x164`) on the Range held at `[EBP-0x0C]`.
-6. `0x004BED74`: calls InlineShapes.AddPicture (slot `+0x34`) with the prepared filename and three optional OleVariant arguments already initialized as EmptyParam.
-7. `0x004BED8F`: calls InlineShape.Select (slot `+0x8C`) on the returned InlineShape when another iteration follows.
+1. `0x004BE53D–0x004BE547`: the collection at `[EBP+0x10]` is queried through vtable slot `+0x14`; the returned integer is tested as a count.
+2. `0x004BE695–0x004BE69A`: the same collection is queried through slot `+0x0C` with the current zero-based index. This is the indexed string getter path.
+3. `0x004BE69D–0x004BE6A9`: the returned UnicodeString is passed through RTL thunk `0x00401358`. The package-import crosswalk resolves this thunk to `rtl230.bpl!@System@@WStrFromUStr`, producing the WideString used for the Word automation call.
+4. `0x004BE6B4–0x004BE6C0`: the converted WideString is prepared as the filename argument.
+5. `0x004BE6C5–0x004BE6CD`: calls WordXP Range.Get_InlineShapes (slot `+0x164`) on the Range held at `[EBP-0x0C]`.
+6. `0x004BE6D2–0x004BE6DE`: calls InlineShapes.AddPicture (slot `+0x34`) with the prepared filename and the optional OleVariant arguments.
+7. `0x004BE6E3–0x004BE6EE`: queries the collection count again and controls the indexed loop; the returned InlineShape is also selected through slot `+0x8C` before subsequent processing.
 
-The method identities are cross-checked against the Office 10 WordXP typelib used by this project. They are not inferred from TD32 names or displacement alone.
+The method identities are cross-checked against the Office 10 WordXP typelib used by this project. The conversion thunk is cross-checked against the Delphi BPL package-import table. These are not inferred from TD32 names or displacement alone.
 
-This establishes that the AddPicture filename is the string representation of an item returned by the collection passed at `[EBP+0x10]`. It does **not** by itself establish the collection's concrete Delphi class/interface name, nor prove that each item is a ProcessWords-produced JPEG or a staged signData path.
+The evidence establishes a string-list-shaped indexed collection: `+0x14` behaves as Count, `+0x0C` returns a UnicodeString item, and that item is converted to WideString before being passed as the AddPicture filename. This narrows the parameter to a path-string collection, but does **not** establish its concrete Delphi class/interface name or prove whether each path was created by ProcessWords, by the earlier signData temp-file writer, or by another producer.
 
 ## Caption-path callsites and the unresolved formal-argument join
 
