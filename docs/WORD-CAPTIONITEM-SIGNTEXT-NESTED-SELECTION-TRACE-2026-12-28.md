@@ -13,9 +13,9 @@ This is a `TWordViwer` method receiving a `TCaptionItem` and a direction paramet
 
 ## 1. Caption-item entry and fallback
 
-At `0x004C1A0A–0x004C1A0F`, the routine obtains a value through slot `+0x50` on the interface held by the supplied `TCaptionItem`. If that value is null and the viewer field at `[ESI+0xF4]` is also null, control takes the fallback path at `0x004C1A21–0x004C1A82`, ending in a call to `TWordViwer.FillImageField` at `0x004BCA88`.
+At `0x004C1A0A–0x004C1A0F`, the routine obtains a value through slot `+0x50` on the interface held by the supplied `TCaptionItem`. If that value is null and the viewer field at `[ESI+0xF4]` is also null, control takes the fallback path at `0x004C1A21–0x004C1A82`, ending in a call to `TWordViwer.GetXmlFieldInfo` at `0x004BCA88`.
 
-The call is reached from this null-data condition; it is not the normal JPEG creation call. The exact semantic name of the `+0x50` property is not established by this trace.
+The call is reached from this null-data condition; it is the XML-field information path, not the normal JPEG creation call. The exact semantic name of the `+0x50` property is not established by this trace.
 
 ## 2. signData branch
 
