@@ -73,7 +73,18 @@ The separate `GetCaptionItems` consumer at `0x004C2B20` copies exactly eight dwo
 
 This grouping matches the independent Python signText metadata model (`font_name_rtl/ltr`, `font_style_rtl/ltr`, `font_size_rtl/ltr`, `align`, `valign`, `text`). The direction value that selects the first versus second member of each pair has not yet been crosswalked to RTL versus LTR; therefore the pair grouping is established, but the per-slot RTL/LTR ordering is still intentionally left unnamed.
 
-The same consumer applies the floating-point scale parameter to the selected font-size dword before setting the font size. If the selected size resolves to zero, it substitutes a default size of 8. Style handling is string-driven: four static style-name comparisons control the corresponding TFont style flags. The exact four string literals are being cross-checked by the new constant-decoding trace rather than guessed from VCL defaults.
+The same consumer applies the floating-point scale parameter to the selected font-size dword before setting the font size. If the selected size resolves to zero, it substitutes a default size of 8. If the selected font-name field is empty, it substitutes `Tahoma`.
+
+Style handling is string-driven, and the constant-decoding trace resolves the exact values:
+
+| Caption style token | TFont style bit |
+|---|---:|
+| `bold` | `0x01` |
+| `italic` | `0x02` |
+| `underline` | `0x04` |
+| `strikeout` | `0x08` |
+
+The native code searches the selected style string for each token and ORs the corresponding bit into the TFont style set. These are the observed values from the binary's static constants, not assumed VCL defaults.
 
 ## Compact output index is a third coordinate
 
