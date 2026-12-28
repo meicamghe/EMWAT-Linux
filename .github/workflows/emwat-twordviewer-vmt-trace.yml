@@ -1,6 +1,12 @@
 name: EMWAT TWordViewer VMT slot trace
 
 on:
+  pull_request:
+    paths:
+      - analysis-input/EmwatMethods.bpl1
+      - tools/inspect_delphi_vmt_address.py
+      - tools/analyze_emwat_td32.py
+      - .github/workflows/emwat-twordviewer-vmt-trace.yml
   push:
     branches:
       - fix/signature-sign-data-path-contract-20261219
@@ -32,6 +38,10 @@ jobs:
           # Verify whether the +0x38 target is a real TD32 procedure entry
           # or merely an interior address in another procedure range.
           python tools/trace_td32_procedure.py analysis-input/EmwatMethods.bpl1 0x004C31F0 parallel-re/signature-xml/wordviewer-slot38-target-procedure.md
+          # Resolve the root XML Fields-setter helper used by LoadDocument.
+          python tools/trace_td32_procedure.py analysis-input/EmwatMethods.bpl1 0x0044B568 parallel-re/signature-xml/root-fields-setter-helper-procedure.md
+          python tools/trace_pe_target.py analysis-input/EmwatMethods.bpl1 0x0044B568 parallel-re/signature-xml/root-fields-setter-helper-call-boundary.md 900 ret
+          python tools/trace_td32_callers.py analysis-input/EmwatMethods.bpl1 0x0044B568 parallel-re/signature-xml/root-fields-setter-helper-callers.md
       - uses: actions/upload-artifact@v4
         with:
           name: emwat-twordviewer-vmt-slot-trace
