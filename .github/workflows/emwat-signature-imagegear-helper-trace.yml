@@ -11,6 +11,16 @@ on:
       - 'tools/trace_td32_procedure.py'
       - 'tools/trace_td32_callers.py'
       - 'tools/scan_pe_pointer_refs.py'
+  pull_request:
+    paths:
+      - '.github/workflows/emwat-signature-imagegear-helper-trace.yml'
+      - 'analysis-input/EmwatMethods.bpl1'
+      - 'tools/trace_pe_target.py'
+      - 'tools/trace_td32_procedure.py'
+      - 'tools/trace_td32_callers.py'
+      - 'tools/scan_pe_pointer_refs.py'
+      - 'tools/scan_td32_class_field_refs.py'
+      - 'tools/decode_pe_strings.py'
   workflow_dispatch:
 
 permissions:
