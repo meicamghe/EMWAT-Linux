@@ -129,3 +129,12 @@ The current evidence therefore points toward a caption-rasterization bitmap, not
 ### Viewer +0x38 VMT ambiguity
 
 A current candidate derived from the `TWordViwer` VMT scan is `0x004C31F0` for the viewer virtual slot `+0x38`. That address lies inside `StrToAlign` (`0x004C2EFC–0x004C436B`), not at its TD32 procedure entry. The instruction at `0x004C31F0` is an interior `lea edx, [ebp-0x84]` within StrToAlign's existing stack frame, so it cannot be treated as an ordinary method entry. It is therefore not safe to name this as a real viewer method yet. The dedicated VMT trace checks whether the candidate is an interior/shared-code target, and a second candidate VMT base `0x004B10E4` is being inspected. Until those checks settle, the viewer +0x38 → list/field output relationship remains provisional.
+
+## Linux adapter parity gap identified
+
+A read-through of the current Linux implementation shows the likely missing branch:
+- [`word_external_parameters.py`](https://github.com/meicamghe/EMWAT-Linux/blob/cc11c9fe73a7afb5899ade387edd6f21263887c6/python/src/emwat_linux/word_external_parameters.py) inventories all `paramId` bindings, but its decoder/stager is explicitly documented and implemented for the verified `signData` segment contract: caption-item separator, Base64/URL decoding, 0x400 gate, and raw `.jpg`-suffixed staging. It does not implement the native `SeparteImages` / GAM TIFF worker pipeline.
+- [`word_assets.py`](https://github.com/meicamghe/EMWAT-Linux/blob/cc11c9fe73a7afb5899ade387edd6f21263887c6/python/src/emwat_linux/word_assets.py) decodes inline `image/*` field payloads and inventories external references, but it does not turn an external `letterImages` binding into the per-image TIFF/XML field collection seen in the Windows trace.
+- `build_staged_writer_graphic_updates` currently requires a separately produced JPEG `rasterized_path` and an exact safe Writer anchor mapping. There is no corresponding external `letterImages` TIFF asset/anchor producer.
+
+This means Linux currently has a safe `signData` staging boundary and inline-image inspection, but no demonstrated equivalent of the Windows `letterImages → intermediate files → GAM TIFF/image-tif fields → GetXmlFieldInfo → AddPicture` route. If the VMT join confirms that this is the signer-image path, this is the implementation gap to address. Do not route `letterImages` through the `signData` decoder or enable Writer mutation until the field/anchor association is proven.
