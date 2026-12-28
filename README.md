@@ -1,3 +1,11 @@
+# EMWAT Linux — current project status (2026-12-28)
+
+**Current authority:** [docs/CURRENT-STATUS-2026-12-28.md](docs/CURRENT-STATUS-2026-12-28.md). The remainder of this file contains the 2026-12-15 consolidated audit and later historical addenda; those snapshots are preserved for evidence but are not the live status source.
+
+**Current decision:** engineering candidate only; not production-approved. No final Linux package or release is authorized. Native Linux remains the product; Wine is not a runtime dependency.
+
+---
+
 # EMWAT-Linux
 
 بازسازی بومی EMWAT برای Linux با هدف حفظ گردش‌کار واقعی الماس گام از طریق LibreOffice Writer. هدف محصول فقط Linux است؛ Windows صرفاً مرجع تحلیل و سازگاری است.
