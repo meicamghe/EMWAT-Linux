@@ -35,17 +35,17 @@ jobs:
           python tools/trace_td32_callers.py analysis-input/EmwatMethods.bpl1 0x004C19C0 parallel-re/signature-strtoalign/GetCaptionItemFont-callers.md
           python tools/trace_td32_procedure.py analysis-input/EmwatMethods.bpl1 0x004BCA88 parallel-re/signature-strtoalign/GetXmlFieldInfo-procedure.md --skip-data
           python tools/trace_td32_callers.py analysis-input/EmwatMethods.bpl1 0x004BCA88 parallel-re/signature-strtoalign/GetXmlFieldInfo-callers.md
-      - name: Trace numeric Range-bound and TextFrame setter helpers
+      - name: Trace numeric, string, and dynamic-array record helpers
         shell: bash
         run: |
           set -euo pipefail
-          for target in 0x00403498 0x004034E8 0x00401358 0x004013E0 0x004013E8 0x004013F0 0x00401420 0x00401478; do
+          for target in 0x00403498 0x004034E8 0x00401348 0x00401240 0x00401350 0x00401270 0x004012F8 0x00401490 0x00401358 0x004013E0 0x004013E8 0x004013F0 0x00401420 0x00401478; do
             addr=${target#0x}
             python tools/trace_pe_target.py analysis-input/EmwatMethods.bpl1 "${target}" "parallel-re/signature-strtoalign/helper-${addr}.md" 700 ret
             python tools/trace_td32_callers.py analysis-input/EmwatMethods.bpl1 "${target}" "parallel-re/signature-strtoalign/helper-callers-${addr}.md"
           done
           python tools/scan_bpl_package_imports.py analysis-input/EmwatMethods.bpl1 0x0062EC48 0x0062EC1C 0x0062EC60 0x0062EC68 > parallel-re/signature-strtoalign/runtime-helper-package-imports.md
-          python tools/scan_pe_pointer_refs.py analysis-input/EmwatMethods.bpl1 0x004C2EFC parallel-re/signature-strtoalign/StrToAlign-pointer-refs.md
+          python tools/scan_pe_pointer_refs.py analysis-input/EmwatMethods.bpl1 0x004C2EFC 0x004B09B8 parallel-re/signature-strtoalign/StrToAlign-pointer-refs.md
           python tools/scan_td32_indirect_vtable_calls.py analysis-input/EmwatMethods.bpl1 parallel-re/signature-strtoalign/WordXP-range-and-textframe-slots.md 0x34 0x50 0x88 0x90 0x164 0x180 --modules=ScanRequestXML
       - name: Upload trace evidence
         uses: actions/upload-artifact@v4
