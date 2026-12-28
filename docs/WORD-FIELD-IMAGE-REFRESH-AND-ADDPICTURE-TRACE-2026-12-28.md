@@ -86,7 +86,7 @@ No Writer graphic mutation is authorized by this trace.
 
 This is a strong end-to-end connection from the `signData` caption-rasterization path to native Word picture insertion. The exact source-list +0x1C method name and the cardinality semantics remain open: if the source list has multiple paths, it is not yet proven whether +0x1C returns a single item or a serialized list. The dedicated `TStringList` VMT slot trace is now queued.
 
-The source-pixel question is now narrower. In `ProcessWords`, `0x00404614` is called with the `TBitmap` class reference at `0x0062FB48` and returns the newly created bitmap that is attached to ImageEnIO. The direct call graph contains no identified `TBitmap.LoadFromFile/LoadFromStream` or `TImageEnIO.LoadFromFile` call. Before JPEG save, `ProcessWords` calls helper `0x004C4D64`; that helper obtains graphics/font state through the bitmap and dispatches virtual slot `+0x6C`. The receiver's exact class/method identity is pending the focused `TBitmap/TCanvas/TFont` VMT trace. This is consistent with caption-only rasterization, but does not yet prove that no source pixels are copied through a virtual/helper path. Keep the separate `letterImages` payload path distinct until its own consumer is traced.
+The source-pixel question is closed by the later dynamic-method crosswalk: at `0x004C4EFE`, `ProcessWords` dispatches ImageEn dynamic method ID `-20` through `@System@@CallDynaInst`; the exact signature is `TImageEnIO.LoadFromFileAuto(const FileName: WideString): Boolean`. It loads the accepted signData temporary path into the attached bitmap before caption drawing. The subsequent `SaveToFileJpeg` call writes to the same path. The earlier conclusion that the bitmap had no identified source-image loader is superseded. The helper `0x004C4D64` still configures bitmap graphics/font state, and the Canvas drawing dispatch remains separately cross-identified by its X/Y/WideString signature. Keep the independent `letterImages` TIFF path distinct.
 
 ## All direct GetXmlFieldInfo callsites
 
@@ -124,7 +124,7 @@ The call boundary at `0x004C4DBC` shows:
 - The traced direct call list contains no identified `TBitmap.LoadFromFile/LoadFromStream` or `TImageEnIO.LoadFromFile` call.
 - Before `SaveToFileJpeg`, `ProcessWords` calls `0x004C4D64` at `0x004C533D`. That helper obtains graphics/font state from the bitmap and invokes a virtual method at slot `+0x6C`; exact receiver/method semantics are pending the focused graphics VMT crosswalk.
 
-The current evidence therefore points toward a caption-rasterization bitmap, not a proven copy of the original signer image. Do not conclude it is blank until the +0x6C receiver and any helper-side bitmap copy/assign operations are resolved.
+The later `LoadFromFileAuto` crosswalk proves that the accepted signData source image is loaded into the attached bitmap before caption rendering. The native JPEG therefore contains the loaded source image with caption processing applied; it is not merely a blank caption canvas. The unresolved items are Linux rasterizer parity, exact successful Range bounds, and the Word InlineShape/Range → Writer graphic anchor association.
 
 ### Viewer +0x38 VMT ambiguity
 
@@ -137,7 +137,7 @@ A read-through of the current Linux implementation shows the likely missing bran
 - [`word_assets.py`](https://github.com/meicamghe/EMWAT-Linux/blob/cc11c9fe73a7afb5899ade387edd6f21263887c6/python/src/emwat_linux/word_assets.py) decodes inline `image/*` field payloads and inventories external references, but it does not turn an external `letterImages` binding into the per-image TIFF/XML field collection seen in the Windows trace.
 - `build_staged_writer_graphic_updates` currently requires a separately produced JPEG `rasterized_path` and an exact safe Writer anchor mapping. There is no corresponding external `letterImages` TIFF asset/anchor producer.
 
-This means Linux currently has a safe `signData` staging boundary and inline-image inspection, but no demonstrated equivalent of the Windows `letterImages → intermediate files → GAM TIFF/image-tif fields → GetXmlFieldInfo → AddPicture` route. If the VMT join confirms that this is the signer-image path, this is the implementation gap to address. Do not route `letterImages` through the `signData` decoder or enable Writer mutation until the field/anchor association is proven.
+This identifies a separate general-image parity gap: Linux currently has no demonstrated equivalent of the Windows `letterImages → intermediate files → GAM TIFF/image-tif fields` route. This is not the proven signData signature-image source. The later dynamic-method trace closes the signData source-load and Word AddPicture path; the signature-specific Linux gap is that raw signData is staged but no native-equivalent load/caption/JPEG rasterizer currently produces `rasterized_path`. Keep the two paths separate and keep Writer mutation fail-closed until the Writer anchor association is proven.
 
 
 Implementation detail: `editword_request.py` preserves all external `paramId` bindings in the request, but `libreoffice_adapter.py` explicitly skips every binding whose `parameter_id` is not `signData`. Thus `letterImages` is currently captured as metadata and then ignored by the adapter; it is not accidentally decoded with the signData rules. This is the precise Linux-side missing branch to implement after the native parser/anchor join is closed.
@@ -155,3 +155,20 @@ TD32 symbol inventory also contains `Createtiff.TiffOut`, `Createtiff.THidePrint
 
 
 At the `SeparteImages` callsite (`0x004A02B8`), `EAX` carries the input UnicodeString, `EDX` points to an output AnsiString local, and the caller tests `AL` as a success flag. This matches the decorated `TiffOut(const UnicodeString; var AnsiString): Boolean` signature. The output string's exact semantic (final TIFF path vs. printer/job result) remains unresolved until the `0x004A0E88` body is traced.
+
+## Superseding signData source-load and Word picture consumer crosswalk
+
+The exact dynamic-method trace in `WORD-PROCESSWORDS-SIGNDATA-TO-JPEG-SAME-PATH-TRACE-2026-12-28.md` closes the native signData image pipeline at the file/list level:
+
+1. `GetCaptionItemFont` stages accepted signData segments to temp paths and adds those paths to its accepted-path `TStringList`.
+2. `ProcessWords` constructs `TImageEnIO`, creates and attaches a VCL `TBitmap`, then calls dynamic method ID `-20` at `0x004C4EFE`. The RTL dispatcher is `@System@@CallDynaInst`; the exact method is `TImageEnIO.LoadFromFileAuto(const FileName: WideString): Boolean`.
+3. The accepted source image is loaded into the attached bitmap, caption layout/text is rendered, DPI is set, and `TImageEnIO.SaveToFileJpeg` writes to the same accepted temp path.
+4. The same accepted-path `TStringList` is passed to `GetXmlFieldInfo` at `0x004C2329`; the consumer enumerates it and calls the proven `Range.Get_InlineShapes → InlineShapes.AddPicture` sequence.
+
+Thus `signData` is the native signature-image source path: original image pixels are loaded, captioned, and saved as JPEG before Word picture insertion. The earlier "caption-only/no source loader" conclusion is withdrawn.
+
+### Linux implementation consequence
+
+The Linux adapter currently stages raw signData bytes but has no producer for `rasterized_path`. The signature-specific missing step is a Linux-native equivalent of `LoadFromFileAuto → caption layout/render → DPI normalization → JPEG save`, while preserving the raw staged input separately. Existing caption metadata and image-mapping code can be reused only after their field/geometry contracts are validated. This can be developed independently of the still-unresolved Writer graphic anchor mapping; do not enable Writer mutation until the exact Word InlineShape/Range-to-Writer anchor association is proven.
+
+The `letterImages` TIFF route remains a distinct non-signData image path. Its missing Linux parser/materializer is a separate parity gap and must not be used as a substitute for the signData signature-image pipeline.
