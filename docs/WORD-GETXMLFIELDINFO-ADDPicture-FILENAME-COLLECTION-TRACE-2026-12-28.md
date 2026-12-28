@@ -50,27 +50,24 @@ Thus the same string-list-shaped parameter participates in two distinct native A
 
 The collection's concrete producer and type are resolved by the later caller-side stack trace below: it is the `TStringList` created in `GetCaptionItemFont` at `0x004C1AC2–0x004C1AC7`, populated with accepted signData temporary paths, and passed at `0x004C2329`. The two loops therefore consume the accepted signData path list, not an unidentified path collection. The subsequent ProcessWords/JPEG trace proves that each path is also the output filename passed to `TImageEnIO.SaveToFileJpeg`; see [the closed native path-chain trace](WORD-PROCESSWORDS-SIGNDATA-TO-JPEG-SAME-PATH-TRACE-2026-12-28.md).
 
-## The AddPicture receiver Range is created through Document.Paragraphs
+## The AddPicture receiver is the later Document.Range result
 
-The receiver used by the AddPicture calls is the interface local `[EBP-0x0C]`. It is initialized once at the start of the first Word object chain and is later passed as the receiver for `Range.Get_InlineShapes` at `0x004BED60`.
+The local interface storage `[EBP-0x0C]` is reused for two distinct Word dispatch phases inside `GetXmlFieldInfo`; the earlier Paragraphs-rooted phase is **not** the AddPicture receiver.
 
-The first call in that chain is now cross-identified:
+1. At `0x004BCF22`, `[EBP-0x0C]` is initialized as an interface local.
+2. The early call at `0x004BCF65` uses the document receiver `[EBP-0x04]` at slot `+0x70`. The TD32 wrapper `TWordDocument.Get_Paragraphs` at `0x0042B3EC` independently calls the same slot `+0x70` at `0x0042B41D`; this establishes the early Paragraphs-rooted phase.
+3. That early phase performs several other interface calls through `[EBP-0x0C]`, including `+0x164`, but these are not the later AddPicture sequence. The exact intermediate interface names in this early phase remain unresolved.
+4. At `0x004BE8CC–0x004BE8E0`, the routine clears and repopulates the same `[EBP-0x0C]` local by calling the saved WordXP document receiver through slot `+0x2C8`, with the two OleVariant bounds staged at `[EBP-0x28]` and `[EBP-0x38]`. The Office 10 WordXP crosswalk identifies this call as `_Document.Range(Start, End)`.
+5. The later call at `0x004BED60` uses this newly returned Range local at slot `+0x164`, which the Office 10 Range crosswalk identifies as `Range.Get_InlineShapes`.
+6. The returned collection is then called at `+0x34` at `0x004BED74`; with the AddPicture arguments pre-staged below the Range getter's own output pointer, this is `InlineShapes.AddPicture(FileName, EmptyParam, EmptyParam, EmptyParam)`. The returned InlineShape is selected through `+0x8C` (`InlineShape.Select`).
 
-- `GetXmlFieldInfo` calls `[DocumentVTable+0x70]` at `0x004BCF65`, with the output interface pointer `[EBP-0xEC]`.
-- The TD32-named wrapper `TWordDocument.Get_Paragraphs` at `0x0042B3EC` independently calls the same interface slot `+0x70` at `0x0042B41D`. This establishes that the slot is `_Document.Paragraphs`, and `[EBP-0xEC]` is the returned Paragraphs collection.
-- The caller then invokes slot `+0x40` on the returned Paragraphs interface, with an index value `1` and an output interface pointer prepared on the stack. The exact member name and returned interface type are unresolved.
-- Slot `+0x38` on that returned interface is called with an output interface pointer and no explicit input value. Its exact member/type is unresolved.
-- Slot `+0x30` on the next returned interface is called with index value `1` and an output interface pointer. Its exact member/type is unresolved.
-- Slot `+0x28` on that returned interface is called with an output interface pointer and no explicit input value. It returns the final interface stored in `[EBP-0x0C]`.
-- The later `Range.Get_InlineShapes` call at `0x004BED60` uses that exact final local as its Range receiver.
+Thus the insertion path is:
 
-The first method is identified as `_Document.Get_Paragraphs` by the native TD32 wrapper `TWordDocument.Get_Paragraphs` at `0x0042B3EC`, which calls the same document slot `+0x70` at `0x0042B41D`. This is direct evidence from the target binary.
+`_Document.Range(Start, End) → Range.Get_InlineShapes → InlineShapes.AddPicture → InlineShape.Select`.
 
-**Important type-library mismatch:** a publicly available 2003-generated `WordXP.pas` copy in `rfriedr1/SAMS` places `_Document.Get_Paragraphs` at `+0x74`, `Get_Fields` at `+0x84`, and `Get_Content` at `+0xC4`; the target binary's named wrappers call the corresponding members at `+0x70`, `+0x80`, and `+0xDC`. That source is therefore not a valid vtable crosswalk for this binary's `_Document` interface and is explicitly not used to name the intermediate slots.
+The earlier `Document.Paragraphs` dispatch is a separate phase that reuses the same stack-local storage; it must not be used as the provenance of the Range passed to `AddPicture`. The actual values and semantic source of the two Range bounds, and their association with a particular Word field or bookmark, remain to be resolved. This does not yet identify a Writer graphic anchor or signer.
 
-The final target is proven to be a Word Range because the subsequent `+0x164` call matches `Range.Get_InlineShapes` in the Office 10 Range crosswalk. The intermediate methods `+0x40/+0x38/+0x30/+0x28` remain unresolved, so the final target is not yet proven to be the first paragraph's whole range, a particular word/character, a field, or a bookmark. Do not infer the final anchor from the literal index values alone.
-
-Static source: `analysis-input/EmwatMethods.bpl1`, Git blob SHA `9b1943c6f9bef982e93bb635f7db6ef732e56d36`; `GetXmlFieldInfo` procedure trace artifact `18030343343`; WordXP wrapper symbol index artifact `18031560938`.
+The exact Office 10 slot crosswalk and staged AddPicture stack arguments are recorded in [the Range/InlineShapes slot-order correction](WORD-RANGE-INLINESHAPES-SLOT-ORDER-CROSSCHECK-2026-12-27.md) and [the receiver-phase separation trace](WORD-PARAGRAPHS-ROOTED-0164-DISPATCH-SEPARATION-2026-12-28.md).
 
 ## Caption-path callsites and exact path-list argument mapping
 
