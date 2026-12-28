@@ -11,7 +11,7 @@ on:
       - 'tools/trace_td32_procedure.py'
       - 'tools/trace_td32_callers.py'
       - 'tools/scan_pe_pointer_refs.py'
-      - 'tools/inspect_delphi_vmt_address.py'
+      - 'tools/resolve_delphi_vmt_slots.py'
   pull_request:
     paths:
       - '.github/workflows/emwat-signature-imagegear-helper-trace.yml'
@@ -162,11 +162,11 @@ jobs:
           python tools/scan_td32_class_field_refs.py analysis-input/EmwatMethods.bpl1 TWord sign-data-imageenio-trace/TWord-field-refs.md --offsets 0x00 0x04 0x08
           python tools/scan_td32_class_field_refs.py analysis-input/EmwatMethods.bpl1 TLine sign-data-imageenio-trace/TLine-field-refs.md --offsets 0x00 0x04
           python tools/scan_td32_class_field_refs.py analysis-input/EmwatMethods.bpl1 TWrapRecord sign-data-imageenio-trace/TWrapRecord-field-refs.md --offsets 0x00 0x04 0x08
-      - name: Resolve TStringList VMT methods used by the AddPicture filename path
+      - name: Resolve TStringList and TStrings VMT methods used by the AddPicture filename path
         shell: bash
         run: |
           set -euo pipefail
-          python tools/inspect_delphi_vmt_address.py analysis-input/EmwatMethods.bpl1 0x0062F810 sign-data-imageenio-trace/TStringList-VMT-slots.md --slots=0x0C:0x40
+          python tools/resolve_delphi_vmt_slots.py analysis-input/EmwatMethods.bpl1 sign-data-imageenio-trace/TStringList-VMT-slots.md
       - uses: actions/upload-artifact@v4
         with:
           name: emwat-signData-imageenio-helper-crosswalk
