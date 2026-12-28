@@ -11,7 +11,7 @@ from emwat_linux.word_assets import (
     build_writer_graphic_updates,
     build_staged_writer_graphic_updates,
     inspect_word_assets,
-    select_sign_text_caption_item_for_segment,
+    select_sign_text_caption_item_for_source_child,
 )
 from emwat_linux.word_config import parse_word_config
 
@@ -136,7 +136,7 @@ class WordAssetMappingTests(unittest.TestCase):
         self.assertEqual(inventory.sign_text_fields[0].field_id, "SignOfSigner0")
         self.assertEqual(inventory.sign_text_fields[0].matching_image_field_indices, ())
 
-    def test_counts_empty_sign_text_children_but_omits_them_from_caption_items(self):
+    def test_selects_caption_by_original_child_index_not_segment_ordinal(self):
         xml = (
             "<word-document><fields>"
             "<field id='OtherImageStart&#8224;OtherImageEnd' "
@@ -161,12 +161,12 @@ class WordAssetMappingTests(unittest.TestCase):
             ("", "سلام"),
         )
         self.assertEqual(metadata.caption_items[0].source_child_index, 1)
-        self.assertIsNone(select_sign_text_caption_item_for_segment(metadata, 0))
+        self.assertIsNone(select_sign_text_caption_item_for_source_child(metadata, 0))
         self.assertEqual(
-            select_sign_text_caption_item_for_segment(metadata, 1).text,
+            select_sign_text_caption_item_for_source_child(metadata, 1).text,
             "سلام",
         )
-        self.assertIsNone(select_sign_text_caption_item_for_segment(metadata, 2))
+        self.assertIsNone(select_sign_text_caption_item_for_source_child(metadata, 2))
 
     def test_parses_native_sign_text_caption_item_properties_without_repr_leak(self):
         xml = (
