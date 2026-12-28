@@ -125,3 +125,7 @@ The call boundary at `0x004C4DBC` shows:
 - Before `SaveToFileJpeg`, `ProcessWords` calls `0x004C4D64` at `0x004C533D`. That helper obtains graphics/font state from the bitmap and invokes a virtual method at slot `+0x6C`; exact receiver/method semantics are pending the focused graphics VMT crosswalk.
 
 The current evidence therefore points toward a caption-rasterization bitmap, not a proven copy of the original signer image. Do not conclude it is blank until the +0x6C receiver and any helper-side bitmap copy/assign operations are resolved.
+
+### Viewer +0x38 VMT ambiguity
+
+A current candidate derived from the `TWordViwer` VMT scan is `0x004C31F0` for the viewer virtual slot `+0x38`. That address lies inside `StrToAlign` (`0x004C2EFC–0x004C436B`), not at its TD32 procedure entry. It is therefore not safe to name this as a real viewer method yet. The dedicated VMT trace checks whether the candidate is an interior/shared-code target, and a second candidate VMT base `0x004B10E4` is being inspected. Until those checks settle, the viewer +0x38 → list/field output relationship remains provisional.
