@@ -55,7 +55,15 @@ Therefore the final Word picture filename comes from a string item in the per-en
 
 ## Separate letterImages path
 
-The `letterImages` XML parser/file writer (`0x004A0148`, `0x004A0BA8`, `0x004A0C08`) is a separate ingress. It decodes payload strings and writes bytes to temporary files with a `.jpg` suffix, but the suffix does not validate the bytes as JPEG. The current evidence does **not** prove that these files populate the `ImgFieldsList` consumed above. Do not merge this path with the `signData` caption-rasterization path.
+Keep the intermediate file writer and the final TIFF worker stages distinct:
+
+- `SeparteImages` (`0x004A0148`) parses the separate `letterImages` input and builds an XML image-field collection.
+- It calls `CreateImageFile` (`0x004A0BA8`) for individual list items. `CreateImageFile` uses delimiter `&` and an intermediate `.jpg` suffix; its helper `PrintWordDoc` (`0x004A0A68`) writes the supplied UnicodeString buffer bytes to a stream. That is a raw buffer-to-file write, not proof of JPEG encoding.
+- `SeparteImages` also uses the `CreateTiff.TiffOut` / GAM virtual-printer worker path (`THidePrintingThread.Execute`, `0x004A0E88`) and a `.tif` output extension. The separate LoadDocument field loop compares MIME against `image/tif`.
+
+Therefore the `.jpg` suffix is an intermediate staging name only; the final letterImages representation is associated with a distinct TIFF/`image/tif` path. Do not Base64-decode `letterImages` using the `signData` rules, and do not conflate this TIFF worker path with the signData caption JPEG path.
+
+The no-signData `GetCaptionItemFont` call to `GetXmlFieldInfo` remains a candidate consumer for the XML image-field collection produced by `SeparteImages`. The exact collection → viewer +0x38 → TStrings filename-list join is still pending VMT crosswalk; do not mark the letterImages-to-AddPicture chain fully closed yet. See also `WORD-SIGNTEXT-IMAGEENIO-AND-LETTERIMAGES-PATH-SEPARATION-2026-12-28.md`.
 
 ## Remaining proof obligations
 
