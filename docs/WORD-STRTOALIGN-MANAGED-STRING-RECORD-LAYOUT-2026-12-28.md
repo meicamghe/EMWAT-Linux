@@ -64,4 +64,10 @@ Call-site pairing in `StrToAlign` shows `0x00401348` populates offsets `+0x00` a
 - `+0x08/+0x0C`: UnicodeString assignment.
 - `+0x1C`: WideString → UnicodeString.
 
-The new caller crosswalk also finds `ProcessWords` reading an element's `+0x1C) field at `0x004C5095`. This is direct evidence that the final string field is consumed by the raster routine, but the complete ProcessWords record-consumption trace is still required before assigning meanings to other fields. The next trace workflow now adds the complete ProcessWords procedure and call-boundary evidence.
+The new caller crosswalk also finds `ProcessWords` reading an element's `+0x1C` field at `0x004C5095`. This is direct evidence that the final string field is consumed by the raster routine, but the complete ProcessWords record-consumption trace is still required before assigning meanings to other fields. The next trace workflow now adds the complete ProcessWords procedure and call-boundary evidence.
+
+## ProcessWords trace expansion
+
+The helper caller scan for `0x00401240` shows a ProcessWords call at `0x004C5095` writing/assigning the per-record `+0x1C` string slot. The same 0x20-byte record's `+0x1C` member is therefore explicitly used inside ProcessWords, not merely carried as opaque array data. This does not yet identify its semantic label or the purpose of the other record members.
+
+The trace workflow was expanded in commit `26166dd8b13ae72a6ce134a942eb332797d66528` to capture the complete `ProcessWords` procedure beginning at `0x004C4DBC`, its callers, and helper `0x00403230`. The next artifact will allow each array-member read to be paired with the producer writes in `StrToAlign`.
