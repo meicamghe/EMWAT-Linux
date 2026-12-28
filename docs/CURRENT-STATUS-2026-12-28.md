@@ -167,3 +167,41 @@ A fresh pull-request workflow cycle was present on that pre-addendum head:
 - Intentionally skipped: Debian package (`52266184682`) and Ubuntu offline installer (`52266184605`).
 
 These are not completed results. The latest documentation edit is also docs-only; re-query the PR head and Actions before attributing any workflow conclusion to it. The PR remains Draft/open/unmerged and no package was built.
+
+
+
+## Runtime issue source re-audit — 2026-12-28 (supersedes earlier triage note)
+
+The four runtime-lifecycle issues #33, #35, #39 and #41 were rechecked against the current `integration/reconcile-main-20261215` tree at `428f1c902e9bc1b8acc6bed60fd8a3b08ba25b8b`. This is integration-branch evidence, not proof that the changes are on `main`.
+
+### #33 — supervised runtime failure
+- Integration source `python/src/emwat_linux/service.py` contains a supervisor-state monitor and raises a non-zero runtime failure after the supervisor enters FAILED, while attempting orderly stop and restoring signal handlers.
+- `python/tests/test_service.py` includes post-start failure and cleanup coverage.
+- Python bridge transport workflow passed on the integration candidate SHA (pull-request event run queried on 2026-12-28).
+- Remaining acceptance: controlled Ubuntu 26.04 serving-thread failure must prove systemd actually restarts the service. Keep issue open until release-branch integration and target acceptance.
+
+### #35 — graceful Writer drain
+- Integration source `python/src/emwat_linux/systemd_user_service.py` gives Stop and unhealthy-active Restart no client-side subprocess timeout; ordinary Start retains a bounded timeout.
+- `python/tests/test_systemd_user_service.py` asserts these timeout contracts.
+- GTK desktop smoke workflow passed on the integration candidate SHA.
+- Remaining acceptance: live Ubuntu 26.04 test with an open Writer document must show responsive management UI and a successful Stop/Restart only after the document drains. Keep issue open.
+
+### #39 — GTK background status polling
+- Integration source `python/src/emwat_linux/gtk_desktop.py` queries controller state in a background worker, prevents overlapping polls, dispatches snapshots through `GLib.idle_add`, and gates widget updates on window lifetime.
+- `python/tests/test_gtk_desktop.py` does not yet include focused tests for a deliberately blocked state query, single-flight polling, or suppression of late results after window close.
+- GTK desktop smoke workflow passed on the integration candidate SHA, but this does not replace those targeted concurrency/lifetime tests.
+- Keep issue open; add the focused tests before considering resolution.
+
+### #41 — owned LibreOffice process-group cleanup
+- Integration source `python/src/emwat_linux/libreoffice_adapter.py` launches a private session and signals only the Popen-owned process group, waits for descendants, escalates SIGTERM to SIGKILL when required, and retains a single-process fallback for injected factories.
+- `python/tests/test_libreoffice_adapter.py` includes cleanup after the launcher exits while a child remains, SIGKILL escalation, and process/group ID correlation tests.
+- LibreOffice UNO integration workflow passed on the integration candidate SHA.
+- Remaining acceptance: repeated Ubuntu 26.04 document open/close must leave no EMWAT-owned descendants or UNO listeners and must not affect an unrelated desktop LibreOffice process. Keep issue open.
+
+### Integration-candidate CI snapshot
+For integration SHA `428f1c902e9bc1b8acc6bed60fd8a3b08ba25b8b`, the latest pull-request-event query returned successful runs for Python bridge transport, GTK desktop smoke test, LibreOffice UNO integration, native image core, and related integration checks. The push-event query returned Integration tree integrity success. Ubuntu 26.04 offline installer workflow failed; application Debian package workflow succeeded. These package workflow outcomes are historical CI facts only: **no final package or release is authorized**, and no package is to be built as part of this issue audit.
+
+### GitHub issue comments
+Dated source/test findings were posted to #33 (comment 8145899936), #35 (8145900627), #39 (8145901347), and #41 (8145902065). None of these issues was closed. This supersedes the earlier triage sentence that said their source implementations had not yet been revalidated; the target-VM acceptance gates above remain open.
+
+The four focused fix branches are not to be merged blindly: they are historical/diverged work branches. The audited implementation is present in the integration tree; validate current PR ancestry and release-branch CI before any merge or closure decision.
