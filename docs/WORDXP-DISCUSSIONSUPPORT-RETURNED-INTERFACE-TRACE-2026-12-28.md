@@ -20,7 +20,7 @@ Its disassembly:
 - obtains the `TWordApplication` COM interface through `0x0043E210`;
 - invokes the Word.Application interface at VTable displacement `+0x2CC`, cross-walked to `DiscussionSupport`.
 
-The Office XP PIA lists three `Object` parameters and marks the method reserved for internal use. The native wrapper forwards the EDX interface-variable address and a caller-stack argument into the call; exact mapping of the third PIA argument and the native register/stack parameters still needs a full calling-convention crosswalk. Do not model this method as a one-argument property getter.
+The Office XP PIA names the three by-reference `Object` parameters `Range`, `cid`, and `piCSE`, and marks the method reserved for internal use. The native wrapper's EDX argument is cleared as an interface variable before the COM call; by Delphi register-parameter order this is a strong candidate for the first `Range` argument. The caller then dereferences that variable and invokes `+0x80`. However, the exact native-to-PIA mapping of the remaining arguments and the output interface's concrete IID/type still need a full calling-convention crosswalk. Do not model this method as a one-argument property getter.
 
 ## Consumers and remaining ambiguity
 
