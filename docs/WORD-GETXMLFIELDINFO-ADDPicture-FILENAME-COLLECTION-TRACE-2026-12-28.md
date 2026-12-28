@@ -65,7 +65,16 @@ Thus the insertion path is:
 
 `_Document.Range(Start, End) → Range.Get_InlineShapes → InlineShapes.AddPicture → InlineShape.Select`.
 
-The earlier `Document.Paragraphs` dispatch is a separate phase that reuses the same stack-local storage; it must not be used as the provenance of the Range passed to `AddPicture`. The actual values and semantic source of the two Range bounds, and their association with a particular Word field or bookmark, remain to be resolved. This does not yet identify a Writer graphic anchor or signer.
+The earlier `Document.Paragraphs` dispatch is a separate phase that reuses the same stack-local storage; it must not be used as the provenance of the Range passed to `AddPicture`. The bound-producing instructions are now narrowed further by the completed StrToAlign/Range-bound trace (workflow `52261530696`, artifact `18037680064`):
+
+- In the AddPicture loop, `[EBP+0x10]` is queried through slot `+0x14` for a count; the loop index is held in `EBX` and an item is retrieved through slot `+0x0C`. The exact collection/interface type is still unresolved.
+- Earlier in the same routine, a numeric value is returned into `[EBP-0x60]` by an indirect getter. The code constructs two separate Variant values from that numeric value: `[EBP-0x28]` from `value + 1`, and `[EBP-0x38]` from `value - 0x2A`. Both conversions go through `0x004034E8`, whose package import is `rtl230.bpl!@System@Variants@@OleVarFromInt`.
+- Those two Variant locals are then passed to the WordXP document receiver at slot `+0x2C8`; the Office 10 crosswalk identifies that member as `_Document.Range(Start, End)`.
+- The Range receiver returned by that call is then used for `Range.Get_InlineShapes` and `InlineShapes.AddPicture`.
+
+This proves the bounds are not literal fixed constants: they are arithmetic transformations of a runtime value returned by an earlier item/property lookup. It does **not** yet establish which semantic coordinate the value represents, the exact argument-to-bound ordering under this target's dispatch convention, or the target field/bookmark. In particular, do not treat `value + 1` or `value - 0x2A` as signer identity, field ordinal, or Writer anchor without resolving the source interface and runtime fixture.
+
+The actual values and semantic source of the two Range bounds, and their association with a particular Word field or bookmark, remain to be resolved. This does not yet identify a Writer graphic anchor or signer.
 
 The exact Office 10 slot crosswalk and staged AddPicture stack arguments are recorded in [the Range/InlineShapes slot-order correction](WORD-RANGE-INLINESHAPES-SLOT-ORDER-CROSSCHECK-2026-12-27.md) and [the receiver-phase separation trace](WORD-PARAGRAPHS-ROOTED-0164-DISPATCH-SEPARATION-2026-12-28.md).
 
