@@ -31,7 +31,7 @@ The earlier call-site note for StrToAlign remains useful for understanding the s
 
 ## Consequences and remaining work
 
-- The native Range input formula is now source-backed: Field.Result.End + 1 and Field.Result.End - 42.
+- Only the Start-bound source is semantically identified: the matching Word Field.Result.End plus 1. The End-bound value comes from a distinct, not-yet-identified XML-interface path and is adjusted by -0x2A. Do not write this as `Field.Result.End - 42`; that would falsely assign the same source to both bounds.
 - This does not yet explain why the native code requests a reversed range or how Word normalizes it.
 - The subsequent picture insertion path is separately established in the companion crosswalk: Document.Range → Range.InlineShapes → InlineShapes.AddPicture → InlineShape.Select.
 - The exact relationship between that Word InlineShape and the final Writer graphic anchor remains unproven.
@@ -41,3 +41,7 @@ The earlier call-site note for StrToAlign remains useful for understanding the s
 ## Validation boundary
 
 The cited trace workflow completed successfully on the exact source head listed above. This is a static-analysis artifact, not a live Microsoft Word execution. The Windows-only tools/trace_word_reversed_range.ps1 diagnostic is intended to measure Word's runtime Range values on an unsaved temporary document. It has not been executed by this analysis.
+
+## Correction — bound formula wording (2026-12-28)
+
+The earlier summary bullet in this document that described both bounds as `Field.Result.End + 1` and `Field.Result.End - 42` was inaccurate and is superseded. Only the Start bound is sourced from the matching Word Field.Result.End (+1). The End bound is derived from a distinct interface argument at `[EBP+0x1C]`, through slots `+0x40` and `+0x2C`, then adjusted by `-0x2A`; its exact IID and member semantics remain unresolved. The numeric adjustment does not establish that the source value is the same Field.Result.End. The Word runtime interpretation/normalization remains untested.
