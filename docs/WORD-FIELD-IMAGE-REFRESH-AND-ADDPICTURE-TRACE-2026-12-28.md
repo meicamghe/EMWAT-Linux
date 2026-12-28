@@ -172,3 +172,13 @@ Thus `signData` is the native signature-image source path: original image pixels
 The Linux adapter currently stages raw signData bytes but has no producer for `rasterized_path`. The signature-specific missing step is a Linux-native equivalent of `LoadFromFileAuto → caption layout/render → DPI normalization → JPEG save`, while preserving the raw staged input separately. Existing caption metadata and image-mapping code can be reused only after their field/geometry contracts are validated. This can be developed independently of the still-unresolved Writer graphic anchor mapping; do not enable Writer mutation until the exact Word InlineShape/Range-to-Writer anchor association is proven.
 
 The `letterImages` TIFF route remains a distinct non-signData image path. Its missing Linux parser/materializer is a separate parity gap and must not be used as a substitute for the signData signature-image pipeline.
+
+### Caption direction argument provenance
+
+The native call chain also narrows the source of the caption-direction argument:
+- `GetDocFieldIndex` (`0x004C0550`) initializes local `[EBP-0x28]` to 1 at `0x004C0656` and increments it at `0x004C0E17` as it iterates fields.
+- At `0x004C0A5D`, that loop value is passed in `EDX` to `AddImagesToDoc`.
+- `AddImagesToDoc` stores it in `[EBP-4]`; at `0x004C0476` it passes that value in `ECX` to `GetCaptionItemFont`.
+- The TD32 signature identifies the first explicit `GetCaptionItemFont` argument as `Wordviewer.TDirection`; the hidden result is `TCaptionItem`. Thus the native `TDirection` argument is sourced from the 1-based `GetDocFieldIndex` loop ordinal in this call path, not from the accepted-path index used later by `StrToAlign`.
+
+This is direction-argument provenance, not signer identity or image-to-Writer mapping. The Linux helper `resolve_sign_text_font_settings` already accepts a direction value, but the adapter must not substitute accepted-path order or signer order for the native field-loop value unless the corresponding field iteration is explicitly matched. The direction enum/value interpretation remains constrained by the existing RTL/LTR branch trace (value 2 selects LTR; other values select RTL).
