@@ -23,6 +23,20 @@ In `GetCaptionItemFont` (`0x004C19C0–0x004C2B1F`):
 
 The accepted-path index and original signText source-child index remain distinct. Neither is a signer identity or a Word/Writer field ordinal.
 
+## EmbedTextToImage is a GEAR32PD resolution probe, not the caption renderer
+
+The native routine named `EmbedTextToImage` (`0x004C436C–0x004C4653`) does not use its dynamic-array caption parameter in the decoded body. Instead, it probes and normalizes the image resolution for the same path:
+
+1. Converts the input UnicodeString path to WideString.
+2. Calls `GEAR32PD.DLL!IG_load_file` through thunk `0x004AFE88` (IAT `0x00630D34`).
+3. Calls `GEAR32PD.DLL!IG_image_resolution_get` through thunk `0x004AFF08` (IAT `0x00630CF4`), receiving the image resolution metadata and a format/unit discriminator.
+4. For discriminator values 2 and 4, divides the detected resolution by one of two 80-bit floating-point constants (`0x004C4590` or `0x004C459C`) and converts the result to an integer. It rejects a detected value above `0xE10` and returns zero on invalid/error paths.
+5. Calls `GEAR32PD.DLL!IG_image_resolution_set` through thunk `0x004AFF10` (IAT `0x00630CF0`) with a fixed mode value of 3 and the normalized dimensions/resolution values.
+6. Deletes the temporary GEAR image handle through `GEAR32PD.DLL!IG_image_delete` (thunk `0x004AFEB8`, IAT `0x00630D1C`).
+7. Writes the detected/normalized scalar to the caller's output pointer. `GetCaptionItemFont` passes that scalar as the extra stack argument to `ProcessWords`.
+
+The method name is misleading in this path: the decoded body is an image-resolution probe/normalizer, not the routine that draws caption text. The actual caption layout and drawing work is in `ProcessWords`. The two 80-bit conversion constants are being decoded from raw bytes separately; their numeric values are not assumed here.
+
 ## ProcessWords uses the same path for its JPEG output argument
 
 `ProcessWords` (`0x004C4DBC–0x004C5CDB`) receives:
