@@ -14,9 +14,9 @@ Date: 2026-12-28
 The previous revision overgeneralized the receiver at `[EBP-0x0C]`. It is not the same interface throughout `GetXmlFieldInfo`.
 
 - At `0x004BCF22`, `0x004BD65D`, and `0x004BDFD9`, the code initializes and stages `[EBP-0x0C]` as an output pointer while constructing a nested Word interface chain rooted in `_Document.Get_Paragraphs`.
-- The same frame then uses the returned `[EBP-0x0C]` interface at `0x004BE522), `0x004BE5C4), `0x004BE607), and `0x004BE6C7`. Its exact IID and concrete WordXP interface type are not yet proven from the chain.
-- At `0x004BE8CC–0x004BE8E0`, the code explicitly reinitializes `[EBP-0x0C]` and fills it using the saved WordXP `_Document` receiver at slot `+0x2C8), passing the two OleVariant bounds `[EBP-0x28]` and `[EBP-0x38]`. The WordXP crosswalk identifies this call as `_Document.Range(var Start, var End)`.
-- Therefore only the later calls `0x004BE979), `0x004BE9BC), and `0x004BED60` are proven to use the explicit `Document.Range` receiver.
+- The same frame then uses the returned `[EBP-0x0C]` interface at `0x004BE522`, `0x004BE5C4`, `0x004BE607`, and `0x004BE6C7`. Its exact IID and concrete WordXP interface type are not yet proven from the chain.
+- At `0x004BE8CC–0x004BE8E0`, the code explicitly reinitializes `[EBP-0x0C]` and fills it using the saved WordXP `_Document` receiver at slot `+0x2C8`, passing the two OleVariant bounds `[EBP-0x28]` and `[EBP-0x38]`. The WordXP crosswalk identifies this call as `_Document.Range(var Start, var End)`.
+- Therefore only the later calls `0x004BE979`, `0x004BE9BC`, and `0x004BED60` are proven to use the explicit `Document.Range` receiver.
 
 The WordXP wrapper crosswalk also establishes that `_Document.Get_Paragraphs` uses slot `+0x70` (wrapper `TWordDocument.Get_Paragraphs` at `0x0042B41D`), while `_Document.Get_Content` uses slot `+0xDC` (wrapper at `0x0042BE22`). The earlier nested chain starts at the Paragraphs getter; it must not be relabelled as Document.Content or as Document.Range.
 
