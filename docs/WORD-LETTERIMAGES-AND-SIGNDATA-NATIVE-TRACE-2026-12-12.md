@@ -334,3 +334,10 @@ This confirms the producer's returned object is the native XML fields collection
 
 The final consumer join is still open. In particular, the viewer virtual `+0x38` used by the no-signData branch has not been assigned a verified method name, and its result has not yet been tied to the exact `TStringList` filename receiver passed to `GetXmlFieldInfo` / `InlineShapes.AddPicture`. Do not claim that every letterImages item is inserted as one Word InlineShape, or that it maps to a particular Writer graphic. Keep `letterImages` separate from `signData`; keep production Writer mutation fail-closed.
 
+
+
+## Explicit supersession note — 2026-12-28
+
+The earlier paragraph in this document stating that `ProcessWords` has no `LoadFromFile` / `LoadFromStream` call and therefore does not establish source-pixel loading is superseded. The later exact dynamic-method trace identifies the call at `0x004C4EFE` as `TImageEnIO.LoadFromFileAuto(const FileName: WideString): Boolean`. It loads the accepted signData temporary path into the attached bitmap before caption drawing; `SaveToFileJpeg` then writes to the same path. The earlier GEAR helper remains only a DPI metadata probe. See `WORD-SIGNTEXT-IMAGEENIO-AND-LETTERIMAGES-PATH-SEPARATION-2026-12-28.md` and `WORD-NATIVE-PROCESSWORDS-IMAGEENIO-RASTER-OUTPUT-2026-12-27.md`.
+
+This supersession closes the native source-pixel load stage only. It does not prove Linux rasterizer parity, exact successful Range bounds, or Writer graphic-anchor mapping. Production Writer mutation remains fail-closed.
