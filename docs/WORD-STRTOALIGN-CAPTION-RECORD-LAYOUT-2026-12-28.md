@@ -53,17 +53,17 @@ Observed record offsets:
 
 | Offset | Observed operation | Safe conclusion |
 |---|---|---|
-| `+0x00` | Passed as the destination to thunk `0x00401348`, resolved to `rtl230.bpl!@System@@WStrToPWChar` | WideString-to-PWideChar conversion destination; semantic name unresolved |
-| `+0x04` | Same `WStrToPWChar` conversion pattern as `+0x00` | WideString-to-PWideChar conversion destination; semantic name unresolved |
-| `+0x08` | Written by thunk `0x00401240`, resolved to `rtl230.bpl!@System@@UStrAsg` | UnicodeString field; semantic name unresolved |
-| `+0x0C` | Written by the same `UStrAsg` thunk | UnicodeString field; semantic name unresolved |
-| `+0x10` | A dword returned by an XML interface call through slot `+0xB4` is stored here | Dword field; getter receiver/value crosswalk still required before assigning a semantic name |
-| `+0x14` | A second dword returned by an XML interface call through slot `+0xB4` is stored here | Dword field; getter receiver/value crosswalk still required before assigning a semantic name |
-| `+0x18` | Byte value written by StrToAlign; ProcessWords branches on it for horizontal placement | Horizontal Align byte; numeric enum mapping pending |
-| `+0x19` | Adjacent byte value written by StrToAlign; ProcessWords reads it in vertical placement/geometry branches | Vertical Align (VAlign) byte; numeric enum mapping pending |
-| `+0x1C` | ProcessWords reads it as the caption string; StrToAlign compares it through `rtl230.bpl!@System@@WStrEqual` | Caption Text WideString; exact encoding conversion at each producer remains to be verified |
+| `+0x00` | Passed as the destination to thunk `0x00401348`, resolved to `rtl230.bpl!@System@@WStrToPWChar` | `fontNameRTL` (WideString in the native record) |
+| `+0x04` | Same `WStrToPWChar` conversion pattern as `+0x00` | `fontNameLTR` (WideString in the native record) |
+| `+0x08` | Written by thunk `0x00401240`, resolved to `rtl230.bpl!@System@@UStrAsg` | `fontStyleRTL` (UnicodeString) |
+| `+0x0C` | Written by the same `UStrAsg` thunk | `fontStyleLTR` (UnicodeString) |
+| `+0x10` | A dword returned by an XML interface call through slot `+0xB4` is stored here | `fontSizeRTL` (Integer) |
+| `+0x14` | A second dword returned by an XML interface call through slot `+0xB4` is stored here | `fontSizeLTR` (Integer) |
+| `+0x18` | Byte value written by StrToAlign; ProcessWords branches on it for horizontal placement | `Align` enum byte: right=1, center=2, left=3 |
+| `+0x19` | Adjacent byte value written by StrToAlign; ProcessWords reads it in vertical placement/geometry branches | `VAlign` enum byte: top=4, middle=5, bottom=6 |
+| `+0x1C` | ProcessWords reads it as the caption string; StrToAlign compares it through `rtl230.bpl!@System@@WStrEqual` | `Text` (UnicodeString) |
 
-The record has at least these observed occupied offsets. Do not promote the raw offset table into semantic field names without matching Delphi RTTI/type information or a verified runtime value crosswalk.
+The occupied offsets and semantic names are now confirmed by the raw Delphi `TCaptionItem` record RTTI at `0x004B08AC`; the enum ordinals are independently confirmed by the native string-to-byte converter and its decoded constants.
 
 ## Alignment string-to-enum conversion
 
@@ -89,7 +89,7 @@ The separate `GetCaptionItems` consumer at `0x004C2B20` copies exactly eight dwo
 - The first/second dword pair at `+0x00` and `+0x04` is used as the direction-selected font name.
 - The UnicodeString pair at `+0x08` and `+0x0C` is used as the direction-selected font style. The consumer compares the selected style string against four static constants and sets the corresponding TFont style flags.
 - The dword pair at `+0x10` and `+0x14` is passed to the font-size setter for the selected direction.
-- The bytes at `+0x18` and `+0x19` are produced by separate calls to helper `0x004C2DE0`, after the respective XML values are converted through `WStrToPWChar`; ProcessWords reads them for horizontal and vertical placement. The helper's exact text-to-enum mapping is still being traced.
+- The bytes at `+0x18` and `+0x19` are produced by separate calls to helper `0x004C2DE0`, after the respective XML values are converted through `WStrToPWChar`; ProcessWords reads them for horizontal and vertical placement. Exact tokens and enum ordinals are listed above.
 - The string at `+0x1C` is read by ProcessWords as the caption text.
 
 The raw Delphi RTTI dump at `0x004B09B8` also contains the `TDirection` enum TypeInfo at `0x004B0A80`. Its enumerators are ordered `dUknown=0`, `dRTL=1`, and `dLTR=2` (the binary spells the first name `dUknown`). The `GetCaptionItems` branch compares the direction with `2`; therefore value `2` selects the second/LTR member of each pair, while `dRTL` and `dUknown` select the first/RTL member.
