@@ -68,7 +68,7 @@ Thus the insertion path is:
 The earlier `Document.Paragraphs` dispatch is a separate phase that reuses the same stack-local storage; it must not be used as the provenance of the Range passed to `AddPicture`. The bound-producing instructions are now narrowed further by the completed StrToAlign/Range-bound trace (workflow `52261530696`, artifact `18037680064`):
 
 - In the AddPicture loop, `[EBP+0x10]` is queried through slot `+0x14` for a count; the loop index is held in `EBX` and an item is retrieved through slot `+0x0C`. The exact collection/interface type is still unresolved.
-- Earlier in the same routine, a numeric value is returned into `[EBP-0x60]` by an indirect getter. The code constructs two separate Variant values from that numeric value: `[EBP-0x28]` from `value + 1`, and `[EBP-0x38]` from `value - 0x2A`. Both conversions go through `0x004034E8`, whose package import is `rtl230.bpl!@System@Variants@@OleVarFromInt`.
+- Earlier in the same routine, after the interface-dispatch sequence at `0x004BE80B–0x004BE835`, the numeric value held in `[EBP-0x60]` is transformed into two separate Variant values: `[EBP-0x28]` from `value + 1`, and `[EBP-0x38]` from `value - 0x2A`. Both conversions go through `0x004034E8`, whose package import is `rtl230.bpl!@System@Variants@@OleVarFromInt`.
 - Those two Variant locals are then passed to the WordXP document receiver at slot `+0x2C8`; the Office 10 crosswalk identifies that member as `_Document.Range(Start, End)`.
 - The Range receiver returned by that call is then used for `Range.Get_InlineShapes` and `InlineShapes.AddPicture`.
 
