@@ -79,3 +79,12 @@ No Writer graphic mutation is authorized by this trace.
 This is a strong end-to-end connection from the `signData` caption-rasterization path to native Word picture insertion. The exact source-list +0x1C method name and the cardinality semantics remain open: if the source list has multiple paths, it is not yet proven whether +0x1C returns a single item or a serialized list. The dedicated `TStringList` VMT slot trace is now queued.
 
 This does **not** yet prove whether the generated JPEG preserves/uses the original signer bitmap. `ProcessWords` attaches a newly created `TBitmap`, draws caption text, and saves JPEG; the preceding helper `0x00404614` prepares that bitmap, and its source-pixel provenance is now explicitly queued for tracing. Keep the separate `letterImages` payload path distinct until its own consumer is traced.
+
+## All direct GetXmlFieldInfo callsites
+
+The signature XML trace found three direct callers of `GetXmlFieldInfo` (`0x004BCA88`):
+1. `GetCaptionItemFont` at `0x004C1A82`: called on the early/fallback branch, with a local interface at `[EBP-0x40]` and the WordXP document interface at `TWordViwer+0x48`. This is a separate XML-field path; its stack arguments and source list are not yet mapped.
+2. `GetCaptionItemFont` at `0x004C2329`: called after the signData caption-rasterization loop, with a different local interface at `[EBP-0x114]`. This is the signData-related callsite.
+3. `WordAppDocumentBeforeClose` at `0x004CCCC9`: called from `FillImgFldsForPrint` and passes the per-entry `ImgFieldsList` data.
+
+The first callsite may be the route by which XML-backed images (potentially including `letterImages`) reach Word, but the current evidence does not establish that identity. Do not claim that `letterImages` is consumed by any of these three paths until the first call's stack arguments and XML object provenance are joined.
