@@ -241,3 +241,13 @@ The 2026-12-28 native signData raster trace was also corrected: `ProcessWords` i
 - Debian package and Ubuntu offline-installer workflows are skipped on this head. No package or release was built.
 - A review of the Range-bound source notes found an inaccurate summary bullet claiming both bounds were based on the same Field.Result.End. That wording is corrected in `WORD-GETXMLFIELDINFO-FIELD-RESULT-END-RANGE-ORIGIN-2026-12-28.md`: only the Start bound is traced to Field.Result.End + 1; the End bound comes from a separate interface path with a -0x2A adjustment and unresolved semantics.
 - No runtime code was changed in this checkpoint. The Writer image-update path remains fail-closed; no signer identity is inferred from list order, image order, or technical indices.
+
+
+## Exact-head parallel checkpoint — 2026-12-28 (after VMT workflow correction)
+
+- Fresh PR #81 read: head `ae31163c48fb1f835d5f60304cd2fee07e779ac2`, base `integration/reconcile-main-20261215`, open, Draft, unmerged, and mergeable=true. No merge was performed.
+- The VMT workflow was corrected in this head. The previous workflow traced the unrelated address `0x004C31F0` for the `+0x38` slot. The static candidate report records raw `+0x38 = 0x0F7C0000`; the workflow now traces that exact raw value with both TD32 procedure-range and PE-boundary tools. This does not validate the candidate VMT; the VMT self/class/parent and slot mapping remain subject to artifact inspection.
+- Exact-head PR workflows currently include queued VMT, Python transport, FieldId DOM, Word print-refresh, StrToAlign/Range, ImageEnIO, WordXP dispatch/helpers, signature XML, and signature contract tests; UNO integration is pending. No completed success for these exact-head jobs was available in the poll. Do not claim CI green.
+- Debian package and Ubuntu offline-installer workflows completed with conclusion `skipped`. No package or release was created.
+- Re-read of `image_mapping.py` and its tests confirms range-based twin matching remains an inventory/review candidate only. Production adapter still does not apply staged signature graphics without a separate rasterized output and approved exact mapping. No signer identity is inferred from list order, image order, or technical indices.
+- No runtime code was changed in this checkpoint; only the VMT analysis workflow changed. No package was built.
