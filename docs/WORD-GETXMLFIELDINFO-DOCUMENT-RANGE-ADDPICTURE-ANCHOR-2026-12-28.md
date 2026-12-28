@@ -27,7 +27,9 @@ The returned `[EBP-0x0C]` object is then used as a Word Range receiver:
 - slot `+0x34` invokes InlineShapes.AddPicture with the current path from the accepted-path list;
 - slot `+0x8C` invokes InlineShape.Select on the returned InlineShape.
 
-The receiver type and the optional-argument/result shape identify the `_Document.Range(Start, End)` path as the high-confidence interpretation of the `+0x70` call. The exact numeric Start/End values and their relationship to a particular Word Field.Result range are still being traced; do not treat the Range as a proven signer-specific field anchor yet.
+The receiver type and returned Range interface establish that slot `+0x70` is a range-producing call on the WordXP document interface. A separate `TWordDocument.Get_Fields` wrapper at `0x0042B55C` dispatches to underlying `_Document` slot `+0x80`, so `+0x70` is not the Fields collection. `_Document.Range(Start, End)` is the current high-confidence method-name candidate, but the exact slot-to-name crosswalk is being checked against the `TWordDocument.Range` overload wrappers at `0x00431400`, `0x00431454`, and `0x004314D0`.
+
+The exact numeric Start/End values and their relationship to a particular Word Field.Result range are still being traced; do not treat the Range as a proven signer-specific field anchor yet.
 
 ## AddPicture and accepted path-list join
 
