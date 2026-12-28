@@ -70,6 +70,16 @@ At the later callsite, stack balance resolves the callee's collection argument e
 
 The `[EBP+0x10]` collection is therefore no longer merely a string-list-shaped candidate: its concrete object provenance is the `TStringList` created and populated by `GetCaptionItemFont` before the `0x004C2329` invocation. The earlier `0x004C1A82` call remains a distinct preflight invocation.
 
+## Word Range receiver for AddPicture
+
+The `GetXmlFieldInfo` EDX receiver is the WordXP document interface (stored at `[EBP-0x04]`); the same receiver uses slot `+0x2EC` for `_Document.Protect`. The routine obtains a Word Range into local `[EBP-0x0C]` through the document's range-producing slot `+0x70` (call sites include `0x004BCF63`, `0x004BD69E`, and `0x004BE056`). That Range is the receiver for:
+
+- Range.Get_InlineShapes at `+0x164`;
+- InlineShapes.AddPicture at `+0x34`;
+- InlineShape.Select at `+0x8C`.
+
+The high-confidence interpretation of the document slot `+0x70` is `_Document.Range(Start, End)`, based on the typed document receiver, optional argument shape, and returned Range interface. The exact numeric bounds and their relationship to the target Word Field.Result range are not yet established. See [the document Range/AddPicture anchor trace](WORD-GETXMLFIELDINFO-DOCUMENT-RANGE-ADDPICTURE-ANCHOR-2026-12-28.md).
+
 ## What this proves and what remains open
 
 ### Proven
