@@ -20,7 +20,7 @@ Its disassembly:
 - obtains the `TWordApplication` COM interface through `0x0043E210`;
 - invokes the Word.Application interface at VTable displacement `+0x2CC`, cross-walked to `DiscussionSupport`.
 
-The Office XP PIA names the three by-reference `Object` parameters `Range`, `cid`, and `piCSE`, and marks the method reserved for internal use. The native wrapper's EDX argument is cleared as an interface variable before the COM call; by Delphi register-parameter order this is a strong candidate for the first `Range` argument. The caller then dereferences that variable and invokes `+0x80`. However, the exact native-to-PIA mapping of the remaining arguments and the output interface's concrete IID/type still need a full calling-convention crosswalk. Do not model this method as a one-argument property getter.
+The Office XP PIA names the three by-reference `Object` parameters `Range`, `cid`, and `piCSE`, and marks the method reserved for internal use. The wrapper symbol encodes three `OleVariant`-typed parameters. At the four callsites, the caller supplies an EDX interface-variable address, an ECX register value, and one stack argument; the helper saves/clears EDX and preserves the other call context while obtaining the Word.Application interface. By Delphi register-parameter order, EDX/ECX/stack are consistent with the PIA's `Range`/`cid`/`piCSE` order. The first `Range` variable is therefore a strong receiver candidate: the caller dereferences it after the call and invokes `+0x80`. However, the exact forwarding convention for ECX into the COM call and the concrete IID/type returned in `Range` still need a complete ABI crosswalk. Do not model this method as a one-argument property getter.
 
 ## Consumers and remaining ambiguity
 
