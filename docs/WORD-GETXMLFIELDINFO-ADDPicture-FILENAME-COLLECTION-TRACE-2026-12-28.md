@@ -48,7 +48,7 @@ The same `[EBP+0x10]` collection is enumerated again in a second AddPicture loop
 
 Thus the same string-list-shaped parameter participates in two distinct native AddPicture loops at `0x004BE6C7` and `0x004BED74`. The two loops are separate call paths within `GetXmlFieldInfo`; do not collapse them into one insertion event or assume they represent duplicate pictures without a runtime fixture.
 
-The evidence establishes a string-list-shaped indexed collection: `+0x14` behaves as Count, `+0x0C` returns a UnicodeString item, and that item is converted to WideString before being passed as the AddPicture filename in both loops. This narrows the parameter to a path-string collection, but does **not** establish its concrete Delphi class/interface name or prove whether each path was created by ProcessWords, by the earlier signData temp-file writer, or by another producer.
+The collection's concrete producer and type are resolved by the later caller-side stack trace below: it is the `TStringList` created in `GetCaptionItemFont` at `0x004C1AC2–0x004C1AC7`, populated with accepted signData temporary paths, and passed at `0x004C2329`. The two loops therefore consume the accepted signData path list, not an unidentified path collection. The subsequent ProcessWords/JPEG trace proves that each path is also the output filename passed to `TImageEnIO.SaveToFileJpeg`; see [the closed native path-chain trace](WORD-PROCESSWORDS-SIGNDATA-TO-JPEG-SAME-PATH-TRACE-2026-12-28.md).
 
 ## Caption-path callsites and exact path-list argument mapping
 
@@ -84,23 +84,25 @@ The high-confidence interpretation of the document slot `+0x70` is `_Document.Ra
 
 ### Proven
 
-- Native Word receives a filename string sourced from an indexed collection item.
-- That string is passed to the actual Office 10 `Range.Get_InlineShapes → InlineShapes.AddPicture` sequence.
+- Native Word receives a filename string sourced from an indexed item in the exact `TStringList` created by `GetCaptionItemFont`.
+- That list contains the accepted signData temp paths.
+- `ProcessWords` receives each same path and passes it as the `SaveToFileJpeg` output filename.
+- `GetXmlFieldInfo` enumerates that same list and passes each path to the Office 10 `Range.Get_InlineShapes → InlineShapes.AddPicture` sequence.
 - The returned InlineShape is selected through its typed WordXP interface.
-- The collection is the same parameter forwarded into both `GetXmlFieldInfo` invocations from `GetCaptionItemFont`.
+- The path-level chain is therefore closed from accepted signData segment to Word AddPicture filename.
 
 ### Not proven
 
-- Whether each of the two AddPicture loops runs on every invocation or under mutually exclusive document/field conditions.
-- Whether a particular AddPicture call corresponds to a particular signData segment, XML signText child, signer, or Word field.
-- The corresponding LibreOffice Writer graphic and its exact document anchor.
-- Native rasterization parity or correct two-signer image association.
+- Whether the two AddPicture loops execute in mutually exclusive branches or represent distinct insertion passes.
+- Which AddPicture/InlineShape corresponds to each Writer graphic and its exact document anchor.
+- Native rasterization parity at pixel level, including caption geometry and fonts.
+- Explicit signer identity and correct two-signer image association. No list order or index is a signer identity.
 
-## Next trace targets
+## Remaining trace targets
 
-1. Recover the concrete collection type from the caller-side parameter declaration and construction/assignment path; follow the value from `GetDocFieldIndex → AddImagesToDoc → GetCaptionItemFont → GetXmlFieldInfo`.
-2. Trace the producer of every item returned by the collection's `Item(index)`, including the exact path passed to `ProcessWords` and any resulting path written back into the collection.
-3. Capture one document invocation with the collection item, generated output file, AddPicture filename, resulting InlineShape/Range anchor, and independently measured Writer graphic anchor.
-4. Repeat the complete crosswalk independently for each signer in a two-signer letter.
+1. Resolve the exact image-loader contract at `0x00401140`, plus the GEAR resolution conversion constants and returned scalar semantics.
+2. Recover the precise Word Range numeric bounds and the resulting InlineShape anchor for a target field.
+3. Capture one same-document runtime fixture with the generated file, AddPicture filename, resulting InlineShape/Range anchor, and independently measured Writer graphic anchor.
+4. Repeat the full anchor and explicit-identity crosswalk independently for each signer in a two-signer letter.
 
 No production Writer graphic mutation is enabled. No signer identity is inferred from collection order, path index, image order, size, or technical twin labels. Package-producing workflows remain intentionally skipped; no final Linux package or release is created.
