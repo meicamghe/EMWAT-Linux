@@ -32,7 +32,18 @@ In `TWordViwer.GetXmlFieldInfo` (`0x004BCA88–0x004BFC17`), the loop at `0x004B
 
 The method identities are cross-checked against the Office 10 WordXP typelib used by this project. The conversion thunk is cross-checked against the Delphi BPL package-import table. These are not inferred from TD32 names or displacement alone.
 
-The evidence establishes a string-list-shaped indexed collection: `+0x14` behaves as Count, `+0x0C` returns a UnicodeString item, and that item is converted to WideString before being passed as the AddPicture filename. This narrows the parameter to a path-string collection, but does **not** establish its concrete Delphi class/interface name or prove whether each path was created by ProcessWords, by the earlier signData temp-file writer, or by another producer.
+The same `[EBP+0x10]` collection is enumerated again in a second AddPicture loop:
+
+- `0x004BED2E–0x004BED36`: indexed item retrieval through slot `+0x0C`.
+- `0x004BED3C–0x004BED42`: the returned UnicodeString is converted through the same `0x00401358` thunk.
+- `0x004BED5A–0x004BED66`: obtains the Range InlineShapes collection.
+- `0x004BED6B–0x004BED77`: calls InlineShapes.AddPicture (slot `+0x34`) with that converted path.
+- `0x004BED7C–0x004BED87`: rechecks Count and controls this second indexed loop.
+- `0x004BED89–0x004BED95`: selects the returned InlineShape through slot `+0x8C` when the loop continues.
+
+Thus the same string-list-shaped parameter participates in two distinct native AddPicture loops at `0x004BE6C7` and `0x004BED74`. The two loops are separate call paths within `GetXmlFieldInfo`; do not collapse them into one insertion event or assume they represent duplicate pictures without a runtime fixture.
+
+The evidence establishes a string-list-shaped indexed collection: `+0x14` behaves as Count, `+0x0C` returns a UnicodeString item, and that item is converted to WideString before being passed as the AddPicture filename in both loops. This narrows the parameter to a path-string collection, but does **not** establish its concrete Delphi class/interface name or prove whether each path was created by ProcessWords, by the earlier signData temp-file writer, or by another producer.
 
 ## Caption-path callsites and the unresolved formal-argument join
 
