@@ -98,6 +98,7 @@ _SAFE_SIGNATURE_GRAPHIC_ERROR_CODES = frozenset({
     "signature_rasterized_output_required",
     "signature_rasterized_output_must_be_separate",
     "signature_rasterized_image_unavailable",
+    "signature_rasterized_output_not_jpeg",
     "signature_segment_occurrence_gap",
     "signature_segment_occurrence_mapping_unverified",
     "signature_twin_candidate_count_mismatch",
