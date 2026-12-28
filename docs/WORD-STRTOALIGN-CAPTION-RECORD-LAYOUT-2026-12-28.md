@@ -52,9 +52,9 @@ Observed record offsets:
 | `+0x0C` | Written by the same `UStrAsg` thunk | UnicodeString field; semantic name unresolved |
 | `+0x10` | A dword returned by an XML interface call through slot `+0xB4` is stored here | Dword field; getter receiver/value crosswalk still required before assigning a semantic name |
 | `+0x14` | A second dword returned by an XML interface call through slot `+0xB4` is stored here | Dword field; getter receiver/value crosswalk still required before assigning a semantic name |
-| `+0x18` | Byte value written by StrToAlign; ProcessWords reads it | Formatting/control byte; exact enum name unresolved |
-| `+0x19` | Byte value written by StrToAlign; ProcessWords reads it | Formatting/control byte; exact enum name unresolved |
-| `+0x1C` | ProcessWords reads it as a string value; StrToAlign passes its address to thunk `0x00401350`, resolved to `rtl230.bpl!@System@@WStrEqual` | WideString comparison field; exact semantic name unresolved |
+| `+0x18` | Byte value written by StrToAlign; ProcessWords branches on it during text placement | First member of the Align/VAlign byte pair; exact slot-to-name and enum crosswalk pending |
+| `+0x19` | Adjacent byte value written by StrToAlign; consumed in the caption geometry path | Second member of the Align/VAlign byte pair; exact slot-to-name and enum crosswalk pending |
+| `+0x1C` | ProcessWords reads it as the caption string; StrToAlign compares it through `rtl230.bpl!@System@@WStrEqual` | Caption Text WideString; exact encoding conversion at each producer remains to be verified |
 
 The record has at least these observed occupied offsets. Do not promote the raw offset table into semantic field names without matching Delphi RTTI/type information or a verified runtime value crosswalk.
 
