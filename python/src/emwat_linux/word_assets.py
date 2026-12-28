@@ -721,7 +721,12 @@ def build_staged_writer_graphic_updates(
             data = Path(rasterized_path_value).read_bytes()
         except OSError as exc:
             raise WriterAssetMappingError("signature_rasterized_image_unavailable") from exc
-        mimetype = _resolve_image_mimetype(asset.mimetype, data)
+        # Native ProcessWords always writes the final picture with
+        # TImageEnIO.SaveToFileJpeg; the source field's MIME describes the
+        # incoming payload, not this rasterized output.
+        mimetype = "image/jpeg"
+        if not data.startswith(b"\xff\xd8\xff"):
+            raise WriterAssetMappingError("signature_rasterized_output_not_jpeg")
         _validate_writer_graphic_payload(mimetype, data)
         updates.append(WriterGraphicUpdate(
             field_index=field_index,
