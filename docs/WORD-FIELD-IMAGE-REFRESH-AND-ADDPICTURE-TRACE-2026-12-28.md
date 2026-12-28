@@ -97,3 +97,13 @@ There is now a concrete candidate path for the separate `letterImages` ingress:
 - It then calls `GetXmlFieldInfo` (`0x004BCA88`) with the WordXP document interface and those two local objects. From the call stack, `[EBP+0x10]` inside `GetXmlFieldInfo` is the first object; that routine treats it as the indexed string-list receiver used to obtain AddPicture filenames. The second object is the XML field interface supplied in ECX.
 
 This is consistent with the XML collection produced by `GetImagesFromXML` being consumed through the no-signData branch, but the exact viewer +0x38 method identity and proof that its collection is the object assigned by the root +0x68 setter remain pending. The VMT trace now includes `TWordViwer` and `TXMLWorddocumentType` to resolve that. Until then, label this a candidate `letterImages`-to-AddPicture path, not a fully closed proof.
+
+### What the letterImages parser constructs
+
+The complete `SeparteImages` procedure (`0x004A0148`) adds useful producer-side detail:
+- It creates a temporary `TStringList`-class object at `[EBP-0x20]`.
+- When the `letterImages` input is present, it calls helper `0x004A0BA8`, iterates the returned list through Count (+0x14) and indexed string getter (+0x0C), and forwards each extracted string to the temporary list through virtual slot +0x3C.
+- It then creates a second XML-oriented object/collection and iterates the path list while populating per-image field objects through several virtual setters/adders. The exact concrete class and method names for those slots are pending the VMT crosswalk.
+- The procedure returns the constructed collection to `LoadDocument`, which passes it to the root XML document interface at +0x68.
+
+This confirms that `letterImages` produces an XML image-field collection built from extracted path strings. It makes the no-signData `GetCaptionItemFont` call a strong candidate consumer of that collection. The exact join from the returned collection to the viewer +0x38 getter and then to the `GetXmlFieldInfo` filename list remains pending; do not mark the letterImages-to-AddPicture path fully closed yet.
