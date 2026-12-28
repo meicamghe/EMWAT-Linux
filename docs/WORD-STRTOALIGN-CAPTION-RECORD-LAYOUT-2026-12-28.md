@@ -80,6 +80,8 @@ The TD32 symbol at `0x004C2DE0` is named `GetImageResolution`, but its actual bo
 
 `StrToAlign` calls it for both horizontal and vertical values and stores the returned byte at `+0x18` (`Align`) and `+0x19` (`VAlign`), respectively. When no value is present, it writes defaults `Align=2` (center) and `VAlign=6` (bottom). An unknown token produces zero. The literal strings are decoded from the binary at `0x004C2E70` through `0x004C2EEC`; the TD32 routine name is not used as semantic proof.
 
+A pure Python mirror, `resolve_sign_text_alignment_values()` in `python/src/emwat_linux/word_assets.py`, now implements the same token order, absent-value defaults, and unknown-value result. Focused tests cover all three behaviors. This helper is metadata-only and is not yet wired to rasterization or Writer graphic mutation.
+
 ## High-confidence semantic field grouping from the typed consumer
 
 The separate `GetCaptionItems` consumer at `0x004C2B20` copies exactly eight dwords from a `TCaptionItem` record and uses the `TDirection` argument to select one of two parallel font-property groups:
