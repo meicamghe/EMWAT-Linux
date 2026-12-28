@@ -12,6 +12,11 @@
 - RTL helper artifact: `18031528127` (`emwat-wordxp-com-helper-trace`).
 - Primary trace files: `StrToAlign-procedure.md`, `GetCaptionItemFont-StrToAlign-callsite.md`, `GetCaptionItemFont-procedure.md`, `ProcessWords-procedure.md`.
 - Helper crosswalk: `runtime-helper-windows.md`.
+- TCaptionItem consumer trace workflow: `52252634021`
+- Consumer trace head: `0ec97246d1a2d4a30df033f53f666b20c0f4ef13`
+- Consumer trace artifact: `18032407737` (`emwat-captionitem-record-contract`), containing `procedure-004C2B20.md` (`GetCaptionItems`), `procedure-004C436C.md` (`EmbedTextToImage`), and the symbol index.
+
+The field-reference scan returned zero class methods for `TCaptionItem`; that is expected for a record type and is not evidence that the record has no fields.
 
 
 
