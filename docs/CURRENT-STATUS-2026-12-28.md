@@ -139,3 +139,16 @@ The documentation reconciliation was committed as docs-only changes on PR #81 br
 A fresh pull-request workflow cycle was triggered for the documentation head. At the latest poll, the signature contract, Python bridge, UNO and reverse-engineering trace workflows were queued; Debian package and Ubuntu offline-installer workflows were intentionally skipped. Do not claim the documentation head's fresh CI is green until those queued workflows finish. The earlier completed workflow evidence listed above applies to code head `12f251a8370e8d8969617670cbf1cc76998d2bc9`, not automatically to the newer docs head.
 
 The new current-status document's internal Markdown links were checked against the branch tree; all five linked technical/workstream documents exist. The refreshed branch remains PR #81, Draft/open/unmerged. The integration branch and `main` were not modified by this documentation commit.
+
+
+## Follow-on documentation commit and exact-head validation — 2026-12-28
+
+The documentation reconciliation was extended after the initial commit `9152ab2122777cfc70460ac9764c8ff9c873e1cd`. The branch head immediately before this addendum was `f6c051055f46f6d781c61a55f209783964acf387`. The intervening commits only edited Markdown documentation; no runtime source, tests, native code, workflow definitions or packaging files were changed.
+
+A fresh pull-request workflow cycle was present on that pre-addendum head:
+- In progress: FieldId DOM crosswalk (`52266184597`), explicit FieldId trace (`52266184646`), signature XML trace (`52266184648`), ImageEnIO helper crosswalk (`52266184754`).
+- Queued: WordXP COM helper (`52266184655`), Python bridge (`52266184657`), signData Range-bound trace (`52266184684`), signature contract tests (`52266184693`), Word print-refresh trace (`52266184729`), WordXP document dispatch (`52266184709`).
+- Pending: LibreOffice UNO integration (`52266184628`).
+- Intentionally skipped: Debian package (`52266184682`) and Ubuntu offline installer (`52266184605`).
+
+These are not completed results. The latest documentation edit is also docs-only; re-query the PR head and Actions before attributing any workflow conclusion to it. The PR remains Draft/open/unmerged and no package was built.
