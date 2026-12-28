@@ -1,0 +1,132 @@
+# EMWAT Linux — current consolidated status
+
+**Updated:** 2026-12-28  
+**Repository:** `meicamghe/EMWAT-Linux`  
+**Status:** engineering candidate; not production-approved. This document is the current status authority for the documentation state on branch `fix/signature-sign-data-path-contract-20261219`. It does not claim that this branch is merged into `main`.
+
+## Repository and branch truth
+
+- Default branch `main`: `81414472e7b1a4e401e59d301d4b7c3d76841bdc` (unchanged at this checkpoint).
+- Integration branch `integration/reconcile-main-20261215`: `428f1c902e9bc1b8acc6bed60fd8a3b08ba25b8b`.
+- PR #47 is the open Draft integration candidate targeting `main`; it is not merged.
+- PR #81 is open Draft and targets the integration branch. Its current head is `12f251a8370e8d8969617670cbf1cc76998d2bc9`. Its base SHA at the latest PR read was `ee422b65ee2eb40d9b71846826fb84aa8c908b26`; the integration branch has since advanced to `428f1c902e9bc1b8acc6bed60fd8a3b08ba25b8b`. Treat the PR's current exact head and base relationship as a review/integration item, not as merged product state.
+- PR #79 (head `c69f01c08950e66c3d721ff4a89c3f0885752a5f`) and PR #80 (head `196d829015b87f5ea4477670cbf1cc76998d2bc9`) are open Draft follow-ups targeting the integration branch.
+- PR #48 is merged into the integration branch. This does not mean the integration branch itself is merged into `main`.
+
+## Evidence vocabulary
+
+- **Implemented:** code exists; no acceptance claim.
+- **Test verified:** a named test passed.
+- **CI verified:** a named workflow passed on the exact SHA stated.
+- **User-observed:** the user confirmed the described behavior on a target system; do not generalize beyond that scenario.
+- **Open / unverified:** evidence is insufficient or required target acceptance is outstanding.
+- Historical reports and older workflow runs remain useful evidence, but must not be presented as current-head validation.
+
+## Current exact-head CI — PR #81
+
+At head `12f251a8370e8d8969617670cbf1cc76998d2bc9`, the latest pull-request workflow query returned:
+
+**Completed successfully**
+- Signature image contract tests — run `52265087725`
+- Python bridge transport — run `52265087697`
+- WordXP document dispatch trace — run `52265087852`
+- LibreOffice UNO integration — run `52265087815`
+- FieldId DOM contract crosswalk — run `52265087689`
+- WordXP COM helper trace — run `52265088118`
+- Explicit FieldId contract trace — run `52265088060`
+- Word field print-refresh trace — run `52265087673`
+- signData StrToAlign / Word Range-bound trace — run `52265087671`
+- signData ImageEnIO helper crosswalk — run `52265087688`
+
+**Still running at the latest poll**
+- EMWAT signature XML field trace — run `52265087790`.
+
+**Intentionally skipped**
+- Linux application Debian package — run `52265087754`.
+- Ubuntu 26.04 offline installer — run `52265087924`.
+
+Do not describe the XML trace as passed until its run completes successfully. The skipped packaging workflows are intentional and do not count as validation. No final package or release is authorized.
+
+PR #79 exact-head CI (head `c69f01c08950e66c3d721ff4a89c3f0885752a5f`): Python bridge, GTK desktop, Debian package, and Ubuntu 26.04 offline installer all passed (runs `50465061816`, `50465061815`, `50465061735`, `50465061768`). PR #80 exact-head CI (head `196d829015b87f5ea4477670cbf1cc76998d2bc9`): Python bridge, Debian package, and Ubuntu 26.04 offline installer all passed (runs `50473270181`, `50473270157`, `50473270169`). Both PRs remain Draft and their CI does not mean they are merged.
+
+## Current product and acceptance status
+
+### Signature and images — highest active engineering priority
+
+**Open / release blocker — Issue #31 and PR #81.**
+
+- Linux stages eligible decoded `signData` segments in a private office-session directory using the configured separator and encoding contract, with size and filesystem safety checks.
+- `signData` and `letterImages` are independent input paths. The latter's encoding/serialization grammar is not established by the signData trace.
+- Windows native evidence now establishes the Word `Range.InlineShapes` → `InlineShapes.AddPicture` → `InlineShape.Select` call sequence in `GetXmlFieldInfo`.
+- The native caption rasterization path uses ImageEnIO creation, attached bitmap, DPI assignment and `SaveToFileJpeg`. This is evidence for Windows JPEG production, not proof of Linux rasterizer parity.
+- The accepted `signData` segment index, source segment index, XML child index, compact caption index, Word Fields ordinal and Writer graphic identity are distinct index domains. None may be substituted for signer identity.
+- No exact same-document mapping from segment + signer metadata + Word field/range/InlineShape to the corresponding Writer graphic anchor has been proven.
+- Linux does not yet have a production rasterizer producing the separate validated rasterized output required by the guarded Writer update path.
+- Therefore automatic Writer image replacement/insertion remains deliberately disabled. No mapping may be inferred from order, image enumeration, payload size, visual position, or guessed signer slots.
+
+Primary trace documents:
+- [Native Word picture insertion and signData Range trace](WORD-NATIVE-PICTURE-INSERTION-AND-SIGNDATA-RANGE-TRACE-2026-12-28.md)
+- [CaptionItem signText nested selection trace](WORD-CAPTIONITEM-SIGNTEXT-NESTED-SELECTION-TRACE-2026-12-28.md)
+- [ProcessWords signData-to-JPEG trace](WORD-PROCESSWORDS-SIGNDATA-TO-JPEG-SAME-PATH-TRACE-2026-12-28.md)
+- [ImageEnIO and letterImages path separation](WORD-SIGNTEXT-IMAGEENIO-AND-LETTERIMAGES-PATH-SEPARATION-2026-12-28.md)
+- [Signature implementation workstream](WORD-FIELD-SIGNATURE-IMAGE-INTEGRATION-WORKSTREAM-2026-12-16.md)
+
+### Word fields, formatting and letter presentation
+
+**Open / acceptance not established.** Required fixture-backed checks remain:
+- correct date and upper-left final letter number placement/order after save;
+- keep `letterId` distinct from bottom-left `LetterRegistrationNo` (the latter was reported correct in a tested case and remains a regression check);
+- recipient and signer RTL layout without unintended wrapping;
+- correct role/recipient/sender/actioner/signer refresh;
+- one- and two-signer cases, including signer names without images;
+- save/export/reopen persistence and preservation of field anchors/formatting.
+
+Do not convert old symptoms into confirmed current defects unless reproduced. The current docs do not establish that all letter templates behave identically.
+
+### Protection and Recovery
+
+**Open / partially implemented.**
+- Read-only/unknown requests fail closed: only exact root `status="edit"` is treated as editable; other states load read-only and skip open-time WordConfig writes while preserving incoming Word bytes.
+- This is a defensive safety boundary, not proof of native password-on-explicit-edit parity. User acceptance still requires read-only letters to open without a password, remain uneditable, and request a password only on an explicit edit attempt; user-created editable letters must remain editable.
+- Recovery baseline/save-capture and retention safeguards exist in code/tests. Installed picker restore, interrupted-session recovery, retention/discard behavior and target-VM acceptance remain open.
+- PR #79 adds actionable Recovery restore errors but is still Draft/unmerged.
+
+### LibreOffice profile and boot readiness
+
+**Open / partially user-observed.**
+- Issue #23 remains open: safely reusing the user's primary LibreOffice profile/settings, including saved interface mode, language and toolbars, requires target acceptance; do not replace this with a disposable profile or a dialog-suppression workaround.
+- Issue #24 remains open but partially user-verified: the user reported one reboot after which the EMWAT service auto-started and the first tested Almas letter opened in Writer without manual service restart. Repeated letter requests, process/profile leak checks and a second reboot/first-request cycle remain outstanding.
+- Service management UI, status reporting and orderly drain/stop must be tested on the installed Ubuntu desktop; do not confuse HTTP health with Writer/Almas readiness.
+
+### Printer and scanner
+
+**Partial implementation; hardware acceptance open.**
+- The UI launches desktop printer/scanner tools; that is not integrated native SANE workflow parity.
+- Native SANE/scan pipeline and printer compatibility work have separate contracts. Physical printer, scanner, duplex ADF and complete Almas method-registry acceptance are not claimed.
+- Print-to-PDF is sufficient for the currently agreed non-hardware print acceptance; no physical device is required to proceed with core letter work.
+
+## Open GitHub tracking
+
+- [Issue #23 — primary LibreOffice profile](https://github.com/meicamghe/EMWAT-Linux/issues/23)
+- [Issue #24 — reboot/first-request repeatability](https://github.com/meicamghe/EMWAT-Linux/issues/24)
+- [Issue #31 — signData / letterImages pipeline](https://github.com/meicamghe/EMWAT-Linux/issues/31)
+- [Issue #37 — read-only/protected letter semantics](https://github.com/meicamghe/EMWAT-Linux/issues/37)
+- [Issue #44 — licensing, security policy and proprietary asset provenance](https://github.com/meicamghe/EMWAT-Linux/issues/44)
+- [PR #47 — integration candidate](https://github.com/meicamghe/EMWAT-Linux/pull/47)
+- [PR #79 — Recovery restore error UX](https://github.com/meicamghe/EMWAT-Linux/pull/79)
+- [PR #80 — safe Word state capture metadata](https://github.com/meicamghe/EMWAT-Linux/pull/80)
+- [PR #81 — signData staging and native trace](https://github.com/meicamghe/EMWAT-Linux/pull/81)
+
+## Non-negotiable project constraints
+
+- Native Linux product; no Wine runtime dependency.
+- Never weaken loopback-only binding, parent-origin validation, session ownership or private staging permissions to hide a failure.
+- Never infer signer identity or mutate an ambiguous Writer graphic.
+- Do not leak document bodies, signature bytes, external parameter values or Almas origin into logs or public docs.
+- Do not bundle LibreOffice or user fonts in the final offline package.
+- Do not build/publish a final Linux package or release until the user explicitly authorizes it.
+- Hosted CI, static reverse engineering and synthetic Writer fixtures do not substitute for real Almas/Ubuntu acceptance.
+
+## Documentation authority
+
+This document is the current consolidated status. `README.md`, `docs/PROJECT-STATUS.md`, `docs/SESSION-HANDOFF.md`, `docs/USER-ACCEPTANCE-AND-OPEN-ISSUES-2026-12-13.md`, and `docs/RELEASE-ACCEPTANCE-MATRIX.md` should link here and retain older dated material as history. Focused trace documents remain authoritative only for their specific technical evidence. Re-check GitHub before changing branch, PR, workflow or issue status.
