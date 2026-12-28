@@ -15,6 +15,7 @@ TARGET_CLASSES = (
     "TEmwatDocPrintHandler", "TWordDocument", "TXMLFieldType", "TXMLFieldsType", "TWordFields", "TWordField",
     "TWordFieldCollection", "TWordRange", "TWordSelection", "TCaptionItem",
     "TImageEnIO", "TImageEnView", "TImageEnProc", "TImageEnMIO",
+    "TStringList", "TStrings",
     "T7zArchive", "T7zPlugin", "T7zInArchive", "T7zOutArchive",
 )
 SLOTS = tuple(range(0x00, 0x300, 4))
