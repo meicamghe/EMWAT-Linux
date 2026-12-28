@@ -359,17 +359,22 @@ def _xml_node_value(node: ET.Element, name: str, *, prefer_node_text: bool = Fal
     return None
 
 
-def _xml_attribute_value(node: ET.Element, name: str) -> str | None:
-    """Read an XML attribute without falling back to element text or children.
+def _xml_setting_value(node: ET.Element, name: str) -> str | None:
+    """Read a caption setting from its attribute or named child element.
 
-    Caption font/alignment settings are native attributes. Treating a caption's
-    display text as a missing attribute value corrupts font defaults, sizes,
-    and alignment when a template omits those optional attributes.
+    Caption display text is not a setting value. In particular, never fall
+    back to node.text for optional font/alignment settings: doing so turns
+    ordinary caption text into a font name or numeric font size.
     """
     target = name.casefold()
     for key, value in node.attrib.items():
         if _local_xml_name(key) == target:
             return value.strip() or None
+    for child in list(node):
+        if _local_xml_name(child.tag) == target:
+            value = (child.text or "").strip()
+            if value:
+                return value
     return None
 
 
@@ -380,14 +385,14 @@ def _parse_sign_text_caption_item(
 ) -> SignTextCaptionItem:
     return SignTextCaptionItem(
         text=_xml_node_value(node, "Text", prefer_node_text=True) or "",
-        font_name_rtl=_xml_attribute_value(node, "fontNameRTL"),
-        font_name_ltr=_xml_attribute_value(node, "fontNameLTR"),
-        font_style_rtl=_xml_attribute_value(node, "fontStyleRTL"),
-        font_style_ltr=_xml_attribute_value(node, "fontStyleLTR"),
-        font_size_rtl=_xml_attribute_value(node, "fontSizeRTL"),
-        font_size_ltr=_xml_attribute_value(node, "fontSizeLTR"),
-        align=_xml_attribute_value(node, "Align"),
-        valign=_xml_attribute_value(node, "VAlign"),
+        font_name_rtl=_xml_setting_value(node, "fontNameRTL"),
+        font_name_ltr=_xml_setting_value(node, "fontNameLTR"),
+        font_style_rtl=_xml_setting_value(node, "fontStyleRTL"),
+        font_style_ltr=_xml_setting_value(node, "fontStyleLTR"),
+        font_size_rtl=_xml_setting_value(node, "fontSizeRTL"),
+        font_size_ltr=_xml_setting_value(node, "fontSizeLTR"),
+        align=_xml_setting_value(node, "Align"),
+        valign=_xml_setting_value(node, "VAlign"),
         source_child_index=source_child_index,
     )
 
