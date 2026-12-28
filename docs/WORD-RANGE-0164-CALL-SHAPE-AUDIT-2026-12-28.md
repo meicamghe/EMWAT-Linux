@@ -17,12 +17,12 @@ The WordXP wrapper crosswalk identifies `_Document.Range(var Start: OleVariant; 
 
 ## 2. Two path-bearing calls are AddPicture
 
-Both `0x004BE6C7` and `0x004BED60` have the same staged-argument pattern. The caller pushes the hidden InlineShape result pointer and the three optional OleVariant arguments before calling Range.Get_InlineShapes. It then pushes FileName, invokes the Range getter, and immediately invokes the returned InlineShapes receiver at +0x34. The lower arguments remain on the stack and match the Office 10 AddPicture formal argument sequence.
+Both `0x004BE6C7` and `0x004BED60` have the same staged-argument pattern. The caller pushes the hidden InlineShape result pointer and the three OleVariant arguments before calling Range.Get_InlineShapes. It then pushes FileName, invokes the Range getter, and immediately invokes the returned InlineShapes receiver at +0x34. The lower arguments remain on the stack and match the Office 10 AddPicture formal argument sequence. The exact OleVariant tag/value is not inferred from the stack shape.
 
 ### Callsite 0x004BE6C7
 
 1. `0x004BE64E`: prepare hidden result-interface output `[EBP-0x10]`.
-2. `0x004BE656–0x004BE68C`: prepare and push three OleVariant values `[EBP-0x47C]`, `[EBP-0x48C]`, and `[EBP-0x49C]`.
+2. `0x004BE656–0x004BE68C`: prepare and push three OleVariant placeholders `[EBP-0x47C]`, `[EBP-0x48C]`, and `[EBP-0x49C]`.
 3. `0x004BE68D–0x004BE69A`: retrieve TStringList item at index EBX into `[EBP-0x4A4]`.
 4. `0x004BE69D–0x004BE6A9`: convert it to WideString in `[EBP-0x4A0]`.
 5. `0x004BE6AE–0x004BE6B4`: push that WideString as FileName.
@@ -47,7 +47,9 @@ For both callsites, the Office 10 typelib crosswalk gives:
 - InlineShape IID `000209A8-0000-0000-C000-000000000046`: method index 28 is `Select`, slot `+0x8C`.
 
 Thus both path-bearing calls are confirmed as:
-`Document.Range(Start, End) → Range.Get_InlineShapes → InlineShapes.AddPicture(FileName, EmptyParam, EmptyParam, EmptyParam) → InlineShape.Select`.
+`Document.Range(Start, End) → Range.Get_InlineShapes → InlineShapes.AddPicture(FileName, OleVariantArg1, OleVariantArg2, OleVariantArg3) → InlineShape.Select`.
+
+The three OleVariant placeholders are prepared through helper `0x00403550`. Their exact variant tag/value is intentionally not called `EmptyParam` until the newly added helper trace resolves that helper's implementation and caller conventions.
 
 ## 3. The other four calls are collection/count/item consumers, not AddPicture
 
