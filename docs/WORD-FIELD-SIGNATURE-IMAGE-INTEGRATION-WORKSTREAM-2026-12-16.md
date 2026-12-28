@@ -932,3 +932,29 @@ The earlier section above correctly described `FillImageField` as a field-result
 The apparent argument mismatch at `Range +0x164` is resolved by the caller's staged stack: the AddPicture hidden result pointer, three `EmptyParam` optional arguments, and FileName path are pushed before the Range getter's own output pointer. The getter consumes only its own output pointer; the lower staged arguments remain for the immediate InlineShapes.AddPicture call. Office 10 WordXP.pas confirms Range IID `0002095E-0000-0000-C000-000000000046` method index 82, InlineShapes IID `000209A9-0000-0000-C000-000000000046` method index 6, and InlineShape IID `000209A8-0000-0000-C000-000000000046` method index 28.
 
 This resolves the native Word insertion API, but not the final Linux mapping. The selected Word Range derives from a same-document field/shape scan; the matching Writer TextFrame/graphic still requires an explicit same-document identity join. Keep automatic graphic mutation fail-closed.
+
+## 2026-12-28 — superseding native trace and Linux implementation checkpoint
+
+This addendum supersedes earlier statements in this workstream where the new native evidence below is more specific. It does not close Issue #31 or authorize Writer mutation.
+
+### Newly established Windows-native behavior
+- `GetXmlFieldInfo` contains a typed WordXP Range → InlineShapes → AddPicture sequence, followed by InlineShape.Select. This establishes a native Word picture-insertion callsite; it does not prove that every external `signData` segment reaches this callsite or identify its Writer counterpart.
+- `ProcessWords` creates ImageEnIO, attaches a bitmap, sets DPI from its parameter, and calls `TImageEnIO.SaveToFileJpeg` with the generated path. This establishes Windows caption-rasterization output as JPEG. It does not establish Linux rasterizer parity.
+- `letterImages` follows a separate raw string-buffer-to-file helper path. Its encoding/serialization format remains unproven and must not be treated as signData or JPEG by assumption.
+- `StrToAlign` selection indices, accepted-path indices, original XML child indices and compact non-empty caption indices are distinct. None is signer identity.
+
+### Linux state and fail-closed boundary
+- Decoded eligible signData payloads are staged in a private office-session directory with exact source-segment metadata and filesystem checks.
+- The staged `.jpg` suffix is only a native-compatible temporary filename convention; staging does not prove the bytes are JPEG.
+- A separate rasterized output is required by the guarded Writer graphic-update path. No production Linux rasterizer currently creates that output.
+- Writer graphic updates remain skipped unless a same-document exact mapping to a verified Writer destination exists. No signer mapping may be inferred from order, size, index, image enumeration or visual position.
+
+### Exact-head CI snapshot
+On PR #81 head `12f251a8370e8d8969617670cbf1cc76998d2bc9`, the signature contract, Python bridge, UNO integration, WordXP dispatch/COM, FieldId and ImageEnIO/Range trace workflows listed in [the current status](CURRENT-STATUS-2026-12-28.md) passed. The full signature XML trace was still in progress at the last poll. Debian/offline package jobs were intentionally skipped. Re-query Actions before updating this statement.
+
+### Remaining proof required
+1. Finish native XML trace and identify the actual AddPicture filename/Range provenance.
+2. Obtain a paired same-document fixture containing non-empty signData and expected Word/Writer result.
+3. Establish exact field/Range/InlineShape-to-Writer graphic anchor mapping without positional inference.
+4. Implement and validate Linux rasterization against the Windows ImageEnIO behavior.
+5. Pass rollback, multi-signer, missing-image, no-image signer, read-only and save/reopen acceptance before enabling mutation.
