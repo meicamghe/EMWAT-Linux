@@ -317,3 +317,20 @@ Evidence:
 - `WORD-SIGNTEXT-IMAGEENIO-AND-LETTERIMAGES-PATH-SEPARATION-2026-12-28.md`.
 
 No Writer graphic mutation or signer-image association is authorized by this correction.
+
+
+## 2026-12-28 producer collection interface refinement
+
+The latest producer-side trace further narrows the independent `letterImages` path:
+
+- `SeparteImages` constructs a collection consistent with `TXMLFieldsType` / `IXMLFieldsType`.
+- Its interface VTable calls map to the known collection methods: Add at `+0xC0 → 0x00478338`, Insert at `+0xC4 → 0x004783DC`, and the collection's `Get_Id` slot at `+0xC8 → 0x00478444` (the TD32 label/body semantic caveat remains as documented in the root-interface crosswalk).
+- `LoadDocument` passes the returned collection to the root `TXMLWorddocumentType` interface at `+0x68`.
+- The root interface's verified `Get_Fields` accessor is at `+0xBC` and returns `IXMLFieldsType`. The paired `+0x68` call is therefore a strong candidate for the `Fields` property setter, but the helper thunk `0x0044B568` still needs its exact XMLRTL method contract before this is stated as a closed setter identity.
+
+This confirms the producer's returned object is the native XML fields collection family and strengthens the candidate chain:
+
+`letterImages → SeparteImages → IXMLFieldsType collection → root XML document +0x68 → no-signData GetCaptionItemFont/GetXmlFieldInfo candidate`.
+
+The final consumer join is still open. In particular, the viewer virtual `+0x38` used by the no-signData branch has not been assigned a verified method name, and its result has not yet been tied to the exact `TStringList` filename receiver passed to `GetXmlFieldInfo` / `InlineShapes.AddPicture`. Do not claim that every letterImages item is inserted as one Word InlineShape, or that it maps to a particular Writer graphic. Keep `letterImages` separate from `signData`; keep production Writer mutation fail-closed.
+
