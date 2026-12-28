@@ -205,3 +205,10 @@ For integration SHA `428f1c902e9bc1b8acc6bed60fd8a3b08ba25b8b`, the latest pull-
 Dated source/test findings were posted to #33 (comment 8145899936), #35 (8145900627), #39 (8145901347), and #41 (8145902065). None of these issues was closed. This supersedes the earlier triage sentence that said their source implementations had not yet been revalidated; the target-VM acceptance gates above remain open.
 
 The four focused fix branches are not to be merged blindly: they are historical/diverged work branches. The audited implementation is present in the integration tree; validate current PR ancestry and release-branch CI before any merge or closure decision.
+
+
+## Exact PR-head correction — 2026-12-28 (supersedes earlier head snapshots above)
+
+A fresh GitHub PR read after the later documentation corrections reports PR #81 at head `48eaa2a88b153cd0332c1e3184616cf248c59f7c`, base `integration/reconcile-main-20261215`, state open, Draft, unmerged, and `mergeable=true`. This supersedes the older PR head values and workflow snapshots earlier in this document. The immediately preceding head `df6c23a1fb2d6973088518948fe9d1e786ff5897` had 11 pull-request workflows queued/pending and both package-producing workflows intentionally skipped; those queued results are not validation of the newer documentation-only head. The exact-head workflow query for `48eaa2a88b153cd0332c1e3184616cf248c59f7c` returned no runs at the time of this update. Do not claim exact-head CI green until fresh runs complete. No package or release was built.
+
+The 2026-12-28 native signData raster trace was also corrected: `ProcessWords` invokes ImageEn `TImageEnIO.LoadFromFileAuto` (dynamic method ID -20) after attaching the newly created TBitmap and before caption drawing/JPEG output. The accepted source image is therefore loaded before caption rendering. This supersedes earlier notes that source-pixel loading was not identified. It does not close Linux rasterizer parity or the accepted-path occurrence → Word InlineShape → Writer graphic-anchor mapping. Automatic Writer mutation remains disabled.
