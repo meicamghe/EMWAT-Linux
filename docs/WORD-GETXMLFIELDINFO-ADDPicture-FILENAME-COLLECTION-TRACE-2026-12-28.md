@@ -8,7 +8,12 @@
 - Trace head: `d7f9fe7c399b0c98bdd22354b2fd7e6043282156`
 - Workflow conclusion: success; all 31 steps completed.
 - Artifact: `18031027661` (`emwat-signature-xml-trace`).
-- Relevant files in the artifact:
+- Independent confirmation on the later PR head:
+  - Workflow: `52251699912`
+  - Head: `356de87a0ee576904f1b2770e06fc32e0fab8d86`
+  - Artifact: `18030999187` (`emwat-word-field-refresh-trace`)
+  - Files: `procedure-004BCA88-GetXmlFieldInfo.md`, `runtime-helper-and-consumer-windows.md`, and `native-string-runtime-imports.md`.
+- Relevant files in the primary artifact:
   - `range-addpicture-arguments/GetXmlFieldInfo-complete.md`
   - `range-addpicture-arguments/GetCaptionItemFont-complete.md`
   - `procedure-004C0410.md` (`AddImagesToDoc`)
@@ -16,7 +21,7 @@
   - `twordviewer-field-refs.md`
   - `viewer-interface-field/viewer-field-40-48-read-write.md`
 
-The trace is static x86/Delphi analysis. It is not a same-document runtime capture and does not establish a Writer graphic anchor.
+The traces are static x86/Delphi analysis. They are not a same-document runtime capture and do not establish a Writer graphic anchor.
 
 ## Confirmed AddPicture filename dataflow inside GetXmlFieldInfo
 
