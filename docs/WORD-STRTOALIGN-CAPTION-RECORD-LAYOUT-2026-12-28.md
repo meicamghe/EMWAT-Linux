@@ -15,6 +15,9 @@
 - TCaptionItem consumer trace workflow: `52252634021`
 - Consumer trace head: `0ec97246d1a2d4a30df033f53f666b20c0f4ef13`
 - Consumer trace artifact: `18032407737` (`emwat-captionitem-record-contract`), containing `procedure-004C2B20.md` (`GetCaptionItems`), `procedure-004C436C.md` (`EmbedTextToImage`), and the symbol index.
+- Dynamic-array RTTI trace workflow: `52252960823`
+- RTTI trace head: `0703aeeb332519e6be336ad14e52cbc160878ad9`
+- RTTI trace artifact: `18033615766` (`emwat-signature-strtoalign-range-trace`), including the raw bytes at `0x004B09B8`.
 
 The field-reference scan returned zero class methods for `TCaptionItem`; that is expected for a record type and is not evidence that the record has no fields.
 
@@ -40,7 +43,7 @@ The body uses these separately while traversing XML interfaces: it obtains XML o
 
 ## Caption output record size and observed fields
 
-The dynamic-array output built by `StrToAlign` is addressed with a 0x20-byte record stride. The disassembly repeatedly computes `index * 4` and then uses an x86 scaled index of 8, i.e. `index * 0x20`. `ProcessWords` uses the same stride when reading these records.
+The dynamic-array output built by `StrToAlign` is addressed with a 0x20-byte record stride. The disassembly repeatedly computes `index * 4` and then uses an x86 scaled index of 8, i.e. `index * 0x20`. `ProcessWords` uses the same stride when reading these records. Raw Delphi RTTI at `0x004B09B8` independently identifies the array as `TCaptionItems`, with element size `0x20` and element-type information pointer `0x004B08AC`. This confirms the 32-byte stride from type metadata, not just address arithmetic.
 
 Observed record offsets:
 
