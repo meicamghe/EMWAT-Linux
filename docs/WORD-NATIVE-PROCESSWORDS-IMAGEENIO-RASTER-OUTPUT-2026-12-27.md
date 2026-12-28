@@ -58,3 +58,13 @@ See `docs/WORD-NATIVE-SIGNDATA-TO-PROCESSWORDS-TEMP-PATH-CHAIN-2026-12-27.md` fo
 Do not change `LibreOfficeAdapter._apply_staged_signature_graphics` yet. The staged `signData` bytes are input to a transformation, not necessarily the final Writer image bytes: native `ProcessWords` explicitly attaches a `TBitmap` and writes a new JPEG. Reproducing or bypassing that transformation without identifying the bitmap producer risks displaying raw source bytes or the wrong raster. Keep Writer graphic mutation fail-closed until the native bitmap/output and document-anchor crosswalk are both proven.
 
 No application code was changed. No package or release was built. PR #81 remains Draft/open/unmerged.
+
+
+## Superseding source-load and Word insertion crosswalk (2026-12-28)
+
+The earlier scope-limit statements above that the bitmap source or Word picture consumer were not identified are superseded by later exact traces:
+
+- `ProcessWords` calls ImageEn dynamic method ID `-20` at `0x004C4EFE`; the RTL dispatcher is `@System@@CallDynaInst`, and the dynamic signature crosswalk identifies it as `TImageEnIO.LoadFromFileAuto(const FileName: WideString): Boolean`. It loads the accepted signData temporary path into the attached bitmap before caption drawing. The same path is subsequently passed to `TImageEnIO.SaveToFileJpeg`.
+- The same accepted-path `TStringList` local is passed from `GetCaptionItemFont` to `GetXmlFieldInfo` at `0x004C2329`. `GetXmlFieldInfo` enumerates that list and passes each path to the proven `Document.Range → Range.Get_InlineShapes → InlineShapes.AddPicture` sequence at `0x004BED60/0x004BED74`.
+
+This closes the native signData path-to-Word-AddPicture chain at the file/list level. It does not prove pixel-identical Linux rasterization, the exact successful Range bounds for each image, one-to-one behavior in every real Almas document, or the Word InlineShape/Range → Writer graphic anchor association. Signer identity remains dependent on explicit same-document metadata and exact anchor association. Keep production Writer mutation fail-closed.
