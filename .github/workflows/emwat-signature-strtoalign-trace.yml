@@ -54,6 +54,17 @@ jobs:
           python tools/trace_td32_callers.py analysis-input/EmwatMethods.bpl1 0x004C436C parallel-re/signature-strtoalign/EmbedTextToImage-callers.md
           python tools/trace_td32_procedure.py analysis-input/EmwatMethods.bpl1 0x004C2DE0 parallel-re/signature-strtoalign/GetImageResolution-procedure.md --skip-data
           python tools/trace_td32_callers.py analysis-input/EmwatMethods.bpl1 0x004C2DE0 parallel-re/signature-strtoalign/GetImageResolution-callers.md
+      - name: Trace ProcessWords text measurement and placement helpers
+        shell: bash
+        run: |
+          set -euo pipefail
+          for target in 0x004C49EC 0x004D2EB4 0x0040454C 0x0040455C 0x00404564 0x00404574 0x00404654; do
+            addr=${target#0x}
+            python tools/trace_pe_target.py analysis-input/EmwatMethods.bpl1 "${target}" "parallel-re/signature-strtoalign/processwords-helper-${addr}.md" 1200 ret
+            python tools/trace_td32_callers.py analysis-input/EmwatMethods.bpl1 "${target}" "parallel-re/signature-strtoalign/processwords-helper-callers-${addr}.md"
+          done
+          python tools/scan_pe_pointer_refs.py analysis-input/EmwatMethods.bpl1 0x004C49EC parallel-re/signature-strtoalign/ProcessWords-text-measure-helper-refs.md
+          python tools/scan_pe_pointer_refs.py analysis-input/EmwatMethods.bpl1 0x004D2EB4 parallel-re/signature-strtoalign/ProcessWords-text-extent-helper-refs.md
       - name: Trace record, Variant, and OleVariant helpers
         shell: bash
         run: |
