@@ -73,7 +73,7 @@ jobs:
           python tools/scan_pe_pointer_refs.py analysis-input/EmwatMethods.bpl1 0x00882B6A parallel-re/signature-strtoalign/TCaptionItem-debug-type-table-refs.md
           python tools/trace_pe_target.py analysis-input/EmwatMethods.bpl1 0x004B09B8 parallel-re/signature-strtoalign/TCaptionItem-dynarray-typeinfo.md 256 ret
           python tools/scan_td32_indirect_vtable_calls.py analysis-input/EmwatMethods.bpl1 parallel-re/signature-strtoalign/WordXP-range-and-textframe-slots.md 0x34 0x50 0x88 0x90 0x164 0x180 --modules=ScanRequestXML
-          python tools/decode_pe_strings.py analysis-input/EmwatMethods.bpl1 0x004C2D3C 0x004C2D4C 0x004C2D68 0x004C2D74 0x004C2D84 0x004C2D94 0x004C2DA4 0x004C2DB8 0x004C2DC8 0x004C2DDC 0x004C4250 0x004C4274 0x004C42D0 0x004C2718 0x004C287C 0x004C289C > parallel-re/signature-strtoalign/TCaptionItem-style-string-constants.md
+          python tools/decode_pe_strings.py analysis-input/EmwatMethods.bpl1 0x004C2D3C 0x004C2D4C 0x004C2D68 0x004C2D74 0x004C2E70 0x004C2E88 0x004C2EA4 0x004C2EBC 0x004C2ED0 0x004C2EEC 0x004C2D84 0x004C2D94 0x004C2DA4 0x004C2DB8 0x004C2DC8 0x004C2DDC 0x004C4250 0x004C4274 0x004C42D0 0x004C2718 0x004C287C 0x004C289C > parallel-re/signature-strtoalign/TCaptionItem-style-string-constants.md
           python - <<'PY'
           from pathlib import Path
           import pefile
