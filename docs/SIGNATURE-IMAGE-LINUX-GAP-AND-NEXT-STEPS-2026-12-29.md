@@ -112,3 +112,17 @@ A headless UNO prototype now proves that the already-installed LibreOffice runti
 The prototype produced a valid 760×260 JPEG (6,966 bytes) containing both the signature-like bitmap and the RTL caption. A gated integration test, `test_draw_uno_can_rasterize_signature_bitmap_with_rtl_caption`, has been added to `python/tests/test_libreoffice_integration.py` to preserve this capability in the real UNO test lane.
 
 This is a feasibility result, not a production rasterizer: it does not yet reproduce ImageEn/VCL wrapping, baseline placement, DPI/font scaling, or the native per-caption layout. The test container lacks B Nazanin, B Titr and Times New Roman, so the prototype used DejaVu Sans; final font resolution must honor the optional installed fonts. No automatic Writer mutation was enabled.
+
+
+## 2026-12-29 ImageEn resolution, font scale and wrap-record trace
+
+The new ImageEn/VCL crosswalk closes the resolution and font-scale inputs needed by a Linux rasterizer:
+
+- Do not confuse `TWordViewer.GetImageResolution` at `0x004C2DE0` with image DPI. Its string table is `right`, `center`, `left`, `top`, `middle`, `bottom`; it returns alignment ordinals 1–6 for `StrToAlign`.
+- `EmbedTextToImage` at `0x004C436C` separately calls GEAR32PD `IG_image_resolution_get` and `IG_image_resolution_set` through helpers `0x004AFE88`, `0x004AFF08` and `0x004AFF10`. It normalizes X/Y resolution: unit code 2 divides by 39.37, unit code 4 divides by 0.3937, then writes normalized unit code 3 (inches/DPI). A positive getter status or X-DPI above 3600 zeros the output scalar; `GetCaptionItemFont` skips `ProcessWords` when that scalar is zero.
+- The normalized X-DPI scalar is passed into `ProcessWords`; its tail calls `TIOParamsVals.SetDpi` (IAT `0x00630ECC`) before `SaveToFileJpeg`.
+- `ProcessWords` obtains the source bitmap width and height through the `TWordViewer` image-view object at `+0x44`. At `0x004C4E27–0x004C4E2F` it computes `scale = image_width_px / dpi` and stores it as binary32 `Single`. That value is passed to `GetCaptionItems`, where the selected XML font size is multiplied by the `Single` and rounded with Delphi `System.Round`. The new `native_caption_font_scale(image_width_px, dpi)` helper mirrors this calculation; `normalize_gear32pd_resolution` mirrors the two observed unit conversions and invalid-resolution guard.
+- The wrap builder uses `TBitmap.GetCanvas`, `TCanvas.SetFont`, `TCustomCanvas.TextWidth` and `TextHeight`. `TWrapRecord` has a cached height at `+0`, a 12-byte `TLine` dynamic-array entry at `+4`, and an 8-byte `TStrPart` entry at `+8`; each line entry carries a pointer to its per-line parts. The part record's `+4` is a UnicodeString pointer; its first dword carries the observed classification/width state. Empty text children are skipped while the source child index remains distinct from the compacted caption-array index.
+- The final canvas draw dispatch at VMT offset `+0x90` has the argument shape of `TCanvas.TextOut`, but its exact VCL slot name remains a candidate pending the VCL graphics VMT crosswalk. The line/word measurements and font scale are now bounded; exact baseline placement and the complete text-run classification are still open.
+
+The UNO Draw feasibility test currently exports at 96 DPI by default (JFIF density 96×96). A production renderer must preserve the native source DPI as well as the original pixel dimensions; the test does not yet prove the final DPI metadata rewrite or ImageEn/VCL pixel parity. No automatic Writer mutation is enabled.
