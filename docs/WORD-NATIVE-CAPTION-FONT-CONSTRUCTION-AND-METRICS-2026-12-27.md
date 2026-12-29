@@ -21,7 +21,7 @@ The helper:
 5. Reads the current font size. If it is zero, substitutes 8. It multiplies that integer size by the supplied floating-point scale factor, converts the result to an integer, and sets the font size.
 6. Returns the configured font object to the caller, which assigns it to the bitmap Canvas using the exact VCL import `TCanvas.SetFont(TFont)`.
 
-This proves the native rasterizer does not simply use a fixed font. It constructs a font per caption/layout mode, with a Tahoma fallback, optional bold/italic/underline flags, and a scaled point-size-like integer passed to VCL.
+This proves the native rasterizer does not simply use a fixed font. It constructs a font per caption/layout mode, with a Tahoma fallback, optional bold/italic/underline/strikeout flags, and a scaled point-size-like integer passed to VCL.
 
 ## Text layout
 
@@ -33,7 +33,7 @@ A correct Linux equivalent must use the selected RTL/LTR font name (including th
 
 ## Limits
 
-The 32-byte record's exact named field offsets, mode-byte semantics, source of the scale factor, precise pixel/DPI relationship, and font fallback behavior across Windows/LibreOffice remain unresolved. Do not equate the mode byte to RTL or LTR beyond the observed two-pair selection. No signer identity or Word-to-Writer image anchor mapping is established.
+The 32-byte record's mode-byte semantics, source of the scale factor, precise pixel/DPI relationship, and font fallback behavior across Windows/LibreOffice remain unresolved. Its RTTI field offsets are separately documented in `WORD-SIGNTEXT-RASTERIZER-AND-DIRECTION-CONTRACT-2026-12-29.md`. Do not equate the per-fragment mode byte to RTL or LTR beyond the observed two-pair selection. No signer identity or Word-to-Writer image anchor mapping is established.
 
 No application code was changed. No package or release was built.
 
@@ -43,3 +43,8 @@ No application code was changed. No package or release was built.
 The refreshed complete `GetCaptionItems` disassembly (`0x004C2B20–0x004C2DDF`, workflow run `52527656538`) adds a fourth explicit style lookup omitted from the earlier summary: `strikeout`. The routine checks the exact string keys `bold`, `italic`, `underline`, and `strikeout`; when present, it ORs the corresponding style bit into the current font-style byte. The observed bit values are 1, 2, 4, and 8 respectively. The selected font-name fallback remains `Tahoma`; a zero font-size is replaced by 8 before multiplication by the supplied scale and Delphi integer rounding.
 
 The `TDirection` RTTI enum is separately confirmed as `dUnknown=0`, `dRTL=1`, `dLTR=2`. `GetCaptionItems` chooses the alternate font name/size pair only when its mode byte equals 2; all other values use the first pair. The mapping of those record offsets to named RTTI properties is not yet fully proven, so the enum confirmation must not be used to overstate the exact field-offset mapping.
+
+
+## 2026-12-29 documentation consistency check
+
+The complete style-key trace and focused regression `test_native_font_style_words_are_case_insensitive_substrings` establish all four native style keys: `bold`, `italic`, `underline`, and `strikeout` (bits `0x01`, `0x02`, `0x04`, `0x08`). Earlier wording that listed only bold/italic/underline was incomplete and is corrected above. The focused regression also confirms the `dUnknown=0` fallback selects the RTL triplet in the current resolver; see `test_native_font_defaults_and_unknown_direction_select_rtl`. This does not resolve the caller-side semantic mapping of the incoming direction argument, so do not infer direction from a Word Fields index.
