@@ -126,3 +126,18 @@ The new ImageEn/VCL crosswalk closes the resolution and font-scale inputs needed
 - The final canvas draw dispatch at VMT offset `+0x90` has the argument shape of `TCanvas.TextOut`, but its exact VCL slot name remains a candidate pending the VCL graphics VMT crosswalk. The line/word measurements and font scale are now bounded; exact baseline placement and the complete text-run classification are still open.
 
 The UNO Draw feasibility test currently exports at 96 DPI by default (JFIF density 96×96). A production renderer must preserve the native source DPI as well as the original pixel dimensions; the test does not yet prove the final DPI metadata rewrite or ImageEn/VCL pixel parity. No automatic Writer mutation is enabled.
+
+
+
+## Exact-head correction: caption and wrapping record types (2026-12-29)
+
+The earlier provisional layout notes above are superseded by the completed typed RTTI/StrToAlign crosswalk on the same investigation line:
+
+- `TCaptionItem` is exactly 0x20 bytes. Its final member at `+0x1C` is `Text` (UnicodeString); it is not an unnamed/reserved dword.
+- `TWrapRecord` is 12 bytes: `LineHeight` at `+0x00`, `Words` dynamic array at `+0x04`, and `Lines` dynamic array at `+0x08`.
+- `TWord` elements are 12 bytes (`NewLine` +0, `FText` +4, `SParts` +8); `TLine` elements are 8 bytes (`LineWidth` +0, `LParts` +4); `TStrPart` elements are 8 bytes (`dir` +0, UnicodeString `Text` pointer +4).
+- These layouts close the record schema and array-stride uncertainty, but do not decode all delimiter/classification semantics, line-height accumulation, or the Canvas virtual draw target at `+0x90`.
+
+The exact PR-head trace also confirms the GEAR helper import names: `0x004AFE88` is `IG_load_file`, `0x004AFF08` is `IG_image_resolution_get`, `0x004AFF10` is `IG_image_resolution_set`, and `0x004AFEB8` is `IG_image_delete`. The decorated TD32 labels at the first and last addresses disagree with their IAT targets; use the imported target names. The GEAR unit-enum/version and full rational-denominator contract remain open.
+
+The active implementation blockers are therefore not the caption/wrap record sizes or the native JPEG path identity. They remain: (1) reproduce the native token classification, line geometry and Canvas drawing operation with correct RTL/font/DPI behavior; (2) resolve the path-indexed caption-child collection semantics; and (3) prove the exact Word InlineShape occurrence to Writer graphic anchor join for each accepted segment. The current Linux package still does not populate `rasterized_path` through a production-equivalent rasterizer, and automatic SignData graphic mutation remains disabled.
