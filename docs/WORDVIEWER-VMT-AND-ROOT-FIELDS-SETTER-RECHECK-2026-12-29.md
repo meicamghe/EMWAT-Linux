@@ -56,7 +56,7 @@ The address is therefore not confirmed as a directly called procedure by this ev
 - Keep the `letterImages` consumer-to-viewer-method join provisional.
 - Do not infer signer identity, image identity, or Writer anchor identity from this VMT slot.
 - Keep production Writer graphic mutation fail-closed.
-- The independent `signData → ImageEnIO.LoadFromFileAuto → caption drawing → JPEG save` path remains distinct from the `letterImages` TIFF path.
+- The independent signData path remains distinct from the `letterImages` TIFF path. Its `TImageEnIO` dynamic call at selector `-20` is not yet named; do not identify it as `LoadFromFileAuto` until the matching `PKIECtrl23.bpl` dynamic-method metadata or a runtime trace confirms the method.
 - The native caption rasterizer and exact Word Range/Writer anchor association remain open.
 
 ## Next bounded targets
