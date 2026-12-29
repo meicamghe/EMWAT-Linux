@@ -1760,6 +1760,11 @@ class LibreOfficeIntegrationTests(unittest.TestCase):
                     insertion.expected_anchor_offset,
                     expected_field_end,
                 )
+                self.assertEqual(
+                    insertion.inserted_anchor_offset,
+                    expected_field_end,
+                )
+                self.assertTrue(insertion.graphic_name)
 
                 after = adapter.inspect_document(handle)
                 self.assertEqual(len(after.graphic_object_details), 1)
