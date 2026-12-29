@@ -147,3 +147,8 @@ The native `0x400` gate is confirmed to count the final UnicodeString returned b
 ### Exact-head run status
 
 On source head `459a0a197801dae2c7daa14b19e6200a346c6014`, XML trace `52585512361`, ImageEnIO/VCL crosswalk `52585512427`, StrToAlign/Range trace `52585512380`, focused signature tests `52585512867`, Python bridge `52585512292`, and LibreOffice UNO `52585512418` all completed successfully. The focused signature suite reports 147 passed; UNO reports 56 tests; the bridge reports 576 tests with 20 optional skips and 18 metadata diagnostics passed. Debian package and Ubuntu offline-installer workflows were skipped. These are source-head validation results, not a claim of visible signature output or production rasterizer parity.
+
+
+### Follow-up correction: UTF8Decode thunk is resolved
+
+The XML artifact's import crosswalk also resolves helper `0x00401488`: its exact thunk jumps through IAT `0x0062EC14`, whose symbol is `rtl230.bpl!System.UTF8Decode(AnsiString)`. Therefore the final URL-form branch sequence is more specific than the initial bounded note above: after the percent decoder's AnsiString → UnicodeString conversion and `Trim`, the value is converted back to AnsiString, passed through `UTF8Decode` to a WideString, and converted to the final UnicodeString through `0x00401350 = System.UStrFromWStr`. This closes the helper identity; it still leaves the active ANSI code page used by the two AnsiString conversions and malformed UTF-8 behavior to be measured or recovered. Do not remove the two code-page-sensitive round trips when implementing parity.
