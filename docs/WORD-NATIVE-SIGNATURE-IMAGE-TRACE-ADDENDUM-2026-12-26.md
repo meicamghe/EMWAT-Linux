@@ -487,3 +487,16 @@ Two completed exact-head artifacts add useful separation between the XML configu
 Artifacts: emwat-explicit-fieldid-contract (run 52569193004), emwat-fieldid-dom-crosswalk (run 52569193167), emwat-twordviewer-vmt-slot-trace (run 52569193070), and emwat-wordxp-com-helper-trace (run 52569193379), all on PR head 3ffa2e6c64d797d80cc00131c7a81c3478f5afbe.
 
 **Boundary:** this narrows XML FieldId storage and TWordViewer construction, but does not close the signData segment → native rasterizer → Word InlineShape → Writer graphic occurrence join. No production renderer, automatic Writer mutation, package, or release was changed.
+
+## Exact-head WordXP interface-slot reuse boundary — 2026-12-29
+
+The exact-head WordXP COM helper artifact (run 52570424376, artifact 18166286016) adds an important guard against assigning a COM method name from a displacement alone:
+
+- A new all-module scan finds calls through slot +0x2EC in WordXP Document Protect/Unprotect wrappers, TWordViewer.FillImageField (0x004BC577), and TWordViewer.GetXmlFieldInfo (0x004BE7A9 and 0x004BEE6A), as well as other Word/Excel wrapper families. The two GetXmlFieldInfo calls use the separately stored EDX receiver at [EBP-0x4], while the IXMLFieldType interface is held separately at [EBP-0x8] and uses its own nearby slots. The FillImageField call uses a different incoming interface receiver from the GetXmlFieldInfo EmwatDocument receiver.
+- Slot +0x2F0 is likewise shared across Word Document and other interface families; in FillImageField the +0x2F0 and +0x2EC calls are made on the same incoming interface receiver but with different argument shapes. This is not sufficient to label either call as a Word Field property/method without the exact interface table.
+- The Office 10 WordXP typelib crosswalk confirms the previously identified Range.Get_InlineShapes (+0x164) and InlineShapes.AddPicture (+0x34) slots, but it does not license assigning +0x2EC/+0x2F0 to those methods or to Field.Result. The new scan contains no verified receiver-specific vtable mapping for these callsites.
+- Therefore the two +0x2EC calls inside GetXmlFieldInfo are confirmed calls on its separate EmwatDocument receiver at the image-index gate, not calls on the IXMLFieldType collection and not a proven AddPicture operation. The actual AddPicture call remains the separately verified Range.Get_InlineShapes → InlineShapes.AddPicture path.
+
+Artifacts: emwat-wordxp-com-helper-trace (run 52570424376), emwat-word-field-refresh-trace (run 52570424447), and the all-module WordXP slot scan. All source artifacts are from PR head f99fc900300424a4a3c8b6f62a6f7ef70016c24a.
+
+**Boundary:** this resolves receiver separation and prevents a false slot-name attribution. It does not resolve the EmwatDocument +0x2EC target, the FillImageField interface +0x2EC/+0x2F0 targets, the JPEG filename handoff, or the Writer graphic anchor. No production change follows.
