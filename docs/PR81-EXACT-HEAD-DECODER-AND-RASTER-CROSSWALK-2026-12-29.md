@@ -196,3 +196,10 @@ This confirms the native chain `TBitmap → TCanvas/font/text metrics + canvas v
 ## Exact-head validation update
 
 On head `4484833cb570cb7dcf7f0901130571d32e2f4455`, ImageEnIO trace `52590813646`, StrToAlign/Range trace `52590813562`, Word field refresh trace `52590813690`, WordXP COM helper trace `52590813557`, focused signature tests `52590813573`, Python bridge `52590813727`, UNO `52590813667`, FieldId DOM `52590813783`, explicit FieldId `52590813628`, WordXP dispatch `52590813846`, and TWordViewer VMT `52590813615` completed successfully. XML field trace `52590813643` was still running at the latest poll (step 16 of 36 completed; step 17 active). Debian package and Ubuntu offline-installer workflows were skipped. These results validate static trace jobs and tests only; they do not establish visible signature output in a fresh Linux deployment.
+
+
+### Font-record to VCL font-object preparation — helper `0x004C2B20`
+
+A further read of the exact-head ImageEnIO artifact's `helper-004C2B20.md` closes the input side of the canvas font selection. `0x004C2B20` copies an eight-DWORD style record from its caller, constructs a graphics font object using class reference `0x0062FB64` and constructor helper `0x004044FC`, then applies the record's font name and numeric/style attributes before returning the font object used by `TCanvas.SetFont`.
+
+The embedded constants and branches show a default font name `Tahoma` when the supplied name is empty, plus explicit recognition of `bold`, `italic`, `underline`, and `strikeout`. The routine also derives a scaled numeric font size from the record and its incoming scale factor. The helper IDs used for individual property writes are not yet independently crosswalked to every TFont setter, so the exact internal field-to-property mapping remains bounded rather than fully named. This is native font-object preparation evidence; it does not prove that the Linux host has the same font metrics, glyph fallback, shaping or pixel output.
