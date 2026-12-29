@@ -725,6 +725,14 @@ jobs:
                   str(binary), hex(target),
                   f"parallel-re/signature-xml/viewer-interface-field/{label}-callers-{safe}.md",
               ], check=False)
+              # These interface entries are compiler adjustment thunks, not
+              # TD32 procedure starts. Follow their PE jump/import targets.
+              subprocess.run([
+                  sys.executable, "tools/trace_pe_target.py",
+                  str(binary), hex(target),
+                  f"parallel-re/signature-xml/viewer-interface-field/{label}-pe-target-{safe}.md",
+                  "96", "ret",
+              ], check=False)
           out.write_text("\\n".join(rows), encoding="utf-8")
           PY
 
