@@ -46,3 +46,22 @@ A Unicode-aware Linux word-break implementation would not automatically reproduc
 4. Writer placement separately from raster output.
 
 No production change is authorized by this trace alone. Keep the current image mutation fail-closed until the field-to-JPEG-to-Writer mapping is independently proven.
+
+
+## GetCaptionItemFont path-list versus signText selector — exact call-frame proof
+
+The exact `GetCaptionItemFont` procedure trace (`0x004C19C0–0x004C25xx`) resolves the two selectors passed to `StrToAlign` as genuinely independent:
+
+1. A local `TStringList` is created at `0x004C1AC7`. Successful `PrintWordDoc` results are appended as temporary file paths through the list's `+0x3C` method callsites (`0x004C1C01` and `0x004C1CD2`).
+2. The later path loop obtains list Count through slot `+0x14` at `0x004C207E`, resets `EBX` to zero at `0x004C2090`, and obtains the current path through slot `+0x0C` at `0x004C209F`.
+3. Separately, the earlier XML scan saves the selected signText item index in local byte `[EBP-0x2A]` at `0x004C201A`.
+4. At the `StrToAlign` call (`0x004C2156`), the caller sets `ECX=EBX` (current generated-path-list index) and `EDX=[EBP-0x2A]` (previously selected signText item index).
+
+The registers are not aliases: between saving `[EBP-0x2A]` and the call, `EBX` is overwritten with an interface pointer and then reset to zero for the separate TStringList traversal. `StrToAlign` stores the two inputs separately (EDX in EBX; ECX in `[EBP-0x05]`).
+
+Therefore:
+- EDX selects the matched signText item.
+- ECX selects the generated temporary-path list entry and its corresponding path-specific nested caption collection.
+- The original child index within that nested collection remains distinct from the compacted non-empty caption-record index.
+
+This proves the selector separation, but the TStringList itself stores filenames, not an explicit original Word Fields index. The exact reverse join from each compact path-list entry to the original Word field must be reconstructed from the successful `PrintWordDoc` producer order and its field index; it must not be inferred from the signData segment ordinal. No production mapping change is made here.
