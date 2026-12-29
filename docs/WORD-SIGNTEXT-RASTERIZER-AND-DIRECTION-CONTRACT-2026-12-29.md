@@ -4,6 +4,9 @@
 
 - PR: #81
 - Analysis sources: GitHub Actions artifacts from the successive exact PR heads `61325236ced51068954e523046f6bff2c7db4d56` and `5f86fcd6aa3fe9a09c389468bf06876f90e98ad1`
+- WordXP COM helper crosswalk artifact: `18120349479` (run `52465649650`)
+- WordXP document dispatch artifact: `18121995919` (run `52465649707`)
+- Explicit FieldId contract artifact: `18121731834` (run `52465649854`)
 - ImageEn helper crosswalk artifact: `18117923961`
 - StrToAlign / ProcessWords artifact: `18118179067`
 - Word field refresh artifact: `18118382819`
@@ -255,3 +258,29 @@ The current artifact also identifies `TWordDocument.Get_Application` and `Get_Ac
 - resolve the WordXP COM helper interfaces and the `FillImageField` argument/hidden-frame layout before implementing a Linux Range/InlineShape mapping.
 
 The WordXP COM helper workflow (run `52465649650`) and the native XML/InlineShapes/Range trace (run `52465649687`) were still running when this addendum was written. Their artifacts must be incorporated only after successful completion and inspection.
+
+
+### WordXP variant-helper resolution — exact late-bound boundary
+
+The successful WordXP COM helper crosswalk (run `52465649650`, artifact `18120349479`) resolves the previously opaque helper thunks used by the document wrappers through the authoritative Delphi BPL package import table:
+
+| Helper thunk | Resolved RTL target | Meaning at the wrapper boundary |
+|---|---|---|
+| `0x00403488` | `rtl230.bpl!System.Variants.DispInvoke` (IAT `0x0062F3E4`) | Late-bound dispatch using a `TCallDesc` and Variant arguments |
+| `0x00403510` | `rtl230.bpl!System.Variants.VarFromDisp` (IAT `0x0062F3A0`) | Convert an IDispatch interface to a Variant |
+| `0x00403528` | `rtl230.bpl!System.Variants.OleVarFromVar` (IAT `0x0062F394`) | Convert/copy a Variant to OleVariant |
+| `0x00403480` | `rtl230.bpl!System.Variants.VarClr` (IAT `0x0062F3E8`) | Clear a Variant |
+
+This resolves an important distinction in `TWordDocument.Get_InlineShapes` at `0x0042CA50`: after obtaining the document IDispatch and converting it to a Variant, the wrapper calls `DispInvoke` with a call descriptor at `0x0042CACC` and the prepared argument data. The descriptor's exact member identity/flags are not decoded by this artifact, so this note does not invent a DISPID or claim the descriptor's full semantics.
+
+By contrast, `TWordDocument.Get_Fields` at `0x0042B55C` invokes the underlying interface VMT slot `+0x80` directly. Thus Fields and InlineShapes are distinct native dispatch mechanisms even though both are Word document properties. The Range overload wrappers at `0x00431454` and `0x004314D0` use the document interface slot `+0x2C8`; the existing Office 10 typelib/callsite crosswalk above remains the authority for mapping that slot to the actual Range/InlineShapes/AddPicture sequence.
+
+The import table also distinguishes the true Delphi BPL package IAT from the PE import directory. Only the package descriptor's FirstThunk mapping is used for these resolutions. This closes the helper-thunk identity question for these four Variant operations, but not the exact call-descriptor payload or the caller-side meaning of the separate `+0x2EC` call observed in `FillImageField`.
+
+### Explicit FieldId contract rerun
+
+The latest explicit FieldId workflow (run `52465649854`, artifact `18121731834`) completed successfully and reproduced the same getter/setter asymmetry in both compiled XML object graphs:
+- WordConfig/WordResponseXML: `Get_FieldId` at `0x00479200` passes the `type` literal to helper `0x0044B4C0`; `Set_FieldId` at `0x00479284` writes using the `fieldId` literal through XML node VMT slot `+0x50`.
+- WordRequest/GScanPreview: `Get_FieldId` at `0x0061AFD0` passes `type`; `Set_FieldId` at `0x0061B054` writes `fieldId` through the same setter-side node slot.
+
+This is a repeated static mismatch, not a runtime proof that the wrong XML attribute is read in a real letter. Keep it as an unresolved native contract issue; do not make Linux read both keys opportunistically or use `type` as a fallback for `fieldId` without fixture evidence.
