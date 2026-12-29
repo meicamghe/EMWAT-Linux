@@ -35,20 +35,20 @@ jobs:
           mkdir -p parallel-re/signature-xml
           python tools/inspect_delphi_vmt_address.py analysis-input/EmwatMethods.bpl1 0x004B10A4 parallel-re/signature-xml/wordviewer-concrete-class-vmt.md
           python tools/inspect_delphi_vmt_address.py analysis-input/EmwatMethods.bpl1 0x0062EEA4 parallel-re/signature-xml/wordviewer-parent-vmt-candidate.md
-          # The current unverified candidate VMT 0x004B10A4 has raw slot
-          # +0x38 = 0x0F7C0000 in the static VMT report. Trace that exact
-          # slot value; do not substitute the unrelated 0x004C31F0 address.
-          # The inspector output remains authoritative for whether this
-          # candidate is a valid VMT and whether the slot is code-backed.
+          # The current candidate VMT 0x004B10A4 has raw slot +0x38 =
+          # 0x0F7C0000 in the static report. Trace that exact slot value;
+          # do not substitute the unrelated 0x004C31F0 address.
           python tools/trace_td32_procedure.py analysis-input/EmwatMethods.bpl1 0x0F7C0000 parallel-re/signature-xml/wordviewer-slot38-target-procedure.md
           python tools/trace_pe_target.py analysis-input/EmwatMethods.bpl1 0x0F7C0000 parallel-re/signature-xml/wordviewer-slot38-target-pe-boundary.md 16 ret
-          # Trace the class constructor/destructor and all direct constructor
-          # callers. Recover the concrete VMT only from verified object setup;
-          # do not treat the nearby class-name/header candidate as proof.
-          python tools/trace_td32_procedure.py analysis-input/EmwatMethods.bpl1 0x004D08B4 parallel-re/signature-xml/twordviewer-constructor-procedure.md
-          python tools/trace_td32_procedure.py analysis-input/EmwatMethods.bpl1 0x004D0D24 parallel-re/signature-xml/twordviewer-destructor-procedure.md
-          python tools/trace_td32_callers.py analysis-input/EmwatMethods.bpl1 0x004D08B4 parallel-re/signature-xml/twordviewer-constructor-callers.md
-          python tools/trace_td32_callers.py analysis-input/EmwatMethods.bpl1 0x004D0D24 parallel-re/signature-xml/twordviewer-destructor-callers.md
+          # Reconcile the class method-table entry and the actual constructor
+          # dispatch in LoadDocument. TD32's mangled labels disagree with the
+          # published Create/Destroy names, so trace both targets independently.
+          python tools/trace_td32_procedure.py analysis-input/EmwatMethods.bpl1 0x004D08B4 parallel-re/signature-xml/twordviewer-4d08b4-procedure.md
+          python tools/trace_td32_procedure.py analysis-input/EmwatMethods.bpl1 0x004D0D24 parallel-re/signature-xml/twordviewer-create-target-procedure.md
+          python tools/trace_td32_procedure.py analysis-input/EmwatMethods.bpl1 0x004D1148 parallel-re/signature-xml/twordviewer-destroy-target-procedure.md
+          python tools/trace_td32_callers.py analysis-input/EmwatMethods.bpl1 0x004D08B4 parallel-re/signature-xml/twordviewer-4d08b4-callers.md
+          python tools/trace_td32_callers.py analysis-input/EmwatMethods.bpl1 0x004D0D24 parallel-re/signature-xml/twordviewer-create-target-callers.md
+          python tools/trace_td32_callers.py analysis-input/EmwatMethods.bpl1 0x004D1148 parallel-re/signature-xml/twordviewer-destroy-target-callers.md
           # Resolve the root XML Fields-setter helper used by LoadDocument.
           python tools/trace_td32_procedure.py analysis-input/EmwatMethods.bpl1 0x0044B568 parallel-re/signature-xml/root-fields-setter-helper-procedure.md
           python tools/trace_pe_target.py analysis-input/EmwatMethods.bpl1 0x0044B568 parallel-re/signature-xml/root-fields-setter-helper-call-boundary.md 900 ret
