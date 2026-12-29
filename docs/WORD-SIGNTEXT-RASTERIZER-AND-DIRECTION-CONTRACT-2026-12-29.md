@@ -525,3 +525,24 @@ The same-head ImageEnIO artifact (run `52613567259`, artifact `18182334217`) ext
 - The VMT scanner labels these entries as candidates rather than fully symbol-verified VMTs: their self-pointer and parent-header structure are strong corroboration, but no TD32 symbols are available in VCL230. Do not silently promote the bitmap slot to a named API.
 
 The new evidence refines the native rendering contract: fragment width is measured and accumulated for horizontal line layout; line height is maintained as a maximum of measured fragment heights; the final text draw uses Unicode GDI `ExtTextOutW`. Bitmap geometry adjustment remains a separate step whose exact VCL method contract is still open. No Linux production rasterizer or Writer mutation was changed.
+
+
+
+## LibreOffice Draw RTL-composite feasibility boundary (2026-12-30)
+
+The real-UNO integration test `test_draw_uno_can_rasterize_signature_bitmap_with_rtl_caption` passed on code/test head `06fd5366d0079c5c34e8cc3679656e515aa02382` (UNO run `52615065172`; 56 tests total). The fixture creates a Draw page, places a vector signature-like source image, adds a Persian RTL text shape, and exports a JPEG.
+
+Observed fixture contract:
+- Page export: 760 × 260 pixels.
+- JFIF density: 96 × 96 DPI.
+- Font: DejaVu Sans (CI fallback).
+- Image and text shapes are composited into one JPEG.
+
+This is a renderer feasibility check only, not a native-equivalence result:
+- The fixture uses synthetic SVG and a fixed page/shape geometry, not an Almas SignData capture.
+- It does not derive text positions, line breaks, baseline, font/style selection, or output canvas bounds from native `TCaptionItem` / `WrapText` / `ProcessWords` inputs.
+- DejaVu Sans does not validate the required optional Nazanin/Titr/Times New Roman metrics.
+- Draw's fixed 96-DPI JPEG output differs from the native ImageEn output contract, which carries the image's DPI metadata.
+- It does not verify actual glyph pixels, Persian shaping/bidi parity, or a segment-to-Word/Writer occurrence join.
+
+Therefore Draw remains a viable experimental compositing backend, but it is not enabled as the production `rasterized_path` producer. Automatic SignData image replacement remains gated. The feasibility test and its limitations are explicitly retained rather than overstated.
