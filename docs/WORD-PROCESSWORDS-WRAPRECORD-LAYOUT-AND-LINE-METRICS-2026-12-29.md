@@ -52,3 +52,24 @@ Together these constrain the Linux parity implementation: it must reproduce the 
 2. Trace the producer of the record array passed to `0x004D2EB4`, including initialization and writes to offsets `+0x00/+0x04/+0x08`.
 3. Reconcile each accumulator local in `ProcessWords` with its exact branch/coordinate role, without naming it from use alone.
 4. Only after the native layout is understood, implement and fixture-test an equivalent Linux line-wrap/raster stage.
+
+
+## Newly reviewed line-wrap producer: `0x004C49EC`
+
+The same helper artifact contains the complete disassembly for `0x004C49EC`, which is called from `ProcessWords` at `0x004C5259`. Its call frame and body establish a concrete line-wrap construction stage:
+
+1. It copies eight 32-bit words (32 bytes) from the caller-supplied record into a local working record, retains the caller's width limit, and initializes a caller-owned `TWrapRecord` via `TotalHieght`.
+2. It calls `0x004C468C` with the working record and output wrap record. That helper builds/revises nested dynamic arrays and performs string-token comparisons; exact character/token semantics are not assigned here.
+3. It iterates the resulting source line/fragment arrays. For each fragment it selects caption font state through `0x004C2B20`, applies the font to the Canvas through the exact `TCanvas.SetFont` import, then measures the fragment with exact `TCustomCanvas.TextWidth` and `TextHeight` imports.
+4. It accumulates fragment widths. When a line's accumulated width exceeds the caller's width limit, it raises the native width-overflow exception path. When the cumulative line width reaches the limit, it marks a break in the output line record, extends the per-line fragment arrays, and continues building the next line.
+5. For each fragment, it also accumulates height using the measured TextHeight and a separate helper call `0x004035D0`; the semantic meaning of that helper is not named here. The accumulated result is written back through the TWrapRecord base pointer.
+6. The output record stores per-line/per-fragment structures; the following `ProcessWords` code consumes these arrays to calculate placement and invoke the Canvas text-drawing dispatch.
+
+This narrows the raster parity requirements: line construction is a distinct preprocessing stage, includes token-level splitting, font selection per fragment, TextWidth/TextHeight measurements, width-limit checks, and per-line array output. A Linux implementation that merely wraps on Unicode whitespace or draws each XML caption as one string would not yet be equivalent.
+
+### Boundaries
+
+- The exact delimiter/token rules in `0x004C468C` are not named from the observed string-comparison calls alone.
+- `0x004035D0` remains semantically unresolved.
+- The eight copied dwords are a 32-byte working record, but this trace does not supply a complete source-level type declaration for it.
+- This is not a pixel-parity test and does not resolve Writer anchor association or signer identity.
