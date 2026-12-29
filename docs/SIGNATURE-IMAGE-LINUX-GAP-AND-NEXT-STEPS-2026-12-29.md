@@ -84,3 +84,17 @@ The production-code baseline for this analysis remains `8a0ec932e4c9206fe80e8491
 ## Release boundary
 
 No final package, offline installer, or Release has been built. PR #81 remains Draft/open and unmerged. Do not merge or publish a release without explicit user authorization.
+
+
+## 2026-12-29 StrToAlign index roles narrowed
+
+The native `GetCaptionItemFont → StrToAlign` call frame now distinguishes the index domains precisely:
+
+- EDX is the signText item index already matched by `type == signText` and `fieldId == IXMLFieldType.id`.
+- ECX is the current accepted-path/TStringList index.
+- `StrToAlign` uses EDX to select the matched signText item and ECX to select a path-specific nested collection beneath it.
+- Within that selected collection, `[EBP-0x0B]` is the original child index; `[EBP-0x0C]` is the compacted non-empty `TCaptionItem` output index. Empty children advance only the original child index.
+
+This proves that path index, original child index, and compacted caption index are distinct. The Linux model must keep `segment_index` separate from `source_child_index`. The remaining parser uncertainty is the exact serialized-XML tree representation of the path-indexed nested interface collection; the current parser therefore remains conservative and no new segment-to-child mapping is enabled yet.
+
+The native JPEG filename chain is already closed by the same-path trace: the local `TStringList` is passed to `GetXmlFieldInfo`, enumerated with Count/Get, and each filename is supplied to `InlineShapes.AddPicture`. The unresolved Linux work is now the caption rasterizer (ImageEn/VCL geometry, resolution, fonts and RTL text shaping) plus the final Word InlineShape-to-Writer graphic occurrence/anchor join. No production Writer mutation or release is enabled.
