@@ -285,3 +285,11 @@ The helper still builds nested dynamic arrays and line-fragment records consumed
 - This resolves the helper import names, not the unit-enum/version contradiction. Keep the rational denominator and exact runtime GEAR32PD ABI under investigation; do not promote the scalar Python helper to a complete native mirror.
 - The same exact-head artifact again fails to recover verified `TCanvas`, `TBitmap`, `TFont`, `TStringList`, or `TStrings` VMT identities. The Canvas `+0x90` draw slot and list `+0x3C` call remain unnamed. The separate `letterImages` TIFF route remains out of scope.
 - This is static binary/import evidence only. No Linux rasterizer, Writer graphic mutation, package, merge, or release was introduced by this trace.
+
+
+## Exact current branch-head rerun — 2026-12-29 (`6983e6a`)
+
+- ImageEnIO/VCL crosswalk run `52583789550` completed successfully against branch head `6983e6a2ef2abe0a85d498e2968fe695c2fba04d`; artifact `18169824167` (`emwat-signData-imageenio-helper-crosswalk`).
+- The artifact reconfirms the import-level call boundaries: `0x004B02FC` → `TImageEnIO.Create`, `0x004B030C` → `TImageEnIO.SaveToFileJpeg`, and `0x004B031C` → `TImageEnIO.SetAttachedBitmap`. The associated ImageEn import references remain distinct from the separate `letterImages` path.
+- The expanded VMT sweep again finds no verified VMT candidate through the available RTTI-pointer route for `TImageEnIO`, `TImageEnMIO`, `TStringList`, `TStrings`, `TBitmap`, `TCanvas`, or `TFont`. Consequently, this run does not resolve the local list slot `+0x3C`, the ImageEn dynamic selector `-20`, or Canvas draw slot `+0x90`; none is renamed from a raw slot value.
+- This is a successful static-analysis run, not a Linux rasterizer or image-display integration test. The staged raw payload is still not the final JPEG, and no automatic Writer graphic mutation or signer assignment is enabled. No package, merge, or release was performed.
