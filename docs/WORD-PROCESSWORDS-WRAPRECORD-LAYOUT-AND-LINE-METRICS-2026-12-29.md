@@ -130,3 +130,13 @@ Accordingly:
 - do not claim full native font-triplet parity until the semantic link between `TDirection`, `WrapText`, and the per-fragment selector is proven.
 
 This supersedes the earlier wording that treated the `GetCaptionItems` comparison with `2` as a direct conflict with the raw `TDirection` enum. It does not close font selection parity.
+
+
+## Exact PR-head line-height helper resolution — 2026-12-29
+
+- Successful exact-branch StrToAlign/Range workflow: run `52583789356`, artifact `18172290819`, analyzed against branch head `6983e6a2ef2abe0a85d498e2968fe695c2fba04d`.
+- The previously unresolved helper at `0x004035D0` is an import thunk through IAT `0x0062F434` to `rtl230.bpl!@System@Math@Max$qqrxixi`: Delphi `System.Math.Max(Integer, Integer)`.
+- In the `ResizeBitmapCanvas`/wrap-record producer at `0x004C49EC`, the callsite `0x004C4B29–0x004C4B3A` first obtains `TCustomCanvas.TextHeight(UnicodeString)` through `0x0040455C`, places that measured height in EDX, loads the current `TWrapRecord.LineHeight` from `[EBX]` into EAX, calls `0x004035D0`, and writes the returned maximum back to `[EBX]`.
+- The producer is called by `ProcessWords` at `0x004C5259`. Thus the per-fragment line-height rule is now grounded: `LineHeight := Max(LineHeight, TextHeight(fragment))`. It is not a sum of fragment heights, and no new name is inferred for the other ProcessWords accumulator locals.
+- The direct-call scan also finds separate GDI+ rectangle/character-range callers of the same RTL helper; those are unrelated uses of the same generic `Max` thunk.
+- This closes the helper identity and the TWrapRecord line-height accumulation rule only. It does not resolve the second-stage character classifier, Canvas draw VMT slot `+0x90`, RTL shaping, exact pixel output, or Writer occurrence mapping. No production rasterizer or Writer mutation was changed.
