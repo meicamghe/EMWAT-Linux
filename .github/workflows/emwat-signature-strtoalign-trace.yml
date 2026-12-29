@@ -53,6 +53,11 @@ jobs:
           python tools/trace_td32_procedure.py analysis-input/EmwatMethods.bpl1 0x0042B41D parallel-re/signature-strtoalign/WordXP-Document-Get-Paragraphs.md --skip-data
           python tools/trace_td32_procedure.py analysis-input/EmwatMethods.bpl1 0x0042BE22 parallel-re/signature-strtoalign/WordXP-Document-Get-Content.md --skip-data
           python tools/trace_td32_procedure.py analysis-input/EmwatMethods.bpl1 0x004C4DBC parallel-re/signature-strtoalign/ProcessWords-procedure.md --skip-data
+          # Resolve the symbol/call-frame collision at ProcessWords 0x004C533D:
+          # the target is labelled TWordViwer.ClearClipboard in TD32, but EAX is the bitmap local.
+          python tools/trace_td32_procedure.py analysis-input/EmwatMethods.bpl1 0x004C4D64 parallel-re/signature-strtoalign/ProcessWords-call-target-004C4D64.md --skip-data
+          python tools/trace_td32_callers.py analysis-input/EmwatMethods.bpl1 0x004C4D64 parallel-re/signature-strtoalign/ProcessWords-call-target-004C4D64-callers.md
+          python tools/trace_pe_target.py analysis-input/EmwatMethods.bpl1 0x004C4D64 parallel-re/signature-strtoalign/ProcessWords-call-target-004C4D64-entry.md 900 ret
           python tools/trace_td32_callers.py analysis-input/EmwatMethods.bpl1 0x004C4DBC parallel-re/signature-strtoalign/ProcessWords-callers.md
           python tools/trace_td32_procedure.py analysis-input/EmwatMethods.bpl1 0x004C2B20 parallel-re/signature-strtoalign/GetCaptionItems-procedure.md --skip-data
           python tools/trace_td32_callers.py analysis-input/EmwatMethods.bpl1 0x004C2B20 parallel-re/signature-strtoalign/GetCaptionItems-callers.md
