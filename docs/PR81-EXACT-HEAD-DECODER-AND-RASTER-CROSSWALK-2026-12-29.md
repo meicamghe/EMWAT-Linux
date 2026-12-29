@@ -1,0 +1,72 @@
+# PR #81 exact-head decoder and raster crosswalk — 2026-12-29
+
+## Source identity and validation
+
+All workflow runs below were returned by GitHub for commit `459a0a197801dae2c7daa14b19e6200a346c6014` on branch `fix/signature-sign-data-path-contract-20261219`. The two completed static-trace artifacts also record that exact `head_sha`.
+
+- ImageEnIO/VCL crosswalk: run `52585512427`, success; artifact `18171677824`.
+- StrToAlign/Word Range trace: run `52585512380`, success; artifact `18173475211`.
+- XML field trace: run `52585512361`, still in progress at the time of this record; intermediate XML VMT artifact `18173130847`. No final XML trace result is claimed here.
+- Focused signature-image contract tests: run `52585512867`, success; log reports **147 passed**.
+- LibreOffice UNO integration: run `52585512418`, success; log reports **56 tests** completed.
+- Python bridge: run `52585512292`, success; log reports **576 tests, 20 skipped**, plus **18 metadata diagnostics tests passed**. The 20 skips are optional LibreOffice integration tests in this Python lane; the separate UNO workflow above is the real UNO validation.
+- WordXP COM helper, WordXP document dispatch, Word field refresh, explicit FieldId, FieldId DOM, and TWordViewer VMT workflows also completed successfully on the queried commit. Their success is trace execution evidence, not proof of rendered signature parity.
+
+The Debian package and Ubuntu offline-installer workflows were skipped. No package, installer, Release, merge, or production renderer change was made.
+
+## New decoder evidence
+
+### Percent/form decoder
+
+The procedure at `0x00455314` is a byte-oriented percent/form decoder based on its control flow:
+
+- A `%` marker consumes the next two input bytes and routes them through the hexadecimal-pair conversion helpers before appending the decoded byte.
+- A `+` marker appends a space.
+- Other bytes are copied to the output.
+- The procedure is called from `TWordViwer.SetFieldValue` at `0x004BFE00` and from additional Word field paths.
+
+This establishes the observed percent/form transformation. It does not by itself establish that every SignData segment follows this path, nor does it establish UTF-8/Unicode parity for non-ASCII payloads.
+
+### Base64 routine crosswalk
+
+The exact-head StrToAlign artifact includes the TD32 caller identity `@Base64@Base64Decode` at `0x0047383B`. The wrapper at `0x004735C4` calls the routine beginning at `0x00473828`, so `0x004735C4` is the observed wrapper to the Base64Decode routine.
+
+Direct callsites include:
+
+- `Createtiff.SeparteImages` at `0x004A05EF`, where the encoded image string is passed through `0x004735C4` and the decoded result is assigned back to the source string.
+- `TWordViwer.StoreFieldValuesForPrint` at `0x004BFFDC`.
+
+The wrapper at `0x004735D0` calls `0x004738CC`, whose TD32 identity is `@Base64@Finalization`; it must not be mislabeled as Base64Decode.
+
+This closes the Base64 helper naming and the separate `letterImages` callsite. It does **not** prove that the SignData caption path uses the same decoder. The `signData → GetCaptionItemFont → ProcessWords` decoder and exact segment byte/Unicode length semantics remain a separate unresolved boundary.
+
+## Separate letterImages pipeline
+
+The ImageEnIO artifact contains complete procedure traces for:
+
+- `Createtiff.SeparteImages`: `0x004A0148–0x004A0A67`.
+- `CreateImageFile`: `0x004A0BA8–0x004A0E87`.
+- `PrintWordDoc`: `0x004A0A68–0x004A0BA7`.
+
+The first routine iterates the separate `letterImages` input and performs the Base64Decode call described above. The CreateImageFile routine processes each extracted image entry and calls helpers `0x00455108` and `0x004735D0`; the latter is the Base64 unit finalization wrapper, not the decoder. PrintWordDoc creates a temporary file through a TFileStream-like constructor/method call sequence. The `.jpg` suffix alone does not establish that the written buffer is JPEG-encoded.
+
+Keep this route separate from the SignData caption rasterizer. No evidence in this artifact joins the TIFF-oriented `letterImages` outputs to the SignData JPEG list or to a signer-specific Writer graphic.
+
+## Remaining raster/VMT boundary
+
+The expanded ImageEnIO/VCL VMT scan still finds no verified VMT candidate for `TImageEnIO`, `TImageEnMIO`, `TStringList`, `TStrings`, `TBitmap`, `TCanvas`, or `TFont`.
+
+Accordingly, these slots remain unresolved:
+
+- `TStringList/TStrings +0x3C` in the native filename-list consumer.
+- `TBitmap +0x6C` in the bitmap adjustment path.
+- `TCanvas +0x90` in the final caption drawing path.
+- ImageEn dynamic selector `-20`.
+
+Do not assign method names to these slots from offset shape or unverified candidate VMTs.
+
+The StrToAlign rerun also re-confirms that the two 32-byte WrapText classifier masks are present at `0x004C49AC` and `0x004C49CC`, while the called character-class helper `0x00403220` resolves outside the file-backed PE image. The mask contents and ASCII memberships are recorded by the existing rasterizer contract; Persian/non-ASCII classification, bidi shaping, and pixel parity remain open.
+
+## Implementation consequence
+
+No production change is justified by these traces alone. Keep automatic Writer graphic mutation fail-closed. The next required evidence is the completed XML trace's SignData segment-to-temporary-file path, followed by an exact same-document join from the generated raster file through the Word Range/InlineShape to the correct Writer graphic anchor. Until that is proven, do not infer signer identity or graphic assignment from order, index, filename suffix, or payload size.
