@@ -98,3 +98,19 @@ The XML workflow subsequently completed the Word-side image-field dispatch/COM-s
 - The returned Range is then used to obtain `InlineShapes` through slot `+0x164`. The accepted-path list item is fetched, converted from UnicodeString to WideString through `rtl230.bpl!System.WStrFromUStr` (`0x00401358`), and passed to the subsequent InlineShapes insertion wrapper at slot `+0x34` (the workflow's WordXP crosswalk identifies this call as `InlineShapes.AddPicture`). This grounds the native file-path-to-Word insertion sequence and the fact that the path is sourced from the accepted-path list, not directly from the raw XML payload at this point.
 - The artifact's call sequence does not independently recover all optional `AddPicture` arguments or the exact COM typelib declaration behind wrapper slot `+0x34`. It also does not establish that the inserted InlineShape is the same Writer graphic later matched to a signer anchor. Keep the existing fail-closed Writer association policy.
 - No production code, parser, or Writer graphic mutation changed. The evidence narrows the remaining gap to the exact XML bound property/IID and the same-document Word InlineShape-to-Writer graphic association, not the mere existence of a native AddPicture call.
+
+
+## Cross-class accessor-label inversion corroborated on TXMLFieldType — 2026-12-29
+
+The completed exact-head XML trace artifact `18133170268` adds a useful independent cross-check for the earlier FieldId warning. In the WordConfigRequestXML `IXMLFieldType` interface, the concrete wrappers and caller ABI establish that:
+
+- Slot `+0xB8` targets the TD32-labelled `TXMLFieldType.Set_Separator` body (`0x00478880`). `GetCaptionItemFont` receives its returned string and passes it to `System.Pos` as the SignData separator.
+- Slot `+0xB4` targets the TD32-labelled `TXMLFieldType.Set_Encryption` body (`0x00478730`). `GetCaptionItemFont` consumes its returned string as the per-segment encoding selector.
+- Both implementation bodies use `TXMLNode.GetAttributeNodes` (`0x0044B488`) and read an attribute-node value through interface slot `+0x50`.
+- Conversely, the bodies labelled `TXMLFieldType.Get_Separator` (`0x004787F0`) and `Get_Encryption` (`0x004786A4`) call `TXMLNode.SetAttribute` (`0x0044B4C0`).
+
+The receiver identity is grounded, not inferred from slot numbers: `TWordViwer.AddImagesToDoc` is the direct caller of `GetCaptionItemFont`, its decorated signature includes `WordConfigRequestXML.IXMLFieldType`, and the callee performs `System.IntfAddRef` on the same stack argument before dispatching slots `+0xB8` and `+0xB4`.
+
+This demonstrates the same *kind* of decorated-name versus effective-body mismatch previously observed in the FieldId path, now on the concrete `TXMLFieldType` separator/encryption properties. Keep three layers separate in future traces: (1) COM interface slot and IID, (2) TD32 decorated method label, and (3) effective behavior of the implementation body plus caller's parameter/return usage. For the SignData caller, `+0xB8` is the delimiter getter in effective behavior and `+0xB4` is the encoding getter in effective behavior, despite their `Set_*` TD32 labels.
+
+This does not prove that every XML class or every property has the same inversion; do not generalize beyond the traced methods. No production parser or XML behavior changed.
