@@ -75,6 +75,14 @@ Missing Align defaults to center (2); missing VAlign defaults to bottom (6). The
 
 The prior open question about the Align/VAlign token-to-ordinal mapping is closed by this helper trace. Pixel-level equivalence and exact y-placement semantics remain open.
 
+## ProcessWords midpoint divisor — resolved
+
+The scalar referenced at VA `0x004C5BA4` is now resolved from the exact branch binary. Its PE raw-file offset is `0x000C4FA4`; the four bytes are `00 00 00 40`, which decode as IEEE-754 binary32 **2.0**. The source BPL1 blob SHA-1 is `9b1943c6f9bef982e93bb635f7db6ef732e56d36`.
+
+In `ProcessWords`, both the horizontal center-placement branch (`0x004C5542`) and the per-line vertical text offset (`0x004C557F`) divide their remaining-space/height difference by this exact 2.0 before calling `0x00401058`. This confirms half-difference arithmetic at those two points. The conversion helper at `0x00401058` is not named by this finding, so its exact rounding/conversion semantics remain unasserted.
+
+This closes the prior question about the numeric value at `0x004C5BA4`; it does not resolve the independent dynamic-method selector `SI=0xFFEC`.
+
 ## Separate EmbedTextToImage resolution helper
 
 `TWordViwer.EmbedTextToImage` at `0x004C436C` is a separate helper called by `GetCaptionItemFont`. Its traced calls are:
