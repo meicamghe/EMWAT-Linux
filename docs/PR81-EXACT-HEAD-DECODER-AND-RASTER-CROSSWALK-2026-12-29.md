@@ -97,3 +97,18 @@ At the latest poll on this source head, the XML field trace was 13/36 steps (act
 - This successful static trace does not establish pixel output, font/DPI parity, or a signer-specific Writer anchor. No production rasterizer or graphic mutation is enabled.
 
 At the subsequent poll, the XML field trace from the same source head remained in progress at 16/36 steps, with the native Word field-to-InlineShape update pipeline active. Its final result is still required to reconcile the generated JPEG list with the AddPicture filename list.
+
+
+## Exact-head helper identity correction — run set on `d78f7b4d05cefbf45ac351b278d6bba18dd8ddc8`
+
+The earlier note that the semantic identity of `0x00401260` was unresolved is superseded by two independent artifacts from the same exact PR head:
+
+- StrToAlign/Range run `52588459007`, artifact `18173981860`, shows the native SignData gate call sequence: the value produced by `0x004BFDB0` is passed to `0x00401260`; its EAX result is compared with `0x400`; the accepted branch passes the same value to `PrintWordDoc` at `0x004C17CC`.
+- WordXP COM helper run `52588459087`, artifact `18172627771`, crosswalks the exact local thunk `0x00401260` to IAT `0x0062ED28`, which resolves to `rtl230.bpl!@System@@UStrLen$qqrx20System@UnicodeString`.
+- The StrToAlign helper listing independently shows the thunk instruction `0x00401260: jmp [0x0062ED28]`. This closes the local-thunk-to-IAT association, not merely a nearby import-table candidate.
+
+Therefore the native `0x400` gate measures the length of the UnicodeString returned by `0x004BFDB0` (Delphi UnicodeString length units / UTF-16 code units), not the byte length of a Python `bytes` object. The gate's position before `PrintWordDoc` is also confirmed. Do not equate that UnicodeString length with decoded payload byte length until the exact output representation and conversion behavior of `0x004BFDB0` are established. `PrintWordDoc` subsequently converts the accepted UnicodeString to AnsiString before writing the stream buffer; this later conversion does not change what the earlier gate measured.
+
+Implementation consequence: the current Python property `meets_native_minimum_size` is explicitly documented as a byte-length proxy and is not yet a faithful implementation of the native gate for all possible payload encodings. Do not silently relabel it as exact parity. The next decoder task is to recover the complete `0x004BFDB0` transform and the UnicodeString-to-AnsiString byte mapping, then update the gate and boundary tests together. No production code change is made by this documentation correction.
+
+The XML field trace run `52588459075` on this exact head has advanced through the native field-to-InlineShape update method trace and is currently processing Word picture insertion interface calls; its final artifact is not yet available. The separate ImageEnIO run `52588459104` and StrToAlign run `52588459007` both completed successfully on this head. Debian package and Ubuntu installer workflows remain skipped by design.
