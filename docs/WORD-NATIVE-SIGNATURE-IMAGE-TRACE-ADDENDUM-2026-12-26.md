@@ -350,3 +350,17 @@ The early branch at `0x004C1A12–0x004C1A82` checks the explicit `[EBP+8]` XML 
 Keep the three inputs separate: (1) the explicit `IXMLFieldType` argument from `AddImagesToDoc`, passed as `GetCaptionItemFont[EBP+8]`; (2) the `EmwatDocument` object passed as `GetXmlFieldInfo` EDX; and (3) the XML-field interface passed as `GetXmlFieldInfo` ECX after the still-unresolved slot-`+0x38` call through the saved formal TCaptionItem argument. The TCaptionItem record/dispatch ABI discrepancy documented above remains open. No JPEG-to-AddPicture identity is asserted.
 
 No production code was changed.
+
+
+## 2026-12-29 mediated hand-off found: JPEG list enters the interface producer
+
+A re-read of the complete `GetCaptionItemFont` call boundary closes one part of the previously open dataflow:
+
+- At `0x004C22EF`, the local JPEG `TStringList` at `[EBP-0x24]` is pushed as an argument.
+- The routine then pushes the accumulated text at `[EBP-0x10]`, its length, an initialized output-interface location `[EBP-0x114]`, the saved direction value `[EBP-0x1C]`, and the saved formal argument `[EBP-0x18]`.
+- At `0x004C2316`, the virtual/interface call through slot `+0x38` is invoked on the object reached through the first dword of `[EBP-0x18]`. The call's output interface is held at `[EBP-0x114]`.
+- Immediately afterward, `[EBP-0x114]` is passed in `ECX` to `GetXmlFieldInfo` at `0x004C2329`; `EDX` is the TWordViwer `EmwatDocument` field at `[ESI+0x48]`.
+
+Therefore the JPEG list is **not merely adjacent** to the AddPicture path: it is an explicit input to the virtual/interface producer that returns the interface subsequently supplied to `GetXmlFieldInfo`. This is a mediated producer-to-consumer hand-off. The exact slot-`+0x38` target/member and the internal mapping from the returned interface to the collection enumerated inside `GetXmlFieldInfo` are still unresolved. In particular, do not yet claim one-to-one identity between each `ProcessWords.SaveToFileJpeg` output and the filename passed to `InlineShapes.AddPicture`; the collection enumerated at `GetXmlFieldInfo[EBP+0x10]` is a distinct parameter location and still needs an exact ABI/field mapping.
+
+This supersedes the earlier wording that described the JPEG list as having no demonstrated data-flow connection to the AddPicture consumer: the connection is now proven through the slot-`+0x38` interface producer, while the final collection/item identity remains open. No production code was changed.
