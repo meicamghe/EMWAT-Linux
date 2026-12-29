@@ -394,3 +394,18 @@ GetXmlFieldInfo enumerates that `[EBP+0x10]` TStringList using the +0x14 count c
 The +0x14 and +0x0C call shapes match TStrings.GetCount and TStrings.Get. The import crosswalk contains those RTL methods, though a verified TStringList VMT candidate is still unavailable. The 0x20-byte TCaptionItem record is the separate font/style record used by GetCaptionItems and ProcessWords; do not conflate it with the field-descriptor/interface receiver at slot +0x38.
 
 The remaining gap is on Linux: reproduce the native rasterizer output and establish the corresponding Writer graphic occurrence/anchor mapping. No production code was changed.
+
+
+## 2026-12-29 rasterizer helper crosswalk: bitmap, canvas, and DPI
+
+The completed ImageEnIO helper crosswalk on PR head `6d2b4eb3f30b9e1b0e5671183579b95ec9e4f535` provides a concrete VCL boundary for the native JPEG rasterizer. This is a behavioral constraint for Linux parity, not a claim that LibreOffice already reproduces it.
+
+- `ProcessWords` constructs a VCL `TBitmap` (call `0x00404614`), creates `TImageEnIO` (call `0x004B02FC`), and attaches that bitmap through `TImageEnIO.SetAttachedBitmap` (call `0x004B031C`).
+- The bitmap's canvas is obtained through `TBitmap.GetCanvas` (`0x00404654`). The renderer assigns a `TFont` to the canvas through `TCanvas.SetFont` (`0x00404574`), and measures text through `TCustomCanvas.TextWidth` (`0x00404564`) and `TextHeight` (`0x0040455C`). The brush color is set through `TBrush.SetColor` (`0x00404544`).
+- The draw operation at `0x004C559F` is a virtual call at canvas VMT displacement `+0x90`; its exact method name is not established by the available VMT evidence and is intentionally left unnamed.
+- The `ProcessWords` formal argument at `[EBP+0x08]` is passed to `TIOParamsVals.SetDpi` (`0x004B0304`) immediately before `TImageEnIO.SaveToFileJpeg` (`0x004B030C`). It is therefore a DPI setting, not a filename or a proven width/height argument. Earlier arithmetic also uses this value while computing the rasterizer's scale ratio.
+- The source-path operation at `0x004C4F02` is dispatched through Delphi `CallDynaInst` on the `TImageEnIO` instance with the path in EDX. The dynamic method identifier is `-20`; its semantic name is not yet resolved, so this note does not label it as a particular load method.
+
+**Linux parity implications:** matching the JPEG extension and file existence is insufficient. The native path explicitly depends on VCL bitmap/canvas behavior, font selection and text metrics, brush color, a DPI parameter, and a final ImageEnIO JPEG encoder. A Writer-side UNO text shape or direct image insertion does not by itself reproduce this rasterization contract. Before enabling production graphic mutation, compare a controlled same-input fixture at the pixel/output-dimension level and separately verify Writer anchor placement. Keep the TIFF `letterImages` pipeline separate.
+
+This helper crosswalk is analysis-only. It does not change production code, enable Writer mutation, build a package, or authorize a release.
