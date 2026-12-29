@@ -5,6 +5,7 @@ import tempfile
 import unittest
 
 from emwat_linux.word_assets import (
+    SignTextCaptionItem,
     WriterAssetMappingError,
     WriterGraphicUpdate,
     apply_writer_graphic_updates,
