@@ -46,6 +46,19 @@ The current trace does not resolve that conflict. The new workflow therefore tra
 
 A separate procedure at `0x004D08B4` is TD32-labelled `$bctr` and has a direct caller in `ShowRecAndCcOptionForm`; it is not the published `Create` target. Keep its semantics unnamed.
 
+## Follow-up procedure-body reconciliation (run 52472958899)
+
+The follow-up artifact `18125135446` adds the procedure body for the published method-table Destroy target:
+
+- The class method table still names `0x004D1148` as `Destroy`.
+- TD32 still labels the procedure at that exact address `TWordViwer.AddXmlWordConfigFieldsToDic`.
+- The procedure body releases/clears multiple owned fields and subobjects (including instance offsets `+0x74`, `+0x8C` through `+0x9C`, and `+0x64` through `+0x6C`), then runs the final self-cleanup path. This body shape is consistent with the published Destroy role, not with a routine that adds XML dictionary entries.
+- The direct-call scan finds no direct CALL xrefs to `0x004D1148`; that is compatible with a destructor reached through VMT dispatch and does not disprove the method-table entry.
+
+The evidence therefore supports the method-table name `Destroy` and indicates that the TD32 symbol label at `0x004D1148` is misleading/stale. Keep the distinction explicit: the method-table entry and cleanup body support destructor semantics; the TD32 name is not accepted as the semantic method name.
+
+The same run confirms that the `+0x38` raw value `0x0F7C0000` remains unmapped, so the separate positive-slot discrepancy is still open. The class-reference/Create path remains independently corroborated by `LoadDocument` loading `[0x004B104C]` and calling `0x004D0D24` with `DL=1`, matching the method-table `Create` entry.
+
 ## Root Fields setter recheck
 
 The workflow inspected candidate helper `0x0044B568`, used in the existing LoadDocument root-Fields setter hypothesis, with:
