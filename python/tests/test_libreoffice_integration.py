@@ -1651,7 +1651,6 @@ class LibreOfficeIntegrationTests(unittest.TestCase):
 
 
     def test_insert_inline_graphic_at_named_docproperty_field_result_end(self):
-        import uno
 
         archive = io.BytesIO()
         with zipfile.ZipFile(archive, "w", zipfile.ZIP_DEFLATED) as docx:
@@ -1753,9 +1752,13 @@ class LibreOfficeIntegrationTests(unittest.TestCase):
                     width=1000,
                     height=1000,
                 )
+                expected_field_end = (
+                    field_before.anchor_start_offset
+                    + field_before.anchor_text_length_chars
+                )
                 self.assertEqual(
                     insertion.expected_anchor_offset,
-                    field_before.anchor_start_offset + field_before.anchor_text_length_chars,
+                    expected_field_end,
                 )
 
                 after = adapter.inspect_document(handle)
