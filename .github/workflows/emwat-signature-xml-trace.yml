@@ -167,7 +167,7 @@ jobs:
       - name: Resolve XML interface helper imports
         shell: bash
         run: |
-          for helper in 0x00401208 0x00401238 0x004012F8 0x00401420 0x00401448 0x00401478 0x00403518 0x00403520 0x0044B508 0x0044B568 0x0044B648 0x0044B650 0x0044B500 0x0044B5B8 0x0044B5A0 0x0044B570 0x0044B5D0 0x0044B5E0 0x0044B5C0 0x0044B5F0 0x0044B560 0x0044B590 0x0044B4B0 0x0044B488 0x0044B4D8 0x0044B4C0; do
+          for helper in 0x00401208 0x00401238 0x004012F8 0x00401420 0x00401430 0x00401448 0x00401478 0x00403518 0x00403520 0x0044B508 0x0044B568 0x0044B648 0x0044B650 0x0044B500 0x0044B5B8 0x0044B5A0 0x0044B570 0x0044B5D0 0x0044B5E0 0x0044B5C0 0x0044B5F0 0x0044B560 0x0044B590 0x0044B4B0 0x0044B488 0x0044B4D8 0x0044B4C0; do
             safe=${helper#0x}
             python tools/trace_pe_target.py analysis-input/EmwatMethods.bpl1 "$helper" \
               "parallel-re/signature-xml/xmlrtl-helper-$safe.md" 48 || true
@@ -645,7 +645,7 @@ jobs:
           python tools/trace_td32_callers.py analysis-input/EmwatMethods.bpl1 \
             0x00401430 "$out/helper-callers-00401430.md" || true
           python tools/decode_pe_strings.py analysis-input/EmwatMethods.bpl1 \
-            0x004B8348 0x004C287C 0x004C289C 0x004C2730 \
+            0x004B8348 0x0047795C 0x004C287C 0x004C289C 0x004C2730 \
             0x004C2718 0x004C26E0 0x004C2AB4 \
             > "$out/viewer-xml-property-and-caption-strings.md"
           # Preserve read/write direction for all TWordViwer +0x40/+0x48
@@ -754,6 +754,45 @@ jobs:
                   f"parallel-re/signature-xml/viewer-interface-field/impl-callers-{suffix}.md",
               ], check=False)
           out.write_text("\\n".join(rows), encoding="utf-8")
+          PY
+          # Get_Fields performs a second interface cast using IID 0x00477970.
+          # Decode it independently and cross-reference the generated IID table.
+          python - <<'PY'
+          import pefile, uuid
+          from pathlib import Path
+          binary = Path("analysis-input/EmwatMethods.bpl1")
+          blob = binary.read_bytes()
+          pe = pefile.PE(data=blob, fast_load=False)
+          va = 0x00477970
+          offset = pe.get_offset_from_rva(va - pe.OPTIONAL_HEADER.ImageBase)
+          raw = blob[offset:offset + 16]
+          if len(raw) != 16:
+              raise SystemExit("Get_Fields IID constant is truncated")
+          iid = str(uuid.UUID(bytes_le=raw))
+          report = Path("parallel-re/signature-xml/interface-tables.md")
+          source = report.read_text(encoding="utf-8") if report.exists() else ""
+          lines = source.splitlines()
+          hits = [i for i, line in enumerate(lines) if iid.lower() in line.lower()]
+          rows = [
+              "# TXMLWorddocumentType.Get_Fields returned interface IID",
+              "",
+              f"- GUID VA: `0x{va:08X}`",
+              f"- File offset: `0x{offset:08X}`",
+              f"- Raw GUID bytes: `{raw.hex(' ')}`",
+              f"- Decoded IID: `{iid}`",
+              "",
+              "## Interface-table cross-reference",
+              "",
+          ]
+          if hits:
+              for i in hits:
+                  rows.extend(lines[max(0, i-3):min(len(lines), i+6)])
+                  rows.append("")
+          else:
+              rows.append("No exact IID match in interface-tables.md; keep the returned collection interface unresolved.")
+          Path("parallel-re/signature-xml/viewer-interface-field/get-fields-return-iid-00477970.md").write_text(
+              "\\n".join(rows), encoding="utf-8")
+          print(f"Decoded Get_Fields returned IID: {iid}; table matches={len(hits)}")
           PY
 
       - name: Resolve Range bounds and AddPicture argument preparation
