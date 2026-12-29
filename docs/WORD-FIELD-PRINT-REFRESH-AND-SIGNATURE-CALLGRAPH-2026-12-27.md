@@ -176,3 +176,19 @@ Relevant source snapshots on branch `fix/signature-sign-data-path-contract-20261
 - `test_word_assets.py`: blob `26a3792f28feab6ef28c292b729defb7fa367449`.
 
 The regression suite includes tests for exact end-anchor candidate eligibility, rejection of range-only/wrong-occurrence candidates, image payload signature/MIME agreement, validation before UNO mutation, rollback on partial failure, and refusal of implicit or ambiguous targets. These tests validate the safety boundary; they do not replace the missing native crosswalk evidence.
+
+
+## Exact PR-head print-refresh rerun — 2026-12-29
+
+The focused workflow was rerun on PR head `25120ba19acb018cfd56f8ebcee3bb0b763d3b3e`:
+
+- Workflow run: `52452582953` (completed successfully).
+- Artifact: `18116007069`, `emwat-word-field-refresh-trace`.
+- The current artifact re-emits the complete TD32-bounded `FillTextField` body (`0x004BC980–0x004BCA87`) and a bounded decode of `FillImageField` (`0x004BC30C–0x004BC97F`).
+- The two direct `FillTextField → FillImageField` callsites are again present at `0x004BC9CB` and `0x004BCA10`. The first is selected when the saved local flag is zero; the second is reached from the nonzero-flag branch only after the two virtual property reads and helper comparison fail the early-exit tests. This is a conditional dispatch, not evidence that every text field is an image field.
+- In the same artifact, `FillImgFldsForPrint` calls `FillTextField` at `0x004CCF04` and `0x004CCF5B`, after retrieving a Word Field from the Fields collection and extracting the field-code/range text. Its final collection call at `0x004CCFBB` remains distinct from the per-Field `Field.Result` access.
+- The artifact's decoded `FillImageField` window is bounded to 960 of 1,652 bytes; this rerun is a call-path confirmation, not a new complete decode or a new proof of image-to-Writer identity.
+
+The companion exact-head runs also completed successfully: FieldId DOM crosswalk `52452582983`, explicit FieldId contract `52452583058`, WordXP document dispatch `52452583005`, and WordXP COM helper trace `52452583006`. Their artifacts were retained for separate review. The signature contract test run `52452583107` passed 142 tests; UNO integration `52452583060` passed; Python bridge `52452582985` passed with 19 optional/integration skips and 18 diagnostics tests passed. The three longer native traces (XML field, ImageEnIO helper, and StrToAlign/Range bounds) were still running at the time of this note.
+
+No change to the production graphic-mutation boundary follows from this rerun. It does not prove a specific staged `signData` segment → Word InlineShape → Writer graphic anchor mapping. Package-producing workflows remain skipped, and PR #81 remains Draft/open/unmerged.
