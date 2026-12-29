@@ -813,16 +813,11 @@ def build_staged_writer_graphic_updates(
         field_index = getattr(segment, "field_index", None)
         field_id = getattr(segment, "field_id", None)
         parameter_id = getattr(segment, "parameter_id", None)
-        source_segment_index = getattr(segment, "segment_index", None)
-        occurrence_index = getattr(
-            segment, "accepted_index", source_segment_index
-        )
+        occurrence_index = getattr(segment, "segment_index", None)
         path_value = getattr(segment, "path", None)
         rasterized_path_value = getattr(segment, "rasterized_path", None)
         if (
             type(field_index) is not int
-            or type(source_segment_index) is not int
-            or source_segment_index < 0
             or type(occurrence_index) is not int
             or occurrence_index < 0
             or not isinstance(field_id, str)
