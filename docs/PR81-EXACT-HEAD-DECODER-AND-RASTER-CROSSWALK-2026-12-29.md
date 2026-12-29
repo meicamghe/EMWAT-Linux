@@ -112,3 +112,38 @@ Therefore the native `0x400` gate measures the length of the UnicodeString retur
 Implementation consequence: the current Python property `meets_native_minimum_size` is explicitly documented as a byte-length proxy and is not yet a faithful implementation of the native gate for all possible payload encodings. Do not silently relabel it as exact parity. The next decoder task is to recover the complete `0x004BFDB0` transform and the UnicodeString-to-AnsiString byte mapping, then update the gate and boundary tests together. No production code change is made by this documentation correction.
 
 The XML field trace run `52588459075` on this exact head has advanced through the native field-to-InlineShape update method trace and is currently processing Word picture insertion interface calls; its final artifact is not yet available. The separate ImageEnIO run `52588459104` and StrToAlign run `52588459007` both completed successfully on this head. Debian package and Ubuntu installer workflows remain skipped by design.
+
+
+## Completed XML field / SetFieldValue decoder trace — exact head `459a0a197801dae2c7daa14b19e6200a346c6014`
+
+The expanded XML workflow `52585512361` completed successfully (all 33 analysis steps plus artifact upload; artifact `18171504321`, with intermediate VMT snapshot `18173130847`). This supersedes the earlier in-progress status recorded above for the same investigation line. The run's artifact metadata records the exact source head `459a0a197801dae2c7daa14b19e6200a346c6014`.
+
+### SetFieldValue is the actual producer at the native length gate
+
+The artifact identifies `0x004BFDB0` as `TWordViwer.SetFieldValue(TXmlWordConfigField, UnicodeString)`, not as an opaque decoder helper. The SignData caption caller at `GetCaptionItemFont` callsite `0x004C1C6B` invokes it and immediately measures the returned UnicodeString with `0x00401260 = rtl230.bpl!System.UStrLen(UnicodeString)`; the result is compared with `0x400`. Thus the native gate applies to the final UnicodeString produced by the configured SetFieldValue transformation.
+
+### Exact URL-form branch
+
+The SetFieldValue field selector compares against the UTF-16 literal `urlencoded` at `0x004BFEE8`. Its branch is bounded as follows:
+
+1. Convert the incoming UnicodeString to AnsiString through `0x004012F8`, whose IAT target is `rtl230.bpl!System.LStrFromUStr`.
+2. Call `0x00455314`, a byte-oriented percent/form decoder. It decodes each `%HH` pair to one byte, maps `+` to ASCII space, and copies other bytes unchanged.
+3. Convert the decoder's AnsiString result back to UnicodeString through `0x00401348`, whose IAT target is `rtl230.bpl!System.UStrFromLStr`.
+4. Apply UnicodeString `Trim` through `0x00403268`.
+5. Convert the trimmed UnicodeString to AnsiString again through `LStrFromUStr`, pass through helper `0x00401488` (its target is not yet resolved), then convert the resulting WideString back to UnicodeString through `0x00401350 = rtl230.bpl!System.UStrFromWStr` before assigning the result to the output parameter.
+
+This establishes the branch ordering and intermediate string families. It does **not** yet establish the active ANSI code page used by the AnsiString conversions, the semantics of helper `0x00401488`, or byte-for-byte behavior for non-ASCII percent-decoded content. Therefore it is not yet safe to replace the Linux decoder or to claim full payload-byte parity.
+
+### Exact Base64 selector boundary; decode remains unproven here
+
+The second selector literal is `base64` at `0x004BFF0C`. In this SetFieldValue branch the code converts the input through `0x00401358 = rtl230.bpl!System.WStrFromUStr`, calls `0x00455108` (TD32 identity `Emwatutils.StringToWideString(AnsiString)`), then calls `0x004735D0` (TD32 identity `Base64.CalcEncodedSize`) before converting back through `0x00401348`. The artifact does not show a direct call to the previously identified `Base64Decode` wrapper at `0x004735C4` in this branch. Do not relabel `0x004735D0` as Base64Decode or assume this branch is a byte decoder until its actual runtime semantics and the upstream field-value representation are reconciled.
+
+Separately, `0x004735C4` remains the Base64Decode wrapper used by `Createtiff.SeparteImages` and `StoreFieldValuesForPrint`; that evidence belongs to the distinct `letterImages`/print-field paths and must not be silently transferred to the SignData caption branch.
+
+### Implementation consequence
+
+The native `0x400` gate is confirmed to count the final UnicodeString returned by SetFieldValue. The URL-form branch now has a concrete multi-stage transformation, but its ANSI code-page and WideString helper details remain unresolved; the Base64 branch is not yet shown to decode at this callsite. Keep the current Python byte-length property explicitly provisional and do not alter the production decoder or threshold until these conversion details are closed and boundary fixtures cover ASCII, Persian/non-ASCII, percent escapes, plus signs, and Base64-marked values. No production code change is justified by this static trace alone.
+
+### Exact-head run status
+
+On source head `459a0a197801dae2c7daa14b19e6200a346c6014`, XML trace `52585512361`, ImageEnIO/VCL crosswalk `52585512427`, StrToAlign/Range trace `52585512380`, focused signature tests `52585512867`, Python bridge `52585512292`, and LibreOffice UNO `52585512418` all completed successfully. The focused signature suite reports 147 passed; UNO reports 56 tests; the bridge reports 576 tests with 20 optional skips and 18 metadata diagnostics passed. Debian package and Ubuntu offline-installer workflows were skipped. These are source-head validation results, not a claim of visible signature output or production rasterizer parity.
