@@ -36,3 +36,10 @@ A correct Linux equivalent must use the selected RTL/LTR font name (including th
 The 32-byte record's exact named field offsets, mode-byte semantics, source of the scale factor, precise pixel/DPI relationship, and font fallback behavior across Windows/LibreOffice remain unresolved. Do not equate the mode byte to RTL or LTR beyond the observed two-pair selection. No signer identity or Word-to-Writer image anchor mapping is established.
 
 No application code was changed. No package or release was built.
+
+
+## 2026-12-29 correction: fourth native font-style flag and enum
+
+The refreshed complete `GetCaptionItems` disassembly (`0x004C2B20–0x004C2DDF`, workflow run `52527656538`) adds a fourth explicit style lookup omitted from the earlier summary: `strikeout`. The routine checks the exact string keys `bold`, `italic`, `underline`, and `strikeout`; when present, it ORs the corresponding style bit into the current font-style byte. The observed bit values are 1, 2, 4, and 8 respectively. The selected font-name fallback remains `Tahoma`; a zero font-size is replaced by 8 before multiplication by the supplied scale and Delphi integer rounding.
+
+The `TDirection` RTTI enum is separately confirmed as `dUnknown=0`, `dRTL=1`, `dLTR=2`. `GetCaptionItems` chooses the alternate font name/size pair only when its mode byte equals 2; all other values use the first pair. The mapping of those record offsets to named RTTI properties is not yet fully proven, so the enum confirmation must not be used to overstate the exact field-offset mapping.
