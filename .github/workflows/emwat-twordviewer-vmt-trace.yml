@@ -35,6 +35,12 @@ jobs:
           mkdir -p parallel-re/signature-xml
           python tools/inspect_delphi_vmt_address.py analysis-input/EmwatMethods.bpl1 0x004B10A4 parallel-re/signature-xml/wordviewer-concrete-class-vmt.md
           python tools/inspect_delphi_vmt_address.py analysis-input/EmwatMethods.bpl1 0x0062EEA4 parallel-re/signature-xml/wordviewer-parent-vmt-candidate.md
+          # Test whether the parent candidate's raw self/method pointers are
+          # RVAs relative to the EmwatMethods preferred image base (0x00400000).
+          # These are hypotheses only; retain both raw and rebased-address reports.
+          python tools/inspect_delphi_vmt_address.py analysis-input/EmwatMethods.bpl1 0x00632A22 parallel-re/signature-xml/wordviewer-parent-vmt-rebased-self-candidate.md
+          python tools/trace_td32_procedure.py analysis-input/EmwatMethods.bpl1 0x00632DBA parallel-re/signature-xml/wordviewer-parent-slot38-rebased-target-procedure.md
+          python tools/trace_pe_target.py analysis-input/EmwatMethods.bpl1 0x00632DBA parallel-re/signature-xml/wordviewer-parent-slot38-rebased-target-boundary.md 64 ret
           # The current candidate VMT 0x004B10A4 has raw slot +0x38 =
           # 0x0F7C0000 in the static report. Trace that exact slot value;
           # do not substitute the unrelated 0x004C31F0 address.
