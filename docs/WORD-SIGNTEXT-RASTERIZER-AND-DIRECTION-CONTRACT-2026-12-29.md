@@ -94,6 +94,20 @@ In `ProcessWords`, both the horizontal center-placement branch (`0x004C5542`) an
 
 This closes the prior question about the numeric value at `0x004C5BA4`; it does not resolve the independent dynamic-method selector `SI=0xFFEC`.
 
+## ImageEnIO dynamic image-loader dispatch — class boundary narrowed
+
+The latest ImageEnIO crosswalk artifact (`emwat-signData-imageenio-helper-crosswalk`, run `52461906430`) narrows the `SI=0xFFEC` dispatch without over-naming it:
+
+- In `ProcessWords`, `0x004C4EC0` calls the imported constructor thunk `0x004B02FC`; its IAT target is `PKIECtrl23.bpl!Imageenio.TImageEnIO.Create(TComponent)`. The returned instance is saved at `[EBP-0x50]`.
+- A VCL `TBitmap` is then created and attached to that same instance through `0x004B031C`, whose IAT target is `Imageenio.TImageEnIO.SetAttachedBitmap(TBitmap)`.
+- At `0x004C4F02`, the code sets `SI=0xFFEC`, `EAX=[EBP-0x50]` (the `TImageEnIO` instance), and `EDX=[EBP-0x90]` (the path produced by the immediately preceding string helper), then calls `0x00401140`.
+- `0x00401140` is only a thunk to `rtl230.bpl!System.CallDynaInst`. It performs Delphi dynamic-method dispatch using the receiver's runtime class and the selector. It does not itself identify a method name.
+- The same numeric selector `0xFFEC` is also used by `TfrmImageTools.FreeRotate` at `0x00508BCE` on a different receiver. This confirms that the selector is class-relative and cannot be mapped globally to one method name.
+- The `EmwatMethods.bpl1` image contains the external-package imports for `TImageEnIO` constructor, `SetAttachedBitmap`, `SetDpi`, and `SaveToFileJpeg`, but no usable `TImageEnIO` VMT/dynamic-method table candidate. The imported implementation belongs to external `PKIECtrl23.bpl`, which is not present in the current `analysis-input` set.
+- `TImageEnMIO.LoadFromFileAuto` is a distinct imported method (IAT `0x00630D74`) on a different class. Its thunk/reference is at `0x004B014E`; it is not evidence that the `TImageEnIO` receiver's `0xFFEC` dynamic method is `LoadFromFileAuto`.
+
+Therefore the receiver class and dispatch mechanism are now established, but the exact method name remains unresolved until the matching `PKIECtrl23.bpl` dynamic-method metadata or equivalent runtime evidence is available. Do not substitute `TImageEnMIO.LoadFromFileAuto` for this call.
+
 ## Separate EmbedTextToImage resolution helper
 
 `TWordViwer.EmbedTextToImage` at `0x004C436C` is a separate helper called by `GetCaptionItemFont`. Its traced calls are:
