@@ -104,3 +104,18 @@ The completed XML trace run `52473940144`, artifact `18126085911`, decodes the G
 This is the interface assigned to `TWordViwer +0x40` by the LoadDocument path. The same field is subsequently read through interface slots `+0xAC` and `+0xC4`. These slot entries are adjustment thunks at `0x00473D81` through `0x00473DB1`; their underlying implementation targets are being traced separately. Do not assign property names to the slots until those implementation bodies are cross-checked.
 
 This root-document interface is distinct from the WordXP `Field` interface and the `IXMLFieldType` argument used by `GetXmlFieldInfo`; it does not change the already-proven accepted-path-list → ProcessWords → AddPicture filename identity.
+
+
+
+## Exact PR-head VMT recheck — run 52534221743 (2026-12-29)
+
+The exact-head rerun on `b1f1cf2e1828f7455beb4326acd8749e35963787` uploaded artifact `18149921882` (`emwat-twordviewer-vmt-slot-trace`). It reconfirms:
+
+- Concrete `TWordViwer` VMT candidate: `0x004B10A4`, instance size `0x11C`, class name `TWordViwer`, Destroy method-table entry at `0x004D1148`.
+- Its raw `+0x38` slot value remains `0x0F7C0000`, which is outside the file-backed PE image and has no exact TD32 procedure entry. The slot is not semantically resolved.
+- The additional purported rebased parent-VMT candidate `0x00632A22` is rejected: its decoded self/parent/slot words are ASCII-like data (`System...` / method-signature bytes), not a coherent Delphi VMT header. It must not be used to rebase the `+0x38` target.
+- Therefore the correct conclusion remains unresolved external/invalid slot target, not a recovered parent interface or method. The `+0x38` receiver path in `GetCaptionItemFont` remains open; no new signer or image association follows from this scan.
+
+The parallel WordXP document-dispatch rerun on the same head completed successfully (run `52534221832`, artifact `18151070606`). It reconfirms the distinction between the document-level `TWordDocument.Get_InlineShapes` wrapper and the Range-scoped `Range.Get_InlineShapes → InlineShapes.AddPicture` insertion path. It does not identify a signer-specific InlineShape or a Writer anchor.
+
+The WordXP COM helper rerun also completed successfully (run `52534224173`, artifact `18149578796`); its bounded wrapper and indirect-slot scans did not establish a new semantic target for the unresolved TWordViewer `+0x38` slot. These are static analysis reruns, not Linux runtime validation.
