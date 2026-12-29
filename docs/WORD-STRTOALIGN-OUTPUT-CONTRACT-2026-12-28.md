@@ -73,3 +73,22 @@ The StrToAlign/Range-bound workflow completed successfully on PR source head
 - The current artifact retains the mutually exclusive AddPicture branches: the existing-Range path at `0x004BE6C7` and the fallback Document.Range path at `0x004BE8E0`, followed by the separate insertion call at `0x004BED74`. The branch guard and the fallback bound calculation remain as previously documented; the first branch's Range producer and runtime Range normalization remain unresolved.
 
 This is an exact-head static trace confirmation, not a runtime Word capture. It does not resolve the path-list item to signer identity or to a Writer graphic anchor, and it does not justify enabling production Writer mutation.
+
+
+## Exact PR-head helper/measurement rerun — 2026-12-29 (head 80785a2c)
+
+The expanded StrToAlign/Range-bound workflow completed successfully on PR head `80785a2c970850d0d2ab42dd515439dca68826f2` (run `52455478230`, artifact `18116063408`). In addition to the complete `StrToAlign` and `ProcessWords` bodies, the artifact now includes a targeted trace of helper `0x00445B70`, its direct callers, and its subordinate helper `0x0043E210`.
+
+### New bounded observations
+
+- `0x00445B70` is a real procedure, not a thunk. It saves EAX as its receiver and EDX as an input reference, passes that input through the RTL string helper thunk at `0x00401420`, calls `0x0043E210` to obtain/use an interface-like object, then dispatches through the returned object's VMT displacement `+0x2CC`.
+- `0x0043E210` checks receiver offset `+0x124`; when it is zero, it invokes receiver VMT displacement `+0x50`, then calls the RTL helper thunk at `0x00401428` with that stored value. The actual targets behind the RTL helper thunks are not file-backed in this image, so their runtime semantics are not assigned here.
+- The direct-call scan finds four callsites for `0x00445B70`: two in `GetCaptionItemFont` (`0x004C21A1`, `0x004C21D5`) and two in `ProcessWords` (`0x004C4E11`, `0x004C4E4C`).
+- At the first `ProcessWords` call, the caller invokes the returned interface's VMT displacement `+0x80`; the resulting integer is loaded with `FILD`, divided by the routine's stack argument at `[EBP+8]`, and stored as a single-precision scale value at `[EBP-8]`.
+- The second `ProcessWords` call repeats the helper/interface dispatch with an additional literal argument `2`; its integer result is placed into a Variant-shaped local before the routine proceeds to ImageEn bitmap creation and caption rendering.
+
+### Interpretation boundary
+
+This establishes an additional native pre-render measurement/scale preparation stage and gives concrete receiver offsets and virtual dispatch sites for further ABI resolution. It does **not** identify the semantic name of the `+0x2CC` or `+0x80` methods, prove that the measured value is specifically text width/height, or resolve the underlying font metrics API. Do not implement a guessed Linux equivalent from these offsets alone.
+
+The already-confirmed downstream sequence remains: ImageEn loads the accepted staged signData path, the attached bitmap canvas measures/draws caption text, DPI is assigned, and JPEG output is requested. The Linux rasterizer still needs a measured reference fixture and verified shaping/measurement/placement behavior. No signer identity or Writer anchor mapping is established by this helper trace.
