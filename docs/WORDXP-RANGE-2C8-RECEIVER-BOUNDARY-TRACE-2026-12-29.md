@@ -53,3 +53,16 @@ These tests validate current adapter contracts and synthetic/fixture behavior; t
 - Workflow run `52602649650`: `emwat-signature-strtoalign-range-trace`, artifact `18180675111`.
 - Workflow run `52602653526`: `emwat-wordxp-com-helper-trace`, artifact `18178952571`.
 - PR head SHA: `18d8b323d4852f7cdf1a646cab4db7810b2ce0fa`.
+
+
+## Superseding correction — GetXmlFieldInfo +0x2C8 receiver is the _Document interface
+
+A reconciliation against the earlier full GetXmlFieldInfo call-frame trace corrects the provisional conclusion above that the receiver identity was still unknown.
+
+The GetXmlFieldInfo prologue stores EDX in [EBP-0x04] (004BCABC is the separate ECX save at [EBP-0x08]). At 0x004BE8E0, the receiver loaded from [EBP-0x04] is dispatched through +0x2C8. The existing call-frame trace identifies that EDX argument as the WordXP _Document interface; the same document receiver is also used for _Document.Protect elsewhere in this procedure. The TWordDocument.Range wrappers at 0x00431400, 0x00431454, and 0x004314D0 independently dispatch the _Document interface through +0x2C8 for Range construction.
+
+Accordingly, the GetXmlFieldInfo call at 0x004BE8E0 is a _Document.Range call. The prior sentence in this note saying the incoming EDX interface might be an unrelated receiver is withdrawn.
+
+This correction resolves the method/receiver identity only. It does not settle the formal Start/End order for the two OleVariants staged at this direct callsite, nor the exact effective Word insertion position when the two integer values are reversed. Those remain runtime/COM-ABI validation items. It also does not close the final mapping from the returned Word InlineShape to the corresponding Writer graphic anchor.
+
+Cross-reference: docs/WORD-GETXMLFIELDINFO-RANGE-RECEIVER-CALLFRAME-2026-12-27.md, especially its confirmed receiver provenance, Range-bound materialization, and later wrapper-ABI corrections.
