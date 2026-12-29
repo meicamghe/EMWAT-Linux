@@ -423,3 +423,18 @@ A local headless LibreOffice/UNO probe was run with the same Draw page geometry 
 This establishes that the installed LibreOffice Draw renderer can composite a vector signature source with Persian RTL text and export a nonblank JPEG. It is a **feasibility result only**: the signature is synthetic, the font is a test font, and the dimensions/placement are fixture values. It does not establish parity with the Windows VCL/ImageEnIO rasterizer, real Almas signature payloads, native DPI/geometry, or the correct Writer occurrence/anchor. The new automated test is also a feasibility gate, not a production feature test; its workflow result must be reviewed separately.
 
 No production code, automatic rasterization path, or Writer graphic mutation was enabled.
+
+
+## 2026-12-29 implementation-boundary audit: native JPEG output is proven; Linux rasterizer is not wired
+
+A source audit of PR head `dd884c483abd4b9569bdf90b17f735089f7f5f35` compared the native path trace with the current adapter and Writer helpers.
+
+- `LibreOfficeAdapter.open_document` decodes and stages qualifying `signData` payload bytes in a private per-session directory. The staged `.jpg` suffix is only the native-compatible temporary-file convention; the bytes are the input payload, not a JPEG produced by Linux.
+- `_apply_staged_signature_graphics` explicitly returns `skipped_no_exact_mapping` with `signature_segment_occurrence_mapping_unverified` when staged data exists. It does not call `build_staged_writer_graphic_updates`, does not invoke a rasterizer, and does not mutate a Writer graphic.
+- `build_staged_writer_graphic_updates` requires a separate existing `rasterized_path`, validates it as a JPEG, requires a unique same-document `twin_end_anchor_offset` candidate, and currently rejects multiple staged segments for one field because the native descending insertion order has not been joined to Writer occurrence order.
+- `writer_graphics.insert_inline_graphic_at_docproperty_result_end` is a separately callable primitive for an exact, unique named DocProperty anchor. Its passing fixture proves that generic insertion behavior, not that any particular `signData` item belongs at that property.
+- `apply_writer_graphic_updates` replaces a caller-named existing graphic and verifies the anchor is unchanged. It does not derive the target name or signer identity.
+
+This audit narrows the next implementation task: build and validate a Linux rasterizer that consumes the staged source bytes plus the native caption/font/DPI metadata, then prove a per-document mapping from each native JPEG list entry to the corresponding Writer graphic occurrence. Only after both are established can the existing fail-closed update helper be connected to the automatic path.
+
+The Draw feasibility fixture remains synthetic and deliberately separate from this missing production rasterizer. No production behavior was changed.
