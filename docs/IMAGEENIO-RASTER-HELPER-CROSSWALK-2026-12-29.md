@@ -68,3 +68,13 @@ This closes an important *native producer-side* gap: the source signData image i
 ## Correction — dynamic method name is unresolved on the available evidence
 
 The earlier sentence in step 3 that named the `SI=0xFFEC` dispatch as `TImageEnIO.LoadFromFileAuto` was unsupported and is retracted. The later exact-head trace in `WORD-SIGNTEXT-RASTERIZER-AND-DIRECTION-CONTRACT-2026-12-29.md` establishes only the receiver (`TImageEnIO`), dispatch mechanism (`System.CallDynaInst`), selector (`-20`), and path argument. The `TImageEnMIO.LoadFromFileAuto` import at `0x00630D74` belongs to a different class and cannot name this method. The method name remains open pending the matching `PKIECtrl23.bpl` dynamic-method metadata or equivalent runtime evidence.
+
+
+## Exact PR-head VCL and wrapping-record crosswalk — 2026-12-29
+
+- Successful workflow run: `52485330700`; artifact: `18128484456` (`emwat-signData-imageenio-helper-crosswalk`); trace head: `3ecfea40636ed9871382ea7342ea5a7452e2a643`.
+- The expanded import scan resolves these additional VCL boundaries: `0x00404574` → `TCanvas.SetFont(TFont)`; `0x00404564` → `TCustomCanvas.TextWidth(UnicodeString)`; `0x0040455C` → `TCustomCanvas.TextHeight(UnicodeString)`; `0x00404654` → `TBitmap.GetCanvas()`; `0x0040454C` → `TBrush.SetStyle`. These are package import resolutions, not a recovered class VMT.
+- The class/VMT pass again found no verified VMT for `TBitmap`, `TCanvas`, `TFont`, `TStringList`, or `TStrings`. The scan saw seven `TBitmap` class-name occurrences but could not validate a VMT; `TCanvas`, `TFont`, `TStringList`, and `TStrings` had no usable class-name RTTI occurrence. Do not assign semantics to Canvas slot `+0x90` from this artifact alone.
+- The new `TWrapRecord` field scan confirms use of offsets `+0x0`, `+0x4`, and `+0x8` in `LineCount`, `reset`, and `TotalHieght`; the latter zeroes `+0x0` and initializes the next two fields through RTL helpers. This narrows the record layout but does not yet identify all three fields' exact types or the line-wrap policy. Keep it separate from the signData image payload and Writer anchor association.
+- The workflow also completed the separate `letterImages` TIFF-path and native decoder scans. This reinforces pipeline separation; it does not make TIFF processing a fallback for signature JPEG generation.
+- No pixel parity, native Canvas VMT identity, ImageEn dynamic selector name, signer identity, or Writer graphic anchor mapping was established. No production graphic mutation is enabled.
