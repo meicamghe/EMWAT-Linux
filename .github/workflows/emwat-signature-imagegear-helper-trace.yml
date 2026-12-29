@@ -222,6 +222,56 @@ jobs:
           # than rebasing these values against EmwatMethods.bpl1.
           python tools/resolve_signature_graphics_vmt_slots.py package-input/rtl230.bpl sign-data-imageenio-trace/RTL230-graphics-and-TComponent-VMT-slots.md || true
           python tools/scan_bpl_package_imports.py package-input/rtl230.bpl > sign-data-imageenio-trace/RTL230-package-imports.md || true
+      - name: Trace VCL graphics VMT draw targets without TD32
+        shell: bash
+        run: |
+          set -euo pipefail
+          python - <<'PY'
+          from pathlib import Path
+          import re, subprocess, sys
+          report = Path("sign-data-imageenio-trace/VCL230-graphics-VMT-slots.md")
+          text = report.read_text(encoding="utf-8", errors="replace")
+          targets = []
+          for cls, slots in (
+              ("TCanvas", ("0x90", "0x6C", "0x38")),
+              ("TBitmap", ("0x6C", "0x38")),
+          ):
+              start = text.find(f"## {cls}\n")
+              if start < 0:
+                  continue
+              end = text.find("\n## ", start + 4)
+              section = text[start:end if end >= 0 else len(text)]
+              for slot in slots:
+                  match = re.search(rf"Slot \+{re.escape(slot)}: (0x[0-9A-Fa-f]+)", section)
+                  if match:
+                      targets.append((cls, slot, match.group(1)))
+          out = Path("sign-data-imageenio-trace")
+          reports = []
+          for cls, slot, target in targets:
+              dest = out / f"VCL230-{cls}-slot-{slot[2:]}-target-{target[2:]}.md"
+              subprocess.run([
+                  sys.executable, "tools/trace_pe_target.py",
+                  "package-input/vcl230.bpl", target, str(dest), "512", "ret"
+              ], check=False)
+              reports.append(dest)
+              print(f"traced {cls} slot +{slot} -> {target}")
+          iat = set()
+          for path in reports:
+              if not path.exists():
+                  continue
+              body = path.read_text(encoding="utf-8", errors="replace")
+              for match in re.finditer(r"(?:call|jmp) dword ptr \[0x([0-9A-Fa-f]+)\]", body):
+                  iat.add(int(match.group(1), 16))
+          if iat:
+              cmd = [sys.executable, "tools/scan_bpl_package_imports.py", "package-input/vcl230.bpl"]
+              cmd.extend(f"0x{x:08X}" for x in sorted(iat))
+              with (out / "VCL230-graphics-draw-target-imports.md").open("w", encoding="utf-8") as handle:
+                  subprocess.run(cmd, stdout=handle, stderr=subprocess.STDOUT, check=False)
+          else:
+              (out / "VCL230-graphics-draw-target-imports.md").write_text(
+                  "No indirect import targets were recovered from the candidate VMT methods.\n",
+                  encoding="utf-8")
+          PY
       - uses: actions/upload-artifact@v4
         with:
           name: emwat-signData-imageenio-helper-crosswalk
