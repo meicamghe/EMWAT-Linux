@@ -34,7 +34,7 @@ The resolved slots dispatch to the same procedure bodies whose string literals w
 | WordConfigRequestXML | `0x00479200` | `type` | `0x00479284` | `fieldId` |
 | WordRequestXML | `0x0061AFD0` | `type` | `0x0061B054` | `fieldId` |
 
-Therefore, the interface method named `Get_FieldId` dispatches to a body that passes the literal `type` to helper thunk `0x0044B4C0`; the `Set_FieldId` body passes the literal `fieldId` through helper thunk `0x0044B488` and then an indirect interface call at `+0x50`. The interface slots now lead to those exact bodies. However, the current import crosswalk reports address-interpretation mismatches at `0x006302D0` and `0x006302C4`, so the helper/runtime DOM read-write semantics are not yet established. This note resolves dispatch and literal contracts only.
+Therefore, the interface method named `Get_FieldId` dispatches to a body that passes the literal `type` to helper thunk `0x0044B4C0`; the `Set_FieldId` body passes the literal `fieldId` through helper thunk `0x0044B488` and then an indirect interface call at `+0x50`. The interface slots now lead to those exact bodies. The initial import interpretation was incomplete; the later XMLRTL package-IAT trace resolves the relevant helper thunks: `0x0044B4C0` → `xmlrtl230.bpl!TXMLNode.SetAttribute(UnicodeString, OleVariant)` through IAT `0x006302D0`, and `0x0044B488` → `xmlrtl230.bpl!TXMLNode.GetAttributeNodes()` through IAT `0x006302EC`. In the body labelled `Get_FieldId`, the call at `0x0047923B` (and its WordRequestXML copy at `0x0061B00B`) therefore dispatches `SetAttribute` with literal `type` and a local Variant pointer; it is not a direct `GetAttribute` call. In the body labelled `Set_FieldId`, the call at `0x004792A9` (and copy at `0x0061B079`) obtains the attribute-node collection, then uses literal `fieldId` and a further node-interface slot `+0x50`. This resolves the package import names but leaves the exact `+0x50` node operation and end-to-end getter/setter behavior to be reconciled; do not normalize the interface names or claim a correct roundtrip from this static trace alone.
 
 ## Interface identity discrepancy to reconcile
 
@@ -66,3 +66,11 @@ Keep Linux joins diagnostic-only unless independently proven by same-document ev
 2. Trace the helper targets behind `0x0044B4C0` and `0x0044B488` to establish exact DOM getter/setter behavior.
 3. Compare the XML attribute value with the native `IXMLFieldType.Id` consumer and same-invocation `signText` lookup.
 4. Obtain paired multi-signer native captures before changing any payload-to-graphic association.
+
+
+## Exact-head XMLRTL import resolution addendum — 2026-12-29
+
+- Workflow step `Resolve XML interface helper imports` completed successfully in run `52485330694`; artifact `18129442314` contains the PE thunk and package-IAT crosswalk. The overall run later failed in the separate LoadDocument shell step; this import-resolution step itself succeeded.
+- The package import table identifies IAT `0x006302D0` as `TXMLNode.SetAttribute(UnicodeString, OleVariant)`, `0x006302EC` as `TXMLNode.GetAttributeNodes()`, and `0x006302C4` as `TXMLNode.GetChildNodes()`. The helper thunk mappings above agree with these package names.
+- This changes the interpretation boundary: the procedure labelled `Get_FieldId` does not directly invoke `GetAttribute`; its helper call is `SetAttribute("type", Variant)`. The procedure labelled `Set_FieldId` obtains the attribute-node collection and selects `fieldId` before an unresolved node-interface call. The getter/setter labels, literals, and underlying XML operations are therefore not a simple symmetric property pair.
+- No production XML parser behavior or Linux payload join was changed. A same-document native capture and a verified node-slot +0x50 contract are still required before relying on FieldId as a signText/signData join key.
