@@ -15,7 +15,7 @@ TARGET_CLASSES = (
     "TXMLWorddocumentType", "TXMLCaptionType", "TXMLAttributeType",
     "TEmwatDocPrintHandler", "TWordDocument", "TXMLFieldType", "TXMLFieldsType", "TWordFields", "TWordField",
     "TWordFieldCollection", "TWordRange", "TWordSelection", "TCaptionItem",
-    "TImageEnIO", "TImageEnView", "TImageEnProc", "TImageEnMIO",
+    "TWordViwer", "TImageEnIO", "TImageEnView", "TImageEnProc", "TImageEnMIO",
     "TCanvas", "TCustomCanvas", "TBitmap", "TCustomBitmap", "TFont", "TCustomFont",
     "TStream", "TFileStream", "TMemoryStream", "THandleStream",
     "TStringList", "TStrings",
