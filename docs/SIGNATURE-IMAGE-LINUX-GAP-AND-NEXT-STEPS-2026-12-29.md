@@ -98,3 +98,17 @@ The native `GetCaptionItemFont → StrToAlign` call frame now distinguishes the 
 This proves that path index, original child index, and compacted caption index are distinct. The Linux model must keep `segment_index` separate from `source_child_index`. The remaining parser uncertainty is the exact serialized-XML tree representation of the path-indexed nested interface collection; the current parser therefore remains conservative and no new segment-to-child mapping is enabled yet.
 
 The native JPEG filename chain is already closed by the same-path trace: the local `TStringList` is passed to `GetXmlFieldInfo`, enumerated with Count/Get, and each filename is supplied to `InlineShapes.AddPicture`. The unresolved Linux work is now the caption rasterizer (ImageEn/VCL geometry, resolution, fonts and RTL text shaping) plus the final Word InlineShape-to-Writer graphic occurrence/anchor join. No production Writer mutation or release is enabled.
+
+
+## 2026-12-29 LibreOffice Draw rasterization feasibility proof
+
+A headless UNO prototype now proves that the already-installed LibreOffice runtime can compose a bitmap graphic and a Persian RTL caption into one JPEG without Pillow or ImageMagick in the application path:
+
+- Create a Draw document with a 760×260 page.
+- Load a source SVG through `com.sun.star.graphic.GraphicProvider` and place it as a `GraphicObjectShape`.
+- Add a `TextShape`, set its text, font, right paragraph alignment and `WritingMode=RL_TB`.
+- Export through `draw_jpg_Export`.
+
+The prototype produced a valid 760×260 JPEG (6,966 bytes) containing both the signature-like bitmap and the RTL caption. A gated integration test, `test_draw_uno_can_rasterize_signature_bitmap_with_rtl_caption`, has been added to `python/tests/test_libreoffice_integration.py` to preserve this capability in the real UNO test lane.
+
+This is a feasibility result, not a production rasterizer: it does not yet reproduce ImageEn/VCL wrapping, baseline placement, DPI/font scaling, or the native per-caption layout. The test container lacks B Nazanin, B Titr and Times New Roman, so the prototype used DejaVu Sans; final font resolution must honor the optional installed fonts. No automatic Writer mutation was enabled.
