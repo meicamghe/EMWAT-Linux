@@ -17,6 +17,7 @@ TARGET_CLASSES = (
     "TWordFieldCollection", "TWordRange", "TWordSelection", "TCaptionItem",
     "TWordViwer", "TImageEnIO", "TImageEnView", "TImageEnProc", "TImageEnMIO",
     "TCanvas", "TCustomCanvas", "TBitmap", "TCustomBitmap", "TFont", "TCustomFont",
+    "TObject", "TPersistent", "TComponent", "TGraphic",
     "TStream", "TFileStream", "TMemoryStream", "THandleStream",
     "TStringList", "TStrings",
     "T7zArchive", "T7zPlugin", "T7zInArchive", "T7zOutArchive",
@@ -199,7 +200,7 @@ def main():
 
     lines = ["# Delphi VMT slot resolution", "",
              "- PE32 Delphi package; VMT slots are 32-bit method pointers.",
-             "- Candidate discovery: Delphi 2009+ Win32 layout: class name at VMT-0x38, instance size at VMT-0x34, parent at VMT-0x30; self pointer at VMT-0x58.",
+             "- Candidate discovery: Delphi 2009+ Win32 layout: class name at VMT-0x38, instance size at VMT-0x34, parent header at VMT-0x30; self pointer at VMT-0x58. Parent header class name is at parent+0x20.",
              "- Requested slot offsets are byte offsets from the VMT base.", "", f"- TD32 debug data: {td32_status}", ""]
     for cls in TARGET_CLASSES:
         needle = bytes([len(cls)]) + cls.encode("ascii")
@@ -241,18 +242,30 @@ def main():
             continue
         for vmt_va, vmt_raw, self_ok, instsize, parent in sorted(uniq.values()):
             parent_import = imports_by_iat.get(parent)
+            # Delphi vmtParent points to the parent's VMT header (method-table
+            # base - 0x58), so its class-name pointer is at header + 0x20.
+            parent_header_name_value = read_u32_va(parent + 0x20) if parent else None
+            parent_header_name_field = normalize_image_pointer(parent_header_name_value)
+            parent_header_name = shortstring_at_va(parent_header_name_field) if parent_header_name_field else None
+            # Retain the older method-table-base interpretation as a fallback
+            # for package-specific import proxies and nonstandard tables.
             parent_name_value = read_u32_va(parent + VMT_CLASSNAME) if parent else None
             parent_name_field = normalize_image_pointer(parent_name_value)
             parent_name = shortstring_at_va(parent_name_field) if parent_name_field else None
-            parent_note = f" ({parent_name})" if parent_name else (
-                f" (imported parent: {parent_import})" if parent_import else ""
-            )
-            if parent_name_field and not parent_name:
-                name_raw = va_to_raw(pe, parent_name_field)
+            if parent_header_name:
+                parent_note = f" (parent header class: {parent_header_name}; method-table base 0x{(parent + 0x58):08X})"
+            elif parent_name:
+                parent_note = f" ({parent_name})"
+            elif parent_import:
+                parent_note = f" (imported parent: {parent_import})"
+            else:
+                parent_note = ""
+            if not parent_header_name and not parent_name and parent_header_name_field:
+                name_raw = va_to_raw(pe, parent_header_name_field)
                 if name_raw is not None:
                     sample = blob[name_raw:name_raw + 24]
-                    parent_note = f" (class-name target 0x{parent_name_field:08X}, bytes={sample.hex(' ')})"
-            elif parent_name_value and not parent_name_field:
+                    parent_note = f" (parent-header class-name target 0x{parent_header_name_field:08X}, bytes={sample.hex(' ')})"
+            elif not parent_header_name and not parent_name and parent_name_value and not parent_name_field:
                 parent_note = f" (class-name stored=0x{parent_name_value:08X}, unresolved)"
             vmt_sec = section_for_va(pe, vmt_va)
             name_field_va = vmt_va + VMT_CLASSNAME
