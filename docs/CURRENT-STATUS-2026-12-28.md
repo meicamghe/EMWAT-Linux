@@ -302,3 +302,35 @@ No merge, rebase, Debian package, offline installer, or Release was performed. T
 ### Follow-up CI refresh
 
 The ImageEnIO helper crosswalk and WordXP COM helper trace subsequently completed successfully (runs `52473939823` and `52473939909`). The StrToAlign/Range-bound trace also completed successfully (run `52473940028`). The XML field trace remains in progress (run `52473940144`). LibreOffice UNO integration run `52473939860` was cancelled before a job was created, so it has no pass/fail result. PR #81 remains open Draft; latest head `e5f17a65623ec1ce227ad228e4a32e8ce0269281`, compare status diverged, ahead 1092 / behind 1, GitHub currently reports mergeable=true. No rebase or merge was performed.
+
+
+## 2026-12-29 latest follow-up — GetXmlFieldInfo ABI and root XML interface
+
+Latest PR #81 head: `7074708dd1fcc1a3bf74dce309739e393bbf57b8` (Draft/open). The documentation and trace-workflow changes after code/test head `2eb2c4d403123736a138e715057aab63a9f724fc` do not modify runtime source or tests.
+
+### Correct native call-frame map
+
+The completed XML trace at run `52473940144`, artifact `18126085911`, confirms the existing accepted-path-list identity:
+
+- `GetXmlFieldInfo [EBP+0x8]` / `[EBP+0xC]`: Delphi open-array bound/data pair.
+- `GetXmlFieldInfo [EBP+0x10]`: accepted-path `TStringList`, enumerated for AddPicture FileName.
+- ECX saved at `[EBP-0x8]`: WordXP `Field` interface used by the `Field.Get_Result → Range.Get_End` bound chain.
+- `[EBP+0x1C]`: separate `IXMLFieldType` stack interface.
+- EDX saved at `[EBP-0x4]`: WordXP document interface.
+
+The earlier caution about a possible wrong list offset was a temporary call-frame misread and is withdrawn. The original path-list proof remains valid: the same accepted-path list in `GetCaptionItemFont [EBP-0x24]` supplies the current `ProcessWords` input and is passed as `GetXmlFieldInfo [EBP+0x10]`, whose indexed item becomes the AddPicture FileName.
+
+### Root document XML interface
+
+The GUID at `LoadDocument 0x004B8348` resolves to IID `12f16c52-65a9-4a8d-b52b-8b9945407aa3`, `IXMLWorddocumentType` in `WordConfigRequestXML`, implemented by `TXMLWorddocumentType` (VMT `0x00474074`, interface VTable `0x00473F28`, IOffset `0x50`). This identifies `TWordViwer +0x40` as the root document interface. The methods behind slots `+0xAC` through `+0xCC` are now being traced from their adjustment-thunk targets; no property names are assigned until those bodies are verified.
+
+### CI and integration state
+
+- Signature image contract tests passed on code/test head `2eb2c4d403123736a138e715057aab63a9f724fc` (run `52481448825`).
+- LibreOffice UNO integration passed on the same code/test head (run `52481448902`).
+- Python bridge transport and native XML trace on that head were still in progress at the last poll.
+- A fresh XML trace is queued/running for the newer trace workflow definition (run `52481991917`); it includes PE thunk-target tracing and TD32 body traces for the root-interface methods.
+- Debian package and Ubuntu offline-installer jobs are skipped; no package or Release was built.
+- PR #81 remains Draft/open. Latest comparison with `integration/reconcile-main-20261215` is diverged, ahead 1103 / behind 1; GitHub currently reports mergeable=true. No rebase or merge was performed.
+
+Production Writer graphic mutation remains disabled until the same-document Word Range/InlineShape to Writer graphic anchor association is proven. The Linux rasterizer parity work remains open.
