@@ -78,3 +78,22 @@ The earlier sentence in step 3 that named the `SI=0xFFEC` dispatch as `TImageEnI
 - The new `TWrapRecord` field scan confirms use of offsets `+0x0`, `+0x4`, and `+0x8` in `LineCount`, `reset`, and `TotalHieght`. `TotalHieght` zeroes `+0x0` and calls `rtl230.bpl!System.DynArrayClear` (`0x004013F8`) on both `+0x4` and `+0x8`, passing distinct type-info pointers (`0x004B0C10` and `0x004B0C48`); these two fields are therefore dynamic arrays, not plain integer dimensions. `reset` invokes a separate helper (`0x004013E0`) on `+0x8`, whose exact RTL import/semantics remain unresolved. The element types and line-wrap policy are still open. Keep this record separate from the signData image payload and Writer anchor association.
 - The workflow also completed the separate `letterImages` TIFF-path and native decoder scans. This reinforces pipeline separation; it does not make TIFF processing a fallback for signature JPEG generation.
 - No pixel parity, native Canvas VMT identity, ImageEn dynamic selector name, signer identity, or Writer graphic anchor mapping was established. No production graphic mutation is enabled.
+
+
+## Exact-head caption record layout — 2026-12-29
+
+- Successful exact-head StrToAlign/Range trace: run `52487425511`, artifact `18130338264`, head `8a0ec932e4c9206fe80e849145fc3f6a56e9a76f`.
+- The TD32-linked record type-info at `0x004B08AC` identifies `TCaptionItem` with a declared size of `0x20` bytes and these named field offsets:
+  - `+0x00 fontNameRTL`
+  - `+0x04 fontNameLTR`
+  - `+0x08 fontStyleRTL`
+  - `+0x0C fontStyleLTR`
+  - `+0x10 fontSizeRTL`
+  - `+0x14 fontSizeLTR`
+  - `+0x18 Align`
+  - `+0x19 VAlign`
+- The type-info also contains a ninth entry at `+0x1C`, but its field name is truncated/absent in the extracted record; its semantics are intentionally left unresolved. Do not treat the whole record as eight fields or repurpose the trailing four bytes.
+- The dynamic-array type-info at `0x004B09B8` names `TCaptionItems` and points to the `TCaptionItem` element type-info at `0x004B08AC`. This grounds the caption item array element type and the separate RTL/LTR font-name/style/size storage.
+- The `StrToAlign` routine at `0x004C2EFC–0x004C436B` consumes caption/style data through multiple XML interface accessors. The type-info establishes the record field names and offsets; it does not, by itself, establish every XML field's mapping into those members or the semantic meaning of the final `+0x1C` entry.
+- This is useful input for Linux rasterizer parity, but it does not identify the unresolved ImageEn dynamic method `-20`, Canvas VMT slot `+0x90`, native pixel algorithm, or exact Writer graphic association. No production rasterizer or Writer mutation was changed from this static record evidence.
+- Parallel exact-head evidence: ImageEnIO/letterImages run `52487425462`, artifact `18131455304`, completed successfully; XML field/VMT trace run `52487425507` is still running through the native Word field-to-InlineShape update pipeline. The letterImages TIFF route remains separate from signData JPEG.
