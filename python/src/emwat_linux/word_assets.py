@@ -195,14 +195,14 @@ def resolve_sign_text_font_settings(
     direction: int,
     scale: float,
 ) -> SignTextFontSettings:
-    """Interpret TDirection RTTI and mirror the verified native scale rules.
+    """Interpret a verified TDirection ordinal and native scale rules.
 
-    This argument is the caller-supplied TDirection ordinal: Unknown=0,
-    RTL=1, and LTR=2. Value 1 selects the RTL triplet; values 0, 2, and
-    other values select LTR under the RTTI contract. Do not pass the
-    GetCaptionItems per-fragment selector here: that byte is read from an
-    eight-byte wrap-record entry and its semantic mapping to TDirection is
-    still unresolved.
+    Apply the RTTI mapping only when the caller has independently established
+    that this value is a TDirection ordinal: Unknown=0, RTL=1, and LTR=2.
+    Value 1 selects the RTL triplet; values 0, 2, and other values select LTR
+    under that enum contract. Do not pass the GetCaptionItems per-fragment
+    selector here: that byte is read from an eight-byte wrap-record entry,
+    and its semantic mapping to TDirection remains unresolved.
 
     Empty font names default to Tahoma, a zero size defaults to 8, the
     selected integer size is multiplied by the native binary32 Single scale
