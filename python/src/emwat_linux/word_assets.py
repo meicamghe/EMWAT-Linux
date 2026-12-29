@@ -195,13 +195,14 @@ def resolve_sign_text_font_settings(
 ) -> SignTextFontSettings:
     """Mirror native GetCaptionItems font selection and scaled-size rules.
 
-    Native direction value 2 selects the RTL triplet; all other values
-    select LTR. Empty font names default to Tahoma, a zero size defaults to 8,
+    Native TDirection values are Unknown=0, RTL=1, and LTR=2. Value 1
+    selects the RTL triplet; values 0, 2, and other values select LTR.
+    Empty font names default to Tahoma, a zero size defaults to 8,
     the selected size is multiplied by the ProcessWords scale and Delphi Round
     semantics (nearest, ties-to-even), and style words are detected as
     case-insensitive substrings.
     """
-    if direction == 2:
+    if direction == 1:
         font_name = item.font_name_rtl
         font_style = item.font_style_rtl
         raw_size = item.font_size_rtl
@@ -233,29 +234,6 @@ def resolve_sign_text_font_settings(
         font_name=font_name,
         font_size=scaled_size,
         style_flags=style_flags,
-    )
-
-
-def resolve_sign_text_font_settings_for_field_ordinal(
-    item: SignTextCaptionItem,
-    *,
-    word_field_ordinal: int,
-    scale: float,
-) -> SignTextFontSettings:
-    """Resolve caption font using GetDocFieldIndex's 1-based field-loop value.
-
-    The native caller initializes its field-loop local to 1, increments it
-    for each WordConfig field, and forwards that value as TDirection. The
-    font helper selects RTL only when that value is exactly 2; ordinals 1,
-    3, and later therefore select LTR. This ordinal is not a signData
-    accepted-segment index, a signer identity, or a Writer graphic index.
-    """
-    if type(word_field_ordinal) is not int or word_field_ordinal < 1:
-        raise ValueError("invalid_word_field_ordinal")
-    return resolve_sign_text_font_settings(
-        item,
-        direction=word_field_ordinal,
-        scale=scale,
     )
 
 
