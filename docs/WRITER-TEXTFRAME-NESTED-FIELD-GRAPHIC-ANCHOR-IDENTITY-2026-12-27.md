@@ -35,3 +35,16 @@ This is diagnostic inventory only. It does not update, move, replace, or otherwi
 The fixture proves the Writer-side anchor association mechanism for a synthetic TextFrame containing a custom field and graphic. It does not yet prove that a real Almas/Word-origin signature image imports into the same Writer structure, nor does it prove a signer identity. A real Windows-origin letter fixture and the native Word field-key-to-TextFrame join are still required before enabling image mapping.
 
 No final Linux package, Debian package, or Ubuntu offline installer was built. Packaging workflows remained skipped.
+
+
+## Independent UNO boundary probe (2026-12-29)
+
+A separate minimal UNO probe was run against the locally installed LibreOffice `25.2.3.2` with `python-uno` available. It created a TextFrame, inserted a `DocInfo.Custom` field named `SignOfSignerEnd0`, then inserted an `AS_CHARACTER` TextGraphicObject at the same text cursor immediately after the field.
+
+Observed result:
+
+- `frameText.compareRegionStarts(graphic.getAnchor().getStart(), field.getAnchor().getEnd()) == 0`;
+- the field and graphic anchors are both in the same frame XText;
+- the comparison remained `0` after adding a trailing text marker.
+
+This independently confirms the exact Writer-side field-end/graphic-start comparison used by `text_frame_field_end_anchor` on LibreOffice 25.2.3.2. It does not replace the repository's dedicated UNO integration fixture and does not prove the Word Range normalization or the Almas native Word-to-Writer anchor join. The target environment's LibreOffice version remains a separate validation point.
