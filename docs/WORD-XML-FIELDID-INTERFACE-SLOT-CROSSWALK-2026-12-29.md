@@ -34,7 +34,7 @@ The resolved slots dispatch to the same procedure bodies whose string literals w
 | WordConfigRequestXML | `0x00479200` | `type` | `0x00479284` | `fieldId` |
 | WordRequestXML | `0x0061AFD0` | `type` | `0x0061B054` | `fieldId` |
 
-Therefore, the interface method named `Get_FieldId` dispatches to a body that asks the XML helper for attribute `type`, while `Set_FieldId` writes attribute `fieldId`. This is not merely a misleading TD32 label: the actual interface slots now lead to those exact bodies.
+Therefore, the interface method named `Get_FieldId` dispatches to a body that passes the literal `type` to helper thunk `0x0044B4C0`; the `Set_FieldId` body passes the literal `fieldId` through helper thunk `0x0044B488` and then an indirect interface call at `+0x50`. The interface slots now lead to those exact bodies. However, the current import crosswalk reports address-interpretation mismatches at `0x006302D0` and `0x006302C4`, so the helper/runtime DOM read-write semantics are not yet established. This note resolves dispatch and literal contracts only.
 
 ## Interface identity discrepancy to reconcile
 
