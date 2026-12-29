@@ -847,6 +847,26 @@ jobs:
               "$address" "$out/pe-target-$suffix.md" 96 ret || true
           done
 
+      - name: Resolve SetFieldValue encoding conversion helpers
+        shell: bash
+        run: |
+          set -euo pipefail
+          out=parallel-re/signature-xml/setfieldvalue-encoding
+          mkdir -p "$out"
+          for target in 0x00455314 0x00455108 0x004735D0 0x00403248 0x00403268 0x00401248 0x00401488 0x004012F8 0x00401348; do
+            suffix="${target#0x}"
+            python tools/trace_td32_procedure.py analysis-input/EmwatMethods.bpl1 "$target" "$out/procedure-$suffix.md" || true
+            python tools/trace_td32_callers.py analysis-input/EmwatMethods.bpl1 "$target" "$out/callers-$suffix.md" || true
+            python tools/trace_pe_target.py analysis-input/EmwatMethods.bpl1 "$target" "$out/pe-target-$suffix.md" 512 ret || true
+          done
+          python tools/scan_bpl_package_imports.py analysis-input/EmwatMethods.bpl1 \
+            0x0062EC3C 0x0062EC40 0x0062EC44 0x0062EC48 0x0062EC4C 0x0062EC50 \
+            0x0062EC54 0x0062EC58 0x0062EC5C 0x0062EC60 0x0062EC64 0x0062EC68 \
+            0x0062EC6C 0x0062EC70 0x0062EC74 0x0062EC78 0x0062EC7C 0x0062EC80 \
+            0x0062EC84 0x0062EC88 0x0062EC8C 0x0062EC90 0x0062EC94 0x0062EC98 \
+            0x0062EC9C 0x0062ECA0 0x0062ECA4 0x0062ECA8 0x0062ECAC 0x0062ECB0 \
+            0x0062ECB4 0x0062ECBC 0x0062ECC0 0x0062ECC4 0x0062ECDC 0x0062ED20 \
+            > "$out/rtl-package-import-crosscheck.md"
       - name: Dump exact raw XML and tokenizer string constant layouts
         shell: bash
         run: |
