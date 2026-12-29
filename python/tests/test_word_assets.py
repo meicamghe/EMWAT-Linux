@@ -272,12 +272,12 @@ class WordAssetMappingTests(unittest.TestCase):
             "fieldId='SignOfSender' mimetype='image/*' encryption='base64'/>"
             "</fields><optional-attributes><attribute id='caption-config'>"
             "<content><captions><signText>SignOfSender"
-            "<caption fontNameRTL='' fontSizeRTL='0'>caption</caption>"
+            "<caption fontNameRTL='' fontSizeRTL='0' fontNameLTR='Arial' fontSizeLTR='9'>caption</caption>"
             "</signText></captions></content></attribute></optional-attributes></word-document>"
         )
         item = inspect_word_assets(config(xml)).sign_text_fields[0].caption_items[0]
         settings = resolve_sign_text_font_settings(item, direction=0, scale=1.25)
-        self.assertEqual((settings.font_name, settings.font_size, settings.style_flags), ("Tahoma", 10, 0))
+        self.assertEqual((settings.font_name, settings.font_size, settings.style_flags), ("Arial", 11, 0))
 
     def test_caption_settings_support_named_child_elements_without_text_fallback(self):
         xml = (
