@@ -289,3 +289,19 @@ The fresh PR-head artifacts are `emwat-signature-xml-trace` (run `52507986594`, 
 The current artifacts now establish both ends independently: `GetCaptionItemFont` builds a per-call list of JPEG destination paths, while `GetXmlFieldInfo` enumerates filename strings and passes them to Word `AddPicture`. They do **not yet** prove that the interface collection enumerated by `GetXmlFieldInfo` is populated from that exact local TStringList, nor that each item remains paired with its originating decoded `signData` segment and Word field descriptor. The call at `0x004C2329` and the object method at `0x004C2316` are the next bridge to resolve, preserving the original field/descriptor key across the call.
 
 No production Writer graphic mutation is enabled. No Linux package, offline installer, merge, or release was produced by this trace.
+
+## 2026-12-29 follow-up: separate the local JPEG list from the GetXmlFieldInfo receiver
+
+A register/stack re-read of the complete `GetCaptionItemFont` body corrects a potentially misleading proximity-based interpretation:
+
+- `[EBP-0x24]` is the local `TStringList` constructed at `0x004C1AC2–0x004C1ACC`. Its `Count` and indexed-string reads are the `+0x14` and `+0x0C` dispatches at `0x004C207B–0x004C209F` and `0x004C2246–0x004C224B`. Each indexed string is passed as `EDX` to `ProcessWords` (`0x004C2259`), then used as the JPEG destination in `SaveToFileJpeg` (`0x004C5684`).
+- The path from `Createtiff.PrintWordDoc` (`0x004C17CC`) is passed to the `[EBP-0x24]` receiver at `+0x3C` (`0x004C1BFC` / `0x004C1CCD`). The call is consistent with appending a path to the list; its exact virtual method name remains unassigned pending a class/VMT crosswalk.
+- `[EBP-0x18]` is a different value: it is saved directly from incoming `EDX` at the procedure prologue (`0x004C19D9`). The virtual calls at `0x004C1A43`, `0x004C1A72`, `0x004C22D8`, and `0x004C2316` use this receiver, **not** the local `TStringList` at `[EBP-0x24]`.
+- At `0x004C2316`, the method called through `[EBP-0x18]`/VMT `+0x38` is followed by `GetXmlFieldInfo` at `0x004C2329`. The latter receives `EDX=[ESI+0x48]` and `ECX=[EBP-0x114]`. The value at `[EBP-0x114]` is prepared through the `[EBP-0x18]` path; it is not shown being fetched from the JPEG `TStringList`.
+- The earlier `GetXmlFieldInfo` call at `0x004C1A82` follows the same separate receiver path. Therefore the AddPicture filename collection consumed inside `GetXmlFieldInfo` is not yet proven to be the local JPEG path list. The two paths must remain separate until a producer/consumer data-flow edge is found.
+
+### Next bounded trace
+
+Trace the concrete type and `+0x38` method of the incoming `[EBP-0x18]` receiver, then trace the origin of `[EBP-0x110]` / `[EBP-0x114]` and the `[ESI+0x48]` member passed to `GetXmlFieldInfo`. Preserve the exact field/segment key through these calls. Do not infer identity from equal list indices or adjacent callsites.
+
+This correction supersedes any reading of the previous section that might imply `0x004C2316` is a call on the local JPEG `TStringList`. It does not change the confirmed `ProcessWords → SaveToFileJpeg` path or the confirmed `GetXmlFieldInfo → InlineShapes.AddPicture` callsite.
