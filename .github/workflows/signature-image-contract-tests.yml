@@ -12,6 +12,7 @@ on:
       - 'python/tests/test_image_mapping.py'
       - 'python/tests/test_local_diagnostics.py'
       - 'python/tests/test_libreoffice_adapter.py'
+      - 'python/tests/test_native_field_target_semantics.py'
       - '.github/workflows/signature-image-contract-tests.yml'
   workflow_dispatch:
 
@@ -42,4 +43,5 @@ jobs:
             tests/test_word_assets.py \
             tests/test_image_mapping.py \
             tests/test_local_diagnostics.py \
-            tests/test_libreoffice_adapter.py
+            tests/test_libreoffice_adapter.py \
+            tests/test_native_field_target_semantics.py
