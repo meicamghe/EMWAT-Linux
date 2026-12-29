@@ -1871,6 +1871,186 @@ class LibreOfficeIntegrationTests(unittest.TestCase):
                     adapter._cleanup(handle)
 
 
+    def test_draw_uno_can_rasterize_signature_bitmap_with_rtl_caption(self):
+        # Feasibility gate only: this proves the installed LibreOffice renderer
+        # can composite an image and Persian RTL text into one JPEG. It is not
+        # wired into automatic signature materialization until native layout
+        # geometry and the Word-to-Writer occurrence mapping are proven.
+        archive = io.BytesIO()
+        with zipfile.ZipFile(archive, "w", zipfile.ZIP_DEFLATED) as docx:
+            docx.writestr(
+                "[Content_Types].xml",
+                '<?xml version="1.0" encoding="UTF-8"?>'
+                '<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">'
+                '<Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>'
+                '<Default Extension="xml" ContentType="application/xml"/>'
+                '<Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/>'
+                '</Types>',
+            )
+            docx.writestr(
+                "_rels/.rels",
+                '<?xml version="1.0" encoding="UTF-8"?>'
+                '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">'
+                '<Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/>'
+                '</Relationships>',
+            )
+            docx.writestr(
+                "word/document.xml",
+                '<?xml version="1.0" encoding="UTF-8"?>'
+                '<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main">'
+                '<w:body><w:p><w:r><w:t>signature rasterizer fixture</w:t></w:r></w:p>'
+                '<w:sectPr/></w:body></w:document>',
+            )
+
+        config = WordDocumentConfig(
+            root_attributes={"status": "edit"},
+            permissions={},
+            settings=(),
+            fields=(),
+            optional_attributes=(),
+            requested_types=(),
+        )
+        request = EditWordDocumentRequest(
+            config=config,
+            document_bytes=archive.getvalue(),
+            sign_data_text="",
+            extra_parameters={},
+        )
+        with tempfile.TemporaryDirectory(prefix="emwat-signature-draw-rasterizer-") as directory:
+            adapter = LibreOfficeAdapter(
+                headless=True,
+                connect_timeout_seconds=30,
+                close_timeout_seconds=15,
+            )
+            handle = adapter.open_document(
+                request, on_modified=lambda: 1, on_saved=lambda: None
+            )
+            draw_document = None
+            try:
+                import uno
+
+                draw_document = handle.desktop.loadComponentFromURL(
+                    "private:factory/sdraw", "_blank", 0, ()
+                )
+                self.assertIsNotNone(draw_document, "draw_document_not_created")
+                page = draw_document.getDrawPages().getByIndex(0)
+                # 20,108 x 6,879 hundredths of a millimetre exports to
+                # 760 x 260 pixels at LibreOffice's 96-DPI default.
+                page.Width = 20108
+                page.Height = 6879
+
+                svg_path = Path(directory) / "signature-source.svg"
+                svg_path.write_text(
+                    '<svg xmlns="http://www.w3.org/2000/svg" width="520" height="180" viewBox="0 0 520 180">'
+                    '<path d="M18 130 C55 8 92 168 140 72 S235 12 275 112 S390 18 500 92" '
+                    'fill="none" stroke="#000" stroke-width="6" stroke-linecap="round"/>'
+                    '</svg>',
+                    encoding="utf-8",
+                )
+                provider = handle.context.ServiceManager.createInstanceWithContext(
+                    "com.sun.star.graphic.GraphicProvider", handle.context
+                )
+                graphic = provider.queryGraphic(
+                    (
+                        adapter._property(
+                            uno,
+                            "URL",
+                            uno.systemPathToFileUrl(str(svg_path)),
+                        ),
+                    )
+                )
+                self.assertIsNotNone(graphic, "signature_svg_not_loaded")
+
+                image_shape = draw_document.createInstance(
+                    "com.sun.star.drawing.GraphicObjectShape"
+                )
+                image_shape.Graphic = graphic
+                image_position = uno.createUnoStruct("com.sun.star.awt.Point")
+                image_position.X = 200
+                image_position.Y = 2200
+                image_size = uno.createUnoStruct("com.sun.star.awt.Size")
+                image_size.Width = 13000
+                image_size.Height = 4500
+                image_shape.Position = image_position
+                image_shape.Size = image_size
+                page.add(image_shape)
+
+                caption = "امضای مدیر و مسئول دفتر"
+                text_shape = draw_document.createInstance(
+                    "com.sun.star.drawing.TextShape"
+                )
+                text_position = uno.createUnoStruct("com.sun.star.awt.Point")
+                text_position.X = 200
+                text_position.Y = 350
+                text_size = uno.createUnoStruct("com.sun.star.awt.Size")
+                text_size.Width = 19000
+                text_size.Height = 1300
+                text_shape.Position = text_position
+                text_shape.Size = text_size
+                page.add(text_shape)
+                text_shape.getText().setString(caption)
+                cursor = text_shape.getText().createTextCursor()
+                cursor.CharFontName = "DejaVu Sans"
+                cursor.CharHeight = 24
+                cursor.CharColor = 0
+                text_shape.ParaAdjust = uno.Enum(
+                    "com.sun.star.style.ParagraphAdjust", "RIGHT"
+                )
+                text_shape.WritingMode = 1  # RL_TB
+                text_shape.TextVerticalAdjust = 0  # TOP
+
+                self.assertEqual(text_shape.getText().getString(), caption)
+                self.assertEqual(page.getCount(), 2)
+
+                output_path = Path(directory) / "signature-composite.jpg"
+                draw_document.storeToURL(
+                    uno.systemPathToFileUrl(str(output_path)),
+                    (
+                        adapter._property(uno, "FilterName", "draw_jpg_Export"),
+                        adapter._property(uno, "Overwrite", True),
+                    ),
+                )
+                payload = output_path.read_bytes()
+                self.assertEqual(payload[:2], b"\\xff\\xd8")
+                self.assertGreater(len(payload), 2000)
+
+                # Read JPEG SOF dimensions without adding an image dependency.
+                dimensions = None
+                offset = 2
+                while offset + 9 < len(payload):
+                    if payload[offset] != 0xFF:
+                        offset += 1
+                        continue
+                    marker = payload[offset + 1]
+                    if marker in (
+                        0xC0, 0xC1, 0xC2, 0xC3, 0xC5, 0xC6, 0xC7,
+                        0xC9, 0xCA, 0xCB, 0xCD, 0xCE, 0xCF,
+                    ):
+                        dimensions = (
+                            int.from_bytes(payload[offset + 7:offset + 9], "big"),
+                            int.from_bytes(payload[offset + 5:offset + 7], "big"),
+                        )
+                        break
+                    if marker in (0xD8, 0xD9):
+                        offset += 2
+                        continue
+                    segment_length = int.from_bytes(
+                        payload[offset + 2:offset + 4], "big"
+                    )
+                    if segment_length < 2:
+                        break
+                    offset += 2 + segment_length
+                self.assertEqual(dimensions, (760, 260))
+            finally:
+                if draw_document is not None:
+                    try:
+                        draw_document.close(True)
+                    except Exception:
+                        pass
+                if handle.process.poll() is None:
+                    adapter._cleanup(handle)
+
+
     def test_inspect_text_frame_nested_field_and_graphic_without_values(self):
         import uno
 
