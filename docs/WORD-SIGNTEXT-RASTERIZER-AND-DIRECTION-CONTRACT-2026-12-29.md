@@ -183,3 +183,22 @@ TD32 identifies PrintWordDoc at 0x004A0A68 (range 0x004A0A68–0x004A0BA7). It s
 - Per-letter temporary paths and cleanup must be scoped to the current letter invocation; do not share collection state or generated filenames between simultaneously opened documents.
 
 The trace closes the missing CreateImageFile → PrintWordDoc callsite question. It does not yet identify the external class metadata needed to name the helper's VMT methods, nor does it establish pixel parity or the exact final Word insertion anchor.
+
+
+## XML field VMT identity snapshot (run 52462747961)
+
+The targeted XML-class VMT snapshot artifact 18120870462 records separate concrete class VMTs for the WordConfig and WordRequest object graphs. In particular:
+
+| XML class | Context | VMT VA |
+|---|---|---:|
+| TXMLFieldType | WordConfig | 0x0047518C |
+| TXMLFieldType | WordRequest | 0x006177FC |
+| TXMLCaptionType | WordConfig | 0x004766AC |
+| TXMLCaptionType | WordRequest | 0x006185C4 |
+| TXMLCaptionsType | WordConfig | 0x00476310 |
+| TXMLItemType | WordConfig | 0x00476AA4 |
+| TXMLAttributeType | WordConfig | 0x004758B4 |
+
+The snapshot exposes method-table/field-table pointers and the concrete class names, but it is a bounded VMT-head dump, not a semantic mapping of each accessor to its caller. The two TXMLFieldType instances are in different object graphs and must not be collapsed into one global class/slot assumption. The XML field contract workflow is still tracing IXMLFieldType/IXMLAttributeType property accessors and the WordConfig/WordRequest assignment path; the final Range bounds/AddPicture argument-preparation step is still running at the time of this note.
+
+This narrows the class-identity side of the FieldId investigation but does not yet prove which XML field instance feeds the active Word field consumer, whether a given FieldId is populated in the loaded document, or how it reaches the signature-image insertion Range.
