@@ -297,7 +297,8 @@ jobs:
         run: |
           # LoadDocument obtains an IXMLFieldsType collection and then an
           # individual IXMLFieldType. The same slot displacement can mean
-          # different methods on those distinct interface VTables.          for target in 0x00478338 0x004783DC 0x00478444; do
+          # different methods on those distinct interface VTables.
+          for target in 0x00478338 0x004783DC 0x00478444; do
             suffix="${target#0x}"
             python tools/trace_td32_procedure.py analysis-input/EmwatMethods.bpl1 \
               "$target" "parallel-re/signature-xml/fields-type-method-$suffix.md" --skip-data || true
@@ -596,7 +597,8 @@ jobs:
             0x0061A6F0 0x0061A77C
             0x0061A83C 0x0061A8CC
             0x0061A988 0x0061AA14
-            # WordRequestXML.IXMLAttributeType accessors used by StrToAlign.            0x0061AE9C 0x0061B2F8 0x0061AFD0 0x0061B10C
+            # WordRequestXML.IXMLAttributeType accessors used by StrToAlign.
+            0x0061AE9C 0x0061B2F8 0x0061AFD0 0x0061B10C
             0x0061B054 0x0061B194 0x0061B244
             # WordConfigRequestXML caption/item accessors selected by path index.
             0x0047A25C 0x0047A3AC 0x0047A31C 0x0047A450 0x0047A4B8
@@ -787,9 +789,3 @@ jobs:
             0x004C19C0 "$out/GetCaptionItemFont-complete.md"
 
       - uses: actions/upload-artifact@v4
-        if: always()
-        with:
-          retention-days: 30
-          name: emwat-signature-xml-trace
-          path: parallel-re/signature-xml/
-          if-no-files-found: error
