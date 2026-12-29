@@ -172,3 +172,12 @@ Two additional exact-head analyses completed on PR head `889a1f27f9693e6d71988d8
 - WordXP COM helper trace `52537526587` completed successfully (artifact `18151756499`). The helper/package crosswalk includes the RTL package's `TStringList`/`TStrings` exported class and method symbols, but it does not provide a coherent class VMT or assign the unresolved virtual slots in `TWordViwer`/the rasterizer. Generic Delphi interface helper addresses such as `0x00403480`, `0x00403488`, and `0x00403510` have no TD32 procedure boundary in this module; their bounded call windows are not sufficient to rename them as a particular COM property or VCL method.
 
 At this exact head, StrToAlign/Range (`52537526588`) and ImageEnIO (`52537526620`) remain in progress; XML field trace (`52537526464`) remains in progress; UNO (`52537526456`) is pending with no job records. Signature contract tests (`52537526603`) are successful. This update is documentation-only; no production rasterizer, image mutation, package build, merge, or release was performed.
+
+
+## Exact-head UNO failure diagnosis and CI dependency correction — 2026-12-29 (`f2809a1`)
+
+The LibreOffice UNO workflow on PR head `f2809a1cb26b2ae434c118fbe079aadd1939736b` completed with one error in run `52539314626`, job `162605765796`. The test summary was 56 tests with 1 error. The failing test was the isolated Draw raster-composite feasibility gate, at `test_libreoffice_integration.py:1934`, where `loadComponentFromURL("private:factory/sdraw", ...)` returned `com.sun.star.lang.IllegalArgumentException: Unsupported URL ... type detection failed`.
+
+The workflow setup installed only `libreoffice-writer` and `python3-uno`; it did not install the LibreOffice Draw component required by the test's `private:factory/sdraw` document factory. The other 55 tests passed, including the real Writer inline-graphic insertion tests, two-signer cached-graphic mapping, two-signer RTL partial-mapping rejection, and the loopback bridge integration.
+
+The CI workflow now explicitly installs `libreoffice-draw` alongside Writer and Python UNO. This is a CI dependency correction, not a production code or renderer change. The workflow must rerun on the new commit before this is considered fixed. No automatic rasterizer, Writer mutation, package build, merge, or release was introduced.
