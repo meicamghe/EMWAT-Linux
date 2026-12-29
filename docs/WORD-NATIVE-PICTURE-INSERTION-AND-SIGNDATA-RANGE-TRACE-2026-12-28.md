@@ -31,11 +31,11 @@ This is a direct native Word picture-insertion sequence, not a TD32-name inferen
 
 A closer read of the same `GetXmlFieldInfo` body narrows the filename source at the AddPicture callsite:
 
-- `0x004BED31` invokes the `+0x0C` item getter on the interface passed at `[EBP+0x10]`, using the current loop index in EBX; the returned interface/value is stored in `[EBP-0x540]`.
+- `0x004BED31` invokes the `+0x0C` item getter on the interface argument addressed at `[EBP+0x10]` (its exact source-level identity is not assigned by this callsite alone), using the current loop index in EBX; the returned interface/value is stored in `[EBP-0x540]`.
 - `0x004BED3C–0x004BED42` passes that item to helper `0x00401358`, which produces the local string at `[EBP-0x53C]`.
 - `0x004BED4D` pushes that local string immediately before the Range `Get_InlineShapes` / InlineShapes `AddPicture` call sequence at `0x004BED60–0x004BED74`.
 
-Therefore the AddPicture filename is derived from the current item of the `GetXmlFieldInfo` XML-field interface collection. The static call boundary does **not** show that this item is one of the accepted `signData` segments, a `ProcessWords` JPEG output, or a `letterImages` payload. The earlier wording “direct native Word picture-insertion sequence” remains accurate, but it must not be used as evidence that the signData rasterizer output reaches this AddPicture call. The interface item’s exact producer and runtime contents remain to be traced.
+Therefore the AddPicture filename is derived from the current item returned by the interface argument addressed at `[EBP+0x10]`. The static call boundary does **not** show that this item is one of the accepted `signData` segments, a `ProcessWords` JPEG output, or a `letterImages` payload. The earlier wording “direct native Word picture-insertion sequence” remains accurate, but it must not be used as evidence that the signData rasterizer output reaches this AddPicture call. The interface item’s exact producer and runtime contents remain to be traced.
 
 ## 2. Important distinction: this insertion branch is not yet a complete signData-to-Writer join
 
