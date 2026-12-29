@@ -103,7 +103,7 @@ jobs:
           Path("parallel-re/signature-strtoalign/Character-set-candidates-raw.md").write_text(
               "\n".join(rows), encoding="utf-8")
           PY
-          python tools/scan_bpl_package_imports.py analysis-input/EmwatMethods.bpl1 0x0062EC48 0x0062EC1C 0x0062EC60 0x0062EC68 0x0062ECB4 0x0062ED38 0x0062ECB0 0x0062ED20 0x0062ECDC 0x0062EC10 0x0062F2F4 > parallel-re/signature-strtoalign/runtime-helper-package-imports.md
+          python tools/scan_bpl_package_imports.py analysis-input/EmwatMethods.bpl1 0x0062EC48 0x0062EC1C 0x0062EC60 0x0062EC68 0x0062ECB4 0x0062ED38 0x0062ECB0 0x0062ED20 0x0062ECDC 0x0062EC10 0x0062F2F4 0x0062F434 > parallel-re/signature-strtoalign/runtime-helper-package-imports.md
           python tools/scan_pe_pointer_refs.py analysis-input/EmwatMethods.bpl1 0x004C2EFC parallel-re/signature-strtoalign/StrToAlign-pointer-refs.md
           python tools/scan_pe_pointer_refs.py analysis-input/EmwatMethods.bpl1 0x004B09B8 parallel-re/signature-strtoalign/StrToAlign-dynarray-typeinfo-pointer-refs.md
           python tools/scan_pe_pointer_refs.py analysis-input/EmwatMethods.bpl1 0x004B08AC parallel-re/signature-strtoalign/TCaptionItem-record-typeinfo-pointer-refs.md
@@ -158,7 +158,7 @@ jobs:
             python tools/scan_pe_pointer_refs.py analysis-input/EmwatMethods.bpl1 "$target" \
               "parallel-re/signature-strtoalign/WrapText-dynarray-typeinfo-refs-$suffix.md"
           done
-          python tools/scan_bpl_package_imports.py analysis-input/EmwatMethods.bpl1 0x0062EC8C 0x0062F2F4 0x0062F2FC 0x0062F300 0x0062F304 0x0062F308 0x0062F30C > "$out/runtime-helper-import-crosscheck.md"
+          python tools/scan_bpl_package_imports.py analysis-input/EmwatMethods.bpl1 0x0062EC8C 0x0062F2F4 0x0062F2FC 0x0062F300 0x0062F304 0x0062F308 0x0062F30C 0x0062F434 > "$out/runtime-helper-import-crosscheck.md"
       - name: Upload trace evidence
         uses: actions/upload-artifact@v4
         with:
