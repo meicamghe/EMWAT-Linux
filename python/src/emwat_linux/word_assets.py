@@ -200,8 +200,8 @@ def resolve_sign_text_font_settings(
     Native TDirection values are Unknown=0, RTL=1, and LTR=2. Value 1
     selects the RTL triplet; values 0, 2, and other values select LTR.
     Empty font names default to Tahoma, a zero size defaults to 8,
-    the selected size is multiplied by the ProcessWords scale and Delphi Round
-    semantics (nearest, ties-to-even), and style words are detected as
+    the selected size is multiplied by the native binary32 Single scale and
+    Delphi System.Round semantics (nearest, ties-to-even), and style words are detected as
     case-insensitive substrings.
     """
     if direction == 1:
