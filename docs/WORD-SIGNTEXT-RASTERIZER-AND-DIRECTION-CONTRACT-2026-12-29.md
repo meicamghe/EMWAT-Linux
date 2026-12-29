@@ -441,3 +441,19 @@ The completed ImageEnIO/VCL helper workflow on PR head `a8f6c414a5a619e1cec50b6b
 - The new VMT sweep still finds no verified VMT candidate for `TCanvas`, `TBitmap`, `TFont`, `TStringList`, or `TStrings` through their RTTI class-name pointers. Imported method thunks identify the direct VCL helper calls above, but they do not recover the missing Canvas slot target or the local list's virtual `+0x3C` call.
 
 This advances the native rasterizer contract: the relevant stages are now concretely identified as bitmap creation, Canvas/Brush setup, per-fragment font assignment, width/height measurement, an unresolved Canvas drawing dispatch, and JPEG encoding. It does **not** establish that the generated JPEG is the correct signer image, resolve the one-to-one fragment-to-graphic association, or prove the effective Word/Writer anchor. The separate TIFF `letterImages` pipeline remains excluded from this signData JPEG chain. No production renderer or Writer mutation was enabled.
+
+
+
+## Exact-head wrap/measure/resize stage — run 52534221749 (2026-12-29)
+
+The successful exact-head ImageEnIO artifact `18149648868` adds a more precise pre-draw stage boundary:
+
+1. `ProcessWords` calls `ResizeBitmapCanvas` at `0x004C5259` (target `0x004C49EC`) after building its current line/fragment metrics.
+2. `ResizeBitmapCanvas` copies the 32-byte `TCaptionItem`, initializes/clears the `TWrapRecord`, calls `WrapText` at `0x004C4A34`, and iterates its word/line/part arrays.
+3. For each part it selects the prepared font via `TCanvas.SetFont` at `0x004C4AF7`, measures width via `TCustomCanvas.TextWidth` at `0x004C4B10`, measures height via `TCustomCanvas.TextHeight` at `0x004C4B2C`, and accumulates the measured widths/heights into line and total geometry. It checks accumulated line width against the available width and raises the native exception path on overflow.
+4. `ProcessWords` then calls the helper at `0x004C533D` (target `0x004C4D64`) with the bitmap receiver, target width, and font/height metric. The helper configures the bitmap Canvas brush (style and color) and invokes the bitmap VMT slot `+0x6C`. The target of that slot is not recovered; do not rename it as SetSize or any other method without the owning VCL VMT.
+5. The later per-part draw remains the separate Canvas VMT slot `+0x90` at `0x004C559F`; its exact method name is still unresolved.
+
+The exact-head VMT sweep again found no verified class VMT for `TCanvas`, `TBitmap`, or `TFont`. It therefore does not identify either `+0x6C` or `+0x90`. The `WrapText` helper's structural use of the 12-byte word/line records is confirmed, but the Delphi UnicodeString delimiter/classification constants at `0x004C49AC` and `0x004C49CC` are not decoded by the current string-constant extractor; punctuation and token semantics remain open.
+
+This closes a useful sequencing gap: wrapping and font-metric measurement precede bitmap adjustment and the final text-draw dispatch. It does not prove pixel parity, exact bitmap dimension setter semantics, or Writer anchor association. No production renderer or Writer mutation was enabled.
