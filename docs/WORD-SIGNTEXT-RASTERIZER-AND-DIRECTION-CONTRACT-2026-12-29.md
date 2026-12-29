@@ -111,8 +111,7 @@ The `letterImages` work is in `EmwatDocPrintHandlerUnit`, through `CreateTiff.Se
 ## Still open
 
 1. Resolve the `SI=0xFFEC` dynamic-method selector from the concrete ImageEnIO class/import table.
-2. Recover the exact numeric constant at ProcessWords `0x004C5BA4` and its unit semantics.
-3. Implement a deterministic native-equivalent rasterizer and compare output dimensions, DPI, baseline, line wrapping, and pixels against Windows captures.
-4. Prove the resulting JPEG is inserted into the correct Word Range/Writer anchor for each signer without cross-document leakage.
+2. Implement a deterministic native-equivalent rasterizer and compare output dimensions, DPI, baseline, line wrapping, and pixels against Windows captures.
+3. Prove the resulting JPEG is inserted into the correct Word Range/Writer anchor for each signer without cross-document leakage.
 
 No package, offline installer, merge, or release was created by this trace.
