@@ -409,3 +409,17 @@ The completed ImageEnIO helper crosswalk on PR head `6d2b4eb3f30b9e1b0e567118357
 **Linux parity implications:** matching the JPEG extension and file existence is insufficient. The native path explicitly depends on VCL bitmap/canvas behavior, font selection and text metrics, brush color, a DPI parameter, and a final ImageEnIO JPEG encoder. A Writer-side UNO text shape or direct image insertion does not by itself reproduce this rasterization contract. Before enabling production graphic mutation, compare a controlled same-input fixture at the pixel/output-dimension level and separately verify Writer anchor placement. Keep the TIFF `letterImages` pipeline separate.
 
 This helper crosswalk is analysis-only. It does not change production code, enable Writer mutation, build a package, or authorize a release.
+
+
+## 2026-12-29 LibreOffice Draw raster-composite feasibility probe
+
+A local headless LibreOffice/UNO probe was run with the same Draw page geometry and RTL caption used by the new integration feasibility test on commit `7827062da05cbdc93b7b3b81789ad745fc66eff6`:
+
+- A synthetic SVG signature stroke was loaded through `GraphicProvider` and placed as a `GraphicObjectShape`.
+- A Persian caption (`امضای مدیر و مسئول دفتر`) was placed in a separate `TextShape` with RTL writing mode, right paragraph alignment, and DejaVu Sans.
+- The Draw page was exported through `draw_jpg_Export` at 96 DPI.
+- The resulting JPEG was 760×260 pixels and 6,966 bytes. A pixel-level inspection found 3,667 dark pixels and 1,943 mid-tone pixels, with non-white content spanning x=19..717 and y=24..222. The output was visibly nonblank and contained both the signature stroke and Persian caption.
+
+This establishes that the installed LibreOffice Draw renderer can composite a vector signature source with Persian RTL text and export a nonblank JPEG. It is a **feasibility result only**: the signature is synthetic, the font is a test font, and the dimensions/placement are fixture values. It does not establish parity with the Windows VCL/ImageEnIO rasterizer, real Almas signature payloads, native DPI/geometry, or the correct Writer occurrence/anchor. The new automated test is also a feasibility gate, not a production feature test; its workflow result must be reviewed separately.
+
+No production code, automatic rasterization path, or Writer graphic mutation was enabled.
