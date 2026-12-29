@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import argparse
-import io
 import zipfile
 from pathlib import PurePosixPath
 
@@ -25,6 +24,8 @@ def main() -> int:
                 continue
             try:
                 data = archive.read(member)
+                if not data.startswith(b"MZ"):
+                    continue
                 pe = pefile.PE(data=data, fast_load=True)
                 image_base = int(pe.OPTIONAL_HEADER.ImageBase)
                 image_size = int(pe.OPTIONAL_HEADER.SizeOfImage)
