@@ -334,3 +334,16 @@ The GUID at `LoadDocument 0x004B8348` resolves to IID `12f16c52-65a9-4a8d-b52b-8
 - PR #81 remains Draft/open. Latest comparison with `integration/reconcile-main-20261215` is diverged, ahead 1103 / behind 1; GitHub currently reports mergeable=true. No rebase or merge was performed.
 
 Production Writer graphic mutation remains disabled until the same-document Word Range/InlineShape to Writer graphic anchor association is proven. The Linux rasterizer parity work remains open.
+
+
+## 2026-12-29 exact-head crosswalk update (documentation head 90adea2c)
+
+- Exact code/test head analyzed: `3e816112285e8a2d89685c768c17c650a26e42e4`.
+- ImageEnIO/VCL crosswalk run `52482196614` completed successfully; artifact `18129260662`. It resolves `TCanvas.SetFont`, `TCustomCanvas.TextWidth`, `TCustomCanvas.TextHeight`, `TBitmap.GetCanvas`, and `TBitmap.Create` at the native import-thunk boundary. It did not resolve the `TImageEnIO` dynamic selector `SI=0xFFEC` or the canvas drawing VMT slot `+0x90`; no usable TBitmap/TCanvas/TFont/TStringList VMT candidate was recovered from the supplied PE image.
+- Word Range-bound trace run `52482196729` completed successfully; artifact `18128956418`. It confirms distinct no-argument, one-argument, and two-argument wrappers for the document Range dispatch. Semantic Start/End order at `GetXmlFieldInfo` remains unproven; do not change offset/reversal behavior based on wrapper evidence alone.
+- Signature image contract tests run `52482196635`: success. LibreOffice UNO roundtrip run `52482196728`: success.
+- XML field contract run `52482196783` remains in progress. Steps 1–24 completed; step 25 (active Word field-name lookup and image-list consumer) is in progress. The currently available artifact is only the intermediate XML VMT-head snapshot `18128855619`; no final XML trace artifact yet.
+- Debian package and Ubuntu offline-installer workflows are skipped. No package or Release was built.
+- PR #81 remains Draft/open/unmerged. The two documentation-only commits `6b606b15ac5c344f4722968c8bc3900a6cdbdf96` and `90adea2c11241bc758b1fa43eff7198daf534826` record the exact-head findings; no production Writer graphic mutation was enabled.
+
+The signature-image defect is **not yet closed**. The Linux adapter remains fail-closed until the dynamic ImageEnIO load method, canvas drawing method, Word Range bound semantics, and same-document Word InlineShape-to-Writer graphic anchor association are proven and regression-tested.
