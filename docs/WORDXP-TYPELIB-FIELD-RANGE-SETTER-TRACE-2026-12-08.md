@@ -143,3 +143,19 @@ SetFieldValue at 0x004BFDB0 remains a separate XML-model decoding routine. It no
 ## Validation boundary
 
 This is static type-library and disassembly proof for the native setter. It does not yet prove the full wordConfig.fields[i] → Wordxp.Field association for every Almas template, nor the equivalent LibreOffice target for every field. Real Almas roundtrip and physical printer/scanner acceptance remain untested.
+
+
+## WordXP late-bound helper identity crosswalk — 2026-12-29
+
+A new exact-head WordXP COM helper artifact (run 52567954917, artifact emwat-wordxp-com-helper-trace) resolves the previously generic Delphi runtime thunks used by the document-level TWordDocument.Get_InlineShapes wrapper:
+
+| Local thunk | Import/IAT target | Verified imported routine | Meaning at the call site |
+|---|---|---|---|
+| `0x00403488` | `0x0062F3E4` | `System.Variants.DispInvoke` | Generic late-bound IDispatch invocation helper |
+| `0x00403510` | `0x0062F3A0` | `System.Variants.VarFromDisp` | Converts the incoming dispatch interface to a Variant |
+| `0x00403528` | `0x0062F394` | `System.Variants.OleVarFromVar` | Converts Variant to OleVariant for the invocation frame |
+| `0x00403480` | `0x0062F3E8` | `System.Variants.VarClr` | Clears the temporary Variant |
+
+In TWordDocument.Get_InlineShapes (0x0042CA50–0x0042CAE3), the wrapper obtains the document interface through 0x0042ABA0, converts it with VarFromDisp, then calls DispInvoke with a four-DWORD argument/descriptor structure at [ESI] and a descriptor/data pointer at 0x0042CACC. Cleanup uses VarClr. This proves a generic late-bound dispatch path, not a direct statically named COM vtable call.
+
+**Boundary:** this crosswalk identifies the runtime helper mechanics only. The exact dispatch member ID/name and the four-DWORD call-descriptor semantics at 0x0042CACC have not yet been decoded; therefore this evidence does not independently prove the Word InlineShapes property DISPID or connect this document-level wrapper to the separate Range-scoped Range.Get_InlineShapes → InlineShapes.AddPicture call in GetXmlFieldInfo. Do not merge those two paths or infer their target equivalence.
