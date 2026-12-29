@@ -257,7 +257,8 @@ The 2026-12-28 native signData raster trace was also corrected: `ProcessWords` i
 
 Source branch: `fix/signature-sign-data-path-contract-20261219`  
 PR: #81 (open, Draft)  
-Head at this checkpoint: `22ece6c215cf49d5ab370207428bf11906d6ab54`
+Code/test head for the CI results below: `22ece6c215cf49d5ab370207428bf11906d6ab54`  
+Status-document checkpoint commit: `f77628a6b4de2978a39657a2167a6614e9b635d9`
 
 ### Signature path identity closed at the native filename boundary
 
