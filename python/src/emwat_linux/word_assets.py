@@ -10,7 +10,6 @@ from __future__ import annotations
 
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field
-from decimal import Decimal, ROUND_HALF_EVEN, localcontext
 import math
 import struct
 import xml.etree.ElementTree as ET
@@ -226,17 +225,21 @@ def resolve_sign_text_font_settings(
         # Native GetCaptionItems executes FILD (integer font size), FMUL
         # dword ptr [EBP+8] (IEEE-754 binary32 scale), then Delphi
         # System.Round. Quantize the incoming scale to Single first; use
-        # Decimal only to preserve the exact product of that binary32 value
-        # and the integer before applying the same ties-to-even rule.
+        # integer arithmetic to preserve the exact product before applying
+        # the same ties-to-even rule.
         scale_single = struct.unpack("<f", struct.pack("<f", float(scale)))[0]
         if not math.isfinite(scale_single):
             raise ValueError("non-finite native scale")
-        with localcontext() as context:
-            context.prec = 80
-            scaled_value = Decimal(font_size) * Decimal.from_float(scale_single)
-            scaled_size = int(
-                scaled_value.to_integral_value(rounding=ROUND_HALF_EVEN)
-            )
+        numerator, denominator = scale_single.as_integer_ratio()
+        product = font_size * numerator
+        sign = -1 if product < 0 else 1
+        quotient, remainder = divmod(abs(product), denominator)
+        twice_remainder = remainder * 2
+        if twice_remainder > denominator or (
+            twice_remainder == denominator and quotient % 2 == 1
+        ):
+            quotient += 1
+        scaled_size = sign * quotient
     except (TypeError, ValueError, OverflowError, struct.error) as exc:
         raise WriterAssetMappingError("invalid_sign_text_font_scale") from exc
 
