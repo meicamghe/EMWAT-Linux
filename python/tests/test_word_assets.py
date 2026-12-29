@@ -259,13 +259,13 @@ class WordAssetMappingTests(unittest.TestCase):
             "</signText></captions></content></attribute></optional-attributes></word-document>"
         )
         item = inspect_word_assets(config(xml)).sign_text_fields[0].caption_items[0]
-        rtl = resolve_sign_text_font_settings(item, direction=1, scale=1.5)
-        ltr = resolve_sign_text_font_settings(item, direction=2, scale=1.5)
+        rtl = resolve_sign_text_font_settings(item, direction=2, scale=1.5)
+        ltr = resolve_sign_text_font_settings(item, direction=1, scale=1.5)
         self.assertEqual((rtl.font_name, rtl.font_size, rtl.style_flags), ("Nazanin", 18, 3))
         # Delphi System.Round uses nearest/ties-to-even: 7 * 1.5 = 10.5 -> 10.
         self.assertEqual((ltr.font_name, ltr.font_size, ltr.style_flags), ("Times New Roman", 10, 12))
 
-    def test_native_font_defaults_and_unknown_direction_select_rtl(self):
+    def test_native_font_defaults_and_unknown_direction_select_ltr(self):
         xml = (
             "<word-document><fields>"
             "<field id='OtherImageStart&#8224;OtherImageEnd' "
@@ -299,7 +299,7 @@ class WordAssetMappingTests(unittest.TestCase):
         self.assertEqual(item.font_name_rtl, "Nazanin")
         self.assertEqual(item.font_size_rtl, "12")
         self.assertEqual(resolve_sign_text_alignment_values(item), (1, 5))
-        settings = resolve_sign_text_font_settings(item, direction=1, scale=1.0)
+        settings = resolve_sign_text_font_settings(item, direction=2, scale=1.0)
         self.assertEqual((settings.font_name, settings.font_size, settings.style_flags), ("Nazanin", 12, 0x03))
 
     def test_native_font_style_words_are_case_insensitive_substrings(self):
@@ -313,7 +313,7 @@ class WordAssetMappingTests(unittest.TestCase):
             "</signText></captions></content></attribute></optional-attributes></word-document>"
         )
         item = inspect_word_assets(config(xml)).sign_text_fields[0].caption_items[0]
-        settings = resolve_sign_text_font_settings(item, direction=1, scale=1.0)
+        settings = resolve_sign_text_font_settings(item, direction=2, scale=1.0)
         self.assertEqual(settings.style_flags, 0x0F)
 
     def test_prefers_native_field_id_over_twin_field_name_base(self):
