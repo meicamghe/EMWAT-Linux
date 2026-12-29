@@ -93,3 +93,16 @@ This is the native font-selection path used before the wrapping helper measures 
 ## Direction-ordinal discrepancy — implementation remains gated (2026-12-29)
 
 The helper-level branch described above compares its direction argument with numeric value `2` before selecting the RTL triplet. Separately, the RTTI record for `TDirection` at `0x004B09B8` names ordinal 1 `dRTL` and ordinal 2 `dLTR`, and the Linux resolver currently follows that RTTI mapping. These observations are inconsistent if the helper argument is the same `TDirection` value. The call artifact establishes that a direction-like argument is supplied, but the caller-side conversion/hidden-argument ABI has not been reconciled well enough to prove that the value reaching `0x004C2B20` is the raw enum ordinal. Therefore do not flip the production resolver to value 2 and do not claim direction parity. Keep the RTTI-based mapping as the current explicit contract, mark this helper path as unresolved, and add a focused native caller/argument trace or runtime fixture before changing behavior.
+
+
+## Exact GetCaptionItems caller byte — direction contract narrowed (2026-12-29)
+
+The direct-caller scan for `GetCaptionItems` (TD32 procedure `0x004C2B20–0x004C2DDF`, artifact `18122115888`) reports two callers: `ResizeBitmapCanvas` at `0x004C4AED` and `ProcessWords` at `0x004C54B9`. The latter callsite gives a more precise data-flow boundary:
+
+- `ProcessWords` loads a byte with `movzx ecx, byte ptr [edx + eax*8]` at `0x004C54A6`;
+- it passes that byte in ECX, a pointer to the 32-byte caption-item record in EDX, and the viewer instance in EAX to `GetCaptionItems` at `0x004C54B9`;
+- inside `GetCaptionItems`, the first action saves ECX's low byte and the branch at `0x004C2B85` compares it with numeric value `2`; the two branches select different name/style/size triplets from the supplied caption-item record.
+
+This proves that the selector originates in the first byte of an eight-byte fragment entry in the line/fragment structure consumed by `ProcessWords`. It does **not** yet prove that the byte is the raw `TDirection` enum, nor identify the owning record's field name. The `ResizeBitmapCanvas` caller independently passes a byte from another eight-byte-stride record at `0x004C4AE0`, consistent with a shared fragment/entry selector but not sufficient to name it.
+
+The producer `0x004C468C` is called by the wrap-construction helper `0x004C49EC`; the new CI trace captures that producer so its writes to the fragment records can be checked against this exact consumer boundary. Until that producer trace or a runtime fixture maps the byte, keep the current RTTI-based `TDirection` resolver unchanged and do not claim that its ordinal contract matches this per-fragment selector.
