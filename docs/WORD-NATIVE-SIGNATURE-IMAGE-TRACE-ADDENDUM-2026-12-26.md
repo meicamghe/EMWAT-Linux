@@ -319,3 +319,15 @@ The complete TD32 signature for `GetCaptionItemFont` names its incoming `EDX` pa
 The active PR-head ImageEnIO and XML trace workflows are also extending this boundary: the ImageEnIO run is resolving the list/VCL methods and bitmap/canvas/font helpers; the XML run is tracing the interface accessor bodies and Word image-field update routines. Their in-progress status is not treated as validation until artifacts are completed and reviewed.
 
 No production code or Writer mutation was changed by this documentation update.
+
+
+## 2026-12-29 trace-artifact review: TCaptionItem layout and ABI caveat
+
+Two completed parallel trace artifacts add a necessary qualification to the preceding hand-off note:
+
+- The StrToAlign/Range-bound trace run `52517339922` completed successfully and produced artifact `18144090299`. Its TD32 record metadata identifies `TCaptionItem` as a 0x20-byte record. `GetCaptionItems` (`0x004C2B20`) copies eight dwords from its EDX input into a local 0x20-byte record. The field table identifies six string fields (`fontNameRTL`, `fontNameLTR`, `fontStyleRTL`, `fontStyleLTR`, `fontSizeRTL`, `fontSizeLTR`), `Align` at 0x18, `VAlign` at 0x19, and `Text` at 0x1C.
+- The TD32 symbol for `GetCaptionItemFont` labels its EDX formal parameter as `TCaptionItem`; however, the observed slot-`+0x38` dispatch through the first dword of that saved value is not yet reconciled with the 0x20-byte record layout (whose first field is `fontNameRTL`). The direct call from `AddImagesToDoc` also requires a complete caller/callee register and stack reconciliation before assigning runtime object identity to the EDX value. Therefore the prior section establishes the TD32 formal label and data-flow boundary only; it does **not** prove that the first dword is a class VMT or that slot `+0x38` is a named TCaptionItem method.
+- The ImageEnIO helper crosswalk run `52517340028` completed successfully and produced artifact `18142838843`. The expanded VMT scan did not find verified VMT candidates for `TStringList`, `TStrings`, `TImageEnIO`, `TImageEnMIO`, `TBitmap`, `TCanvas`, or `TFont`. Consequently the local-list `+0x3C` call remains unassigned, and this artifact does not provide a verified bitmap/canvas/font method crosswalk. The direct import evidence for `TImageEnIO.SaveToFileJpeg` remains valid.
+- The ImageEnIO artifact also traces the separate `letterImages` file-generation path. It remains a separate TIFF/print-document path and is not used as evidence for the `signData` → `ProcessWords` JPEG pipeline.
+
+The XML field trace run `52517340082` was still in progress at artifact review, currently tracing `LoadDocument` collection-versus-field interface dispatch; its later XML accessor and Word image-field update steps are not yet claimed. The LibreOffice UNO run `52517340284` still had no job records, so there is no new Writer integration result. No production behavior was changed.
