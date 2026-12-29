@@ -90,3 +90,6 @@ The `PrintWordDoc` procedure at `0x004C17CC` is TD32-identified as `Createtiff.P
 - nonzero result: do not append that path.
 
 This confirms the path list is compacted by both the native decoded-length gate and the `PrintWordDoc` return status. A faithful Linux mapping needs to retain each original segment ordinal only when its decoded UnicodeString length meets the native threshold and the corresponding PrintWordDoc-equivalent image generation succeeds. The compact path index is the ordinal in that filtered list.
+
+
+The `PrintWordDoc` procedure's string crosswalk identifies the generated extension literal at `0x004C1924` as `.jpg`, and the adjacent status text at `0x004C193C` as `image file created.`. Thus the compact list is specifically a list of generated JPEG paths, not generic temporary file paths.
