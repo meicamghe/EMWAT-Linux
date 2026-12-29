@@ -250,7 +250,7 @@ Both acquire the underlying document interface and dispatch through interface VM
 ### Evidence boundary and next crosswalk
 
 The current artifact also identifies `TWordDocument.Get_Application` and `Get_ActiveWindow` as separate wrapper methods. These wrapper facts give us the exact native bridge points to map against `TWordViwer.FillImageField`, but they do not yet close the signature-image insertion contract. In particular:
-- do not infer that the `+0x2C8` Range wrapper is the call used by `FillImageField` until the caller/callee crosswalk proves it;
+- this artifact independently confirms the `TWordDocument.Range` wrapper's `+0x2C8` interface dispatch; the previously documented Office 10 typelib and native AddPicture callsite crosswalk remain the evidence for the actual `Range.Get_InlineShapes → InlineShapes.AddPicture → InlineShape.Select` insertion sequence. Do not treat this wrapper-only artifact as a replacement for that caller-side proof;
 - do not infer the meaning of the `+0x2EC` call seen in the FillImageField region from the same numeric slot in a different interface;
 - resolve the WordXP COM helper interfaces and the `FillImageField` argument/hidden-frame layout before implementing a Linux Range/InlineShape mapping.
 
