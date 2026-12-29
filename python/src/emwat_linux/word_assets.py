@@ -195,20 +195,20 @@ def resolve_sign_text_font_settings(
 ) -> SignTextFontSettings:
     """Mirror native GetCaptionItems font selection and scaled-size rules.
 
-    Native direction value 2 selects the LTR triplet; all other values select
-    RTL. Empty font names default to Tahoma, a zero size defaults to 8, the
-    selected size is multiplied by the ProcessWords scale and Delphi Round
+    Native direction value 2 selects the RTL triplet; all other values
+    select LTR. Empty font names default to Tahoma, a zero size defaults to 8,
+    the selected size is multiplied by the ProcessWords scale and Delphi Round
     semantics (nearest, ties-to-even), and style words are detected as
     case-insensitive substrings.
     """
     if direction == 2:
-        font_name = item.font_name_ltr
-        font_style = item.font_style_ltr
-        raw_size = item.font_size_ltr
-    else:
         font_name = item.font_name_rtl
         font_style = item.font_style_rtl
         raw_size = item.font_size_rtl
+    else:
+        font_name = item.font_name_ltr
+        font_style = item.font_style_ltr
+        raw_size = item.font_size_ltr
 
     font_name = font_name or "Tahoma"
     try:
