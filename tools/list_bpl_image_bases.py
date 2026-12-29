@@ -21,7 +21,7 @@ def main() -> int:
     with zipfile.ZipFile(args.archive) as archive:
         for member in archive.namelist():
             path = PurePosixPath(member)
-            if path.suffix.casefold() != ".bpl" or ".." in path.parts:
+            if not member or member.endswith("/") or ".." in path.parts:
                 continue
             try:
                 data = archive.read(member)
@@ -67,10 +67,10 @@ def main() -> int:
             except Exception as exc:  # malformed/non-PE archive member
                 rows.append((member, 0, 0, 0, f"PE parse error: {exc}"))
 
-    print("# BPL PE image-base inventory")
+    print("# Installer PE image-base inventory")
     print()
     print(f"- Archive: `{args.archive}`")
-    print(f"- BPL members parsed: {len(rows)}")
+    print(f"- PE members parsed: {len(rows)}")
     print()
     print("| Archive member | ImageBase | SizeOfImage | File bytes | Target VA membership |")
     print("|---|---:|---:|---:|---|")
