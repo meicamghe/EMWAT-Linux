@@ -151,3 +151,35 @@ The `letterImages` work is in `EmwatDocPrintHandlerUnit`, through `CreateTiff.Se
 4. Prove the resulting JPEG is inserted into the correct Word Range/Writer anchor for each signer without cross-document leakage.
 
 No package, offline installer, merge, or release was created by this trace.
+
+
+## 2026-12-29 fresh trace: exact letterImages producer boundary
+
+A later independent ImageEnIO/helper crosswalk run (52462747971, artifact 18120891523) traced the separate EmwatDocPrintHandlerUnit producer through the actual caller and callee boundaries. This supersedes the earlier high-level note that merely named CreateTiff.SeparteImages and PrintWordDoc.
+
+### CreateImageFile collection loop
+
+TD32 identifies CreateImageFile at 0x004A0BA8 (range 0x004A0BA8–0x004A0E87). Its observed flow is:
+
+1. It receives its object/input in EAX and preserves it as [EBP-4].
+2. It creates a separate object through 0x0040414C, retained in [EBP-0x14].
+3. It obtains a collection/list-like value from the input through 0x00401348 and obtains its count through helper 0x00401398.
+4. It walks the collection by index. The collection's count is read through VMT slot +0x14; an indexed item is retrieved through slot +0x0C.
+5. The selected item is copied/converted through string helpers at 0x00401358, 0x00455108, and 0x004735D0. A separate path/name value is prepared from the literal/reference at 0x004A0DE8 through 0x00454B9C.
+6. At 0x004A0C96, it calls PrintWordDoc at 0x004A0A68 with EAX holding the selected item string and EDX holding the prepared second string/path value.
+7. The Boolean result is tested at 0x004A0C9D. On the false branch, the routine calls VMT slot +0x3C on the separately created object with the prepared path value. It then continues the collection loop.
+
+The exact semantic names of the collection class, its item type, the second string's filename meaning, and the VMT +0x3C method are not asserted by this call-boundary trace alone. The important proven fact is that CreateImageFile processes a collection of string-like entries and delegates each entry to PrintWordDoc; this is not the ProcessWords ImageEnIO/JPEG path.
+
+### PrintWordDoc helper boundary
+
+TD32 identifies PrintWordDoc at 0x004A0A68 (range 0x004A0A68–0x004A0BA7). It saves incoming EAX in EBX and EDX in ESI, copies the EAX string through 0x004012F8, constructs an object through 0x004041BC using ESI and the 0xFF00 constructor argument, then invokes that object's VMT slot +0x10 with the copied string and a value returned by 0x00401270. It returns a Boolean in AL. These are ABI-level facts; do not assign a concrete class/method name to the constructor or VMT slot without its class metadata.
+
+### Scope consequence
+
+- ProcessWords: TImageEnIO + TBitmap/TCanvas + TextWidth/TextHeight + SaveToFileJpeg, producing the caption/signText raster.
+- CreateImageFile → PrintWordDoc: a separate collection-driven per-entry producer under EmwatDocPrintHandlerUnit, associated with the letterImages/TIFF side.
+- A Linux implementation must preserve these as independent pipelines and must not route letterImages through the signData rasterizer merely because both ultimately produce image files.
+- Per-letter temporary paths and cleanup must be scoped to the current letter invocation; do not share collection state or generated filenames between simultaneously opened documents.
+
+The trace closes the missing CreateImageFile → PrintWordDoc callsite question. It does not yet identify the external class metadata needed to name the helper's VMT methods, nor does it establish pixel parity or the exact final Word insertion anchor.
