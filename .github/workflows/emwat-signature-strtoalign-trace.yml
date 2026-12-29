@@ -50,10 +50,10 @@ jobs:
           python tools/trace_td32_callers.py analysis-input/EmwatMethods.bpl1 0x004C4DBC parallel-re/signature-strtoalign/ProcessWords-callers.md
           python tools/trace_td32_procedure.py analysis-input/EmwatMethods.bpl1 0x004C2B20 parallel-re/signature-strtoalign/GetCaptionItems-procedure.md --skip-data
           python tools/trace_td32_callers.py analysis-input/EmwatMethods.bpl1 0x004C2B20 parallel-re/signature-strtoalign/GetCaptionItems-callers.md
-          # Resolve the full caption-fragment producer that supplies the direction-like argument to GetCaptionItems.
-          # This is needed because the helper's numeric RTL branch (2) conflicts with TDirection RTTI (RTL=1).
-          python tools/trace_td32_procedure.py analysis-input/EmwatMethods.bpl1 0x004C468C parallel-re/signature-strtoalign/BuildCaptionWrapFragments-procedure.md --skip-data
-          python tools/trace_td32_callers.py analysis-input/EmwatMethods.bpl1 0x004C468C parallel-re/signature-strtoalign/BuildCaptionWrapFragments-callers.md
+          # Trace the helper that constructs the line/fragment arrays later consumed by ProcessWords.
+          # ProcessWords passes each fragment record's first byte to GetCaptionItems; its field meaning is not yet proven.
+          python tools/trace_td32_procedure.py analysis-input/EmwatMethods.bpl1 0x004C468C parallel-re/signature-strtoalign/WrapRecord-Producer-004C468C-procedure.md --skip-data
+          python tools/trace_td32_callers.py analysis-input/EmwatMethods.bpl1 0x004C468C parallel-re/signature-strtoalign/WrapRecord-Producer-004C468C-callers.md
           python tools/trace_td32_procedure.py analysis-input/EmwatMethods.bpl1 0x004C436C parallel-re/signature-strtoalign/EmbedTextToImage-procedure.md --skip-data
           python tools/trace_td32_callers.py analysis-input/EmwatMethods.bpl1 0x004C436C parallel-re/signature-strtoalign/EmbedTextToImage-callers.md
           python tools/trace_td32_procedure.py analysis-input/EmwatMethods.bpl1 0x004C2DE0 parallel-re/signature-strtoalign/GetImageResolution-procedure.md --skip-data
