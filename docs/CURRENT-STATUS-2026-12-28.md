@@ -347,3 +347,10 @@ Production Writer graphic mutation remains disabled until the same-document Word
 - PR #81 remains Draft/open/unmerged. The two documentation-only commits `6b606b15ac5c344f4722968c8bc3900a6cdbdf96` and `90adea2c11241bc758b1fa43eff7198daf534826` record the exact-head findings; no production Writer graphic mutation was enabled.
 
 The signature-image defect is **not yet closed**. The Linux adapter remains fail-closed until the dynamic ImageEnIO load method, canvas drawing method, Word Range bound semantics, and same-document Word InlineShape-to-Writer graphic anchor association are proven and regression-tested.
+
+
+## Latest follow-up poll (2026-12-29 08:42 UTC)
+
+- XML field contract run `52482196783`: steps 1–25 completed; step 26 (generic XML DOM thunks and actual `IXMLFieldType` accessors) is in progress. No final artifact yet.
+- The Range diagnostic script `tools/trace_word_reversed_range.ps1` is intentionally diagnostic-only: without an independently observed XML End bound it uses a synthetic control and labels it as such. It does not claim that `n-42` is the native End formula and does not open/save any existing document.
+- Latest documentation commit before this note: `cdabf63b8c129642652037250f31611f43f2a22d`. Branch comparison against `integration/reconcile-main-20261215` reports diverged, ahead 1107 / behind 1. No rebase or merge.
