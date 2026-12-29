@@ -372,3 +372,10 @@ Official references:
 - [IG_image_resolution_get — ImageGear v18.2 Linux](https://help.accusoft.com/ImageGear/v18.2/Linux/IGDLL-19-438.html)
 - [IG_image_resolution_set — ImageGear v18.2 Linux](https://help.accusoft.com/ImageGear/v18.2/Linux/IGDLL-19-439.html)
 - [enumIGResolutionUnits — ImageGear v18.2 Linux](https://help.accusoft.com/ImageGear/v18.2/Linux/IGDLL-19-832.html)
+
+
+## Follow-up: GetCaptionItems selector is wrap-record metadata (2026-12-29)
+
+The later exact-head producer trace (run `52470527233`, artifact `18123617748`) traces `WrapText` at `0x004C468C–0x004C49EB`, called directly by `ResizeBitmapCanvas` at `0x004C4A34`. It writes byte values `1` and `2` into the first byte of eight-byte-stride fragment entries. `ProcessWords` reads that byte at `0x004C54A6` and passes it to `GetCaptionItems` at `0x004C54B9`; the latter compares it with `2` at `0x004C2B85`.
+
+Therefore the `GetCaptionItems` branch selector is not established as the raw `TDirection` enum ordinal. The earlier apparent mismatch between `cmp selector, 2` and RTTI `dRTL=1` is not a proven enum conflict; the selector is supplied by the wrap-record producer. Its exact meaning and the conversion from the caller's `TDirection` into this fragment metadata remain open. The RTTI mapping itself remains `Unknown=0, RTL=1, LTR=2`; no production resolver change is justified by this trace.
