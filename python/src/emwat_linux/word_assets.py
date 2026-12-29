@@ -10,6 +10,9 @@ from __future__ import annotations
 
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field
+from decimal import Decimal, ROUND_HALF_EVEN, localcontext
+import math
+import struct
 import xml.etree.ElementTree as ET
 from pathlib import Path
 
@@ -220,8 +223,21 @@ def resolve_sign_text_font_settings(
         font_size = 8
 
     try:
-        scaled_size = round(font_size * float(scale))
-    except (TypeError, ValueError, OverflowError) as exc:
+        # Native GetCaptionItems executes FILD (integer font size), FMUL
+        # dword ptr [EBP+8] (IEEE-754 binary32 scale), then Delphi
+        # System.Round. Quantize the incoming scale to Single first; use
+        # Decimal only to preserve the exact product of that binary32 value
+        # and the integer before applying the same ties-to-even rule.
+        scale_single = struct.unpack("<f", struct.pack("<f", float(scale)))[0]
+        if not math.isfinite(scale_single):
+            raise ValueError("non-finite native scale")
+        with localcontext() as context:
+            context.prec = 80
+            scaled_value = Decimal(font_size) * Decimal.from_float(scale_single)
+            scaled_size = int(
+                scaled_value.to_integral_value(rounding=ROUND_HALF_EVEN)
+            )
+    except (TypeError, ValueError, OverflowError, struct.error) as exc:
         raise WriterAssetMappingError("invalid_sign_text_font_scale") from exc
 
     normalized_style = (font_style or "").lower()
