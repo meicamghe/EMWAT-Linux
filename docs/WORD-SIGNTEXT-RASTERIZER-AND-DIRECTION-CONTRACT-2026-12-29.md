@@ -300,3 +300,27 @@ Therefore the two integer registers passed to `StrToAlign` at `0x004C2156` are i
 The trace also confirms that `StrToAlign` is a substantial procedure (`0x004C2EFC–0x004C436B`, 5,232 bytes), not a one-token string-to-enum helper. It accesses the WordConfig XML object graph through multiple interface slots and builds/uses dynamic arrays. Do not replace it with a simplistic Align-token parser; the small `0x004C2DE0` token-to-ordinal helper is a different routine.
 
 The TD32 signature for GetCaptionItemFont includes `TCaptionItem`, `TDirection`, and a floating-point parameter, but the complete stack/hidden-argument ABI and semantic identity of the caller's supplied values still need to be reconciled before using this signature to assign direction semantics. In particular, this trace does not justify converting the Word Fields collection index into RTL/LTR.
+
+
+## GEAR32PD resolution helper — call-level correction (2026-12-29)
+
+The exact-head StrToAlign/Range-bound artifact `18122115888` also contains the full TD32 body for `TWordViwer.EmbedTextToImage` at `0x004C436C–0x004C4653`. Its GEAR32PD imports are now independently resolved from the package/import thunks:
+
+| Callsite | Thunk | Resolved external operation |
+|---|---:|---|
+| `0x004C43C7` | `0x004AFE88` | `GEAR32PD.DLL!IG_load_file` |
+| `0x004C43EE` | `0x004AFF08` | `GEAR32PD.DLL!IG_image_resolution_get` |
+| `0x004C44D7` | `0x004AFF10` | `GEAR32PD.DLL!IG_image_resolution_set` |
+| `0x004C44E0` | `0x004AFEB8` | `GEAR32PD.DLL!IG_image_delete` |
+
+Observed call flow:
+
+1. The routine converts the supplied image path to the native string representation and calls `IG_load_file`; the returned handle is retained in ESI. A nonzero load result bypasses the resolution-get/set work and proceeds to cleanup.
+2. On the successful-load path, it calls `IG_image_resolution_get` with the loaded handle and five output addresses. The returned first output is treated as a resolution-type selector; the other four values are preserved as integer scalars.
+3. Selector value 2 divides each of those four scalar values by the 80-bit constant at `0x004C4590`; selector value 4 divides them by the 80-bit constant at `0x004C459C`. The conversion helper is `0x00401058`. The exact semantic names/units of the four output scalars are not assigned by this trace alone.
+4. The routine writes resolution mode value 3 and calls `IG_image_resolution_set` with the image handle and the transformed values.
+5. It calls `IG_image_delete` on the loaded handle on the common cleanup path.
+
+This confirms that `EmbedTextToImage` is a GEAR image-handle/resolution normalization helper. It does **not** paint caption text, create the final JPEG, or establish that the image is inserted into a Word/Writer anchor. Text measurement and drawing remain in the separate `ProcessWords` TBitmap/TCanvas path. Do not model these GEAR calls as ImageEnIO methods, and do not conflate this helper with the `letterImages` TIFF producer.
+
+The four scalar output meanings, the exact floating-point rounding behavior of `0x00401058`, and runtime behavior of the GEAR32PD implementation remain open. No pixel-equivalence or final-anchor claim follows from this static trace.
