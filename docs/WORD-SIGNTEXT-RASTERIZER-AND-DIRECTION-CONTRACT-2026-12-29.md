@@ -324,3 +324,8 @@ Observed call flow:
 This confirms that `EmbedTextToImage` is a GEAR image-handle/resolution normalization helper. It does **not** paint caption text, create the final JPEG, or establish that the image is inserted into a Word/Writer anchor. Text measurement and drawing remain in the separate `ProcessWords` TBitmap/TCanvas path. Do not model these GEAR calls as ImageEnIO methods, and do not conflate this helper with the `letterImages` TIFF producer.
 
 The four scalar output meanings, the exact floating-point rounding behavior of `0x00401058`, and runtime behavior of the GEAR32PD implementation remain open. No pixel-equivalence or final-anchor claim follows from this static trace.
+
+
+### GetCaptionItemFont caller linkage
+
+The direct-caller artifact `18122115888` contains exactly one immediate call to `EmbedTextToImage`, from `GetCaptionItemFont` at `0x004C2186`. At that call the caller sets `EAX=Self`, `EDX=[EBP-0xFC]` (the resolved image-path string), and `ECX=&[EBP-0x28]` (an output integer). Immediately afterward it tests `[EBP-0x28]` and uses that output in subsequent comparisons against another local scalar. Inside `EmbedTextToImage`, `EDI=ECX`, and the first scalar returned by `IG_image_resolution_get` is written through `[EDI]` at `0x004C44B6`. This ties the helper's first resolution output to a caller-consumed value; it does not identify that value's unit or semantic field name. The caller's later comparisons must not be reinterpreted as pixel dimensions or DPI without resolving the remaining local-value producers and the GEAR API contract.
