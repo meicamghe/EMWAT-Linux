@@ -31,7 +31,7 @@ permissions:
 jobs:
   imageenio-helper-crosswalk:
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -39,6 +39,30 @@ jobs:
           python-version: '3.12'
       - name: Install static analysis dependencies
         run: pip install pefile capstone
+      - name: Extract ImageEnIO and VCL package dependencies from the archived installer
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p package-input
+          python - <<'PY'
+          from pathlib import Path
+          import zipfile
+          archive = Path("EMWAT_Extracted.zip")
+          wanted = {"pkiectrl23.bpl", "vcl230.bpl", "rtl230.bpl"}
+          with zipfile.ZipFile(archive) as zf:
+              found = {}
+              for member in zf.namelist():
+                  name = Path(member).name
+                  if name.casefold() in wanted and name.casefold() not in found:
+                      found[name.casefold()] = member
+              missing = sorted(wanted - set(found))
+              if missing:
+                  raise SystemExit(f"missing package dependencies in archive: {missing}")
+              for lower, member in found.items():
+                  out = Path("package-input") / Path(member).name
+                  out.write_bytes(zf.read(member))
+                  print(f"Extracted {member} -> {out} ({out.stat().st_size} bytes)")
+          PY
       - name: Trace ImageEnIO construction and processing helpers concurrently
         shell: bash
         run: |
@@ -173,6 +197,16 @@ jobs:
         run: |
           set -euo pipefail
           python tools/resolve_signature_graphics_vmt_slots.py analysis-input/EmwatMethods.bpl1 sign-data-imageenio-trace/Graphics-VMT-slots.md
+      - name: Resolve ImageEnIO and VCL package VMTs from their original BPLs
+        shell: bash
+        run: |
+          set -euo pipefail
+          python tools/list_td32_symbols.py package-input/PKIECtrl23.bpl TImageEnIO TImageEnView TImageEnProc TImageEnMIO > sign-data-imageenio-trace/PKIECtrl23-TD32-ImageEnIO-symbols.md || true
+          python tools/list_td32_symbols.py package-input/vcl230.bpl TCanvas TCustomCanvas TBitmap TFont > sign-data-imageenio-trace/VCL230-TD32-graphics-symbols.md || true
+          python tools/resolve_delphi_vmt_slots.py package-input/PKIECtrl23.bpl sign-data-imageenio-trace/PKIECtrl23-ImageEnIO-VMT-slots.md || true
+          python tools/resolve_delphi_vmt_slots.py package-input/vcl230.bpl sign-data-imageenio-trace/VCL230-graphics-VMT-slots.md || true
+          python tools/scan_bpl_package_imports.py package-input/PKIECtrl23.bpl > sign-data-imageenio-trace/PKIECtrl23-package-imports.md || true
+          python tools/scan_bpl_package_imports.py package-input/vcl230.bpl > sign-data-imageenio-trace/VCL230-package-imports.md || true
       - uses: actions/upload-artifact@v4
         with:
           name: emwat-signData-imageenio-helper-crosswalk
