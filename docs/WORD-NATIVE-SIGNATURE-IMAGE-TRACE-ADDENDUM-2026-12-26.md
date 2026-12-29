@@ -438,3 +438,15 @@ A source audit of PR head `dd884c483abd4b9569bdf90b17f735089f7f5f35` compared th
 This audit narrows the next implementation task: build and validate a Linux rasterizer that consumes the staged source bytes plus the native caption/font/DPI metadata, then prove a per-document mapping from each native JPEG list entry to the corresponding Writer graphic occurrence. Only after both are established can the existing fail-closed update helper be connected to the automatic path.
 
 The Draw feasibility fixture remains synthetic and deliberately separate from this missing production rasterizer. No production behavior was changed.
+
+
+## 2026-12-29 follow-up: caption-item direction enum and font-selection boundary
+
+The refreshed complete TD32 artifact (`GetCaptionItems-procedure.md`, run `52527656538`) provides a useful bounded contract for the caption-item stage:
+
+- The RTTI-backed `TDirection` enumeration is ordered `dUnknown=0`, `dRTL=1`, `dLTR=2`. This is distinct from the per-fragment selector byte in `TStrPart`; do not interchange them.
+- `GetCaptionItems` (`0x004C2B20–0x004C2DDF`) copies exactly eight dwords (32 bytes) from its `TCaptionItem` input into a local record. It creates a temporary VCL string-list-like object and, when direction byte equals `2`, selects the record's `+0x20` and `+0x10` values; otherwise it selects `+0x00` and `+0x0C`. This is direct branch evidence, not a fully named property mapping.
+- The routine then loads further string-valued options from the selected object, applies fallback/default values when a lookup is empty, and computes a numeric result as `Round(value * scale)` using the incoming floating-point scale. `GetCaptionItemFont` supplies the scale derived in `ProcessWords` from image width and the caller-visible resolution scalar.
+- The exact string-key → font-name/style/size mapping is still not fully proven from this routine alone. The field names in `TCaptionItem` RTTI (`fontNameRTL/LTR`, `fontStyleRTL/LTR`, `fontSizeRTL/LTR`, `Align`, `VAlign`, `Text`) remain the source-level schema, but a full per-field offset crosswalk is still required before implementing a parity renderer.
+
+This narrows the next trace: map the eight dwords of the 32-byte caption record to RTTI field offsets, then map the temporary string-list lookups and defaults to the exact RTL/LTR font properties. No production rendering or Writer insertion behavior is changed by this finding.
