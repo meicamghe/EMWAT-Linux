@@ -15,7 +15,6 @@ from emwat_linux.word_assets import (
     select_sign_text_caption_item_for_source_child,
     resolve_sign_text_alignment_values,
     resolve_sign_text_font_settings,
-    resolve_sign_text_font_settings_for_field_ordinal,
 )
 from emwat_linux.word_config import parse_word_config
 
@@ -261,11 +260,24 @@ class WordAssetMappingTests(unittest.TestCase):
             "</signText></captions></content></attribute></optional-attributes></word-document>"
         )
         item = inspect_word_assets(config(xml)).sign_text_fields[0].caption_items[0]
-        rtl = resolve_sign_text_font_settings(item, direction=2, scale=1.5)
+        rtl = resolve_sign_text_font_settings(item, direction=1, scale=1.5)
         ltr = resolve_sign_text_font_settings(item, direction=1, scale=1.5)
         self.assertEqual((rtl.font_name, rtl.font_size, rtl.style_flags), ("Nazanin", 18, 3))
         # Delphi System.Round uses nearest/ties-to-even: 7 * 1.5 = 10.5 -> 10.
         self.assertEqual((ltr.font_name, ltr.font_size, ltr.style_flags), ("Times New Roman", 10, 12))
+
+    def test_native_direction_enum_selects_rtl_and_ltr_triplets(self):
+        item = SignTextCaptionItem(
+            text="caption",
+            font_name_rtl="Nazanin",
+            font_name_ltr="Arial",
+            font_size_rtl="12",
+            font_size_ltr="9",
+        )
+        rtl = resolve_sign_text_font_settings(item, direction=1, scale=1.0)
+        ltr = resolve_sign_text_font_settings(item, direction=2, scale=1.0)
+        self.assertEqual((rtl.font_name, rtl.font_size), ("Nazanin", 12))
+        self.assertEqual((ltr.font_name, ltr.font_size), ("Arial", 9))
 
     def test_native_font_defaults_and_unknown_direction_select_ltr(self):
         xml = (
@@ -280,36 +292,6 @@ class WordAssetMappingTests(unittest.TestCase):
         item = inspect_word_assets(config(xml)).sign_text_fields[0].caption_items[0]
         settings = resolve_sign_text_font_settings(item, direction=0, scale=1.25)
         self.assertEqual((settings.font_name, settings.font_size, settings.style_flags), ("Tahoma", 10, 0))
-
-    def test_native_field_loop_ordinal_selects_caption_font_triplet(self):
-        item = SignTextCaptionItem(
-            text="caption",
-            font_name_rtl="Nazanin",
-            font_name_ltr="Arial",
-            font_size_rtl="12",
-            font_size_ltr="9",
-        )
-        first = resolve_sign_text_font_settings_for_field_ordinal(
-            item, word_field_ordinal=1, scale=1.0
-        )
-        second = resolve_sign_text_font_settings_for_field_ordinal(
-            item, word_field_ordinal=2, scale=1.0
-        )
-        third = resolve_sign_text_font_settings_for_field_ordinal(
-            item, word_field_ordinal=3, scale=1.0
-        )
-        self.assertEqual((first.font_name, first.font_size), ("Arial", 9))
-        self.assertEqual((second.font_name, second.font_size), ("Nazanin", 12))
-        self.assertEqual((third.font_name, third.font_size), ("Arial", 9))
-
-    def test_native_field_loop_ordinal_rejects_zero_and_bool(self):
-        item = SignTextCaptionItem(text="caption")
-        for ordinal in (0, -1, True):
-            with self.subTest(ordinal=ordinal):
-                with self.assertRaises(ValueError):
-                    resolve_sign_text_font_settings_for_field_ordinal(
-                        item, word_field_ordinal=ordinal, scale=1.0
-                    )
 
     def test_caption_settings_support_named_child_elements_without_text_fallback(self):
         xml = (
@@ -331,7 +313,7 @@ class WordAssetMappingTests(unittest.TestCase):
         self.assertEqual(item.font_name_rtl, "Nazanin")
         self.assertEqual(item.font_size_rtl, "12")
         self.assertEqual(resolve_sign_text_alignment_values(item), (1, 5))
-        settings = resolve_sign_text_font_settings(item, direction=2, scale=1.0)
+        settings = resolve_sign_text_font_settings(item, direction=1, scale=1.0)
         self.assertEqual((settings.font_name, settings.font_size, settings.style_flags), ("Nazanin", 12, 0x03))
 
     def test_native_font_style_words_are_case_insensitive_substrings(self):
@@ -345,7 +327,7 @@ class WordAssetMappingTests(unittest.TestCase):
             "</signText></captions></content></attribute></optional-attributes></word-document>"
         )
         item = inspect_word_assets(config(xml)).sign_text_fields[0].caption_items[0]
-        settings = resolve_sign_text_font_settings(item, direction=2, scale=1.0)
+        settings = resolve_sign_text_font_settings(item, direction=1, scale=1.0)
         self.assertEqual(settings.style_flags, 0x0F)
 
     def test_prefers_native_field_id_over_twin_field_name_base(self):
