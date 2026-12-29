@@ -1789,6 +1789,18 @@ class LibreOfficeIntegrationTests(unittest.TestCase):
                         if item.custom_property_name is not None
                     ),
                 )
+                field_after = next(
+                    item for item in after.text_fields
+                    if item.custom_property_name == "SignOfSenderEnd"
+                )
+                self.assertEqual(
+                    field_after.anchor_start_offset,
+                    field_before.anchor_start_offset,
+                )
+                self.assertEqual(
+                    field_after.anchor_text_length_chars,
+                    field_before.anchor_text_length_chars,
+                )
 
                 # Exercise the production replacement primitive on the
                 # existing graphic: it must change the payload without
