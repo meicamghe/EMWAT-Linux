@@ -115,6 +115,18 @@ jobs:
                   encoding="utf-8",
               )
           PY
+      - name: Resolve ProcessWords tokenizer and character-class helper
+        shell: bash
+        run: |
+          set -euo pipefail
+          out=parallel-re/signature-strtoalign
+          python tools/trace_td32_procedure.py analysis-input/EmwatMethods.bpl1 0x004C468C "$out/WrapRecord-Producer-004C468C-complete.md"
+          python tools/trace_td32_callers.py analysis-input/EmwatMethods.bpl1 0x004C468C "$out/WrapRecord-Producer-004C468C-callers.md"
+          python tools/trace_td32_procedure.py analysis-input/EmwatMethods.bpl1 0x00403220 "$out/character-class-helper-00403220.md" || true
+          python tools/trace_td32_callers.py analysis-input/EmwatMethods.bpl1 0x00403220 "$out/character-class-helper-callers-00403220.md"
+          python tools/trace_pe_target.py analysis-input/EmwatMethods.bpl1 0x00403220 "$out/character-class-helper-pe-00403220.md" 256 ret
+          python tools/decode_pe_strings.py analysis-input/EmwatMethods.bpl1 0x004C49A8 0x004C49AC 0x004C49CC > "$out/WrapRecord-Producer-string-constants.md"
+          python tools/scan_bpl_package_imports.py analysis-input/EmwatMethods.bpl1 0x0062EC8C > "$out/System-Pos-import-crosscheck.md"
       - name: Upload trace evidence
         uses: actions/upload-artifact@v4
         with:
