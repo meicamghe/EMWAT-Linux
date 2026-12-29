@@ -2011,7 +2011,7 @@ class LibreOfficeIntegrationTests(unittest.TestCase):
                     ),
                 )
                 payload = output_path.read_bytes()
-                self.assertEqual(payload[:2], b"\\xff\\xd8")
+                self.assertEqual(payload[:2], b"\xff\xd8")
                 self.assertGreater(len(payload), 2000)
 
                 # Read JPEG SOF dimensions without adding an image dependency.
