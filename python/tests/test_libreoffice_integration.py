@@ -1876,6 +1876,8 @@ class LibreOfficeIntegrationTests(unittest.TestCase):
         # can composite an image and Persian RTL text into one JPEG. It is not
         # wired into automatic signature materialization until native layout
         # geometry and the Word-to-Writer occurrence mapping are proven.
+        # DejaVu Sans is only a CI fallback; this does not validate the optional
+        # Nazanin/Titr/Times New Roman font metrics or native ImageEn line layout.
         archive = io.BytesIO()
         with zipfile.ZipFile(archive, "w", zipfile.ZIP_DEFLATED) as docx:
             docx.writestr(
