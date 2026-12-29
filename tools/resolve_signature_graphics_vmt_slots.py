@@ -10,6 +10,7 @@ resolver.TARGET_CLASSES = tuple(resolver.TARGET_CLASSES) + (
     "TBitmap",
     "TCanvas",
     "TFont",
+    "TComponent",
 )
 
 if __name__ == "__main__":
