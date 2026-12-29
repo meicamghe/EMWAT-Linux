@@ -379,3 +379,25 @@ Official references:
 The later exact-head producer trace (run `52470527233`, artifact `18123617748`) traces `WrapText` at `0x004C468C–0x004C49EB`, called directly by `ResizeBitmapCanvas` at `0x004C4A34`. It writes byte values `1` and `2` into the first byte of eight-byte-stride fragment entries. `ProcessWords` reads that byte at `0x004C54A6` and passes it to `GetCaptionItems` at `0x004C54B9`; the latter compares it with `2` at `0x004C2B85`.
 
 Therefore the `GetCaptionItems` branch selector is not established as the raw `TDirection` enum ordinal. The earlier apparent mismatch between `cmp selector, 2` and RTTI `dRTL=1` is not a proven enum conflict; the selector is supplied by the wrap-record producer. Its exact meaning and the conversion from the caller's `TDirection` into this fragment metadata remain open. The RTTI mapping itself remains `Unknown=0, RTL=1, LTR=2`; no production resolver change is justified by this trace.
+
+
+## Exact-head ImageEnIO/VCL crosswalk follow-up (2026-12-29)
+
+The exact PR-head ImageEnIO crosswalk run `52482196614` completed successfully and produced artifact `18129260662`. It confirms the following imported VCL boundaries used by `ProcessWords`:
+
+| VA thunk | Resolved imported method |
+|---|---|
+| `0x00404574` | `TCanvas.SetFont(TFont)` |
+| `0x00404564` | `TCustomCanvas.TextWidth(UnicodeString)` |
+| `0x0040455C` | `TCustomCanvas.TextHeight(UnicodeString)` |
+| `0x00404654` | `TBitmap.GetCanvas()` |
+| `0x00404614` | `TBitmap.Create()` |
+| `0x004B031C` | `TImageEnIO.SetAttachedBitmap(TBitmap)` |
+
+This makes the font assignment and text-measurement APIs explicit at the import boundary. It does **not** resolve the dynamic method selected by `SI=0xFFEC`: the receiver is still the `TImageEnIO` instance and the dispatch still goes through `System.CallDynaInst`. The external `PKIECtrl23.bpl` class metadata required to resolve the selector is not present in this artifact.
+
+The same run attempted VMT recovery for `TStringList`, `TStrings`, `TBitmap`, `TCanvas`, and `TFont`. It found no usable concrete VMT candidate for these framework/package classes in the supplied `EmwatMethods.bpl1` image. Therefore the imported methods above are established by IAT crosswalk, while the canvas drawing call at `0x004C559F` through the canvas object's VMT slot `+0x90` remains unnamed. Do not assign `TextOut` (or another method) to that slot until the matching VCL VMT/type-library metadata is available.
+
+The separate Range-bound trace run `52482196729` also completed successfully (artifact `18128956418`). It exposes two Delphi wrappers around the Word document interface's `+0x2C8` dispatch: a no-argument Range wrapper at `0x00431400`, a one-argument wrapper at `0x00431454`, and a two-argument wrapper at `0x004314D0`. The latter marshals two Variant arguments and an output interface before dispatch. This confirms distinct overload call boundaries, but the wrapper alone does not establish which pushed Variant is semantically Word `Start` versus `End`; the call-site ABI and Office typelib argument ordering must still be reconciled before changing anchor mapping.
+
+The focused signature-image contract tests and LibreOffice UNO roundtrip both passed on exact head `3e816112285e8a2d89685c768c17c650a26e42e4` (runs `52482196635` and `52482196728`). These are contract/integration checks, not proof of visual signature parity or correct signer anchor association.
