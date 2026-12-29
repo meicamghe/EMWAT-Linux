@@ -652,7 +652,7 @@ jobs:
           # references; property helper calls may hide the actual assignment.
           python tools/scan_td32_class_field_refs.py analysis-input/EmwatMethods.bpl1 \
             TWordViwer "$out/viewer-field-40-48-read-write.md" \
-            --offsets 0x40 0x48
+            --offsets 0x40 0x48 0xF4
 
           # 0x00401430 is an IntfCast import thunk. The third register at
           # LoadDocument's call site points to a GUID constant, not a string.
