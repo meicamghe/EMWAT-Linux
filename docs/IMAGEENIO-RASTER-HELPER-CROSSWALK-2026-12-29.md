@@ -130,3 +130,9 @@ The earlier sentence in step 3 that named the `SI=0xFFEC` dispatch as `TImageEnI
 
 - At the `GetCaptionItemFont` branch that reads `TWordViwer.SignData` (`+0xF4`), the source pointer is passed to helper `0x00401348`. Its import is `rtl230.bpl!System.UStrFromLStr` (`IAT 0x0062ECB4`): the native code converts the stored long/ANSI string to a UnicodeString local before continuing its delimiter parsing. Thus the storage-side `SignData` value is consumed as an AnsiString source, not copied as an already-UnicodeString buffer. The field table's external type-info pointer for this field is `0x0062EEBC`; its pointee has not yet been independently decoded, so the import/call signature is the current evidence for the conversion contract.
 - The helper `0x00401398` used later in the same parser and in `WrapText` remains to be resolved by the newly extended XML helper-import workflow. Do not assign it the name `Pos` until the package import report confirms it.
+
+
+### SignData RTTI pointer resolved
+
+- The field-table type-info pointer for `TWordViwer.SignData` is `0x0062EEBC`. The exact package import table identifies that pointer as `@$xp$17System@AnsiString` (XML trace artifact `18133170268`, `xmlrtl-package-imports.md`, import entry 175). This independently confirms the storage type as Delphi `System.AnsiString`; the call to `System.UStrFromLStr` at `0x00401348` is the expected native conversion to UnicodeString for parsing.
+- Consequently, the current native data contract is explicit: `TWordViwer.SignData` is an AnsiString field at instance offset `+0xF4`, and `GetCaptionItemFont` converts it to UnicodeString before the subsequent delimiter/token parsing. This resolves the prior type-info-pointee uncertainty; no production parser change has yet been made.
