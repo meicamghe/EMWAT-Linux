@@ -73,3 +73,18 @@ This narrows the raster parity requirements: line construction is a distinct pre
 - `0x004035D0` remains semantically unresolved.
 - The eight copied dwords are a 32-byte working record, but this trace does not supply a complete source-level type declaration for it.
 - This is not a pixel-parity test and does not resolve Writer anchor association or signer identity.
+
+
+## Caption font selection used by the wrap pass: `0x004C2B20`
+
+The exact helper body at `0x004C2B20` is included in artifact `18117461992`. Its call from `0x004C468C` receives the 32-byte caption-item working record, direction value, and scale factor. The body:
+
+- constructs a VCL `TFont`;
+- chooses the LTR or RTL font-name/style/size triplet according to the direction argument (the RTL branch is the explicit comparison against value `2`);
+- applies the chosen font name and size to the TFont object;
+- applies the configured style flags through the TFont style helper calls;
+- uses a Tahoma fallback when the selected font name is empty;
+- uses a default size of 8 when the selected size is zero;
+- scales the selected integer font size by the caller-supplied floating-point factor and converts it back to an integer before assigning it.
+
+This is the native font-selection path used before the wrapping helper measures caption fragments, not merely metadata parsing. The RTL/LTR source triplets correspond to the `TCaptionItem` fields documented in the existing RTTI crosswalk. The helper does not establish that the requested font is installed or that Linux has a metrically equivalent font; fallback/substitution and Windows/Linux metric parity remain separate test requirements.
