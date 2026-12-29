@@ -96,3 +96,20 @@ The `PrintWordDoc` procedure's string crosswalk identifies the generated extensi
 
 
 The final no-more-separator remainder follows the same path: it is passed through `SetFieldValue`, checked with `UStrLen` against `0x400`, and sent to `PrintWordDoc` only when the threshold is met. A shorter decoded value takes the diagnostic branch whose literal is `Image files have have invalid format, Length of buffer is : %d` at `0x004C2730`. Thus the split loop handles both delimited segments and the final tail; it does not silently drop the tail merely because no further separator exists.
+
+
+## StrToAlign nested XML selector chain
+
+A closer read of `StrToAlign` (`0x004C2EFC–0x004C436B`) shows why the direct-child parser is not yet a complete native mapping:
+
+- It obtains the top-level collection from the WordViewer XML document at `self+0x40` through interface slot `+0xC0).
+- It selects the signText item using the saved EDX selector through another `+0xC0) call.
+- On that selected node it calls `+0xC4) to obtain a child collection.
+- It uses the compact generated-path index (saved from ECX) through `+0xC4) on that collection to select a path-specific child node.
+- It then traverses another nested collection and uses the separate source-child index (local `[EBP-0x0B]`) through `+0xC0) to select the caption child. The compacted non-empty caption-record index is maintained separately in `[EBP-0x0C]`.
+
+The same procedure repeats this indexed collection access at several branches. Exact semantic names for these generated XML interface slots are still pending the IXMLFieldType/IXMLAttributeType accessor crosswalk; the note therefore records offsets and selector roles without assigning guessed property names.
+
+The routine at `0x004C2B20`, TD32-named `TWordViwer.GetCaptionItems`, is not this XML enumerator: it copies an eight-DWORD `TCaptionItem` record and constructs font state. The XML traversal is in `StrToAlign`.
+
+Consequently, parsing only the direct children of a signText node is provisional. The full structure is at least signText item → path-indexed child collection → source-child-indexed nested item. The Python helper now explicitly warns that its direct-child lookup is not yet the final native source-child mapping. No rendering or Writer mapping is allowed to rely on that provisional lookup.
