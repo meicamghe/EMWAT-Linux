@@ -65,3 +65,19 @@ Therefore:
 - The original child index within that nested collection remains distinct from the compacted non-empty caption-record index.
 
 This proves the selector separation, but the TStringList itself stores filenames, not an explicit original Word Fields index. The exact reverse join from each compact path-list entry to the original Word field must be reconstructed from the successful `PrintWordDoc` producer order and its field index; it must not be inferred from the signData segment ordinal. No production mapping change is made here.
+
+
+## SignData segment splitting and compact path index
+
+The `GetCaptionItemFont` trace also identifies the native segment-splitting primitives and their source:
+
+- The delimiter/separator is read from the current `IXMLFieldType` through interface slot `+0xB8`; the encryption selector is read through slot `+0xB4`.
+- Helper `0x00401398` is an import thunk to `rtl230.bpl!System.Pos(UnicodeString, UnicodeString)`.
+- Helper `0x00401388` is `rtl230.bpl!System.UStrCopy`.
+- Helper `0x00401390` is `rtl230.bpl!System.UStrDelete`.
+
+At the split loop, `Pos(separator, signData)` locates the next separator, `UStrCopy` extracts the current segment, and `UStrDelete` removes that segment plus its separator before the next iteration. Each extracted segment is passed to `SetFieldValue` with the field's encryption selector. The decoded UnicodeString is then checked with `UStrLen` against `0x400` before the print-to-image path proceeds.
+
+The generated-path `TStringList` is therefore a compacted output list, not a direct alias for the original SignData segment sequence: segments that do not pass the native length gate or do not yield a path do not contribute a corresponding list item. The later `StrToAlign` ECX selector indexes this compacted path list, while the original segment ordinal must be retained separately to reconstruct the join.
+
+The exact return polarity of the `PrintWordDoc` helper at `0x004C17CC` is being traced separately; this note deliberately does not label its Boolean result as success or failure yet. The Linux implementation must preserve an explicit `path_index -> original_segment_index` mapping rather than assume the two indices are identical.
