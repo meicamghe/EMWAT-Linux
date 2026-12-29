@@ -240,3 +240,25 @@ The helper still builds nested dynamic arrays and line-fragment records consumed
 
 - `StagedExternalParameterSegment.segment_index` is the accepted-path ordinal after the native `UStrLen >= 0x400` gate; `source_segment_index` preserves the original position in the ampersand-split source string. The staging code skips undersized segments and increments the accepted ordinal only for retained payloads.
 - `build_staged_writer_graphic_updates` correctly uses `segment_index` for occurrence matching. The contract test now explicitly covers a staged item with `source_segment_index=1` and `segment_index=0`, preventing future confusion between source position and accepted-image order. No production behavior changed in this clarification.
+
+
+## Exact-head typed fragment and line record layouts — 2026-12-29
+
+- Successful exact-head StrToAlign/Range run: `52490412044`, artifact `18132920255`; paired ImageEnIO run: `52490412090`, artifact `18130874041`; source head `b8e66cdd5567b44211b88e514102ae81e2858038`.
+- The complete TD32/RTTI dump resolves the previously unnamed trailing `TCaptionItem` member: `TCaptionItem` is 0x20 bytes and its final field at `+0x1C` is `Text` (UnicodeString). The earlier note that the ninth entry was unnamed is superseded by this exact-head artifact.
+- The same RTTI snapshot identifies the records used by `WrapText`:
+  - `TStrPart`, 8 bytes: `dir` at `+0x00`, `Text` at `+0x04`.
+  - `TWord`, 12 bytes: `NewLine` at `+0x00`, `FText` at `+0x04`, `SParts` at `+0x08`.
+  - `TLine`, 8 bytes: `LineWidth` at `+0x00`, `LParts` at `+0x04`.
+  - `TWrapRecord`, 12 bytes: `LineHeight` at `+0x00`, `Words` at `+0x04`, `Lines` at `+0x08`.
+- The typed layout reconciles the native code's array strides: the first `WrapText` pass creates 12-byte `TWord` entries in `TWrapRecord.Words`; the later line pass creates 8-byte `TLine` entries in `TWrapRecord.Lines`. `TWord.SParts` and `TLine.LParts` are nested fragment arrays whose elements use the 8-byte `TStrPart` layout. This is stronger than the earlier raw stride-only interpretation.
+- The first-pass delimiter remains the literal U+0020 space, resolved to `System.Pos` in the preceding section. The second pass still uses two static character-set data addresses; do not infer the meaning of `dir` marker values or classify Unicode codepoints without decoding those sets and tracing the producer writes.
+- This resolves the record schema needed to reproduce native wrapping structure, but not the complete token classification, line-height accumulation helper, Canvas VMT slot `+0x90`, or exact ImageEn pixel output. No production parser/rasterizer code was changed.
+
+## XML/Word image-field trace completed on the same head
+
+- The XML field contract run `52490411935` completed successfully and uploaded `18133170268`; all 30 analysis stages completed, including the native Word field-to-InlineShape update and Range/AddPicture argument preparation.
+- The artifact confirms the WordConfigRequestXML `IXMLFieldType` table previously documented, and additionally captures the Word picture/Range callsite inventory. `GetXmlFieldInfo` obtains a Word Document Range through interface slot `+0x2C8`; its arguments are two prepared Variants. The first is constructed from the matched field result's end plus one; the second is produced through a separate XML field interface path and adjusted before the call. The second bound's property meaning remains unresolved, so do not relabel it as a specific field property.
+- The scan separately enumerates Word InlineShapes methods and consumers. It does not provide a complete same-document runtime identity join between each accepted signData file, the exact Word InlineShape, and the corresponding Writer graphic anchor. Keep the existing fail-closed Writer association policy.
+- The `TDocumentCProperty` scan found a Delphi class/type-info candidate at VMT `0x004B05A8` (instance size 0x1C), but the field-offset pass found no usable TD32 method references for its own instance members; the many matching decorated symbols are generic collection specializations over that value type. Do not infer a property record schema or map those generic collection methods onto Word field slots from the class-name match alone.
+- No production Writer graphic mutation was enabled.
