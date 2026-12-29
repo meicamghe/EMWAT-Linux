@@ -103,3 +103,16 @@ The `text_frame_field_end_anchor` result remains review-only and is rejected by 
 - XML field/attribute method and caller trace: run `52101899305`, artifact `17973895541`, source head `da931fa80beb18cdfa9f9a23b83e57dfde66e459` (`xml-dom-thunk-callers-0044B488.md`, fieldId/type attribute paths).
 - XML property accessor/import trace: run `52094715698`, artifact `17970722702`, source head `4abf5942288deac1861e79703f1b8af3d631da6d (field property bodies and RTL package import crosswalk).
 - Writer integration validation: run `52102953442`; focused contract validation: run `52102953506`.
+
+## 2026-12-29 StrToAlign index-domain crosswalk: source child vs compacted output
+
+The complete `StrToAlign` body resolves the loop-index roles without assigning unverified XML property names:
+
+- `GetCaptionItemFont` passes the already fieldId-matched signText item index `[EBP-0x2A]` in EDX and the current temporary-path-list index EBX in ECX at `0x004C2156`.
+- `StrToAlign` saves EDX into EBX and CL into `[EBP-0x05]`. EBX selects the matched signText item from the root captions collection; `[EBP-0x05]` selects the path-specific nested collection beneath that item.
+- The nested collection count is retained in `[EBP-0x0E]`. Its original child loop index is `[EBP-0x0B]`; the destination index in the compacted `TCaptionItems` array is `[EBP-0x0C]`.
+- The empty-text branch at `0x004C3202` jumps to the source-index increment at `0x004C3C48`, without incrementing the compacted output index. The non-empty branch writes a 0x20-byte `TCaptionItem` at the compacted index and increments both indices at `0x004C3C45–0x004C3C48`.
+
+Therefore there are four distinct index domains: matched signText item index, path-list/segment index, original child index, and compacted caption-array index. Linux `source_child_index` must represent the original child index, not the segment index or compacted array index. This closes the native index semantics; it does not yet prove how the serialized XML fragment's nested tree maps to the path-indexed interface collection, nor which resulting Word InlineShape/Writer graphic corresponds to each path.
+
+The VMT crosswalk identifies `TXMLCaptionType.Get_Item(Integer)` at class VMT slot `+0x3C` (target `0x0047A52C`). The path-indexed interface call at `StrToAlign` slot `+0xC4` is consistent with this collection getter, but the exact interface-slot-to-class-method bridge and nested property names remain unassigned until the active XML interface trace completes. No production behavior was changed.
