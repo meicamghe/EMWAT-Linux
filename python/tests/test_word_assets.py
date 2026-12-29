@@ -541,6 +541,7 @@ class WordAssetMappingTests(unittest.TestCase):
                 field_id="SignsStart†SignsEnd",
                 parameter_id="signData",
                 segment_index=0,
+                source_segment_index=1,
                 path=path,
                 rasterized_path=rasterized_path,
             )
