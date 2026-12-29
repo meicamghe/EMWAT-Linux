@@ -1744,25 +1744,26 @@ class LibreOfficeIntegrationTests(unittest.TestCase):
                 )
                 self.assertTrue(field_before.anchor_present)
 
-                graphic = handle.document.createInstance(
-                    "com.sun.star.text.TextGraphicObject"
-                )
-                graphic.setPropertyValue("GraphicURL", png_path.as_uri())
-                graphic.setPropertyValue(
-                    "AnchorType",
-                    uno.Enum("com.sun.star.text.TextContentAnchorType", "AS_CHARACTER"),
-                )
-                graphic.setPropertyValue("Width", 1000)
-                graphic.setPropertyValue("Height", 1000)
                 self.assertIsNotNone(field_before.anchor_start_offset)
                 self.assertIsNotNone(field_before.anchor_text_length_chars)
-                cursor = handle.document.getText().createTextCursorByRange(anchor)
-                cursor.collapseToEnd()
-                handle.document.getText().insertTextContent(cursor, graphic, False)
+                insertion = adapter.insert_writer_graphic_at_docproperty_result_end(
+                    handle,
+                    "SignOfSenderEnd",
+                    png_path,
+                    width=1000,
+                    height=1000,
+                )
+                self.assertEqual(
+                    insertion.expected_anchor_offset,
+                    field_before.anchor_start_offset + field_before.anchor_text_length_chars,
+                )
 
                 after = adapter.inspect_document(handle)
                 self.assertEqual(len(after.graphic_object_details), 1)
-                inserted = after.graphic_object_details[0]
+                inserted = next(
+                    item for item in after.graphic_object_details
+                    if item.name == insertion.graphic_name
+                )
                 self.assertTrue(inserted.anchor_present)
                 self.assertEqual(inserted.anchor_type, "AS_CHARACTER")
                 self.assertTrue(inserted.visible)
