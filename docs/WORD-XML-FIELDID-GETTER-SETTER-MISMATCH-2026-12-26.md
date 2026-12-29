@@ -88,3 +88,17 @@ A fresh explicit FieldId trace completed successfully on the same source head ca
 - The artifact's interface table lists the same IID cbe7001d-902b-4edd-80a7-048e49c6bbd6 for the two module-local TXMLAttributeType implementations. This is a class/interface-table observation, not proof that the two objects share runtime identity or that the accessor slots are resolved.
 
 This independent rerun confirms the accessor-body asymmetry is reproducible in both module copies. It does not resolve the actual IXMLAttributeType slot mapping, the helper's runtime DOM semantics, or any signer/image identity relationship. The fail-closed Linux policy remains unchanged.
+
+
+## Exact PR-head rerun — 2026-12-29
+
+The PR-head FieldId DOM trace completed successfully on `c0c6de53b71ccecb0de59fd36d168cee80bea9da` (workflow run `52454822964`, artifact `18115454616`). The full procedure bodies independently reproduce the same four accessor contracts:
+
+- WordConfigRequestXML getter `0x00479200–0x00479283` calls `0x0044B4C0` with the UTF-16LE literal `type`.
+- WordConfigRequestXML setter `0x00479284–0x0047933B` calls `0x0044B488`, then uses the UTF-16LE literal `fieldId` and an indirect call at interface displacement `+0x50`.
+- WordRequestXML getter `0x0061AFD0–0x0061B053` repeats the `type` getter path.
+- WordRequestXML setter `0x0061B054–0x0061B10B` repeats the `fieldId` setter path and the `+0x50` indirect call.
+
+The same run also emitted seven generic VMT-address inspection reports for XML classes. Those reports are **not valid implementing-class VMT resolutions**: their alleged self-pointer, method-table, class-name, parent, and instance-size values are not internally consistent with a Delphi VMT (for example, several values point into nearby method bodies or produce implausible instance sizes). Their slot listings must not be used to assign accessor methods or infer an interface layout. This is a rejected/invalid candidate set, not new positive VMT evidence.
+
+Accordingly, the exact interface slot mapping and helper runtime DOM semantics remain open. The repeated getter/setter asymmetry is confirmed; no signer identity, payload association, or Writer graphic mapping is inferred.
