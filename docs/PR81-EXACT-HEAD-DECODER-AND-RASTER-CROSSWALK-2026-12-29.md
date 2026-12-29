@@ -203,3 +203,53 @@ On head `4484833cb570cb7dcf7f0901130571d32e2f4455`, ImageEnIO trace `52590813646
 A further read of the exact-head ImageEnIO artifact's `helper-004C2B20.md` closes the input side of the canvas font selection. `0x004C2B20` copies an eight-DWORD style record from its caller, constructs a graphics font object using class reference `0x0062FB64` and constructor helper `0x004044FC`, then applies the record's font name and numeric/style attributes before returning the font object used by `TCanvas.SetFont`.
 
 The embedded constants and branches show a default font name `Tahoma` when the supplied name is empty, plus explicit recognition of `bold`, `italic`, `underline`, and `strikeout`. The routine also derives a scaled numeric font size from the record and its incoming scale factor. The helper IDs used for individual property writes are not yet independently crosswalked to every TFont setter, so the exact internal field-to-property mapping remains bounded rather than fully named. This is native font-object preparation evidence; it does not prove that the Linux host has the same font metrics, glyph fallback, shaping or pixel output.
+
+
+## Exact-head rerun on `4e24cbe951581795966d8036f0cf5bb7850886ae` — 2026-12-29
+
+The following new evidence comes from workflow runs whose artifact metadata records the exact source SHA above. It supplements, but does not replace, the earlier source-head sections.
+
+### Native caption layout and wrapping path — StrToAlign/Range run `52592388724`
+
+The completed artifact `18175233331` includes the full `StrToAlign` body (`0x004C2EFC–0x004C436B`), `WrapText` (`0x004C468C–0x004C49EB`), the full `GetCaptionItemFont` body, and the `ProcessWords` callsites.
+
+- `StrToAlign` reads multiple caption/alignment settings through the XML-backed interface chain rooted at `self+0x40`. Four byte-sized values are defaulted when zero (to 2, 6, 2, and 6 respectively) before the main caption-item loop. This is evidence of native per-caption layout configuration; the artifact does not justify renaming those values to specific user-facing alignment enum names.
+- The SignData caption loop obtains each caption item through an interface indexed getter, resolves the item text/record, and passes the item into `ProcessWords` at `0x004C4DBC`. It also calls `GetXmlFieldInfo` after processing the caption list.
+- `WrapText` at `0x004C468C` consumes the caption record, iterates text fragments, builds font objects through `0x004C2B20`, measures fragments with `TCustomCanvas.TextWidth` and `TextHeight`, and accumulates line extents. Its caller `ProcessWords` then uses those prepared fragment/line records while placing the caption on the bitmap canvas. This ties wrapping and text metrics directly into the rasterizer; it is not just a later Writer formatting operation.
+- The helper `0x00403220` called by the wrap classifier is not inside a TD32 procedure range in this PE image. Its character-class semantics therefore remain unresolved. The 32-byte classifier masks at `0x004C49AC` and `0x004C49CC` remain data evidence, not proof of correct Persian/Arabic classification or bidi shaping.
+- The artifact's `TCaptionItem` field-offset scans did not recover a reliable record field map. Do not infer the meanings of the record's eight DWORDs from their position alone.
+
+This makes native line wrapping, text metrics, and layout configuration part of the Linux signature-image parity requirement. It still does not establish glyph shaping, font fallback, RTL/bidi parity, or pixel equality.
+
+### ImageEnIO/VCL rerun — run `52592388691`
+
+The run completed successfully and uploaded artifact `18175621054` (549,461 bytes), tied to the same exact source SHA.
+
+- It reconfirms the ImageEnIO imports and the separate `letterImages` procedures. The separate `letterImages` path remains distinct from SignData caption rendering.
+- It re-captures the `ProcessWords` helper sequence and the `TImageEnIO.SetAttachedBitmap(TBitmap)`, DPI, and JPEG-export boundaries already documented above.
+- The VMT sweep did **not** resolve the needed `TBitmap`, `TCanvas`, or `TFont` VMTs. The file named `Graphics-VMT-slots.md` reports an explicitly **unverified** candidate for `TfrmSimpleImageEditor`, whose parent is `TCustomForm`; it is not a valid `TCanvas` or `TBitmap` method table. The companion `TStringList-VMT-slots.md` repeats that same unverified editor-form candidate and therefore does not resolve `TStringList/TStrings` slot `+0x3C`.
+- The VCL230 graphics symbol extraction file is empty in this artifact. Thus the original VCL package's class/VMT mapping is still an active dependency; do not promote the editor-form candidate or infer the canvas virtual method name from slot `+0x90`.
+
+### Word field refresh — run `52592388876`
+
+The run completed successfully and uploaded artifact `18175176306` on this same exact SHA.
+
+- `AddImagesToDoc` at `0x004C0410` reads a property through the supplied `IXMLFieldType` interface slot `+0xB0`, converts the returned value, compares it with a static string constant, and conditionally calls `GetCaptionItemFont` at `0x004C19C0`. The string constant at `0x004C0510` is not decoded in this artifact; the branch must not be assigned a semantic field name without that literal crosswalk.
+- The `GetCaptionItemFont` call receives the current Word Fields collection, an index, the interface and additional caller state. The code confirms a conditional dispatch from the document's field loop into the caption rasterizer, but does not by itself establish the signer identity represented by that index.
+- `GetDocFieldIndex` and `FillTwinFields` enumerate Word fields and compare parsed field-key strings against configured member names. Missing required twin-field matches take a non-success branch; the exact failure behavior should be preserved rather than silently substituting another field.
+- The existing `GetXmlFieldInfo` path still obtains `Range.Get_InlineShapes` and invokes `InlineShapes.AddPicture` with the generated file path. The Word insertion boundary is confirmed; the final same-document mapping from each generated JPEG to its intended field and Linux Writer anchor remains open.
+
+### Current exact-head workflow status
+
+On `4e24cbe951581795966d8036f0cf5bb7850886ae`:
+- Signature image contract tests: run `52592388944`, success.
+- Python bridge: run `52592388693`, success.
+- LibreOffice UNO: run `52592388645`, success.
+- Word field print-refresh: run `52592388876`, success.
+- ImageEnIO/VCL crosswalk: run `52592388691`, success.
+- StrToAlign/Range trace: run `52592388724`, success.
+- XML field trace: run `52592388716`, still in progress at the time this note was written; its intermediate VMT artifact is `18175456336`. No final XML completion is claimed.
+- TWordViewer VMT, WordXP dispatch, FieldId DOM, explicit FieldId and WordXP COM helper traces all completed successfully.
+- Debian package and Ubuntu offline-installer workflows were skipped.
+
+These successes are static trace/test results only. They do not prove visible signature output in Linux. No production renderer, decoder, or Writer graphic mutation was changed; no package, installer, Release, or merge was produced.
