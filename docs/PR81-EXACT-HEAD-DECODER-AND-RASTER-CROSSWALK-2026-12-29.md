@@ -70,3 +70,10 @@ The StrToAlign rerun also re-confirms that the two 32-byte WrapText classifier m
 ## Implementation consequence
 
 No production change is justified by these traces alone. Keep automatic Writer graphic mutation fail-closed. The next required evidence is the completed XML trace's SignData segment-to-temporary-file path, followed by an exact same-document join from the generated raster file through the Word Range/InlineShape to the correct Writer graphic anchor. Until that is proven, do not infer signer identity or graphic assignment from order, index, filename suffix, or payload size.
+
+## Additional exact-head COM and TWordViewer VMT checks
+
+- WordXP COM helper run `52585512326`, artifact `18172311911`, confirms the local helper thunks: `0x00403488 → System.Variants.DispInvoke`, `0x00403510 → VarFromDisp`, `0x00403528 → OleVarFromVar`, and `0x00403480 → VarClr`. This validates generic late-bound COM helper identities only; it does not identify the dispatch member ID/name or make the Word Range path equivalent to the separate document-level InlineShapes path.
+- TWordViewer VMT run `52585512309`, artifact `18173220491`, confirms the class-name bytes `TWordViwer` at VMT candidate `0x004B10A4` and instance size `0x11C`. Its raw slot `+0x38` target remains `0x0F7C0000`, outside the file-backed PE image. The proposed parent candidate at `0x0062EEA4` has inconsistent/non-VMT field values and is not accepted as a verified parent VMT. No method is assigned to slot `+0x38`.
+
+These checks narrow the COM/VMT uncertainty but do not change the remaining SignData decoder, rasterizer, or Writer-anchor blockers above.
