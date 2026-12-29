@@ -270,3 +270,18 @@ The helper still builds nested dynamic arrays and line-fragment records consumed
 - The ImageEnIO helper crosswalk also completed on that head: run `52526806195`, artifact `18148215795`. The analysis reconfirmed the separate `letterImages` file-generation path and attempted to resolve the VCL graphics VMT from `vcl230.bpl`.
 - Important limitation: the VCL230 package contains no usable TD32 debug signature for `TCanvas`, `TCustomCanvas`, `TBitmap`, or `TFont` in this extraction. The attempted package VMT resolution emitted `TD32 debug signature not found`; no `TCanvas` VMT slot mapping was produced. Therefore the `ProcessWords` virtual call at canvas VMT offset `+0x90` remains **unresolved**. Its argument shape remains consistent with a text draw operation, but this artifact does not authorize naming it `TextOut`.
 - The XML field-to-InlineShape trace remains in progress on the same head; do not treat its pending steps as completed. No production rasterizer or Writer mutation was enabled.
+
+
+
+## Exact PR-head GEAR helper import reconciliation — 2026-12-29
+
+- Successful ImageEnIO/VCL helper trace on PR head `e8a037df059982b961bb1dfecb3ae3227603429f`: run `52532024587`, artifact `18149796795`.
+- The extended thunk/IAT crosswalk resolves the four GEAR32PD operations used by `TWordViwer.EmbedTextToImage`:
+  - `0x004AFE88` → `GEAR32PD.DLL!IG_load_file` (IAT `0x00630D34`). The TD32-decorated procedure label at this address says `IG_save_file`; that label is inconsistent with the actual imported target and must not be used as the operation name.
+  - `0x004AFF08` → `GEAR32PD.DLL!IG_image_resolution_get` (IAT `0x00630CF4`).
+  - `0x004AFF10` → `GEAR32PD.DLL!IG_image_resolution_set` (IAT `0x00630CF0`).
+  - `0x004AFEB8` → `GEAR32PD.DLL!IG_image_delete` (IAT `0x00630D1C`). The TD32-decorated label at this address says `IG_image_is_valid`; this is likewise inconsistent with the imported target.
+- The `EmbedTextToImage` callsites confirm the order: load the staged source path (`0x004C43C7)); read the four rational resolution components plus unit selector (`0x004C43EE)); convert the four components for raw unit selectors 2 or 4 and write unit selector 3 (`0x004C44D7)); then delete/release the GEAR image handle (`0x004C44E0`). This helper adjusts resolution metadata; it is not the caption painter and no pixel resampling is inferred.
+- This resolves the helper import names, not the unit-enum/version contradiction. Keep the rational denominator and exact runtime GEAR32PD ABI under investigation; do not promote the scalar Python helper to a complete native mirror.
+- The same exact-head artifact again fails to recover verified `TCanvas`, `TBitmap`, `TFont`, `TStringList`, or `TStrings` VMT identities. The Canvas `+0x90` draw slot and list `+0x3C` call remain unnamed. The separate `letterImages` TIFF route remains out of scope.
+- This is static binary/import evidence only. No Linux rasterizer, Writer graphic mutation, package, merge, or release was introduced by this trace.
