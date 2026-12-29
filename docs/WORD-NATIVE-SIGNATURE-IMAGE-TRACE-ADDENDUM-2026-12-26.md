@@ -463,3 +463,13 @@ The refreshed Word field print/refresh trace on PR head `7f62fba1d2dd1d80c23f7f0
 - The artifact's disassembly does **not** resolve the semantics of the DL selector, the two returned interfaces' exact types, the generated JPEG-list-to-AddPicture filename identity, or the corresponding Writer graphic occurrence/anchor. No signer identity or image-to-target pairing is inferred from array order or index.
 
 This is static trace evidence only. It does not enable Writer mutation, change production behavior, or establish Linux rasterizer parity.
+
+
+## Exact-head native string conversion and field-key comparison helpers — 2026-12-29
+
+The refreshed Word field print/refresh artifact (`52568544643`, `emwat-word-field-refresh-trace`) ties two previously generic thunk call sites to exact RTL imports:
+
+- In `GetXmlFieldInfo`, the indexed string-list value is passed through local thunk `0x00401358` at `0x004BE6A9`. The thunk's IAT target `0x0062ECAC` resolves to `System.WStrFromUStr(WideString, UnicodeString)`. The following code pushes the converted WideString value as the filename argument to the Word inline-shape insertion path. This confirms a UnicodeString-to-WideString conversion at the native filename handoff; it does not prove which Writer graphic is the resulting inserted shape.
+- The field-key comparison thunk `0x00403248` resolves through IAT `0x0062F2F4` to `System.SysUtils.CompareText(UnicodeString, UnicodeString)`. The adjacent import at `0x0062F2F8` is `CompareMem`, but this artifact's call-site window does not justify attributing every nearby comparison to that import. This supports case-insensitive Delphi text comparison for the traced key-comparison call site.
+
+**Boundary:** these imports tighten the native string contract only. They do not decode the unresolved Range.Start/End producer, the `TWordViwer +0x38` interface types, or the signData segment-to-JPEG-to-Writer graphic join. No production mapping change follows from this evidence.
