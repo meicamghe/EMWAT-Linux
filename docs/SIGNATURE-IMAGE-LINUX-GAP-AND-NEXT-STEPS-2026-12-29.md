@@ -42,7 +42,7 @@ The production-code baseline for this analysis remains `8a0ec932e4c9206fe80e8491
 - `+0x14` fontSizeLTR
 - `+0x18` Align
 - `+0x19` VAlign
-- `+0x1C` ninth entry exists; name/semantics unresolved
+- `+0x1C` `Text` (UnicodeString); confirmed by the completed RTTI crosswalk below
 
 ### WordViewer arrays
 
@@ -55,7 +55,7 @@ The production-code baseline for this analysis remains `8a0ec932e4c9206fe80e8491
 
 ### Wrapping record
 
-`TWrapRecord` has a scalar at `+0x00` and dynamic arrays at `+0x04` and `+0x08`. `TotalHieght` clears both arrays using distinct type-info pointers `0x004B0C10` and `0x004B0C48`. Their complete element types and tokenizer semantics remain unresolved.
+`TWrapRecord` is 12 bytes: `LineHeight` at `+0x00`, `Words` dynamic array at `+0x04`, and `Lines` dynamic array at `+0x08`. Its element layouts are `TWord` (12 bytes: `NewLine`, `FText`, `SParts`), `TLine` (8 bytes: `LineWidth`, `LParts`), and `TStrPart` (8 bytes: `dir`, `Text`). The record/stride layout is closed; delimiter classification and complete tokenizer semantics remain unresolved.
 
 ## Confirmed Linux implementation gaps
 
@@ -116,12 +116,12 @@ This is a feasibility result, not a production rasterizer: it does not yet repro
 
 ## 2026-12-29 ImageEn resolution, font scale and wrap-record trace
 
-The new ImageEn/VCL crosswalk closes the resolution and font-scale inputs needed by a Linux rasterizer:
+The new ImageEn/VCL crosswalk closes part of the resolution and font-scale call sequence needed by a Linux rasterizer; it does not yet establish a complete native resolution conversion contract:
 
 - Do not confuse `TWordViewer.GetImageResolution` at `0x004C2DE0` with image DPI. Its string table is `right`, `center`, `left`, `top`, `middle`, `bottom`; it returns alignment ordinals 1–6 for `StrToAlign`.
-- `EmbedTextToImage` at `0x004C436C` separately calls GEAR32PD `IG_image_resolution_get` and `IG_image_resolution_set` through helpers `0x004AFE88`, `0x004AFF08` and `0x004AFF10`. It normalizes X/Y resolution: unit code 2 divides by 39.37, unit code 4 divides by 0.3937, then writes normalized unit code 3 (inches/DPI). A positive getter status or X-DPI above 3600 zeros the output scalar; `GetCaptionItemFont` skips `ProcessWords` when that scalar is zero.
+- `EmbedTextToImage` at `0x004C436C` calls GEAR32PD `IG_image_resolution_get` and `IG_image_resolution_set` through helpers `0x004AFF08` and `0x004AFF10` (with separate load/delete operations). The native getter carries four rational components (X numerator/denominator and Y numerator/denominator) plus a unit selector. The trace confirms conversion branches for raw unit selectors 2 and 4 and a write using selector 3, but the complete denominator arithmetic, exact enum semantics, and version-specific GEAR ABI are not yet established. Do not describe selector 3 as inches/DPI or the conversion as a complete X/Y normalization until those points are resolved. `GetCaptionItemFont` consumes the resulting X numerator/scalar and skips `ProcessWords` when that scalar is zero; the native zeroing/threshold path remains a separate traced guard.
 - The normalized X-DPI scalar is passed into `ProcessWords`; its tail calls `TIOParamsVals.SetDpi` (IAT `0x00630ECC`) before `SaveToFileJpeg`.
-- `ProcessWords` obtains the source bitmap width and height through the `TWordViewer` image-view object at `+0x44`. At `0x004C4E27–0x004C4E2F` it computes `scale = image_width_px / dpi` and stores it as binary32 `Single`. That value is passed to `GetCaptionItems`, where the selected XML font size is multiplied by the `Single` and rounded with Delphi `System.Round`. The new `native_caption_font_scale(image_width_px, dpi)` helper mirrors this calculation; `normalize_gear32pd_resolution` mirrors the two observed unit conversions and invalid-resolution guard.
+- `ProcessWords` obtains the source bitmap width and height through the `TWordViewer` image-view object at `+0x44`. At `0x004C4E27–0x004C4E2F` it computes `scale = image_width_px / scalar` and stores it as binary32 `Single`. That value is passed to `GetCaptionItems`, where the selected XML font size is multiplied by the `Single` and rounded with Delphi `System.Round`. The `native_caption_font_scale(image_width_px, dpi)` helper mirrors this downstream scalar calculation. `normalize_gear32pd_resolution` remains provisional: it accepts scalar X/Y values and does not model the native four rational components, so it is not a complete GEAR32PD mirror and must not be wired as one.
 - The wrap builder uses `TBitmap.GetCanvas`, `TCanvas.SetFont`, `TCustomCanvas.TextWidth` and `TextHeight`. `TWrapRecord` has a cached height at `+0`, a 12-byte `TLine` dynamic-array entry at `+4`, and an 8-byte `TStrPart` entry at `+8`; each line entry carries a pointer to its per-line parts. The part record's `+4` is a UnicodeString pointer; its first dword carries the observed classification/width state. Empty text children are skipped while the source child index remains distinct from the compacted caption-array index.
 - The final canvas draw dispatch at VMT offset `+0x90` has the argument shape of `TCanvas.TextOut`, but its exact VCL slot name remains a candidate pending the VCL graphics VMT crosswalk. The line/word measurements and font scale are now bounded; exact baseline placement and the complete text-run classification are still open.
 
