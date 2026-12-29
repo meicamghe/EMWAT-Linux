@@ -81,3 +81,12 @@ At the split loop, `Pos(separator, signData)` locates the next separator, `UStrC
 The generated-path `TStringList` is therefore a compacted output list, not a direct alias for the original SignData segment sequence: segments that do not pass the native length gate or do not yield a path do not contribute a corresponding list item. The later `StrToAlign` ECX selector indexes this compacted path list, while the original segment ordinal must be retained separately to reconstruct the join.
 
 The exact return polarity of the `PrintWordDoc` helper at `0x004C17CC` is being traced separately; this note deliberately does not label its Boolean result as success or failure yet. The Linux implementation must preserve an explicit `path_index -> original_segment_index` mapping rather than assume the two indices are identical.
+
+
+## PrintWordDoc return polarity and path admission
+
+The `PrintWordDoc` procedure at `0x004C17CC` is TD32-identified as `Createtiff.PrintWordDoc(UnicodeString)`. Its normal path leaves the result byte at zero. Its exception handler sets the result byte to `6` before unwinding. The caller at `GetCaptionItemFont` checks this result at `0x004C1BE1` and `0x004C1CB2`:
+- result `0`: append the generated temporary path to the local `TStringList` via slot `+0x3C`;
+- nonzero result: do not append that path.
+
+This confirms the path list is compacted by both the native decoded-length gate and the `PrintWordDoc` return status. A faithful Linux mapping needs to retain each original segment ordinal only when its decoded UnicodeString length meets the native threshold and the corresponding PrintWordDoc-equivalent image generation succeeds. The compact path index is the ordinal in that filtered list.
