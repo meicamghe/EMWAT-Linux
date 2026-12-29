@@ -5,6 +5,7 @@
 - PR: #81
 - Analysis sources: GitHub Actions artifacts from the successive exact PR heads `61325236ced51068954e523046f6bff2c7db4d56` and `5f86fcd6aa3fe9a09c389468bf06876f90e98ad1`
 - WordXP COM helper crosswalk artifact: `18120349479` (run `52465649650`)
+- StrToAlign / Range-bound trace artifact: `18122115888` (run `52465649713`)
 - WordXP document dispatch artifact: `18121995919` (run `52465649707`)
 - Explicit FieldId contract artifact: `18121731834` (run `52465649854`)
 - ImageEn helper crosswalk artifact: `18117923961`
@@ -284,3 +285,18 @@ The latest explicit FieldId workflow (run `52465649854`, artifact `18121731834`)
 - WordRequest/GScanPreview: `Get_FieldId` at `0x0061AFD0` passes `type`; `Set_FieldId` at `0x0061B054` writes `fieldId` through the same setter-side node slot.
 
 This is a repeated static mismatch, not a runtime proof that the wrong XML attribute is read in a real letter. Keep it as an unresolved native contract issue; do not make Linux read both keys opportunistically or use `type` as a fallback for `fieldId` without fixture evidence.
+
+
+## StrToAlign call contract — separate from TDirection (2026-12-29)
+
+The exact-head StrToAlign/Range-bound trace (run `52465649713`, artifact `18122115888`) resolves the only direct callsite of `StrToAlign` at `0x004C2156`, inside `TWordViwer.GetCaptionItemFont`:
+
+- Immediately before the call, the caller pushes the address of local output storage `[EBP-0x14]`, sets `EAX=Self`, sets `EDX=zero-extended byte [EBP-0x2A]`, and sets `ECX=EBX`.
+- In the same GetCaptionItemFont body, `[EBP-0x2A]` is populated from `BL` at `0x004C201A` when the nested caption lookup finds a match. Separately, `EBX` is reset to zero at `0x004C2090`, used as the index for the subsequent caption collection item lookup (VMT slot `+0x0C`), and advanced by the collection loop.
+- The GetCaptionItemFont entry's incoming `ECX` is saved separately at `[EBP-0x1C]`; that saved value is later passed as an argument to the caption object's VMT slot `+0x38` at `0x004C1A70` and `0x004C2316`.
+
+Therefore the two integer registers passed to `StrToAlign` at `0x004C2156` are internal caption-lookup/collection indices, not a direct forwarding of GetCaptionItemFont's saved `TDirection` argument. This closes the earlier ambiguity that conflated the StrToAlign caller's ECX with the TDirection argument. The exact semantic names and expected bounds of the two indices, the VMT `+0x38` property's meaning, and the conversion/output semantics of the returned dynamic array still require their own metadata/caller crosswalk.
+
+The trace also confirms that `StrToAlign` is a substantial procedure (`0x004C2EFC–0x004C436B`, 5,232 bytes), not a one-token string-to-enum helper. It accesses the WordConfig XML object graph through multiple interface slots and builds/uses dynamic arrays. Do not replace it with a simplistic Align-token parser; the small `0x004C2DE0` token-to-ordinal helper is a different routine.
+
+The TD32 signature for GetCaptionItemFont includes `TCaptionItem`, `TDirection`, and a floating-point parameter, but the complete stack/hidden-argument ABI and semantic identity of the caller's supplied values still need to be reconciled before using this signature to assign direction semantics. In particular, this trace does not justify converting the Word Fields collection index into RTL/LTR.
