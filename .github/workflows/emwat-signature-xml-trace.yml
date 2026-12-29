@@ -788,4 +788,8 @@ jobs:
           python tools/trace_td32_procedure.py analysis-input/EmwatMethods.bpl1 \
             0x004C19C0 "$out/GetCaptionItemFont-complete.md"
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v4 
+        with:
+          name: emwat-signature-xml-trace
+          path: parallel-re/signature-xml/
+          if-no-files-found: error
