@@ -42,6 +42,13 @@ jobs:
           # candidate is a valid VMT and whether the slot is code-backed.
           python tools/trace_td32_procedure.py analysis-input/EmwatMethods.bpl1 0x0F7C0000 parallel-re/signature-xml/wordviewer-slot38-target-procedure.md
           python tools/trace_pe_target.py analysis-input/EmwatMethods.bpl1 0x0F7C0000 parallel-re/signature-xml/wordviewer-slot38-target-pe-boundary.md 16 ret
+          # Trace the class constructor/destructor and all direct constructor
+          # callers. Recover the concrete VMT only from verified object setup;
+          # do not treat the nearby class-name/header candidate as proof.
+          python tools/trace_td32_procedure.py analysis-input/EmwatMethods.bpl1 0x004D08B4 parallel-re/signature-xml/twordviewer-constructor-procedure.md
+          python tools/trace_td32_procedure.py analysis-input/EmwatMethods.bpl1 0x004D0D24 parallel-re/signature-xml/twordviewer-destructor-procedure.md
+          python tools/trace_td32_callers.py analysis-input/EmwatMethods.bpl1 0x004D08B4 parallel-re/signature-xml/twordviewer-constructor-callers.md
+          python tools/trace_td32_callers.py analysis-input/EmwatMethods.bpl1 0x004D0D24 parallel-re/signature-xml/twordviewer-destructor-callers.md
           # Resolve the root XML Fields-setter helper used by LoadDocument.
           python tools/trace_td32_procedure.py analysis-input/EmwatMethods.bpl1 0x0044B568 parallel-re/signature-xml/root-fields-setter-helper-procedure.md
           python tools/trace_pe_target.py analysis-input/EmwatMethods.bpl1 0x0044B568 parallel-re/signature-xml/root-fields-setter-helper-call-boundary.md 900 ret
