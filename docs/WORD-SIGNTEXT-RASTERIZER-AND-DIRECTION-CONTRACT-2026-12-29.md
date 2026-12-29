@@ -40,7 +40,7 @@ The caption item record RTTI at VA `0x004B08AC` reports a 0x20-byte record:
 | 0x19 | VAlign |
 | 0x1C | trailing field / not yet identified |
 
-Consequently, direction value 1 selects the RTL font/style/size triplet; value 2 selects the LTR triplet. Unknown value 0 follows the non-RTL branch in the Linux resolver and defaults to LTR. The earlier direction=2→RTL change was incorrect and has been reverted. The Linux resolver and regressions now use the RTTI enum mapping. Do not treat an arbitrary field index or image index as a TDirection without a proven caller-side conversion.
+Consequently, direction value 1 selects the RTL font/style/size triplet; value 2 selects the LTR triplet. Unknown value 0 follows the non-LTR branch in the current Linux resolver and therefore selects the RTL triplet (the same fallback as all values other than 2). The phrase “defaults to LTR” in the earlier version of this paragraph was incorrect and contradicted both the native `GetCaptionItems` branch and `resolve_sign_text_font_settings`; this correction makes the documentation consistent with the implemented behavior. The earlier direction=2→RTL change was incorrect and has been reverted. The Linux resolver and regressions now use the RTTI enum mapping. Do not treat an arbitrary field index or image index as a TDirection without a proven caller-side conversion.
 
 ## Caller-side TDirection propagation — register-flow correction
 
