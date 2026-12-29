@@ -377,3 +377,20 @@ The caller chain and raw type metadata resolve the earlier TCaptionItem/slot-`+0
 - This resolves the receiver provenance and explains why the slot call can be virtual/interface-dispatched. The exact declared interface/class behind element descriptor `0x0040D970` and the slot-`+0x38` member name are still open; do not rename it to `IXMLFieldType` until the descriptor/interface map is proven.
 
 Combined with the preceding mediated hand-off, the grounded chain is now: `TWordViwer.FieldsArray[index]` → `GetCaptionItemFont` → slot-`+0x38` producer (receives the local JPEG `TStringList`) → output interface `[EBP-0x114]` → `GetXmlFieldInfo` → Word `InlineShapes.AddPicture` consumer. The final question is whether the returned interface's enumerated filenames are exactly the JPEG paths saved by `ProcessWords`; that requires resolving descriptor `0x0040D970` and the collection accessor/argument mapping inside `GetXmlFieldInfo`. No production code was changed.
+
+
+## 2026-12-29 superseding stack-balance result: same JPEG list reaches AddPicture
+
+This section supersedes the earlier 2026-12-29 notes in this file that said the local JPEG list was separate from the GetXmlFieldInfo collection, and also corrects the later wording that called the list an input to the slot +0x38 producer.
+
+The completed caller/callee stack map in `WORD-PROCESSWORDS-SIGNDATA-TO-JPEG-SAME-PATH-TRACE-2026-12-28.md` establishes that the slot +0x38 interface call consumes its own three arguments. The three earlier pushed arguments remain for GetXmlFieldInfo:
+
+- `[EBP+0x08]` is the high bound of the dynamic array.
+- `[EBP+0x0C]` is the dynamic-array data pointer.
+- `[EBP+0x10]` is exactly the local TStringList at GetCaptionItemFont `[EBP-0x24]`.
+
+GetXmlFieldInfo enumerates that `[EBP+0x10]` TStringList using the +0x14 count call and +0x0C indexed-string call. The resulting filename is passed to Range.Get_InlineShapes and InlineShapes.AddPicture at 0x004BED60 and 0x004BED74. The same list entries were previously passed to ProcessWords and used as SaveToFileJpeg destinations. This proves the native file-path identity from JPEG output to Word AddPicture; it is not inferred from equal indices or adjacency.
+
+The +0x14 and +0x0C call shapes match TStrings.GetCount and TStrings.Get. The import crosswalk contains those RTL methods, though a verified TStringList VMT candidate is still unavailable. The 0x20-byte TCaptionItem record is the separate font/style record used by GetCaptionItems and ProcessWords; do not conflate it with the field-descriptor/interface receiver at slot +0x38.
+
+The remaining gap is on Linux: reproduce the native rasterizer output and establish the corresponding Writer graphic occurrence/anchor mapping. No production code was changed.
