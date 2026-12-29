@@ -50,3 +50,12 @@ This narrows the wrapper ABI but does not close the missing native-to-Writer map
 4. A same-document fixture is still required to correlate Word Field.Code/Field.Result bounds, actual Range arguments, InlineShape identity/anchor, and the imported Writer graphic anchor.
 
 Do not infer Range semantics from the shared VMT displacement. Keep production graphic mutation fail-closed. No renderer, decoder, or production adapter behavior was changed. PR #81 remains Draft/open; no merge, package, installer, or release was performed.
+
+
+## Superseding receiver-identity correction — 2026-12-29
+
+The provisional statement above that the `GetXmlFieldInfo` receiver at `[EBP-0x04]` was not yet proven to be the Word document interface is superseded by the later full call-frame reconciliation recorded in `WORDXP-RANGE-2C8-RECEIVER-BOUNDARY-TRACE-2026-12-29.md` and `WORD-GETXMLFIELDINFO-RANGE-RECEIVER-CALLFRAME-2026-12-27.md`.
+
+The `GetXmlFieldInfo` prologue stores EDX at `[EBP-0x04]`; at `0x004BE8E0` that exact receiver is dispatched through `_Document` slot `+0x2C8`. The same receiver is used for `_Document.Protect` elsewhere in the procedure, and the `TWordDocument.Range` wrappers dispatch the underlying `_Document` interface through the same slot. Thus the `0x004BE8E0` call is a `_Document.Range` call. The old uncertainty about whether this receiver was an unrelated interface is withdrawn.
+
+This does not resolve the second Range-bound value: the separate `[EBP+0x1C]` XML-interface path remains distinct from the `Field.Result.End + 1` Start-bound source. Nor does it establish Word's runtime normalization of the resulting range or the final Word InlineShape-to-Writer graphic occurrence join. The Windows diagnostic remains necessary for runtime Range behavior.
