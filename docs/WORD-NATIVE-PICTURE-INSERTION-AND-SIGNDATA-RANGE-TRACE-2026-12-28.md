@@ -134,3 +134,16 @@ The completed XML trace (run `52473940144`, artifact `18126085911`) allows the c
 A separate IID decode at `LoadDocument` callsite `0x004B8348` yields `12f16c52-65a9-4a8d-b52b-8b9945407aa3`. The Delphi interface table identifies this IID as `IXMLWorddocumentType`, implemented by `TXMLWorddocumentType` with interface VTable `0x00473F28` and IOffset `0x50`. `LoadDocument` accesses the interface through `TWordViwer +0x40`, including slots `+0xAC` and `+0xC4`. This establishes the concrete root-document interface identity for that field. It does not by itself identify the separate `IXMLFieldType` output produced in `GetCaptionItemFont`.
 
 The interface vtable entries `+0xAC` through `+0xCC` are compiler thunks at `0x00473D81–0x00473DC1`; their underlying helper targets still require PE thunk/import crosswalk. Do not assign property names to those slots from their displacement alone.
+
+
+## Exact-head Word Range wrapper ABI follow-up (2026-12-29)
+
+The exact PR-head Range-bound trace run `52482196729` completed successfully; artifact `18128956418` contains three wrappers around the Word document interface dispatch slot `+0x2C8`:
+
+- `0x00431400`: no-argument Range wrapper; acquires the document interface and dispatches through slot `+0x2C4` (the separate no-argument Range member).
+- `0x00431454`: one-argument Range wrapper; prepares a Variant argument and an output interface, then dispatches through `+0x2C8`.
+- `0x004314D0`: two-argument Range wrapper; receives two register arguments (EDX and ECX), converts/prepares them as Variant values, then dispatches through `+0x2C8` with an output interface.
+
+This corroborates that the native binary has distinct no-argument, one-argument, and two-argument document Range call boundaries. It does not by itself prove the semantic order of the two arguments at the `GetXmlFieldInfo` callsite (`0x004BE8E0)); the COM/typelib argument declaration and Delphi wrapper parameter mapping must still be aligned before labeling the values as Word `Start` and `End`. Keep the current native values (`n+1` and `n-42`) as observed raw bounds only. No Linux anchor offset or reversal change is justified yet.
+
+The same exact-head run's `ProcessWords` trace confirms the final AddPicture filename originates from the accepted signData path list, while the actual Word Range/InlineShape to Writer graphic anchor association remains unproven. Continue to fail closed in `_apply_staged_signature_graphics` until a same-document fixture proves that association for each signer independently.
