@@ -49,6 +49,16 @@ A fresh exact-head caller trace (EMWAT Word field print-refresh trace, run 52461
 
 This is a register-flow statement only. The semantic identity of every argument at the GetCaptionItemFont boundary—including whether the field-loop value is actually consumed as TDirection, and the meaning of the helper return/stack argument—remains unproven. Do not convert a field ordinal into RTL/LTR, and do not change the direction resolver based on this trace. The earlier statement that EBX becomes the GetCaptionItemFont direction register is retracted.
 
+## GetDocFieldIndex helper identity — FillTwinFields
+
+The latest Word field refresh artifact (`emwat-word-field-refresh-trace`, run `52461906540`) resolves helper `0x004C02EC` by its TD32 symbol: **`FillTwinFields`** (not a generic register helper).
+
+Its observed register inputs are `EAX=Word Fields interface`, `EDX=field-key string`, and `ECX=start index`. It reads the Fields collection count through interface VMT slot `+0x28`, iterates from the supplied 1-based index, obtains collection items through slot `+0x38`, compares the candidate field key through helper `0x00403248`, and returns the matching collection index in EAX (or zero when no match is found).
+
+In `GetDocFieldIndex`, the current loop index `[EBP-0x28]` is initialized to 1 at `0x004C0656` and incremented at `0x004C0E17`. The call to `FillTwinFields` at `0x004C0A17` passes that current index in ECX and receives the matching/twin field index in EAX/EBX. The subsequent `AddImagesToDoc` call at `0x004C0A5D` passes the current loop index in EDX and the returned matching index in ECX.
+
+This closes the helper-identity question and distinguishes the two integer values: current Word Fields loop index versus matched twin-field index. It does **not** by itself prove the semantic mapping of either integer to the `TDirection` parameter at the `GetCaptionItemFont` call boundary. Keep that mapping open until the complete Delphi argument/receiver ABI is resolved; do not infer RTL/LTR from the field ordinal alone.
+
 ## Native rasterizer path: ProcessWords
 
 TD32 procedure `ProcessWords` begins at `0x004C4DBC` and ends at `0x004C5CDB`.
