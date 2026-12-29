@@ -25,6 +25,17 @@ Do not substitute `0x004C31F0` for the raw slot value. The earlier candidate `0x
 
 The alternate parent VMT address was inspected, but this run alone does not establish the class ancestry or a receiver-method join. Do not assign a semantic method name to either candidate from the address alone.
 
+### Additional rejection signal from the independent VMT dump
+
+The independent address dump for candidate `0x004B10A4` (artifact `18120388706`) also reports:
+
+- the nominal `VMT-0x04` Destroy slot points to `0x004D1148`, whose exact TD32 symbol is `TWordViwer.AddXmlWordConfigFieldsToDic`, not a destructor-named procedure;
+- the positive slots `+0x00..+0x5C` decode to values such as `0x0000000E`, `0x00100000`, `0x1EE40000`, and `0x0F7C0000`, rather than mapped executable method entries;
+- the exact `+0x38` value remains unmapped.
+
+The candidate does pass the header checks used by the inspector (self-pointer equality, plausible instance size, and a class-name pointer), but these method-slot contradictions mean it is **not a validated concrete VMT**. Treat the class-name/header match as a candidate-discovery clue only. In particular, do not interpret `0x004D1148` as a destructor or use this table to infer any virtual method slot. The next trace must independently recover the live class VMT pointer from a verified constructor/object instance and validate the slot array against executable PE/TD32 entries.
+
+
 ## Root Fields setter recheck
 
 The workflow also inspected candidate helper `0x0044B568`, used in the existing LoadDocument root-Fields setter hypothesis, with:
