@@ -15,6 +15,8 @@ from emwat_linux.word_assets import (
     select_sign_text_caption_item_for_source_child,
     resolve_sign_text_alignment_values,
     resolve_sign_text_font_settings,
+    normalize_gear32pd_resolution,
+    native_caption_font_scale,
 )
 from emwat_linux.word_config import parse_word_config
 
@@ -279,6 +281,44 @@ class WordAssetMappingTests(unittest.TestCase):
         # and Delphi Round returns 3 (unlike rounding the Python 0.7 value).
         seven_tenths = resolve_sign_text_font_settings(item, direction=2, scale=0.7)
         self.assertEqual(seven_tenths.font_size, 3)
+
+    def test_gear32pd_resolution_units_normalize_to_dpi(self):
+        self.assertEqual(
+            normalize_gear32pd_resolution(11811, 11811, 2),
+            (300, 300),
+        )
+        self.assertEqual(
+            normalize_gear32pd_resolution(118.11, 118.11, 4),
+            (300, 300),
+        )
+        self.assertEqual(
+            normalize_gear32pd_resolution(300, 299, 3),
+            (300, 299),
+        )
+        self.assertIsNone(
+            normalize_gear32pd_resolution(300, 300, 3, status=1)
+        )
+        self.assertIsNone(
+            normalize_gear32pd_resolution(3601, 300, 3)
+        )
+        self.assertIsNone(
+            normalize_gear32pd_resolution(0, 300, 3)
+        )
+
+    def test_native_caption_scale_is_image_width_over_normalized_dpi(self):
+        scale = native_caption_font_scale(520, 300)
+        self.assertAlmostEqual(scale, 520 / 300, places=6)
+        item = SignTextCaptionItem(text="caption", font_size_ltr="12")
+        settings = resolve_sign_text_font_settings(
+            item, direction=2, scale=scale
+        )
+        self.assertEqual(settings.font_size, 21)
+
+    def test_native_caption_scale_rejects_missing_image_metrics(self):
+        with self.assertRaises(WriterAssetMappingError):
+            native_caption_font_scale(0, 300)
+        with self.assertRaises(WriterAssetMappingError):
+            native_caption_font_scale(520, 0)
 
     def test_native_direction_enum_selects_rtl_and_ltr_triplets(self):
         item = SignTextCaptionItem(
