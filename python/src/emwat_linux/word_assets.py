@@ -246,10 +246,11 @@ def resolve_sign_text_font_settings(
 
     Apply the RTTI mapping only when the caller has independently established
     that this value is a TDirection ordinal: Unknown=0, RTL=1, and LTR=2.
-    Value 1 selects the RTL triplet; values 0, 2, and other values select LTR
-    under that enum contract. Do not pass the GetCaptionItems per-fragment
-    selector here: that byte is read from an eight-byte wrap-record entry,
-    and its semantic mapping to TDirection remains unresolved.
+    Native GetCaptionItems selects the LTR triplet only for the exact value 2;
+    values 0 (unknown), 1 (RTL), and other values select the RTL triplet.
+    Do not pass the GetCaptionItems per-fragment selector here: that byte is
+    read from an eight-byte wrap-record entry, and its semantic mapping to
+    TDirection remains unresolved.
 
     The scale must be the value from native_caption_font_scale(image_width_px,
     normalized_x_dpi): ProcessWords computes bitmap width divided by DPI and
@@ -259,7 +260,7 @@ def resolve_sign_text_font_settings(
     Delphi System.Round semantics (nearest, ties-to-even), and style words
     are detected as case-insensitive substrings.
     """
-    if direction == 1:
+    if direction != 2:
         font_name = item.font_name_rtl
         font_style = item.font_style_rtl
         raw_size = item.font_size_rtl
