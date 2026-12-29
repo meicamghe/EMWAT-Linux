@@ -97,25 +97,26 @@ def main():
     blob = src.read_bytes()
     pe = pefile.PE(data=blob, fast_load=False)
     hit = find_td32(blob)
-    if not hit:
-        raise SystemExit("TD32 debug signature not found")
-    base, end, directory, _ = hit
-    _, names, modules, procedures = parse_td32(blob, base, end, directory)
     by_va = {}
     proc_ranges = []
-    for p in procedures:
-        if not (1 <= p["segment"] <= len(pe.sections)):
-            continue
-        sec = pe.sections[p["segment"] - 1]
-        mod = modules.get(p["module"])
-        seg = next((x for x in mod[1] if x[0] == p["segment"]), None) if mod else None
-        if not seg:
-            continue
-        _, _, segbase, segsize = seg
-        if segbase <= p["offset"] < segbase + segsize and p["offset"] < sec.SizeOfRawData:
-            va = pe.OPTIONAL_HEADER.ImageBase + sec.VirtualAddress + p["offset"]
-            by_va.setdefault(va, []).append(p["name"])
-            proc_ranges.append((va, va + p["size"], p["name"]))
+    td32_status = "not present; raw VMT and slot addresses only"
+    if hit:
+        base, end, directory, _ = hit
+        _, names, modules, procedures = parse_td32(blob, base, end, directory)
+        td32_status = "available"
+        for p in procedures:
+            if not (1 <= p["segment"] <= len(pe.sections)):
+                continue
+            sec = pe.sections[p["segment"] - 1]
+            mod = modules.get(p["module"])
+            seg = next((x for x in mod[1] if x[0] == p["segment"]), None) if mod else None
+            if not seg:
+                continue
+            _, _, segbase, segsize = seg
+            if segbase <= p["offset"] < segbase + segsize and p["offset"] < sec.SizeOfRawData:
+                va = pe.OPTIONAL_HEADER.ImageBase + sec.VirtualAddress + p["offset"]
+                by_va.setdefault(va, []).append(p["name"])
+                proc_ranges.append((va, va + p["size"], p["name"]))
 
     md = Cs(CS_ARCH_X86, CS_MODE_32)
     imports_by_iat = {}
@@ -199,7 +200,7 @@ def main():
     lines = ["# Delphi VMT slot resolution", "",
              "- PE32 Delphi package; VMT slots are 32-bit method pointers.",
              "- Candidate discovery: Delphi 2009+ Win32 layout: class name at VMT-0x38, instance size at VMT-0x34, parent at VMT-0x30; self pointer at VMT-0x58.",
-             "- Requested slot offsets are byte offsets from the VMT base.", ""]
+             "- Requested slot offsets are byte offsets from the VMT base.", "", f"- TD32 debug data: {td32_status}", ""]
     for cls in TARGET_CLASSES:
         needle = bytes([len(cls)]) + cls.encode("ascii")
         positions = []
