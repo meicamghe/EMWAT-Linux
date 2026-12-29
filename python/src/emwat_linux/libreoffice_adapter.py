@@ -50,6 +50,10 @@ from emwat_linux.writer_inspector import (
     inspect_writer_protection,
     protection_allows_automatic_writes,
 )
+from emwat_linux.writer_graphics import (
+    WriterGraphicInsertionResult,
+    insert_inline_graphic_at_docproperty_result_end,
+)
 from emwat_linux.writer_properties import set_custom_document_properties
 from emwat_linux.template_mapping import (
     TemplateMappingInventory,
@@ -1282,6 +1286,32 @@ class LibreOfficeAdapter:
         with handle.snapshot_lock:
             return apply_writer_graphic_updates(
                 handle.document, updates, asset_directory
+            )
+
+    def insert_writer_graphic_at_docproperty_result_end(
+        self,
+        handle: object,
+        field_name: str,
+        image_path: str | Path,
+        *,
+        width: int,
+        height: int,
+    ) -> WriterGraphicInsertionResult:
+        """Insert one image at an explicitly mapped custom DocProperty result end.
+
+        This primitive does not infer a signer or field mapping and is not
+        invoked by the automatic SignData path until its native join is proven.
+        """
+        if not isinstance(handle, _OfficeHandle):
+            raise TypeError("invalid_libreoffice_handle")
+        with handle.snapshot_lock:
+            return insert_inline_graphic_at_docproperty_result_end(
+                handle.document,
+                self._uno_runtime(),
+                field_name,
+                image_path,
+                width=width,
+                height=height,
             )
 
     def apply_word_image_fields(
