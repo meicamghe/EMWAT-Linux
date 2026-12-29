@@ -106,3 +106,27 @@ The direct-caller scan for `GetCaptionItems` (TD32 procedure `0x004C2B20–0x004
 This proves that the selector originates in the first byte of an eight-byte fragment entry in the line/fragment structure consumed by `ProcessWords`. It does **not** yet prove that the byte is the raw `TDirection` enum, nor identify the owning record's field name. The `ResizeBitmapCanvas` caller independently passes a byte from another eight-byte-stride record at `0x004C4AE0`, consistent with a shared fragment/entry selector but not sufficient to name it.
 
 The producer `0x004C468C` is called by the wrap-construction helper `0x004C49EC`; the new CI trace captures that producer so its writes to the fragment records can be checked against this exact consumer boundary. Until that producer trace or a runtime fixture maps the byte, keep the current RTTI-based `TDirection` resolver unchanged and do not claim that its ordinal contract matches this per-fragment selector.
+
+
+## WrapText producer trace — per-fragment selector source narrowed (2026-12-29)
+
+The new exact-head producer trace is run `52470527233`, artifact `18123617748`. It traces `WrapText` at `0x004C468C–0x004C49EB`; the direct TD32 caller scan finds `ResizeBitmapCanvas` at `0x004C4A34`.
+
+The producer writes the first byte of eight-byte-stride fragment entries:
+
+- `0x004C47D6`: initializes the current fragment selector byte to `1`;
+- `0x004C4816`: writes `2` for the first fragment in the current line;
+- `0x004C4882`: writes `2` for a subsequent fragment created at the observed word-splitting branch.
+
+The `ProcessWords` consumer at `0x004C54A6` reads that first byte from the same eight-byte-stride fragment-record shape and passes it in ECX to `GetCaptionItems` at `0x004C54B9`. `GetCaptionItems` compares the byte with `2` at `0x004C2B85` before selecting one of the two font triplets.
+
+This narrows the earlier ordinal discrepancy: the byte compared with `2` is supplied from per-fragment wrap-record metadata and is **not proven to be the raw `TDirection` RTTI ordinal**. The producer's observed writes of `1` and `2` are consistent with a fragment/line selector, but the exact semantic names for those values and the complete propagation of the caller's `TDirection` into the wrap producer remain unresolved.
+
+Accordingly:
+
+- retain the RTTI fact `dUknown=0, dRTL=1, dLTR=2`;
+- do not equate the `GetCaptionItems` selector byte with `TDirection`;
+- do not change the existing RTL/LTR resolver based on the `cmp selector, 2` branch alone;
+- do not claim full native font-triplet parity until the semantic link between `TDirection`, `WrapText`, and the per-fragment selector is proven.
+
+This supersedes the earlier wording that treated the `GetCaptionItems` comparison with `2` as a direct conflict with the raw `TDirection` enum. It does not close font selection parity.
