@@ -24,6 +24,7 @@ on:
       - 'tools/scan_pe_pointer_refs.py'
       - 'tools/scan_td32_class_field_refs.py'
       - 'tools/decode_pe_strings.py'
+      - 'tools/list_bpl_image_bases.py'
   workflow_dispatch:
 
 permissions:
