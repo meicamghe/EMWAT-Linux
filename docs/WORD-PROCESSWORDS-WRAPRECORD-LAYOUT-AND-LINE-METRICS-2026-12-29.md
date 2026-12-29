@@ -1,0 +1,54 @@
+# ProcessWords wrap-record and line-metric boundary — 2026-12-29
+
+## Provenance
+
+- PR: #81, branch `fix/signature-sign-data-path-contract-20261219`
+- Source head analyzed: `605626b2f1874d5465027f30a9f9e7aff7629b53`
+- ImageEnIO/helper trace: run `52456180985`, artifact `18117461992`
+- StrToAlign/Range-bound trace: run `52456181001`, artifact `18117691652`
+- These are static PE/TD32 and call-boundary analyses, not a Linux rendering test.
+
+## Newly bounded native layout evidence
+
+The helper artifact includes a TD32 field-reference report for `TWrapRecord`:
+
+- `LineCount`: procedure `0x004D2948–0x004D2E77` (size `0x530`).
+- `reset`: `0x004D2E78–0x004D2E84`; it reads the dynamic-array field at record offset `+0x08` and passes it to the RTL dynamic-array cleanup helper.
+- `TotalHieght` (native symbol spelling): `0x004D2E88–0x004D2EB0`; it initializes the 32-bit field at `+0x00` and initializes dynamic-array fields at `+0x04` and `+0x08` through RTL array helpers.
+- The report shows a compact record with at least three fields at offsets `0x00`, `0x04`, and `0x08`. It does not provide a complete source-level type declaration or semantic element types for the dynamic arrays.
+
+The native `ProcessWords` procedure calls helper `0x004D2EB4` six times while accumulating three separate 16-bit local totals:
+
+- `0x004C529C` → adds AX to local `[EBP-0x3E]`
+- `0x004C52B4` → adds AX to local `[EBP-0x40]`
+- `0x004C52CC` → adds AX to local `[EBP-0x42]`
+- `0x004C560B` → adds AX to local `[EBP-0x44]`
+- `0x004C5622` → adds AX to local `[EBP-0x46]`
+- `0x004C5639` → subtracts AX from local `[EBP-0x42]`
+
+At each call, EAX is formed from a base pointer in `[EBP-0x18]` plus a three-word-stride index (`index * 12`). The helper body at `0x004D2EB4` calls `TWrapRecord.reset` and then multiplies the returned EAX value by the 32-bit value at the record's offset `+0x00`. The current evidence does not establish a safe semantic name for the helper's return value or for the three accumulator locals.
+
+## Relationship to rasterization
+
+This is additional evidence that native caption placement uses structured per-line/per-wrap records and multiple accumulated measurements, rather than only a single flat text-width calculation. The ProcessWords call boundary separately establishes use of:
+
+- `TCanvas.TextWidth` and `TCanvas.TextHeight` for caption fragments;
+- a Canvas virtual dispatch at `0x004C559F` with X/Y-like integer arguments and a UnicodeString argument (the TextOut-signature crosswalk is recorded in the existing rasterization note);
+- the native ImageEnIO JPEG save stage.
+
+Together these constrain the Linux parity implementation: it must reproduce the native line/wrap layout and its intermediate measurements, not merely draw each caption string at an arbitrary position.
+
+## Explicit limits
+
+- The field scan does not recover the complete `TWrapRecord` declaration or dynamic-array element types.
+- `0x004D2EB4` is not assigned a semantic method name beyond its exact instructions and call contract.
+- The three accumulator locals are not renamed to width, height, ascent, descent, or alignment metrics without further proof.
+- This trace does not establish pixel-identical raster output, font substitution behavior, DPI parity, or a signer-to-Writer-graphic association.
+- No production code was changed. Writer graphic mutation remains fail-closed. No package, installer, or Release was built.
+
+## Next bounded targets
+
+1. Recover the complete `TWrapRecord` RTTI/type record and dynamic-array element type information.
+2. Trace the producer of the record array passed to `0x004D2EB4`, including initialization and writes to offsets `+0x00/+0x04/+0x08`.
+3. Reconcile each accumulator local in `ProcessWords` with its exact branch/coordinate role, without naming it from use alone.
+4. Only after the native layout is understood, implement and fixture-test an equivalent Linux line-wrap/raster stage.
