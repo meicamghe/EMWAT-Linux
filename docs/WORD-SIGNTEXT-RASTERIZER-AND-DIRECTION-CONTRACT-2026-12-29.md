@@ -57,6 +57,24 @@ The trace establishes the following sequence:
 
 The rasterizer is therefore a real VCL Canvas text-layout and bitmap pipeline. A substitute that only inserts the original image, or only paints one caption string, is not equivalent.
 
+## Alignment values and placement branches
+
+The string-to-ordinal helper at `0x004C2DE0` maps the exact tokens as follows:
+
+| Native value | Token |
+|---:|---|
+| 0 | unknown / unrecognized |
+| 1 | right |
+| 2 | center |
+| 3 | left |
+| 4 | top |
+| 5 | middle |
+| 6 | bottom |
+
+Missing Align defaults to center (2); missing VAlign defaults to bottom (6). The ProcessWords horizontal branch at `0x004C54D6` compares the caption item's byte at offset `0x18`, and the vertical branch at `0x004C55F0` compares the byte at offset `0x19`. This is consistent with the parsed record layout above. The exact branch formulas are preserved in the TD32 artifact; the Linux code must retain the measured text width/height and current line offset inputs rather than reducing these modes to simple left/right flags.
+
+The prior open question about the Align/VAlign token-to-ordinal mapping is closed by this helper trace. Pixel-level equivalence and exact y-placement semantics remain open.
+
 ## Separate EmbedTextToImage resolution helper
 
 `TWordViwer.EmbedTextToImage` at `0x004C436C` is a separate helper called by `GetCaptionItemFont`. Its traced calls are:
@@ -86,8 +104,7 @@ The `letterImages` work is in `EmwatDocPrintHandlerUnit`, through `CreateTiff.Se
 
 1. Resolve the `SI=0xFFEC` dynamic-method selector from the concrete ImageEnIO class/import table.
 2. Recover the exact numeric constant at ProcessWords `0x004C5BA4` and its unit semantics.
-3. Recover the precise Align and VAlign enum value names/order and confirm the horizontal branches.
-4. Implement a deterministic native-equivalent rasterizer and compare output dimensions, DPI, baseline, line wrapping, and pixels against Windows captures.
-5. Prove the resulting JPEG is inserted into the correct Word Range/Writer anchor for each signer without cross-document leakage.
+3. Implement a deterministic native-equivalent rasterizer and compare output dimensions, DPI, baseline, line wrapping, and pixels against Windows captures.
+4. Prove the resulting JPEG is inserted into the correct Word Range/Writer anchor for each signer without cross-document leakage.
 
 No package, offline installer, merge, or release was created by this trace.
