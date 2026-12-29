@@ -244,7 +244,7 @@ jobs:
           text = report.read_text(encoding="utf-8", errors="replace")
           targets = []
           for cls, slots in (
-              ("TCanvas", ("0x90", "0x6C", "0x38")),
+              ("TCanvas", ("0x90", "0x8C", "0x6C", "0x38")),
               ("TBitmap", ("0x6C", "0x38")),
           ):
               start = text.find(f"## {cls}\n")
