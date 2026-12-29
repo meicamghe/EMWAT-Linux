@@ -27,6 +27,16 @@ The method identities are cross-checked against the Office 10 WordXP typelib gen
 
 This is a direct native Word picture-insertion sequence, not a TD32-name inference. The earlier conclusion that no AddPicture call had been established is superseded.
 
+## 1B. Caption-to-Word caller chain — shared routine, distinct path values
+
+The TD32 caller trace adds an important link without completing the file identity join:
+
+- `AddImagesToDoc` (`0x004C0410–0x004C054F`) directly calls `GetCaptionItemFont` at `0x004C048C`.
+- Within `GetCaptionItemFont`, the current image path is passed to `ProcessWords` at `0x004C2259`.
+- The same `GetCaptionItemFont` invocation later calls `GetXmlFieldInfo` at `0x004C2329`, which contains the Word `Range.Get_InlineShapes → InlineShapes.AddPicture` sequence.
+
+Thus ProcessWords and AddPicture are on one native caller chain. However, the callsite uses a separately obtained local string at `[EBP-0x114]` for the `GetXmlFieldInfo` call, while the ProcessWords input path was obtained earlier into `[EBP-0x10C]`. Static instructions currently do not prove these strings are the same path, that the first is ProcessWords' JPEG output, or that the interface item later passed to AddPicture is that output. Treat the caller chain as established but the path identity as unresolved.
+
 ## 1A. AddPicture filename provenance — XML-field collection item, not yet signData
 
 A closer read of the same `GetXmlFieldInfo` body narrows the filename source at the AddPicture callsite:
