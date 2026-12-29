@@ -261,7 +261,7 @@ class WordAssetMappingTests(unittest.TestCase):
         )
         item = inspect_word_assets(config(xml)).sign_text_fields[0].caption_items[0]
         rtl = resolve_sign_text_font_settings(item, direction=1, scale=1.5)
-        ltr = resolve_sign_text_font_settings(item, direction=1, scale=1.5)
+        ltr = resolve_sign_text_font_settings(item, direction=2, scale=1.5)
         self.assertEqual((rtl.font_name, rtl.font_size, rtl.style_flags), ("Nazanin", 18, 3))
         # Delphi System.Round uses nearest/ties-to-even: 7 * 1.5 = 10.5 -> 10.
         self.assertEqual((ltr.font_name, ltr.font_size, ltr.style_flags), ("Times New Roman", 10, 12))
