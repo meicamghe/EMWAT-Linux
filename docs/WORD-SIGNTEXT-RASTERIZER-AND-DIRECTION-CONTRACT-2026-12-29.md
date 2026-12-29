@@ -457,3 +457,17 @@ The successful exact-head ImageEnIO artifact `18149648868` adds a more precise p
 The exact-head VMT sweep again found no verified class VMT for `TCanvas`, `TBitmap`, or `TFont`. It therefore does not identify either `+0x6C` or `+0x90`. The `WrapText` helper's structural use of the 12-byte word/line records is confirmed, but the Delphi UnicodeString delimiter/classification constants at `0x004C49AC` and `0x004C49CC` are not decoded by the current string-constant extractor; punctuation and token semantics remain open.
 
 This closes a useful sequencing gap: wrapping and font-metric measurement precede bitmap adjustment and the final text-draw dispatch. It does not prove pixel parity, exact bitmap dimension setter semantics, or Writer anchor association. No production renderer or Writer mutation was enabled.
+
+
+## 2026-12-29 exact-head WrapText character-mask decoding
+
+The completed StrToAlign/Range trace on source head `7f62fba1d2dd1d80c23f7f0c5102d8557be7b4df` (run `52538125635`, artifact `18150189813`) includes the raw 32-byte tables at the two `WrapText` classifier callsites. Decoding each byte as a 256-bit ordinal membership mask (least-significant bit first) gives:
+
+- Mask A at `0x004C49AC`: exactly ASCII `A–Z` and `a–z`.
+- Mask B at `0x004C49CC`: ASCII space, `0–9`, `A–Z`, and `a–z`.
+
+At `0x004C4803` and `0x004C48A9`, `WrapText` loads a UTF-16 code unit from the current UnicodeString and passes it in EAX together with the respective mask address in EDX to helper thunk `0x00403220`. That thunk resolves to `0x00234C0A`, outside the file-backed PE images available in this trace. The tables' membership contents are therefore exact, but the helper's full ordinal/range behavior is not independently disassembled.
+
+This supersedes the earlier statement in this document that the two constants were undecoded. It narrows the tokenizer's classification inputs to ASCII Latin-letter and ASCII alphanumeric/space sets. It does **not** establish Unicode normalization, Persian/Arabic letter classes, punctuation policy beyond non-membership in these masks, bidi shaping, or the semantic meaning of the `TStrPart.dir` byte. Non-ASCII behavior remains dependent on the unresolved helper contract.
+
+No production rasterizer or Writer mutation was changed.
