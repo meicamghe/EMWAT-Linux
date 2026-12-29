@@ -38,6 +38,17 @@ The caption item record RTTI at VA `0x004B08AC` reports a 0x20-byte record:
 
 Consequently, direction value 1 selects the RTL font/style/size triplet; value 2 selects the LTR triplet. Unknown value 0 follows the non-RTL branch in the Linux resolver and defaults to LTR. The earlier direction=2→RTL change was incorrect and has been reverted. The Linux resolver and regressions now use the RTTI enum mapping. Do not treat an arbitrary field index or image index as a TDirection without a proven caller-side conversion.
 
+## Caller-side TDirection propagation — register-flow correction
+
+A fresh exact-head caller trace (EMWAT Word field print-refresh trace, run 52461253446, artifact 18118684099) requires a correction to the earlier hand-off interpretation:
+
+- GetDocFieldIndex initializes local [EBP-0x28] to 1 and uses it as the 1-based Word Fields collection index; it is incremented at 0x004C0E17.
+- At the AddImagesToDoc call (0x004C0A5D), the caller sets EAX=[EBP-0x20], EDX=[EBP-0x28], and ECX=EBX (the return from helper 0x004C02EC).
+- AddImagesToDoc stores its incoming EDX in [EBP-0x04] and incoming ECX in [EBP-0x08].
+- At its GetCaptionItemFont call (0x004C048C), it loads ECX=[EBP-0x04] and pushes the saved [EBP-0x08] as a stack argument. Thus the helper return in EBX is not forwarded in the ECX register at this call; the 1-based field-loop value occupies that register.
+
+This is a register-flow statement only. The semantic identity of every argument at the GetCaptionItemFont boundary—including whether the field-loop value is actually consumed as TDirection, and the meaning of the helper return/stack argument—remains unproven. Do not convert a field ordinal into RTL/LTR, and do not change the direction resolver based on this trace. The earlier statement that EBX becomes the GetCaptionItemFont direction register is retracted.
+
 ## Native rasterizer path: ProcessWords
 
 TD32 procedure `ProcessWords` begins at `0x004C4DBC` and ends at `0x004C5CDB`.
@@ -111,7 +122,8 @@ The `letterImages` work is in `EmwatDocPrintHandlerUnit`, through `CreateTiff.Se
 ## Still open
 
 1. Resolve the `SI=0xFFEC` dynamic-method selector from the concrete ImageEnIO class/import table.
-2. Implement a deterministic native-equivalent rasterizer and compare output dimensions, DPI, baseline, line wrapping, and pixels against Windows captures.
-3. Prove the resulting JPEG is inserted into the correct Word Range/Writer anchor for each signer without cross-document leakage.
+2. Prove the caller-side `GetDocFieldIndex → AddImagesToDoc → GetCaptionItemFont` argument semantics; do not infer TDirection from a field ordinal.
+3. Implement a deterministic native-equivalent rasterizer and compare output dimensions, DPI, baseline, line wrapping, and pixels against Windows captures.
+4. Prove the resulting JPEG is inserted into the correct Word Range/Writer anchor for each signer without cross-document leakage.
 
 No package, offline installer, merge, or release was created by this trace.
