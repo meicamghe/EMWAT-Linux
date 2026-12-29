@@ -3,48 +3,58 @@
 ## Provenance
 
 - PR: #81
-- Source head: `61325236ced51068954e523046f6bff2c7db4d56`
-- Workflow: `EMWAT TWordViewer VMT slot trace`
-- Run: `52458967125`
-- Artifact: `18117654268` (`emwat-twordviewer-vmt-slot-trace`)
-- Artifact SHA-256: `331a74e2be79085ff02b24cacb7db4bdf205a5a14491578cd7968053f0c2216e`
+- Initial source head: `61325236ced51068954e523046f6bff2c7db4d56`
+- Initial workflow: `EMWAT TWordViewer VMT slot trace`
+- Initial run: `52458967125`
+- Initial artifact: `18117654268` (`emwat-twordviewer-vmt-slot-trace`)
+- Follow-up source head: `677a6d3c2eee88ba31a342e510c02a5af82055b2`
+- Follow-up workflow run: `52470527238`
+- Follow-up artifact: `18122868414` (`emwat-twordviewer-vmt-slot-trace`)
 
-This is a static PE/TD32 boundary recheck. It is not a runtime COM/Word capture.
+This is a static PE/TD32 boundary analysis. It is not a runtime COM/Word capture.
 
-## Concrete VMT slot result
+## Concrete class VMT and constructor dispatch
 
-The workflow inspected:
+The inspector candidate is `0x004B10A4`. Its negative-offset fields include:
 
-- candidate concrete-class VMT address `0x004B10A4`;
-- alternate parent-VMT candidate `0x0062EEA4`;
-- the exact raw value at candidate VMT slot `+0x38`, `0x0F7C0000`.
+- self-pointer field at `VMT-0x58 = 0x004B104C`, containing `0x004B10A4`;
+- method-table pointer `0x004B15E0`;
+- field-table pointer `0x004B112E`;
+- class-name pointer `0x004B15F6`, whose shortstring is `TWordViwer`;
+- instance size `0x11C`;
+- parent pointer `0x0062EEA4`.
 
-The exact raw slot value `0x0F7C0000` was passed independently to both the TD32 procedure tracer and the PE target-boundary tracer. The TD32 procedure tracer reported **zero matching procedures**. Therefore this run does not establish a valid code-backed `TWordViwer` method at slot `+0x38`.
+The follow-up constructor trace adds an independent receiver/class-reference check. In `LoadDocument` at `0x004B78E4–0x004B78E9`, the code loads the dword at `0x004B104C` into EAX, sets DL to 1, and calls `0x004D0D24`. This is the Delphi class-constructor dispatch shape. The loaded class reference is therefore `0x004B10A4`, matching the VMT self-pointer and the class metadata above.
 
-Do not substitute `0x004C31F0` for the raw slot value. The earlier candidate `0x004C31F0` lies inside the already identified `StrToAlign` procedure and is an interior instruction using its established stack frame; it is not an ordinary method entry. The current workflow explicitly traces the raw VMT slot value instead.
+The published method table at `0x004B15E0` independently names:
 
-The alternate parent VMT address was inspected, but this run alone does not establish the class ancestry or a receiver-method join. Do not assign a semantic method name to either candidate from the address alone.
+- `Create` at `0x004D0D24`;
+- `Destroy` at `0x004D1148`.
 
-### Additional rejection signal from the independent VMT dump
+The `LoadDocument` class-constructor call corroborates the method-table `Create` target. Accordingly, the earlier statement that `0x004B10A4` was merely an unvalidated class-name/header candidate is superseded: the class-reference, self-pointer, class metadata, and constructor call now agree that `0x004B10A4` is the concrete `TWordViwer` class VMT pointer.
 
-The independent address dump for candidate `0x004B10A4` (artifact `18120388706`) also reports:
+### Remaining VMT slot discrepancy
 
-- the nominal `VMT-0x04` Destroy slot points to `0x004D1148`, whose exact TD32 symbol is `TWordViwer.AddXmlWordConfigFieldsToDic`, not a destructor-named procedure;
-- the positive slots `+0x00..+0x5C` decode to values such as `0x0000000E`, `0x00100000`, `0x1EE40000`, and `0x0F7C0000`, rather than mapped executable method entries;
-- the exact `+0x38` value remains unmapped.
+The raw positive slot values from `+0x00` through `+0x5C` still do not decode as ordinary mapped PE/TD32 procedure starts. In particular, slot `+0x38` is `0x0F7C0000`, which is not mapped to a file-backed PE procedure. This does **not** invalidate the independently corroborated class VMT pointer; it means the positive-slot interpretation/target remains unresolved and no semantic method name may be assigned to that raw value yet.
 
-The candidate does pass the header checks used by the inspector (self-pointer equality, plausible instance size, and a class-name pointer), but these method-slot contradictions mean it is **not a validated concrete VMT**. Treat the class-name/header match as a candidate-discovery clue only. In particular, do not interpret `0x004D1148` as a destructor or use this table to infer any virtual method slot. The next trace must independently recover the live class VMT pointer from a verified constructor/object instance and validate the slot array against executable PE/TD32 entries.
+There is also a symbol-name conflict:
 
+- the published method table names `0x004D1148` as `Destroy`;
+- the TD32 procedure index labels the same address `TWordViwer.AddXmlWordConfigFieldsToDic`.
+
+The current trace does not resolve that conflict. The new workflow therefore traces the full procedure and direct callers at `0x004D1148`, alongside the method-table Create target `0x004D0D24`. Do not choose either name as the implementation truth until the procedure body/callers and method-table dispatch are reconciled.
+
+A separate procedure at `0x004D08B4` is TD32-labelled `$bctr` and has a direct caller in `ShowRecAndCcOptionForm`; it is not the published `Create` target. Keep its semantics unnamed.
 
 ## Root Fields setter recheck
 
-The workflow also inspected candidate helper `0x0044B568`, used in the existing LoadDocument root-Fields setter hypothesis, with:
+The workflow inspected candidate helper `0x0044B568`, used in the existing LoadDocument root-Fields setter hypothesis, with:
 
 - a TD32 procedure trace;
 - a bounded PE target/call-boundary trace;
 - a direct-caller scan.
 
-Results:
+Results from the prior run:
 
 - TD32 procedure matches: **zero**;
 - direct callsites to `0x0044B568`: **zero**.
@@ -53,16 +63,16 @@ The address is therefore not confirmed as a directly called procedure by this ev
 
 ## Impact on the Linux implementation
 
-- Keep the `letterImages` consumer-to-viewer-method join provisional.
-- Do not infer signer identity, image identity, or Writer anchor identity from this VMT slot.
+- Keep the `letterImages` consumer-to-viewer-method join provisional until the `Destroy` symbol conflict and relevant virtual slot dispatch are resolved.
+- Do not infer signer identity, image identity, or Writer anchor identity from this VMT analysis.
 - Keep production Writer graphic mutation fail-closed.
 - The independent signData path remains distinct from the `letterImages` TIFF path. Its `TImageEnIO` dynamic call at selector `-20` is not yet named; do not identify it as `LoadFromFileAuto` until the matching `PKIECtrl23.bpl` dynamic-method metadata or a runtime trace confirms the method.
 - The native caption rasterizer and exact Word Range/Writer anchor association remain open.
 
 ## Next bounded targets
 
-1. Recover the actual class VMT pointer from a verified constructor/object instance rather than selecting a nearby candidate address.
-2. Validate each candidate slot's raw target against the PE image mapping and TD32 procedure starts before assigning a method name.
+1. Reconcile the published `Destroy` method-table entry at `0x004D1148` with its TD32 label and traced procedure body/callers.
+2. Resolve why the positive slot array, especially `+0x38`, does not map to ordinary PE/TD32 procedure starts despite the corroborated class VMT pointer.
 3. Trace the root Fields setter from a verified caller and follow its actual call target; do not promote `0x0044B568` without a caller/procedure match.
 4. Only then resume the `letterImages` consumer join.
 
