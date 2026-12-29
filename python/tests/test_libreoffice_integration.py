@@ -2016,6 +2016,33 @@ class LibreOfficeIntegrationTests(unittest.TestCase):
                 self.assertEqual(payload[:2], b"\xff\xd8")
                 self.assertGreater(len(payload), 2000)
 
+                # The Draw JPEG filter currently emits JFIF density at 96 DPI;
+                # native ImageEn output instead carries the source DPI.
+                jfif_density = None
+                jfif_offset = 2
+                while jfif_offset + 16 <= len(payload):
+                    if payload[jfif_offset] != 0xFF:
+                        jfif_offset += 1
+                        continue
+                    jfif_marker = payload[jfif_offset + 1]
+                    jfif_length = int.from_bytes(
+                        payload[jfif_offset + 2:jfif_offset + 4], "big"
+                    )
+                    if (
+                        jfif_marker == 0xE0
+                        and payload[jfif_offset + 4:jfif_offset + 9] == b"JFIF\x00"
+                    ):
+                        jfif_density = (
+                            payload[jfif_offset + 11],
+                            int.from_bytes(payload[jfif_offset + 12:jfif_offset + 14], "big"),
+                            int.from_bytes(payload[jfif_offset + 14:jfif_offset + 16], "big"),
+                        )
+                        break
+                    if jfif_length < 2:
+                        break
+                    jfif_offset += 2 + jfif_length
+                self.assertEqual(jfif_density, (1, 96, 96))
+
                 # Read JPEG SOF dimensions without adding an image dependency.
                 dimensions = None
                 offset = 2
