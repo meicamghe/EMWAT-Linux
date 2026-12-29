@@ -114,3 +114,12 @@ The receiver identity is grounded, not inferred from slot numbers: `TWordViwer.A
 This demonstrates the same *kind* of decorated-name versus effective-body mismatch previously observed in the FieldId path, now on the concrete `TXMLFieldType` separator/encryption properties. Keep three layers separate in future traces: (1) COM interface slot and IID, (2) TD32 decorated method label, and (3) effective behavior of the implementation body plus caller's parameter/return usage. For the SignData caller, `+0xB8` is the delimiter getter in effective behavior and `+0xB4` is the encoding getter in effective behavior, despite their `Set_*` TD32 labels.
 
 This does not prove that every XML class or every property has the same inversion; do not generalize beyond the traced methods. No production parser or XML behavior changed.
+
+
+## Exact-head completion of Word image-field and Range trace — 2026-12-29
+
+- Successful workflow: `52490411935`; artifact: `18133170268`; source head: `b8e66cdd5567b44211b88e514102ae81e2858038`. All 30 analysis stages completed and the corrected artifact upload succeeded.
+- The full `GetXmlFieldInfo` trace and bounded callsite scan confirm the Word Document Range acquisition at `0x004BE8E0` dispatches through the WordXP document interface slot `+0x2C8`, with two prepared Variant arguments. The first Variant is constructed from the matched field result's end plus one. The second comes from a distinct XML field-interface path and is adjusted before the call; its exact XML property semantics remain unresolved.
+- The same artifact enumerates Word InlineShapes methods and the surrounding image-field consumers. It does not complete the cross-document identity join from a particular accepted signData file to a particular Word InlineShape and then to a Writer graphic anchor. The existing fail-closed association rule remains mandatory.
+- A `TDocumentCProperty` VMT/type-info candidate at `0x004B05A8` was observed (reported instance size `0x1C`). However, the dedicated field-reference scan returned zero usable TD32 method references for its own fields; the large procedure index is dominated by generic collection specializations over `TDocumentCProperty`. This is not sufficient to infer its field schema or assign the generic collection methods to the Word Range/InlineShape contract.
+- The XML trace's success establishes analysis and artifact publication only. No production parser, XML mapping, Word/Writer graphic association, or mutation behavior changed.
