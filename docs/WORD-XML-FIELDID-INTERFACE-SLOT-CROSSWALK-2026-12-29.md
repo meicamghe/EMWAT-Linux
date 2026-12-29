@@ -74,3 +74,16 @@ Keep Linux joins diagnostic-only unless independently proven by same-document ev
 - The package import table identifies IAT `0x006302D0` as `TXMLNode.SetAttribute(UnicodeString, OleVariant)`, `0x006302EC` as `TXMLNode.GetAttributeNodes()`, and `0x006302C4` as `TXMLNode.GetChildNodes()`. The helper thunk mappings above agree with these package names.
 - This changes the interpretation boundary: the procedure labelled `Get_FieldId` does not directly invoke `GetAttribute`; its helper call is `SetAttribute("type", Variant)`. The procedure labelled `Set_FieldId` obtains the attribute-node collection and selects `fieldId` before an unresolved node-interface call. The getter/setter labels, literals, and underlying XML operations are therefore not a simple symmetric property pair.
 - No production XML parser behavior or Linux payload join was changed. A same-document native capture and a verified node-slot +0x50 contract are still required before relying on FieldId as a signText/signData join key.
+
+
+## Separate Delphi class-VMT snapshot crosscheck — 2026-12-29
+
+The exact-head XML VMT artifact from run `52487425507` (artifact `18132015091`, source head `8a0ec932e4c9206fe80e849145fc3f6a56e9a76f`) also exposed several **class VMT** entries with exact TD32 symbol matches:
+
+- `TXMLAttributeType` (WordConfigRequestXML) class VMT `0x004758B4`, slot `+0x3C` -> `0x00478F7C`, `TXMLAttributeType.Get_Id`.
+- `TXMLCaptionType` (WordConfigRequestXML) class VMT `0x004766AC`, slot `+0x3C` -> `0x0047A52C`, `TXMLCaptionType.Get_Item`.
+- `TXMLCaptionsType` (WordConfigRequestXML) class VMT `0x00476310`, slot `+0x3C` -> `0x0047A1EC`, `TXMLCaptionsType.Get_Encryption`.
+
+These are Delphi object-class VMT slots, not the COM interface vtable slots previously traced at `+0xAC` through `+0xE0`. Do not substitute a class VMT displacement for an `IXMLFieldType`, `IXMLAttributeType`, or collection interface slot. The snapshot does not resolve the remaining class VMT entries where no exact TD32 symbol was found, nor does it change the asymmetric FieldId helper interpretation above.
+
+The XML workflow subsequently completed the Word-side image-field dispatch/COM-slot step (step 28); its `TWordViwer` interface field-assignment and Range/AddPicture reconciliation steps were still running when this addendum was written. No parser or payload/graphic join behavior changed.
