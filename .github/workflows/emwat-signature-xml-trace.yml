@@ -167,7 +167,7 @@ jobs:
       - name: Resolve XML interface helper imports
         shell: bash
         run: |
-          for helper in 0x00401208 0x00401238 0x004012F8 0x00401348 0x00401388 0x00401390 0x00401398 0x00401420 0x00401430 0x00401448 0x00401478 0x00403518 0x00403520 0x0044B508 0x0044B568 0x0044B648 0x0044B650 0x0044B500 0x0044B5B8 0x0044B5A0 0x0044B570 0x0044B5D0 0x0044B5E0 0x0044B5C0 0x0044B5F0 0x0044B560 0x0044B590 0x0044B4B0 0x0044B488 0x0044B4D8 0x0044B4C0; do
+          for helper in 0x00401208 0x00401238 0x00401248 0x00401260 0x004012F8 0x00401348 0x00401388 0x00401390 0x00401398 0x00401420 0x00401430 0x00401448 0x00401478 0x00403518 0x00403520 0x0044B508 0x0044B568 0x0044B648 0x0044B650 0x0044B500 0x0044B5B8 0x0044B5A0 0x0044B570 0x0044B5D0 0x0044B5E0 0x0044B5C0 0x0044B5F0 0x0044B560 0x0044B590 0x0044B4B0 0x0044B488 0x0044B4D8 0x0044B4C0; do
             safe=${helper#0x}
             python tools/trace_pe_target.py analysis-input/EmwatMethods.bpl1 "$helper" \
               "parallel-re/signature-xml/xmlrtl-helper-$safe.md" 48 || true
@@ -645,7 +645,7 @@ jobs:
           python tools/trace_td32_callers.py analysis-input/EmwatMethods.bpl1 \
             0x00401430 "$out/helper-callers-00401430.md" || true
           python tools/decode_pe_strings.py analysis-input/EmwatMethods.bpl1 \
-            0x004B8348 0x0047795C 0x004C287C 0x004C289C 0x004C2730 \
+            0x004B8348 0x0047795C 0x004BFEE8 0x004BFF0C 0x004C1924 0x004C193C 0x004C287C 0x004C289C 0x004C2730 \
             0x004C2718 0x004C26E0 0x004C2AB4 \
             > "$out/viewer-xml-property-and-caption-strings.md"
           # Preserve read/write direction for all TWordViwer +0x40/+0x48
@@ -826,6 +826,15 @@ jobs:
             0x004BCA88 "$out/GetXmlFieldInfo-complete.md"
           python tools/trace_td32_procedure.py analysis-input/EmwatMethods.bpl1 \
             0x004C19C0 "$out/GetCaptionItemFont-complete.md"
+          python tools/trace_td32_procedure.py analysis-input/EmwatMethods.bpl1 \
+            0x004C17CC "$out/PrintWordDoc-complete.md"
+          for address in 0x00454B9C 0x004041BC; do
+            suffix="${address#0x}"
+            python tools/trace_td32_callers.py analysis-input/EmwatMethods.bpl1 \
+              "$address" "$out/callers-$suffix.md" || true
+            python tools/trace_pe_target.py analysis-input/EmwatMethods.bpl1 \
+              "$address" "$out/pe-target-$suffix.md" 96 ret || true
+          done
 
       - uses: actions/upload-artifact@v4 
         with:
