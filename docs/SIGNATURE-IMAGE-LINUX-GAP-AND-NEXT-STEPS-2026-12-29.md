@@ -153,3 +153,12 @@ The completed `WrapText` procedure trace (`0x004C468C–0x004C49EB`) narrows the
 - This confirms a two-stage tokenizer after space splitting, not a simple whitespace-only wrapper. It does not establish Unicode bidi shaping or the exact semantics of the part `dir` byte.
 
 The ImageEnIO, StrToAlign/Range, WordXP dispatch, FieldId, and WordXP COM helper workflows completed successfully on the preceding exact head. The XML-field trace is still running; the UNO workflow currently has no job record. Focused signature contract tests passed on commit `69f4f51fae16b78bb5671580921b720b587b1fc3`; package and installer workflows remain skipped by design. No production rasterizer or Writer graphic mutation was added.
+
+
+## Exact-head VCL/ImageEnIO VMT sweep — 2026-12-29 (`952f1d0`)
+
+The ImageEnIO/VCL crosswalk workflow (`52536688341`) completed successfully on the exact PR head `952f1d0fae9ec31cc8779773acc865d56240923d` and uploaded artifact `18151641828`. The expanded VMT scan again found no verified class VMT through the available class-name RTTI-pointer route for `TCanvas`, `TCustomCanvas`, `TBitmap`, `TFont`, `TStringList`, or `TStrings`. Apparent address-shaped entries in the broad scan are not sufficient to assign a VMT or method without a coherent Delphi VMT header and class identity.
+
+Consequently, this exact-head rerun does **not** resolve the three outstanding dispatches: bitmap slot `+0x6C` in the bitmap-adjustment helper, Canvas slot `+0x90` in the final caption draw, or the local string-list slot `+0x3C` used when adding generated paths. The trace also keeps `letterImages` TIFF generation separate from the `signData`/`ProcessWords` JPEG route. No VCL method names are inferred from the unresolved slots, and no production rasterizer or Writer mutation was introduced.
+
+The same exact-head CI refresh reports WordXP document dispatch (`52536688445`) and focused signature contract tests (`52536688377`) successful. The XML field trace (`52536688494`) remains in progress at the IXMLFieldType/IXMLAttributeType accessor step; LibreOffice UNO integration (`52536688439`) remains pending with no job records. Debian package and Ubuntu offline-installer workflows are skipped by design. PR #81 remains open and Draft; no package, merge, or release was created.
