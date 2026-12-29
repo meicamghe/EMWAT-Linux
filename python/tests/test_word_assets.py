@@ -333,7 +333,7 @@ class WordAssetMappingTests(unittest.TestCase):
         self.assertEqual((rtl.font_name, rtl.font_size), ("Nazanin", 12))
         self.assertEqual((ltr.font_name, ltr.font_size), ("Arial", 9))
 
-    def test_native_font_defaults_and_unknown_direction_select_ltr(self):
+    def test_native_font_defaults_and_unknown_direction_select_rtl(self):
         xml = (
             "<word-document><fields>"
             "<field id='OtherImageStart&#8224;OtherImageEnd' "
@@ -345,7 +345,7 @@ class WordAssetMappingTests(unittest.TestCase):
         )
         item = inspect_word_assets(config(xml)).sign_text_fields[0].caption_items[0]
         settings = resolve_sign_text_font_settings(item, direction=0, scale=1.25)
-        self.assertEqual((settings.font_name, settings.font_size, settings.style_flags), ("Tahoma", 10, 0))
+        self.assertEqual((settings.font_name, settings.font_size, settings.style_flags), ("Nazanin", 15, 0))
 
     def test_caption_settings_support_named_child_elements_without_text_fallback(self):
         xml = (
