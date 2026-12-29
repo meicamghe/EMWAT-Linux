@@ -54,7 +54,7 @@ jobs:
               "0x004C009C": "FillMSWFields",
               "0x004C19C0": "GetCaptionItemFont",
               "0x004C0550": "GetDocFieldIndex",
-              "0x004C02EC": "GetDocFieldIndex_RegisterArgumentHelper",
+              "0x004C02EC": "FillTwinFields",
               "0x004BB81C": "GetDocFieldName",
               "0x004CB1B4": "GetFieldIndexInList",
               "0x004CB5E4": "CollectFieldsSets",
