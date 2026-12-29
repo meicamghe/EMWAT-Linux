@@ -189,3 +189,24 @@ The CI workflow now explicitly installs `libreoffice-draw` alongside Writer and 
 - This closes one line-metric helper only. It does not close the native token-classification sets, final Canvas draw VMT slot `+0x90`, RTL shaping/font parity, or a production rasterizer.
 - On exact head `6983e6a`, the signature-image contract workflow (`52583789366`), LibreOffice UNO integration (`52583789447`), Python bridge workflow (`52583789454`), ImageEnIO crosswalk (`52583789550`), and StrToAlign/Range trace (`52583789356`) all completed successfully. The bridge artifact reports 576 discovered tests, with 20 skipped in that lane; the separate UNO integration lane succeeded. The XML field trace (`52583789367`) was still running at this checkpoint.
 - The current implementation remains intentionally fail-closed: raw signData payloads are staged, but `rasterized_path` is not populated by a production-equivalent renderer and the adapter returns `skipped_no_exact_mapping` rather than mutating Writer graphics. No claim of visible signature output is made.
+
+## Exact PR-head validation checkpoint — 2026-12-29 (`8df4a08838e7c199f8a9cd75890cd8edb2316d4b`)
+
+The following GitHub Actions runs were returned for this exact PR head:
+
+- Focused signature-image contract: run `52587143804`, success; **147 passed**.
+- LibreOffice UNO integration: run `52587143783`, success; **56 tests** completed.
+- Python bridge: run `52587143881`, success; **576 tests, 20 skipped**, and the separate metadata diagnostics suite **18 passed**. The skipped tests are optional LibreOffice integration cases in this Python-only lane; the separate UNO workflow above is the integration result.
+- TWordViewer VMT slot trace: run `52587143792`, success; artifact `18172427033`. The concrete `TWordViwer` class/instance size is reconfirmed; its raw `+0x38` target remains outside the file-backed PE image and the parent-VMT candidate remains invalid/unverified.
+- WordXP COM helper trace: run `52587143845`, success; artifact `18172177844`.
+- FieldId DOM crosswalk: run `52587143846`, success; artifact `18173076131`.
+- Word field print-refresh trace: run `52587143806`, success; artifact `18173142145`.
+- Explicit FieldId contract trace: run `52587143826`, success; artifact `18173041319`.
+- XML field trace: run `52587143897`, still in progress at checkpoint; 9/36 steps completed. Its only uploaded artifact is intermediate XML VMT heads (`18173910624`), not the completed field/collection trace.
+- ImageEnIO helper crosswalk: run `52587143772`, still in progress; 7/18 steps completed, no final artifact yet.
+- StrToAlign/Word Range-bound trace: run `52587143976`, still in progress; 6/11 steps completed, no final artifact yet.
+- Debian package and Ubuntu offline-installer workflows were skipped by design. No package or installer was produced.
+
+The intermediate XML VMT artifact inventories WordConfig/WordRequest XML class candidates, but does not establish the outstanding `TDocumentCProperty` record layout or the SignData segment-to-AddPicture filename join. The three active trace workflows remain independent workstreams; their successful completion is not inferred from partial artifacts.
+
+No production renderer, automatic Writer graphic mutation, merge, package, or Release was performed. The implementation remains fail-closed until rasterized output and the exact same-document Writer anchor association are proven.
