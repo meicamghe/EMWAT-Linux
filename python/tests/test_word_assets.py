@@ -553,6 +553,45 @@ class WordAssetMappingTests(unittest.TestCase):
         self.assertEqual(updates[0].occurrence_index, 0)
         self.assertEqual(updates[0].data, JPEG_PAYLOAD)
 
+    def test_staged_sign_data_maps_by_accepted_index_not_source_segment_index(self):
+        from types import SimpleNamespace
+        inventory = inspect_word_assets(config(
+            "<word-document><fields>"
+            "<field id='SignsStart&#8224;SignsEnd' mimetype='image/*' "
+            "paramId='signData' encryption='base64'/>"
+            "</fields></word-document>"
+        ))
+        candidate = SimpleNamespace(
+            field_index=0,
+            field_id="SignsStart†SignsEnd",
+            matched_member="SignsEnd",
+            writer_graphic_name="Image1",
+            match_kind="twin_end_anchor_offset",
+            occurrence_index=0,
+            twin_start_field_index=0,
+            twin_end_field_index=1,
+        )
+        with tempfile.TemporaryDirectory() as temp:
+            path = Path(temp) / "staged.raw"
+            path.write_bytes(b"raw bytes after a skipped short source segment")
+            rasterized_path = Path(temp) / "processed.jpg"
+            rasterized_path.write_bytes(JPEG_PAYLOAD)
+            segment = SimpleNamespace(
+                field_index=0,
+                field_id="SignsStart†SignsEnd",
+                parameter_id="signData",
+                segment_index=1,
+                accepted_index=0,
+                path=path,
+                rasterized_path=rasterized_path,
+            )
+            updates = build_staged_writer_graphic_updates(
+                (segment,), (candidate,), inventory
+            )
+        self.assertEqual(len(updates), 1)
+        self.assertEqual(updates[0].occurrence_index, 0)
+        self.assertEqual(updates[0].target_name, "Image1")
+
     def test_staged_sign_data_never_uses_raw_payload_as_final_picture(self):
         from types import SimpleNamespace
         inventory = inspect_word_assets(config(
