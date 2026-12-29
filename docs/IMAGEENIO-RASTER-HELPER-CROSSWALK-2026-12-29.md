@@ -262,3 +262,11 @@ The helper still builds nested dynamic arrays and line-fragment records consumed
 - The scan separately enumerates Word InlineShapes methods and consumers. It does not provide a complete same-document runtime identity join between each accepted signData file, the exact Word InlineShape, and the corresponding Writer graphic anchor. Keep the existing fail-closed Writer association policy.
 - The `TDocumentCProperty` scan found a Delphi class/type-info candidate at VMT `0x004B05A8` (instance size 0x1C), but the field-offset pass found no usable TD32 method references for its own instance members; the many matching decorated symbols are generic collection specializations over that value type. Do not infer a property record schema or map those generic collection methods onto Word field slots from the class-name match alone.
 - No production Writer graphic mutation was enabled.
+
+
+## 2026-12-29 follow-up validation and VCL slot boundary
+
+- The native unknown-direction fallback correction is covered by the focused contract workflow on head `bda41b6f9d40c81c2d5f34d9d1a44d666e3a586f`: run `52526806735`, job `162509839222`, **147 tests passed**. This includes `tests/test_word_assets.py` and the signature/image mapping contract suites.
+- The ImageEnIO helper crosswalk also completed on that head: run `52526806195`, artifact `18148215795`. The analysis reconfirmed the separate `letterImages` file-generation path and attempted to resolve the VCL graphics VMT from `vcl230.bpl`.
+- Important limitation: the VCL230 package contains no usable TD32 debug signature for `TCanvas`, `TCustomCanvas`, `TBitmap`, or `TFont` in this extraction. The attempted package VMT resolution emitted `TD32 debug signature not found`; no `TCanvas` VMT slot mapping was produced. Therefore the `ProcessWords` virtual call at canvas VMT offset `+0x90` remains **unresolved**. Its argument shape remains consistent with a text draw operation, but this artifact does not authorize naming it `TextOut`.
+- The XML field-to-InlineShape trace remains in progress on the same head; do not treat its pending steps as completed. No production rasterizer or Writer mutation was enabled.
