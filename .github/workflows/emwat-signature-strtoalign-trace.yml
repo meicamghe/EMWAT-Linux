@@ -42,6 +42,12 @@ jobs:
           python tools/trace_pe_target.py analysis-input/EmwatMethods.bpl1 0x004C2156 parallel-re/signature-strtoalign/GetCaptionItemFont-StrToAlign-callsite.md 900 ret
           python tools/trace_td32_procedure.py analysis-input/EmwatMethods.bpl1 0x004C19C0 parallel-re/signature-strtoalign/GetCaptionItemFont-procedure.md --skip-data
           python tools/trace_td32_callers.py analysis-input/EmwatMethods.bpl1 0x004C19C0 parallel-re/signature-strtoalign/GetCaptionItemFont-callers.md
+          # Resolve the field-name -> original Word field-index helper and the
+          # PrintWordDoc return contract used before paths enter the compact list.
+          python tools/trace_td32_procedure.py analysis-input/EmwatMethods.bpl1 0x004CB1B4 parallel-re/signature-strtoalign/GetFieldIndexInList-procedure.md --skip-data
+          python tools/trace_td32_callers.py analysis-input/EmwatMethods.bpl1 0x004CB1B4 parallel-re/signature-strtoalign/GetFieldIndexInList-callers.md
+          python tools/trace_td32_procedure.py analysis-input/EmwatMethods.bpl1 0x004C17CC parallel-re/signature-strtoalign/PrintWordDoc-path-producer.md --skip-data
+          python tools/trace_td32_callers.py analysis-input/EmwatMethods.bpl1 0x004C17CC parallel-re/signature-strtoalign/PrintWordDoc-path-producer-callers.md
           python tools/trace_td32_procedure.py analysis-input/EmwatMethods.bpl1 0x004BCA88 parallel-re/signature-strtoalign/GetXmlFieldInfo-procedure.md --skip-data
           python tools/trace_td32_callers.py analysis-input/EmwatMethods.bpl1 0x004BCA88 parallel-re/signature-strtoalign/GetXmlFieldInfo-callers.md
           python tools/trace_td32_procedure.py analysis-input/EmwatMethods.bpl1 0x0042B41D parallel-re/signature-strtoalign/WordXP-Document-Get-Paragraphs.md --skip-data
