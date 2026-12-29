@@ -234,10 +234,3 @@ The helper still builds nested dynamic arrays and line-fragment records consumed
 
 - `GetCaptionItemFont` enumerates XML fields and explicitly selects fields whose property at the traced accessor is the literal `signText`; it then obtains caption/font metadata and invokes the ImageEnIO/Canvas processing path. The `ProcessWords` line-wrap and Canvas text-measurement path therefore renders the signature's `signText` caption onto the signature image. It is not the main letter-body text layout or Writer paragraph renderer.
 - The raw SignData image loading, `signText` caption selection, ProcessWords wrapping/drawing, and Word InlineShapes insertion are separate stages. A Linux implementation must preserve those boundaries rather than treating the entire letter body as one rasterization target.
-
-
-### Accepted segment ordinal versus source segment ordinal
-
-- The native SignData loop applies the decoded `UStrLen >= 0x400` gate before a segment is loaded into ImageEnIO and before it can become an accepted output path. Short source segments are therefore omitted from the native image list.
-- The Linux staging model already preserves both `segment_index` (original source position) and `accepted_index` (ordinal after the native size gate). The staged Writer crosswalk previously used `segment_index` for the one-segment occurrence check, which could reject the first accepted image if an earlier source segment was skipped as too short.
-- Corrected the crosswalk to use `accepted_index` for native/Writer occurrence matching while retaining `segment_index` for source diagnostics. Added a regression test where source segment 1 is the first accepted segment (accepted index 0). Multiple accepted segments per field remain fail-closed until the ImgFieldsList/Writer occurrence order is proven.
