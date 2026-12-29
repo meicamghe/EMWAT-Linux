@@ -428,14 +428,19 @@ def _inspect_sign_text_fields(
 ) -> tuple[SignTextFieldMetadata, ...]:
     """Inventory signText children and explicit fieldId join candidates.
 
-    Native GetCaptionItemFont passes distinct index-like values into
-    StrToAlign: the accepted temporary-path loop index and a byte selected by
-    the nested signText lookup. The static trace shows that StrToAlign builds
-    a compact non-empty caption array, but the complete relationship between
-    those inputs and each original XML child slot remains under verification.
-    Preserve every original child slot; never derive source_child_index from
-    an accepted-path ordinal. Explicit fieldId-to-image-field matches remain
-    candidate-only and never assign signer identity or Writer graphic targets.
+    Native GetCaptionItemFont passes two independent selectors to StrToAlign:
+    the matched signText item index in EDX and the current path-list index in
+    ECX. StrToAlign saves the former in EBX and the latter in [EBP-0x05]; the
+    first selects the fieldId-matched signText item and the second selects a
+    path-specific nested collection beneath it. Inside that collection,
+    [EBP-0x0B] is the original child index while [EBP-0x0C] is the compacted
+    non-empty TCaptionItem output index. Empty children advance the original
+    index without advancing the compacted index. Therefore never derive
+    source_child_index from segment_index or the compacted output index.
+    The serialized XML parser still needs a verified mapping from its tree
+    shape to the path-indexed interface collection; preserve all source slots
+    and keep segment/Writer-target mapping fail-closed. Explicit fieldId
+    matches remain metadata joins, not signer identity or Writer targets.
     """
     sources: list[tuple[str, str]] = []
     for index, attribute in enumerate(config.optional_attributes):
