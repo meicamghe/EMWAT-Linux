@@ -1158,12 +1158,14 @@ class LibreOfficeAdapter:
                 )
 
     def _apply_staged_signature_graphics(self, handle: _OfficeHandle) -> None:
-        """Keep SignData images staged but unapplied until the native crosswalk is proven.
+        """Keep SignData images staged but unapplied until the Writer join is proven.
 
-        The native accepted-path-list index has not been proven equivalent to a
-        Writer twin-field occurrence index. Exact anchor equality alone does
-        not establish that the staged image belongs to that graphic. Therefore
-        no existing Writer graphic is mutated in this build.
+        Static native tracing now proves that the accepted-path list feeds both
+        ProcessWords' JPEG output and Word AddPicture's FileName. It still does
+        not prove which Writer twin-field occurrence/graphic corresponds to
+        each native path-list entry. Writer-side anchor equality alone cannot
+        supply that cross-document identity, so no existing Writer graphic is
+        mutated in this build.
         """
         handle.signature_graphic_application_targets = ()
         handle.signature_graphic_application_error = None
