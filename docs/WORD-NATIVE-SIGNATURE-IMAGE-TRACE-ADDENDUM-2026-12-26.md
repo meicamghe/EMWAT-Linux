@@ -306,7 +306,7 @@ Trace the concrete type and `+0x38` method of the incoming `[EBP-0x18]` receiver
 
 This correction supersedes any reading of the previous section that might imply `0x004C2316` is a call on the local JPEG `TStringList`. It does not change the confirmed `ProcessWords → SaveToFileJpeg` path or the confirmed `GetXmlFieldInfo → InlineShapes.AddPicture` callsite.
 
-## 2026-12-29 follow-up: identify the GetXmlFieldInfo hand-off as a TCaptionItem dispatch
+## 2026-12-29 follow-up: trace the formal TCaptionItem argument path to GetXmlFieldInfo
 
 The complete TD32 signature for `GetCaptionItemFont` names its incoming `EDX` parameter as `TCaptionItem` (`@Wordviewer@TWordViwer@GetCaptionItemFont$qqrrx23Wordviewer@TCaptionItem21Wordviewer@TDirectionf`). The prologue saves that value at `[EBP-0x18]`. This narrows the previous unresolved receiver without assigning an unsupported concrete class or method name:
 
