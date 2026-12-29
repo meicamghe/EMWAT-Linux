@@ -27,37 +27,40 @@ The method identities are cross-checked against the Office 10 WordXP typelib gen
 
 This is a direct native Word picture-insertion sequence, not a TD32-name inference. The earlier conclusion that no AddPicture call had been established is superseded.
 
-## 1B. Caption-to-Word caller chain — shared routine, distinct path values
+## 1B. Caption-to-Word caller chain — exact shared path-list identity
 
-The TD32 caller trace adds an important link without completing the file identity join:
+The caller and callee stack frames close the path-list identity join:
 
 - `AddImagesToDoc` (`0x004C0410–0x004C054F`) directly calls `GetCaptionItemFont` at `0x004C048C`.
-- Within `GetCaptionItemFont`, the current image path is passed to `ProcessWords` at `0x004C2259`.
-- The same `GetCaptionItemFont` invocation later calls `GetXmlFieldInfo` at `0x004C2329`, which contains the Word `Range.Get_InlineShapes → InlineShapes.AddPicture` sequence.
+- `GetCaptionItemFont` creates the `TStringList` in local `[EBP-0x24]` and adds each accepted native signData temporary path to it.
+- At `0x004C224B`, the current item is fetched from that list into `[EBP-0x10C]`; at `0x004C2259`, this exact path is passed in EDX to `ProcessWords`.
+- Before the later `GetXmlFieldInfo` call at `0x004C2329`, the caller pushes the same `[EBP-0x24]` list as the third stack argument (after the two open-array stack arguments). At callee entry this is `[EBP+0x10]`.
+- The separate local `[EBP-0x114]` is passed in ECX as the `IXMLFieldType` register parameter. It is not the AddPicture filename and must not be confused with the path list.
 
-Thus ProcessWords and AddPicture are on one native caller chain. However, the callsite uses a separately obtained local string at `[EBP-0x114]` for the `GetXmlFieldInfo` call, while the ProcessWords input path was obtained earlier into `[EBP-0x10C]`. Static instructions currently do not prove these strings are the same path, that the first is ProcessWords' JPEG output, or that the interface item later passed to AddPicture is that output. Treat the caller chain as established but the path identity as unresolved.
+The stack order is independently visible in the complete `GetCaptionItemFont` trace at `0x004C22E6–0x004C2329`; the callee's `[EBP+0x10]` use is visible at `0x004BE533–0x004BE6A9` and `0x004BECD3–0x004BED42`. Therefore the list populated with accepted signData paths is the same list that `GetXmlFieldInfo` enumerates for AddPicture.
 
-## 1A. AddPicture filename provenance — XML-field collection item, not yet signData
+## 1A. AddPicture filename provenance — the same accepted signData path list
 
-A closer read of the same `GetXmlFieldInfo` body narrows the filename source at the AddPicture callsite:
+The `GetXmlFieldInfo` parameter at `[EBP+0x10]` is the caller's `TStringList`, not an unidentified XML interface:
 
-- `0x004BED31` invokes the `+0x0C` item getter on the interface argument addressed at `[EBP+0x10]` (its exact source-level identity is not assigned by this callsite alone), using the current loop index in EBX; the returned interface/value is stored in `[EBP-0x540]`.
-- `0x004BED3C–0x004BED42` passes that item to helper `0x00401358`, which produces the local string at `[EBP-0x53C]`.
-- `0x004BED4D` pushes that local string immediately before the Range `Get_InlineShapes` / InlineShapes `AddPicture` call sequence at `0x004BED60–0x004BED74`.
+- `0x004BE533–0x004BE545` obtains Count through slot `+0x14` on the object at `[EBP+0x10]`.
+- `0x004BED2E–0x004BED36` obtains the indexed item through slot `+0x0C`, using the current loop index in EBX. The returned UnicodeString is stored in `[EBP-0x540]`.
+- `0x004BED3C–0x004BED42` converts that UnicodeString through helper `0x00401358` to the WideString local `[EBP-0x53C]`.
+- `0x004BED4D` pushes that WideString as the AddPicture FileName immediately before Range.Get_InlineShapes / InlineShapes.AddPicture at `0x004BED60–0x004BED74`.
 
-Therefore the AddPicture filename is derived from the current item returned by the interface argument addressed at `[EBP+0x10]`. The static call boundary does **not** show that this item is one of the accepted `signData` segments, a `ProcessWords` JPEG output, or a `letterImages` payload. The earlier wording “direct native Word picture-insertion sequence” remains accurate, but it must not be used as evidence that the signData rasterizer output reaches this AddPicture call. The interface item’s exact producer and runtime contents remain to be traced.
+The `IXMLFieldType` interface is a separate register parameter: the caller passes it in ECX from `[EBP-0x114]`, and the callee saves ECX at `[EBP-0x8]`. It is not the `[EBP+0x10]` list. This distinction corrects the earlier interface-item interpretation.
 
-## 2. Important distinction: this insertion branch is not yet a complete signData-to-Writer join
+Combining this callee mapping with the caller's push order proves that the AddPicture filename is fetched from the same `TStringList` populated with accepted signData paths and used to supply ProcessWords. This is static path identity; it does not yet prove the resulting Word InlineShape's Writer counterpart or signer identity.
 
-The AddPicture call above is inside `GetXmlFieldInfo`, but static evidence alone does not establish that every generated `signData` JPEG is passed to this call or which existing Writer graphic is its counterpart.
+## 2. What is now closed, and what remains distinct
 
-The native paths that must remain distinct:
+The native signData path is now closed at the filename level:
 
-- Caption/raster path: accepted `signData` segment → temporary path → `signText`/caption metadata → ImageGear DPI handling → `ProcessWords` → JPEG output.
-- XML image path: `letterImages` → XML image extraction → URL/Base64 decode → temporary image file.
-- Word field refresh path: Word `Field.Code.Text` → normalized active-field key → `FieldsList` descriptor → optional `ImgFieldsList` link → XML field resolution / `FillImageField`.
+`accepted signData segment → GetCaptionItemFont TStringList → ProcessWords input path → SaveToFileJpeg(same path) → GetXmlFieldInfo(same TStringList) → AddPicture FileName`.
 
-A direct AddPicture sequence in one routine does not prove which of these paths supplied its filename in a particular execution.
+The `letterImages` XML extraction/TIFF path and the Word field-refresh / `FillImageField` path remain separate mechanisms. Do not merge them with the signData raster path.
+
+The path identity does **not** prove which Word Range/InlineShape corresponds to which Writer graphic, whether both AddPicture loops execute in a given document, or which signer owns a given segment. Those require same-document anchor and signer-metadata evidence.
 
 ## 3. Range-bound arguments and native association
 
@@ -74,7 +77,7 @@ Inside `StrToAlign`, the original child index is used to select the correspondin
 - compact non-empty caption-array index is a third concept;
 - none of these is a signer identity or a Word/Writer field ordinal.
 
-The new workflow's final step specifically resolves the Word Range bounds and AddPicture argument frame. Its artifact contains the complete caller body and helper crosswalk. The call-frame staging identifies the Range receiver and returned InlineShapes collection, but does not by itself prove a one-to-one mapping between one signData segment and one Word Range/InlineShape.
+The Range-bound and AddPicture argument traces identify the native insertion receiver and returned InlineShape. The accepted-path list now proves the filename-level join for each iterated entry; what remains unproven is the semantic one-to-one association between that entry, its exact Word Range/InlineShape anchor, and the corresponding Writer graphic.
 
 ## 4. Word Field result writer remains a separate native mechanism
 
