@@ -195,14 +195,19 @@ def resolve_sign_text_font_settings(
     direction: int,
     scale: float,
 ) -> SignTextFontSettings:
-    """Mirror native GetCaptionItems font selection and scaled-size rules.
+    """Interpret TDirection RTTI and mirror the verified native scale rules.
 
-    Native TDirection values are Unknown=0, RTL=1, and LTR=2. Value 1
-    selects the RTL triplet; values 0, 2, and other values select LTR.
-    Empty font names default to Tahoma, a zero size defaults to 8,
-    the selected size is multiplied by the native binary32 Single scale and
-    Delphi System.Round semantics (nearest, ties-to-even), and style words are detected as
-    case-insensitive substrings.
+    This argument is the caller-supplied TDirection ordinal: Unknown=0,
+    RTL=1, and LTR=2. Value 1 selects the RTL triplet; values 0, 2, and
+    other values select LTR under the RTTI contract. Do not pass the
+    GetCaptionItems per-fragment selector here: that byte is read from an
+    eight-byte wrap-record entry and its semantic mapping to TDirection is
+    still unresolved.
+
+    Empty font names default to Tahoma, a zero size defaults to 8, the
+    selected integer size is multiplied by the native binary32 Single scale
+    and Delphi System.Round semantics (nearest, ties-to-even), and style
+    words are detected as case-insensitive substrings.
     """
     if direction == 1:
         font_name = item.font_name_rtl
