@@ -261,6 +261,14 @@ jobs:
           if-no-files-found: error
           retention-days: 30
 
+      - name: Cross-check TWordViwer class VMT and construction references
+        shell: bash
+        run: |
+          set -euo pipefail
+          python tools/resolve_delphi_vmt_slots.py analysis-input/EmwatMethods.bpl1 parallel-re/signature-xml/TWordViwer-vmt-slot-crosswalk.md
+          python tools/scan_pe_pointer_refs.py analysis-input/EmwatMethods.bpl1 0x004B10A4 parallel-re/signature-xml/TWordViwer-vmt-pointer-refs.md
+          python tools/scan_pe_pointer_refs.py analysis-input/EmwatMethods.bpl1 0x0062EEA4 parallel-re/signature-xml/TWordViewer-parent-vmt-pointer-refs.md
+
       - name: Trace XML field-type interface getters
         shell: bash
         run: |
