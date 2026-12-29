@@ -65,12 +65,12 @@ jobs:
                   out.write_bytes(zf.read(member))
                   print(f"Extracted {member} -> {out} ({out.stat().st_size} bytes)")
           PY
-      - name: Resolve external VMT target ownership across archived BPLs
+      - name: Resolve external VMT target ownership across archived PE modules
         shell: bash
         run: |
           set -euo pipefail
           mkdir -p sign-data-imageenio-trace
-          python tools/list_bpl_image_bases.py EMWAT_Extracted.zip --targets 0x0F7C0000 0x0062EEA4 > sign-data-imageenio-trace/installer-bpl-image-bases.md
+          python tools/list_bpl_image_bases.py EMWAT_Extracted.zip --targets 0x0F7C0000 0x0062EEA4 > sign-data-imageenio-trace/installer-pe-image-bases.md
       - name: Trace ImageEnIO construction and processing helpers concurrently
         shell: bash
         run: |
