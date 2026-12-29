@@ -331,3 +331,22 @@ Two completed parallel trace artifacts add a necessary qualification to the prec
 - The ImageEnIO artifact also traces the separate `letterImages` file-generation path. It remains a separate TIFF/print-document path and is not used as evidence for the `signData` → `ProcessWords` JPEG pipeline.
 
 The XML field trace run `52517340082` was still in progress at artifact review, currently tracing `LoadDocument` collection-versus-field interface dispatch; its later XML accessor and Word image-field update steps are not yet claimed. The LibreOffice UNO run `52517340284` still had no job records, so there is no new Writer integration result. No production behavior was changed.
+
+
+## 2026-12-29 TWordViwer VMT field crosswalk: SignData gate and document receiver
+
+The completed TWordViwer VMT artifact `18142868405` identifies the concrete class VMT at `0x004B10A4`, instance size `0x11C`, and its field table. The relevant offsets are now grounded by field names:
+
+- `EmwatDocument` is at `+0x48`.
+- `FieldsList` is at `+0xE8`, `ImgFieldsList` at `+0xEC`, and `SignData` at `+0xF4`.
+
+This resolves two previously generic offsets in `GetCaptionItemFont`:
+
+- `ESI=EAX` is the TWordViwer instance. The test at `0x004C1A18` (`cmp [ESI+0xF4],0`) is specifically a `SignData` presence test, not an arbitrary object-state check.
+- At the `GetXmlFieldInfo` calls `0x004C1A82` and `0x004C2329`, `EDX=[ESI+0x48]` is the `EmwatDocument` field. Thus the document receiver passed to GetXmlFieldInfo is now identified.
+
+The early branch at `0x004C1A12–0x004C1A82` checks the explicit `[EBP+8]` XML collection count; when that count is zero it also checks `SignData`. If both are empty, execution calls `GetXmlFieldInfo` directly and returns. If either the collection is nonempty or `SignData` is present, execution enters the local JPEG-list / `ProcessWords` path. This ties the rasterizer branch to the SignData field without claiming that the JPEG list is the later AddPicture filename collection.
+
+Keep the three inputs separate: (1) the explicit `IXMLFieldType` argument from `AddImagesToDoc`, passed as `GetCaptionItemFont[EBP+8]`; (2) the `EmwatDocument` object passed as `GetXmlFieldInfo` EDX; and (3) the XML-field interface passed as `GetXmlFieldInfo` ECX after the still-unresolved slot-`+0x38` call through the saved formal TCaptionItem argument. The TCaptionItem record/dispatch ABI discrepancy documented above remains open. No JPEG-to-AddPicture identity is asserted.
+
+No production code was changed.
