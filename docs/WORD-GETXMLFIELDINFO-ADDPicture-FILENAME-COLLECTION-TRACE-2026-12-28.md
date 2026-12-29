@@ -135,3 +135,44 @@ The high-confidence interpretation of the document slot `+0x70` is `_Document.Ra
 4. Repeat the full anchor and explicit-identity crosswalk independently for each signer in a two-signer letter.
 
 No production Writer graphic mutation is enabled. No signer identity is inferred from collection order, path index, image order, size, or technical twin labels. Package-producing workflows remain intentionally skipped; no final Linux package or release is created.
+
+
+## Exact-head control-flow resolution — 2026-12-29
+
+This addendum supersedes the earlier open question about whether the two AddPicture loops are mutually exclusive.
+
+### Exact evidence
+
+- Source head: `b3c1c1deee7833362ff2c91ae03dc869e9b1457b`.
+- Workflow: `52290549612` — EMWAT signData StrToAlign and Word Range-bound trace, completed successfully.
+- Artifact: `18049995082` — `emwat-signature-strtoalign-range-trace`.
+- The artifact's `GetXmlFieldInfo-procedure.md` decodes the complete procedure: 12,688/12,688 bytes, 3,413 instructions.
+
+### Two mutually exclusive AddPicture branches
+
+The complete control flow distinguishes two branches:
+
+1. **Existing-range branch — AddPicture at `0x004BE6C7`.**
+   - The guard at `0x004BE49E`, `0x004BE4C1`, and `0x004BE505` enters the fallback target `0x004BE80B` when either Variant bound equals 1 or when the computed difference is not greater than 1.
+   - When the guard passes, the routine enters the earlier branch. It iterates the same `[EBP+0x10]` path collection in descending index order, obtains InlineShapes from the current Range local `[EBP-0x0C]` through `+0x164`, then calls collection slot `+0x34` at `0x004BE6DB`.
+   - The Office 10 WordXP typelib crosswalk identifies `+0x34` as `InlineShapes.AddPicture`; the call stages the filename and three `EmptyParam` optional arguments.
+   - This branch exits the routine through `0x004BE803 → 0x004BEEF3`; it does not fall through into the fallback branch.
+
+2. **Document.Range fallback branch — AddPicture at `0x004BED74`.**
+   - The guard-failure target `0x004BE80B` obtains the first bound from the earlier interface result plus 1 and the second from a distinct interface result minus `0x2A`.
+   - At `0x004BE8E0`, the document receiver calls the Office 10 `_Document.Range(Start, End)` slot `+0x2C8`, replacing the Range local `[EBP-0x0C]`.
+   - The later `0x004BED60` call obtains `Range.Get_InlineShapes` through `+0x164`; `0x004BED74` calls `InlineShapes.AddPicture` through `+0x34`, again with the filename and three `EmptyParam` optional arguments.
+   - This branch also iterates the same path collection from `Count - 1` down to zero and selects the returned InlineShape through `+0x8C`.
+
+### Corrected conclusion
+
+The two AddPicture callsites are **alternative control-flow branches**, not two sequential insertion passes in one invocation. The first branch uses the Range object already held in the local before the fallback block; the second branch explicitly obtains a new Range from `_Document.Range(Start, End)`. The first branch's Range provenance and the runtime reason for choosing either branch still require a paired Word fixture. Do not describe both calls as using the later `Document.Range` result.
+
+Both branches consume the same accepted signData path-list argument and use the same Office 10 AddPicture method. This resolves branch exclusivity and the AddPicture method identity; it does not resolve path-index-to-InlineShape identity, signer identity, or the final Writer graphic anchor.
+
+### Remaining proof boundary
+
+- The semantic type and origin of the first branch's pre-existing Range receiver remain unresolved.
+- The second Range bound still comes from a distinct interface path; its exact IID/member semantics and Word runtime normalization remain unresolved.
+- A same-document Windows Word capture is still required to pair each path with its resulting InlineShape/anchor and compare that with the independently measured Writer graphic anchor.
+- Production Writer graphic mutation remains disabled.
