@@ -35,3 +35,12 @@
 ## Safe implementation boundary
 
 No production Writer graphic mutation or signer assignment is enabled by these findings. Continue to require an exact same-document payload/field/anchor crosswalk and explicit signer metadata. Do not associate images by array order, image size, index, visual position, or proximity. The unresolved VMT/helper mappings remain trace targets rather than guessed production semantics.
+
+
+## Exact PR-head rerun — 2026-12-29 (run 52453105632)
+
+- The expanded ImageEnIO workflow completed successfully across all 12 analysis steps and uploaded artifact `18117115453` from exact code head `e5dea4a2a37a6b88f296bd46659bfdc81068ddc7`.
+- The rerun separately traced the `letterImages` path and native `signText` / `letterImages` decoder references, and completed the additional import-reference and caption/wrapping-record scans.
+- The full TD32 procedure `@Createtiff@SeparteImages` at `0x004A0148–0x004A0A67` was decoded (2,336/2,336 bytes; 897 instructions). It iterates a source collection, performs per-item object/interface operations, and follows a distinct TIFF-oriented image generation path. This reinforces that `letterImages` is separate from the signData caption-to-JPEG path. The virtual slots in that routine are not assigned semantic method names where the interface/VMT evidence is insufficient.
+- The expanded scans still do not provide a verified class VMT/method map for `TImageEnIO`, `TImageEnMIO`, `TStringList`, `TStrings`, `TBitmap`, `TCanvas`, or `TFont`. Candidate VMT-like addresses and large slot dumps are not treated as verified class identities; some are explicitly labelled unverified or have inconsistent RTTI/header evidence.
+- Accordingly, the earlier bounded negative result remains: imported helper references can be traced, but unresolved virtual slots must not be renamed by guesswork. No new proof of exact raster output, DPI/font parity, signer identity, or Writer anchor association was obtained.
