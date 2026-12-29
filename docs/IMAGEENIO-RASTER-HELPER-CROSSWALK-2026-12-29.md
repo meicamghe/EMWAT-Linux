@@ -155,3 +155,51 @@ The earlier sentence in step 3 that named the `SI=0xFFEC` dispatch as `TImageEnI
 - The observed `separator=&` is consistent with the native `GetCaptionItemFont` loop that calls `System.Pos`, `System.UStrCopy`, and `System.UStrDelete` to split the external parameter into per-field segments. The observed `encryption=base64` is consistent with the first encoding branch in `SetFieldValue`; the static literal at `0x004BFEE8` still awaits direct string decoding in the next XML artifact before assigning that exact label to the branch.
 - The capture also records the twin field IDs `SignsStart` and `SignsEnd`; the external parameter belongs to the combined field ID `SignsStart†SignsEnd`, not to every image field in the WordConfig. Other image fields in the same capture have independent binding states. Do not broadcast the one external parameter to all signer images by array position alone.
 - This confirms the Linux-side unresolved state is not a fabricated missing value: this particular captured config advertises `signData` but supplies zero characters. The native parser path must still be implemented for non-empty payloads, and that requires a real non-empty metadata-safe fixture or a controlled test exchange. No production code was changed.
+
+
+## Exact XML field-interface slot labels and caller-side contract discrepancy — 2026-12-29
+
+The completed XML trace artifact `18133170268` contains the concrete WordConfigRequestXML `IXMLFieldType` interface table:
+
+- IID: `cbe7001d-902b-4edd-80a7-048e49c6bbd6`
+- Implementing class: `TXMLFieldType`
+- Class VMT: `0x004751E4`
+- Interface VTable: `0x00475084`
+- Interface offset: `+0x50`
+
+The sampled interface wrappers resolve these relevant slots to the following TD32-named implementations:
+
+| Interface slot | Wrapper target | TD32 implementation name |
+|---:|---:|---|
+| `+0xAC` | `0x00474EB5` | `TXMLFieldType.Set_Id` at `0x004784B8` |
+| `+0xB0` | `0x00474EBD` | `TXMLFieldType.Set_Mimetype` at `0x004785E8` |
+| `+0xB4` | `0x00474EC5` | `TXMLFieldType.Set_Encryption` at `0x00478730` |
+| `+0xB8` | `0x00474ECD` | `TXMLFieldType.Set_Separator` at `0x00478880` |
+| `+0xBC` | `0x00474ED5` | `TXMLFieldType.Set_Concator` at `0x004789C8` |
+| `+0xC0` | `0x00474EDD` | `TXMLFieldType.Set_ParamId` at `0x00478B10` |
+| `+0xC4` | `0x00474EE5` | `TXMLFieldType.Set_IsNew` at `0x00478C50` |
+| `+0xC8` | `0x00474EED` | `TXMLFieldType.Get_Mimetype` at `0x00478568` |
+| `+0xCC` | `0x00474EF5` | `TXMLFieldType.Get_Encryption` at `0x004786A4` |
+| `+0xD0` | `0x00474EFD` | `TXMLFieldType.Get_Separator` at `0x004787F0` |
+| `+0xD4` | `0x00474F05` | `TXMLFieldType.Get_Concator` at `0x0047893C` |
+| `+0xD8` | `0x00474F0D` | `TXMLFieldType.Get_ParamId` at `0x00478A84` |
+| `+0xDC` | `0x00474F15` | `TXMLFieldType.Get_IsNew` at `0x00478BC8` |
+
+This is a class-specific interface table; do not transfer these wrapper addresses or offsets to the separate WordRequestXML `IXMLFieldType` IID (`d9fbc309-e026-431e-a640-0b7476f0ef44`), whose VTable is `0x00617704`.
+
+**Important correction to the earlier caller interpretation:** `GetCaptionItemFont` calls interface slot `+0xB8` at `0x004C1B2B` and again at `0x004C1C1B`, then uses the returned string in `System.Pos`. The table labels that slot `Set_Separator`, while the TD32 class method body and call boundary show a string-result-style usage. Similarly, the per-segment path calls `+0xB4` and consumes the resulting value while the slot label is `Set_Encryption`. Therefore the previous shorthand that named `+0xB8` as a confirmed getter and `+0xB4` as a confirmed getter is too strong. The slot-to-wrapper mapping and decorated method labels are confirmed; the effective caller-side semantics and generated XML wrapper ABI remain a discrepancy to resolve. Keep both observations visible and do not silently rename either method or alter the parser based on the label alone.
+
+The trace also confirms that `TXMLFieldType` has distinct getter-labelled slots at `+0xCC` (Encryption) and `+0xD0` (Separator). This gives concrete candidates for a controlled same-document ABI check, but does not by itself prove those slots are interchangeable with the caller's `+0xB4`/`+0xB8` dispatch.
+
+## Native caption text tokenization — exact delimiter found
+
+The completed ImageEnIO trace artifact `18130874041` resolves the first split in `0x004C468C`:
+
+- `0x004C49A8` is the one-character UnicodeString literal containing an ordinary space (`U+0020`).
+- `0x00401398` resolves through IAT `0x0062EC8C` to `rtl230.bpl!System.Pos(UnicodeString, UnicodeString, Integer)`.
+- At `0x004C46F3–0x004C46FB`, the helper passes the space literal, source string, and start index 1 to `System.Pos`; the returned position drives substring extraction with `System.UStrCopy` and prefix removal with `System.UStrDelete`.
+- The first-stage caption/fragment split is therefore based on literal U+0020 spaces. It is not a generic Unicode whitespace tokenizer.
+
+After this split, the helper performs a second pass over UTF-16 code units. It calls unresolved helper `0x00403220` with static string pointers `0x004C49AC` and `0x004C49CC`, and changes per-fragment flag bytes based on those results. The exact character sets and semantic names of those flags are still unproven. Do not normalize tabs, newlines, NBSP, or other Unicode separators into spaces unless a separate native trace establishes that behavior.
+
+The helper still builds nested dynamic arrays and line-fragment records consumed by `ProcessWords`; this new finding resolves only the first delimiter, not the complete tokenization/classification algorithm, line wrapping, or pixel renderer. No production parser or rasterizer code changed.
