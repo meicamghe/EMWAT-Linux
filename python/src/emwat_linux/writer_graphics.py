@@ -123,6 +123,25 @@ def insert_inline_graphic_at_docproperty_result_end(
         text.insertTextContent(cursor, graphic, False)
 
         after = inspect_writer_document(document)
+        field_after = [
+            item for item in after.text_fields
+            if item.custom_property_name == field_name
+        ]
+        if (
+            len(field_after) != 1
+            or not field_after[0].anchor_present
+            or field_after[0].anchor_start_offset
+            != field_before.anchor_start_offset
+            or field_after[0].anchor_text_length_chars
+            != field_before.anchor_text_length_chars
+        ):
+            try:
+                text.removeTextContent(graphic)
+            except Exception:
+                pass
+            raise WriterGraphicInsertionError(
+                "writer_docproperty_field_changed_after_insert"
+            )
         inserted = [
             item for item in after.graphic_object_details
             if item.anchor_start_offset == expected_offset
