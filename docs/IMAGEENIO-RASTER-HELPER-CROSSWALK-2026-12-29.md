@@ -44,3 +44,10 @@ No production Writer graphic mutation or signer assignment is enabled by these f
 - The full TD32 procedure `@Createtiff@SeparteImages` at `0x004A0148–0x004A0A67` was decoded (2,336/2,336 bytes; 897 instructions). It iterates a source collection, performs per-item object/interface operations, and follows a distinct TIFF-oriented image generation path. This reinforces that `letterImages` is separate from the signData caption-to-JPEG path. The virtual slots in that routine are not assigned semantic method names where the interface/VMT evidence is insufficient.
 - The expanded scans still do not provide a verified class VMT/method map for `TImageEnIO`, `TImageEnMIO`, `TStringList`, `TStrings`, `TBitmap`, `TCanvas`, or `TFont`. Candidate VMT-like addresses and large slot dumps are not treated as verified class identities; some are explicitly labelled unverified or have inconsistent RTTI/header evidence.
 - Accordingly, the earlier bounded negative result remains: imported helper references can be traced, but unresolved virtual slots must not be renamed by guesswork. No new proof of exact raster output, DPI/font parity, signer identity, or Writer anchor association was obtained.
+
+## Exact PR-head workflow rerun — 2026-12-29 (run 52453820086)
+
+- The ImageEnIO helper crosswalk workflow completed successfully on PR head `3c2f2c642fcac347e27358d58e6846c19c3d6194`.
+- GitHub uploaded artifact `18116327394` (`emwat-signData-imageenio-helper-crosswalk`, 449,250 bytes). The artifact is retained until 2027-03-29.
+- This confirms that the static analysis workflow executed successfully against the current PR head. A successful trace job is not itself proof of Windows/Linux pixel parity, exact font metrics, DPI behavior, or signer-to-Writer-anchor mapping; those boundaries above remain open until the artifact is reviewed and same-document fixtures establish them.
+- This rerun does not authorize production Writer graphic mutation, PR merge, or package/release generation.
