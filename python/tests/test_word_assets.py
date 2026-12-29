@@ -14,6 +14,7 @@ from emwat_linux.word_assets import (
     select_sign_text_caption_item_for_source_child,
     resolve_sign_text_alignment_values,
     resolve_sign_text_font_settings,
+    resolve_sign_text_font_settings_for_field_ordinal,
 )
 from emwat_linux.word_config import parse_word_config
 
@@ -272,12 +273,42 @@ class WordAssetMappingTests(unittest.TestCase):
             "fieldId='SignOfSender' mimetype='image/*' encryption='base64'/>"
             "</fields><optional-attributes><attribute id='caption-config'>"
             "<content><captions><signText>SignOfSender"
-            "<caption fontNameRTL='' fontSizeRTL='0' fontNameLTR='Arial' fontSizeLTR='9'>caption</caption>"
+            "<caption fontNameRTL='Nazanin' fontSizeRTL='12' fontNameLTR='' fontSizeLTR='0'>caption</caption>"
             "</signText></captions></content></attribute></optional-attributes></word-document>"
         )
         item = inspect_word_assets(config(xml)).sign_text_fields[0].caption_items[0]
         settings = resolve_sign_text_font_settings(item, direction=0, scale=1.25)
-        self.assertEqual((settings.font_name, settings.font_size, settings.style_flags), ("Arial", 11, 0))
+        self.assertEqual((settings.font_name, settings.font_size, settings.style_flags), ("Tahoma", 10, 0))
+
+    def test_native_field_loop_ordinal_selects_caption_font_triplet(self):
+        item = SignTextCaptionItem(
+            text="caption",
+            font_name_rtl="Nazanin",
+            font_name_ltr="Arial",
+            font_size_rtl="12",
+            font_size_ltr="9",
+        )
+        first = resolve_sign_text_font_settings_for_field_ordinal(
+            item, word_field_ordinal=1, scale=1.0
+        )
+        second = resolve_sign_text_font_settings_for_field_ordinal(
+            item, word_field_ordinal=2, scale=1.0
+        )
+        third = resolve_sign_text_font_settings_for_field_ordinal(
+            item, word_field_ordinal=3, scale=1.0
+        )
+        self.assertEqual((first.font_name, first.font_size), ("Arial", 9))
+        self.assertEqual((second.font_name, second.font_size), ("Nazanin", 12))
+        self.assertEqual((third.font_name, third.font_size), ("Arial", 9))
+
+    def test_native_field_loop_ordinal_rejects_zero_and_bool(self):
+        item = SignTextCaptionItem(text="caption")
+        for ordinal in (0, -1, True):
+            with self.subTest(ordinal=ordinal):
+                with self.assertRaises(ValueError):
+                    resolve_sign_text_font_settings_for_field_ordinal(
+                        item, word_field_ordinal=ordinal, scale=1.0
+                    )
 
     def test_caption_settings_support_named_child_elements_without_text_fallback(self):
         xml = (
