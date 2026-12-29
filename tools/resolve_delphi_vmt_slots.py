@@ -17,6 +17,7 @@ TARGET_CLASSES = (
     "TWordFieldCollection", "TWordRange", "TWordSelection", "TCaptionItem",
     "TImageEnIO", "TImageEnView", "TImageEnProc", "TImageEnMIO",
     "TCanvas", "TCustomCanvas", "TBitmap", "TCustomBitmap", "TFont", "TCustomFont",
+    "TStream", "TFileStream", "TMemoryStream", "THandleStream",
     "TStringList", "TStrings",
     "T7zArchive", "T7zPlugin", "T7zInArchive", "T7zOutArchive",
 )
