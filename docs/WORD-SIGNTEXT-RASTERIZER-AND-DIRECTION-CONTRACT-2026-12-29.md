@@ -485,3 +485,25 @@ The completed exact-head ImageEnIO helper crosswalk (run 52569193259, artifact 1
 - The same helper artifact confirms the earlier ImageEnIO import crosswalk: 0x004B014C resolves to PKIECtrl23.bpl TImageEnMIO.LoadFromFileAuto, while 0x004B030C resolves to TImageEnIO.SaveToFileJpeg. These imported method names identify the image I/O boundaries but do not resolve the missing Canvas VMT slots or the list +0x3C call.
 
 Implementation consequence: a Linux parity rasterizer must model the native source-image resolution rational tuple and the caption rasterization as distinct concerns. The current scalar resolution helper is not a complete mirror of the four-component GEAR ABI, and no production code should consume it as such. This evidence does not establish image pixels, caption-to-JPEG identity, signer identity, or Writer anchor placement. No production renderer or Writer mutation was enabled.
+
+
+## Exact-head VCL230 Canvas draw primitive: ExtTextOutW confirmed (2026-12-29)
+
+The completed ImageEnIO/VCL crosswalk on exact source head `4313b87ef5362119ba48cce9c196f50f33c4a4e7` (run `52606103267`, artifact `18179439707`) resolves the previously unnamed Canvas slot `+0x90` draw operation:
+
+- `ProcessWords` calls Canvas VMT slot `+0x90` at `0x004C559F`.
+- The VCL230 target `0x509705D4` is the implementation reached by that slot.
+- The implementation converts the Delphi UnicodeString argument to a wide-character pointer through `0x50961300`, whose thunk resolves to `rtl230.bpl!@System@@UStrToPWChar`.
+- It then calls `0x50963278`; that thunk directly jumps through IAT `0x50BED200` to `gdi32.dll!ExtTextOutW`.
+- The same method calls helper `0x5096FA04` around the draw, which in turn invokes Canvas VMT slot `+0x8C`. The precise semantic name of this measurement/helper slot remains unassigned.
+
+This is direct call-target evidence, not merely an import-table inference. It supersedes the earlier statements in this document that Canvas slot `+0x90` remained unnamed or was only consistent with a text-output operation. The native reference rasterizer therefore uses a Unicode GDI `ExtTextOutW` draw primitive after VCL-side font selection and text measurement.
+
+Boundaries remain important:
+
+- This confirms the Windows API draw primitive and UnicodeString conversion; it does not prove pixel parity, exact HDC/options semantics, font fallback, Persian/Arabic shaping, bidi behavior, or clipping equivalence in the Linux renderer.
+- The two ASCII-only WrapText classifier masks and the unresolved external classifier helper remain independent constraints; do not infer Unicode-aware wrapping or shaping from the use of `ExtTextOutW`.
+- The separate `letterImages` TIFF pipeline remains distinct from this `signData` → `ProcessWords` → JPEG path.
+- No production renderer, Writer graphic mutation, or package behavior was changed by this trace.
+
+Detailed instruction/call-frame evidence is in [VCL230-TCANVAS-TEXTOUT-EXTTEXTOUTW-CALLFRAME-CONFIRMATION-2026-12-29.md](VCL230-TCANVAS-TEXTOUT-EXTTEXTOUTW-CALLFRAME-CONFIRMATION-2026-12-29.md).
