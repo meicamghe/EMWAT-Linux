@@ -305,3 +305,17 @@ A register/stack re-read of the complete `GetCaptionItemFont` body corrects a po
 Trace the concrete type and `+0x38` method of the incoming `[EBP-0x18]` receiver, then trace the origin of `[EBP-0x110]` / `[EBP-0x114]` and the `[ESI+0x48]` member passed to `GetXmlFieldInfo`. Preserve the exact field/segment key through these calls. Do not infer identity from equal list indices or adjacent callsites.
 
 This correction supersedes any reading of the previous section that might imply `0x004C2316` is a call on the local JPEG `TStringList`. It does not change the confirmed `ProcessWords → SaveToFileJpeg` path or the confirmed `GetXmlFieldInfo → InlineShapes.AddPicture` callsite.
+
+## 2026-12-29 follow-up: identify the GetXmlFieldInfo hand-off as a TCaptionItem dispatch
+
+The complete TD32 signature for `GetCaptionItemFont` names its incoming `EDX` parameter as `TCaptionItem` (`@Wordviewer@TWordViwer@GetCaptionItemFont$qqrrx23Wordviewer@TCaptionItem21Wordviewer@TDirectionf`). The prologue saves that value at `[EBP-0x18]`. This narrows the previous unresolved receiver without assigning an unsupported concrete class or method name:
+
+- The calls at `0x004C1A43`, `0x004C1A72`, `0x004C22D8`, and `0x004C2316` all load the first dword through the saved `TCaptionItem` argument and dispatch virtual/interface slot `+0x38`. The exact type of that first dword and the slot's declared member remain unresolved; the trace must not label it as a TStringList method.
+- At `0x004C1A72`, the call's output interface is held in `[EBP-0x40]`; the next instructions pass that value in `ECX` to `GetXmlFieldInfo` at `0x004C1A82`. At the later call, the corresponding output is `[EBP-0x114]`, passed in `ECX` to `GetXmlFieldInfo` at `0x004C2329`. Thus the XML-field receiver consumed by these GetXmlFieldInfo calls is produced through the incoming TCaptionItem dispatch path.
+- `AddImagesToDoc`'s TD32 signature independently includes an `IXMLFieldType` parameter, and its call at `0x004C048C` passes that argument (saved as `ESI=[EBP+8]`) into `GetCaptionItemFont`. Inside `GetCaptionItemFont`, this explicit `[EBP+8]` interface is separately used for the signData/optional-attribute traversal. Keep it distinct from the XML-field interface output by the TCaptionItem slot `+0x38` call.
+- The confirmed downstream consumer remains `GetXmlFieldInfo`: its input collection is enumerated with count dispatch at `+0x14` and indexed-string dispatch at `+0x0C`; the returned filename is passed to `Range.Get_InlineShapes` / `InlineShapes.AddPicture` at `0x004BED60/0x004BED74`.
+- This closes the provenance of the `GetXmlFieldInfo` receiver to the TCaptionItem dispatch boundary, but **does not** prove that the local JPEG list `[EBP-0x24]` is that collection, nor that the JPEG saved by `ProcessWords` is the same filename later supplied to AddPicture. The producer-to-consumer path join and the Writer graphic-anchor association remain open.
+
+The active PR-head ImageEnIO and XML trace workflows are also extending this boundary: the ImageEnIO run is resolving the list/VCL methods and bitmap/canvas/font helpers; the XML run is tracing the interface accessor bodies and Word image-field update routines. Their in-progress status is not treated as validation until artifacts are completed and reviewed.
+
+No production code or Writer mutation was changed by this documentation update.
