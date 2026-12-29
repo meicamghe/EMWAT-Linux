@@ -61,7 +61,7 @@ The production-code baseline for this analysis remains `8a0ec932e4c9206fe80e8491
 
 - There is no Linux signature rasterizer module in the current Python package.
 - No current code populates `StagedExternalParameterSegment.rasterized_path`; the adapter therefore cannot pass the staged raw payload through the required rasterized-output contract.
-- The Writer materialization path currently updates an existing graphic only. It does not implement the native `InlineShapes.AddPicture` insertion behavior when no graphic already exists at the target field range.
+- The generic staged mapping path still targets existing Writer graphics only. A separate adapter primitive, `insert_writer_graphic_at_docproperty_result_end`, now inserts an `AS_CHARACTER` graphic at an explicitly named custom DocProperty result end and verifies its anchor after insertion. A real UNO integration test exercises this primitive. It is not yet invoked by the automatic SignData path because the segment-to-field join and rasterized output are not ready; it also handles one image per named field, not multiple images within one field.
 - The current mapping deliberately rejects multiple accepted segments per field and ambiguous Writer graphics. It must remain fail-closed until the native record/order crosswalk is established.
 - `SignTextFieldMetadata` extraction exists, but the join from `signText.sourceId` to a specific image record/segment is not yet established.
 
