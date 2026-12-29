@@ -93,7 +93,7 @@ The style string is lowercased and searched with RTL `Pos` (starting at offset 1
 | `underline` | `0x04` |
 | `strikeout` | `0x08` |
 
-A pure Python mirror, `resolve_sign_text_font_settings()`, now implements the direction choice, Tahoma/8 defaults, scale multiplication with ties-to-even rounding, and case-insensitive substring style flags. Focused tests cover RTL/LTR selection, unknown-direction fallback, all four style flags, and rounding. This helper is metadata-only; it is not yet connected to a Linux rasterizer or Writer graphic mutation.
+A pure Python mirror, `resolve_sign_text_font_settings()`, implements the native direction choice: only enum value 2 selects LTR; unknown (0), RTL (1), and other values select RTL. It also mirrors Tahoma/8 defaults, scale multiplication with ties-to-even rounding, and case-insensitive substring style flags. Focused tests cover RTL/LTR selection, the unknown-direction RTL fallback, all four style flags, and rounding. This helper is metadata-only; it is not yet connected to a Linux rasterizer or Writer graphic mutation.
 
 ## Alignment string-to-enum conversion
 
