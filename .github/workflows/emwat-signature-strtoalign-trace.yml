@@ -78,6 +78,31 @@ jobs:
             python tools/trace_pe_target.py analysis-input/EmwatMethods.bpl1 "${target}" "parallel-re/signature-strtoalign/helper-${addr}.md" 900 ret
             python tools/trace_td32_callers.py analysis-input/EmwatMethods.bpl1 "${target}" "parallel-re/signature-strtoalign/helper-callers-${addr}.md"
           done
+          python - <<'PY'
+          from pathlib import Path
+          import pefile
+          binary = Path("analysis-input/EmwatMethods.bpl1")
+          blob = binary.read_bytes()
+          pe = pefile.PE(data=blob, fast_load=False)
+          image_base = pe.OPTIONAL_HEADER.ImageBase
+          rows = ["# Raw character-set candidate data", ""]
+          for label, va in (
+              ("WrapText-set-A", 0x004C49AC),
+              ("WrapText-set-B", 0x004C49CC),
+              ("FaxRecipients-Exists-set", 0x00500AC0),
+          ):
+              offset = pe.get_offset_from_rva(va - image_base)
+              raw = blob[offset:offset + 40]
+              rows.extend([
+                  f"## {label} at 0x{va:08X}",
+                  f"- File offset: 0x{offset:08X}",
+                  f"- Raw bytes: `{raw.hex(' ')}`",
+                  f"- Latin-1 view: `{raw.decode('latin1', errors='replace')!r}`",
+                  "",
+              ])
+          Path("parallel-re/signature-strtoalign/Character-set-candidates-raw.md").write_text(
+              "\n".join(rows), encoding="utf-8")
+          PY
           python tools/scan_bpl_package_imports.py analysis-input/EmwatMethods.bpl1 0x0062EC48 0x0062EC1C 0x0062EC60 0x0062EC68 0x0062ECB4 0x0062ED38 0x0062ECB0 0x0062ED20 0x0062ECDC 0x0062EC10 0x0062F2F4 > parallel-re/signature-strtoalign/runtime-helper-package-imports.md
           python tools/scan_pe_pointer_refs.py analysis-input/EmwatMethods.bpl1 0x004C2EFC parallel-re/signature-strtoalign/StrToAlign-pointer-refs.md
           python tools/scan_pe_pointer_refs.py analysis-input/EmwatMethods.bpl1 0x004B09B8 parallel-re/signature-strtoalign/StrToAlign-dynarray-typeinfo-pointer-refs.md
