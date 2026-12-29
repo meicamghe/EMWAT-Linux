@@ -733,6 +733,18 @@ jobs:
                   f"parallel-re/signature-xml/viewer-interface-field/{label}-pe-target-{safe}.md",
                   "96", "ret",
               ], check=False)
+          # The nine WordConfigRequestXML interface slots above are
+          # adjustment thunks. Trace their implementation entry points as
+          # TD32 procedures so property names come from symbols/call bodies,
+          # not from slot displacement guesses.
+          for target in 0x00477584 0x004776C4 0x0047780C 0x004778C8 \
+                        0x00477980 0x00477A34 0x00477B00 0x0047763C 0x00477780; do
+            suffix=$(printf '%08X' "$target")
+            python tools/trace_td32_procedure.py analysis-input/EmwatMethods.bpl1 \
+              "$target" "parallel-re/signature-xml/viewer-interface-field/impl-$suffix.md" || true
+            python tools/trace_td32_callers.py analysis-input/EmwatMethods.bpl1 \
+              "$target" "parallel-re/signature-xml/viewer-interface-field/impl-callers-$suffix.md" || true
+          done
           out.write_text("\\n".join(rows), encoding="utf-8")
           PY
 
