@@ -189,6 +189,53 @@ def resolve_sign_text_alignment_values(
     )
 
 
+def normalize_gear32pd_resolution(
+    x_resolution: int | float,
+    y_resolution: int | float,
+    unit_code: int,
+    *,
+    status: int = 0,
+) -> tuple[int, int] | None:
+    """Mirror EmbedTextToImage's GEAR32PD resolution normalization.
+
+    GEAR32PD unit 2 is converted by 39.37 and unit 4 by 0.3937; the native
+    code then stores the normalized values as inch-based DPI (unit 3). Other
+    unit codes pass through unchanged. A positive getter status or an
+    unusable X-DPI (zero or greater than 3600) makes GetCaptionItemFont skip
+    ProcessWords, so return None in those cases.
+    """
+    if status > 0:
+        return None
+    if unit_code == 2:
+        divisor = struct.unpack("<f", struct.pack("<f", 39.37))[0]
+    elif unit_code == 4:
+        divisor = struct.unpack("<f", struct.pack("<f", 0.3937))[0]
+    else:
+        divisor = 1.0
+    try:
+        x_dpi = round(float(x_resolution) / divisor)
+        y_dpi = round(float(y_resolution) / divisor)
+    except (TypeError, ValueError, OverflowError) as exc:
+        raise WriterAssetMappingError("invalid_gear32pd_resolution") from exc
+    if x_dpi <= 0 or x_dpi > 3600:
+        return None
+    return x_dpi, y_dpi
+
+
+def native_caption_font_scale(image_width_px: int, dpi: int) -> float:
+    """Return the native GetCaptionItems font scale as an IEEE-754 Single.
+
+    ProcessWords computes bitmap_width_px / normalized_x_dpi and passes that
+    Single to GetCaptionItems. It is a physical-width scale, not the DPI value
+    itself and not a 96-DPI export multiplier.
+    """
+    if image_width_px <= 0 or dpi <= 0:
+        raise WriterAssetMappingError("invalid_native_caption_scale_inputs")
+    return struct.unpack(
+        "<f", struct.pack("<f", image_width_px / dpi)
+    )[0]
+
+
 def resolve_sign_text_font_settings(
     item: SignTextCaptionItem,
     *,
@@ -204,10 +251,13 @@ def resolve_sign_text_font_settings(
     selector here: that byte is read from an eight-byte wrap-record entry,
     and its semantic mapping to TDirection remains unresolved.
 
-    Empty font names default to Tahoma, a zero size defaults to 8, the
-    selected integer size is multiplied by the native binary32 Single scale
-    and Delphi System.Round semantics (nearest, ties-to-even), and style
-    words are detected as case-insensitive substrings.
+    The scale must be the value from native_caption_font_scale(image_width_px,
+    normalized_x_dpi): ProcessWords computes bitmap width divided by DPI and
+    stores the result as binary32 Single. Do not pass raw DPI or the 96-DPI
+    export multiplier. Empty font names default to Tahoma, a zero size
+    defaults to 8, the selected integer size is multiplied by that Single and
+    Delphi System.Round semantics (nearest, ties-to-even), and style words
+    are detected as case-insensitive substrings.
     """
     if direction == 1:
         font_name = item.font_name_rtl
