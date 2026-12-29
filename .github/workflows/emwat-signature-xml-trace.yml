@@ -847,6 +847,34 @@ jobs:
               "$address" "$out/pe-target-$suffix.md" 96 ret || true
           done
 
+      - name: Dump exact raw XML and tokenizer string constant layouts
+        shell: bash
+        run: |
+          set -euo pipefail
+          python - <<'PY'
+          from pathlib import Path
+          import pefile
+          binary = Path("analysis-input/EmwatMethods.bpl1")
+          blob = binary.read_bytes()
+          pe = pefile.PE(data=blob, fast_load=False)
+          image_base = pe.OPTIONAL_HEADER.ImageBase
+          targets = (0x004BFEE8, 0x004BFF0C, 0x004C49A8, 0x004C49AC, 0x004C49CC)
+          rows = ["# Raw bytes for XML encoding and ProcessWords classification constants", ""]
+          for va in targets:
+              offset = pe.get_offset_from_rva(va - image_base)
+              raw = blob[offset:offset + 96]
+              rows.extend([
+                  f"## VA 0x{va:08X}",
+                  f"- File offset: 0x{offset:08X}",
+                  f"- Raw hex: `{raw.hex(' ')}`",
+                  f"- ANSI: `{raw[:48].decode('latin1', errors='replace')!r}`",
+                  f"- UTF-16LE: `{raw[:64].decode('utf-16le', errors='replace')!r}`",
+                  f"- Preceding 8 bytes: `{blob[max(0, offset-8):offset].hex(' ')}`",
+                  "",
+              ])
+          Path("parallel-re/signature-xml/raw-string-constant-layouts.md").write_text(
+              "\n".join(rows), encoding="utf-8")
+          PY
       - uses: actions/upload-artifact@v4 
         with:
           name: emwat-signature-xml-trace
