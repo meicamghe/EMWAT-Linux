@@ -426,3 +426,18 @@ The in-progress XML field-contract workflow `52529657863` emitted artifact `1814
 This snapshot is useful as a concrete XML-class crosswalk, but it does **not** identify the receiver saved in `GetCaptionItemFont` local `[EBP-0x18]` or prove that this receiver is either XML class. Do not transfer the `TXMLCaptionType` slot mapping to the separate `TWordViwer` VMT candidate or to the local JPEG-path `TStringList`. The prior `TWordViwer` candidate's `+0x38` value `0x0F7C0000` remains outside the analyzed PE image and unresolved. Receiver identity must be established by the actual object-construction/assignment path before naming the virtual call at `0x004C2316`.
 
 The same artifact is a workflow output while run `52529657863` is still in progress; it is not a completed full XML field-contract trace. No runtime behavior is inferred from this VMT snapshot.
+
+
+
+## Exact-head ProcessWords canvas and measurement crosswalk (2026-12-29)
+
+The completed ImageEnIO/VCL helper workflow on PR head `a8f6c414a5a619e1cec50b6b83a6f91a1557d2fd` (run `52530494702`, artifact `18149326568`) and the completed StrToAlign/Range-bound workflow (run `52530494600`, artifact `18147349370`) add the following bounded evidence:
+
+- `ProcessWords` constructs a VCL `TBitmap` through the imported `vcl230.bpl!TBitmap.Create` thunk at `0x004C4ED4`, stores the returned object in local `[EBP-0x28]`, and later obtains its Canvas through the `TBitmap.GetCanvas` thunk at `0x004C50D6` and subsequent sites.
+- The bitmap Canvas brush is configured through `TBrush.SetStyle` at `0x004C50E0`; the call is preceded by `GetCanvas` and a brush-property fetch at displacement `+0x48`. The brush-style argument is `1`. This is a concrete native drawing-state setup, not an inferred Writer property.
+- For each caption fragment, `ProcessWords` calls `TCanvas.SetFont(TFont)` at `0x004C54C8`, using the font object returned by `GetCaptionItems` at `0x004C54B9`. It then measures the fragment with `TCustomCanvas.TextWidth(UnicodeString)` at `0x004C54EE`, `0x004C5510`, `0x004C5531`, and `0x004C55B0`; vertical metrics use `TCustomCanvas.TextHeight(UnicodeString)` at `0x004C5569`.
+- The final per-fragment draw call at `0x004C559F` is an indirect Canvas VMT dispatch at slot `+0x90`, with the computed X/Y coordinates and a UnicodeString argument. Its call shape is consistent with a text-output operation, but the VCL Canvas VMT itself was not recovered from the archived package. Therefore do not name this slot as `TextOut` yet.
+- After drawing, `ProcessWords` obtains the JPEG destination string from its saved input `[EBP-0x1C]` and invokes `TImageEnIO.SaveToFileJpeg` at `0x004C5684`. This preserves the established path identity: the per-fragment source list entry is the raster output filename subsequently enumerated by the Word-side AddPicture consumer.
+- The new VMT sweep still finds no verified VMT candidate for `TCanvas`, `TBitmap`, `TFont`, `TStringList`, or `TStrings` through their RTTI class-name pointers. Imported method thunks identify the direct VCL helper calls above, but they do not recover the missing Canvas slot target or the local list's virtual `+0x3C` call.
+
+This advances the native rasterizer contract: the relevant stages are now concretely identified as bitmap creation, Canvas/Brush setup, per-fragment font assignment, width/height measurement, an unresolved Canvas drawing dispatch, and JPEG encoding. It does **not** establish that the generated JPEG is the correct signer image, resolve the one-to-one fragment-to-graphic association, or prove the effective Word/Writer anchor. The separate TIFF `letterImages` pipeline remains excluded from this signData JPEG chain. No production renderer or Writer mutation was enabled.
