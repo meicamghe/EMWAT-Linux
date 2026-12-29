@@ -266,6 +266,20 @@ class WordAssetMappingTests(unittest.TestCase):
         # Delphi System.Round uses nearest/ties-to-even: 7 * 1.5 = 10.5 -> 10.
         self.assertEqual((ltr.font_name, ltr.font_size, ltr.style_flags), ("Times New Roman", 10, 12))
 
+    def test_native_font_scaling_quantizes_scale_to_ieee754_single(self):
+        item = SignTextCaptionItem(
+            text="caption",
+            font_size_ltr="5",
+        )
+        # Native FMUL reads a 32-bit Single. 0.1f is slightly above 0.1,
+        # so 5 * 0.1f is just above 0.5 and Delphi Round returns 1.
+        tenth = resolve_sign_text_font_settings(item, direction=2, scale=0.1)
+        self.assertEqual(tenth.font_size, 1)
+        # 0.7f is slightly below 0.7, so 5 * 0.7f is below 3.5
+        # and Delphi Round returns 3 (unlike rounding the Python 0.7 value).
+        seven_tenths = resolve_sign_text_font_settings(item, direction=2, scale=0.7)
+        self.assertEqual(seven_tenths.font_size, 3)
+
     def test_native_direction_enum_selects_rtl_and_ltr_triplets(self):
         item = SignTextCaptionItem(
             text="caption",
