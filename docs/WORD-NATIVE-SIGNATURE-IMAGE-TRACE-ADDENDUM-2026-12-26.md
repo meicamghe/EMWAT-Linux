@@ -265,3 +265,27 @@ The most coherent object graph is therefore: root optional-attributes collection
 ## Additional TXMLCaptionType Get_Item symbol
 
 The expanded WordXP symbol index contains `WordConfigRequestXML.TXMLCaptionType.Get_Item(Integer)` at 0x0047A52C. This method is now included in the native XML trace with its callers because it may participate in the nested caption-item enumeration. Its role is not assigned from the symbol name alone; the body and caller argument flow must establish whether it is a collection accessor or a separate helper.
+
+
+## PR-head reconciliation — 2026-12-29: JPEG path list and direct Word insertion
+
+The fresh PR-head artifacts are `emwat-signature-xml-trace` (run `52507986594`, artifact `18141676828`) and `imageenio-helper-crosswalk` (run `52507986604`, artifact `18141731174`). They refine the older bounded-scan note above; the earlier statement that no direct AddPicture callsite was found is superseded for the newly traced `GetXmlFieldInfo` body.
+
+### Confirmed Word-side consumer
+
+- TD32 identifies `0x004BCA88–0x004BFC17` as `TWordViwer.GetXmlFieldInfo`.
+- Within its per-item loop, the input interface at `[EBP+0x10]` supplies a count through VMT displacement `+0x14` (`0x004BECD8`) and an indexed string through displacement `+0x0C` (`0x004BED33`). The exact interface type/slot semantic crosswalk for this receiver must remain tied to this concrete runtime receiver; do not borrow slot names from another XML interface.
+- The returned string is copied to `[EBP-0x53C]` and pushed as the `FileName` argument before `Range.Get_InlineShapes` at `0x004BED60` and `InlineShapes.AddPicture` at `0x004BED74`. The Office 10 typelib crosswalk confirms Range `Get_InlineShapes` slot `+0x164` and InlineShapes `AddPicture` slot `+0x34`; the returned collection is `[EBP-0x544]` and the AddPicture result is `[EBP-0x10]`.
+
+### Newly isolated JPEG destination producer
+
+- In `GetCaptionItemFont` (`0x004C19C0`), the class reference imported at IAT `0x0062F810` is `System.Classes.TStringList`; the method constructs a local instance at `0x004C1AC2–0x004C1ACC`.
+- The list count is read through displacement `+0x14` (`0x004C207B–0x004C2080`), and each indexed UnicodeString is read through displacement `+0x0C` (`0x004C209A–0x004C209F`, repeated at `0x004C2246–0x004C224B`).
+- `GetCaptionItemFont` passes the indexed string as `EDX` to `ProcessWords` at `0x004C2259`. `ProcessWords` stores that value at `[EBP-0x1C]` and passes it to `TImageEnIO.SaveToFileJpeg` at `0x004C5684`. Thus each local TStringList entry is the destination filename for a JPEG save.
+- The same `GetCaptionItemFont` body calls `Createtiff.PrintWordDoc` (`0x004C17CC`) with a temporary path held at `[EBP-0x0C]` and, on success, passes that path to the local TStringList receiver through displacement `+0x3C` (`0x004C1BFC` and `0x004C1CCD`). The call shape is consistent with adding the generated path to the list; until the exact TStringList VMT slot map is independently recovered, the `+0x3C` method name is intentionally left unassigned.
+
+### Remaining bridge — deliberately unresolved
+
+The current artifacts now establish both ends independently: `GetCaptionItemFont` builds a per-call list of JPEG destination paths, while `GetXmlFieldInfo` enumerates filename strings and passes them to Word `AddPicture`. They do **not yet** prove that the interface collection enumerated by `GetXmlFieldInfo` is populated from that exact local TStringList, nor that each item remains paired with its originating decoded `signData` segment and Word field descriptor. The call at `0x004C2329` and the object method at `0x004C2316` are the next bridge to resolve, preserving the original field/descriptor key across the call.
+
+No production Writer graphic mutation is enabled. No Linux package, offline installer, merge, or release was produced by this trace.
