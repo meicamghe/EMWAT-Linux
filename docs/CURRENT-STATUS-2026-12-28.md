@@ -251,3 +251,45 @@ The 2026-12-28 native signData raster trace was also corrected: `ProcessWords` i
 - Debian package and Ubuntu offline-installer workflows completed with conclusion `skipped`. No package or release was created.
 - Re-read of `image_mapping.py` and its tests confirms range-based twin matching remains an inventory/review candidate only. Production adapter still does not apply staged signature graphics without a separate rasterized output and approved exact mapping. No signer identity is inferred from list order, image order, or technical indices.
 - No runtime code was changed in this checkpoint; only the VMT analysis workflow changed. No package was built.
+
+
+## 2026-12-29 follow-up — signData path, wrap selector, and VMT
+
+Source branch: `fix/signature-sign-data-path-contract-20261219`  
+PR: #81 (open, Draft)  
+Head at this checkpoint: `22ece6c215cf49d5ab370207428bf11906d6ab54`
+
+### Signature path identity closed at the native filename boundary
+
+The corrected caller/callee stack map proves that `GetCaptionItemFont` passes the same `TStringList` it populated with accepted signData temporary paths to `GetXmlFieldInfo` as `[EBP+0x10]`. Each list item is fetched and converted to the AddPicture FileName. The current item from the same list is separately passed to `ProcessWords`, which saves its JPEG output to that path.
+
+Proven static chain:
+
+`accepted signData segment → temporary path list → ProcessWords → SaveToFileJpeg(same path) → GetXmlFieldInfo(same list) → Range.Get_InlineShapes → InlineShapes.AddPicture(FileName)`.
+
+This supersedes the earlier claim that the ProcessWords path and AddPicture path were distinct/unmatched. It closes file-path identity, not Word Range normalization, Word InlineShape-to-Writer graphic identity, or signer identity. See `WORD-NATIVE-PICTURE-INSERTION-AND-SIGNDATA-RANGE-TRACE-2026-12-28.md`.
+
+### Wrap-record selector is not proven to be TDirection
+
+The exact `WrapText` producer trace (run `52470527233`, artifact `18123617748`) shows byte values `1` and `2` written into the first byte of eight-byte-stride fragment entries. `ProcessWords` reads that byte and passes it to `GetCaptionItems`, which compares it with `2`. Therefore that selector is wrap-record metadata, not established raw `TDirection`. The Delphi RTTI enum remains Unknown=0, RTL=1, LTR=2; the conversion between the enum and the fragment selector remains open. The resolver was not behaviorally changed; its docstring now explicitly distinguishes the two values.
+
+### TWordViwer class metadata and Destroy target
+
+The follow-up VMT trace (run `52472958899`, artifact `18125135446`) corroborates the concrete class reference and `Create` target. The method table names `0x004D1148` as `Destroy`; its body releases/clears owned fields and subobjects, supporting destructor semantics despite a conflicting TD32 symbol label. Positive slot `+0x38` remains unmapped, and the root Fields setter remains unresolved. See `WORDVIEWER-VMT-AND-ROOT-FIELDS-SETTER-RECHECK-2026-12-29.md`.
+
+### Latest CI at this checkpoint
+
+On head `22ece6c215cf49d5ab370207428bf11906d6ab54`:
+
+- Signature image contract tests: success.
+- Python bridge transport: success.
+- TWordViewer VMT slot trace: success.
+- WordXP document dispatch trace: success.
+- Explicit FieldId contract trace: success.
+- FieldId DOM crosswalk: success.
+- Word field print-refresh trace: success.
+- StrToAlign/Range-bound trace, signature XML trace, ImageEnIO helper crosswalk, and WordXP COM helper trace: in progress.
+- LibreOffice UNO integration: pending.
+- Debian package and Ubuntu 26.04 offline installer: skipped.
+
+No merge, rebase, Debian package, offline installer, or Release was performed. The PR compare remains diverged (ahead 1089, behind 1); do not merge or rebase automatically.
