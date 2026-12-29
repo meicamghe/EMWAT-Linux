@@ -120,3 +120,17 @@ The fresh helper trace (WordXP COM helper run `52473939909`, artifact `181250217
 - `0x00401420` jumps through IAT `0x0062EC48` to runtime address `0x00231368`, which is not mapped to a file-backed section in the supplied BPL1. At `0x004C2306` it is called with the address of local `[EBP-0x114]`; the result is then staged as an output argument for the interface call at `0x004C2316`. The helper's exact RTL symbol is unresolved; do not label it `IntfClear`, `IntfCopy`, or an initializer without the matching `rtl230.bpl` export/package metadata.
 
 The call at `0x004C2316` dispatches through slot `+0x38` on the receiver in `[EBP-0x18]`, and the output local `[EBP-0x114]` is then passed in ECX to `GetXmlFieldInfo` at `0x004C2329`. TD32's `GetXmlFieldInfo` signature identifies the register parameter as `IXMLFieldType`, but the exact IID/member behind the preceding `+0x38` call remains un-crosswalked. This does not alter the proven `TStringList` filename path described above.
+
+
+## 1C. Explicit GetXmlFieldInfo ABI map and independent root-document IID (2026-12-29)
+
+The completed XML trace (run `52473940144`, artifact `18126085911`) allows the call boundary to be stated without conflating the open-array and interface parameters:
+
+- At `GetXmlFieldInfo` entry, `[EBP+0x8]` and `[EBP+0xC]` are the Delphi open-array bounds/data pair. The prologue copies the open-array elements to its local stack area and rewrites `[EBP+0xC]` to that local copy.
+- `[EBP+0x10]` is the separate `TStringList` argument. The body reads its Count at `0x004BE533–0x004BE545` and obtains each indexed item at `0x004BED2E–0x004BED42`.
+- The `IXMLFieldType` parameter is passed in ECX by the caller and saved by the callee in `[EBP-0x8]`; it is not the path list.
+- At the caller, `GetCaptionItemFont` stores the accepted signData paths in `[EBP-0x24]`; it fetches the current entry into `[EBP-0x10C]` for `ProcessWords`. In the later call frame, the open-array pair is passed separately and the same `[EBP-0x24]` list occupies the `[EBP+0x10]` parameter slot. This confirms the path-list identity join; it does not depend on equating the interface parameter with the list.
+
+A separate IID decode at `LoadDocument` callsite `0x004B8348` yields `12f16c52-65a9-4a8d-b52b-8b9945407aa3`. The Delphi interface table identifies this IID as `IXMLWorddocumentType`, implemented by `TXMLWorddocumentType` with interface VTable `0x00473F28` and IOffset `0x50`. `LoadDocument` accesses the interface through `TWordViwer +0x40`, including slots `+0xAC` and `+0xC4`. This establishes the concrete root-document interface identity for that field. It does not by itself identify the separate `IXMLFieldType` output produced in `GetCaptionItemFont`.
+
+The interface vtable entries `+0xAC` through `+0xCC` are compiler thunks at `0x00473D81–0x00473DC1`; their underlying helper targets still require PE thunk/import crosswalk. Do not assign property names to those slots from their displacement alone.
