@@ -215,8 +215,12 @@ jobs:
           python tools/resolve_delphi_vmt_slots.py package-input/vcl230.bpl sign-data-imageenio-trace/VCL230-graphics-VMT-slots.md || true
           python tools/scan_bpl_package_imports.py package-input/PKIECtrl23.bpl > sign-data-imageenio-trace/PKIECtrl23-package-imports.md || true
           python tools/scan_bpl_package_imports.py package-input/vcl230.bpl > sign-data-imageenio-trace/VCL230-package-imports.md || true
-          python tools/list_td32_symbols.py package-input/rtl230.bpl TStream TFileStream TMemoryStream THandleStream > sign-data-imageenio-trace/RTL230-TD32-stream-symbols.md || true
-          python tools/resolve_delphi_vmt_slots.py package-input/rtl230.bpl sign-data-imageenio-trace/RTL230-stream-VMT-slots.md || true
+          python tools/list_td32_symbols.py package-input/rtl230.bpl TComponent TStream TFileStream TMemoryStream THandleStream > sign-data-imageenio-trace/RTL230-TD32-component-stream-symbols.md || true
+          # TWordViewer parent slot data at 0x0062EEA4 contains 0x00232A22; the
+# adjacent inherited +0x38 slot contains 0x00232DBA. Both fit RTL230's
+# preferred image RVA range. Resolve the real package VMT in RTL230 rather
+# than rebasing these values against EmwatMethods.bpl1.
+python tools/resolve_signature_graphics_vmt_slots.py package-input/rtl230.bpl sign-data-imageenio-trace/RTL230-graphics-and-TComponent-VMT-slots.md || true
           python tools/scan_bpl_package_imports.py package-input/rtl230.bpl > sign-data-imageenio-trace/RTL230-package-imports.md || true
       - uses: actions/upload-artifact@v4
         with:
