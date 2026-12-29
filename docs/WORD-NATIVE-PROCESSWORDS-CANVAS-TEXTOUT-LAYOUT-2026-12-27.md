@@ -61,3 +61,22 @@ The earlier scope-limit statements above that the bitmap source or Word picture 
 - The same accepted-path `TStringList` local is passed from `GetCaptionItemFont` to `GetXmlFieldInfo` at `0x004C2329`. `GetXmlFieldInfo` enumerates that list and passes each path to the proven `Document.Range → Range.Get_InlineShapes → InlineShapes.AddPicture` sequence at `0x004BED60/0x004BED74`.
 
 This closes the native signData path-to-Word-AddPicture chain at the file/list level. It does not prove pixel-identical Linux rasterization, the exact successful Range bounds for each image, one-to-one behavior in every real Almas document, or the Word InlineShape/Range → Writer graphic anchor association. Signer identity remains dependent on explicit same-document metadata and exact anchor association. Keep production Writer mutation fail-closed.
+
+
+## ImageEnIO / VCL helper crosswalk follow-up (2026-12-29)
+
+The expanded ImageEnIO workflow (run `52473939823`, artifact `18123883918`) independently confirms the following imported methods:
+
+- `0x004B02FC`: `PKIECtrl23.bpl!TImageEnIO.Create`;
+- `0x004B031C`: `PKIECtrl23.bpl!TImageEnIO.SetAttachedBitmap`;
+- `0x004B030C`: `PKIECtrl23.bpl!TImageEnIO.SaveToFileJpeg`;
+- `0x004B0304`: `PKIECtrl23.bpl!TIOParamsVals.SetDpi`;
+- `0x00404614`: `vcl230.bpl!TBitmap.Create`;
+- `0x00404654`: `vcl230.bpl!TBitmap.GetCanvas`;
+- `0x00404574`: `vcl230.bpl!TCanvas.SetFont`.
+
+The `ProcessWords` dynamic call remains distinct: `SI=0xFFEC` is passed to `rtl230.bpl!@System@@CallDynaInst` at `0x004C4F02`. The expanded VMT scan finds no class-name-derived VMT candidate for `TImageEnIO`, `TImageEnMIO`, `TStringList`, or `TStrings` in the supplied BPL1. Therefore the dynamic selector `-20` still has no defensible method name, and the exact VMT targets for the list Count/Item/Add calls remain unverified.
+
+The separate import at `0x004B014C` is explicitly `PKIECtrl23.bpl!TImageEnMIO.LoadFromFileAuto`. It belongs to `TImageEnMIO`, not `TImageEnIO`, and is not evidence for the `ProcessWords` selector-`-20` call. The earlier retraction of the `LoadFromFileAuto` attribution remains in force.
+
+The native drawing boundary remains as previously established: TBitmap → Canvas, SetFont, TextWidth/TextHeight, TextOut, and SaveToFileJpeg. The current trace does not provide the external `PKIECtrl23.bpl` / `vcl230.bpl` VMT metadata needed to name every dynamic Canvas/List slot. Do not emulate those calls from guessed VMT offsets.
