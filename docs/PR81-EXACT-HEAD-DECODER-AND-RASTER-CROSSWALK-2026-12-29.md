@@ -152,3 +152,47 @@ On source head `459a0a197801dae2c7daa14b19e6200a346c6014`, XML trace `5258551236
 ### Follow-up correction: UTF8Decode thunk is resolved
 
 The XML artifact's import crosswalk also resolves helper `0x00401488`: its exact thunk jumps through IAT `0x0062EC14`, whose symbol is `rtl230.bpl!System.UTF8Decode(AnsiString)`. Therefore the final URL-form branch sequence is more specific than the initial bounded note above: after the percent decoder's AnsiString → UnicodeString conversion and `Trim`, the value is converted back to AnsiString, passed through `UTF8Decode` to a WideString, and converted to the final UnicodeString through `0x00401350 = System.UStrFromWStr`. This closes the helper identity; it still leaves the active ANSI code page used by the two AnsiString conversions and malformed UTF-8 behavior to be measured or recovered. Do not remove the two code-page-sensitive round trips when implementing parity.
+
+
+## Exact caption rasterizer pipeline — ImageEnIO + VCL crosswalk on head `4484833cb570cb7dcf7f0901130571d32e2f4455`
+
+The expanded ImageEnIO run `52590813646` (artifact `18174891196`) and StrToAlign/Range run `52590813562` (artifact `18174381838`) both completed successfully on the exact same PR source head `4484833cb570cb7dcf7f0901130571d32e2f4455`. This closes a useful part of the native rasterization chain, while leaving its final Word/Writer anchor join open.
+
+### Object construction and attachment
+
+The `ProcessWords` disassembly shows this concrete sequence:
+
+1. Construct `TImageEnIO` through `0x004B02FC` (IAT `0x00630ED0`, `PKIECtrl23.bpl!TImageEnIO.Create(TComponent)`).
+2. Construct the local graphics object through class reference `0x0062FB48` / constructor helper `0x00404614`; its result is stored at `[EBP-0x28]`. The object is then passed to `0x004B031C`, whose IAT target is `TImageEnIO.SetAttachedBitmap(TBitmap)`. The argument type is therefore a VCL `TBitmap`; the class reference's own RTTI identity is not yet independently decoded.
+3. The same `TImageEnIO` instance is used for the subsequent render/export stage. The earlier helper `0x00401140` is **not** an image loader: its thunk resolves to `rtl230.bpl!System.CallDynaInst`, a generic Delphi dynamic-dispatch helper.
+
+### Native VCL text raster operations
+
+The exact StrToAlign/ProcessWords helper crosswalk resolves the graphics calls used against the attached bitmap:
+
+- `0x00404654` → `vcl230.bpl!TBitmap.GetCanvas`.
+- `0x00404574` → `vcl230.bpl!TCanvas.SetFont(TFont)`.
+- `0x00404564` → `vcl230.bpl!TCustomCanvas.TextWidth(UnicodeString)`.
+- `0x0040455C` → `vcl230.bpl!TCustomCanvas.TextHeight(UnicodeString)`.
+- In `ProcessWords`, the code obtains the bitmap canvas, applies a font object from helper `0x004C2B20`, computes per-fragment text width/height, and issues a virtual call through the canvas VMT slot `+0x90` at `0x004C559F` with X/Y and text arguments. The method identity for slot `+0x90` is not yet verified; do not label it `TextOut` without resolving the concrete VMT.
+- The line-placement code uses measured text extents, spacing and alignment-dependent branches. This establishes that the caption image is rendered through a VCL bitmap canvas, not merely passed through a file-format conversion routine. It does not yet prove exact bidi/font/DPI pixel parity with Linux.
+
+### DPI and JPEG export
+
+At the end of `ProcessWords`:
+
+- `0x004B0304` resolves to `PKIECtrl23.bpl!TIOParamsVals.SetDpi(Integer)`; the caller obtains the parameter from its incoming stack argument and applies it to the ImageEnIO parameter object at `TImageEnIO + 0x1E4`.
+- `0x004B030C` resolves to `PKIECtrl23.bpl!TImageEnIO.SaveToFileJpeg(WideString)`; the caller passes the generated output filename.
+
+This confirms the native chain `TBitmap → TCanvas/font/text metrics + canvas virtual draw → TImageEnIO.SetDpi → SaveToFileJpeg`. The output is a JPEG file path. The earlier `GetCaptionItemFont` code stores successful generated paths in its temporary string list, which is later consumed by the Word field/InlineShapes path. However, the exact identity of the target Word field/range for each generated signer image and its corresponding Writer anchor remains unresolved.
+
+### What remains deliberately unclaimed
+
+- The concrete `TBitmap` class reference at `0x0062FB48` and VMT slot `+0x90` still need a valid RTTI/VMT crosswalk.
+- The VMT sweep did not produce a verified complete graphics-class method table; do not infer missing virtual method names from adjacent slot offsets.
+- Exact font object construction/properties, RTL/bidi shaping behavior, canvas draw-call semantics, DPI scaling, JPEG parameters and per-signer field/anchor association still require evidence or controlled fixtures.
+- No production renderer or Writer graphic mutation was enabled by this static analysis. Keep fail-closed behavior until the signer-to-field-to-anchor mapping and Linux rendering parity are proven.
+
+## Exact-head validation update
+
+On head `4484833cb570cb7dcf7f0901130571d32e2f4455`, ImageEnIO trace `52590813646`, StrToAlign/Range trace `52590813562`, Word field refresh trace `52590813690`, WordXP COM helper trace `52590813557`, focused signature tests `52590813573`, Python bridge `52590813727`, UNO `52590813667`, FieldId DOM `52590813783`, explicit FieldId `52590813628`, WordXP dispatch `52590813846`, and TWordViewer VMT `52590813615` completed successfully. XML field trace `52590813643` was still running at the latest poll (step 16 of 36 completed; step 17 active). Debian package and Ubuntu offline-installer workflows were skipped. These results validate static trace jobs and tests only; they do not establish visible signature output in a fresh Linux deployment.
