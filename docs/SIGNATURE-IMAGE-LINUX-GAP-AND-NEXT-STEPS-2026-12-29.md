@@ -1,0 +1,86 @@
+# Linux signature-image implementation gap and next steps — 2026-12-29
+
+## Scope
+
+This document records the remaining work for the signature-image path only. The native `ProcessWords` pipeline renders the XML `signText` caption onto a signature image; it is **not** the main letter-body text renderer.
+
+The production-code baseline for this analysis remains `8a0ec932e4c9206fe80e849145fc3f6a56e9a76f`. Later branch commits in this investigation add trace tooling, tests, and documentation; they do not yet implement a Linux signature rasterizer or change Writer graphic materialization.
+
+## Existing Linux path
+
+1. `editword_request.py` retains the incoming SignData text and the external-parameter bindings.
+2. `word_external_parameters.py` splits each bound parameter using the field separator, decodes the configured Base64 or URL-encoded payload, applies the native decoded-length threshold (`>= 0x400`), and stages accepted raw segments as temporary `.jpg`-suffixed files.
+   - `segment_index` is the accepted-path ordinal after the native length gate.
+   - `source_segment_index` is the original position in the split source string.
+3. `libreoffice_adapter.py` invokes the staging path and passes the staged segments to `_apply_staged_signature_graphics`.
+4. `word_assets.py` inventories XML image fields and `signText` caption metadata, including the 32-byte `TCaptionItem` layout and native font-size scaling.
+5. `build_staged_writer_graphic_updates` is deliberately fail-closed. It requires a separate rasterized JPEG path, an exact twin-end-anchor match, one accepted segment per field, and an existing Writer graphic to update.
+
+## Confirmed native stages
+
+| Native stage | Address / contract | Current evidence |
+|---|---|---|
+| External SignData parsing | `TWordViwer.GetCaptionItemFont`, `0x004C19C0` | Selects `paramId=signData`, splits segments, applies the decoded-string length gate, and loads accepted files into ImageEnIO. |
+| Caption selection | XML field property literal `signText` | `GetCaptionItemFont` enumerates XML fields and selects caption metadata. This is signature-image caption text, not letter-body text. |
+| Caption wrapping and drawing | `ProcessWords`, `0x004C4DBC` | Builds token/fragment and line state, selects RTL/LTR caption font settings, measures text using VCL Canvas `TextWidth`/`TextHeight`, and invokes an unresolved Canvas VMT draw slot `+0x90`. |
+| Image metadata adjustment | `EmbedTextToImage`, `0x004C436C` | Uses GEAR32PD load/resolution-get/resolution-set/delete operations. The traced operations adjust resolution metadata; they do not establish pixel resampling. |
+| Image-field record production | `FillMSWFields`, `0x004C009C` | Appends 16-byte records to `TWordViwer.FieldsList` (`Self+0xE8`) and `ImgFieldsList` (`Self+0xEC`). |
+| Word insertion | `GetXmlFieldInfo`, `0x004BCA88` | Builds a Word Range and consumes an accepted-path `TStringList` in descending index order, calling `InlineShapes.AddPicture`. |
+| Separate letter image route | `CreateImageFile` / `PrintWordDoc`, `0x004A0BA8` / `0x004A0A68` | Independent ampersand-delimited JPEG-intermediate/TIFF-output route; do not merge with SignData. |
+
+## Recovered data layouts
+
+### Caption item
+
+`TCaptionItem` RTTI at `0x004B08AC`, size `0x20`:
+
+- `+0x00` fontNameRTL
+- `+0x04` fontNameLTR
+- `+0x08` fontStyleRTL
+- `+0x0C` fontStyleLTR
+- `+0x10` fontSizeRTL
+- `+0x14` fontSizeLTR
+- `+0x18` Align
+- `+0x19` VAlign
+- `+0x1C` ninth entry exists; name/semantics unresolved
+
+### WordViewer arrays
+
+`FillMSWFields` confirms 16-byte element strides for both arrays.
+
+- `FieldsList` (`Self+0xE8`): UnicodeString at `+0x00`, byte flag at `+0x04`, UnicodeString at `+0x08`, byte index at `+0x0C`.
+- `ImgFieldsList` (`Self+0xEC`): UnicodeString at `+0x00`, byte flag at `+0x04`, per-record `TStringList` object at `+0x08`, dynamic array of 16-bit values at `+0x0C`.
+- The per-record list receives an item through `TStringList` VMT slot `+0x30`; its source is obtained through a separate interface call at slot `+0x1C`. The string's exact semantic meaning and the record-index-to-SignData/Word-field join remain unresolved.
+- New trace workflows dump the dynamic-array type information at `0x004B0FDC` and `0x004B1014` to resolve the element names and exact member types.
+
+### Wrapping record
+
+`TWrapRecord` has a scalar at `+0x00` and dynamic arrays at `+0x04` and `+0x08`. `TotalHieght` clears both arrays using distinct type-info pointers `0x004B0C10` and `0x004B0C48`. Their complete element types and tokenizer semantics remain unresolved.
+
+## Confirmed Linux implementation gaps
+
+- There is no Linux signature rasterizer module in the current Python package.
+- No current code populates `StagedExternalParameterSegment.rasterized_path`; the adapter therefore cannot pass the staged raw payload through the required rasterized-output contract.
+- The Writer materialization path currently updates an existing graphic only. It does not implement the native `InlineShapes.AddPicture` insertion behavior when no graphic already exists at the target field range.
+- The current mapping deliberately rejects multiple accepted segments per field and ambiguous Writer graphics. It must remain fail-closed until the native record/order crosswalk is established.
+- `SignTextFieldMetadata` extraction exists, but the join from `signText.sourceId` to a specific image record/segment is not yet established.
+
+## Active unresolved native dependencies
+
+- The concrete `TWordViwer` VMT candidate at `0x004B10A4` has a raw slot `+0x38` target of `0x0F7C0000`. That target is not mapped in `EmwatMethods.bpl1`; a TD32 trace against that module therefore cannot resolve it.
+- The parent VMT candidate at `0x0062EEA4` also needs ownership and layout confirmation.
+- The archived installer BPL inventory is being scanned for the PE image ranges owning `0x0F7C0000` and `0x0062EEA4`.
+- The original `PKIECtrl23.bpl`, `vcl230.bpl`, and `rtl230.bpl` are being extracted for VMT recovery. Still unresolved: ImageEnIO dynamic selector `-20`, Canvas draw slot `+0x90`, and exact RTL stream/string-list virtual slots.
+
+## Next implementation sequence
+
+1. Resolve the two external VMT target addresses to their owning archived BPLs; inspect the matching VMTs and TD32 methods.
+2. Finish the `ImgFieldsList` element RTTI and trace the interface slot `+0x1C` source value to its actual Word/XML accessor.
+3. Prove the join: accepted SignData segment → `ImgFieldsList` record → Word field/Range → Writer twin-field range. Preserve accepted/source ordinals separately.
+4. Port the native caption pipeline: font selection, tokenization, wrapping, line placement, Canvas drawing, and image-resolution metadata. Use the existing RTL/LTR font and `TCaptionItem` metadata; do not rasterize the letter body.
+5. Implement Writer graphic insertion at the exact mapped text range, not only replacement of a pre-existing graphic. Derive image dimensions and placement from the rasterized result and native field contract.
+6. Validate one- and two-signer cases, caption/no-caption cases, RTL/LTR, skipped undersized source segments, and multiple letters in one session. Keep ambiguous mappings fail-closed.
+
+## Release boundary
+
+No final package, offline installer, or Release has been built. PR #81 remains Draft/open and unmerged. Do not merge or publish a release without explicit user authorization.
