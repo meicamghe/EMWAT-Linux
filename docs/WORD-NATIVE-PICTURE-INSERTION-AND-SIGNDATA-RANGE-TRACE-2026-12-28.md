@@ -109,3 +109,14 @@ For a two-signer letter, each full chain must be proven independently. Signer id
 - PR #81 remains Draft/open/unmerged pending explicit authorization.
 - Debian package and Ubuntu offline-installer workflows remain skipped.
 - No final Linux package, offline installer, or Release artifact was built.
+
+
+## Runtime-helper crosswalk for the GetXmlFieldInfo handoff (2026-12-29)
+
+The fresh helper trace (WordXP COM helper run `52473939909`, artifact `18125021744`; StrToAlign/helper run `52473940028`, artifact `18124327754`) resolves two adjacent helper calls and leaves one deliberately unnamed:
+
+- `0x004013E8` resolves to `rtl230.bpl!@System@@DynArrayHigh`. At `0x004C22FA`, it obtains the high bound of the dynamic-array local at `[EBP-0x10]`; it is not an interface getter or returned interface.
+- `0x00401478` resolves to `rtl230.bpl!@System@@CheckAutoResult`. The calls after the COM interface dispatches are HRESULT checks; do not describe this helper as releasing an interface or cleaning the caller's stack.
+- `0x00401420` jumps through IAT `0x0062EC48` to runtime address `0x00231368`, which is not mapped to a file-backed section in the supplied BPL1. At `0x004C2306` it is called with the address of local `[EBP-0x114]`; the result is then staged as an output argument for the interface call at `0x004C2316`. The helper's exact RTL symbol is unresolved; do not label it `IntfClear`, `IntfCopy`, or an initializer without the matching `rtl230.bpl` export/package metadata.
+
+The call at `0x004C2316` dispatches through slot `+0x38` on the receiver in `[EBP-0x18]`, and the output local `[EBP-0x114]` is then passed in ECX to `GetXmlFieldInfo` at `0x004C2329`. TD32's `GetXmlFieldInfo` signature identifies the register parameter as `IXMLFieldType`, but the exact IID/member behind the preceding `+0x38` call remains un-crosswalked. This does not alter the proven `TStringList` filename path described above.
