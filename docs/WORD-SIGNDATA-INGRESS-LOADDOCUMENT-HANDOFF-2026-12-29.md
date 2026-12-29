@@ -99,3 +99,15 @@ The new evidence above was produced on `ca066569bcb2da7cd77b0eb9d9d39af5e06c4b1a
 - Debian package and Ubuntu 26.04 offline installer runs `52579634069` and `52579637115`: skipped by design.
 
 No production code was changed. No package, installer, Release, or merge was performed.
+
+
+## 8. SetFieldValue helper-label correction: 0x00455314 is a URL-form decoder
+
+The completed StrToAlign/Range-bound trace on source head `ca066569bcb2da7cd77b0eb9d9d39af5e06c4b1a` (run `52579634092`, artifact `18170471466`) includes the complete bounded body of `0x00455314`. This requires correcting the older TD32-based label interpretation:
+
+- Although the TD32 symbol names `0x00455314` as `Emwatutils.UrlEncode`, its machine code performs the reverse transformation: it scans an input string, recognizes `%` followed by two encoded characters, converts that pair into one output byte, and treats `+` as a space (literal at `0x00455454`). Ordinary characters are appended unchanged.
+- The `SetFieldValue` callsite at `0x004BFE00` passes the string prepared at `[EBP-0x18]` into `0x00455314`, with output local `[EBP-0x14]`. The immediate next stage passes that result into another string helper at `0x00401348`.
+- The call is selected after a case-insensitive field-property comparison through `0x00403248` (`System.SysUtils.CompareText`). The compared literal at `0x004BFEE8` is not decoded by this artifact, so the exact property value/branch name is not asserted here.
+- The other `SetFieldValue` comparison branch reaches `0x00455108` at `0x004BFE64`; this is a distinct conversion routine. Its body uses helper calls including `0x00402908`, whose precise imported API and code-page/flag contract are not established by the current artifact. Do not label it Base64 decoding or assume it is equivalent to `0x00455314`.
+
+This supersedes the earlier description of `0x00455314` as an encoder. The finding is a correction to helper semantics, not proof that this SetFieldValue branch is the external signData decoder or that it yields signature image bytes. The exact signData path remains governed by its separately traced `encryption` property and native segment processing; payload-to-Writer-anchor association is still open.
