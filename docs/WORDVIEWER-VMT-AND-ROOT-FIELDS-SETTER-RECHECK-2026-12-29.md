@@ -90,3 +90,17 @@ The address is therefore not confirmed as a directly called procedure by this ev
 4. Only then resume the `letterImages` consumer join.
 
 No runtime behavior, production Writer mutation, package, offline installer, or Release was changed by this trace.
+
+
+## Root interface identity from LoadDocument IntfCast (2026-12-29)
+
+The completed XML trace run `52473940144`, artifact `18126085911`, decodes the GUID constant at `0x004B8348` used by the `LoadDocument` IntfCast:
+
+- Raw bytes: `52 6c f1 12 a9 65 8d 4a b5 2b 8b 99 45 40 7a a3`.
+- IID: `12f16c52-65a9-4a8d-b52b-8b9945407aa3`.
+- Interface: `IXMLWorddocumentType` in `WordConfigRequestXML`.
+- Implementing class: `TXMLWorddocumentType`, VMT `0x00474074`, interface VTable `0x00473F28`, IOffset `0x50`.
+
+This is the interface assigned to `TWordViwer +0x40` by the LoadDocument path. The same field is subsequently read through interface slots `+0xAC` and `+0xC4`. These slot entries are adjustment thunks at `0x00473D81` through `0x00473DB1`; their underlying implementation targets are being traced separately. Do not assign property names to the slots until those implementation bodies are cross-checked.
+
+This root-document interface is distinct from the WordXP `Field` interface and the `IXMLFieldType` argument used by `GetXmlFieldInfo`; it does not change the already-proven accepted-path-list → ProcessWords → AddPicture filename identity.
