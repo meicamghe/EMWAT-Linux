@@ -59,3 +59,17 @@ The caller consumes the resulting caption array in `ProcessWords`; that routine 
 The caller's range-related path remains separate from the caption-array builder. The source of the second native `Document.Range(Start, End)` bound, the runtime semantics of the resulting range, and the same-document Word InlineShape-to-Writer graphic anchor crosswalk still require evidence. Preserve the existing fail-closed behavior until those are measured from a paired fixture.
 
 No runtime code, production image mutation, package, offline installer, or release is changed by this documentation-only trace note.
+
+
+## Exact PR-head rerun — 2026-12-29
+
+The StrToAlign/Range-bound workflow completed successfully on PR source head
+`25120ba19acb018cfd56f8ebcee3bb0b763d3b3e`:
+
+- Workflow run: `52452583027`.
+- Artifact: `18116651966` (`emwat-signature-strtoalign-range-trace`).
+- The artifact decodes the complete `StrToAlign` body, 5,232/5,232 bytes, and re-emits the `GetCaptionItemFont` callsite and `GetXmlFieldInfo` range/picture body.
+- The record RTTI again exposes `TCaptionItem` as a 0x20-byte record with the names and offsets listed above. The string helper `0x00401240` resolves to `rtl230.bpl!@System@@UStrAsg`; `0x00401350` resolves to `rtl230.bpl!@System@@UStrFromWStr`. The `0x00401348` target remains outside the file-backed PE mapping and is not assigned a semantic name here.
+- The current artifact retains the mutually exclusive AddPicture branches: the existing-Range path at `0x004BE6C7` and the fallback Document.Range path at `0x004BE8E0`, followed by the separate insertion call at `0x004BED74`. The branch guard and the fallback bound calculation remain as previously documented; the first branch's Range producer and runtime Range normalization remain unresolved.
+
+This is an exact-head static trace confirmation, not a runtime Word capture. It does not resolve the path-list item to signer identity or to a Writer graphic anchor, and it does not justify enabling production Writer mutation.
