@@ -93,3 +93,6 @@ This confirms the path list is compacted by both the native decoded-length gate 
 
 
 The `PrintWordDoc` procedure's string crosswalk identifies the generated extension literal at `0x004C1924` as `.jpg`, and the adjacent status text at `0x004C193C` as `image file created.`. Thus the compact list is specifically a list of generated JPEG paths, not generic temporary file paths.
+
+
+The final no-more-separator remainder follows the same path: it is passed through `SetFieldValue`, checked with `UStrLen` against `0x400`, and sent to `PrintWordDoc` only when the threshold is met. A shorter decoded value takes the diagnostic branch whose literal is `Image files have have invalid format, Length of buffer is : %d` at `0x004C2730`. Thus the split loop handles both delimited segments and the final tail; it does not silently drop the tail merely because no further separator exists.
