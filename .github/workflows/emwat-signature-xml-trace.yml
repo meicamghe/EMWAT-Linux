@@ -861,7 +861,7 @@ jobs:
           set -euo pipefail
           out=parallel-re/signature-xml/setfieldvalue-encoding
           mkdir -p "$out"
-          for target in 0x00455314 0x00455108 0x004551FC 0x004735C4 0x004735D0 0x004738CC 0x00403248 0x00403268 0x00401248 0x00401488 0x004012F8 0x00401348; do
+          for target in 0x00477A34 0x00477B00 0x00478568 0x004786A4 0x00455314 0x00455108 0x004551FC 0x004735C4 0x004735D0 0x004738CC 0x00403248 0x00403268 0x00401248 0x00401488 0x004012F8 0x00401348; do
             suffix="${target#0x}"
             python tools/trace_td32_procedure.py analysis-input/EmwatMethods.bpl1 "$target" "$out/procedure-$suffix.md" || true
             python tools/trace_td32_callers.py analysis-input/EmwatMethods.bpl1 "$target" "$out/callers-$suffix.md" || true
