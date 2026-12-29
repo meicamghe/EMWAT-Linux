@@ -48,3 +48,13 @@ Observed result:
 - the comparison remained `0` after adding a trailing text marker.
 
 This independently confirms the exact Writer-side field-end/graphic-start comparison used by `text_frame_field_end_anchor` on LibreOffice 25.2.3.2. It does not replace the repository's dedicated UNO integration fixture and does not prove the Word Range normalization or the Almas native Word-to-Writer anchor join. The target environment's LibreOffice version remains a separate validation point.
+
+
+## Two-signer fixture coverage
+
+The existing real-UNO test `test_inspect_text_frame_nested_field_and_graphic_without_values` also exercises two signer pairs in the same frame:
+
+- `SignOfSignerStart0 / SignOfSignerEnd0` with its own graphic;
+- `SignOfSignerStart1 / SignOfSignerEnd1` with its own graphic.
+
+It expects two independent `text_frame_field_end_anchor` candidates, both in the intended frame, and separately creates a second frame with the same text but a different field marker and no graphic. This checks that same-frame identity is not inferred from text equality or enumeration order. The test remains diagnostic-only; it does not assert native signData occurrence-to-signer identity and does not mutate the existing graphics.
