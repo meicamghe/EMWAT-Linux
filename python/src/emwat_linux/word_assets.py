@@ -539,9 +539,13 @@ def _inspect_sign_text_fields(
             ).strip()
             if not field_id:
                 continue
-            # The native GetCaptionItems routine enumerates the selected
-            # signText node's direct child elements; their tag name is not
-            # used as the caption-item discriminator.
+            # Preserve the signText node's direct children as raw path-slot
+            # candidates. Native StrToAlign selects a signText node, then a
+            # generated-path-indexed child node, then a further nested child
+            # index. GetCaptionItems (0x004C2B20) consumes a TCaptionItem
+            # record to build font state; it is not the XML enumerator.
+            # Until the full nested XML accessor path is mapped, these parsed
+            # direct-child slots are provisional metadata, not final captions.
             nested = [child for child in list(node) if isinstance(child.tag, str)]
             matches = tuple(
                 image_field_indices.get(field_id.casefold(), ())
@@ -580,13 +584,14 @@ def select_sign_text_caption_item_for_source_child(
     metadata: SignTextFieldMetadata,
     source_child_index: int,
 ) -> SignTextCaptionItem | None:
-    """Select a signText child by its original XML child index.
+    """Select a provisional parsed direct-child slot by local index.
 
-    The native call frame carries this child index separately from the
-    accepted signData path-list index. Callers must supply the independently
-    established source-child index; this helper must never derive it from a
-    staged segment ordinal. Empty or out-of-range child slots produce no
-    caption item, and the index does not identify a signer.
+    This helper does not yet reproduce the full native StrToAlign selector
+    chain. Native code uses a signText-item index, a compact generated-path
+    index to select a nested collection, and a further child index within
+    that collection. Do not treat this direct-child lookup as the final
+    native source-child mapping or as a signer identity. Never derive either
+    native selector from a staged segment ordinal.
     """
     if not isinstance(metadata, SignTextFieldMetadata):
         raise TypeError("invalid_sign_text_field_metadata")
