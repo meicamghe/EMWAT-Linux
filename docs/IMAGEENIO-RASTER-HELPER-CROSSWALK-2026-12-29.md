@@ -51,3 +51,15 @@ No production Writer graphic mutation or signer assignment is enabled by these f
 - GitHub uploaded artifact `18116327394` (`emwat-signData-imageenio-helper-crosswalk`, 449,250 bytes). The artifact is retained until 2027-03-29.
 - This confirms that the static analysis workflow executed successfully against the current PR head. A successful trace job is not itself proof of Windows/Linux pixel parity, exact font metrics, DPI behavior, or signer-to-Writer-anchor mapping; those boundaries above remain open until the artifact is reviewed and same-document fixtures establish them.
 - This rerun does not authorize production Writer graphic mutation, PR merge, or package/release generation.
+
+## Exact PR-head raster call boundary from artifact 18116327394
+
+The current-head artifact contains the full disassembly around the caption producer and the ImageEnIO/VCL import thunks. The following call sequence is directly supported by that artifact:
+
+1. `GetCaptionItemFont` at `0x004C19C0` calls `ProcessWords` at `0x004C4DBC` from callsite `0x004C2259`, after selecting and preparing the caption text/item data.
+2. `ProcessWords` constructs `TImageEnIO` through thunk `0x004B02FC` → `PKIECtrl23.bpl!TImageEnIO.Create`, creates a VCL bitmap through the separate constructor call, and attaches it through `0x004B031C` → `TImageEnIO.SetAttachedBitmap`.
+3. At `0x004C4EFE`, it dispatches ImageEn dynamic method ID `-20` through `0x00401140` → RTL `@System@@CallDynaInst`. The separately established dynamic-method signature crosswalk identifies this call as `TImageEnIO.LoadFromFileAuto`; the path argument is the accepted staged signData path.
+4. Caption drawing uses the attached bitmap canvas: `0x00404654` → `TBitmap.GetCanvas`; `0x00404574` → `TCanvas.SetFont`; `0x00404564` → `TCustomCanvas.TextWidth`; `0x0040455C` → `TCustomCanvas.TextHeight`. The drawing loop calls the Canvas VMT slot `+0x90` at `0x004C559F` with the prepared coordinates and text; the signature-level crosswalk identifies this as the TextOut-shaped call, while the external VCL VMT itself is not part of this BPL.
+5. Before output, `0x004C5668` calls `0x004B0304` → `TIOParamsVals.SetDpi`; `0x004C5684` calls `0x004B030C` → `TImageEnIO.SaveToFileJpeg`. Both operations are in the same ProcessWords routine that loaded the source image and drew the caption.
+
+This closes an important *native producer-side* gap: the source signData image is loaded into the attached bitmap, caption text is laid out/drawn using the VCL canvas/font path, DPI is assigned to ImageEn output parameters, and JPEG output is requested. It does **not** close Linux implementation parity. The artifact does not provide pixel-level reference output, exact runtime font metrics, DPI interpretation across platforms, or a verified same-document association from each accepted path/Word InlineShape to a Writer graphic anchor. The current Linux implementation still has no demonstrated producer that fills `StagedExternalParameterSegment.rasterized_path`; do not enable Writer mutation on the basis of this native call trace alone.
