@@ -258,7 +258,7 @@ The current artifact also identifies `TWordDocument.Get_Application` and `Get_Ac
 - do not infer the meaning of the `+0x2EC` call seen in the FillImageField region from the same numeric slot in a different interface;
 - resolve the WordXP COM helper interfaces and the `FillImageField` argument/hidden-frame layout before implementing a Linux Range/InlineShape mapping.
 
-The WordXP COM helper workflow (run `52465649650`) and the native XML/InlineShapes/Range trace (run `52465649687`) were still running when this addendum was written. Their artifacts must be incorporated only after successful completion and inspection.
+The WordXP COM helper workflow (run `52465649650`, artifact `18120349479`) has since completed successfully and its resolved Variant helper boundaries are recorded below. The native XML/InlineShapes/Range trace (run `52465649687`) remains in progress as of the 2026-12-29 checkpoint; its conclusions are intentionally not inferred before the artifact is available and reviewed.
 
 
 ### WordXP variant-helper resolution — exact late-bound boundary
