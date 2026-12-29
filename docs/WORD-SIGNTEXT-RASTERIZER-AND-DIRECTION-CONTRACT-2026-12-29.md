@@ -316,7 +316,7 @@ The exact-head StrToAlign/Range-bound artifact `18122115888` also contains the f
 Observed call flow:
 
 1. The routine converts the supplied image path to the native string representation and calls `IG_load_file`; the returned handle is retained in ESI. A nonzero load result bypasses the resolution-get/set work and proceeds to cleanup.
-2. On the successful-load path, it calls `IG_image_resolution_get` with the loaded handle and five output addresses. The returned first output is treated as a resolution-type selector; the other four values are preserved as integer scalars.
+2. On the successful-load path, it calls `IG_image_resolution_get` with the loaded handle and five output addresses. The **fifth** output (the `nUnits` pointer) is treated as the resolution-unit selector; the first four outputs are the X/Y resolution numerators and denominators.
 3. Selector value 2 divides each of those four scalar values by the 80-bit constant at `0x004C4590`; selector value 4 divides them by the 80-bit constant at `0x004C459C`. The conversion helper is `0x00401058`. The exact semantic names/units of the four output scalars are not assigned by this trace alone.
 4. The routine writes resolution mode value 3 and calls `IG_image_resolution_set` with the image handle and the transformed values.
 5. It calls `IG_image_delete` on the loaded handle on the common cleanup path.
@@ -329,3 +329,44 @@ The four scalar output meanings, the exact floating-point rounding behavior of `
 ### GetCaptionItemFont caller linkage
 
 The direct-caller artifact `18122115888` contains exactly one immediate call to `EmbedTextToImage`, from `GetCaptionItemFont` at `0x004C2186`. At that call the caller sets `EAX=Self`, `EDX=[EBP-0xFC]` (the resolved image-path string), and `ECX=&[EBP-0x28]` (an output integer). Immediately afterward it tests `[EBP-0x28]` and uses that output in subsequent comparisons against another local scalar. Inside `EmbedTextToImage`, `EDI=ECX`, and the first scalar returned by `IG_image_resolution_get` is written through `[EDI]` at `0x004C44B6`. This ties the helper's first resolution output to a caller-consumed value; it does not identify that value's unit or semantic field name. The caller's later comparisons must not be reinterpreted as pixel dimensions or DPI without resolving the remaining local-value producers and the GEAR API contract.
+
+
+### GEAR resolution ABI reconciled against the official ImageGear API (2026-12-29)
+
+The official ImageGear Professional v18.2 Linux declarations for `IG_image_resolution_get` and `IG_image_resolution_set` were checked against the exact stack setup in `EmbedTextToImage` (TD32 artifact `18122115888`, procedure `0x004C436C–0x004C4653`).
+
+The documented getter signature is:
+
+```c
+IG_image_resolution_get(
+    hIGear,
+    &xResNumerator,
+    &xResDenominator,
+    &yResNumerator,
+    &yResDenominator,
+    &nUnits
+);
+```
+
+At the native callsite `0x004C43D6–0x004C43EE`, the pushes are in reverse argument order. Therefore the local-output mapping is:
+
+| Native local | API output |
+|---|---|
+| `[EBP-0x08]` | `xResNumerator` |
+| `[EBP-0x0C]` | `xResDenominator` |
+| `[EBP-0x10]` | `yResNumerator` |
+| `[EBP-0x14]` | `yResDenominator` |
+| `[EBP-0x18]` | `nUnits` |
+
+This corrects the earlier ambiguous wording: the branch at `0x004C43F5` tests the **fifth API output, nUnits**, not the first resolution scalar. The four values converted at `0x004C4407–0x004C449E` are the four rational numerator/denominator components.
+
+After conversion, the native code writes the `nUnits` local to value `3` at `0x004C44B8`, then calls `IG_image_resolution_set` with the same argument order (handle, X numerator, X denominator, Y numerator, Y denominator, units). The output pointer supplied by `GetCaptionItemFont` through ECX is populated at `0x004C44B6` from the normalized `xResNumerator` local `[EBP-0x08]`; it is not the unit selector.
+
+The official v18.2 enum documentation lists the unit members in this order: `NO_ABS`, `METERS`, `INCHES`, `CENTIMETERS`, `10_INCHES`, `10_CENTIMETERS`, `LAST`. The native branch compares numeric selectors 2 and 4, applies the corresponding constants 39.37 and 0.3937 to all four rational components, and writes numeric unit value 3. This is consistent with conversion of inch-based units to centimeters under the enum's zero-based declaration order. The documentation page itself does not print explicit numeric assignments, so the enum-number interpretation remains a corroborated inference rather than a directly printed numeric declaration.
+
+ImageGear documents resolution as rational X/Y values plus a unit; changing them does not resize pixels. This confirms that the Linux equivalent must preserve the four rational components and unit semantics, and must not implement this helper as a raster resize. The precise integer rounding behavior of helper `0x00401058` and the semantic purpose of the caller's returned X numerator remain open.
+
+Official references:
+- [IG_image_resolution_get — ImageGear v18.2 Linux](https://help.accusoft.com/ImageGear/v18.2/Linux/IGDLL-19-438.html)
+- [IG_image_resolution_set — ImageGear v18.2 Linux](https://help.accusoft.com/ImageGear/v18.2/Linux/IGDLL-19-439.html)
+- [enumIGResolutionUnits — ImageGear v18.2 Linux](https://help.accusoft.com/ImageGear/v18.2/Linux/IGDLL-19-832.html)
