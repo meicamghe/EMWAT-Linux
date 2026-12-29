@@ -3,7 +3,7 @@
 ## Provenance
 
 - PR: #81
-- Analysis source: GitHub Actions artifacts from the exact PR head `61325236ced51068954e523046f6bff2c7db4d56`
+- Analysis sources: GitHub Actions artifacts from the successive exact PR heads `61325236ced51068954e523046f6bff2c7db4d56` and `5f86fcd6aa3fe9a09c389468bf06876f90e98ad1`
 - ImageEn helper crosswalk artifact: `18117923961`
 - StrToAlign / ProcessWords artifact: `18118179067`
 - Word field refresh artifact: `18118382819`
@@ -216,3 +216,42 @@ The successful FieldId DOM crosswalk artifact from run 52464712927 (`18119704441
 For both getters, the receiver is passed with the `type` literal to the shared XML helper thunk at `0x0044B4C0`. For both setters, the incoming string is prepared against the `fieldId` literal, then the XML attribute node is written through its VMT slot `+0x50`. The same key mismatch is duplicated in the WordConfig and WordRequest implementations, so it is unlikely to be a one-off disassembly boundary error.
 
 Do not silently normalize this as a Linux implementation detail. Before implementing the XML contract, establish whether the getter symbol is stale/misnamed, whether the schema intentionally aliases `FieldId` to `type`, or whether the native binary contains a getter/setter defect. The literal keys are unambiguous in the traced code; the semantic intent is not. A regression should separately cover reading a `fieldId` attribute, reading a `type` attribute, and round-tripping through the native getter/setter contract. This finding is adjacent to XML field selection but does not yet prove that it causes the missing signature image.
+
+
+## WordXP dispatch wrappers and Word object boundaries — 2026-12-29 fresh trace
+
+The successful WordXP document-dispatch workflow on PR head `5f86fcd6aa3fe9a09c389468bf06876f90e98ad1` (run `52465649707`, artifact `18121995919`) adds concrete wrapper-level evidence. It is static TD32/PE evidence and must not be mistaken for proof of the external Word COM implementation or a live insertion result.
+
+### Fields collection wrapper
+
+TD32 identifies `TWordDocument.Get_Fields` at `0x0042B55C` (procedure range `0x0042B55C–0x0042B5B9`). It:
+- obtains the underlying document interface through the common `0x0042ABA0` wrapper;
+- invokes the returned interface's VMT slot `+0x80`;
+- manages the returned interface/variant through the Delphi cleanup helpers.
+
+This establishes the native wrapper boundary for the Fields collection property. The slot target is an interface dispatch and should be named only after matching the exact interface vtable metadata.
+
+### InlineShapes wrapper
+
+TD32 identifies `TWordDocument.Get_InlineShapes` at `0x0042CA50` (range `0x0042CA50–0x0042CAE3`). It obtains the underlying document interface, then passes a local variant plus an embedded constant at `0x0042CACC` to helper `0x00403488` after preparing the argument record. This is a distinct late-bound/helper-mediated property path; it is not evidence that the Fields collection slot and InlineShapes use the same dispatch contract. The embedded constant's exact string/dispatch semantics are not assigned here without decoding the constant and helper implementation.
+
+### Range overload wrappers
+
+Two overloads are identified:
+- `TWordDocument.Range(OleVariant)` at `0x00431454` (`0x00431454–0x004314CF`);
+- `TWordDocument.Range(OleVariant, OleVariant)` at `0x004314D0` (`0x004314D0–0x0043154F`).
+
+Both acquire the underlying document interface and dispatch through interface VMT slot `+0x2C8`; the overloads differ in how they prepare/push their one- versus two-argument Variant values. The wrapper trace does not identify the concrete Word Range returned, the semantic meaning of either Variant argument, or a callsite that uses these overloads for the signature image.
+
+### Selection wrapper
+
+`TWordApplication.Get_Selection` at `0x0043EBCC` obtains the underlying application interface and dispatches through slot `+0x38`. This is a separate application-level Selection property, not a substitute for proving the document Range used by `FillImageField`.
+
+### Evidence boundary and next crosswalk
+
+The current artifact also identifies `TWordDocument.Get_Application` and `Get_ActiveWindow` as separate wrapper methods. These wrapper facts give us the exact native bridge points to map against `TWordViwer.FillImageField`, but they do not yet close the signature-image insertion contract. In particular:
+- do not infer that the `+0x2C8` Range wrapper is the call used by `FillImageField` until the caller/callee crosswalk proves it;
+- do not infer the meaning of the `+0x2EC` call seen in the FillImageField region from the same numeric slot in a different interface;
+- resolve the WordXP COM helper interfaces and the `FillImageField` argument/hidden-frame layout before implementing a Linux Range/InlineShape mapping.
+
+The WordXP COM helper workflow (run `52465649650`) and the native XML/InlineShapes/Range trace (run `52465649687`) were still running when this addendum was written. Their artifacts must be incorporated only after successful completion and inspection.
