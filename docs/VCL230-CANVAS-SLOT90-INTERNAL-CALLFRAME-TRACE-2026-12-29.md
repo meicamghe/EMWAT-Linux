@@ -72,3 +72,12 @@ These are selector/producer facts, not signer identity. A path's list position m
 - Separately resolve the Word InlineShape/Range to Writer graphic-anchor mapping.
 
 No production renderer/decoder change is made by this trace. The Linux image mutation path remains fail-closed until the document-field-to-Writer-anchor join is demonstrated. No package, installer, merge, or release is produced.
+
+
+## Superseding clarification — Canvas slot +0x90 is TextOut-shaped and identified as TCanvas.TextOut
+
+The neutral label above is intentionally superseded after reconciling this target with the earlier exact ProcessWords call-frame note, `docs/WORD-NATIVE-PROCESSWORDS-CANVAS-TEXTOUT-LAYOUT-2026-12-27.md`.
+
+At `0x004C559F`, the Canvas receiver is returned by `TBitmap.GetCanvas`; the caption UnicodeString is already staged on the stack, while the two integer coordinate arguments are placed in ECX and EDX immediately before dispatch. This matches the Delphi register ABI for `TCanvas.TextOut(X, Y, Text)`. The same rendering loop measures that exact caption fragment with the imported `TCustomCanvas.TextWidth` and `TextHeight` calls before invoking slot `+0x90`. The VCL230 class/VMT scan then confirms that the concrete TCanvas slot target is `0x509705D4`.
+
+Accordingly, the semantic method identity is **high-confidence `TCanvas.TextOut(X, Y, Text)`** from the call-frame/receiver ABI, not from the presence of a GDI import. The three internal helpers (`0x50961300`, `0x50963278`, `0x5096FA04`) still need disassembly to establish which GDI text API is ultimately invoked and how clipping, font state, and text flags are applied. Do not equate `TCanvas.TextOut` with a proven direct `ExtTextOutW` call until that helper trace completes.
