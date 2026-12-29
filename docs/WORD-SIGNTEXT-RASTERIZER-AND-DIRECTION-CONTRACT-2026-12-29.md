@@ -507,3 +507,21 @@ Boundaries remain important:
 - No production renderer, Writer graphic mutation, or package behavior was changed by this trace.
 
 Detailed instruction/call-frame evidence is in [VCL230-TCANVAS-TEXTOUT-EXTTEXTOUTW-CALLFRAME-CONFIRMATION-2026-12-29.md](VCL230-TCANVAS-TEXTOUT-EXTTEXTOUTW-CALLFRAME-CONFIRMATION-2026-12-29.md).
+
+
+
+## Exact-head line-height accumulator and VCL graphics VMT recovery (2026-12-29)
+
+The completed StrToAlign/Range-bound trace on exact source head `8ac1d1269921d8179a700afc17aae83408f0305f` (run `52613567332`, artifact `18184332631`) resolves the helper previously left unnamed at `0x004035D0`:
+
+- The thunk at `0x004035D0` jumps through IAT `0x0062F434` to `rtl230.bpl!System.Math.Max(Integer,Integer)`.
+- In `ResizeBitmapCanvas`, after `TCustomCanvas.TextHeight` returns in EAX, the caller moves that value to EDX, loads the current `TWrapRecord.LineHeight` from `[EBX]` into EAX, calls `0x004035D0`, and stores the result back to `[EBX]`.
+- Therefore `LineHeight` is the maximum of the existing line height and the current fragment's measured TextHeight. It is not a sum of fragment heights. Any earlier wording that implied additive line-height accumulation is corrected by this exact helper crosswalk.
+
+The same-head ImageEnIO artifact (run `52613567259`, artifact `18182334217`) extracts the original VCL230 graphics VMT candidates and their slot bodies:
+
+- The `TCanvas` candidate at `0x50969D60` has a matching self-pointer, instance size `0x5C`, and parent header identifying `TCustomCanvas`. Its slot `+0x90` points to `0x509705D4`, the already traced implementation that converts a UnicodeString using `UStrToPWChar` and calls `gdi32!ExtTextOutW`.
+- The `TBitmap` candidate at `0x5096C698` has a matching self-pointer, instance size `0x44`, and parent header identifying `TGraphic`. Its slot `+0x6C` points to `0x50978410`. That method compares the requested width/height with the bitmap's current dimensions, copies a 21-dword internal state block when they differ, calls internal helper `0x50976320`, and then invokes virtual slot `+0x10`. This is a dimension/state-change path, but the semantic method name and the exact internal helper contract are not assigned without further call-frame evidence.
+- The VMT scanner labels these entries as candidates rather than fully symbol-verified VMTs: their self-pointer and parent-header structure are strong corroboration, but no TD32 symbols are available in VCL230. Do not silently promote the bitmap slot to a named API.
+
+The new evidence refines the native rendering contract: fragment width is measured and accumulated for horizontal line layout; line height is maintained as a maximum of measured fragment heights; the final text draw uses Unicode GDI `ExtTextOutW`. Bitmap geometry adjustment remains a separate step whose exact VCL method contract is still open. No Linux production rasterizer or Writer mutation was changed.
