@@ -450,3 +450,16 @@ The refreshed complete TD32 artifact (`GetCaptionItems-procedure.md`, run `52527
 - The exact string-key → font-name/style/size mapping is still not fully proven from this routine alone. The field names in `TCaptionItem` RTTI (`fontNameRTL/LTR`, `fontStyleRTL/LTR`, `fontSizeRTL/LTR`, `Align`, `VAlign`, `Text`) remain the source-level schema, but a full per-field offset crosswalk is still required before implementing a parity renderer.
 
 This narrows the next trace: map the eight dwords of the 32-byte caption record to RTTI field offsets, then map the temporary string-list lookups and defaults to the exact RTL/LTR font properties. No production rendering or Writer insertion behavior is changed by this finding.
+
+
+## 2026-12-29 exact-head before-close image-field route
+
+The refreshed Word field print/refresh trace on PR head `7f62fba1d2dd1d80c23f7f0c5102d8557be7b4df` (workflow `52538125609`, artifact `18151691945`) exposes an additional caller path into the already traced `GetXmlFieldInfo` consumer:
+
+- `FillImgFldsForPrint` (`0x004CCDC8–0x004CD153`) calls `WordAppDocumentBeforeClose` at `0x004CCF8F` from its per-entry loop, after checking the selected ImgFieldsList item has a positive count.
+- `WordAppDocumentBeforeClose` (`0x004CCBBC–0x004CCDC7`) receives the current field-list index in EAX and a byte selector in DL. It reads the corresponding `TWordViwer.FieldsList` entry at `+0xE8`, follows its byte index into `ImgFieldsList` at `+0xEC`, and obtains an interface through a virtual `+0x38` call.
+- It then gathers the selected FieldsList/ImgFieldsList entry values and makes a second `+0x38` interface call. The resulting local interface at `[EBP-0x10]` is passed as ECX to `GetXmlFieldInfo` at `0x004CCCC9`; EDX is the separate receiver/interface value at `[EBP+8]-8`, and EAX is the TWordViewer instance at `[EBP+8]-4`.
+- This establishes that `GetXmlFieldInfo` is reached not only from `GetCaptionItemFont`, but also through the before-close image-field route driven by `FillImgFldsForPrint`. It is a distinct lifecycle/caller path and should be traced separately from the before-print field refresh.
+- The artifact's disassembly does **not** resolve the semantics of the DL selector, the two returned interfaces' exact types, the generated JPEG-list-to-AddPicture filename identity, or the corresponding Writer graphic occurrence/anchor. No signer identity or image-to-target pairing is inferred from array order or index.
+
+This is static trace evidence only. It does not enable Writer mutation, change production behavior, or establish Linux rasterizer parity.
