@@ -16,6 +16,7 @@ TARGET_CLASSES = (
     "TEmwatDocPrintHandler", "TWordDocument", "TXMLFieldType", "TXMLFieldsType", "TWordFields", "TWordField",
     "TWordFieldCollection", "TWordRange", "TWordSelection", "TCaptionItem",
     "TImageEnIO", "TImageEnView", "TImageEnProc", "TImageEnMIO",
+    "TCanvas", "TCustomCanvas", "TBitmap", "TCustomBitmap", "TFont", "TCustomFont",
     "TStringList", "TStrings",
     "T7zArchive", "T7zPlugin", "T7zInArchive", "T7zOutArchive",
 )
