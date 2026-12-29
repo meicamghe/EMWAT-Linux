@@ -151,6 +151,13 @@ jobs:
           python tools/trace_td32_callers.py analysis-input/EmwatMethods.bpl1 0x00403220 "$out/character-class-helper-callers-00403220.md"
           python tools/trace_pe_target.py analysis-input/EmwatMethods.bpl1 0x00403220 "$out/character-class-helper-pe-00403220.md" 256 ret
           python tools/decode_pe_strings.py analysis-input/EmwatMethods.bpl1 0x004C49A8 0x004C49AC 0x004C49CC > "$out/WrapRecord-Producer-string-constants.md"
+          for target in 0x004B0B00 0x004B0C10 0x004B0C48; do
+            suffix="${target#0x}"
+            python tools/trace_pe_target.py analysis-input/EmwatMethods.bpl1 "$target" \
+              "parallel-re/signature-strtoalign/WrapText-dynarray-typeinfo-$suffix.md" 256 ret
+            python tools/scan_pe_pointer_refs.py analysis-input/EmwatMethods.bpl1 "$target" \
+              "parallel-re/signature-strtoalign/WrapText-dynarray-typeinfo-refs-$suffix.md"
+          done
           python tools/scan_bpl_package_imports.py analysis-input/EmwatMethods.bpl1 0x0062EC8C 0x0062F2F4 0x0062F2FC 0x0062F300 0x0062F304 0x0062F308 0x0062F30C > "$out/runtime-helper-import-crosscheck.md"
       - name: Upload trace evidence
         uses: actions/upload-artifact@v4
