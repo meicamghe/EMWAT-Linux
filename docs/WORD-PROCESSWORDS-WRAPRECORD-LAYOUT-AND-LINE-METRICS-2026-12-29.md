@@ -80,7 +80,7 @@ This narrows the raster parity requirements: line construction is a distinct pre
 The exact helper body at `0x004C2B20` is included in artifact `18117461992`. Its call from `0x004C468C` receives the 32-byte caption-item working record, direction value, and scale factor. The body:
 
 - constructs a VCL `TFont`;
-- chooses the LTR or RTL font-name/style/size triplet according to the direction argument (the RTL branch is the explicit comparison against value `2`);
+- chooses the LTR or RTL font-name/style/size triplet according to a branch that explicitly compares the helper's direction argument with value `2`; this conflicts with the separately recovered `TDirection` RTTI mapping (RTL=1, LTR=2), so the semantic mapping at this helper call boundary is unresolved;
 - applies the chosen font name and size to the TFont object;
 - applies the configured style flags through the TFont style helper calls;
 - uses a Tahoma fallback when the selected font name is empty;
@@ -88,3 +88,8 @@ The exact helper body at `0x004C2B20` is included in artifact `18117461992`. Its
 - scales the selected integer font size by the caller-supplied floating-point factor and converts it back to an integer before assigning it.
 
 This is the native font-selection path used before the wrapping helper measures caption fragments, not merely metadata parsing. The RTL/LTR source triplets correspond to the `TCaptionItem` fields documented in the existing RTTI crosswalk. The helper does not establish that the requested font is installed or that Linux has a metrically equivalent font; fallback/substitution and Windows/Linux metric parity remain separate test requirements.
+
+
+## Direction-ordinal discrepancy — implementation remains gated (2026-12-29)
+
+The helper-level branch described above compares its direction argument with numeric value `2` before selecting the RTL triplet. Separately, the RTTI record for `TDirection` at `0x004B09B8` names ordinal 1 `dRTL` and ordinal 2 `dLTR`, and the Linux resolver currently follows that RTTI mapping. These observations are inconsistent if the helper argument is the same `TDirection` value. The call artifact establishes that a direction-like argument is supplied, but the caller-side conversion/hidden-argument ABI has not been reconciled well enough to prove that the value reaching `0x004C2B20` is the raw enum ordinal. Therefore do not flip the production resolver to value 2 and do not claim direction parity. Keep the RTTI-based mapping as the current explicit contract, mark this helper path as unresolved, and add a focused native caller/argument trace or runtime fixture before changing behavior.
