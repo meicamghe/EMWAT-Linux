@@ -70,3 +70,32 @@ On `74ab6f40f135d6422dad887a5310005a4169d0ec`:
 - Debian package and Ubuntu 26.04 offline installer runs `52572742637` and `52572742628`: skipped by design.
 
 No production code was changed. No package, installer, Release, or merge was performed.
+
+
+## 6. New PR-head evidence: UnicodeString → WideString at the AddPicture filename boundary
+
+A fresh Word field refresh trace was run on the current PR head `ca066569bcb2da7cd77b0eb9d9d39af5e06c4b1a`:
+- Workflow run `52579634234` (success), artifact `18169603084` (`emwat-word-field-refresh-trace`).
+- Its `native-string-runtime-imports.md` maps IAT address `0x0062ECAC` to `rtl230.bpl!@System@@WStrFromUStr`.
+- The thunk at `0x00401358` begins with `jmp dword ptr [0x0062ECAC]`; it is therefore the Delphi runtime UnicodeString-to-WideString conversion helper, not a signature decoder or an image-byte transform.
+- In `GetXmlFieldInfo`, the indexed string is obtained through the list interface slot `+0x0C` at `0x004BE69A`. EDX then carries that string into `0x00401358` at `0x004BE6A9`, with EAX pointing at the destination local `[EBP-0x4A0]`. The resulting WideString is pushed as the first argument for the Word Range / InlineShapes path beginning at `0x004BE6AE` and continuing through `Range.Get_InlineShapes` / `InlineShapes.AddPicture` at `0x004BE6C7` / `0x004BE6DB`.
+
+This tightens the filename boundary: the string-list item is converted from Delphi UnicodeString to WideString before it is handed to the Word automation picture-insertion path. It supports the expected wide/BSTR-style COM string boundary, but it does **not** prove that the path names a valid JPEG, that the JPEG contains the expected signer pixels, or that LibreOffice's Writer adapter creates the corresponding visible graphic. Do not treat this conversion thunk as a signData payload decoder.
+
+The same run's additional field-refresh windows preserve the separate count/indexed-read pattern: Count is dispatched through slot `+0x14`, indexed retrieval through slot `+0x0C`, and the returned string is converted before the picture insertion call. These are observed interface dispatches; the class identity of the list receiver is still not established by this trace alone.
+
+## 7. Current-head validation snapshot
+
+The new evidence above was produced on `ca066569bcb2da7cd77b0eb9d9d39af5e06c4b1a`, not on the older `74ab6f4` head listed in section 5. On the current head, the latest observed workflow state is:
+- Word field print-refresh trace run `52579634234`: success; artifact `18169603084`.
+- WordXP COM helper trace run `52579634087`: success; artifact `18169187204`.
+- Explicit FieldId contract trace run `52579636485`: success; artifact `18170146038`.
+- WordXP document dispatch trace run `52579634137`: success; artifact `18168333591`.
+- TWordViewer VMT slot trace run `52579634131`: success; artifact `18167379478`; its concrete-class slot dump still contains unresolved/non-file-backed slot targets, so it does not close the parent/VMT dispatch question.
+- Signature image contract tests run `52579634096`: success.
+- Python bridge run `52579634120`: success.
+- LibreOffice UNO integration run `52579636535`: success.
+- XML field trace run `52579634280`, ImageEnIO helper crosswalk run `52579636661`, and StrToAlign/Range-bound trace run `52579634092` were still in progress at the time of this snapshot; their results must be recorded only after completion.
+- Debian package and Ubuntu 26.04 offline installer runs `52579634069` and `52579637115`: skipped by design.
+
+No production code was changed. No package, installer, Release, or merge was performed.
