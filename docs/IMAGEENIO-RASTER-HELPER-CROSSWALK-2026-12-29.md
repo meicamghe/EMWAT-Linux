@@ -234,3 +234,9 @@ The helper still builds nested dynamic arrays and line-fragment records consumed
 
 - `GetCaptionItemFont` enumerates XML fields and explicitly selects fields whose property at the traced accessor is the literal `signText`; it then obtains caption/font metadata and invokes the ImageEnIO/Canvas processing path. The `ProcessWords` line-wrap and Canvas text-measurement path therefore renders the signature's `signText` caption onto the signature image. It is not the main letter-body text layout or Writer paragraph renderer.
 - The raw SignData image loading, `signText` caption selection, ProcessWords wrapping/drawing, and Word InlineShapes insertion are separate stages. A Linux implementation must preserve those boundaries rather than treating the entire letter body as one rasterization target.
+
+
+### Linux staging ordinal semantics
+
+- `StagedExternalParameterSegment.segment_index` is the accepted-path ordinal after the native `UStrLen >= 0x400` gate; `source_segment_index` preserves the original position in the ampersand-split source string. The staging code skips undersized segments and increments the accepted ordinal only for retained payloads.
+- `build_staged_writer_graphic_updates` correctly uses `segment_index` for occurrence matching. The contract test now explicitly covers a staged item with `source_segment_index=1` and `segment_index=0`, preventing future confusion between source position and accepted-image order. No production behavior changed in this clarification.
