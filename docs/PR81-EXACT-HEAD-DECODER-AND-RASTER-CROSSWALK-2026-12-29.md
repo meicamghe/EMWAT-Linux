@@ -87,3 +87,13 @@ These checks narrow the COM/VMT uncertainty but do not change the remaining Sign
 - The artifact includes the Range-scoped Word insertion sequence and WordXP Document.Content/Paragraphs interface call windows. These do not replace the already established Office 10 Range.Get_InlineShapes/AddPicture typelib crosswalk and do not resolve the generated-JPEG-to-Writer-anchor join.
 
 At the latest poll on this source head, the XML field trace was 13/36 steps (active: IXMLFieldType/IXMLAttributeType accessors), ImageEnIO was 8/18 (active: separate `letterImages` file-generation pipeline), and StrToAlign/Range had completed successfully. These progress figures refer to the source-head workflows, not the subsequent documentation commit.
+
+## Exact-head ImageEnIO/VCL rerun — run `52587143772`
+
+- Source head: `8df4a08838e7c199f8a9cd75890cd8edb2316d4b`; run completed successfully across all 19 steps and uploaded artifact `18171354898`.
+- The expanded trace rechecked the ImageEnIO imports, `ProcessWords` canvas helpers, the native `letterImages → SeparteImages → CreateImageFile/PrintWordDoc` route, and the VCL/RTL symbol/VMT candidates.
+- The separate `letterImages` path remains distinct: `SeparteImages` consumes its own input and collection, then `CreateImageFile` calls the `0x004735D0` wrapper. The companion StrToAlign artifact identifies that wrapper as Base64 unit finalization, not Base64Decode. The `.jpg`-like filename suffix and the `PrintWordDoc` stream-like write do not prove the actual byte format or a SignData JPEG association.
+- The expanded VMT scans still find no verified `TStringList`/`TStrings` VMT and no verified `TBitmap`, `TCanvas`, `TCustomCanvas`, or `TFont` VMT. Therefore list slot `+0x3C`, bitmap slot `+0x6C`, Canvas draw slot `+0x90`, and ImageEn dynamic selector `-20` remain unresolved. Candidate bytes belonging to `TfrmSimpleImageEditor` are not accepted as a `TStringList` VMT.
+- This successful static trace does not establish pixel output, font/DPI parity, or a signer-specific Writer anchor. No production rasterizer or graphic mutation is enabled.
+
+At the subsequent poll, the XML field trace from the same source head remained in progress at 16/36 steps, with the native Word field-to-InlineShape update pipeline active. Its final result is still required to reconcile the generated JPEG list with the AddPicture filename list.
