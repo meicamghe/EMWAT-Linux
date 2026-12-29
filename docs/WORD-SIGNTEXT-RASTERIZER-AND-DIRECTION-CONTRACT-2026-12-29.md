@@ -202,3 +202,17 @@ The targeted XML-class VMT snapshot artifact 18120870462 records separate concre
 The snapshot exposes method-table/field-table pointers and the concrete class names, but it is a bounded VMT-head dump, not a semantic mapping of each accessor to its caller. The two TXMLFieldType instances are in different object graphs and must not be collapsed into one global class/slot assumption. The XML field contract workflow is still tracing IXMLFieldType/IXMLAttributeType property accessors and the WordConfig/WordRequest assignment path; the final Range bounds/AddPicture argument-preparation step is still running at the time of this note.
 
 This narrows the class-identity side of the FieldId investigation but does not yet prove which XML field instance feeds the active Word field consumer, whether a given FieldId is populated in the loaded document, or how it reaches the signature-image insertion Range.
+
+
+## FieldId XML getter/setter key discrepancy — newly isolated
+
+The successful FieldId DOM crosswalk artifact from run 52464712927 (`18119704441`) exposes a potentially material XML contract inconsistency in both compiled object graphs. This is a static call-boundary finding, not yet proof of a runtime defect:
+
+| Object graph | TD32 getter symbol | Attribute key passed by getter | TD32 setter symbol | Attribute key passed by setter |
+|---|---|---|---|---|
+| WordConfig / WordResponseXML | `TXMLAttributeType.Get_FieldId` at `0x00479200` | `type` (literal at `0x00479278`) | `TXMLAttributeType.Set_FieldId` at `0x00479284` | `fieldId` (literal at `0x0047932C`) |
+| WordRequest / GScanPreview | `TXMLAttributeType.Get_FieldId` at `0x0061AFD0` | `type` (literal at `0x0061B048`) | `TXMLAttributeType.Set_FieldId` at `0x0061B054` | `fieldId` (literal at `0x0061B0FC`) |
+
+For both getters, the receiver is passed with the `type` literal to the shared XML helper thunk at `0x0044B4C0`. For both setters, the incoming string is prepared against the `fieldId` literal, then the XML attribute node is written through its VMT slot `+0x50`. The same key mismatch is duplicated in the WordConfig and WordRequest implementations, so it is unlikely to be a one-off disassembly boundary error.
+
+Do not silently normalize this as a Linux implementation detail. Before implementing the XML contract, establish whether the getter symbol is stale/misnamed, whether the schema intentionally aliases `FieldId` to `type`, or whether the native binary contains a getter/setter defect. The literal keys are unambiguous in the traced code; the semantic intent is not. A regression should separately cover reading a `fieldId` attribute, reading a `type` attribute, and round-tripping through the native getter/setter contract. This finding is adjacent to XML field selection but does not yet prove that it causes the missing signature image.
