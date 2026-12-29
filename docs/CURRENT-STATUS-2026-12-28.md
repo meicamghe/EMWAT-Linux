@@ -258,7 +258,7 @@ The 2026-12-28 native signData raster trace was also corrected: `ProcessWords` i
 Source branch: `fix/signature-sign-data-path-contract-20261219`  
 PR: #81 (open, Draft)  
 Code/test head for the CI results below: `22ece6c215cf49d5ab370207428bf11906d6ab54`  
-Status-document checkpoint commit: `f77628a6b4de2978a39657a2167a6614e9b635d9`
+Subsequent commits through `e5f17a65623ec1ce227ad228e4a32e8ce0269281` are documentation/comment-only; the latest PR head is `e5f17a65623ec1ce227ad228e4a32e8ce0269281`.
 
 ### Signature path identity closed at the native filename boundary
 
@@ -289,8 +289,16 @@ On head `22ece6c215cf49d5ab370207428bf11906d6ab54`:
 - Explicit FieldId contract trace: success.
 - FieldId DOM crosswalk: success.
 - Word field print-refresh trace: success.
-- StrToAlign/Range-bound trace, signature XML trace, ImageEnIO helper crosswalk, and WordXP COM helper trace: in progress.
-- LibreOffice UNO integration: pending.
+- StrToAlign/Range-bound trace: success.
+- ImageEnIO helper crosswalk: success.
+- WordXP COM helper trace: success.
+- Signature XML field trace: in progress.
+- LibreOffice UNO integration: cancelled before a job was created (no test result).
 - Debian package and Ubuntu 26.04 offline installer: skipped.
 
 No merge, rebase, Debian package, offline installer, or Release was performed. The PR compare remains diverged (ahead 1089, behind 1); do not merge or rebase automatically.
+
+
+### Follow-up CI refresh
+
+The ImageEnIO helper crosswalk and WordXP COM helper trace subsequently completed successfully (runs `52473939823` and `52473939909`). The StrToAlign/Range-bound trace also completed successfully (run `52473940028`). The XML field trace remains in progress (run `52473940144`). LibreOffice UNO integration run `52473939860` was cancelled before a job was created, so it has no pass/fail result. PR #81 remains open Draft; latest head `e5f17a65623ec1ce227ad228e4a32e8ce0269281`, compare status diverged, ahead 1092 / behind 1, GitHub currently reports mergeable=true. No rebase or merge was performed.
