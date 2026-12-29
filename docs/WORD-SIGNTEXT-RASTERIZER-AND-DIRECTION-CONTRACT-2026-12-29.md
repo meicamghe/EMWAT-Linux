@@ -1,0 +1,93 @@
+# Native signText rasterizer and direction contract — 2026-12-29
+
+## Provenance
+
+- PR: #81
+- Analysis source: GitHub Actions artifacts from the exact PR head `61325236ced51068954e523046f6bff2c7db4d56`
+- ImageEn helper crosswalk artifact: `18117923961`
+- StrToAlign / ProcessWords artifact: `18118179067`
+- Word field refresh artifact: `18118382819`
+- Explicit FieldId trace artifact: `18118608240`
+- FieldId DOM crosswalk artifact: `18118806352`
+- XML VMT head artifact: `18118917835`
+- WordXP COM helper artifact: `18119231682`
+
+These are static PE/TD32 and import-table traces. They establish code paths and call contracts, not pixel parity or runtime behavior on Linux.
+
+## TDirection enum — corrected mapping
+
+The Delphi RTTI record at VA `0x004B09B8` identifies `TDirection` with the explicit enum names and order:
+
+1. `dUknown` (native ordinal 0; spelling as stored in RTTI)
+2. `dRTL` (native ordinal 1)
+3. `dLTR` (native ordinal 2)
+
+The caption item record RTTI at VA `0x004B08AC` reports a 0x20-byte record:
+
+| Offset | Field |
+|---:|---|
+| 0x00 | fontNameRTL |
+| 0x04 | fontNameLTR |
+| 0x08 | fontStyleRTL |
+| 0x0C | fontStyleLTR |
+| 0x10 | fontSizeRTL |
+| 0x14 | fontSizeLTR |
+| 0x18 | Align |
+| 0x19 | VAlign |
+| 0x1C | trailing field / not yet identified |
+
+Consequently, direction value 1 selects the RTL font/style/size triplet; value 2 selects the LTR triplet. Unknown value 0 follows the non-RTL branch in the Linux resolver and defaults to LTR. The earlier direction=2→RTL change was incorrect and has been reverted. The Linux resolver and regressions now use the RTTI enum mapping. Do not treat an arbitrary field index or image index as a TDirection without a proven caller-side conversion.
+
+## Native rasterizer path: ProcessWords
+
+TD32 procedure `ProcessWords` begins at `0x004C4DBC` and ends at `0x004C5CDB`.
+
+The trace establishes the following sequence:
+
+1. Read the document/page scale inputs and compute the floating-point scale passed through the ProcessWords path.
+2. Construct an ImageEnIO object through the import thunk `0x004B02FC` (IAT target `0x00630ED0`, ImageEnIO TImageEnIO constructor).
+3. Construct a VCL TBitmap through `0x00404614`.
+4. Attach that bitmap to ImageEnIO through `0x004B031C` (IAT `0x00630EC0`, `TImageEnIO.SetAttachedBitmap`).
+5. Invoke a Delphi dynamic-method dispatcher at `0x00401140` with selector `SI=0xFFEC` and the image path. The current trace does not resolve this selector to a named ImageEn method; do not label it `LoadFromFileAuto` without resolving the selector.
+6. Obtain the canvas from the bitmap through `0x00404654` (`TBitmap.GetCanvas`).
+7. Iterate the parsed caption/word structures. The routine calls `GetCaptionItems` at `0x004C2B20`, obtains a canvas/font, sets the font through `0x00404574` (`TCanvas.SetFont`), measures text with `0x00404564` (`TCustomCanvas.TextWidth`) and `0x0040455C` (`TCustomCanvas.TextHeight`), and emits text using the canvas VMT slot `+0x90` (the call site prepares x/y and the text pointer).
+8. The loop accumulates measured word widths and line heights. Horizontal placement branches on the parsed alignment value; vertical placement accumulates the measured text height and uses `TWrapRecord.TotalHieght` at `0x004D2EB4` for line-height totals.
+9. Set output image DPI through `0x004B0304` (IAT `0x00630ECC`, `TIOParamsVals.SetDpi`).
+10. Save the final raster through `0x004B030C` (IAT `0x00630EC8`, `TImageEnIO.SaveToFileJpeg`).
+
+The rasterizer is therefore a real VCL Canvas text-layout and bitmap pipeline. A substitute that only inserts the original image, or only paints one caption string, is not equivalent.
+
+## Separate EmbedTextToImage resolution helper
+
+`TWordViwer.EmbedTextToImage` at `0x004C436C` is a separate helper called by `GetCaptionItemFont`. Its traced calls are:
+
+- `0x004AFE88` → `GEAR32PD.DLL!IG_load_file`
+- `0x004AFF08` → `GEAR32PD.DLL!IG_image_resolution_get`
+- `0x004AFF10` → `GEAR32PD.DLL!IG_image_resolution_set`
+- `0x004AFEB8` → `GEAR32PD.DLL!IG_image_delete`
+
+It converts image resolution values using the 80-bit constants 39.37 and 0.3937, then sets the native resolution mode to 3. This helper is about reading/updating image resolution and releasing the GEAR image handle; the actual caption text measurement and painting occur in ProcessWords.
+
+## Separate letterImages TIFF pipeline
+
+The `letterImages` work is in `EmwatDocPrintHandlerUnit`, through `CreateTiff.SeparteImages` and `PrintWordDoc` (including the helper at `0x004A0A68`). It is not the `signData` ImageEnIO/JPEG rasterizer. Keep the two paths separate in code, tests, and per-document temporary storage.
+
+## Linux implementation consequences
+
+- Use the actual enum values: Unknown=0, RTL=1, LTR=2.
+- Preserve the 0x20-byte caption-item field ordering and distinguish it from the separate 8-byte parsed word/line structures consumed by ProcessWords.
+- Implement measurement with the active font and actual target image DPI; do not approximate TextWidth/TextHeight with character counts.
+- Reproduce alignment, vertical alignment, line-height accumulation, and per-word positioning before enabling final signature image replacement.
+- Keep the dynamic-method selector `0xFFEC` unresolved until the correct class/import slot is traced.
+- Keep exact Word Range / Writer anchor mapping and two-document isolation as separate acceptance checks.
+- Production Writer graphic mutation remains fail-closed until raster output and anchor association are validated.
+
+## Still open
+
+1. Resolve the `SI=0xFFEC` dynamic-method selector from the concrete ImageEnIO class/import table.
+2. Recover the exact numeric constant at ProcessWords `0x004C5BA4` and its unit semantics.
+3. Recover the precise Align and VAlign enum value names/order and confirm the horizontal branches.
+4. Implement a deterministic native-equivalent rasterizer and compare output dimensions, DPI, baseline, line wrapping, and pixels against Windows captures.
+5. Prove the resulting JPEG is inserted into the correct Word Range/Writer anchor for each signer without cross-document leakage.
+
+No package, offline installer, merge, or release was created by this trace.
