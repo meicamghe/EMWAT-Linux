@@ -65,6 +65,15 @@ jobs:
                   out.write_bytes(zf.read(member))
                   print(f"Extracted {member} -> {out} ({out.stat().st_size} bytes)")
           PY
+      - name: Trace TCanvas slot 0x90 internal GDI helper chain
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p sign-data-imageenio-trace
+          for target in 0x50961300 0x50963278 0x5096FA04; do
+            addr=${target#0x}
+            python tools/trace_pe_target.py package-input/vcl230.bpl "${target}" "sign-data-imageenio-trace/VCL230-internal-${addr}.md" 1800 ret
+          done
       - name: Resolve external VMT target ownership across archived PE modules
         shell: bash
         run: |
