@@ -77,3 +77,13 @@ No production change is justified by these traces alone. Keep automatic Writer g
 - TWordViewer VMT run `52585512309`, artifact `18173220491`, confirms the class-name bytes `TWordViwer` at VMT candidate `0x004B10A4` and instance size `0x11C`. Its raw slot `+0x38` target remains `0x0F7C0000`, outside the file-backed PE image. The proposed parent candidate at `0x0062EEA4` has inconsistent/non-VMT field values and is not accepted as a verified parent VMT. No method is assigned to slot `+0x38`.
 
 These checks narrow the COM/VMT uncertainty but do not change the remaining SignData decoder, rasterizer, or Writer-anchor blockers above.
+
+## Exact-head StrToAlign/Range rerun — run `52587143976`
+
+- Source head: `8df4a08838e7c199f8a9cd75890cd8edb2316d4b`; run succeeded and uploaded artifact `18173191596`.
+- The artifact re-captures the full `GetCaptionItemFont` body and its `StrToAlign` call boundary. In the native SignData loop, the value returned from helper `0x004BFDB0` is passed to helper `0x00401260`; the returned integer is compared with `0x400`, and only the accepted branch passes that same value to `0x004C17CC` for temporary-file creation.
+- This establishes the ordering of the native gate relative to `0x004BFDB0` and `0x004C17CC`. The semantic identity of `0x00401260` and the complete transform performed by `0x004BFDB0` are not established by this artifact alone. In particular, do not assume the comparison is byte length or UTF-16 code-unit length until the helper crosswalk confirms it.
+- The XML workflow on this head also traces `0x00401260` and `0x004BFDB0`; that workflow is still running. Its results are required before changing the Python gate or decoder.
+- The artifact includes the Range-scoped Word insertion sequence and WordXP Document.Content/Paragraphs interface call windows. These do not replace the already established Office 10 Range.Get_InlineShapes/AddPicture typelib crosswalk and do not resolve the generated-JPEG-to-Writer-anchor join.
+
+At the latest poll on this source head, the XML field trace was 13/36 steps (active: IXMLFieldType/IXMLAttributeType accessors), ImageEnIO was 8/18 (active: separate `letterImages` file-generation pipeline), and StrToAlign/Range had completed successfully. These progress figures refer to the source-head workflows, not the subsequent documentation commit.
