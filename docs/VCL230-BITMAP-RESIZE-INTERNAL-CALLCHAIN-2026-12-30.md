@@ -67,3 +67,15 @@ No production code changed. No package, installer, merge, or Release was perform
 ## Procedure-boundary correction (2026-12-30)
 
 The earlier label `ResizeBitmapCanvas` for `0x004C4D64` is withdrawn. The exact TD32 symbol-index/procedure artifact identifies that entry as `TWordViwer.ClearClipboard`. The raw VMT-pointer scan separately reports a `ResizeBitmapCanvas` pointer at `0x004C4D58`; this may be an adjacent entry/alias, but that relationship is not yet established. The bitmap VMT +0x6C target behavior remains accurately described above, but its semantic method name and dimension interpretation are intentionally left unresolved until the exact `0x004C4D58` entry trace is available.
+
+
+## Stream-backed bitmap state correction — artifact 18213819248 (2026-12-30)
+
+The completed VCL230 helper artifact from workflow run `52688010481` changes the interpretation of one helper in the chain above:
+
+- `0x5096646C` is not an opaque cleanup helper. Its thunk resolves through VCL230 IAT `0x50BEDB84` to `rtl230.bpl!System.Classes.TStream.SetPosition(Int64)`.
+- At `0x50976F49–0x50976F50`, the code pushes two zero DWORDs and calls that thunk on the stream-like pointer at `[bitmap-state+0x6C]`. Under the Delphi Win32 Int64 argument ABI, these are a zero 64-bit position. The operation therefore resets that stream's position to zero.
+- The code then temporarily clears bitmap instance fields `+0x10` and `+0x14`, and invokes the bitmap VMT slot `+0x5C` with the same stream pointer at `[bitmap-state+0x6C]`; the saved fields are restored in the cleanup/finally path.
+- The candidate TBitmap VMT `0x5096C698` maps slot `+0x5C` to `0x50977328`. The first instructions at that target call a virtual method on the stream and then the VCL IAT thunk `0x50966464`, which resolves to `TStream.GetPosition`. This is consistent with a stream-consuming bitmap operation (likely the inherited/overridden LoadFromStream path), but the exact method name is not proven by TD32 and remains a candidate pending the targeted body/caller trace.
+
+Accordingly, the earlier wording that `0x50976F28` calls `TStream.SetPosition` as a generic resource cleanup is withdrawn. It rewinds the stream before the bitmap slot `+0x5C` dispatch. This materially strengthens the evidence that the VCL bitmap state update consumes an existing stream; it still does not establish exact pixel decoding, alpha/color conversion, dimensions, or Linux parity. Keep `0x004C4D58` procedure identity and the two caller-supplied values unresolved until the exact TD32 run completes.
