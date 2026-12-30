@@ -9,13 +9,13 @@
 
 ## Application entry
 
-The application helper `ResizeBitmapCanvas` is bounded at `0x004C4D64`; its only direct callsite is `ProcessWords` at `0x004C533D`. The helper obtains the bitmap Canvas, performs two Canvas-state dispatches, and invokes bitmap VMT slot `+0x6C` at `0x004C4D9E`.
+The exact TD32 symbol at `0x004C4D64` is `TWordViwer.ClearClipboard` (`0x004C4D64–0x004C4DB9`), and its only direct callsite is `ProcessWords` at `0x004C533D`. This procedure obtains the bitmap Canvas, performs two Canvas-state dispatches, and invokes bitmap VMT slot `+0x6C` at `0x004C4D9E`. The separate address `0x004C4D58` has been labelled `ResizeBitmapCanvas` by a raw VMT-pointer scan, but its exact procedure boundary and relation to the `ClearClipboard` entry are not yet reconciled; a dedicated exact-entry trace has been added to the workflow.
 
 The candidate VCL230 `TBitmap` VMT is `0x5096C698`, and its `+0x6C` entry points to `0x50978410`. This VMT is a raw-layout candidate, not TD32-symbol verified.
 
 ## Target behavior and internal calls
 
-The target `0x50978410` receives the bitmap in EAX, one requested dimension in EDX, and the other in ECX. It calls `0x50976F28`, reads the bitmap state record through `[self+0x28]`, and compares the requested values against record offsets `+0x1C` and `+0x20`. If both match, it returns without the update branch.
+The target `0x50978410` receives the bitmap in EAX, one requested value in EDX, and the other in ECX. It calls `0x50976F28`, reads the bitmap state record through `[self+0x28]`, and compares the two values against record offsets `+0x1C` and `+0x20`. If both match, it returns without the update branch. Although the surrounding call site is reached from `ProcessWords`, do not call this operation a resize or assign the two values as width/height until the `0x004C4D58` entry and VMT method identity are reconciled.
 
 If either differs, it copies a 21-DWORD state record from `[record+0x18]`, stages the two requested values into the temporary record, and calls `0x50976320`. It then invokes bitmap VMT slot `+0x10`.
 
@@ -34,7 +34,7 @@ These callframes show that the slot is not merely assigning two integer fields: 
 
 `0x50976F28` checks fields in the bitmap state record at offsets `+0x08`, `+0x14`, and `+0x6C`. When the latter pointer is nonzero and the earlier checks permit the branch, it calls `0x5096646C` with two zero arguments. It then saves the bitmap object's fields at `+0x10` and `+0x14`, temporarily clears both, invokes bitmap VMT slot `+0x5C` with the pointer at state-record offset `+0x6C`, and restores the saved fields in its cleanup path.
 
-This is consistent with a guarded state/resource transition before bitmap resizing, but it does not identify the resource as a pixel buffer, device context, palette, or scanline allocation. Those labels remain unproven.
+This is consistent with a guarded state/resource transition around the bitmap operation, but it does not identify the resource as a pixel buffer, device context, palette, or scanline allocation. Those labels remain unproven.
 
 ## What this adds to the rasterizer model
 
@@ -42,7 +42,7 @@ The chain now establishes:
 
 ```text
 ProcessWords
-  → ResizeBitmapCanvas (0x004C4D64)
+  → TWordViwer.ClearClipboard (0x004C4D64; caller/argument semantics still under review)
   → candidate TBitmap VMT +0x6C
   → 0x50978410
       → 0x50976F28 (guarded state cleanup)
@@ -62,3 +62,8 @@ This is materially deeper than a two-dimension setter hypothesis. It still does 
 3. Correlate the resulting bitmap dimensions/state with `ProcessWords`'s width, DPI, and line-layout inputs before implementing any Linux rasterizer.
 
 No production code changed. No package, installer, merge, or Release was performed.
+
+
+## Procedure-boundary correction (2026-12-30)
+
+The earlier label `ResizeBitmapCanvas` for `0x004C4D64` is withdrawn. The exact TD32 symbol-index/procedure artifact identifies that entry as `TWordViwer.ClearClipboard`. The raw VMT-pointer scan separately reports a `ResizeBitmapCanvas` pointer at `0x004C4D58`; this may be an adjacent entry/alias, but that relationship is not yet established. The bitmap VMT +0x6C target behavior remains accurately described above, but its semantic method name and dimension interpretation are intentionally left unresolved until the exact `0x004C4D58` entry trace is available.
