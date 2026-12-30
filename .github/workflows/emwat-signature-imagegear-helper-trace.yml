@@ -109,6 +109,10 @@ jobs:
             python tools/scan_pe_pointer_refs.py analysis-input/EmwatMethods.bpl1 "0x$target" "sign-data-imageenio-trace/import-refs-$target.md"
           done
           python tools/trace_pe_target.py analysis-input/EmwatMethods.bpl1 0x004C4DBC sign-data-imageenio-trace/ProcessWords-call-boundary.md 1200 ret
+          # Resolve exact TD32 procedure boundaries for the adjacent 0x004C4D58/0x004C4D64 entries;
+          # raw VMT pointer scans alone are insufficient to distinguish a method entry from an interior address.
+          python tools/trace_td32_procedure.py analysis-input/EmwatMethods.bpl1 0x004C4D58 sign-data-imageenio-trace/TD32-procedure-004C4D58.md --skip-data
+          python tools/trace_td32_procedure.py analysis-input/EmwatMethods.bpl1 0x004C4D64 sign-data-imageenio-trace/TD32-procedure-004C4D64.md --skip-data
           python tools/trace_pe_target.py analysis-input/EmwatMethods.bpl1 0x00401140 sign-data-imageenio-trace/ProcessWords-image-loader-helper-00401140.md 900 ret
           python tools/trace_td32_callers.py analysis-input/EmwatMethods.bpl1 0x00401140 sign-data-imageenio-trace/ProcessWords-image-loader-helper-callers-00401140.md
           python tools/trace_pe_target.py analysis-input/EmwatMethods.bpl1 0x00431400 sign-data-imageenio-trace/WordDocument-Range-noargs-wrapper.md 500 ret
