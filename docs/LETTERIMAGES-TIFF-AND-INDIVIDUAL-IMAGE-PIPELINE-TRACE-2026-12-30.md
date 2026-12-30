@@ -28,18 +28,18 @@ Together these establish a Word-to-TIFF conversion path in the `letterImages` pr
 The same `SeparteImages` routine also parses/collects the incoming image items and iterates the resulting collection. Its item-processing path reaches `CreateImageFile` (`0x004A0BA8–0x004A0DCB`).
 
 - `CreateImageFile` constructs/uses a per-item processing path and calls `PrintWordDoc` at `0x004A0C96`.
-- The `PrintWordDoc` helper is TD32-labelled `Createtiff.PrintWordDoc(UnicodeString)`; it converts the Unicode input to an AnsiString and dispatches through an as-yet-unresolved helper-object VMT slot `+0x10`.
+- The `PrintWordDoc` helper is TD32-labelled `Createtiff.PrintWordDoc(UnicodeString)`. The separate procedure trace in `WORD-SIGNTEXT-IMAGEENIO-AND-LETTERIMAGES-PATH-SEPARATION-2026-12-28.md` resolves it as a raw string-buffer-to-file writer: it constructs a VCL file stream with mode `0xFF00`, obtains the UnicodeString byte length and data pointer, writes the buffer through the stream virtual method at `+0x10`, then releases the stream. It is not an ImageEnIO encoder. The exact payload/container format remains unproven.
 - The output suffix constant used by `CreateImageFile` is `.jpg` at `0x004A0DE8`.
 - The caller checks generated output paths with a file-existence helper before accepting the item collection.
 
-The trace therefore supports a separate per-item image-file path alongside the TIFF conversion path. The exact input encoding/container contract and the helper class behind VMT slot `+0x10` remain unresolved; the helper name alone is not proof of a particular codec.
+The trace therefore supports a separate per-item image-file path alongside the TIFF conversion path. The exact input encoding/container contract remains unresolved. In particular, the `.jpg` suffix does not prove that the bytes are JPEG-encoded.
 
 ## What remains open
 
 1. Whether the TIFF output contains multiple pages and how its page index/count are exposed.
 2. The downstream reader and UI event handlers for the left/right arrows.
 3. Whether separately generated `.jpg` files are shown as an image sequence, embedded into the document, or used in another display path.
-4. The exact decoder/helper behind `PrintWordDoc` VMT slot `+0x10`.
+4. The exact payload/container format written by `PrintWordDoc` and how that file is subsequently consumed.
 5. The corresponding Linux display behavior and fixture parity.
 
 Do not infer page navigation or image ordering from the loops in `SeparteImages`; those loops describe processing order, not necessarily presentation order.
