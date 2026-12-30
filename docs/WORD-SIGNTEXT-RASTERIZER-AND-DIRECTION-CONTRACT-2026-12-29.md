@@ -546,3 +546,12 @@ This is a renderer feasibility check only, not a native-equivalence result:
 - It does not verify actual glyph pixels, Persian shaping/bidi parity, or a segment-to-Word/Writer occurrence join.
 
 Therefore Draw remains a viable experimental compositing backend, but it is not enabled as the production `rasterized_path` producer. Automatic SignData image replacement remains gated. The feasibility test and its limitations are explicitly retained rather than overstated.
+
+
+## 2026-12-30 exact procedure-boundary correction
+
+The earlier summary in this document that called `0x004C4D64` the `ResizeBitmapCanvas` helper is withdrawn. The exact TD32 procedure artifact identifies `0x004C4D64–0x004C4DB9` as `TWordViwer.ClearClipboard`; `ProcessWords` calls this entry at `0x004C533D`. Within that body, the candidate bitmap VMT slot `+0x6C` is invoked at `0x004C4D9E` and resolves in VCL230 to raw target `0x50978410`.
+
+A separate raw VMT-pointer scan reports `ResizeBitmapCanvas` at `0x004C4D58`. The exact procedure entry and its relationship to the `ClearClipboard` symbol have not yet been reconciled. Consequently, the raw target's state-comparison/copy behavior is valid evidence, but it must not be described as a proven resize operation or width/height setter. The dedicated exact-entry trace has been added to the ImageEnIO helper workflow.
+
+The source of the two integer values passed through this bitmap call also remains semantically unresolved; do not infer width/height until the caller frame and `0x004C4D58` boundary are reconciled.
