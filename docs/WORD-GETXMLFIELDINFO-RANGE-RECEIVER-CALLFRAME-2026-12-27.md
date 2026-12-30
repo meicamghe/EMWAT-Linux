@@ -58,28 +58,24 @@ The follow-up `range-addpicture-arguments` trace on source head `86c35fbabf135d2
 The source value `[EBP-0x60]` is still not semantically resolved. It is populated by a nested interface/property chain earlier in `GetXmlFieldInfo`; do not identify it as `Field.Result.Start`, `Field.Result.End`, or a document offset until that receiver chain is crosswalked. The old `Field.Result.Start - 42` interpretation remains withdrawn. This trace only establishes the arithmetic and OleVariant types of the actual Range arguments.
 
 The `AddPicture` frame remains independently proven: three `EmptyParam` OleVariants, the generated JPEG path as FileName, `Range.Get_InlineShapes`, `InlineShapes.AddPicture`, and returned `InlineShape.Select`.
-## Exact source of the numeric Range-bound value at 0x004BE8E0
+## Correction — numeric Range-bound provenance remains unresolved
 
-The value in `[EBP-0x60]` immediately before the direct `_Document.Range` call at `0x004BE8E0` is now identified as **`Word.Field.Result.End`**. The receiver chain is separate from the `Document.Paragraphs → TabStops` branch traced elsewhere in this overloaded routine; the stack slot is reused across branches, so its earlier Paragraphs-chain interpretation must not be applied to this call site.
-
-Call-frame evidence:
-
-1. `GetXmlFieldInfo` saves its `ECX` interface argument in `[EBP-0x08]` at `0x004BCABC`.
-2. Both active callers supply that argument from `Wordxp.Fields.Item(index)`: `GetCaptionItemFont` at `0x004C2316–0x004C2329` returns the item into `[EBP-0x114]`, then passes it in `ECX`; `WordAppDocumentBeforeClose` at `0x004CCCB0–0x004CCCC9` returns the item into `[EBP-0x10]`, then passes it in `ECX`.
-3. The typed receiver is therefore `Wordxp.Field` (IID `0002092F-0000-0000-C000-000000000046`). At `0x004BE81F`, `[EBP-0x08]` is called through slot `+0x40`, which the WordXP Field typelib identifies as `Field.Get_Result`.
-4. The returned interface is a Word `Range` (IID `0002095E-0000-0000-C000-000000000046`). At `0x004BE832`, its slot `+0x34` is `Range.Get_End`.
-5. The returned integer is stored at `[EBP-0x60]`; immediately after the getter, the code derives two OleVariants from it: `n+1` at `0x004BE83A–0x004BE843` and `n-0x2A` at `0x004BE877–0x004BE882`.
-
-Thus `n = Field.Result.End` is proven by the exact receiver chain, not inferred from field enumeration or image ordering:
+The earlier paragraph in this document that labels the scalar at `[EBP-0x60]` as `Word.Field.Result.End` is withdrawn. The later receiver crosswalk below identifies a different nested interface path in the relevant procedure:
 
 ```text
-Wordxp.Fields.Item(index)
-  → Wordxp.Field.Get_Result
-  → Wordxp.Range.Get_End
-  → n
+_Document.Paragraphs
+  → Paragraphs.Get_TabStops
+  → TabStops.Get_Parent
+  → Paragraph.Get_Range
+  → unresolved Range/interface calls
+  → scalar stored in the reused local
 ```
 
-The direct `_Document.Range` call at `0x004BE8E0` receives the two staged OleVariants in the same stack order established by the generated one-argument `TWordDocument.Range` wrapper at `0x004314D0`: the wrapper pushes its explicit `EDX` argument after the optional second argument (`EmptyParam`), then pushes the document receiver. Matching that wrapper's order to the direct call establishes `Start = n+1` and `End = n-0x2A` (with `n = Field.Result.End`). Microsoft documents the formal order as `Range(Start, End)`. This is a reversed pair (`Start` exceeds `End` by 43); Word's exact normalization/returned insertion point for this direct COM call still needs runtime confirmation. Do not silently normalize it in Linux code. The prior `Field.Result.Start - 42` hypothesis is superseded and withdrawn. Microsoft documents `Document.Range(Start, End)` and separately documents that setting `Range.Start` beyond `Range.End` collapses End to Start, while setting End below Start collapses Start to End. Those property rules do not by themselves establish which normalization order `Document.Range` uses during construction; this is why the effective insertion point remains a Windows Word runtime-validation item. References: https://learn.microsoft.com/en-us/office/vba/api/word.document.range ; https://learn.microsoft.com/en-us/office/vba/api/word.range.start ; https://learn.microsoft.com/en-us/office/vba/api/word.range.end.
+The `Paragraphs` / `TabStops` crosswalk is based on the WordXP method order and the actual sequence of indirect calls. The remaining `+0x28`, `+0x88`, and `+0x28` receiver methods are not yet identified. Until those receivers are resolved, the scalar must not be labelled as `Field.Result.End`, `Field.Result.Start`, or a document offset.
+
+The earlier interpretation of the `[EBP-0x08]` call at `0x004BE81F` as `Field.Get_Result` is also not retained as a final conclusion: it conflicts with the later nested-interface crosswalk and requires a fresh exact-head caller/receiver reconciliation. The fact that `GetXmlFieldInfo` is called with a Word Fields item in one caller is not sufficient by itself to identify every reused local and every nested receiver in all branches.
+
+The direct call at `0x004BE8E0` remains a `_Document.Range` dispatch through slot `+0x2C8`. The two staged OleVariants are still known to be integer-valued, one derived as `n+1` and the other as `n-0x2A`; their formal Start/End order and the effective Word insertion position remain unresolved. Do not normalize the pair or use either value to select a Writer anchor until the exact COM call-frame and Word runtime behavior are independently established.
 
 ## Superseding correction — TWordDocument.Range wrapper is one-argument
 
