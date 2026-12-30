@@ -59,3 +59,20 @@ The provisional statement above that the `GetXmlFieldInfo` receiver at `[EBP-0x0
 The `GetXmlFieldInfo` prologue stores EDX at `[EBP-0x04]`; at `0x004BE8E0` that exact receiver is dispatched through `_Document` slot `+0x2C8`. The same receiver is used for `_Document.Protect` elsewhere in the procedure, and the `TWordDocument.Range` wrappers dispatch the underlying `_Document` interface through the same slot. Thus the `0x004BE8E0` call is a `_Document.Range` call. The old uncertainty about whether this receiver was an unrelated interface is withdrawn.
 
 This does not resolve the second Range-bound value: the separate `[EBP+0x1C]` XML-interface path remains distinct from the `Field.Result.End + 1` Start-bound source. Nor does it establish Word's runtime normalization of the resulting range or the final Word InlineShape-to-Writer graphic occurrence join. The Windows diagnostic remains necessary for runtime Range behavior.
+
+
+## Superseding correction — numeric Range-bound source withdrawn (2026-12-30)
+
+The earlier sentence in this note that describes the first Range bound as `Field.Result.End + 1` is withdrawn. The later exact procedure crosswalk records the nested path:
+
+```text
+_Document.Paragraphs
+  → Paragraphs.Get_TabStops
+  → TabStops.Get_Parent
+  → Paragraph.Get_Range
+  → unresolved Range/interface calls
+```
+
+The remaining `+0x28`, `+0x88`, and `+0x28` calls have not been identified sufficiently to name the scalar at `[EBP-0x60]`. The prior `Field.Get_Result → Range.Get_End` interpretation of the `[EBP-0x08]` call is not retained as final evidence because it conflicts with the later receiver crosswalk and requires fresh exact-head caller/receiver reconciliation.
+
+The direct call at `0x004BE8E0` remains a `_Document.Range` dispatch through slot `+0x2C8`; the two integer OleVariants are derived from `n+1` and `n-0x2A`. Formal Start/End order and the effective Word insertion position remain unresolved. Do not use the former `Field.Result.End` attribution to build a Writer anchor mapping or change production behavior.
