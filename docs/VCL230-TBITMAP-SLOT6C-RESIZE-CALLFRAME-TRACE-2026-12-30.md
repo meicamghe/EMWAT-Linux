@@ -76,3 +76,12 @@ The earlier sections above contain two conclusions that are now withdrawn:
 2. `0x50976F28` is not merely an opaque cleanup helper. Artifact `18213819248` from completed run `52688010481` resolves `0x5096646C` through IAT `0x50BEDB84` to `TStream.SetPosition(Int64)`. The helper pushes a zero 64-bit position on the stream at `[bitmap-state+0x6C]`, then invokes the candidate TBitmap VMT slot `+0x5C` with that stream and restores the temporarily cleared bitmap fields. Slot `+0x5C` points to `0x50977328`; its first instructions query the stream via a virtual call and `TStream.GetPosition` (IAT thunk `0x50966464`). This is consistent with a stream-consuming bitmap load (likely LoadFromStream), but the method name is not TD32-confirmed and remains a candidate.
 
 The stream evidence changes the working model from a presumed two-dimension resize helper to a bitmap state transition that rewinds and consumes a stream. The exact input format, decoding semantics, pixel allocation, alpha/color conversion, and pixel parity remain open. The primary next trace is the exact body of `0x50977328` plus the TD32 boundary of `0x004C4D58`; no production rasterizer change is justified yet.
+
+
+## Exact TD32 boundary correction — artifact 18215044566 (2026-12-30)
+
+The exact TD32 artifact from run `52689698478` identifies `ResizeBitmapCanvas` as `0x004C49EC–0x004C4D63`. The previously cited `0x004C4D58` is only an address inside the final data bytes of that procedure, after its executable return at `0x004C4CDD`; it is not a separate function entry. The raw VMT scan's `ResizeBitmapCanvas` label at `0x004C4D58` must not be treated as a valid method pointer.
+
+The actual `ProcessWords` call at `0x004C533D` targets `0x004C4D64`, whose exact TD32 identity is `TWordViwer.ClearClipboard`. Its bitmap VMT slot `+0x6C` dispatch is separate from the `ResizeBitmapCanvas` routine. Consequently, this document's earlier statements that the `0x004C533D` call invokes `ResizeBitmapCanvas`, or that its two register inputs establish width/height, are withdrawn.
+
+Also keep the VCL230 stream-backed slot-`+0x5C` candidate separate: its stream rewind and GetPosition evidence does not yet prove that it is the target of the `ClearClipboard` slot-`+0x6C` call.
