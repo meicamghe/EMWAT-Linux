@@ -66,3 +66,13 @@ Together these confirm native text measurement/drawing and the bitmap adjustment
 4. Keep the existing UNO Draw prototype as feasibility evidence only; do not wire it into automatic SignData graphic mutation until the native layout and occurrence-to-anchor joins are proven.
 
 Static analysis only. No production code, package, installer, merge, or Release changed.
+
+
+## Superseding corrections — procedure identity and stream-backed update (2026-12-30)
+
+The earlier sections above contain two conclusions that are now withdrawn:
+
+1. `0x004C4D64` is **not** `ResizeBitmapCanvas`. Exact TD32 procedure evidence identifies `0x004C4D64–0x004C4DB9` as `TWordViwer.ClearClipboard`; `ProcessWords` calls it at `0x004C533D`. The separate raw VMT-pointer scan reports `ResizeBitmapCanvas` at `0x004C4D58`, but its exact TD32 boundary and relation to `ClearClipboard` remain unresolved. Do not assign the `4D64` callsite's two register values as width/height.
+2. `0x50976F28` is not merely an opaque cleanup helper. Artifact `18213819248` from completed run `52688010481` resolves `0x5096646C` through IAT `0x50BEDB84` to `TStream.SetPosition(Int64)`. The helper pushes a zero 64-bit position on the stream at `[bitmap-state+0x6C]`, then invokes the candidate TBitmap VMT slot `+0x5C` with that stream and restores the temporarily cleared bitmap fields. Slot `+0x5C` points to `0x50977328`; its first instructions query the stream via a virtual call and `TStream.GetPosition` (IAT thunk `0x50966464`). This is consistent with a stream-consuming bitmap load (likely LoadFromStream), but the method name is not TD32-confirmed and remains a candidate.
+
+The stream evidence changes the working model from a presumed two-dimension resize helper to a bitmap state transition that rewinds and consumes a stream. The exact input format, decoding semantics, pixel allocation, alpha/color conversion, and pixel parity remain open. The primary next trace is the exact body of `0x50977328` plus the TD32 boundary of `0x004C4D58`; no production rasterizer change is justified yet.
