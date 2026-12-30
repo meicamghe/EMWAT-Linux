@@ -273,7 +273,7 @@ jobs:
           # Follow the concrete TBitmap +0x6C target into its two
           # internal state-copy helpers and the image-state cleanup helper.
           # Keep these package-local targets separate from EmwatMethods.bpl1.
-          for target in (0x50975888, 0x5097734C, 0x50977A28, 0x5096646C):
+          for target in (0x50975888, 0x5097734C, 0x50976F18, 0x50976F28, 0x50977328, 0x50977474, 0x50977A28, 0x5096646C):
               dest = out / f"VCL230-internal-{target:08X}.md"
               subprocess.run([
                   sys.executable, "tools/trace_pe_target.py",
