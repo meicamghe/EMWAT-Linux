@@ -1013,3 +1013,19 @@ Therefore the current `WordAssetInventory` and SignData staging path cannot be t
 
 
 The corresponding unit tests make this boundary explicit: `test_editword_request.py` verifies that a `paramId=letterImages` reference is retained as an opaque outer parameter, and `test_local_payload_capture.py` verifies that the capture preserves its value only in the separate extra-parameter file while recording decoded SignData segment metadata independently. These tests validate privacy-preserving pass-through, not `letterImages` decoding, TIFF splitting, page count/order, or image-only document rendering.
+
+## Exact PR-head CI validation — 2026-12-31 (`fe441325c0a7333aeab86600c6993d89f532ac36`)
+
+The following pull-request workflows completed successfully on this exact PR head:
+
+- Signature image and Writer mapping contract tests: **147 passed** (run `52909201177`).
+- Python bridge transport suite: **576 passed** (run `52909201267`); metadata-only diagnostics: **18 passed** in the separate diagnostics invocation. One optional LibreOffice integration test in the bridge job was skipped because that job does not install the UNO dependencies; the dedicated UNO job below did install them.
+- Dedicated LibreOffice UNO integration: **56 passed** (run `52909201214`).
+- Native XML field trace: completed successfully and uploaded artifact `18307718692` (run `52909201197`).
+- ImageEnIO/VCL helper crosswalk: completed successfully and uploaded artifact `18306693358` (run `52909201524`).
+- StrToAlign/Word Range-bound trace: completed successfully and uploaded artifact `18307461527` (run `52909201263`).
+- Word field print-refresh trace: completed successfully and uploaded artifact `18307861098` (run `52909201240`).
+- FieldId DOM crosswalk: completed successfully and uploaded artifact `18305729901` (run `52909201199`).
+- WordXP COM helper, WordXP document dispatch, explicit FieldId, and TWordViewer VMT traces also completed successfully on this head (runs `52909201193`, `52909201196`, `52909201221`, and `52909201486`).
+
+These are CI execution results, not a claim that the newly uploaded native trace artifacts have all been semantically reviewed. In particular, the real Almas payload-to-Writer-anchor association, image-only letter rendering, multi-image page reconstruction, and Windows/Linux visual parity remain unproven. No physical Almas end-to-end display test is claimed. Package and offline-installer workflows were skipped by design; no package or release was produced.
