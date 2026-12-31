@@ -338,3 +338,17 @@ Three bounded native analysis traces remain active at this checkpoint:
 - StrToAlign / Word Range-bound trace: run `52915528395`, job `163822998717`.
 
 The Debian package and Ubuntu 26.04 offline-installer workflows are skipped on this head (runs `52915528553` and `52915528410`). No package, installer, merge, or Release was produced. This is an exact-head CI/status record only: the active trace outputs have not been reviewed, and no new claim is made about ImageEnIO dynamic dispatch, native rasterizer semantics, XML field insertion, or SignData-to-Writer anchor association.
+
+
+## Follow-up CI on documentation head 93d7b5c7 — 2026-12-31
+
+After the rasterizer-contract documentation update, CI was queried for exact PR head 93d7b5c7b166fce5e6690b9fbc2a1f556b9b74d8:
+
+- Focused signature/image contract: **147 passed** (run 52915931898).
+- Python bridge: **576 passed, 20 skipped**, plus **18 diagnostics passed** (run 52915931893). The 20 skipped tests are not counted as successful executions.
+- WordXP document-dispatch trace completed successfully (run 52915931895).
+- TWordViewer VMT slot trace completed successfully (run 52915931926).
+- Dedicated LibreOffice UNO integration was still running its dependency installation at the checkpoint (run 52915931866).
+- ImageEnIO (52915931959), StrToAlign/Word Range (52915931979), XML field (52915932002), Word field refresh (52915931909), FieldId DOM crosswalk (52915931915), explicit FieldId (52915931976), and WordXP COM helper (52915931931) traces remained active at the checkpoint.
+
+Debian package and Ubuntu 26.04 offline-installer workflows were skipped (runs 52915931872 and 52915931938). No package, installer, merge, or Release was produced. This update records exact-head workflow status only; successful trace execution is not treated as semantic artifact review, and no new native image/rasterizer/anchor conclusion is asserted.
