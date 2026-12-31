@@ -499,3 +499,19 @@ Keep the completed ImageEnIO package-local VMT finding bounded: target addresses
 - Dedicated UNO run 52944648198 still has no job record. Do not claim a new UNO test result.
 
 Step names and completion status are not proof of call argument values, per-entry image identity, actual raster output, or same-document Writer anchor mapping. Keep Writer mutation fail-closed and keep letterImages separate from SignData. No artifact payload, document body, or image bytes inspected.
+
+### Exact-head validation and PR-base reconciliation — 2026-12-31 (HEAD 96917ef1)
+
+PR #81 remains open, Draft and unmerged. Exact current PR metadata reports base branch `integration/reconcile-main-20261215` at `ee422b65ee2eb40d9b71846826fb84aa8c908b26`, head `96917ef17adb83d3cfaa9d6d9d62969b59ff26c8`, **1,440 commits**, **165 changed files**, +22,693/-328. This differs from earlier comparisons made against internal code/test checkpoint `386a51d4...` (which measured only incremental commits after that checkpoint). Do not describe that internal comparison as the PR's total ahead/behind count. The base/branch divergence needs a separate history/PR hygiene review; no rebase, base change, or merge was attempted.
+
+Exact-head CI on `96917ef1...`:
+- Signature image contract suite: **147 passed** (run 52945102639).
+- Python bridge: **576 passed, 20 skipped** because LibreOffice integration dependencies are absent; metadata diagnostics **18 passed** (run 52945102660; artifact metadata 18320653393). No dedicated UNO pass is claimed.
+- Word field print-refresh trace completed (run 52945102596; artifact 18322165452, 136,551 bytes). Bounded inventory: FillMSWFields has 4 direct callers; FillImgFldsForPrint and AddImagesToDoc each have 1; GetCaptionItemFont has 1; GetXmlFieldInfo has 3; FillImageField has 2; Fields collection slots total 151 callsites, Field.Result slots 271, Document dispatch slots 15. These are static inventories and do not establish the per-image filename/InlineShape/Writer-anchor identity join.
+- FieldId DOM crosswalk completed (run 52945102591; artifact 18321847226, 120,863 bytes): getter/setter procedure targets each had one matching procedure; bounded direct-caller scans for concrete FieldId accessors returned zero. Generic DOM thunk 0x0044B488 has 123 bounded direct callsites; this does not prove FieldId is the signature insertion cause.
+- Explicit FieldId contract trace completed (run 52945102573; artifact 18321776176). It again found one procedure match for the concrete getter/setter bodies and zero bounded direct callers for those methods; no runtime DOM read/write fixture is established by this static scan.
+- WordXP document dispatch completed (run 52945102609; artifact 18321471429): 89 GetXml/document-property slot callsites, 26 module-wide document-slot callsites, and 451 direct references to 0x0042ABA0; selected other wrapper targets have zero bounded direct callers. Inventory only.
+- TWordViewer VMT trace completed (run 52945102890; artifact 18321895991): candidate +0x38 target scans still yield zero TD32 procedure matches; no setter/image-insertion method is identified.
+- XML trace run 52945102681 is active at 5/36; ImageEnIO run 52945102769 at 7/20; StrToAlign/Range run 52945102602 at 6/11; WordXP COM helper run 52945102717 active; UNO run 52945102575 is pending without job records. Debian package and Ubuntu 26.04 installer are skipped by design.
+
+Only logs and artifact metadata were reviewed; no artifact payloads, raw document bodies, or image bytes were inspected. Keep letterImages separate from signData and production Writer mutation fail-closed. No runtime/test source changes, merge, rebase, package, installer, or Release.
