@@ -1204,3 +1204,10 @@ Dedicated UNO run `52937980081`, job `163902103284`, completed **56/56 tests suc
 XML trace `52937980112` / job `163896793142` has completed 26 steps successfully and remains active at WordConfig/WordRequest XML field/collection methods. Remaining steps cover Word image dispatch/COM slots, TWordViwer assignment, Range/AddPicture, SetFieldValue conversion and raw XML/tokenizer layouts. Active log retrieval returns BlobNotFound; use job metadata only. Generic Python bridge results are separate: 576 tests, 20 optional LibreOffice-dependent skips, and 18 diagnostics tests passed.
 
 Next: continue polling XML trace; record exact evidence only after completed logs/metadata are available. Keep artifact payloads unopened, no document body/image bytes, no Writer mutation before the same-document ordinal join, and keep `letterImages` separate. No runtime changes, merge, rebase, package, final installer, or Release without explicit authorization.
+
+
+### Latest XML and CI checkpoint — 2026-12-31
+
+XML run `52937980112`, job `163896793142`, reports 27/36 successful steps; WordConfig/WordRequest field/collection tracing remains active. Next pending targets: Word-side image-field dispatch/COM slots, TWordViwer assignment, Range/AddPicture, SetFieldValue conversion and raw XML/tokenizer layouts. Active logs are BlobNotFound, so use job metadata only. Dedicated UNO on the prior exact head is 56/56 passed. Documentation commits triggered a fresh workflow round on the updated head; tests and bounded traces were queued at the latest poll. Recheck those runs after docs are updated.
+
+Continue with no artifact payload downloads, no document body/image bytes, no speculative native semantics, no Writer mutation before same-document identity proof, and no merge/rebase/package/final installer/Release without explicit authorization.
