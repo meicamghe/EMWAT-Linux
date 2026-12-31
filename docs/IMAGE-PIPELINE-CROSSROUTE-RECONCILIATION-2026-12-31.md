@@ -319,3 +319,22 @@ The two previously running analysis jobs completed successfully on source/test h
 - StrToAlign/Word Range-bound trace: run `52914591918`, artifact `18309366582`, 806,974 bytes; SHA-256 `ce4736c21f8c3c0a8dd453273fb78d02d75812c40bf5e8ab6278bd195622e15d`.
 
 These records confirm successful trace execution and artifact upload only. Artifact payloads have not been semantically re-read in this checkpoint, so no new method-slot, VMT, rasterizer, text-layout, or segment-to-anchor claim is made. The XML field trace (`52914591951`) was still active at the last poll.
+
+
+## PR-head exact validation refresh — 2026-12-31 (HEAD `55c6c4d173f8492dc4282706998fa1b44a5beb2f`)
+
+Fresh pull-request workflow results were queried for this exact documentation head:
+
+- Signature image contract: **147 passed** (run `52915528385`).
+- Dedicated LibreOffice UNO integration: **56 passed** (run `52915528355`; log reports `Ran 56 tests` and `OK`).
+- Python bridge: **576 passed, 20 skipped** (run `52915528393`); separate diagnostics: **18 passed**. Skips are not counted as passes.
+- TWordViewer VMT inspection completed successfully (run `52915528399`).
+- WordXP dispatch, FieldId DOM crosswalk, WordXP COM helper, Word field print-refresh, and explicit FieldId contract workflows completed successfully (runs `52915528376`, `52915528389`, `52915528392`, `52915528368`, and `52915528349`). These workflow completions do not constitute semantic review of attached trace artifacts.
+
+Three bounded native analysis traces remain active at this checkpoint:
+
+- ImageEnIO helper crosswalk: run `52915528477`, job `163822998590`.
+- XML field contract: run `52915528565`, job `163823000257`.
+- StrToAlign / Word Range-bound trace: run `52915528395`, job `163822998717`.
+
+The Debian package and Ubuntu 26.04 offline-installer workflows are skipped on this head (runs `52915528553` and `52915528410`). No package, installer, merge, or Release was produced. This is an exact-head CI/status record only: the active trace outputs have not been reviewed, and no new claim is made about ImageEnIO dynamic dispatch, native rasterizer semantics, XML field insertion, or SignData-to-Writer anchor association.
