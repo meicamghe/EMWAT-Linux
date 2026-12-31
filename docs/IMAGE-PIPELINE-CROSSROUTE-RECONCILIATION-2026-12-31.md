@@ -848,3 +848,19 @@ No runtime source or tests were changed. No package, installer, merge, rebase, o
 - Explicit FieldId contract run `52937681864`, job `163895797159`, completed 9/9; artifact `18317274848`, 242,376 bytes. WordConfig/WordRequest FieldId getter/setter procedures were resolved, while selected direct-caller scans for those accessors returned zero. Generic DOM thunk `0x0044B488` had 123 bounded callers; this is not a FieldId-specific use proof.
 - FieldId DOM crosswalk run `52937681907`, job `163895796880`, completed 9/9; artifact `18317773454`, 120,863 bytes. The bounded helper/procedure inventories do not prove a FieldId runtime read/write path into SignData or Word image insertion.
 - Only logs and artifact metadata were reviewed. Payloads were not downloaded. No FieldId-based mapping change is justified; retain the existing evidence boundary.
+
+
+### Exact-HEAD parallel CI continuation — 2026-12-31 (run 5293798xxxx)
+
+This checkpoint supersedes earlier statements in this document about the current XML/UNO workflow state. PR #81 was rechecked at HEAD `73780df64836027f2a303155bc20c0bd14f4f649`, still open, Draft, unmerged. The fresh workflow round for that exact head reports:
+
+- Signature image contract tests: **147 passed** (run `52937980090`).
+- Python bridge: **576 tests**, **20 optional LibreOffice-dependent skips** in the generic lane; diagnostics **18 passed** (run `52937980119`). The generic-lane skips are not a failure and are not a substitute for the dedicated UNO result.
+- Successful bounded trace/crosswalk runs: ImageEnIO helper crosswalk `52937980132`; StrToAlign/Range `52937980070`; WordXP COM helpers `52937980152`; WordXP document dispatch `52937980083`; Word field refresh `52937980105`; TWordViewer VMT `52937980065`; explicit FieldId contract `52937980176`; FieldId DOM crosswalk `52937980133`.
+- The XML field trace `52937980112`, job `163896793142`, remains active in “Trace generic XML DOM thunks and actual IXMLFieldType accessors”. Its later WordConfig/WordRequest, Word-side image dispatch, TWordViwer assignment, Range/AddPicture, SetFieldValue and raw XML/tokenizer steps are still pending. No XML semantic conclusion is claimed.
+- Dedicated LibreOffice UNO run `52937980081`, job `163902103284`, successfully installed Writer/Draw/Python UNO and verified the UNO runtime, and is still running the adapter unit and real UNO roundtrip tests. No pass count is claimed until completion.
+- Debian package and Ubuntu offline-installer workflows are skipped by design.
+
+Workflow job logs for the active XML and UNO jobs currently return BlobNotFound, so their status is based only on GitHub job/step metadata. Artifact payloads were not downloaded or inspected; only workflow logs and metadata were reviewed. These traces remain bounded inventories and do not prove the same-document SignData segment → native raster output → Word InlineShape/range → Writer graphic anchor identity. Keep production Writer graphic mutation fail-closed, keep `letterImages` separate from SignData, and do not change decoder/threshold semantics without native parity fixtures.
+
+No runtime source or tests changed. No merge, rebase, package, offline installer, or Release was created.
