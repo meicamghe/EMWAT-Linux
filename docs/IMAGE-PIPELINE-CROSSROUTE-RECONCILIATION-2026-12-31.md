@@ -925,3 +925,13 @@ PR #81 remains open, Draft and unmerged at HEAD 6b02434bbe325697b0c77bf6666f332c
 - Active job log retrieval returns BlobNotFound; this checkpoint relies on step metadata. No artifact payload, document body, or image bytes were inspected.
 
 The letterImages route remains separate from signData. Production Writer graphic mutation remains fail-closed pending the same-document raw-split → accepted-path → native raster output → Word InlineShape/range → Writer graphic-anchor identity ledger and real Almas fixture/pixel-parity proof. No runtime source/test changes, merge, rebase, package, installer, or Release were made.
+
+### ImageEnIO/VCL package-local trace completion — 2026-12-31
+
+ImageEnIO/VCL run 52943896143, job 163916615148, completed successfully (21/21 reported steps; artifact 18322005765, 631,370 bytes, SHA-256 45ffb2dfb8f2a0ccf8299c70d44070c46e9bde458a25c7e623b59a34d63d62b5). Logs and artifact metadata only were reviewed; the artifact payload was not downloaded or inspected.
+
+The trace resolved package-local VMT slot targets in the original PKIECtrl23/VCL230 BPLs: TCanvas +0x90 → 0x509705D4, +0x8C → 0x50970810, +0x6C → 0x509703DC, +0x38 → 0x5096FC78; TBitmap +0x6C → 0x50978410 and +0x38 → 0x50977C98. It followed those targets into package-local internal bodies. However, the package scans report no TD32 debug signature, and no indirect import targets were recovered from the candidate VMT methods. Therefore these are resolved VMT target addresses, not confirmed Delphi method names or argument/pixel semantics.
+
+The trace also completed the bounded letterImages procedure/caller inventory (including CreateImageFile helper 0x004A0A68, one matching TD32 procedure and one direct caller) and separate decoder target scans for 0x004735D0, 0x004735C4, 0x0045518C, 0x00455108 and 0x00455314. Pointer-reference scans for those decoder targets returned zero within the bounded PE scan; this does not prove absence of runtime calls or establish that letterImages and SignData share a decoder. Keep the routes separate and do not infer image format/page ordering/Writer attachment from these inventories.
+
+Remaining: recover symbol/semantic names for the package-local VMT methods, prove actual ProcessWords runtime arguments and raster output properties, and establish the same-document SignData path → Word InlineShape → Writer anchor join. No production renderer or Writer mutation was enabled.
