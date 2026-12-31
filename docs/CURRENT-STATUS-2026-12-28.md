@@ -1,8 +1,21 @@
 # EMWAT Linux — current consolidated status
 
-**Updated:** 2026-12-28  
+**Updated:** 2026-12-31  
 **Repository:** `meicamghe/EMWAT-Linux`  
-**Status:** engineering candidate; not production-approved. This document is the current status authority for the documentation state on branch `fix/signature-sign-data-path-contract-20261219`. It does not claim that this branch is merged into `main`.
+**Status:** engineering candidate; not production-approved. This document is the current status authority for the documentation state on branch `fix/signature-sign-data-path-contract-20261219`. It does not claim that this branch is merged into `main`. Older dated snapshots below are historical; use the 2026-12-31 continuation checkpoint immediately below for the latest PR #81 state.
+
+## Latest continuation checkpoint — 2026-12-31
+
+- PR #81 branch: `fix/signature-sign-data-path-contract-20261219`; PR remains open, Draft, unmerged, targeting `integration/reconcile-main-20261215`.
+- Latest documentation HEAD: `195788939f71cdcbd72616b61bc61684b88eb063`. The three commits after code/test head `5da875ab526d53b6744c190e25e6f29c35a9940a` modify only `docs/IMAGE-PIPELINE-CROSSROUTE-RECONCILIATION-2026-12-31.md`; the code/test head is therefore still `5da875a`.
+- Exact code/test-head CI: signature/image contract **147 passed**; Python bridge **576 tests, 20 skipped** plus **18 diagnostics passed**; dedicated LibreOffice UNO **56 tests passed**. The Python skips are dependency-light-lane skips; UNO is a separate workflow.
+- Completed static traces on that code/test head: WordXP COM helper, explicit FieldId contract, FieldId DOM crosswalk, TWordViewer VMT, Word field print-refresh, WordXP dispatch, and StrToAlign/Range. The StrToAlign trace records 85 WordXP Range/TextFrame slot callsites; character-class helper `0x00403220` still has no TD32 procedure match.
+- At the latest poll, XML field trace was **17/36** and ImageEnIO/letterImages trace **11/20**, both still running. No final result is claimed for either.
+- SignData staging exists in the normal Linux open path, but it is only private per-session input staging. It does not produce the native captioned JPEG or automatically mutate Writer graphics. `letterImages` remains a separate, unparsed route.
+- Writer integration tests now include synthetic imported OOXML cached-INCLUDEPICTURE fixtures, exact technical twin-field result-end anchor checks, replacement with preserved geometry/anchor, save/export/reopen checks, and a two-signer synthetic anchor mapping. They do not establish a real Almas SignData path → Word InlineShape occurrence → Writer anchor join.
+- Native caption rasterization parity (RTL/LTR shaping, wrapping, fonts, DPI, JPEG output) and the exact same-document accepted-path/Word/Writer occurrence join remain open. Decoder wording around the SetFieldValue Base64 helper chain also needs a same-binary evidence reconciliation before changing decoder behavior.
+- Issue #31 was updated with the current implementation/test boundary. See [image pipeline cross-route reconciliation](IMAGE-PIPELINE-CROSSROUTE-RECONCILIATION-2026-12-31.md) for evidence and unresolved items.
+- Debian package and Ubuntu 26.04 offline installer workflows remain skipped by design. No package, installer, merge, or Release was created.
 
 ## Repository and branch truth
 
