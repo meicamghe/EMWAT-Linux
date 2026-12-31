@@ -664,3 +664,16 @@ A documentation consistency issue was found and is explicitly left open:
 Accordingly, the current Linux decoder is not changed in this pass. Keep the native transformation classified as **per-field Base64/URL conversion with a helper-body evidence reconciliation outstanding**, not as a newly disproven Base64 decoder. Preserve the distinct `signData` and `letterImages` routes, and keep the source-payload → ImageEnIO JPEG → Word InlineShape → Writer graphic association fail-closed.
 
 Node.js 20 / punycode / legacy URL parser deprecation messages are CI maintenance warnings; the completed test and trace jobs above concluded successfully.
+
+### Completed StrToAlign/Range trace on the same source head
+
+The previously running StrToAlign job completed successfully on source head `5da875ab526d53b6744c190e25e6f29c35a9940a`: run `52927315200`, job `163861433051`, artifact `18313553217` (`emwat-signature-strtoalign-range-trace`, 806,974 bytes). Logs confirm:
+
+- WordXP Range/TextFrame slot inventory: 85 callsites.
+- `WrapRecord` producer `0x004C468C`: one TD32 procedure match and one direct caller.
+- Character-class helper `0x00403220`: zero TD32 procedure matches, despite three direct callers. Its semantics remain unresolved; do not assign Persian/Arabic character classes or bidi behavior from its call count.
+- Dynamic-array typeinfo pointer references: `StrToAlign` 7, `TCaptionItem` 10, `FieldsList` 4, and `ImgFieldsList` 4.
+- `0x004D2EB4` text-extent helper has six direct callers; the scan found one pointer reference. The `0x004C49EC` helper scan found zero pointer references. These counts are bounded scan results, not semantic proof of a VCL method.
+- Broad helper caller totals (for example `0x00401420` 5,533 and `0x00401478` 3,389) remain generic RTL usage counts and do not establish SignData ownership.
+
+This re-confirms the native renderer's text-measurement/wrapping structure while leaving the character-class semantics, exact bidi shaping, Persian font metrics, and pixel/DPI parity open. The artifact payload was not downloaded or inspected; only the completed job log and artifact metadata were reviewed.
