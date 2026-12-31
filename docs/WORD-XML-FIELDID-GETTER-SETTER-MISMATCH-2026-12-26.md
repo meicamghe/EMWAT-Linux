@@ -108,9 +108,9 @@ Accordingly, the exact interface slot mapping and helper runtime DOM semantics r
 
 The explicit FieldId contract workflow completed successfully on PR head `7872b78df4d34ee82a999a43c33b466d125c6159` (run `52907863435`, artifact `18307190247`). It independently emitted complete traces for the same four accessors and reproduced the existing mismatch:
 - WordConfigRequestXML getter `0x00479200–0x00479283`: helper `0x0044B4C0`, literal `type`.
-- WordConfigRequestXML setter `0x00479284–0x0047933B`: helper `0x0044B488), literal `fieldId`, followed by indirect interface calls at displacements `+0x10` and `+0x50).
-- WordRequestXML getter `0x0061AFD0–0x0061B053): same `type` getter key.
-- WordRequestXML setter `0x0061B054–0x0061B10B): same `fieldId` setter key and corresponding indirect interface calls.
+- WordConfigRequestXML setter `0x00479284–0x0047933B`: helper `0x0044B488`, literal `fieldId`, followed by indirect interface calls at displacements `+0x10` and `+0x50`.
+- WordRequestXML getter `0x0061AFD0–0x0061B053`: same `type` getter key.
+- WordRequestXML setter `0x0061B054–0x0061B10B`: same `fieldId` setter key and corresponding indirect interface calls.
 
 The caller scanner reports zero *direct* callsites for these accessor bodies, while the generic DOM helper scans report 123 references to `0x0044B488` and 42 to `0x0044B4D8`. Those broad helper counts do not identify a specific object or prove absence of indirect/virtual callers. The rerun therefore reproduces the key asymmetry but does not resolve the concrete interface slot map or runtime DOM behavior. The existing requirement for a focused write-then-read XML fixture remains.
 
