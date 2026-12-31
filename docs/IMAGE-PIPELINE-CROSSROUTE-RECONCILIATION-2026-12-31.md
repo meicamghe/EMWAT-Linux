@@ -221,3 +221,16 @@ A reread of the same artifact's `0x50976320` and `0x5097734C` bodies sharpens th
 - `0x5097734C` allocates a replacement state object, copies the 0x54-byte descriptor, sets its width/height-like fields and a flag, obtains a buffer/state handle, and installs the new object at `[bitmap+0x28]), replacing the previous bitmap state.
 
 Therefore slot `+0x6C` is not merely a metadata comparison: it reaches a bitmap backing-state rebuild/replacement path. This strongly supports a dimension/canvas reconfiguration interpretation, while the exact method identifier, axis order, pixel-buffer ownership details, and whether the operation is equivalent to a public VCL `SetSize` API remain unproven. No Linux implementation change is justified from this alone.
+
+
+## 2026-12-31 analysis-workflow entry-point correction
+
+The ImageEnIO helper workflow previously launched TD32 tracing at `0x004C4D58` and named the output as though this were a procedure entry. The exact TD32 boundary already established above shows that address is interior/trailing data, while `ResizeBitmapCanvas` begins at `0x004C49EC` and `ClearClipboard` begins at `0x004C4D64`.
+
+The analysis-only workflow `.github/workflows/emwat-signature-imagegear-helper-trace.yml` was corrected in commit `e3f653b0576599ad9edef22e8927eb018145c35e`:
+- removed `0x004C4D58` from the concurrent procedure-target list;
+- explicitly traces TD32 procedure entry `0x004C49EC` for `ResizeBitmapCanvas`;
+- retains `0x004C4D64` for `ClearClipboard`;
+- documents why `0x004C4D58` is not a procedure entry.
+
+The workflow file was fetched again and the corrected target list and TD32 commands were verified. No new run had been returned for this workflow at the time of this check, so no CI success is claimed for commit `e3f653b`. This change affects analysis automation only; it does not modify Linux runtime behavior.
