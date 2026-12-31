@@ -627,3 +627,40 @@ A fresh source review reconfirmed the current implementation boundaries:
 - The already-established native same-list call chain (accepted path list → `ProcessWords`/JPEG save and the same list → `GetXmlFieldInfo`/Word `AddPicture`) is not the missing proof. The missing join is the per-entry identity across compaction, reverse/branch-specific insertion loops, and the corresponding Writer graphic in a controlled same-document fixture.
 
 No production image mapping change is justified by this validation wave. Preserve fail-closed behavior. Node.js 20 and Node runtime deprecation warnings remain CI maintenance debt, not test failures.
+
+## Parallel validation and source-boundary review — exact PR head `5da875ab526d53b6744c190e25e6f29c35a9940a`
+
+The latest PR-head workflow set (`52927315160`–`52927315345`) was checked directly against the PR head above.
+
+### Completed validations
+
+- Focused signature/image contract: run `52927315184`, **147 passed in 0.73s**.
+- Python bridge transport: run `52927315164`, **576 tests**, **20 skipped**, and **18 diagnostics passed**.
+- Dedicated LibreOffice UNO integration: run `52927315345`, **56 tests**, success.
+- WordXP COM helper trace: run `52927315188`, success; artifact `18314176761`, 327,022 bytes.
+- Explicit FieldId contract: run `52927315176`, success; artifact `18314535873`, 242,376 bytes.
+- FieldId DOM crosswalk: run `52927315203`, success; artifact `18314450954`, 120,863 bytes.
+- TWordViewer VMT trace: run `52927315216`, success; artifact `18314051683`, 16,253 bytes.
+- Word field print-refresh trace: run `52927315210`, success; artifact `18314072698`, 136,551 bytes.
+- WordXP document dispatch trace: run `52927315160`, success; artifact `18313922239`, 58,594 bytes.
+- Debian package and Ubuntu 26.04 offline installer workflows were skipped by design.
+
+The trace artifacts above are metadata only; no binary artifact payload was downloaded or inspected. The XML field trace (`52927315224`) was at 13/36 steps, ImageEnIO (`52927315172`) at 7/20, and StrToAlign/Range (`52927315200`) at 6/11 at the latest poll. Their final outcomes are not claimed.
+
+### Read-only mapping candidate review
+
+The current source adds richer twin-field occurrence diagnostics and structural candidate classes (`twin_end_anchor_offset`, `twin_range_anchor`, and TextFrame co-residence). A source-level review confirmed that `LibreOfficeAdapter._apply_staged_signature_graphics` still unconditionally reports `skipped_no_exact_mapping` / `signature_segment_occurrence_mapping_unverified` whenever staged segments and inventories exist. The candidate classes are not consumed to mutate Writer graphics. This is the correct fail-closed boundary until a same-document native occurrence-to-Writer-anchor ledger exists.
+
+The Writer inspector computes body-story anchor offsets by selecting from the start of `document.getText()` to the anchor start, and obtains field result length from the field anchor's text. Non-body stories that cannot be compared against the body return unresolved offsets; they must not be forced into a body offset order. The new mapping tests are synthetic catalog fixtures and do not constitute an imported Almas document fixture or a saved/reopened image-persistence test.
+
+### Decoder evidence reconciliation — do not change decoder on this evidence alone
+
+A documentation consistency issue was found and is explicitly left open:
+
+- The older `WORDCONFIG-SIGNDATA-RESOLUTION-2026-11-28.md` records body-level Base64 decoding evidence for the generic `SetFieldValue` conversion chain (`0x004735D0 → 0x004738CC → 0x00473608/0x00473700`) and separately records that outer `signData` is split and passed through per-caption-item `SetFieldValue` metadata.
+- The `WORD-SIGNTEXT-IMAGEENIO-AND-LETTERIMAGES-PATH-SEPARATION-2026-12-28.md` trace also identifies Base64 decoding at `0x004735D0` for the distinct `signText` child-text path. That evidence must not be conflated with the SignData payload path.
+- The newer 2026-12-31 exact-head notes correctly distinguish the `SetFieldValue` callsite from the separate `Base64Decode` wrapper at `0x004735C4`, but the absence of a direct call to that wrapper does not by itself refute the older helper-body evidence that the `0x004735D0` chain decodes. The exact binary/input provenance and call-frame direction need one reconciled, same-binary check before treating either wording as final.
+
+Accordingly, the current Linux decoder is not changed in this pass. Keep the native transformation classified as **per-field Base64/URL conversion with a helper-body evidence reconciliation outstanding**, not as a newly disproven Base64 decoder. Preserve the distinct `signData` and `letterImages` routes, and keep the source-payload → ImageEnIO JPEG → Word InlineShape → Writer graphic association fail-closed.
+
+Node.js 20 / punycode / legacy URL parser deprecation messages are CI maintenance warnings; the completed test and trace jobs above concluded successfully.
