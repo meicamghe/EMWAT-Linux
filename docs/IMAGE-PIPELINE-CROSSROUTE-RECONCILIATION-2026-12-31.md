@@ -873,3 +873,10 @@ The exact-head dedicated LibreOffice UNO workflow `52937980081`, job `1639021032
 The XML trace `52937980112` / job `163896793142` has advanced through 26 successful steps and is currently active at “Trace WordConfig and WordRequest XML field/collection methods”. The remaining steps include Word-side image-field dispatch/COM slots, TWordViwer XML assignment, Range/AddPicture argument preparation, SetFieldValue conversion, and raw XML/tokenizer layouts. Active job log retrieval returns BlobNotFound; rely on step metadata only. No XML semantic conclusion is claimed yet.
 
 The 56-test UNO result is distinct from the generic Python bridge lane (576 tests, 20 optional LO-dependent skips, plus 18 diagnostics tests). No artifact payload was downloaded or inspected. Production Writer graphic mutation remains fail-closed pending a same-document ordinal ledger and real fixture proof. No runtime source/test change, merge, package, installer, or Release was made.
+
+
+### XML trace progress update — 2026-12-31
+
+A later metadata poll of XML trace run `52937980112`, job `163896793142`, shows **27 successful steps out of 36**, with “Trace WordConfig and WordRequest XML field/collection methods” still active. Steps 29–33 remain pending: Word-side image-field dispatch/COM slots, TWordViwer XML field assignment, Range/AddPicture argument preparation, SetFieldValue encoding conversion, and raw XML/tokenizer layouts. Do not treat completion of the earlier 27 trace steps as proof of the end-to-end image mapping. Active log retrieval remains unavailable (BlobNotFound); this count is from job metadata.
+
+Documentation updates triggered a new workflow round on the updated PR head `19f4da47952d926b42684fd34e3c502bdf3a079d`. The signature contract tests, Python bridge, ImageEnIO, StrToAlign/Range, WordXP COM/dispatch, Word field refresh, TWordViewer VMT, and FieldId workflows are queued at the last poll; dedicated UNO has no job record yet. The previous exact-head UNO run remains a clean 56/56 pass. Package/offline-installer jobs are skipped by design.
