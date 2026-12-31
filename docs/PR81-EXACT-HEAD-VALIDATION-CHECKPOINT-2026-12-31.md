@@ -57,3 +57,34 @@ Artifact availability/upload success is not semantic review. The payloads above 
 ## Guardrails
 
 No runtime production behavior, package, offline installer, merge, or Release was created or authorized by this checkpoint. Continue analysis, tests, and documentation only. Do not include private service endpoints or document body/image bytes in diagnostics.
+
+
+## Follow-up: documentation commit validation
+
+The previous checkpoint was committed as `d0dacbe9f4b6bc3a1d1ee0654035cdd5b0e94a7f`. GitHub created a new CI set for this exact documentation-only HEAD. PR remains open, Draft, mergeable, and unmerged.
+
+| Workflow | Run | Latest observed result |
+|---|---:|---|
+| Signature image contract tests | 52917335876 | success — 147 passed |
+| Python bridge transport + diagnostics | 52917335951 | success — 576 tests, 20 skipped; diagnostics 18 passed |
+| TWordViewer VMT slot trace | 52917335910 | success |
+| LibreOffice UNO integration | 52917337125 | in progress — installing Writer, Draw and Python UNO |
+| ImageEnIO helper crosswalk | 52917335863 | in progress — 7/20 steps |
+| XML field contract trace | 52917335949 | in progress — 5/36 steps |
+| StrToAlign / Word Range-bound trace | 52917335922 | in progress — 4/11 steps |
+| FieldId DOM crosswalk | 52917335875 | in progress — 4/8 steps |
+| Explicit FieldId contract trace | 52917335882 | in progress — 4/8 steps |
+| Word field print-refresh trace | 52917335944 | in progress — 9/11 steps |
+| WordXP COM helper trace | 52917335881 | in progress — 4/9 steps |
+| WordXP document dispatch trace | 52917335908 | in progress — 5/9 steps |
+| Debian package workflow | 52917335849 | skipped by design |
+| Ubuntu 26.04 offline installer | 52917335828 | skipped by design |
+
+The bridge job log explicitly reports `Ran 576 tests`, `OK (skipped=20)`, and `18 passed` for diagnostics. The 20 skips are GTK/LibreOffice integration cases in the dependency-light Python lane; the dedicated UNO lane is separate and has not completed yet at this poll. Focused image tests report `147 passed`.
+
+Three previously running trace jobs from the preceding source-head CI set remain active as well:
+- ImageEnIO run `52916321600`: 9/20 steps, currently tracing the separate `letterImages` file-generation pipeline.
+- XML field run `52916321636`: 13/36 steps, currently tracing `IXMLFieldType` and `IXMLAttributeType` property accessors.
+- StrToAlign run `52916321724`: 6/11 steps, still on record/Variant/OleVariant helpers.
+
+A log-fetch attempt for in-progress jobs returned a transient storage `BlobNotFound`; job status and step counters were available through the Jobs API. No artifact payloads were semantically inspected. These trace counters are progress only, not technical conclusions.
