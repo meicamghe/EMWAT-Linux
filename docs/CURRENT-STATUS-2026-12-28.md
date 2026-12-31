@@ -641,3 +641,12 @@ No finding above closes the same-document SignData output filename -> native Inl
 - The current PR head after the sequential documentation commits is `ffc94ed8ed6dcc7746a9992f395f1f0f507f51b7`; workflow source snapshot remains `f79aee872644a4e7d9a7c670aa16d960ad43295d`. PR #81 remains open, Draft, and unmerged.
 - The separate IGLZW32S report remains an ABI-research track: export ABI, bit-order flag mapping, and callback ownership are still unverified. No decoder implementation is justified yet; keep TIFF LZW isolated from the SignData JPEG path.
 - No stage above proves the same-document ordinal join from SignData segment through ProcessWords output, Word InlineShape/Range, and Writer graphic anchor. Keep Writer mutation fail-closed; no package, installer, merge, rebase, or Release.
+
+
+### 2026-12-31 XML trace poll — Range/AddPicture stage completed
+
+- Job `163928028377`, run `52947323923`: stage 31 (Range bounds and AddPicture argument preparation) completed successfully. Stage 32 (SetFieldValue encoding conversion helpers) is now active; stage 33 (raw XML/tokenizer string constant layouts) and artifact upload remain pending.
+- Stage completion is based on GitHub Actions step status. The job-log endpoint still returns `BlobNotFound`; no detailed helper names, argument values, or encoding conclusions are claimed from the step status alone.
+- The only current run artifact remains `emwat-xml-vmt-heads` ID `18323160418` (29,607 bytes, SHA-256 `5791088414bf41a27b3f6c8e24530cb4a926d2459edf30a42cc43d3358a455a7`). No payload downloaded or inspected.
+- UNO run `52947323907` currently returns no jobs; no UNO pass/fail result is inferred.
+- This still does not prove same-document SignData output → Word InlineShape/Range → Writer graphic anchor identity. Keep Writer mutation fail-closed; no package, installer, merge, rebase, or Release.
