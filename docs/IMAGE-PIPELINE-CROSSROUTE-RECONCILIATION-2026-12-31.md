@@ -298,3 +298,14 @@ The current PR #81 head was re-queried directly. The following exact-head checks
 Still running at the checkpoint: dedicated LibreOffice UNO integration (`52914591912`), explicit FieldId contract (`52914591916`), StrToAlign/Word Range (`52914591918`), ImageEnIO/VCL crosswalk (`52914591937`), and XML field trace (`52914591951`). Their outcomes must be refreshed before claiming completion.
 
 The Debian package and Ubuntu 26.04 offline-installer workflows are both **skipped** on this head (`52914591982`, `52914591913`). No package, installer, merge, or Release was produced. This checkpoint records CI status only; no binary artifact semantics are inferred and all native SignData segment/Word/Writer anchor and image-only/multi-image gaps remain open.
+
+
+### Completion update for the same source head — 2026-12-31
+
+After the initial checkpoint above, these runs completed successfully:
+
+- Dedicated LibreOffice UNO integration: **56 passed** (run `52914591912`). The log explicitly reports `Ran 56 tests` and `OK`; this is the real UNO-enabled job, separate from the 20 optional skips in the bridge suite.
+- Explicit FieldId contract trace: run `52914591916`, artifact `18308642786` (242,376 bytes).
+- WordXP COM helper trace: run `52914591917`, artifact `18308218430` (327,022 bytes).
+
+At the latest poll, ImageEnIO/VCL (`52914591937`), StrToAlign/Range (`52914591918`), and XML field (`52914591951`) traces were still running. Their payloads have not been reviewed here, so no new native semantic conclusion is added. The exact-head code/test results remain tied to `530ed842`; the later documentation commits are not claimed as tested until their own CI is returned.
