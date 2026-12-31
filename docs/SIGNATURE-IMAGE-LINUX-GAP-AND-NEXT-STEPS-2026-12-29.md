@@ -263,3 +263,13 @@ For each fixture record only privacy-safe structural metadata: document identity
 - letterImages has an independent TIFF and per-item file path; the written file's true format and UI presentation semantics remain open.
 - ImageGear LZW/GIF/TIFF capabilities are statically documented; runtime use for the failing SignData fixture is not proven.
 - No production rasterizer parity, automatic Writer graphic mutation, package, installer, merge, or Release is claimed by this addendum.
+
+
+## Exact PR-head validation checkpoint — 2026-12-31 (`530ed842a2e123aff59200a2faae9b5f36f8db8a`)
+
+- Focused signature-image/Writer mapping tests: **147 passed** (run `52914591944`).
+- Bridge transport: **576 passed / 20 skipped**, plus **18 diagnostics tests passed** (run `52914591903`). The 20 skips include optional GTK and LibreOffice integration tests because those dependencies are not installed in the bridge job.
+- Dedicated UNO integration (`52914591912`) was still installing Writer/Draw/UNO dependencies at this checkpoint; no UNO pass is claimed here.
+- ImageEnIO, StrToAlign/Range, explicit FieldId, and XML field traces remained in progress. The latest trace completion statuses must be checked before treating any artifact as reviewed evidence.
+
+No new runtime behavior is enabled by this checkpoint. The SignData source-segment to Word InlineShape to Writer anchor mapping, image-only and multi-image letter fixtures, and rasterizer pixel parity remain unresolved. Package/installer workflows are skipped by design; no merge or release.
