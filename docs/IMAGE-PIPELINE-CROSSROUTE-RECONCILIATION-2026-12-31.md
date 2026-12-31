@@ -169,3 +169,23 @@ This supersedes earlier provisional descriptions in older trace notes that calle
 The procedure-boundary trace run `52689698478` completed successfully and uploaded artifact `18215044566`; its job steps include the exact procedure trace, VCL/RTL package crosswalk, and artifact upload. It ran against source head `725ba521812a7f368e3f17532e9d79c520eaabb4`, not the current documentation-only PR head `4b73434f421cedc2427658441abdbecb0fc1bdb1`. No CI result is claimed for the latter from that run.
 
 PR #81 is currently open, Draft, unmerged, and mergeable according to the latest PR metadata query. The two latest documentation commits have no workflow runs returned. Package-producing workflows remain intentionally skipped. No package, installer, or Release was created.
+
+
+## 2026-12-31 Linux fixture and fail-closed policy audit
+
+A direct read of the current branch tests and implementation separates existing synthetic coverage from missing real-letter coverage:
+
+- `test_payload_capture_report.py::test_two_distinct_letters_compare_structure_without_emitting_payload_values` builds two synthetic requests: one with exactly one fake JPEG-signature payload and one without a SignData payload. It validates privacy-safe metadata reporting and per-letter comparison. It is not a real Windows multi-document capture and does not cover multiple images in one letter.
+- `test_image_mapping.py` contains explicit ambiguity tests for multiple graphics inside a signer text frame and multiple graphics inside one twin-field range. Those tests correctly require ambiguity rather than selecting by enumeration order.
+- `word_assets.py::build_staged_writer_graphic_updates` explicitly rejects more than one staged SignData segment for a config field with `signature_multi_segment_writer_crosswalk_unproven`. It also requires a distinct `rasterized_path`; raw decoded SignData bytes are not accepted as the final Writer graphic.
+- The code comments state that native Word consumes a TStringList in descending order and inserts an InlineShape plus a separator per item, but Writer occurrence order is not proven to match accepted path ordinals. The production adapter deliberately does not call this update builder until the crosswalk is established.
+
+Coverage classification:
+1. Synthetic one-segment SignData privacy/reporting: covered.
+2. Two distinct synthetic letters with different payload presence: covered.
+3. Multiple candidate Writer graphics / ambiguous anchor ranges: covered as fail-closed mapping tests.
+4. Multiple SignData segments within one field: intentionally rejected; positive multi-segment association is not implemented.
+5. Entirely image-based letter, multiple independent letterImages, and actual Windows Word document with multiple embedded images: no qualifying real fixture has been identified in the reviewed test set.
+6. Real Windows-to-Linux pixel comparison and save/reopen persistence of the resulting signature: not established.
+
+This distinction prevents the synthetic two-letter test from being misreported as image-only or multi-image acceptance. Keep all multi-segment and multi-graphic cases fail-closed until a same-document capture proves each occurrence's identity and target.
