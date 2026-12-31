@@ -598,3 +598,32 @@ The completed log confirms that the trace separately followed:
 This trace strengthens the conclusion that `letterImages` document extraction/conversion is a distinct call-graph route from the SignData caption/JPEG rasterization and Word InlineShapes insertion path. It does **not** prove that `SeparteImages` output is used as a signer image, that its output is TIFF, or that it is the JPEG filename list supplied to `GetXmlFieldInfo`. Preserve the two ingress keys and their decoders as separate.
 
 The ImageEnIO workflow emitted Node.js 20 and Node runtime deprecation warnings; its job conclusion was success. These are CI maintenance warnings, not image-pipeline findings.
+
+## Exact PR-head validation refresh — source head `302e46a76a1cf6fa0a2962e6b405b2698b8d02a8` (2026-12-31)
+
+The documentation commit itself triggered a fresh validation/trace wave on the exact PR head. The following completed jobs are confirmed from job logs:
+
+- Signature/image contract: run `52926648764`, **147 passed in 1.00s**.
+- Python bridge: run `52926648581`, **576 tests**, **20 skipped**, and **18 diagnostics passed**.
+- LibreOffice UNO integration: run `52926648575`, **56 tests**, no failures.
+- WordXP COM helper: run `52926648530`, success; artifact `18313697383`, 327,022 bytes.
+- Word field print-refresh: run `52926648518`, success; artifact `18313128708`, 136,551 bytes.
+- WordXP document dispatch: run `52926648523`, success; artifact `18314520213`, 58,594 bytes.
+- FieldId DOM crosswalk: run `52926648527`, success; artifact `18314106285`, 120,863 bytes.
+- TWordViewer VMT: run `52926648544`, success; artifact `18314460207`, 16,253 bytes.
+- StrToAlign/Word Range: run `52926648576`, success; artifact `18313817492`, 806,974 bytes.
+- Explicit FieldId contract: run `52926648838`, success; artifact `18313807826`, 242,376 bytes.
+- Python bridge diagnostics artifact: `18313927238`, 14,378 bytes.
+
+Artifact sizes and names above are metadata only; none of these binary payloads were downloaded or inspected. The XML field trace (`52926648521`, job `163859258338`) and ImageEnIO/letterImages trace (`52926648651`, job `163859258447`) were still in progress at the latest poll (13/36 and 9/20 steps respectively). Their outcomes are deliberately not represented as completed or passed. Debian package and Ubuntu 26.04 offline installer remain skipped by design.
+
+### Source-boundary review after this validation wave
+
+A fresh source review reconfirmed the current implementation boundaries:
+
+- `DecodedExternalParameterSegment.segment_index` preserves the raw split ordinal before the minimum-size filter; `StagedExternalParameterSegment.segment_index` is a compact accepted-path ordinal per config field; `source_segment_index` preserves the raw ordinal. The byte-length `0x400` check remains a proxy rather than exact UTF-16 native parity.
+- The adapter still stages SignData and deliberately returns `skipped_no_exact_mapping` / `signature_segment_occurrence_mapping_unverified`; it does not mutate Writer graphics automatically.
+- Writer structural candidates based on twin-range/end-anchor positions remain evidence classes only. They do not establish a same-document native SignData segment → JPEG output → Word InlineShape occurrence → Writer graphic identity.
+- The already-established native same-list call chain (accepted path list → `ProcessWords`/JPEG save and the same list → `GetXmlFieldInfo`/Word `AddPicture`) is not the missing proof. The missing join is the per-entry identity across compaction, reverse/branch-specific insertion loops, and the corresponding Writer graphic in a controlled same-document fixture.
+
+No production image mapping change is justified by this validation wave. Preserve fail-closed behavior. Node.js 20 and Node runtime deprecation warnings remain CI maintenance debt, not test failures.
