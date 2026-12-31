@@ -283,3 +283,18 @@ Analysis workflow completions and artifact identities:
 - Explicit FieldId contract: run `52914313990`, artifact `18308129936`, 242,376 bytes.
 
 These are workflow/artifact completion records, not semantic artifact reviews. ImageEnIO helper, StrToAlign/Range, Word field-refresh, WordXP COM, and XML field traces remained in progress at this checkpoint. No conclusion is added about the unresolved `SI=-20` dynamic dispatch, SignData decoding, or Writer graphic association.
+
+
+## Exact PR-head validation refresh — `530ed842a2e123aff59200a2faae9b5f36f8db8a` (2026-12-31)
+
+The current PR #81 head was re-queried directly. The following exact-head checks completed:
+
+- Signature image and Writer mapping contract: **147 passed** (run `52914591944`).
+- Python bridge transport: **576 passed, 20 skipped** (run `52914591903`); the separate local-diagnostics suite reports **18 passed**. The 20 skips include GTK runtime and LibreOffice integration tests because those dependencies are not installed in this job; they are not successful integration executions.
+- FieldId DOM crosswalk: completed successfully (run `52914591924`, artifact `18309680647`, 120,863 bytes).
+- WordXP document dispatch: completed successfully (run `52914592038`, artifact `18309390789`, 58,594 bytes).
+- WordXP COM helper trace: completed successfully (run `52914591917`); artifact details were not yet collected at this checkpoint.
+
+Still running at the checkpoint: dedicated LibreOffice UNO integration (`52914591912`), explicit FieldId contract (`52914591916`), StrToAlign/Word Range (`52914591918`), ImageEnIO/VCL crosswalk (`52914591937`), and XML field trace (`52914591951`). Their outcomes must be refreshed before claiming completion.
+
+The Debian package and Ubuntu 26.04 offline-installer workflows are both **skipped** on this head (`52914591982`, `52914591913`). No package, installer, merge, or Release was produced. This checkpoint records CI status only; no binary artifact semantics are inferred and all native SignData segment/Word/Writer anchor and image-only/multi-image gaps remain open.
