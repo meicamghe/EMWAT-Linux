@@ -1359,3 +1359,26 @@ A fresh parallel run set completed on the recorded PR HEAD. Distinguish these re
 - XML field-contract run 52946128623 was still in progress at last poll.
 
 No proof yet for the same-document ordinal chain from SignData segment to accepted temporary file, ProcessWords output, Word InlineShape occurrence/range, and Writer graphic anchor. Keep letterImages distinct from SignData; production Writer graphic mutation remains fail-closed.
+
+## Exact-head CI refresh — documentation head f79aee872644a4e7d9a7c670aa16d960ad43295d (2026-12-31)
+
+Fresh PR workflows were dispatched against this exact documentation head; keep these statuses distinct from the preceding be6dbced analysis head.
+
+Completed:
+- Signature image contract tests run 52947323848: 147 passed.
+- Python bridge transport run 52947323878: 576 tests executed, 20 skipped because GTK 4 / PyGObject or LibreOffice integration dependencies are absent in this runner (556 passed); separate local diagnostics suite 18 passed. The 20 skips include real UNO, Draw rasterization, Writer insertion, profile lifecycle, and protection integration cases, so this run does not validate those behaviors.
+- TWordViewer VMT slot trace run 52947323874: completed successfully. Candidate +0x38 targets still have zero matching TD32 procedures; constructor candidate one procedure match/one direct caller; destructor candidate one procedure match/zero bounded direct callers; root-fields setter helper zero procedure matches/zero direct callers.
+- WordXP document dispatch run 52947323949: 26 selected module-wide document-slot callsites; 89 GetXml/document-property slot callsites; target 0x0042ABA0 has 451 bounded direct references. Inventory only.
+- Word field print-refresh run 52947323858: completed. GetXmlFieldInfo 0x004BCA88 one procedure match/three direct callers; FillTextField 0x004BC980 one/nine; FillImageField 0x004BC30C one/two. Word Fields collection 151 callsites; field-result slots 271; document-dispatch slots 15. StringList item-conversion helper 0x00401358 has 91 direct callsites in its bounded scan; this does not identify the receiver's list or prove path-list identity.
+- FieldId DOM crosswalk run 52947323853: completed. Generic DOM thunk 0x0044B4C0 119 direct callsites, 0x0044B4D8 42, 0x00403480 1,396, 0x0044B488 123. Concrete WordConfig/WordRequest getter/setter candidates each match one procedure; bounded direct-caller scans are zero.
+- Explicit FieldId contract run 52947323887: completed. Getter/setter candidates each match one procedure; their bounded direct callers remain zero. Generic DOM thunks do not prove FieldId-specific runtime use.
+
+In progress at last poll:
+- XML field trace run 52947323923: completed initial XML getter/consumer inventory; resolving XML interface imports and continuing native Word field-to-InlineShape pipeline.
+- WordXP COM helper run 52947325233: tracing Delphi COM helper implementations.
+- ImageEnIO/VCL run 52947323875: completed Canvas/GDI helper-chain and VMT ownership steps; tracing ImageEnIO construction and processing helpers.
+- StrToAlign/Range run 52947323855: completed StrToAlign/ProcessWords text-measurement stages; tracing record, Variant, and OleVariant helpers.
+- LibreOffice UNO run 52947323907: pending with no job record at last poll.
+- Debian package and Ubuntu 26.04 offline installer workflows are skipped by design.
+
+This head has no proof yet of native output-path identity with AddPicture filenames or same-document Writer graphic anchor identity. Keep letterImages separate from SignData; do not enable production Writer graphic mutation. No package, installer, merge, rebase, or release.
