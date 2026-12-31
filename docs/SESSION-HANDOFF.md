@@ -1195,3 +1195,12 @@ PR #81 was rechecked at source/test HEAD `73780df64836027f2a303155bc20c0bd14f4f6
 Still active: XML trace `52937980112` / job `163896793142` at generic XML DOM and IXMLFieldType accessors; dedicated UNO run `52937980081` / job `163902103284` after successful Writer/Draw/UNO setup, currently executing adapter and real roundtrip tests. Active log retrieval returns BlobNotFound; use job-step metadata, do not invent results. Package/offline-installer workflows are skipped by design.
 
 Next: poll both active jobs; retrieve completed logs only; keep artifact handling to metadata only. If UNO passes, record exact test count and scope, but continue to distinguish synthetic Writer mechanics from real Almas same-document SignData→raster→Word InlineShape→Writer anchor proof. Preserve the privacy-safe ordinal ledger requirement and no document body/image bytes. Keep decoder/threshold unchanged pending native Unicode/ANSI/UTF-8 parity. Keep `letterImages` separate. Do not merge, rebase, package, build the final installer, or release without explicit authorization.
+
+
+## UNO result and XML trace continuation — 2026-12-31
+
+Dedicated UNO run `52937980081`, job `163902103284`, completed **56/56 tests successfully** after installing LibreOffice Writer/Draw/Python UNO. Coverage includes synthetic RTL-caption Draw rasterization, a real UNO bookmark range update, protection detection after export, loopback bridge document flow, independent two-signer cached INCLUDEPICTURE anchors, and fail-closed partial multi-segment RTL mapping. Treat this as UNO mechanics/fixture validation only, not proof of real Almas SignData-to-Writer identity or pixel parity.
+
+XML trace `52937980112` / job `163896793142` has completed 26 steps successfully and remains active at WordConfig/WordRequest XML field/collection methods. Remaining steps cover Word image dispatch/COM slots, TWordViwer assignment, Range/AddPicture, SetFieldValue conversion and raw XML/tokenizer layouts. Active log retrieval returns BlobNotFound; use job metadata only. Generic Python bridge results are separate: 576 tests, 20 optional LibreOffice-dependent skips, and 18 diagnostics tests passed.
+
+Next: continue polling XML trace; record exact evidence only after completed logs/metadata are available. Keep artifact payloads unopened, no document body/image bytes, no Writer mutation before the same-document ordinal join, and keep `letterImages` separate. No runtime changes, merge, rebase, package, final installer, or Release without explicit authorization.
