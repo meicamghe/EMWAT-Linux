@@ -841,3 +841,10 @@ No runtime source or tests were changed. No package, installer, merge, rebase, o
 - WordXP document dispatch run `52937681906`, job `163895797401`, completed **10/10**. Logs report 89 bounded GetXml/document-property slot callsites, 26 module-wide document-slot callsites, and 451 direct callsites for selected target `0x0042ABA0`. Selected `0x0042B55C`, `0x0042CA50`, `0x00431454`, and `0x004314D0` each returned zero direct callers in the bounded scan. These are callsite inventories, not semantic proof of the field consumer or image insertion mapping.
 - TWordViewer VMT inspection run `52937681893`, job `163895797129`, completed **9/9**. Candidate slot +0x38 targets `0x0F7C0000` and rebased `0x00632DBA` had zero TD32 procedure matches; root-fields helper `0x0044B568` had zero direct callers in the bounded scan. Do not label these as a setter or image insertion method.
 - These reports were reviewed through workflow logs only; artifact payloads were not downloaded or inspected. The current XML trace run `52937681869` remains active at 5/36 steps in the latest poll; the earlier run `52936071410` had reached 29/36. No new SignData-to-Writer identity proof is established.
+
+
+### FieldId trace follow-up — 2026-12-31
+
+- Explicit FieldId contract run `52937681864`, job `163895797159`, completed 9/9; artifact `18317274848`, 242,376 bytes. WordConfig/WordRequest FieldId getter/setter procedures were resolved, while selected direct-caller scans for those accessors returned zero. Generic DOM thunk `0x0044B488` had 123 bounded callers; this is not a FieldId-specific use proof.
+- FieldId DOM crosswalk run `52937681907`, job `163895796880`, completed 9/9; artifact `18317773454`, 120,863 bytes. The bounded helper/procedure inventories do not prove a FieldId runtime read/write path into SignData or Word image insertion.
+- Only logs and artifact metadata were reviewed. Payloads were not downloaded. No FieldId-based mapping change is justified; retain the existing evidence boundary.
