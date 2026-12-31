@@ -562,3 +562,8 @@ The source of the two integer values passed through this bitmap call also remain
 The focused signature/image contract tests completed successfully with **147 passed** (run `52914591944`). The StrToAlign/Word Range-bound trace (`52914591918`) and ImageEnIO/VCL helper crosswalk (`52914591937`) were still running when this note was written. The dedicated UNO integration run (`52914591912`) was installing Writer, Draw, and Python UNO dependencies; no result is claimed yet.
 
 This CI checkpoint does not resolve the non-ASCII/Persian character-class behavior, bidi/shaping semantics, bitmap slot method contract, native font availability/metrics, DPI parity, or pixel-level equivalence. The LibreOffice Draw feasibility prototype remains experimental; no production rasterizer or Writer mutation is enabled.
+
+
+## StrToAlign / Word Range trace completion — 2026-12-31
+
+The exact-source-head StrToAlign/Word Range trace completed successfully (run `52914591918`) and uploaded artifact `18309366582` (806,974 bytes; SHA-256 `ce4736c21f8c3c0a8dd453273fb78d02d75812c40bf5e8ab6278bd195622e15d`). This establishes workflow completion and artifact availability, not semantic resolution of every helper. Until the artifact is independently reviewed, retain the existing open questions around character classification, bidi/shaping, Range.Start/End argument provenance, and Writer anchor correspondence. No production rasterizer behavior is changed.
