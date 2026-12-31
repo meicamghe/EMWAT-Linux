@@ -1041,3 +1041,17 @@ The documentation-only PR head triggered a fresh validation set. Results observe
 - TWordViewer VMT slot inspection: completed successfully (run `52914132292`).
 
 At the time this section was written, FieldId DOM, ImageEnIO helper, StrToAlign/Range, WordXP COM, explicit FieldId, XML-field, and Word field-refresh traces were still running. Their completion and artifact identities must be recorded separately after the jobs finish. This run set validates the current branch's test contracts and analysis automation, not the unresolved real-letter image mapping. The complete-letter/unsigned-letter separation, no-cross-document-leakage acceptance, local-only real samples, and `letterImages` parsing remain open under issue #31. No release or package was produced.
+
+## PR-head `1af45c3d30347c2c69bcd603d24989622b222ee3` validation checkpoint — 2026-12-31
+
+The subsequent docs-only commit triggered another full check set. Confirmed completed results:
+
+- Focused signature/image contract tests: **147 passed**, run `52914313963`.
+- Python bridge: **576 passed / 20 skipped**, plus **18 diagnostics tests passed**, run `52914313920`. The 20 skips include GTK runtime and LibreOffice integration tests unavailable in this job.
+- Dedicated LibreOffice UNO integration: **56 passed**, run `52914313923`.
+- WordXP document-dispatch trace: successful, artifact `18309032040` (58,594 bytes), run `52914313941`.
+- TWordViewer VMT inspection: successful, artifact `18307649318` (16,253 bytes), run `52914314020`.
+- FieldId DOM crosswalk: successful, artifact `18308886566` (120,863 bytes), run `52914313965`.
+- Explicit FieldId contract trace: successful, artifact `18308129936` (242,376 bytes), run `52914313990`.
+
+At this checkpoint the ImageEnIO helper, StrToAlign/Word Range, Word field refresh, WordXP COM helper, and XML field trace jobs were still running. The completed trace artifacts are recorded by identity only; their binary payloads have not been semantically reviewed in this update. Do not infer new method names, field behavior, or image-to-anchor mapping from artifact existence. The real signed/unsigned letter fixture and independent `letterImages` path remain unresolved under issue #31. No package or release was produced.
