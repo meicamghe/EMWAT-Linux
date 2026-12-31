@@ -1342,3 +1342,20 @@ Additional bounded inventory on this run:
 - Original package VMT slots again resolve to TCanvas `+0x90→0x509705D4`, `+0x8C→0x50970810`, `+0x6C→0x509703DC`, `+0x38→0x5096FC78`; TBitmap `+0x6C→0x50978410`, `+0x38→0x50977C98`. TD32 signatures were not recovered and indirect import targets were not recovered; method names/argument/pixel semantics remain unresolved.
 
 This run strengthens the bounded separation of letterImages helper inventory from SignData ProcessWords/JPEG work. It still does not prove actual runtime arguments, image format, pixel output, per-entry order, or same-document Writer anchor identity. Keep the routes separate and production Writer mutation fail-closed.
+
+## 2026-12-31 parallel trace refresh (run set 52946128xxx; HEAD be6dbced45d96459190e0c40d42c9b32e28ffce6)
+
+A fresh parallel run set completed on the recorded PR HEAD. Distinguish these results from the earlier 64d390d code/test checkpoint.
+
+- Python bridge run 52946128547: 576 tests executed, 20 skipped due to missing GTK 4 / PyGObject or LibreOffice integration dependencies; 556 passed. Separate diagnostics suite: 18 passed. No package or installer build.
+- Focused signature/Writer contract run 52946128779: 147 passed.
+- WordXP COM helper run 52946128696: 293 indirect-slot callsites, 500 candidate VMTs, 168 interface entries, 128 RTTI hits, 27 module-wide slot callsites in selected range. Bounded inventory only; not proof of live signature-path COM identity or per-entry image order.
+- FieldId DOM crosswalk run 52946128633: 0x0044B488 has 123 bounded direct callsites, 0x0044B4D8 has 42, and generic helper 0x00403480 has 1,396. Concrete getter/setter candidates each have one TD32 procedure match; bounded direct-caller scans are zero. Generic counts do not prove FieldId-specific runtime use.
+- Explicit FieldId contract run 52946128817: completed; no direct callers found for the concrete accessor candidates in bounded scans. Runtime DOM fixture and causal signature-path link remain absent.
+- Word field refresh run 52946128649: 151 Word Fields collection callsites, 271 field-result slot callsites, 15 document-dispatch slot callsites. GetXmlFieldInfo 0x004BCA88: one procedure match / three direct callers; FillTextField 0x004BC980: one / nine; FillImageField 0x004BC30C: one / two. No same-document InlineShape-to-Writer-anchor identity established.
+- WordXP document dispatch run 52946128627: 89 GetXml/document-property slot callsites, 26 selected module-wide document-slot callsites, target 0x0042ABA0 has 451 bounded direct references. Inventory only.
+- StrToAlign / Range run 52946128553: TypeInfo refs StrToAlign=7, TCaptionItem=10, FieldsList=4, ImgFieldsList=4; Range/TextFrame inventory=85; WrapRecord producer 0x004C468C has one procedure match and one direct caller; character-class helper 0x00403220 has three bounded callers and no matching TD32 procedure signature; WrapText TypeInfo refs 0x004B0B00=7, 0x004B0C10=4, 0x004B0C48=5.
+- ImageEnIO/VCL run 52946128650 completed successfully. Artifact payload was not downloaded or inspected. The result re-confirms helper/VMT address inventory only; method semantics and per-entry output order remain unresolved.
+- XML field-contract run 52946128623 was still in progress at last poll.
+
+No proof yet for the same-document ordinal chain from SignData segment to accepted temporary file, ProcessWords output, Word InlineShape occurrence/range, and Writer graphic anchor. Keep letterImages distinct from SignData; production Writer graphic mutation remains fail-closed.
