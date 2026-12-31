@@ -6,7 +6,7 @@
 
 ## Latest continuation checkpoint — 2026-12-31
 
-- PR #81 branch: `fix/signature-sign-data-path-contract-20261219`; current PR documentation HEAD is `89a56d742e640aea92dc554fd39bbaa6f8a22e81`; latest verified code/test head is `5da875ab526d53b6744c190e25e6f29c35a9940a`; open, Draft, unmerged, mergeable; target `integration/reconcile-main-20261215` at base SHA `ee422b65ee2eb40d9b71846826fb84aa8c908b26`.
+- PR #81 branch: `fix/signature-sign-data-path-contract-20261219`; current PR documentation HEAD is tracked by live PR #81 metadata; latest verified code/test head is `5da875ab526d53b6744c190e25e6f29c35a9940a`; open, Draft, unmerged, mergeable; target `integration/reconcile-main-20261215` at base SHA `ee422b65ee2eb40d9b71846826fb84aa8c908b26`.
 - Current code/test head remains `5da875ab526d53b6744c190e25e6f29c35a9940a`. Comparing it with PR HEAD shows 19 commits affecting only four documentation files; implementation and tests are unchanged.
 - Latest PR-triggered validation on that unchanged code/test tree: signature/image contract **147 passed** (run `52930008240`); Python bridge **576 tests, 20 skipped**, plus **18 diagnostics passed** (run `52930008262`); LibreOffice UNO **56 tests passed** (run `52930008184`).
 - Newly completed traces: WordXP COM helper (run `52930008252`, 10/10); TWordViewer VMT (run `52930008287`, 9/9); WordXP document dispatch (run `52930008176`, 10/10); Word field refresh (run `52930008260`, 12/12); explicit FieldId contract (run `52930008326`, 9/9). All artifact payloads remain uninspected; logs and metadata only.
@@ -22,7 +22,7 @@
 - Default branch `main`: `81414472e7b1a4e401e59d301d4b7c3d76841bdc` (unchanged at this checkpoint).
 - Integration branch `integration/reconcile-main-20261215`: `428f1c902e9bc1b8acc6bed60fd8a3b08ba25b8b`.
 - PR #47 is the open Draft integration candidate targeting `main`; it is not merged.
-- PR #81 is open Draft and targets `integration/reconcile-main-20261215`. At the latest read its head is `0d0f5ec804c8564a061f1bdfb3b6e986a9caf024` and base SHA is `ee422b65ee2eb40d9b71846826fb84aa8c908b26`. Treat the PR's current exact head and base relationship as a review/integration item, not as merged product state.
+- PR #81 is open Draft and targets `integration/reconcile-main-20261215`. At the latest read its base SHA is `ee422b65ee2eb40d9b71846826fb84aa8c908b26`; consult live PR metadata for its current documentation-only head. Treat the PR's current exact head and base relationship as a review/integration item, not as merged product state.
 - PR #79 (head `c69f01c08950e66c3d721ff4a89c3f0885752a5f`) and PR #80 (head `196d829015b87f5ea4477670cbf1cc76998d2bc9`) are open Draft follow-ups targeting the integration branch.
 - PR #48 is merged into the integration branch. This does not mean the integration branch itself is merged into `main`.
 
@@ -37,7 +37,7 @@
 
 ## Latest PR #81 validation wave — 2026-12-31
 
-The current PR documentation HEAD is `0d0f5ec804c8564a061f1bdfb3b6e986a9caf024`; the implementation/test tree remains identical to code/test head `5da875ab526d53b6744c190e25e6f29c35a9940a` (12 documentation-only commits).
+The current PR documentation HEAD is tracked by live PR #81 metadata; the implementation/test tree remains identical to code/test head `5da875ab526d53b6744c190e25e6f29c35a9940a` (20 documentation-only commits).
 
 **Completed successfully**
 - Signature image contract — run `52930008240`, 147 passed.
