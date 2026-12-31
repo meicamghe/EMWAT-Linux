@@ -972,3 +972,17 @@ The following independent jobs completed successfully on the PR-head analysis ba
 These are CI validations of the current synthetic contracts and static-analysis jobs. They do not substitute for a paired real Almas document capture, and they do not validate image-only or multi-image letters. The signature image issue remains open until real-document segment/file/Word-shape/Writer-anchor identity and save/reopen parity are demonstrated.
 
 The Python bridge and UNO test results above are specific to run IDs `52907863345` and `52907863318`, whose source head was `7872b78`; do not attribute them to later documentation-only commits unless their own workflows are rerun.
+
+
+## Letter image topology — required fixture split
+
+A letter is not necessarily a text document with a signature image embedded in it. The validation set must distinguish at least these document shapes:
+
+1. Text-bearing letter with one or more SignData signature segments.
+2. Text-bearing letter whose non-signature pictures are supplied through the separate `letterImages` input.
+3. Letter whose visible page content is entirely one raster image.
+4. Letter composed of multiple independent raster images (for example, page fragments or separate page images), with or without additional text/signature data.
+
+A zero count of Word `InlineShapes` or `Shapes` in a text-oriented capture is not evidence that the document has no visible images; an image-only letter may carry its visual content through a different input/rendering path. Likewise, a multi-image letter cannot be represented by a single-image success case.
+
+The Windows capture for each document must preserve document identity while recording only metadata: page count; InlineShapes/Shapes counts; section/header/footer image counts; image format, byte length, dimensions and digest; and separate presence/count metadata for `letterImages` and `signData`. Do not capture document body text or image bytes in the report. The Linux fixture matrix must include each category above before the image pipeline is considered complete. This is a fixture requirement, not a claim that the image-only/multi-image paths have already been recovered.
