@@ -406,3 +406,20 @@ Still active at this poll:
 - Explicit FieldId contract trace `52917524580`, 4/8 steps.
 
 The trace artifacts above indicate workflow completion and upload only; no binary artifact payload was semantically reviewed here. In particular, no new conclusion is made about ImageEnIO dynamic dispatch, XML field-to-inline-picture association, Range argument semantics, or exact SignData segment-to-Writer graphic identity. The passing test lanes exercise existing synthetic/UNO contracts and do not establish native rasterizer pixel parity or image-only/multi-image letter behavior. Automatic Writer signature mutation remains disabled and fail-closed.
+
+
+## Source-level join audit — exact branch code at PR head `2089dc2d72f886bdcf490d0fd63c13a7700902f4` (2026-12-31)
+
+A targeted read-only review of `word_external_parameters.py`, `image_mapping.py`, `libreoffice_adapter.py`, and their focused tests confirms the following concrete contract:
+
+1. `DecodedExternalParameterSegment.segment_index` is the raw delimiter-split ordinal, before the native minimum-size filter.
+2. `StagedExternalParameterSegment.segment_index` is re-numbered as the accepted-path ordinal per WordConfig field; `source_segment_index` retains the original split ordinal. The regression test `test_staged_segment_indices_follow_native_accepted_path_list` proves that a short first segment is omitted, while the second source segment becomes accepted index 0 and retains source index 1.
+3. `field_index` is the zero-based WordConfig XML field position. The source explicitly says it is neither the Word Fields collection ordinal nor a Writer UNO index. None of these three ordinals is a proven Writer graphic occurrence identifier.
+4. `inspect_word_image_mapping` creates read-only structural candidates using exact/case-folded names, twin-field offsets, marker anchors, and text-frame relationships. Candidate match kinds remain evidence classes, not proof that a staged accepted SignData path is the corresponding picture.
+5. `LibreOfficeAdapter._apply_staged_signature_graphics` currently never applies a staged segment. If staging and both inventories exist, it still returns `skipped_no_exact_mapping` / `signature_segment_occurrence_mapping_unverified`. This is an explicit safety gate, not an accidental failure branch.
+
+The existing tests also separately prove that `letterImages` is rejected by the SignData decoder/stager, preserving the independent image route. This audit makes no claim about the actual bytes being valid JPEG merely because a staged filename ends in `.jpg`.
+
+### Next evidence required before enabling any application
+
+A valid same-document fixture must carry a privacy-safe ordinal ledger across all native and Linux stages: raw split ordinal, accepted path ordinal, native temp-path order, ProcessWords output order, Word InlineShape occurrence/range, and Writer graphic anchor identity. The ledger must be captured without storing document text or image bytes. It must include at least one filtered-short-segment case and a multi-segment signature, then verify save/reopen persistence. Until that crosswalk is demonstrated, keep all staged segments unapplied.
