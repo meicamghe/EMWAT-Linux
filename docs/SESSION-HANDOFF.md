@@ -1323,3 +1323,9 @@ Exact-head CI/trace results at `64d390d0e4465a9851bd256649a55bbcdeffc58c`:
 - XML run `52945419402` is 6/36, active resolving XML interface helper imports; ImageEnIO run `52945419286` is 8/20, active at package import cross-check; StrToAlign/Range run `52945419371` is 6/11, active at Variant/OleVariant helpers. UNO run `52945419273` has no job record. Debian package and Ubuntu 26.04 installer workflows remain skipped by design.
 
 These bounded scans do not establish the same-document per-entry `signData` → Word InlineShape → Writer graphic anchor identity. Do not use aggregate call counts as proof of semantic use. Keep `letterImages` separate from `signData`; keep production Writer mutation fail-closed. No artifact payloads, document bodies, or image bytes were inspected. No runtime/test source edits, rebase, merge, package, installer, or Release.
+
+### StrToAlign/ProcessWords helper trace completed — 2026-12-31
+
+Run `52945419371`, job `163921683389`, completed successfully (12/12). Artifact metadata only: `18322460370`, 806,974 bytes; payload not inspected. New bounded inventories: text-measure helper reference scan 0 matches; text-extent helper 1; StrToAlign dynarray typeinfo pointer refs 7; TCaptionItem dynarray 10; FieldsList 4; ImgFieldsList 4; TCaptionItem static/debug type-table refs 0; WordXP Range/TextFrame slots 85; WrapRecord producer `0x004C468C` one procedure match/one caller; character-class target `0x00403220` zero TD32 procedure matches/three bounded callers; WrapText dynarray typeinfo refs at `0x004B0B00`=7, `0x004B0C10`=4, `0x004B0C48`=5. These are bounded inventories, not proof of line-break, bidi, pixel, or Writer-anchor semantics. Existing CharInSet byte-width mismatch finding remains; no renderer behavior changed.
+
+Current parallel jobs: XML run `52945419402` is 9/36 at concrete XML field/caption VMT heads; ImageEnIO run `52945419286` is 15/20 at original BPL VMT resolution; UNO still has no job record.
