@@ -958,3 +958,17 @@ On PR #81 head `12f251a8370e8d8969617670cbf1cc76998d2bc9`, the signature contrac
 3. Establish exact field/Range/InlineShape-to-Writer graphic anchor mapping without positional inference.
 4. Implement and validate Linux rasterization against the Windows ImageEnIO behavior.
 5. Pass rollback, multi-signer, missing-image, no-image signer, read-only and save/reopen acceptance before enabling mutation.
+
+
+## Exact PR-head validation snapshot — 2026-12-31
+
+The following independent jobs completed successfully on the PR-head analysis batch `7872b78df4d34ee82a999a43c33b466d125c6159`:
+
+- Python bridge transport: workflow run `52907863345`; all 557 reported tests passed, with no skips or failures in that run.
+- LibreOffice UNO integration: workflow run `52907863318`; all 56 reported tests passed, with no skips or failures in that run. This includes the real UNO loopback bridge test, independent mapping of two synthetic cached INCLUDEPICTURE anchors, and fail-closed handling of the two-signer RTL multi-segment case.
+- Word field print-refresh trace: workflow run `52907863436`; all requested static traces and callsite inventories were generated and the artifact was uploaded (artifact `18305603774`). This is trace-job completion, not proof of a new semantic mapping.
+- WordXP COM helper trace: workflow run `52907863567`; helper/interface inventory artifact `18307000851` uploaded, including 293 indirect-slot callsites, 168 interface entries across candidate VMTs, and 27 calls in the all-module slot 0x80–0x2CC sweep. Candidate counts are not proof of a unique implementing VMT or a confirmed picture insertion call.
+
+These are CI validations of the current synthetic contracts and static-analysis jobs. They do not substitute for a paired real Almas document capture, and they do not validate image-only or multi-image letters. The signature image issue remains open until real-document segment/file/Word-shape/Writer-anchor identity and save/reopen parity are demonstrated.
+
+The Python bridge and UNO test results above are specific to run IDs `52907863345` and `52907863318`, whose source head was `7872b78`; do not attribute them to later documentation-only commits unless their own workflows are rerun.
