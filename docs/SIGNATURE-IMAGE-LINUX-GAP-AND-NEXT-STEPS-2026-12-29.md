@@ -210,3 +210,56 @@ The following GitHub Actions runs were returned for this exact PR head:
 The intermediate XML VMT artifact inventories WordConfig/WordRequest XML class candidates, but does not establish the outstanding `TDocumentCProperty` record layout or the SignData segment-to-AddPicture filename join. The three active trace workflows remain independent workstreams; their successful completion is not inferred from partial artifacts.
 
 No production renderer, automatic Writer graphic mutation, merge, package, or Release was performed. The implementation remains fail-closed until rasterized output and the exact same-document Writer anchor association are proven.
+
+
+## 2026-12-31 cross-route reconciliation and implementation gate
+
+This addendum reconciles the signature-image findings with the separate letterImages route. It does not supersede the exact-head call-frame evidence cited above.
+
+### Confirmed separation
+
+TScanDocument.PerformMethod reads four distinct request values: wordConfig, wordBody, letterImages, and signData. They are passed to LoadDocument as separate inputs. Do not route letterImages through the SignData segment decoder or treat signData as the whole-letter image collection.
+
+### SignData output chain — closed only at filename-list level
+
+The same local TStringList in GetCaptionItemFont is passed to ProcessWords and then to GetXmlFieldInfo. ProcessWords attaches a VCL TBitmap to TImageEnIO, paints caption text through Canvas measurement/draw operations, sets output DPI, and saves JPEG to the path. GetXmlFieldInfo consumes that path list and calls Word Range.Get_InlineShapes → InlineShapes.AddPicture.
+
+This proves the list/path producer-consumer join. It does not prove the semantic association between a particular source SignData segment, signer, nested caption child, Word InlineShape occurrence, and final Writer anchor. Keep all selector domains separate as documented in the 2026-12-30 reconciliation.
+
+### SignData parser/decoder cautions
+
+- The native 0x400 threshold is applied to the native decoded string length in UTF-16 code units at the traced SignData gate. A Python byte-length proxy is not exact parity.
+- The URL-encoded branch includes percent decoding (%HH), plus-to-space conversion, trimming, and a UTF-8 decode boundary. The exact ANSI code-page and malformed UTF-8 behavior remains open.
+- A separate Base64Decode wrapper is proven in the letterImages path. The Base64-related SignData branch is not yet proven to be a Base64 decoder. Do not share decoder assumptions across these paths.
+- A .jpg filename suffix is not proof of JPEG input bytes. In the SignData route, JPEG is produced later by ImageEnIO; in the letterImages route, CreateImageFile writes a string buffer to a .jpg-suffixed file, and its payload format remains unresolved.
+
+### Rasterizer and Writer boundary
+
+The native SignData caption path is not the letter-body renderer. ProcessWords rasterizes caption text onto a signature image using VCL Canvas font selection, TextWidth/TextHeight measurements, wrapping/line metrics, placement, DPI, and JPEG output. A substitute that merely inserts the raw source image or paints one unmeasured text string is not equivalent.
+
+The existing Linux UNO Draw prototype demonstrates that an RTL caption and bitmap can be exported together as JPEG. It is feasibility evidence only; it does not establish native ImageEn/VCL parity for font metrics, wrapping, baseline, DPI, or pixel output. Production rasterized_path remains unpopulated by a parity-qualified renderer. Automatic Writer mutation must remain fail-closed until the same-document occurrence-to-anchor join is demonstrated.
+
+### ImageGear LZW extension boundary
+
+IGLZW32S.DLL is an ImageGear extension with GIF detection/header/page-count/read/thumbnail-read/write exports and a TIFF LZW procedure export. This identifies supported extension capabilities, not proof that every SignData payload passes through the DLL. The message strings “igLzw32s.Dll loaded/unloaded”, “Image files have have invalid format, Length of buffer is : %d”, and “ValidateImage FAILED” are useful instrumentation anchors. Their exact emitting callsites and the buffer's provenance still need a bounded caller trace before assigning the failure to the DLL or to a specific input representation.
+
+### Required test matrix before enabling mutation
+
+1. One signature image with caption; one without caption.
+2. Two signers, with independent captions and one/two image payloads as supported by the source fixture.
+3. One source SignData field containing multiple segments; include both accepted and below-native-threshold segments.
+4. RTL and LTR caption text, mixed-script text, and long words that exercise wrapping.
+5. Letter with text plus one independent letterImages image.
+6. Letter with multiple independent letterImages images.
+7. Image-only letter (no ordinary body text) and multi-page TIFF candidate, with page count/order recorded rather than inferred.
+8. Multiple documents in one session; verify no path, image, or anchor crosses document boundaries.
+
+For each fixture record only privacy-safe structural metadata: document identity token, input family, item/segment count, accepted/rejected counts, dimensions, DPI, format detection result, Word InlineShape count, Writer graphic count, anchor type/offset, and outcome. Do not collect letter body text, image bytes, credentials, or service endpoints in general diagnostic reports.
+
+### Current status
+
+- Native SignData raw-payload staging exists on the PR branch; visible signature parity is not established.
+- Filename-list identity to Word AddPicture is established; semantic segment/signer/anchor mapping remains open.
+- letterImages has an independent TIFF and per-item file path; the written file's true format and UI presentation semantics remain open.
+- ImageGear LZW/GIF/TIFF capabilities are statically documented; runtime use for the failing SignData fixture is not proven.
+- No production rasterizer parity, automatic Writer graphic mutation, package, installer, merge, or Release is claimed by this addendum.
