@@ -650,3 +650,12 @@ No finding above closes the same-document SignData output filename -> native Inl
 - The only current run artifact remains `emwat-xml-vmt-heads` ID `18323160418` (29,607 bytes, SHA-256 `5791088414bf41a27b3f6c8e24530cb4a926d2459edf30a42cc43d3358a455a7`). No payload downloaded or inspected.
 - UNO run `52947323907` currently returns no jobs; no UNO pass/fail result is inferred.
 - This still does not prove same-document SignData output → Word InlineShape/Range → Writer graphic anchor identity. Keep Writer mutation fail-closed; no package, installer, merge, rebase, or Release.
+
+
+### 2026-12-31 completed XML field / SetFieldValue trace refresh
+
+- The PR-triggered XML trace run `52947323923` / job `163928028377` has now completed successfully: all 34 workflow steps and the job itself report `success`. The checkout was the PR merge snapshot `6faf7083d3c859566f04792493c6e9c8b06d55d1`, which merged source head `f79aee872644a4e7d9a7c670aa16d960ad43295d` into integration base `428f1c902e9bc1b8acc6bed60fd8a3b08ba25b8b`; do not describe this as validation of the later documentation-only PR head.
+- Steps 32 and 33 completed: SetFieldValue encoding-helper procedure/caller/PE-target reports were generated, and the raw constant-layout dump was generated. The workflow log records **735 files** in the uploaded artifact. These are collection/completion facts only; the artifact payload has not been downloaded or inspected, so no new ANSI-code-page, malformed-input, tokenizer-literal, or decoder-parity conclusion is claimed from the generated files.
+- Artifact `emwat-signature-xml-trace`, ID `18323635801`, size **1,550,249 bytes**, SHA-256 `9583a95757a23910ba2efa94ed45f896817bfce9de35fd96880be5f847f789ea`; metadata/logs only. Retention expiry reported as 2027-03-31.
+- This closes the workflow execution gap, not the technical acceptance gap. The native UTF-16 length gate, URL conversion chain, Base64 selector path, active ANSI code page, malformed UTF-8 behavior and Unicode-to-file-byte representation still require content-level evidence and boundary fixtures. Same-document SignData segment → Word InlineShape → Writer anchor identity and Linux rasterizer parity remain unproven. Keep Writer mutation fail-closed.
+- PR #81 remains open/Draft/unmerged. No package, installer, merge, rebase or release was created.
