@@ -201,11 +201,11 @@ The downloaded exact trace artifact for ImageEnIO/VCL run `52689698478` (artifac
 - The raw target `VCL230!0x50978410` receives `EAX=bitmap`, `EDX` and `ECX` as two integer-like values. It compares them against the bitmap state fields at offsets `+0x1C` and `+0x20`; when they differ, it copies/updates the 0x54-byte state descriptor and calls the internal bitmap-state routine `0x50976320`.
 - This makes a two-axis bitmap dimension/state update the strongest interpretation of slot `+0x6C`; the ProcessWords call also shows one input is computed using caption text-height accumulation. However, the exact source-level method name, axis ordering, and whether the helper performs a resize versus a related canvas/state reconfiguration remain unproven. Do not rename it `SetSize` or claim width/height ordering yet.
 
-This evidence is distinct from the earlier false attribution of `0x004C4D58) to a method entry. `ResizeBitmapCanvas` remains the TD32 procedure `0x004C49EC–0x004C4D63`; `ClearClipboard` remains `0x004C4D64–0x004C4DB9`.
+This evidence is distinct from the earlier false attribution of `0x004C4D58` to a method entry. `ResizeBitmapCanvas` remains the TD32 procedure `0x004C49EC–0x004C4D63`; `ClearClipboard` remains `0x004C4D64–0x004C4DB9`.
 
 ## 2026-12-31 ImageEnIO selector evidence availability audit
 
-The same artifact contains a candidate `TImageEnIO` VMT-like record in the EmwatMethods image, but explicitly marks it unverified and does not include a verified dynamic-method table. Its TD32 ImageEnIO symbol artifact is empty (zero bytes). The reviewed Library contains the extracted `EmwatMethods-Strings.txt` symbol/string inventory, not the external `PKIECtrl23.bpl` binary itself. Consequently, the `SI=0xFFEC` / signed selector `-20` call at `0x004C4EFE) remains unresolved; do not map it to `LoadFromFileAuto` or another method by name resemblance. The next decisive input is the matching PKIECtrl23 package image (or a runtime trace that resolves its dynamic-method table for the exact TImageEnIO class instance).
+The same artifact contains a candidate `TImageEnIO` VMT-like record in the EmwatMethods image, but explicitly marks it unverified and does not include a verified dynamic-method table. Its TD32 ImageEnIO symbol artifact is empty (zero bytes). The reviewed Library contains the extracted `EmwatMethods-Strings.txt` symbol/string inventory, not the external `PKIECtrl23.bpl` binary itself. Consequently, the `SI=0xFFEC` / signed selector `-20` call at `0x004C4EFE` remains unresolved; do not map it to `LoadFromFileAuto` or another method by name resemblance. The next decisive input is the matching PKIECtrl23 package image (or a runtime trace that resolves its dynamic-method table for the exact TImageEnIO class instance).
 
 ## 2026-12-31 diagnostic literal transcription correction
 
@@ -214,11 +214,11 @@ The reviewed Library string extraction contains the literal `Image files have ha
 
 ### Follow-through of the VCL bitmap state rebuild helper
 
-A reread of the same artifact's `0x50976320` and `0x5097734C` bodies sharpens the meaning of the slot `+0x6C) target without assigning an unsupported method name:
+A reread of the same artifact's `0x50976320` and `0x5097734C` bodies sharpens the meaning of the slot `+0x6C` target without assigning an unsupported method name:
 
 - `0x50976320` forwards the staged bitmap descriptor into `0x50975888`, which examines the bitmap record and branches on pixel-format/bit-depth metadata (including 1-, 8-, 16-, and 32-bit cases in the bounded body).
 - It then calls `0x5097734C` with the rebuilt descriptor, flags, and pixel-format-related state.
-- `0x5097734C` allocates a replacement state object, copies the 0x54-byte descriptor, sets its width/height-like fields and a flag, obtains a buffer/state handle, and installs the new object at `[bitmap+0x28]), replacing the previous bitmap state.
+- `0x5097734C` allocates a replacement state object, copies the 0x54-byte descriptor, sets its width/height-like fields and a flag, obtains a buffer/state handle, and installs the new object at `[bitmap+0x28]`, replacing the previous bitmap state.
 
 Therefore slot `+0x6C` is not merely a metadata comparison: it reaches a bitmap backing-state rebuild/replacement path. This strongly supports a dimension/canvas reconfiguration interpretation, while the exact method identifier, axis order, pixel-buffer ownership details, and whether the operation is equivalent to a public VCL `SetSize` API remain unproven. No Linux implementation change is justified from this alone.
 
