@@ -487,3 +487,31 @@ PR #81 was rechecked at this exact head: open, Draft, unmerged, and mergeable.
 - XML field / Word picture-insertion trace: run `52923164037`, 13/36 steps complete; currently tracing `IXMLFieldType` and `IXMLAttributeType` accessors. An intermediate `emwat-xml-vmt-heads` artifact (`18313095816`, 29,607 bytes) was uploaded, but only its metadata was checked; it is not evidence of completed XML/Word picture semantics.
 
 The completed validation above does not change the implementation boundary. The real same-document ledger remains missing across raw SignData split ordinal → accepted path ordinal → native temp-path order → ProcessWords raster output → Word InlineShape/range → Writer graphic anchor. No image bytes or document body content were captured or inspected here. Production Writer graphic mutation remains fail-closed; no package, installer, merge, or Release was created.
+
+
+## Follow-up trace and exact-head validation — `641e50c35d16a25c075cb0e13b5ab97becac4715` (2026-12-31)
+
+The follow-up workflows triggered by the documentation checkpoint have now completed the ImageEnIO and StrToAlign jobs. PR #81 remains open, Draft, unmerged, and mergeable at the time of this review.
+
+### Completed validation on this exact head
+
+- Signature/image contract: **147 passed** (run `52923682872`; log: `147 passed in 0.77s`).
+- Python bridge: **576 tests, 20 skipped**, plus **18 diagnostics passed** (run `52923682935`; logs: `Ran 576 tests`, `OK (skipped=20)`, and `18 passed in 0.08s`).
+- Dedicated LibreOffice UNO: **56 passed** (run `52923682898`; log: `Ran 56 tests in 12.749s`).
+- Debian package and Ubuntu 26.04 offline installer workflows were skipped by design (runs `52923682987` and `52923682875`).
+
+### Completed native trace jobs and bounded observations
+
+- ImageEnIO/VCL plus separate `letterImages`: run `52923682870`, artifact `18311984184`, 631,370 bytes, ZIP SHA-256 `dfbd925733aa4b0d5add509849e3a6d5fbc555a1c565beabe0f10b41e7b44419`. Logs show one TD32 procedure match each for the selected `PerformMethod`, `GetDocFieldName`, Word document event handlers, `CreateImageFile` helper, `EmbedTextToImage` helpers, and selected `letterImages` procedures. The bounded caller scan reports two direct callsites for `SeparteImages` at `0x004A0148`, one for `THidePrintingThread.Execute` at `0x004A0E88`, and one for `CreateImageFile` at `0x004A0BA8`. The selected native decoder wrapper/reference targets `0x004735D0`, `0x004735C4`, `0x0045518C`, `0x00455108`, and `0x00455314` had zero pointer-reference matches in those scans, while selected ImageEnIO method references each had one. This is bounded static inventory only: it does not identify the actual decoder called for a given payload, prove that the .jpg-suffixed bytes are JPEG, establish multipage order, or prove ImageEnIO involvement in SignData decode.
+- StrToAlign / Word Range: run `52923682961`, artifact `18311913483`, 806,974 bytes, ZIP SHA-256 `a4cbbecc979e4f56c9c4e7bf771891a52494036677d23f65fa6b9663551660d1`. The WrapRecord producer at `0x004C468C` again matched one TD32 procedure and one direct caller. The character-class helper at `0x00403220` matched zero TD32 procedures despite three direct callsites. The StrToAlign pointer scan returned zero; its dynamic-array typeinfo pointer scan returned seven. TCaptionItem record typeinfo pointer scan returned ten; FieldsList and ImgFieldsList dynamic-array typeinfo scans returned four each. These are type/reference inventories, not decoded record-field semantics, Persian/bidi behavior, or a proven relationship between text fragments and signature images.
+- XML field / Word picture insertion: run `52923682941` remains active at 31/36 steps, currently resolving SetFieldValue encoding conversion helpers. Intermediate artifact `18313475011` (`emwat-xml-vmt-heads`, 29,607 bytes) is metadata-only evidence that the intermediate report was uploaded; it is not completion of the XML/Range/AddPicture trace.
+
+### Source-level cross-check of the Linux ordinal and candidate mapping rules
+
+A fresh read of `image_mapping.py`, `word_external_parameters.py`, and the associated tests confirms:
+- `occurrence_index` is assigned by enumerating Writer twin-field candidate pairs in the inventory; it is not sourced from native SignData split order or Word InlineShape occurrence.
+- The `twin_end_anchor_offset` / `twin_range_anchor` match kinds describe Writer-side structural position candidates only. The range rule requires every candidate pair to have exactly one graphic in its range; multiple graphics or missing/unresolved occurrences remain ambiguous.
+- The staged `segment_index` remains the accepted-path ordinal after the native minimum-size filter; `source_segment_index` preserves the original split ordinal. Neither is a Word field ordinal or Writer occurrence identifier.
+- The code comments explicitly state that the staged original bytes are input to the native staging/ImageGear/ProcessWords path, not the final inserted picture. The `.jpg` temporary suffix is not proof of encoded JPEG content.
+
+These facts reinforce rather than close the missing cross-system join. The completed trace artifacts were not downloaded or semantically inspected; no payload bytes or document body content were examined. Automatic Writer graphic mutation remains disabled and fail-closed. No package, installer, merge, or Release was created.
