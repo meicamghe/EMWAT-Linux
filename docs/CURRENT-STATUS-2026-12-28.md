@@ -7,7 +7,7 @@
 ## Latest continuation checkpoint — 2026-12-31
 
 - PR #81 branch: `fix/signature-sign-data-path-contract-20261219`; current PR documentation HEAD is tracked by live PR #81 metadata; latest verified code/test head is `5da875ab526d53b6744c190e25e6f29c35a9940a`; open, Draft, unmerged, mergeable; target `integration/reconcile-main-20261215` at base SHA `ee422b65ee2eb40d9b71846826fb84aa8c908b26`.
-- Current code/test head remains `5da875ab526d53b6744c190e25e6f29c35a9940a`. Comparing it with PR HEAD shows 19 commits affecting only four documentation files; implementation and tests are unchanged.
+- Current code/test head remains `5da875ab526d53b6744c190e25e6f29c35a9940a`. Comparing it with PR HEAD shows changes confined to four documentation files; implementation and tests are unchanged.
 - Latest PR-triggered validation on that unchanged code/test tree: signature/image contract **147 passed** (run `52930008240`); Python bridge **576 tests, 20 skipped**, plus **18 diagnostics passed** (run `52930008262`); LibreOffice UNO **56 tests passed** (run `52930008184`).
 - Newly completed traces: WordXP COM helper (run `52930008252`, 10/10); TWordViewer VMT (run `52930008287`, 9/9); WordXP document dispatch (run `52930008176`, 10/10); Word field refresh (run `52930008260`, 12/12); explicit FieldId contract (run `52930008326`, 9/9). All artifact payloads remain uninspected; logs and metadata only.
 - Word field-refresh trace now reports bounded direct-call evidence for `GetXmlFieldInfo` (3), `FillImageField` (2), `FillTwinFields` (1), `GetDocFieldIndex` (1), `FillMSWFields` (4), `AddImagesToDoc` (1), and `GetCaptionItemFont` (1). Collection/result/document dispatch inventories report 151/271/15 callsites. This narrows the native call graph but does not prove SignData-to-Word InlineShape-to-Writer anchor identity.
@@ -37,7 +37,7 @@
 
 ## Latest PR #81 validation wave — 2026-12-31
 
-The current PR documentation HEAD is tracked by live PR #81 metadata; the implementation/test tree remains identical to code/test head `5da875ab526d53b6744c190e25e6f29c35a9940a` (20 documentation-only commits).
+The current PR documentation HEAD is tracked by live PR #81 metadata; the implementation/test tree remains identical to code/test head `5da875ab526d53b6744c190e25e6f29c35a9940a` (documentation-only continuation).
 
 **Completed successfully**
 - Signature image contract — run `52930008240`, 147 passed.
