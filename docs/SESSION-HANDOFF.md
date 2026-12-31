@@ -1226,3 +1226,14 @@ PR #81 remains open, Draft, and unmerged. The docs-only range from code/test hea
 - Package and Ubuntu offline-installer workflows are skipped by design.
 
 Next actions: continue the XML trace and exact-head CI polling; review only completed logs and metadata. If the XML trace completes, reconcile the actual interface/field methods against existing WordConfig/WordRequest findings before updating conclusions. Preserve the same-document privacy-safe ledger from raw SignData split ordinal through accepted path, native raster output, Word InlineShape/range and Writer anchor. Keep Writer mutation fail-closed, `letterImages` separate, and decoder/threshold semantics unchanged until native parity fixtures exist. No raw document body/image bytes, no artifact payloads, no merge/rebase/package/final installer/Release without explicit authorization.
+
+
+## 2026-12-31 ImageEnIO completion / XML trace still active
+
+- ImageEnIO/VCL crosswalk run `52941974498`, job `163910173708`, completed all 20 main steps successfully and uploaded artifact `18321026070` (631,370 bytes; SHA-256 `6e8bcf9ffa2c0fd9eb8a15817f890f29d0eb2fa1c71d07eb94485e72b128bc0a`). Logs and metadata only were reviewed; no artifact payload was opened.
+- The final VCL230 bounded sweep traced TCanvas slots `+0x90/+0x8C/+0x6C/+0x38` to `0x509705D4/0x50970810/0x509703DC/0x5096FC78` and TBitmap slots `+0x6C/+0x38` to `0x50978410/0x50977C98`, plus internal target bodies. TD32 signatures were not found. Retain candidate-VMT and unresolved source-level method/argument semantics; this does not close native rasterizer parity or the Writer anchor join.
+- XML trace `52941974561`, job `163910174482`, remains active at step 17/36 (“Trace native Word field-to-inline-shape update pipeline”). Active log fetch returns BlobNotFound; no semantic result is claimed. Steps 18–33 remain pending, including InlineShapes consumers, AddPicture calls, signData segment-to-temp-file, Range bounds, SetFieldValue conversion and XML/tokenizer layouts.
+- Dedicated UNO run `52941974386` still has no job record; no pass/fail result is claimed.
+- PR #81 remains open, Draft and unmerged at head `9c2cdc13c16f5d30dab00ac243d3dae0ad63fd2f`. Focused signature contract suite on merge ref `01328cb99101b4ac8c8cfe81bdd4cb6e538b1026` passed 147 tests. Package and offline-installer workflows remain skipped by design.
+
+Next: poll XML and UNO job metadata; retrieve XML logs only once available. Keep `letterImages` separate, Writer mutation fail-closed, no artifact payloads/document body/image bytes, and no merge/rebase/package/final installer/Release without explicit authorization.
