@@ -574,3 +574,12 @@ The exact-source-head StrToAlign/Word Range trace completed successfully (run `5
 The exact PR-head validation refresh recorded in docs/IMAGE-PIPELINE-CROSSROUTE-RECONCILIATION-2026-12-31.md applies to HEAD 55c6c4d173f8492dc4282706998fa1b44a5beb2f: focused signature/image contract **147 passed** (run 52915528385); dedicated LibreOffice UNO **56 passed** (run 52915528355); Python bridge **576 passed / 20 skipped** plus **18 diagnostics passed** (run 52915528393). These test results validate current contracts and integration fixtures, not native pixel parity.
 
 The ImageEnIO (52915528477), XML field (52915528565), and StrToAlign/Word Range (52915528395) native trace workflows were still active at the recorded checkpoint. Their outputs have not been semantically reviewed. Therefore the unresolved native dynamic-dispatch target, VCL bitmap geometry contract, caption metrics/direction behavior, and SignData-to-Writer anchor association remain open. The Draw RTL composite remains a feasibility fixture only; it is not the production rasterizer. No production renderer or automatic Writer graphic mutation is enabled.
+
+
+## ImageEnIO/VCL crosswalk completion — 2026-12-31
+
+The PR merge-ref ImageEnIO/VCL helper workflow completed successfully: run `52941974498`, job `163910173708`, all 20 main trace steps completed. Artifact `18321026070` was uploaded (631,370 bytes; SHA-256 `6e8bcf9ffa2c0fd9eb8a15817f890f29d0eb2fa1c71d07eb94485e72b128bc0a`). Only job logs and artifact metadata were reviewed; the artifact payload was not downloaded or inspected.
+
+The completed bounded VCL230 sweep followed the existing candidate slots to these raw targets: TCanvas `+0x90 → 0x509705D4`, `+0x8C → 0x50970810`, `+0x6C → 0x509703DC`, `+0x38 → 0x5096FC78`; TBitmap `+0x6C → 0x50978410`, `+0x38 → 0x50977C98`. It also traced eight internal VCL230 targets and emitted package-import crosswalk output. The run reports that TD32 debug signatures were not found for the relevant VCL230/RTL230 modules. These raw targets and caller traces do not, by themselves, establish source-level method names, argument semantics, pixel ownership, or equivalence to the native caption rasterizer. Existing candidate-VMT qualification therefore remains in force.
+
+This completion adds no new proof of the SignData segment → ProcessWords raster output → Word InlineShape/range → Writer graphic anchor identity. The separate `letterImages` route remains separate. No production rasterizer or Writer graphic mutation was enabled; the fail-closed boundary is unchanged.
