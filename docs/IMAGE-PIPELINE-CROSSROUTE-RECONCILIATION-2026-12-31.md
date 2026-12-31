@@ -423,3 +423,14 @@ The existing tests also separately prove that `letterImages` is rejected by the 
 ### Next evidence required before enabling any application
 
 A valid same-document fixture must carry a privacy-safe ordinal ledger across all native and Linux stages: raw split ordinal, accepted path ordinal, native temp-path order, ProcessWords output order, Word InlineShape occurrence/range, and Writer graphic anchor identity. The ledger must be captured without storing document text or image bytes. It must include at least one filtered-short-segment case and a multi-segment signature, then verify save/reopen persistence. Until that crosswalk is demonstrated, keep all staged segments unapplied.
+
+## Additional exact-head trace completion — source head 54840975 (2026-12-31)
+
+Two parallel native-analysis workflows completed successfully against PR #81 source head `54840975e7cb6f87c38ea9be98b40f986491908a`:
+
+- ImageEnIO/VCL and independent `letterImages` trace: run `52918108899`, artifact `18311125693`, 631,370 bytes, ZIP SHA-256 `c710dbd1856e955f7ef20bed0a74b1ca1f23b63571bc113dab0093b374eddcf2`. The job completed all 21 steps. The workflow generated bounded reports for the separate `letterImages` helpers, ImageEnIO/VCL VMT slots, and graphics helper targets. This records successful trace execution and artifact upload only; the artifact payload has not been semantically reviewed, so no new method identity, image format, page order, or runtime decoder conclusion is asserted here.
+- StrToAlign / Word Range trace: run `52918108917`, artifact `18310843849`, 806,974 bytes, ZIP SHA-256 `68bcaf3e9d56e17e18c4fd04547440d3b5d8368c20cae5f2f63f1bdcdfc0fe47`. The job completed all 12 steps. Its logs confirm that the WrapRecord producer at `0x004C468C` matched one TD32 procedure with one direct caller. The character-class helper target `0x00403220` matched no TD32 procedure, although three direct callsites were found; this does not identify its implementation or Persian/bidi semantics. The scan reported zero pointer-reference matches for the StrToAlign procedure target and one match for the ProcessWords text-extent helper target; these are scan counts, not proof of a specific helper contract. The uploaded artifact has not been semantically reviewed.
+
+The XML field trace run `52918108962` remains active at this checkpoint. Its intermediate XML VMT-head artifact `18311036728` (29,607 bytes) is uploaded, but the main Word field-to-InlineShape trace and remaining XML/COM stages are not complete. No conclusion is inferred from the intermediate artifact alone.
+
+These results do not change the implementation boundary: native SignData-to-Writer occurrence association, production-equivalent caption rasterization, and real image-only/multi-image `letterImages` fixtures remain unproven. Keep automatic Writer signature mutation fail-closed.
