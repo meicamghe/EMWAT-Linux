@@ -50,3 +50,15 @@ Separately, the application-side “invalid format” log call must be located a
 ## Change boundary
 
 Documentation-only correction. No production code, package, installer, release, merge, or PR state transition.
+
+
+## 2026-12-31 distinction added after rasterizer refresh
+
+A separate exact-head trace confirms that `GetCaptionItemFont` calls `EmbedTextToImage` with the resolved image path, and that helper calls `GEAR32PD.DLL!IG_load_file`, `IG_image_resolution_get`, `IG_image_resolution_set`, and `IG_image_delete`. Its bounded behavior is resolution metadata normalization (four rational components plus unit selector), not GIF/TIFF LZW decoding and not caption drawing.
+
+The caption drawing path is separately bounded through VCL `TBitmap/TCanvas`, `TextWidth/TextHeight`, and Canvas `+0x90 → gdi32!ExtTextOutW`; final JPEG output is through ImageEnIO. The dynamic ImageEnIO load selector `SI=0xFFEC` remains unresolved.
+
+Therefore:
+- Do not cite the GEAR `IG_load_file` call as evidence that `IGLZW32S.DLL` decoded the SignData payload.
+- Do not conflate GEAR resolution metadata handling, ImageEnIO dynamic loading, and IGLZW32S extension registration.
+- The three `IG_ext_load` callsites and the invalid-format diagnostic still require exact caller/reference tracing.
