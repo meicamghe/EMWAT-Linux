@@ -6,15 +6,15 @@
 
 ## Latest continuation checkpoint — 2026-12-31
 
-- PR #81 branch: `fix/signature-sign-data-path-contract-20261219`; PR remains open, Draft, unmerged, targeting `integration/reconcile-main-20261215`.
-- Code/test head: `5da875ab526d53b6744c190e25e6f29c35a9940a`. Subsequent PR branch commits in this continuation are documentation-only; consult live PR #81 metadata for the current documentation HEAD.
-- Exact code/test-head CI: signature/image contract **147 passed**; Python bridge **576 tests, 20 skipped** plus **18 diagnostics passed**; dedicated LibreOffice UNO **56 tests passed**. The Python skips are dependency-light-lane skips; UNO is a separate workflow.
-- Completed static traces on that code/test head: WordXP COM helper, explicit FieldId contract, FieldId DOM crosswalk, TWordViewer VMT, Word field print-refresh, WordXP dispatch, ImageEnIO/letterImages, and StrToAlign/Range. Latest StrToAlign rerun `52928316740` completed 12/12 steps; it reconfirmed 85 WordXP Range/TextFrame slot callsites, `WrapRecord` one TD32 match/one caller, and character-class helper `0x00403220` zero TD32 matches/three direct callers (semantics unresolved).
-- ImageEnIO/letterImages trace completed successfully on the code/test head: run `52927315172`, 21/21 steps, artifact `18314951131` (631,370 bytes; metadata only, payload not inspected). Latest XML field trace run `52928316708` was at **16/36** steps, active on the native Word field-to-InlineShape update pipeline; intermediate VMT artifact `18315067785` only. No final XML result is claimed.
-- SignData staging exists in the normal Linux open path, but it is only private per-session input staging. It does not produce the native captioned JPEG or automatically mutate Writer graphics. `letterImages` remains a separate, unparsed route.
-- Writer integration tests now include synthetic imported OOXML cached-INCLUDEPICTURE fixtures, exact technical twin-field result-end anchor checks, replacement with preserved geometry/anchor, save/export/reopen checks, and a two-signer synthetic anchor mapping. They do not establish a real Almas SignData path → Word InlineShape occurrence → Writer anchor join.
-- Native caption rasterization parity (RTL/LTR shaping, wrapping, fonts, DPI, JPEG output) and the exact same-document accepted-path/Word/Writer occurrence join remain open. Decoder wording around the SetFieldValue Base64 helper chain also needs a same-binary evidence reconciliation before changing decoder behavior.
-- Issue #31 was updated with the current implementation/test boundary. See [image pipeline cross-route reconciliation](IMAGE-PIPELINE-CROSSROUTE-RECONCILIATION-2026-12-31.md) for evidence and unresolved items.
+- PR #81 branch: `fix/signature-sign-data-path-contract-20261219`; current PR HEAD `0d0f5ec804c8564a061f1bdfb3b6e986a9caf024`; open, Draft, unmerged, mergeable; target `integration/reconcile-main-20261215` at base SHA `ee422b65ee2eb40d9b71846826fb84aa8c908b26`.
+- Current code/test head remains `5da875ab526d53b6744c190e25e6f29c35a9940a`. Comparing it with PR HEAD shows 12 commits affecting only four documentation files; implementation and tests are unchanged.
+- Latest PR-triggered validation on that unchanged code/test tree: signature/image contract **147 passed** (run `52930008240`); Python bridge **576 tests, 20 skipped**, plus **18 diagnostics passed** (run `52930008262`); LibreOffice UNO **56 tests passed** (run `52930008184`).
+- Newly completed traces: WordXP COM helper (run `52930008252`, 10/10); TWordViewer VMT (run `52930008287`, 9/9); WordXP document dispatch (run `52930008176`, 10/10); Word field refresh (run `52930008260`, 12/12); explicit FieldId contract (run `52930008326`, 9/9). All artifact payloads remain uninspected; logs and metadata only.
+- Word field-refresh trace now reports bounded direct-call evidence for `GetXmlFieldInfo` (3), `FillImageField` (2), `FillTwinFields` (1), `GetDocFieldIndex` (1), `FillMSWFields` (4), `AddImagesToDoc` (1), and `GetCaptionItemFont` (1). Collection/result/document dispatch inventories report 151/271/15 callsites. This narrows the native call graph but does not prove SignData-to-Word InlineShape-to-Writer anchor identity.
+- Latest active jobs at the last poll: XML field trace run `52930008274` **9/36**; ImageEnIO run `52930008206` **8/20**; StrToAlign/Range run `52930008208` **6/11**. No final conclusions are claimed for these active jobs.
+- SignData staging remains private per-session input staging only; no native captioned JPEG parity or automatic Writer graphic mutation. `letterImages` remains a separate route.
+- Synthetic Writer twin-field and two-signer tests verify anchor-preserving replacement and save/reopen mechanics, but not a real native SignData occurrence join. RTL shaping, fonts, DPI/JPEG parity and exact same-document mapping remain open.
+- Issue #31 was updated with the implementation/test boundary. See [image pipeline cross-route reconciliation](IMAGE-PIPELINE-CROSSROUTE-RECONCILIATION-2026-12-31.md) for the bounded trace evidence and unresolved items.
 - Debian package and Ubuntu 26.04 offline installer workflows remain skipped by design. No package, installer, merge, or Release was created.
 
 ## Repository and branch truth
@@ -22,7 +22,7 @@
 - Default branch `main`: `81414472e7b1a4e401e59d301d4b7c3d76841bdc` (unchanged at this checkpoint).
 - Integration branch `integration/reconcile-main-20261215`: `428f1c902e9bc1b8acc6bed60fd8a3b08ba25b8b`.
 - PR #47 is the open Draft integration candidate targeting `main`; it is not merged.
-- PR #81 is open Draft and targets the integration branch. Its current head is `12f251a8370e8d8969617670cbf1cc76998d2bc9`. Its base SHA at the latest PR read was `ee422b65ee2eb40d9b71846826fb84aa8c908b26`; the integration branch has since advanced to `428f1c902e9bc1b8acc6bed60fd8a3b08ba25b8b`. Treat the PR's current exact head and base relationship as a review/integration item, not as merged product state.
+- PR #81 is open Draft and targets `integration/reconcile-main-20261215`. At the latest read its head is `0d0f5ec804c8564a061f1bdfb3b6e986a9caf024` and base SHA is `ee422b65ee2eb40d9b71846826fb84aa8c908b26`. Treat the PR's current exact head and base relationship as a review/integration item, not as merged product state.
 - PR #79 (head `c69f01c08950e66c3d721ff4a89c3f0885752a5f`) and PR #80 (head `196d829015b87f5ea4477670cbf1cc76998d2bc9`) are open Draft follow-ups targeting the integration branch.
 - PR #48 is merged into the integration branch. This does not mean the integration branch itself is merged into `main`.
 
@@ -35,32 +35,31 @@
 - **Open / unverified:** evidence is insufficient or required target acceptance is outstanding.
 - Historical reports and older workflow runs remain useful evidence, but must not be presented as current-head validation.
 
-## Current exact-head CI — PR #81
+## Latest PR #81 validation wave — 2026-12-31
 
-At head `12f251a8370e8d8969617670cbf1cc76998d2bc9`, the latest pull-request workflow query returned:
+The current PR documentation HEAD is `0d0f5ec804c8564a061f1bdfb3b6e986a9caf024`; the implementation/test tree remains identical to code/test head `5da875ab526d53b6744c190e25e6f29c35a9940a` (12 documentation-only commits).
 
 **Completed successfully**
-- Signature image contract tests — run `52265087725`
-- Python bridge transport — run `52265087697`
-- WordXP document dispatch trace — run `52265087852`
-- LibreOffice UNO integration — run `52265087815`
-- FieldId DOM contract crosswalk — run `52265087689`
-- WordXP COM helper trace — run `52265088118`
-- Explicit FieldId contract trace — run `52265088060`
-- Word field print-refresh trace — run `52265087673`
-- signData StrToAlign / Word Range-bound trace — run `52265087671`
-- signData ImageEnIO helper crosswalk — run `52265087688`
+- Signature image contract — run `52930008240`, 147 passed.
+- Python bridge transport — run `52930008262`, 576 tests, 20 skipped; 18 diagnostics passed.
+- LibreOffice UNO integration — run `52930008184`, 56 tests passed.
+- WordXP COM helper — run `52930008252`, 10/10 steps.
+- TWordViewer VMT — run `52930008287`, 9/9 steps.
+- WordXP document dispatch — run `52930008176`, 10/10 steps.
+- Word field print-refresh — run `52930008260`, 12/12 steps.
+- Explicit FieldId contract — run `52930008326`, 9/9 steps.
+- FieldId DOM crosswalk — run `52930008170`, success.
 
-**Still running at the latest poll**
-- EMWAT signature XML field trace — run `52265087790`.
+**Still running at latest poll**
+- XML field trace — run `52930008274`, 9/36 steps.
+- ImageEnIO helper crosswalk — run `52930008206`, 8/20 steps.
+- StrToAlign / Word Range trace — run `52930008208`, 6/11 steps.
 
 **Intentionally skipped**
-- Linux application Debian package — run `52265087754`.
-- Ubuntu 26.04 offline installer — run `52265087924`.
+- Linux application Debian package.
+- Ubuntu 26.04 offline installer.
 
-Do not describe the XML trace as passed until its run completes successfully. The skipped packaging workflows are intentional and do not count as validation. No final package or release is authorized.
-
-PR #79 exact-head CI (head `c69f01c08950e66c3d721ff4a89c3f0885752a5f`): Python bridge, GTK desktop, Debian package, and Ubuntu 26.04 offline installer all passed (runs `50465061816`, `50465061815`, `50465061735`, `50465061768`). PR #80 exact-head CI (head `196d829015b87f5ea4477670cbf1cc76998d2bc9`): Python bridge, Debian package, and Ubuntu 26.04 offline installer all passed (runs `50473270181`, `50473270157`, `50473270169`). Both PRs remain Draft and their CI does not mean they are merged.
+Older exact-head CI records below are historical snapshots, not current PR-head status. The skipped packaging workflows are intentional; no package or release is authorized.
 
 ## Current product and acceptance status
 
