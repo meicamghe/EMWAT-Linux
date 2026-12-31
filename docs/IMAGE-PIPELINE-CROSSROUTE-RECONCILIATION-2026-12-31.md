@@ -555,3 +555,20 @@ Two additional native trace jobs have completed after the prior checkpoint:
 - The workflow's generic Word Fields collection/result/dispatch slot inventories report 151, 271, and 15 callsites respectively. These are broad COM slot inventories, not method-level attribution.
 
 The XML field trace, ImageEnIO helper crosswalk, and StrToAlign/Range trace remain separate in-progress jobs at the latest poll. The completed COM/refresh artifacts were not downloaded or semantically inspected; only logs, metadata, and SHA-256 values were recorded. No new runtime mapping proof was obtained.
+
+
+## StrToAlign / Word Range trace completion — run `52925250607` (2026-12-31)
+
+The exact-head StrToAlign/Range workflow has now completed successfully (12/12 steps). Artifact metadata: `emwat-signature-strtoalign-range-trace`, ID `18313332372`, size 806,974 bytes, ZIP SHA-256 `122db99725942a3471b576f8780f86fe38f6ffed5b67a926a85c01e350de82cf`.
+
+The job log records these bounded findings:
+
+- `WrapRecord` producer `0x004C468C`: one TD32 procedure match and one direct caller.
+- Character-class helper `0x00403220`: zero TD32 procedure matches despite three direct caller sites.
+- `StrToAlign` pointer-reference scan: zero matches.
+- Dynamic-array typeinfo pointer scans: seven `StrToAlign`, ten `TCaptionItem`, four `FieldsList`, and four `ImgFieldsList` references.
+- WordXP Range/TextFrame slot inventory: 85 total callsites.
+- Additional WrapText dynamic-array typeinfo pointer scans at `0x004B0B00`, `0x004B0C10`, and `0x004B0C48`: 7, 4, and 5 matches respectively.
+- Broad RTL helper caller counts are not semantic proof of text-to-image mapping; e.g. the `0x00401420` and `0x00401478` scans report 5,533 and 3,389 callsites. They are deliberately treated as broad helper-reference inventories.
+
+This completion adds no evidence for Persian/Bidi mapping, native caption-child identity, SignData segment-to-Word InlineShape order, or Writer graphic-anchor identity. Artifact bytes remain uninspected; only logs and metadata were reviewed.
