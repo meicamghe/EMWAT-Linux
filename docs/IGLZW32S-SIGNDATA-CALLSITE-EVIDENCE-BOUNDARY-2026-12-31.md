@@ -62,3 +62,8 @@ Therefore:
 - Do not cite the GEAR `IG_load_file` call as evidence that `IGLZW32S.DLL` decoded the SignData payload.
 - Do not conflate GEAR resolution metadata handling, ImageEnIO dynamic loading, and IGLZW32S extension registration.
 - The three `IG_ext_load` callsites and the invalid-format diagnostic still require exact caller/reference tracing.
+
+
+## 2026-12-31 exact string extraction transcription correction
+
+The Library's `EmwatMethods-Strings.txt` extraction contains the diagnostic literal with the duplicated word: `Image files have have invalid format, Length of buffer is : %d`. Earlier text in this note normalized it to `Image files have invalid format...`; that transcription is corrected here. This does not resolve the message's caller, whether the application or IGLZW32S emits it, or the provenance/meaning of the formatted buffer length.
