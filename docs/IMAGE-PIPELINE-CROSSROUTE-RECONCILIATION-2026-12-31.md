@@ -372,3 +372,13 @@ Additional jobs on exact source/documentation head 93d7b5c7b166fce5e6690b9fbc2a1
 At this poll, ImageEnIO (52915931959), StrToAlign/Word Range (52915931979), XML field (52915932002), FieldId DOM crosswalk (52915931915), and WordXP COM helper (52915931931) were still active. Their completion/artifact semantics must be checked separately. The artifacts above are workflow products only and have not been semantically reviewed. The passing UNO tests exercise synthetic/contract fixtures and do not prove Almas-native SignData raster parity or real document image-only/multi-image behavior.
 
 The current exact-head test outcomes now include 147 focused signature/image tests, 576 bridge tests with 20 skips, 18 diagnostics tests, and 56 dedicated UNO tests. Package/installer workflows remain skipped by design. No runtime renderer or automatic graphic mutation was enabled.
+
+
+### Additional trace artifact completions — source head 93d7b5c (2026-12-31)
+
+Two more bounded analysis jobs completed and uploaded reports:
+
+- WordXP COM helper trace: run 52915931931, artifact 18309427602, 327,022 bytes, SHA-256 580985530578552a5365dde1fd1f8eb462f24cc082d7a4268bdf460f94b54878. Workflow logs report 293 indirect COM slot callsites, 500 candidate VMTs, 168 interface entries, and 128 RTTI hits. These are inventory counts, not semantic attribution of every slot or proof of a specific SignData-to-Range call path.
+- FieldId DOM crosswalk: run 52915931915, artifact 18310000571, 120,863 bytes, SHA-256 7921bd837f2e6ee0a2e41642008f899696f72efa14af90f664601bf392ba47f2. Logs show getter/setter procedure reports for WordResponseXML and GScanPreview and zero direct callsites for the scanned getter/setter entries. The broad caller counts for generic helper addresses do not prove a specific FieldId read/write use. The existing getter `type` versus setter `fieldId` discrepancy therefore remains a static contract observation, not a proven cause of signature loss.
+
+These artifacts are recorded by workflow identity and log metadata only; their payloads have not been semantically reviewed. The ImageEnIO, StrToAlign, and XML field traces remain the priority unresolved paths. No production behavior is changed.
