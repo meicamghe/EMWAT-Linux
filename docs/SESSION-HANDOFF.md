@@ -1448,3 +1448,12 @@ No finding above closes the same-document SignData output filename -> native Inl
 
 
 > **PR #81 base audit (2026-12-31):** live head `0be71c9a13b177b6a23aece16f861a9d3c203e8a`; current integration tip `428f1c902e9bc1b8acc6bed60fd8a3b08ba25b8b`; merge base `ee422b65ee2eb40d9b71846826fb84aa8c908b26`. Compare reports 1,468 ahead / 1 behind. Do not rebase/merge/retarget automatically. The latest docs-head validation wave is queued/in progress; UNO has no job record and packaging workflows are skipped by design.
+
+
+### Exact-HEAD XML trace execution closure — 2026-12-31 (PR HEAD ff64c88e)
+
+Run `52949992210` / job `163937000575` completed successfully with 37 successful steps and no failures. The workflow generated the Range/AddPicture preparation inventory, SetFieldValue helper reports, and raw XML/tokenizer constant-layout report, then uploaded 735 files. Artifact metadata: `18324750574`, 1,550,249 bytes, SHA-256 `71c6860cc7a775fb88c71bb797e684a493c191d6727ec17743df2e5d421956ee`; payload deliberately not downloaded or inspected.
+
+The helper inventory's bounded direct-caller counts include RTL conversion candidates `0x004012F8=155`, `0x00401348=110`, `0x00401248=71`, `0x00403248=59`, `0x00403268=36`, `0x00401488=3`; decoder/helper candidates `0x00455314=3`, `0x00455108=4`, `0x004551FC=1`, `0x004735C4=3`, `0x004735D0=14`, `0x004738CC=1`. These counts are inventories only; they do not close active ANSI code page, URL/Base64 semantics, malformed UTF-8, file-byte representation, or parity. Raw constant report targets: `0x004BFEE8`, `0x004BFF0C`, `0x004C49A8`, `0x004C49AC`, `0x004C49CC`; report contents remain unreviewed.
+
+Same-document occurrence-to-anchor identity and Linux rasterizer parity remain open; keep Writer graphic mutation fail-closed. UNO run `52949992204` is still pending without a job record. No package, installer, merge, rebase, or release.
