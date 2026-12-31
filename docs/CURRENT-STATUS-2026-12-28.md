@@ -620,3 +620,13 @@ This head has no proof yet of native output-path identity with AddPicture filena
 **XML field trace** — run 52947323923 remains active. Completed interface-helper import resolution, inline-picture method enumeration, TDocumentCProperty field-list layout, TWordViewer VMT/construction cross-check, IXMLFieldType/IXMLAttributeType property accessors, LoadDocument collection-vs-field dispatch, and TDocumentCProperty/XML-field VMT accessor stages. Current active stage is native Word field-to-InlineShape update pipeline. Job log fetch at this poll returned BlobNotFound; no final-stage result inferred.
 
 No finding above closes the same-document SignData output filename -> native InlineShape occurrence/range -> Writer graphic anchor mapping. Keep Writer mutation fail-closed; no package, installer, merge, rebase, or release.
+
+
+### 2026-12-31 XML trace poll — stages 28–29 completed
+
+- Live run `52947323923`, job `163928028377`: stage 28 (WordConfig/WordRequest XML field and collection methods) and stage 29 (Word-side image-field dispatch and COM slots) completed successfully.
+- Stage 30 (TWordViwer XML interface field assignment path) is currently in progress. Stages 31–33 (Range/AddPicture arguments, SetFieldValue encoding helpers, and raw XML/tokenizer string layouts) remain pending; artifact-upload stage has not run.
+- Run remains `in_progress`; no final trace result is inferred. Job-log endpoint still returns Azure `BlobNotFound`, so this poll relies on GitHub job step status only.
+- Artifact metadata refreshed: `emwat-xml-vmt-heads`, ID `18323160418`, 29,607 bytes, SHA-256 `5791088414bf41a27b3f6c8e24530cb4a926d2459edf30a42cc43d3358a455a7`. Payload was not downloaded or inspected.
+- PR #81 remains open, Draft, and unmerged; branch `fix/signature-sign-data-path-contract-20261219`, PR head `00233b3884182d60ab59a84ee86d99bef2fb3e65`, base `ee422b65ee2eb40d9b71846826fb84aa8c908b26`. The workflow's source snapshot is `f79aee872644a4e7d9a7c670aa16d960ad43295d`, distinct from the current PR head.
+- Completion of stages 28–29 does not prove per-entry JPEG filename identity through ProcessWords → Word InlineShape/Range → Writer anchor. Keep Writer graphic mutation fail-closed; no package, installer, merge, rebase, or Release.
