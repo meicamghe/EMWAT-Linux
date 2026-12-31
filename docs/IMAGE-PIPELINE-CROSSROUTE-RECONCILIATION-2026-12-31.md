@@ -952,3 +952,12 @@ This run strengthens the bounded separation of letterImages helper inventory fro
 ## 2026-12-31 XML trace execution closure
 
 The follow-up XML field trace run `52947323923` completed with all 34 steps successful. It generated the SetFieldValue encoding-helper reports (step 32) and raw XML/tokenizer string-constant layout dump (step 33), then uploaded artifact `18323635801` (`emwat-signature-xml-trace`, 1,550,249 bytes; SHA-256 `9583a95757a23910ba2efa94ed45f896817bfce9de35fd96880be5f847f789ea`). Workflow logs report 735 files uploaded. The artifact payload remains uninspected by design; this closes execution only, not review of the generated evidence. No new conclusion about ANSI code page, URL/Base64 decoder parity, malformed UTF-8, or final file-byte encoding is claimed. The same-document occurrence-to-anchor join and Linux rasterizer parity remain open; Writer mutation stays fail-closed.
+
+
+### PR #81 exact-HEAD XML trace closure — 2026-12-31 (HEAD ff64c88e)
+
+The XML trace run `52949992210` / job `163937000575` completed successfully (37 successful steps, no failures). It generated the Range/AddPicture preparation reports, SetFieldValue helper/caller/PE-target reports, and raw XML/tokenizer constant-layout report; 735 files were uploaded. Artifact `18324750574` is 1,550,249 bytes with SHA-256 `71c6860cc7a775fb88c71bb797e684a493c191d6727ec17743df2e5d421956ee`. Only job logs and artifact metadata were reviewed; payload was not downloaded or inspected.
+
+Bounded helper-caller counts were recorded for follow-up: `0x004012F8=155`, `0x00401348=110`, `0x00401248=71`, `0x00403248=59`, `0x00403268=36`, `0x00401488=3`, `0x00455314=3`, `0x00455108=4`, `0x004551FC=1`, `0x004735C4=3`, `0x004735D0=14`, `0x004738CC=1`. These are static inventory counts only. They do not establish helper semantics, active ANSI code page, URL/Base64 decoder parity, malformed UTF-8 behavior, or exact file-byte representation. Raw constant-layout generation targeted `0x004BFEE8`, `0x004BFF0C`, `0x004C49A8`, `0x004C49AC`, and `0x004C49CC`; generated contents remain unreviewed.
+
+This execution closure does not prove the same-document SignData → ProcessWords → Word InlineShape/Range → Writer anchor identity ledger or rasterizer pixel parity. Writer mutation remains fail-closed. UNO run `52949992204` has no job record yet; package and offline-installer workflows are skipped by design. No merge, rebase, package, installer, or Release.
