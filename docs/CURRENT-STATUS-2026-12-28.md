@@ -402,3 +402,17 @@ No runtime source or tests were changed. No package, installer, merge, rebase, o
 - WordXP document dispatch run `52937681906`, job `163895797401`, completed **10/10**. Logs report 89 bounded GetXml/document-property slot callsites, 26 module-wide document-slot callsites, and 451 direct callsites for selected target `0x0042ABA0`. Selected `0x0042B55C`, `0x0042CA50`, `0x00431454`, and `0x004314D0` each returned zero direct callers in the bounded scan. These are callsite inventories, not semantic proof of the field consumer or image insertion mapping.
 - TWordViewer VMT inspection run `52937681893`, job `163895797129`, completed **9/9**. Candidate slot +0x38 targets `0x0F7C0000` and rebased `0x00632DBA` had zero TD32 procedure matches; root-fields helper `0x0044B568` had zero direct callers in the bounded scan. Do not label these as a setter or image insertion method.
 - These reports were reviewed through workflow logs only; artifact payloads were not downloaded or inspected. The current XML trace run `52937681869` remains active at 5/36 steps in the latest poll; the earlier run `52936071410` had reached 29/36. No new SignData-to-Writer identity proof is established.
+
+
+## Exact-HEAD parallel CI continuation — 2026-12-31
+
+This section supersedes earlier current-run status statements above. PR #81 HEAD `73780df64836027f2a303155bc20c0bd14f4f649` remains open, Draft and unmerged. On that exact HEAD:
+
+- Signature image contract tests: 147 passed (run `52937980090`).
+- Python bridge: 576 tests, 20 optional LibreOffice-dependent skips; diagnostics 18 passed (run `52937980119`).
+- ImageEnIO, StrToAlign/Range, WordXP COM, WordXP document dispatch, Word field refresh, TWordViewer VMT, explicit FieldId, and FieldId DOM crosswalk workflows all completed successfully (runs `52937980132`, `52937980070`, `52937980152`, `52937980083`, `52937980105`, `52937980065`, `52937980176`, `52937980133`). These are bounded traces/crosswalks, not proof of the SignData-to-Writer graphic identity.
+- XML trace run `52937980112`, job `163896793142`, is still active at “Trace generic XML DOM thunks and actual IXMLFieldType accessors”; subsequent XML/Word/Range/AddPicture/SetFieldValue steps remain pending.
+- Dedicated UNO run `52937980081`, job `163902103284`, has installed Writer/Draw/Python UNO and verified the runtime; adapter unit and real UNO roundtrip tests remain active. No UNO pass count is claimed yet.
+- Package and offline-installer jobs are skipped by design.
+
+Active-job log retrieval returns BlobNotFound; state is based on GitHub job metadata only. No artifact payloads were downloaded. Keep Writer graphic mutation fail-closed and `letterImages` separate. No runtime code/test change, merge, package, installer, or Release was made.
