@@ -200,3 +200,29 @@ The next user-supplied disassembly confirmed:
 - The header/page-count path at `0x100029c0` calls `0x10002d70` and, on success, `0x10003440`. The full semantic contracts of these helpers remain under investigation.
 
 Important correction: earlier notes described the value at `0x1000904c` as unknown. It is now confirmed as `0x00`; only the interpretation as GIF zero-length sub-block terminator is inferred from the call context and GIF format.
+
+
+## 2026-12-31 runtime-use boundary and diagnostic strings
+
+A separate EmwatMethods string inventory contains these messages in the Word/image-processing area:
+
+- igLzw32s.Dll loaded.
+- Image files have have invalid format, Length of buffer is : %d
+- Image files have been created. count: %d
+- ValidateImage FAILED. ImageFiles[%s]: "%s" not exists.
+- [AddImagesToDoc]. Image file not found.
+- Image[%d] is processing.
+- AddImageToDoc succeed.
+- igLzw32s.Dll unloaded.
+
+These strings establish diagnostic vocabulary and likely phase boundaries, not exact callsite ownership or control-flow order. The invalid-format message includes a buffer length, but without the emitting procedure and the caller's buffer provenance it is not possible to tell whether the bytes are a GIF/TIFF payload, an intermediate file, or a different image representation.
+
+The DLL's exported GIF/TIFF LZW capabilities do not establish that SignData JPEG output is decoded by this extension. In particular, the SignData ProcessWords path produces JPEG through ImageEnIO after caption rasterization, while the separate letterImages path has a raw string-buffer writer with a .jpg suffix whose actual payload format remains unresolved. Keep these contracts distinct.
+
+### Next bounded trace
+
+1. Resolve the exact references to each diagnostic string in the PE image.
+2. For the invalid-format message, trace the formatting call's buffer pointer and length back to the producer.
+3. Identify the nearest IG_ext_load/IG_ext_unload caller and whether extension initialization success is checked.
+4. Confirm whether the error occurs before or after format detection and whether IGLZW32S receives the same buffer.
+5. Validate with controlled GIF, TIFF-LZW, JPEG, and malformed fixtures. Do not change production decoder selection based on string presence alone.
