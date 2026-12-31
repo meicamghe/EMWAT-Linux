@@ -434,3 +434,35 @@ Two parallel native-analysis workflows completed successfully against PR #81 sou
 The XML field trace run `52918108962` remains active at this checkpoint. Its intermediate XML VMT-head artifact `18311036728` (29,607 bytes) is uploaded, but the main Word field-to-InlineShape trace and remaining XML/COM stages are not complete. No conclusion is inferred from the intermediate artifact alone.
 
 These results do not change the implementation boundary: native SignData-to-Writer occurrence association, production-equivalent caption rasterization, and real image-only/multi-image `letterImages` fixtures remain unproven. Keep automatic Writer signature mutation fail-closed.
+
+## Exact PR-head trace completion and CI checkpoint — `b47e1198dfb7427f73908b568fb03b38931e3af5` (2026-12-31)
+
+PR #81 remained open, Draft, unmerged, and mergeable at this checkpoint. The following workflow results are tied to the exact source head `b47e1198dfb7427f73908b568fb03b38931e3af5`; trace completion means the workflow generated and uploaded its bounded reports. Artifact payloads were not semantically reviewed in this checkpoint.
+
+### Focused test and integration lanes
+
+- Signature/image contract: **147 passed** (run `52919060672`; log: `147 passed in 0.97s`).
+- Python bridge: **576 passed, 20 skipped**, plus **18 diagnostics passed** (run `52919060751`; log: `Ran 576 tests`, `OK (skipped=20)`, and `18 passed`). The 20 skips are not counted as successful executions.
+- Dedicated LibreOffice UNO: **56 passed** (run `52919060735`; log: `Ran 56 tests`, `OK`). This includes synthetic/contract tests for RTL Draw raster feasibility, named DocProperty/InlineShape insertion, and two-signer independent anchor mapping. It does not establish parity against an actual Almas/Windows signature fixture.
+- Debian package and Ubuntu 26.04 offline installer: **skipped by design** (runs `52919060692` and `52919060674`).
+
+### Native trace jobs completed on this head
+
+- XML field / Word picture-insertion trace: run `52919060660`, artifact `18312021715`, 1,550,249 bytes, ZIP SHA-256 `d560c16e715ca1fb637fbdc89c1556c64d387fa41d003f9f19bf75c4556e2cfc`. Workflow logs show bounded reports were generated for `GetXmlFieldInfo`, `GetCaptionItemFont`, `PrintWordDoc`, `SetFieldValue`, Word Range `AddPicture` argument targets, and encoding/helper targets. Several candidate addresses had no matching TD32 procedure while their raw callsite scans reported counts; those scan counts are not semantic identification. The artifact itself has not been reviewed.
+- ImageEnIO / VCL and separate `letterImages` trace: run `52919060673`, artifact `18310683411`, 631,370 bytes, ZIP SHA-256 `7153963c4ae99cad483644ee14d931cae985bf9f7d7309aa908b1d5f2c2ced69`. Logs confirm reports for `PerformMethod`, `CreateImageFile`, `SeparteImages`, `THidePrintingThread.Execute`, `EmbedTextToImage`, ImageEnIO method references, and candidate VCL graphics slots were generated. The independent `letterImages` procedure reports and ImageEnIO/VCL crosswalk remain evidence to inspect; successful generation alone does not resolve actual payload format, page order, dynamic selector `SI=0xFFEC`, or runtime decoder participation.
+- StrToAlign / Word Range-bound trace: run `52919060684`, artifact `18310592476`, 806,974 bytes, ZIP SHA-256 `815a7cd2e8fab60171b3206d9579ad215ff2c1b0490f52fadc5fc5532157cc62`. Logs confirm one TD32 procedure and one direct caller for WrapRecord producer `0x004C468C`; no TD32 procedure match for character-class helper `0x00403220`, despite three direct callsites. The workflow also generated TCaptionItem/StrToAlign dynamic-array typeinfo and WordXP Range/TextFrame slot reports. These are bounded inventory observations, not proof of character classification, Persian/bidi behavior, record field semantics, or Word-to-Writer occurrence identity.
+- Word field print-refresh trace: run `52919060682`, artifact `18311485257`, 136,551 bytes, ZIP SHA-256 `efe7a47ad1e80ce8fe5b5d8014e9934eefd9b168aa62aff3107c3b51ec3b51d0`. The log reports one TD32 procedure match for `GetXmlFieldInfo` (`0x004BCA88`), `FillTextField` (`0x004BC980`), `FillImageField` (`0x004BC30C`), and `FillPrintDocFields` (`0x004CB638`); the scanned callsite counts are respectively 3, 9, 2, and 2. This identifies concrete trace targets and callsite inventory for a future semantic review; it does not by itself establish when image refresh occurs or which image occurrence is inserted.
+- TWordViewer VMT trace: run `52919060681`, artifact `18310288277`, 16,253 bytes, SHA-256 `ec82da3f75ddc388ea2f70316195475dbfa8156205f1df692c283d41a24d85c8`. Logs show one TD32 match for selected TWordViewer procedures, while candidate parent/slot targets had zero procedure matches. This does not establish a new virtual method identity.
+- FieldId DOM crosswalk: run `52919060662`, artifact `18311056175`, 120,863 bytes, SHA-256 `c1d9385e466375ab2b7375eca9621305f85cd553c010f007d3f55367336891b5`. The WordResponseXML getter/setter and GScanPreview getter/setter each matched a TD32 procedure; their direct-caller scans returned zero. Generic helper callsite counts do not prove a particular FieldId consumer.
+- Explicit FieldId contract: run `52919060669`, artifact `18310478829`, 242,376 bytes, SHA-256 `606c9af79fdee5412d2fb63c269952613c63bbba8cb5632a746b0100930b3d85`. Its generic DOM thunk reports and caller counts are inventory only; no new runtime read-after-write contract is asserted.
+- WordXP COM helper trace: run `52919060696`, artifact `18310277774`, 327,022 bytes, SHA-256 `008907b4c3a0245075990dcb516cb3945e77a660baf3a850df1c6e0901105de5`. Logs report 293 indirect COM slot callsites and 27 additional document-slot callsites in bounded scans. Counts do not attribute every slot to a particular method.
+- WordXP document dispatch: run `52919060790`, artifact `18311275579`, 58,594 bytes, SHA-256 `f83cffb0d2334875401c1cabf67ee41f002dc03efeeb87a2553b82451a5ffe4d`. The workflow generated document-slot and target/caller reports; the broad count of 451 direct callsites for `0x0042ABA0` is not a semantic identification of all callers.
+- Python bridge transport: run `52919060751`, artifact `18310018175`, 14,378 bytes. This is a diagnostics artifact; no payload content is inferred from its size or name.
+
+### Remaining boundary
+
+The latest successful traces narrow the next source-review targets, especially the `FillImageField` / `FillPrintDocFields` / `GetXmlFieldInfo` interaction and the Word Range `AddPicture` call frame. However, no semantic artifact review or real same-document Windows capture has yet proven the complete join:
+
+`SignData source segment → accepted temp path → ProcessWords raster output → Word InlineShape occurrence/range → Writer graphic anchor`.
+
+Likewise, no real image-only or multi-`letterImages` fixture, native-vs-Linux pixel comparison, or save/reopen persistence test has been established. Preserve the existing fail-closed Writer behavior. Do not enable automatic image mutation, and do not create a package, installer, merge, or Release as part of this checkpoint.
