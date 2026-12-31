@@ -309,3 +309,13 @@ After the initial checkpoint above, these runs completed successfully:
 - WordXP COM helper trace: run `52914591917`, artifact `18308218430` (327,022 bytes).
 
 At the latest poll, ImageEnIO/VCL (`52914591937`), StrToAlign/Range (`52914591918`), and XML field (`52914591951`) traces were still running. Their payloads have not been reviewed here, so no new native semantic conclusion is added. The exact-head code/test results remain tied to `530ed842`; the later documentation commits are not claimed as tested until their own CI is returned.
+
+
+### Native image and text-range trace completion — 2026-12-31
+
+The two previously running analysis jobs completed successfully on source/test head `530ed842a2e123aff59200a2faae9b5f36f8db8a` and uploaded:
+
+- ImageEnIO/VCL helper crosswalk: run `52914591937`, artifact `18308249539`, 631,370 bytes; SHA-256 `2f7f0f827bb7740955bfe5f2bc3e8fa85d53e05a3ec34c0cbd567859eff37c45`.
+- StrToAlign/Word Range-bound trace: run `52914591918`, artifact `18309366582`, 806,974 bytes; SHA-256 `ce4736c21f8c3c0a8dd453273fb78d02d75812c40bf5e8ab6278bd195622e15d`.
+
+These records confirm successful trace execution and artifact upload only. Artifact payloads have not been semantically re-read in this checkpoint, so no new method-slot, VMT, rasterizer, text-layout, or segment-to-anchor claim is made. The XML field trace (`52914591951`) was still active at the last poll.
