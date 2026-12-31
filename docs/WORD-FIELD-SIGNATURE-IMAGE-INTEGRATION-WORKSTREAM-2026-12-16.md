@@ -1029,3 +1029,15 @@ The following pull-request workflows completed successfully on this exact PR hea
 - WordXP COM helper, WordXP document dispatch, explicit FieldId, and TWordViewer VMT traces also completed successfully on this head (runs `52909201193`, `52909201196`, `52909201221`, and `52909201486`).
 
 These are CI execution results, not a claim that the newly uploaded native trace artifacts have all been semantically reviewed. In particular, the real Almas payload-to-Writer-anchor association, image-only letter rendering, multi-image page reconstruction, and Windows/Linux visual parity remain unproven. No physical Almas end-to-end display test is claimed. Package and offline-installer workflows were skipped by design; no package or release was produced.
+
+## Follow-up validation on documentation head `02e94387f12fde15c6880a6c91ca2d18930889de` — 2026-12-31
+
+The documentation-only PR head triggered a fresh validation set. Results observed so far:
+
+- Focused signature/image contract suite: **147 passed** (run `52914132298`).
+- Python bridge suite: **576 passed**, with **20 skipped** because optional GTK/LibreOffice integration dependencies are not installed in that job; the separate diagnostics invocation reports **18 passed** (run `52914132339`). The skipped cases include the real Writer image/anchor integration tests and must not be counted as exercised by this job.
+- Dedicated LibreOffice UNO integration: **56 passed** with the UNO dependencies installed (run `52914132399`).
+- WordXP document-dispatch trace: completed successfully (run `52914132356`).
+- TWordViewer VMT slot inspection: completed successfully (run `52914132292`).
+
+At the time this section was written, FieldId DOM, ImageEnIO helper, StrToAlign/Range, WordXP COM, explicit FieldId, XML-field, and Word field-refresh traces were still running. Their completion and artifact identities must be recorded separately after the jobs finish. This run set validates the current branch's test contracts and analysis automation, not the unresolved real-letter image mapping. The complete-letter/unsigned-letter separation, no-cross-document-leakage acceptance, local-only real samples, and `letterImages` parsing remain open under issue #31. No release or package was produced.
