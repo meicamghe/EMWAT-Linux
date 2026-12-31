@@ -87,7 +87,7 @@ jobs:
         run: |
           set -euo pipefail
           mkdir -p sign-data-imageenio-trace
-          targets=(004B02FC 004B031C 004B0304 004B030C 004C49EC 004D2EB4 004C2B20 004C4D64 004D2E78 004C468C 00404544 0040454C 0040455C 00404564 00404574 00404614 00404654 004A0148 004A017E 004A0A68 004A0C08 004AFE88 004AFEB8 004AFF08 004AFF10 004BB81C 004CCBBC 004CDC2C 004CE030 005EE82C 0042C770 004013F8 004013E8 004C436C 004D2E88 004C468C 004B032C 00401140 004B014C 00508BCE 004C4D58 00405444 0040544C 00431400 00431454 004314D0)
+          targets=(004B02FC 004B031C 004B0304 004B030C 004C49EC 004D2EB4 004C2B20 004C4D64 004D2E78 004C468C 00404544 0040454C 0040455C 00404564 00404574 00404614 00404654 004A0148 004A017E 004A0A68 004A0C08 004AFE88 004AFEB8 004AFF08 004AFF10 004BB81C 004CCBBC 004CDC2C 004CE030 005EE82C 0042C770 004013F8 004013E8 004C436C 004D2E88 004C468C 004B032C 00401140 004B014C 00508BCE 00405444 0040544C 00431400 00431454 004314D0)
           pids=()
           for target in "${targets[@]}"; do
             (
@@ -109,9 +109,9 @@ jobs:
             python tools/scan_pe_pointer_refs.py analysis-input/EmwatMethods.bpl1 "0x$target" "sign-data-imageenio-trace/import-refs-$target.md"
           done
           python tools/trace_pe_target.py analysis-input/EmwatMethods.bpl1 0x004C4DBC sign-data-imageenio-trace/ProcessWords-call-boundary.md 1200 ret
-          # Resolve exact TD32 procedure boundaries for the adjacent 0x004C4D58/0x004C4D64 entries;
-          # raw VMT pointer scans alone are insufficient to distinguish a method entry from an interior address.
-          python tools/trace_td32_procedure.py analysis-input/EmwatMethods.bpl1 0x004C4D58 sign-data-imageenio-trace/TD32-procedure-004C4D58.md --skip-data
+          # TD32 boundaries: ResizeBitmapCanvas starts at 0x004C49EC; 0x004C4D58 is
+          # interior/trailing data, not a procedure entry. ClearClipboard starts at 0x004C4D64.
+          python tools/trace_td32_procedure.py analysis-input/EmwatMethods.bpl1 0x004C49EC sign-data-imageenio-trace/TD32-procedure-004C49EC.md --skip-data
           python tools/trace_td32_procedure.py analysis-input/EmwatMethods.bpl1 0x004C4D64 sign-data-imageenio-trace/TD32-procedure-004C4D64.md --skip-data
           python tools/trace_pe_target.py analysis-input/EmwatMethods.bpl1 0x00401140 sign-data-imageenio-trace/ProcessWords-image-loader-helper-00401140.md 900 ret
           python tools/trace_td32_callers.py analysis-input/EmwatMethods.bpl1 0x00401140 sign-data-imageenio-trace/ProcessWords-image-loader-helper-callers-00401140.md
