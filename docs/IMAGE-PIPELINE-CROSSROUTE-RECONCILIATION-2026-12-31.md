@@ -382,3 +382,27 @@ Two more bounded analysis jobs completed and uploaded reports:
 - FieldId DOM crosswalk: run 52915931915, artifact 18310000571, 120,863 bytes, SHA-256 7921bd837f2e6ee0a2e41642008f899696f72efa14af90f664601bf392ba47f2. Logs show getter/setter procedure reports for WordResponseXML and GScanPreview and zero direct callsites for the scanned getter/setter entries. The broad caller counts for generic helper addresses do not prove a specific FieldId read/write use. The existing getter `type` versus setter `fieldId` discrepancy therefore remains a static contract observation, not a proven cause of signature loss.
 
 These artifacts are recorded by workflow identity and log metadata only; their payloads have not been semantically reviewed. The ImageEnIO, StrToAlign, and XML field traces remain the priority unresolved paths. No production behavior is changed.
+
+
+## Exact PR-head refresh — documentation checkpoint 3397e130 (2026-12-31)
+
+Exact PR HEAD at this poll: `3397e13078b8c95c1c8baa3077d9ded97814b9f3` (PR #81 remains open, Draft, unmerged).
+
+Completed CI on this exact head:
+- Signature image contract: **147 passed** (run `52917524417`).
+- Python bridge: **576 tests, 20 skipped**, plus **18 diagnostics passed** (run `52917524550`). The 20 skips are optional GTK/LibreOffice cases in the dependency-light Python lane.
+- Dedicated LibreOffice UNO: **56 passed** (run `52917524422`; log reports `Ran 56 tests`).
+- WordXP document dispatch: completed successfully (run `52917524651`).
+- Word field print-refresh trace: completed successfully (run `52917524423`), artifact `18310306658`, 136,551 bytes, SHA-256 `43f950c73ba721da392633e2fd75002a18ab6813d462ba54f332d4fd9bab12cf`.
+- TWordViewer VMT slot trace: completed successfully (run `52917524419`), artifact `18311030226`, 16,253 bytes, SHA-256 `5b8836016fca573f39215285460a058b951393297183bee124d3e8ce18e5fa89`.
+- FieldId DOM crosswalk: completed successfully (run `52917524441`), artifact `18309897031`, 120,863 bytes.
+- Debian package and Ubuntu 26.04 offline installer workflows were skipped by design (runs `52917524425` and `52917524421`).
+
+Still active at this poll:
+- ImageEnIO helper crosswalk `52917524413`, 7/20 steps.
+- XML field contract `52917524420`, 6/36 steps.
+- WordXP COM helper trace `52917524450`, 4/9 steps.
+- StrToAlign / Word Range trace `52917524402`, 4/11 steps.
+- Explicit FieldId contract trace `52917524580`, 4/8 steps.
+
+The trace artifacts above indicate workflow completion and upload only; no binary artifact payload was semantically reviewed here. In particular, no new conclusion is made about ImageEnIO dynamic dispatch, XML field-to-inline-picture association, Range argument semantics, or exact SignData segment-to-Writer graphic identity. The passing test lanes exercise existing synthetic/UNO contracts and do not establish native rasterizer pixel parity or image-only/multi-image letter behavior. Automatic Writer signature mutation remains disabled and fail-closed.
