@@ -567,3 +567,10 @@ This CI checkpoint does not resolve the non-ASCII/Persian character-class behavi
 ## StrToAlign / Word Range trace completion — 2026-12-31
 
 The exact-source-head StrToAlign/Word Range trace completed successfully (run `52914591918`) and uploaded artifact `18309366582` (806,974 bytes; SHA-256 `ce4736c21f8c3c0a8dd453273fb78d02d75812c40bf5e8ab6278bd195622e15d`). This establishes workflow completion and artifact availability, not semantic resolution of every helper. Until the artifact is independently reviewed, retain the existing open questions around character classification, bidi/shaping, Range.Start/End argument provenance, and Writer anchor correspondence. No production rasterizer behavior is changed.
+
+
+## PR-head validation status refresh — 2026-12-31
+
+The exact PR-head validation refresh recorded in docs/IMAGE-PIPELINE-CROSSROUTE-RECONCILIATION-2026-12-31.md applies to HEAD 55c6c4d173f8492dc4282706998fa1b44a5beb2f: focused signature/image contract **147 passed** (run 52915528385); dedicated LibreOffice UNO **56 passed** (run 52915528355); Python bridge **576 passed / 20 skipped** plus **18 diagnostics passed** (run 52915528393). These test results validate current contracts and integration fixtures, not native pixel parity.
+
+The ImageEnIO (52915528477), XML field (52915528565), and StrToAlign/Word Range (52915528395) native trace workflows were still active at the recorded checkpoint. Their outputs have not been semantically reviewed. Therefore the unresolved native dynamic-dispatch target, VCL bitmap geometry contract, caption metrics/direction behavior, and SignData-to-Writer anchor association remain open. The Draw RTL composite remains a feasibility fixture only; it is not the production rasterizer. No production renderer or automatic Writer graphic mutation is enabled.
