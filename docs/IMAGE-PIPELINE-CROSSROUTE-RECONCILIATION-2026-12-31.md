@@ -572,3 +572,29 @@ The job log records these bounded findings:
 - Broad RTL helper caller counts are not semantic proof of text-to-image mapping; e.g. the `0x00401420` and `0x00401478` scans report 5,533 and 3,389 callsites. They are deliberately treated as broad helper-reference inventories.
 
 This completion adds no evidence for Persian/Bidi mapping, native caption-child identity, SignData segment-to-Word InlineShape order, or Writer graphic-anchor identity. Artifact bytes remain uninspected; only logs and metadata were reviewed.
+
+## 2026-12-31 exact PR-head validation and separate letterImages trace
+
+On PR source head `67c5da34aab926033f826424d4a2259b6fdea95f`, GitHub Actions run set `52925872388`–`52925872438` reports:
+
+- Signature/image contract: run `52925872399`, **147 passed in 0.81s**.
+- Python bridge transport: run `52925872391`, **576 tests**, **20 skipped**, then **18 diagnostics passed**.
+- LibreOffice UNO integration: run `52925872431`, **56 tests**, no failures.
+- WordXP dispatch, WordXP COM helper, Word field print-refresh, TWordViewer VMT, FieldId DOM, explicit FieldId, and StrToAlign/Range trace jobs completed successfully.
+- XML field trace `52925872390` and ImageEnIO/letterImages trace `52925872398` were still running at the latest poll; their in-progress status is not reported as a pass.
+- Debian package and Ubuntu 26.04 offline installer workflows are skipped by design.
+
+### Separate letterImages / TIFF-side trace completion
+
+The earlier ImageEnIO crosswalk run `52925250586` completed successfully on source head `d36b294d6a817ea574925f5e871b049d3e038991`. Artifact metadata: `emwat-signData-imageenio-helper-crosswalk`, ID `18314035740`, size 631,370 bytes, ZIP SHA-256 `2c18f5c543e3585c45d5f347e91f50869e3af2f396257e8d07e3e908cb52e3a9`. Only workflow logs and artifact metadata were reviewed; the artifact payload was not downloaded or inspected.
+
+The completed log confirms that the trace separately followed:
+- `TWordViwer.LoadDocument → Createtiff.SeparteImages` at two branch-selected callsites (`0x004B7A9C`, `0x004B7ABD`), and the helper's returned string collection enumeration.
+- `CreateImageFile` (`0x004A0BA8`) and its `PrintWordDoc` helper (`0x004A0A68`), each with one direct caller in the bounded scan.
+- `THidePrintingThread.Execute` (`0x004A0E88`) as a separate conversion route.
+- Native decoder candidates `0x004735D0`, `0x004735C4`, `0x0045518C`, `0x00455108`, and `0x00455314`; their pointer-reference scans returned zero matches in the scanned image. This does not establish their full runtime callers or payload format.
+- ImageEnIO package references for constructor, `SetAttachedBitmap`, and `SaveToFileJpeg`, plus VCL/RTL package-local graphics and stream crosswalks. The workflow still reports no verified TD32 class symbols for the selected ImageEnIO/VCL graphics classes.
+
+This trace strengthens the conclusion that `letterImages` document extraction/conversion is a distinct call-graph route from the SignData caption/JPEG rasterization and Word InlineShapes insertion path. It does **not** prove that `SeparteImages` output is used as a signer image, that its output is TIFF, or that it is the JPEG filename list supplied to `GetXmlFieldInfo`. Preserve the two ingress keys and their decoders as separate.
+
+The ImageEnIO workflow emitted Node.js 20 and Node runtime deprecation warnings; its job conclusion was success. These are CI maintenance warnings, not image-pipeline findings.
