@@ -834,3 +834,10 @@ This is a test-coverage observation, not proof that Python's behavior is wrong f
 The source still keeps raw staged SignData bytes distinct from a rasterized output path; the staged raw file is not accepted as a Writer graphic. The helper requires a distinct `rasterized_path`, and production mapping remains fail-closed pending a same-document ledger across raw split ordinal, accepted path, raster output, Word InlineShape/range, and Writer graphic anchor. `letterImages` remains a separate route. No raw document body or image bytes were inspected.
 
 No runtime source or tests were changed. No package, installer, merge, rebase, or Release was created.
+
+
+### Parallel trace follow-up — WordXP dispatch and TWordViewer VMT (2026-12-31)
+
+- WordXP document dispatch run `52937681906`, job `163895797401`, completed **10/10**. Logs report 89 bounded GetXml/document-property slot callsites, 26 module-wide document-slot callsites, and 451 direct callsites for selected target `0x0042ABA0`. Selected `0x0042B55C`, `0x0042CA50`, `0x00431454`, and `0x004314D0` each returned zero direct callers in the bounded scan. These are callsite inventories, not semantic proof of the field consumer or image insertion mapping.
+- TWordViewer VMT inspection run `52937681893`, job `163895797129`, completed **9/9**. Candidate slot +0x38 targets `0x0F7C0000` and rebased `0x00632DBA` had zero TD32 procedure matches; root-fields helper `0x0044B568` had zero direct callers in the bounded scan. Do not label these as a setter or image insertion method.
+- These reports were reviewed through workflow logs only; artifact payloads were not downloaded or inspected. The current XML trace run `52937681869` remains active at 5/36 steps in the latest poll; the earlier run `52936071410` had reached 29/36. No new SignData-to-Writer identity proof is established.
