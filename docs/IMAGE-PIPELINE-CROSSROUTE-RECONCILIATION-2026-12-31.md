@@ -738,3 +738,18 @@ The bounded log reports:
 This gives a more focused native field/image consumer call graph, but still does not prove the semantic join between the staged SignData accepted-path ordinal, the Word InlineShape occurrence/range, and a specific Writer graphic anchor. Do not infer image ownership from callsite counts or activate production graphic mutation from this trace alone.
 
 In the same PR wave, the signature/image contract test passed (run `52930008240`, 147 passed); Python bridge passed 576 tests with 20 dependency-light skips and 18 diagnostics (run `52930008262`); LibreOffice UNO passed 56 tests (run `52930008184`); explicit FieldId contract trace completed 9/9 (run `52930008326`). The XML field trace `52930008274` was still running at 9/36, ImageEnIO `52930008206` at 8/20, and StrToAlign `52930008208` at 6/11 at the latest poll.
+
+### Second PR-wave completion: ImageEnIO and StrToAlign/Range — 2026-12-31
+
+Both jobs that were active in the previous checkpoint have now completed successfully on the unchanged code/test tree.
+
+**ImageEnIO / letterImages** — run `52930008206`, job `163870226615`, 21/21 steps. Artifact `18315188640`, `emwat-signData-imageenio-helper-crosswalk`, 631,370 bytes (metadata only; payload not inspected). New bounded log evidence:
+- Package-import pointer-reference scans report one match each for selected ImageEnIO methods `TImageEnIO.SetAttachedBitmap`, `TImageEnIO.SaveToFileJpeg`, `TIOParamsVals.SetDpi`, and the constructor; `TImageEnMIO.LoadFromFileAuto`, `GetParams`, and `SaveToFile` each also have one match in their selected scans.
+- Decoder target windows were emitted for `0x004735D0`, `0x004735C4`, `0x0045518C`, `0x00455108`, and `0x00455314`; their bounded PE pointer-reference scans each report zero matches. This does not rule out indirect/runtime dispatch or callers outside the scan.
+- The `letterImages` trace emitted separate procedure/caller windows: `0x004A0148` one procedure match/two direct callers; `0x004A017E` one/zero; `0x004A0E88` one/one; `0x004A0BA8` one/one; `0x004A0C08` one/zero. `CreateImageFile` `0x004A0A68` remains one procedure match/one caller.
+- `EmbedTextToImage` candidates `0x004AFE88`, `0x004AFEB8`, `0x004AFF08`, and `0x004AFF10` have respectively 1, 7, 2, and 1 direct callers in the bounded scan. The log also emitted JSON-key and log-string address windows but does not disclose their contents; no schema/serialization claim is made.
+- The `ScanRequestXML` Word COM slot scan reported 299 callsites. This is a module-wide slot inventory, not a per-image or per-signer join.
+
+**StrToAlign / Word Range** — run `52930008208`, job `163870226752`, 12/12 steps. Artifact `18315736223`, `emwat-signature-strtoalign-range-trace`, 806,974 bytes (metadata only). It reconfirms 85 WordXP Range/TextFrame callsites; `WrapRecord` `0x004C468C` one TD32 match/one direct caller; `0x00403220` zero TD32 matches/three callers; and dynarray typeinfo refs 7/10/4/4 for `StrToAlign`, `TCaptionItem`, `FieldsList`, and `ImgFieldsList`. Additional helper call counts include `0x00403498` 46, `0x004034E8` 80, `0x00403230` 44, `0x00403248` 59, `0x004013D0` 88, `0x00401348` 110, `0x00401240` 208, and `0x00401350` 41. These are broad helper call counts only; they do not assign RTL character semantics, signer ownership, or Writer anchor identity.
+
+The ImageEnIO package references strengthen the existence of the native ImageEnIO/DPI/JPEG path, but do not establish its full rendering contract. The decoder zero-ref scans and JSON-key address windows do not resolve `letterImages` encoding or payload layout. Binary artifact payloads were not opened.
