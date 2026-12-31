@@ -50,3 +50,36 @@ Do not infer page navigation or image ordering from the loops in `SeparteImages`
 - No production code changes.
 - No package, installer, release, or merge.
 - No signer identity or image-to-signer association inferred from list order.
+
+
+## 2026-12-31 required coverage: image-only and multiple-image letters
+
+A letter is not guaranteed to contain ordinary body text or a single image. The validation model must include these distinct document classes:
+
+- Text letter: ordinary body text, optionally accompanied by images.
+- Mixed letter: body text plus one or more independent images.
+- Image-only letter: the visible letter content is itself one full-page image or a sequence of page images; an empty or nearly empty text body is not a reason to classify the document as empty.
+- Multi-image letter: multiple independent image items, potentially with ordering and page semantics that must be observed from the native consumer rather than inferred from collection order.
+- TIFF candidate: a Word-to-TIFF conversion branch exists, but multipage status and page-navigation semantics are not established by the current static trace.
+
+The existing SeparteImages trace proves collection/item processing and a TIFF conversion branch. It does not yet prove the exact display consumer, image ordering, page count, or whether the .jpg-suffixed per-item file contains JPEG bytes. Do not use filename extension as a format detector.
+
+### Linux acceptance requirements
+
+1. Preserve every independent letterImages item; do not flatten multiple items into one assumed image.
+2. Preserve item identity and source order as separate fields; do not use a compacted-success index as the source identity.
+3. Detect actual image format from bytes/content and reject unsupported or malformed content with a diagnostic tied to the item index.
+4. Support image-only documents without requiring body text or a text field to be present.
+5. If the native result is a multi-page TIFF, preserve page count and page order; do not assume one TIFF equals one page.
+6. Keep this route independent from signData staging/rasterization and signature-to-Writer-anchor mapping.
+7. Validate one image, multiple images, image-only, mixed text/image, and multipage TIFF fixtures in one-document and multi-document sessions.
+
+### Evidence still required
+
+- A controlled Windows fixture with image-only content and a controlled fixture with at least two independent letterImages items.
+- Per-item structural inventory from ingress through the final display/print consumer.
+- Actual file signatures (magic bytes) or decoder results for generated .jpg-suffixed intermediates.
+- TIFF page count and the exact page-selection/navigation consumer.
+- Matching Linux Writer snapshots that report graphic count, dimensions, anchor type, and page association without collecting image bytes or body text.
+
+Until those traces and fixtures exist, image-only and multi-image support must be marked unverified, not unsupported and not complete.
