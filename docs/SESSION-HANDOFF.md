@@ -1390,3 +1390,25 @@ This head has no proof yet of native output-path identity with AddPicture filena
 - ImageEnIO/VCL trace 52947323875 remains in progress; Canvas +0x90/GDI helper chain, external VMT ownership and ImageEnIO construction/processing stages completed; package import cross-check is active.
 - StrToAlign/Range trace 52947323855 remains in progress; StrToAlign, ProcessWords measurement/placement stages completed; record/Variant/OleVariant helper stage is active.
 - UNO run 52947323907 remains pending with no job record. No UNO integration result is inferred.
+
+### Completed parallel traces — follow-up 2026-12-31 (source head f79aee872644a4e7d9a7c670aa16d960ad43295d)
+
+**ImageEnIO/VCL helper crosswalk** — run 52947323875 completed successfully:
+- Rechecked letterImages route separately: 0x004A0E88 and 0x004A0BA8 each match one TD32 procedure and have one bounded direct caller; 0x004A0C08 matches one procedure and has zero bounded direct callers; 0x004A017E has zero bounded direct callers. These findings concern the letterImages path only and must not be merged into SignData.
+- Native decoder candidates 0x004735D0, 0x004735C4, 0x0045518C, 0x00455108, 0x00455314 each produced zero recovered pointer references in the selected crosswalk; this does not negate earlier instruction-level branch evidence.
+- ImageEnIO method-reference crosswalk found one reference each for TImageEnMIO.LoadFromFileAuto, GetParams, SaveToFile, TImageEnIO.SetAttachedBitmap, SaveToFileJpeg, TIOParamsVals.SetDpi, and TImageEnIO constructor. Reference counts alone do not establish SignData execution or pixel ownership.
+- Package-local VMT resolution re-confirmed Canvas targets: TCanvas slots +0x90 -> 0x509705D4, +0x8C -> 0x50970810, +0x6C -> 0x509703DC, +0x38 -> 0x5096FC78; TBitmap +0x6C -> 0x50978410, +0x38 -> 0x50977C98. Method names/argument semantics remain unresolved.
+- Artifact metadata only: ID 18321323967, 631370 bytes, SHA-256 3086a91052a9ea95bc44ff3b139844b17ac47209d626529479862839a4f0abd7. Binary payload not downloaded or inspected.
+
+**StrToAlign / Word Range bounds** — run 52947323855 completed successfully:
+- Confirmed TypeInfo references: StrToAlign dynarray 7; TCaptionItem 10; FieldsList 4; ImgFieldsList 4.
+- WordXP Range/TextFrame slots: 85 bounded callsites.
+- WrapRecord producer 0x004C468C: one matching TD32 procedure and one bounded direct caller.
+- Character helper 0x00403220: three bounded direct callers and no matching TD32 procedure signature.
+- WrapText TypeInfo references: 0x004B0B00 7; 0x004B0C10 4; 0x004B0C48 5.
+- This remains static inventory; it does not establish final line-break, bidi shaping, glyph order, or pixel parity.
+- Artifact metadata only: ID 18322532300, 806974 bytes, SHA-256 42d18677da83a014113adb9780f287a2b9e56b8c498bfbc6d87b3c477b027360. Binary payload not downloaded or inspected.
+
+**XML field trace** — run 52947323923 remains active. Completed interface-helper import resolution, inline-picture method enumeration, TDocumentCProperty field-list layout, TWordViewer VMT/construction cross-check, IXMLFieldType/IXMLAttributeType property accessors, LoadDocument collection-vs-field dispatch, and TDocumentCProperty/XML-field VMT accessor stages. Current active stage is native Word field-to-InlineShape update pipeline. Job log fetch at this poll returned BlobNotFound; no final-stage result inferred.
+
+No finding above closes the same-document SignData output filename -> native InlineShape occurrence/range -> Writer graphic anchor mapping. Keep Writer mutation fail-closed; no package, installer, merge, rebase, or release.
