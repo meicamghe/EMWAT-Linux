@@ -555,3 +555,10 @@ The earlier summary in this document that called `0x004C4D64` the `ResizeBitmapC
 A separate raw VMT-pointer scan reports `ResizeBitmapCanvas` at `0x004C4D58`. The exact procedure entry and its relationship to the `ClearClipboard` symbol have not yet been reconciled. Consequently, the raw target's state-comparison/copy behavior is valid evidence, but it must not be described as a proven resize operation or width/height setter. The dedicated exact-entry trace has been added to the ImageEnIO helper workflow.
 
 The source of the two integer values passed through this bitmap call also remains semantically unresolved; do not infer width/height until the caller frame and `0x004C4D58` boundary are reconciled.
+
+
+## Exact PR-head validation checkpoint — 2026-12-31 (`530ed842a2e123aff59200a2faae9b5f36f8db8a`)
+
+The focused signature/image contract tests completed successfully with **147 passed** (run `52914591944`). The StrToAlign/Word Range-bound trace (`52914591918`) and ImageEnIO/VCL helper crosswalk (`52914591937`) were still running when this note was written. The dedicated UNO integration run (`52914591912`) was installing Writer, Draw, and Python UNO dependencies; no result is claimed yet.
+
+This CI checkpoint does not resolve the non-ASCII/Persian character-class behavior, bidi/shaping semantics, bitmap slot method contract, native font availability/metrics, DPI parity, or pixel-level equivalence. The LibreOffice Draw feasibility prototype remains experimental; no production rasterizer or Writer mutation is enabled.
