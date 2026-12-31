@@ -515,3 +515,32 @@ A fresh read of `image_mapping.py`, `word_external_parameters.py`, and the assoc
 - The code comments explicitly state that the staged original bytes are input to the native staging/ImageGear/ProcessWords path, not the final inserted picture. The `.jpg` temporary suffix is not proof of encoded JPEG content.
 
 These facts reinforce rather than close the missing cross-system join. The completed trace artifacts were not downloaded or semantically inspected; no payload bytes or document body content were examined. Automatic Writer graphic mutation remains disabled and fail-closed. No package, installer, merge, or Release was created.
+
+
+## Parallel workflow and implementation-boundary audit — `d36b294d6a817ea574925f5e871b049d3e038991` (2026-12-31)
+
+PR #81 was rechecked at this head and remains open, Draft, unmerged, and mergeable.
+
+### Exact-head completed validation
+
+- Signature/image contract: **147 passed** (run `52925250536`; `147 passed in 0.89s`).
+- Dedicated LibreOffice UNO: **56 passed** (run `52925250531`; `Ran 56 tests in 18.236s`).
+- Python bridge: **576 tests, 20 skipped**, plus **18 diagnostics passed** (run `52925250565`; `Ran 576 tests`, `OK (skipped=20)`, `18 passed in 0.10s`). The dependency-light lane explicitly skips LibreOffice integration when its dependencies are absent; the separate UNO lane above is the executed integration validation.
+- Debian package and Ubuntu 26.04 offline installer remain skipped by design (runs `52925250657` and `52925250577`).
+
+### Newly completed trace inventory
+
+- FieldId DOM crosswalk: run `52925250620`, artifact `18313660737`, 120,863 bytes, ZIP SHA-256 `18a059a6b26ac3f9bdbe3e0d24729125f40f92ea0ba5f8aaf15afef2e237d4ba`. The selected WordResponseXML and GScanPreview getter/setter procedure targets each matched one TD32 procedure, while each selected direct-caller scan returned zero. Helper caller scans returned counts (including 123 for `0x0044B488` and 1,396 for `0x00403480`); these are generic helper references and do not prove that a selected FieldId accessor is called by the relevant runtime flow.
+- Explicit FieldId contract: run `52925250546`, artifact `18313910292`, 242,376 bytes, ZIP SHA-256 `74352b1c4ea637c7ec106e330de3ec5de3f1359f10c7ab6af3e63ead4b1f1acd`. Selected DOM accessor targets matched TD32 procedures, but direct caller scans for the selected accessor targets were zero. Generic DOM thunk caller counts (123 for `0x0044B488`, 42 for `0x0044B4D8`) do not identify a FieldId read-after-write path. No runtime DOM mutation/readback fixture was added by this trace.
+- WordXP document dispatch: run `52925250557`, artifact `18311814735`, 58,594 bytes, ZIP SHA-256 `fd83bf6b4e97d021e405a5e8b28a7ff4736fbbbcebc257f0bc509a2acc78614d`. Selected wrapper targets matched one TD32 procedure each; the `0x0042ABA0` caller scan reported 451 direct callsites. This broad count is not semantic attribution of each caller to a document property or picture operation.
+- TWordViewer VMT: run `52925250560`, artifact `18313377933`, 16,253 bytes, ZIP SHA-256 `c7f054a802bb521b41b5822cfa400fc26d956b4af34727d206f3ae8bc9476b0b`. Selected TWordViewer constructor/destructor and `0x004D08B4` targets matched one TD32 procedure each; candidate parent/slot-38 targets and selected root-fields setter helper did not match TD32. The trace does not establish a VMT slot-to-signature-image relationship.
+- Python bridge diagnostics: run `52925250565`, artifact `18313117303`, 14,378 bytes, ZIP SHA-256 `7b2f3847b43b554040e5b76cb5a08096f53d1421ade45328628b96348aabbe32`. Diagnostic artifact only.
+- The UNO workflow completed without artifact output; its log records 56 tests run and no failed tests.
+
+### Implementation-boundary correction and confirmation
+
+The LibreOffice adapter does invoke its private `_apply_staged_signature_graphics(handle)` during document-open inventory. That method is a fail-closed status gate: it initializes an empty target list and returns `skipped_no_exact_mapping` / `signature_segment_occurrence_mapping_unverified` when staged segments exist but the cross-document join is unproven. It does **not** invoke `build_staged_writer_graphic_updates` or mutate existing Writer graphics. The latter helper remains a separate candidate builder requiring a distinct `rasterized_path`, exact Writer twin-end anchor evidence, and at most one staged segment per config field. Its docstring explicitly says production does not call it until native-to-Writer crosswalk is established.
+
+The image-mapping tests for repeated twin ranges, end-of-field anchor matching, and partial/ambiguous ranges are explicitly synthetic catalog fixtures. They verify Writer-side structural candidate logic only; they do not establish Word InlineShape identity or native SignData path order.
+
+GitHub Actions logs also emitted Node.js 20 deprecation and Node runtime library deprecation warnings; all completed jobs listed above concluded successfully. These warnings are maintenance debt, not test failures. Artifact payloads remain uninspected; only job logs and artifact metadata/digests were used. No package, installer, merge, or Release was created.
