@@ -357,3 +357,18 @@ Debian package and Ubuntu 26.04 offline-installer workflows were skipped (runs 5
 ### StrToAlign / Range helper-trace workflow completion — source head 55c6c4d (2026-12-31)
 
 The previously active StrToAlign / Word Range-bound trace completed successfully (run 52915528395; job 163822998717). It uploaded artifact 18308939569 (806,974 bytes; SHA-256 d4884e212e0b29025c9100becf9ead9da72643b5ae8bb7343f968835781411a4). Job logs show the workflow generated bounded helper/caller and type-information reports, including WrapRecord producer, WrapText dynamic-array type information, character-class helper caller references, and WordXP Range/TextFrame slot crosswalk. The logs report zero direct StrToAlign pointer references and zero TCaptionItem static/debug type-table references, while finding seven StrToAlign dynamic-array typeinfo references and ten TCaptionItem record typeinfo references. These are log-level inventory counts only; the artifact payload has not been semantically reviewed. Do not infer exact record field layout, character-class semantics, or native-to-Writer range/anchor identity from these counts. This completion does not change production behavior.
+
+
+## Expanded exact-head CI results — source head 93d7b5c (2026-12-31)
+
+Additional jobs on exact source/documentation head 93d7b5c7b166fce5e6690b9fbc2a1f556b9b74d8 completed after the earlier checkpoint:
+
+- Dedicated LibreOffice UNO integration: **56 passed** (run 52915931866; log reports `Ran 56 tests` and `OK`).
+- Word field print-refresh trace: successful (run 52915931909), artifact 18310121365, 136,551 bytes, SHA-256 77263d8be01e847a2f85f934ec072d383f6df2562e5ef9bc54105c85c58a2fc6.
+- Explicit FieldId contract trace: successful (run 52915931976), artifact 18309806316, 242,376 bytes, SHA-256 e11bfe3566a882a9aef4a28e797596a083c2e8cdd9f83e089bb2fcd27f3c614c.
+- TWordViewer VMT slot trace: successful (run 52915931926), artifact 18308839985, 16,253 bytes, SHA-256 afbf7ad96bc4146ef1d62fb54063dc702b6db5601031407b4ea50b1d94972e06.
+- WordXP document dispatch trace: successful (run 52915931895), artifact 18309387310, 58,594 bytes, SHA-256 27404a281bcb3157e5af3796d57378b4dc99ec7697f3576f5562337bc5216dd6.
+
+At this poll, ImageEnIO (52915931959), StrToAlign/Word Range (52915931979), XML field (52915932002), FieldId DOM crosswalk (52915931915), and WordXP COM helper (52915931931) were still active. Their completion/artifact semantics must be checked separately. The artifacts above are workflow products only and have not been semantically reviewed. The passing UNO tests exercise synthetic/contract fixtures and do not prove Almas-native SignData raster parity or real document image-only/multi-image behavior.
+
+The current exact-head test outcomes now include 147 focused signature/image tests, 576 bridge tests with 20 skips, 18 diagnostics tests, and 56 dedicated UNO tests. Package/installer workflows remain skipped by design. No runtime renderer or automatic graphic mutation was enabled.
