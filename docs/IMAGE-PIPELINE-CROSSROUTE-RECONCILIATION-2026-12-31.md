@@ -948,3 +948,7 @@ Additional bounded inventory on this run:
 - Original package VMT slots again resolve to TCanvas `+0x90→0x509705D4`, `+0x8C→0x50970810`, `+0x6C→0x509703DC`, `+0x38→0x5096FC78`; TBitmap `+0x6C→0x50978410`, `+0x38→0x50977C98`. TD32 signatures were not recovered and indirect import targets were not recovered; method names/argument/pixel semantics remain unresolved.
 
 This run strengthens the bounded separation of letterImages helper inventory from SignData ProcessWords/JPEG work. It still does not prove actual runtime arguments, image format, pixel output, per-entry order, or same-document Writer anchor identity. Keep the routes separate and production Writer mutation fail-closed.
+
+## 2026-12-31 XML trace execution closure
+
+The follow-up XML field trace run `52947323923` completed with all 34 steps successful. It generated the SetFieldValue encoding-helper reports (step 32) and raw XML/tokenizer string-constant layout dump (step 33), then uploaded artifact `18323635801` (`emwat-signature-xml-trace`, 1,550,249 bytes; SHA-256 `9583a95757a23910ba2efa94ed45f896817bfce9de35fd96880be5f847f789ea`). Workflow logs report 735 files uploaded. The artifact payload remains uninspected by design; this closes execution only, not review of the generated evidence. No new conclusion about ANSI code page, URL/Base64 decoder parity, malformed UTF-8, or final file-byte encoding is claimed. The same-document occurrence-to-anchor join and Linux rasterizer parity remain open; Writer mutation stays fail-closed.
