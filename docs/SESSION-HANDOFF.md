@@ -1,6 +1,6 @@
 
 
-> **Current handoff (2026-12-31):** See [current consolidated status](CURRENT-STATUS-2026-12-28.md) and [image-pipeline reconciliation](IMAGE-PIPELINE-CROSSROUTE-RECONCILIATION-2026-12-31.md) for exact PR #81/documentation heads, code-test head, CI state, active XML/ImageEnIO traces, and remaining signature-image gates. The dated notes below are historical evidence and must not override those checkpoints.
+> **Current handoff (2026-12-31):** See [current consolidated status](CURRENT-STATUS-2026-12-28.md) and [image-pipeline reconciliation](IMAGE-PIPELINE-CROSSROUTE-RECONCILIATION-2026-12-31.md) for exact PR #81/documentation heads, code-test head, completed 37/37 XML trace, completed ImageEnIO/StrToAlign traces, CI state, and remaining signature-image gates. XML trace artifacts remain metadata-only pending a separately authorized and privacy-safe review; decoder parity and the real SignData→InlineShape→Writer-anchor join remain open.
 
 # Latest session handoff — 2026-12-15 (repository-wide audit)
 
