@@ -1211,3 +1211,18 @@ Next: continue polling XML trace; record exact evidence only after completed log
 XML run `52937980112`, job `163896793142`, reports 27/36 successful steps; WordConfig/WordRequest field/collection tracing remains active. Next pending targets: Word-side image-field dispatch/COM slots, TWordViwer assignment, Range/AddPicture, SetFieldValue conversion and raw XML/tokenizer layouts. Active logs are BlobNotFound, so use job metadata only. Dedicated UNO on the prior exact head is 56/56 passed. Documentation commits triggered a fresh workflow round on the updated head; tests and bounded traces were queued at the latest poll. Recheck those runs after docs are updated.
 
 Continue with no artifact payload downloads, no document body/image bytes, no speculative native semantics, no Writer mutation before same-document identity proof, and no merge/rebase/package/final installer/Release without explicit authorization.
+
+
+
+## Exact-head parallel trace handoff — 2026-12-31 (HEAD 386a51d4)
+
+PR #81 remains open, Draft, and unmerged. The docs-only range from code/test head `5da875ab526d53b6744c190e25e6f29c35a9940a` is 45 commits ahead, zero behind. No runtime or test source changes occurred in this range.
+
+- Dedicated LibreOffice UNO: run `52939977942`, job `163904675743`, **56/56 passed** (18.531s). This validates Writer/Draw/UNO mechanics and synthetic fixtures only, not live Almas SignData-to-Writer image identity or pixel parity.
+- Generic Python bridge: run `52939977912`, **576 tests**, 20 optional LO-dependent skips; diagnostics **18 passed**. Do not combine these with the separate UNO count.
+- Successful exact-head trace/crosswalk jobs: Word field refresh `52939977902`; WordXP document dispatch `52939977974`; WordXP COM helpers `52939977917`; ImageEnIO `52939977960`; StrToAlign/Range `52939977978`; explicit FieldId `52939977962`; FieldId DOM `52939978004`; focused signature contract tests `52939977957`.
+- Artifact metadata only: ImageEnIO `18319992149`; StrToAlign/Range `18318993791`; WordXP COM helper `18320620743`. No artifact payloads were downloaded or inspected.
+- XML trace `52939977915` / job `163903505837` is active at 15/36 steps, currently tracing TDocumentCProperty and XML field VMT accessors. Poll job metadata; do not infer findings from unfinished steps.
+- Package and Ubuntu offline-installer workflows are skipped by design.
+
+Next actions: continue the XML trace and exact-head CI polling; review only completed logs and metadata. If the XML trace completes, reconcile the actual interface/field methods against existing WordConfig/WordRequest findings before updating conclusions. Preserve the same-document privacy-safe ledger from raw SignData split ordinal through accepted path, native raster output, Word InlineShape/range and Writer anchor. Keep Writer mutation fail-closed, `letterImages` separate, and decoder/threshold semantics unchanged until native parity fixtures exist. No raw document body/image bytes, no artifact payloads, no merge/rebase/package/final installer/Release without explicit authorization.
