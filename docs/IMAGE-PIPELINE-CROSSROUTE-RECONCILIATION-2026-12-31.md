@@ -896,3 +896,17 @@ PR #81 was rechecked at HEAD `386a51d4c82f1f46af9103422e0aa34a4759b10b`. It rema
 - Debian package and Ubuntu 26.04 offline-installer workflows `52939978003` and `52939977959` are skipped by design.
 
 No runtime source or tests changed in this documentation-only range. No artifact payload, document body, or image bytes were inspected. Preserve fail-closed Writer graphic mutation, the separate `letterImages` route, and the same-document ordinal ledger requirement. No merge, rebase, package, installer, or Release was created.
+
+
+### Exact-head CI and parallel trace refresh — 2026-12-31 (HEAD 7604a581)
+
+PR #81 was rechecked at HEAD `7604a581e7d19d9181455362dd0ad0c12a1b5be1`; it remains open, Draft and unmerged.
+
+- Focused signature image/Writer mapping contract suite: **147 passed** (run `52943611822`).
+- Python bridge: **576 tests passed with 20 optional LibreOffice-dependent skips**; diagnostics **18 passed** (run `52943611843`). These skipped tests are not counted as a dedicated UNO result.
+- WordXP COM helper, Word field print-refresh, TWordViewer VMT, WordXP document dispatch, explicit FieldId and FieldId DOM crosswalk runs completed successfully: `52943611846`, `52943611864`, `52943611794`, `52943611802`, `52943611764`, `52943611815`.
+- XML field trace `52943611830` is active at XML interface helper import resolution; ImageEnIO crosswalk `52943611845` is active at ImageEnIO construction/processing helpers; StrToAlign/Range trace `52943611800` is active at ProcessWords text measurement/placement. No new semantic result is claimed from these in-progress runs.
+- Dedicated UNO run `52943611829` has no job record yet; no result is claimed. Debian package and Ubuntu 26.04 offline-installer workflows `52943611823` and `52943611836` are skipped by design.
+- The preceding ImageEnIO/VCL crosswalk `52941974498` completed 20/20 and uploaded artifact `18321026070`. Its bounded VCL230 candidate VMT target sweep did not identify TD32 method names or establish argument semantics, rasterizer pixel parity, or the same-document SignData-to-Writer anchor join. Logs and artifact metadata only were reviewed; payload was not downloaded or inspected.
+
+Production Writer graphic mutation remains fail-closed; `letterImages` remains separate from SignData. The same-document privacy-safe ordinal ledger and real fixture/pixel-parity proof remain open. No runtime source/test change, merge, rebase, package, installer, or Release was made.
