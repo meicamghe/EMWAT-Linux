@@ -677,3 +677,18 @@ The previously running StrToAlign job completed successfully on source head `5da
 - Broad helper caller totals (for example `0x00401420` 5,533 and `0x00401478` 3,389) remain generic RTL usage counts and do not establish SignData ownership.
 
 This re-confirms the native renderer's text-measurement/wrapping structure while leaving the character-class semantics, exact bidi shaping, Persian font metrics, and pixel/DPI parity open. The artifact payload was not downloaded or inspected; only the completed job log and artifact metadata were reviewed.
+
+### ImageEnIO / separate letterImages trace completion — exact code/test head `5da875ab526d53b6744c190e25e6f29c35a9940a`
+
+ImageEnIO workflow run `52927315172`, job `163861432127`, completed successfully (21/21 steps). Artifact metadata: `emwat-signData-imageenio-helper-crosswalk`, ID `18314951131`, 631,370 bytes. The payload was not downloaded or inspected.
+
+The completed job log confirms that the bounded trace emitted:
+- `TWordViwer`/Word dispatch and separate `letterImages` procedure windows for `0x004A0148`, `0x004A017E`, `0x004A0E88`, `0x004A0BA8`, and `0x004A0C08`.
+- `CreateImageFile` helper `0x004A0A68` with one TD32 procedure match and one direct caller.
+- `ProcessWords` image-loader helper `0x00401140` with 42 direct callsites; this aggregate count is not semantic attribution.
+- Decoder target windows for `0x004735D0`, `0x004735C4`, `0x0045518C`, `0x00455108`, and `0x00455314`; the accompanying PE pointer-reference scans reported zero matches for each scanned target. A zero pointer-reference result is bounded to that scan and is not proof of no runtime call.
+- Candidate inventory windows for TStringList, ImageEnIO, VCL230 graphics, RTL230 graphics, and selected TCanvas/TBitmap slot targets. These are candidate VMT/internal target traces only; do not assign method identities from output filenames or artifact metadata.
+
+This completion closes the workflow execution, not the letterImages format/attachment contract. Preserve the earlier evidence boundary: `SeparteImages` is a separate collection/item path, `PrintWordDoc` is a raw stream-buffer writer, the `.jpg` suffix does not prove JPEG bytes, and the TIFF worker does not yet establish multipage ordering or the final Writer attachment. No new evidence here joins letterImages items to SignData or a signer-specific Writer graphic.
+
+At the latest poll, the XML field trace run `52927315224` had advanced to 27/36 steps and was tracing WordConfig/WordRequest XML field and collection methods. Its only available artifact was the intermediate VMT snapshot `18314855109` (29,607 bytes); no final XML result is claimed.
