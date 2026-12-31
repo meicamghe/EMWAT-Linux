@@ -1266,3 +1266,18 @@ PR #81 remains open, Draft and unmerged at HEAD 6b02434bbe325697b0c77bf6666f332c
 - Active job log retrieval returns BlobNotFound; this checkpoint relies on step metadata. No artifact payload, document body, or image bytes were inspected.
 
 The letterImages route remains separate from signData. Production Writer graphic mutation remains fail-closed pending the same-document raw-split → accepted-path → native raster output → Word InlineShape/range → Writer graphic-anchor identity ledger and real Almas fixture/pixel-parity proof. No runtime source/test changes, merge, rebase, package, installer, or Release were made.
+
+### Follow-on exact-head poll — 2026-12-31 (HEAD 9417c5dd)
+
+PR #81 is still open, Draft and unmerged at HEAD 9417c5dd6bca9c3148d82f0b2e3962ba6766f989.
+
+- The exact-head focused signature contract suite completed: **147 passed** (run 52944648304).
+- The exact-head Python bridge completed: **576 passed, 20 optional LibreOffice-dependent skips**; diagnostics **18 passed** (run 52944648248; diagnostic artifact 18322125700).
+- WordXP document-dispatch trace completed (run 52944648266): bounded counts include 89 GetXml/document-property slot callsites, 26 module-wide document-slot callsites, and 451 direct references for target 0x0042ABA0. Other selected wrapper targets had zero direct callers in the bounded scan. This is inventory only; zero bounded callers does not establish semantic absence.
+- TWordViewer VMT trace completed (run 52944648257): candidate parent slot +0x38 targets had zero TD32 procedure matches; no setter or image insertion method is identified. WordXP COM helper trace completed (run 52944648169); artifact metadata only, no semantic conclusion from aggregate candidate counts.
+- Word field print-refresh trace completed (run 52944648244); artifact metadata only. It reports bounded collection/field-result/document dispatch inventories; it does not prove the live SignData-to-Writer anchor join.
+- New exact-head XML trace run 52944648190 is at 6/36 completed steps, resolving XML interface helper imports. New ImageEnIO trace run 52944648197 is at 7/20, processing ImageEnIO helpers. New StrToAlign/Range trace run 52944648240 is at 5/11, measuring ProcessWords text. These are active and no conclusions are claimed from unfinished steps.
+- The preceding XML trace run 52943896067 has advanced to 25/36 completed steps and is active at the Word field-name lookup/image-list consumer. Active log retrieval returns BlobNotFound; progress is based on job-step metadata only.
+- Dedicated UNO run 52944648198 has no job record; no result is claimed. Debian package and Ubuntu offline-installer workflows are skipped by design.
+
+Keep the completed ImageEnIO package-local VMT finding bounded: target addresses are resolved, but TD32 method names and argument/pixel semantics remain unavailable. Keep letterImages separate from signData, Writer mutation fail-closed, and do not inspect artifact payloads, raw document bodies or image bytes. No runtime source/test changes, merge, rebase, package, installer, or Release.
