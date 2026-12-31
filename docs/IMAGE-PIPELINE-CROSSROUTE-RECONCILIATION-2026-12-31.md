@@ -271,3 +271,15 @@ All listed jobs completed successfully and uploaded their artifacts. At this rev
 Fresh PR checks on this head confirm **147** focused signature/image contract tests pass (run `52914132298`), the bridge suite reports **576 passed / 20 skipped** plus **18 diagnostics tests passed** (run `52914132339`), and the dedicated UNO job reports **56 passed** with its integration dependencies installed (run `52914132399`). The 20 bridge skips include Writer/LibreOffice integration tests and are not evidence of image insertion success; use the dedicated UNO result for the tests actually executed there.
 
 The WordXP document-dispatch trace (run `52914132356`) and TWordViewer VMT inspection (run `52914132292`) also completed successfully. At this checkpoint the remaining native traces were still in progress; do not attribute results or artifact conclusions to them until their run status and outputs are checked. This is a validation update only and does not change the unresolved SignData/ImageEnIO dispatch or Writer anchor mapping.
+
+## PR-head `1af45c3d30347c2c69bcd603d24989622b222ee3` fresh CI checkpoint — 2026-12-31
+
+Fresh checks on this exact head report 147 focused signature/image tests passed (run `52914313963`); bridge 576 passed / 20 skipped plus 18 diagnostics passed (run `52914313920`); and 56 dedicated UNO integration tests passed (run `52914313923`). The 20 bridge skips include optional GTK and LibreOffice integration tests; they are not counted as successful execution.
+
+Analysis workflow completions and artifact identities:
+- WordXP document dispatch: run `52914313941`, artifact `18309032040`, 58,594 bytes.
+- TWordViewer VMT inspection: run `52914314020`, artifact `18307649318`, 16,253 bytes.
+- FieldId DOM crosswalk: run `52914313965`, artifact `18308886566`, 120,863 bytes.
+- Explicit FieldId contract: run `52914313990`, artifact `18308129936`, 242,376 bytes.
+
+These are workflow/artifact completion records, not semantic artifact reviews. ImageEnIO helper, StrToAlign/Range, Word field-refresh, WordXP COM, and XML field traces remained in progress at this checkpoint. No conclusion is added about the unresolved `SI=-20` dynamic dispatch, SignData decoding, or Writer graphic association.
