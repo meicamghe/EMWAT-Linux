@@ -1055,3 +1055,12 @@ The subsequent docs-only commit triggered another full check set. Confirmed comp
 - Explicit FieldId contract trace: successful, artifact `18308129936` (242,376 bytes), run `52914313990`.
 
 At this checkpoint the ImageEnIO helper, StrToAlign/Word Range, Word field refresh, WordXP COM helper, and XML field trace jobs were still running. The completed trace artifacts are recorded by identity only; their binary payloads have not been semantically reviewed in this update. Do not infer new method names, field behavior, or image-to-anchor mapping from artifact existence. The real signed/unsigned letter fixture and independent `letterImages` path remain unresolved under issue #31. No package or release was produced.
+
+### Additional completed native traces on the same CI batch — 2026-12-31
+
+Two more analysis jobs in the same PR-head batch completed successfully:
+
+- Word field print-refresh trace: run `52914313929`, artifact `18308422824` (136,551 bytes).
+- WordXP COM helper trace: run `52914313992`, artifact `18307943624` (327,022 bytes).
+
+As with the other artifacts in this batch, only successful generation/upload and artifact identity are confirmed here. No binary semantic review is claimed. ImageEnIO helper, StrToAlign/Word Range, and XML field trace jobs were still in progress at the latest poll. The runtime image-to-Writer mapping gate is unchanged.
