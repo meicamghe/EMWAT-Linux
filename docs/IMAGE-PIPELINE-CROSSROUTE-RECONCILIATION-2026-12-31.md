@@ -210,3 +210,14 @@ The same artifact contains a candidate `TImageEnIO` VMT-like record in the Emwat
 ## 2026-12-31 diagnostic literal transcription correction
 
 The reviewed Library string extraction contains the literal `Image files have have invalid format, Length of buffer is : %d` (duplicated `have`). Earlier documentation quoted the normalized phrase without the duplicate. This is a transcription correction only: it does not identify the logging callsite, the owner of the message, or the buffer whose length is formatted. The IGLZW32S boundary note should continue to treat the diagnostic's origin and length argument as unresolved.
+
+
+### Follow-through of the VCL bitmap state rebuild helper
+
+A reread of the same artifact's `0x50976320` and `0x5097734C` bodies sharpens the meaning of the slot `+0x6C) target without assigning an unsupported method name:
+
+- `0x50976320` forwards the staged bitmap descriptor into `0x50975888`, which examines the bitmap record and branches on pixel-format/bit-depth metadata (including 1-, 8-, 16-, and 32-bit cases in the bounded body).
+- It then calls `0x5097734C` with the rebuilt descriptor, flags, and pixel-format-related state.
+- `0x5097734C` allocates a replacement state object, copies the 0x54-byte descriptor, sets its width/height-like fields and a flag, obtains a buffer/state handle, and installs the new object at `[bitmap+0x28]), replacing the previous bitmap state.
+
+Therefore slot `+0x6C` is not merely a metadata comparison: it reaches a bitmap backing-state rebuild/replacement path. This strongly supports a dimension/canvas reconfiguration interpretation, while the exact method identifier, axis order, pixel-buffer ownership details, and whether the operation is equivalent to a public VCL `SetSize` API remain unproven. No Linux implementation change is justified from this alone.
