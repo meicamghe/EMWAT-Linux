@@ -466,3 +466,24 @@ The latest successful traces narrow the next source-review targets, especially t
 `SignData source segment → accepted temp path → ProcessWords raster output → Word InlineShape occurrence/range → Writer graphic anchor`.
 
 Likewise, no real image-only or multi-`letterImages` fixture, native-vs-Linux pixel comparison, or save/reopen persistence test has been established. Preserve the existing fail-closed Writer behavior. Do not enable automatic image mutation, and do not create a package, installer, merge, or Release as part of this checkpoint.
+
+
+## Exact PR-head CI refresh — `8f0c1537495a4fbb907d7d9733e09fde6a1e33f6` (2026-12-31)
+
+PR #81 was rechecked at this exact head: open, Draft, unmerged, and mergeable.
+
+### Completed validation on this head
+
+- Signature/image contract: **147 passed** (run `52923163998`; job log: `147 passed in 0.66s`).
+- Python bridge: **576 tests, 20 skipped**, plus **18 diagnostics passed** (run `52923164016`; logs: `Ran 576 tests`, `OK (skipped=20)`, and `18 passed in 0.13s`). The dependency-light lane skips optional GTK and LibreOffice-dependent cases; skipped tests are not counted as executed successes.
+- Dedicated LibreOffice UNO: **56 passed** (run `52923164141`; log: `Ran 56 tests in 13.652s`). This exercises the real UNO test lane, including the existing synthetic RTL Draw raster feasibility, document/field, and bridge integration cases. It still does not provide a real Almas/Windows signature document or prove pixel parity and segment-to-Writer anchor identity.
+- WordXP document dispatch, Word field print-refresh, TWordViewer VMT, FieldId DOM crosswalk, WordXP COM helper, and explicit FieldId contract trace workflows completed successfully on this head. Their artifacts are trace outputs; artifact payloads have not been semantically reviewed in this checkpoint.
+- Debian package and Ubuntu 26.04 offline installer workflows were skipped by design (runs `52923164028` and `52923164029`).
+
+### Native trace jobs still active at this checkpoint
+
+- ImageEnIO / VCL and separate `letterImages` trace: run `52923164015`, 9/20 steps complete; currently tracing the independent `letterImages` file-generation pipeline. No artifact was available at the latest poll.
+- StrToAlign / Word Range-bound trace: run `52923164087`, 6/11 steps complete; currently tracing record, Variant, and OleVariant helpers. No artifact was available at the latest poll.
+- XML field / Word picture-insertion trace: run `52923164037`, 13/36 steps complete; currently tracing `IXMLFieldType` and `IXMLAttributeType` accessors. An intermediate `emwat-xml-vmt-heads` artifact (`18313095816`, 29,607 bytes) was uploaded, but only its metadata was checked; it is not evidence of completed XML/Word picture semantics.
+
+The completed validation above does not change the implementation boundary. The real same-document ledger remains missing across raw SignData split ordinal → accepted path ordinal → native temp-path order → ProcessWords raster output → Word InlineShape/range → Writer graphic anchor. No image bytes or document body content were captured or inspected here. Production Writer graphic mutation remains fail-closed; no package, installer, merge, or Release was created.
