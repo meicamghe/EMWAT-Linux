@@ -935,3 +935,16 @@ The trace resolved package-local VMT slot targets in the original PKIECtrl23/VCL
 The trace also completed the bounded letterImages procedure/caller inventory (including CreateImageFile helper 0x004A0A68, one matching TD32 procedure and one direct caller) and separate decoder target scans for 0x004735D0, 0x004735C4, 0x0045518C, 0x00455108 and 0x00455314. Pointer-reference scans for those decoder targets returned zero within the bounded PE scan; this does not prove absence of runtime calls or establish that letterImages and SignData share a decoder. Keep the routes separate and do not infer image format/page ordering/Writer attachment from these inventories.
 
 Remaining: recover symbol/semantic names for the package-local VMT methods, prove actual ProcessWords runtime arguments and raster output properties, and establish the same-document SignData path → Word InlineShape → Writer anchor join. No production renderer or Writer mutation was enabled.
+
+### ImageEnIO/VCL and letterImages trace completed — 2026-12-31
+
+Run `52945419286`, job `163921682673`, completed successfully (21/21). Artifact metadata only: `18321214656`, 631,370 bytes, SHA-256 `988ab6bcf1ab41c037b2f935106594ce105f8423a2e03d842fc5433fcd93b40a`; payload not downloaded or inspected.
+
+Additional bounded inventory on this run:
+- ProcessWords image-loader helper target `0x00401140`: 42 direct callsites in the bounded scan.
+- WordDocument Range wrapper candidate: zero direct callsites in the bounded scan; this does not prove runtime absence.
+- `letterImages` helper candidates: `CreateImageFile` at `0x004A0A68` one matching procedure/one caller; candidate addresses `0x004AFE88` one caller, `0x004AFEB8` seven, `0x004AFF08` two, `0x004AFF10` one; separate letterImages candidates `0x004A0148` two callers, `0x004A017E` zero, `0x004A0E88` one, `0x004A0BA8` one, `0x004A0C08` zero. Address-level candidate inventories only; no method/file-format semantics inferred.
+- Five decoder pointer scans (targets `0x004735D0`, `0x004735C4`, `0x0045518C`, `0x00455108`, `0x00455314`) again returned zero bounded PE pointer matches.
+- Original package VMT slots again resolve to TCanvas `+0x90→0x509705D4`, `+0x8C→0x50970810`, `+0x6C→0x509703DC`, `+0x38→0x5096FC78`; TBitmap `+0x6C→0x50978410`, `+0x38→0x50977C98`. TD32 signatures were not recovered and indirect import targets were not recovered; method names/argument/pixel semantics remain unresolved.
+
+This run strengthens the bounded separation of letterImages helper inventory from SignData ProcessWords/JPEG work. It still does not prove actual runtime arguments, image format, pixel output, per-entry order, or same-document Writer anchor identity. Keep the routes separate and production Writer mutation fail-closed.
