@@ -95,3 +95,20 @@ Record only structural metadata: opaque document token, ingress family, item/seg
 - IGLZW32S runtime participation in the failing SignData case: not established.
 
 Keep Writer mutation fail-closed until the same-document mapping and raster output are validated. No production package, installer, merge, or release is part of this documentation update.
+
+
+## 2026-12-31 capture audit: image-only and multi-image fixtures
+
+The available Windows Word session report for session `20261219-090959-412` is a metadata-only capture of one document identity. It reports `InlineShapeCount=0` and `ShapeCount=0` in the captured snapshot, and explicitly excludes document body and image bytes. It therefore does not validate an image-only letter, a multi-image letter, or even the image content of that captured document.
+
+The separate WordConfig inventory contains many configured image fields (sender, QR/barcode, and signer slots), but the same diagnostic inventory includes empty/missing payload states for the inspected request. Configured image-field definitions are not evidence that those fields carried images in the live document.
+
+Required capture upgrade:
+- enumerate each Word document identity independently during the same Almas-open session;
+- record per-document InlineShapes, floating Shapes, section/header/footer graphics, and page count;
+- capture image format, byte length, dimensions, and cryptographic digest without retaining image bytes or document text;
+- distinguish one full-page image, multiple full-page images, mixed text+images, and signature-only images;
+- correlate each document snapshot with the request's separate `letterImages` and `signData` presence/length metadata;
+- record the before/after state around Word refresh/print events so that a zero-count initial snapshot is not mistaken for the final rendered state.
+
+Until this capture exists, image-only and multi-image coverage remains a required test plan, not a passed validation.
