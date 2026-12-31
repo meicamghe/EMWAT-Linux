@@ -6,12 +6,12 @@
 
 ## Latest continuation checkpoint — 2026-12-31
 
-- PR #81 branch: `fix/signature-sign-data-path-contract-20261219`; current PR documentation HEAD is tracked by live PR metadata; the latest verified code/test head is `5da875ab526d53b6744c190e25e6f29c35a9940a`; open, Draft, unmerged, mergeable; target `integration/reconcile-main-20261215` at base SHA `ee422b65ee2eb40d9b71846826fb84aa8c908b26`.
-- Current code/test head remains `5da875ab526d53b6744c190e25e6f29c35a9940a`. Comparing it with PR HEAD shows 12 commits affecting only four documentation files; implementation and tests are unchanged.
+- PR #81 branch: `fix/signature-sign-data-path-contract-20261219`; current PR documentation HEAD is `89a56d742e640aea92dc554fd39bbaa6f8a22e81`; latest verified code/test head is `5da875ab526d53b6744c190e25e6f29c35a9940a`; open, Draft, unmerged, mergeable; target `integration/reconcile-main-20261215` at base SHA `ee422b65ee2eb40d9b71846826fb84aa8c908b26`.
+- Current code/test head remains `5da875ab526d53b6744c190e25e6f29c35a9940a`. Comparing it with PR HEAD shows 19 commits affecting only four documentation files; implementation and tests are unchanged.
 - Latest PR-triggered validation on that unchanged code/test tree: signature/image contract **147 passed** (run `52930008240`); Python bridge **576 tests, 20 skipped**, plus **18 diagnostics passed** (run `52930008262`); LibreOffice UNO **56 tests passed** (run `52930008184`).
 - Newly completed traces: WordXP COM helper (run `52930008252`, 10/10); TWordViewer VMT (run `52930008287`, 9/9); WordXP document dispatch (run `52930008176`, 10/10); Word field refresh (run `52930008260`, 12/12); explicit FieldId contract (run `52930008326`, 9/9). All artifact payloads remain uninspected; logs and metadata only.
 - Word field-refresh trace now reports bounded direct-call evidence for `GetXmlFieldInfo` (3), `FillImageField` (2), `FillTwinFields` (1), `GetDocFieldIndex` (1), `FillMSWFields` (4), `AddImagesToDoc` (1), and `GetCaptionItemFont` (1). Collection/result/document dispatch inventories report 151/271/15 callsites. This narrows the native call graph but does not prove SignData-to-Word InlineShape-to-Writer anchor identity.
-- Latest active jobs at the last poll: XML field trace run `52930008274` **16/36**, currently tracing the native Word field-to-InlineShape update pipeline. ImageEnIO run `52930008206` **21/21 success** and StrToAlign/Range run `52930008208` **12/12 success**. The latter two completed successfully; the XML trace remains open. The native `0x00403220` masks are documented as ASCII letters and ASCII letters-plus-digits-plus-space, while their downstream Persian/Arabic layout effect remains unverified. Python's 1024-byte filter remains a proxy for the native UTF-16 code-unit `0x400` gate.
+- Latest active jobs at the last poll: XML field trace run `52930008274` **27/36**, currently tracing WordConfig/WordRequest XML field and collection methods; only intermediate VMT artifact `18314273764` is available and log retrieval has not yet succeeded. ImageEnIO run `52930008206` **21/21 success** and StrToAlign/Range run `52930008208` **12/12 success**. The latter two completed successfully; the XML trace remains open. The native `0x00403220` masks are ASCII letters and ASCII letters-plus-digits-plus-space; the caller passes a UTF-16 code unit to the byte helper, so low-byte misclassification is established, while downstream Persian/Arabic line-break and shaping effects remain unverified. Python's 1024-byte filter remains a proxy for the native UTF-16 code-unit `0x400` gate.
 - SignData staging remains private per-session input staging only; no native captioned JPEG parity or automatic Writer graphic mutation. `letterImages` remains a separate route.
 - Synthetic Writer twin-field and two-signer tests verify anchor-preserving replacement and save/reopen mechanics, but not a real native SignData occurrence join. RTL shaping, fonts, DPI/JPEG parity and exact same-document mapping remain open.
 - Issue #31 was updated with the implementation/test boundary. See [image pipeline cross-route reconciliation](IMAGE-PIPELINE-CROSSROUTE-RECONCILIATION-2026-12-31.md) for the bounded trace evidence and unresolved items.
@@ -51,7 +51,7 @@ The current PR documentation HEAD is `0d0f5ec804c8564a061f1bdfb3b6e986a9caf024`;
 - FieldId DOM crosswalk — run `52930008170`, success.
 
 **Still running at latest poll**
-- XML field trace — run `52930008274`, 16/36 steps, tracing the native Word field-to-InlineShape update pipeline.
+- XML field trace — run `52930008274`, 27/36 steps, tracing WordConfig/WordRequest XML field and collection methods.
 
 **Additional completed traces**
 - ImageEnIO helper crosswalk — run `52930008206`, 21/21 steps.
