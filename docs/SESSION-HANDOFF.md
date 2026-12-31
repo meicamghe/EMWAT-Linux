@@ -1281,3 +1281,13 @@ PR #81 is still open, Draft and unmerged at HEAD 9417c5dd6bca9c3148d82f0b2e3962b
 - Dedicated UNO run 52944648198 has no job record; no result is claimed. Debian package and Ubuntu offline-installer workflows are skipped by design.
 
 Keep the completed ImageEnIO package-local VMT finding bounded: target addresses are resolved, but TD32 method names and argument/pixel semantics remain unavailable. Keep letterImages separate from signData, Writer mutation fail-closed, and do not inspect artifact payloads, raw document bodies or image bytes. No runtime source/test changes, merge, rebase, package, installer, or Release.
+
+### Parallel trace poll — 2026-12-31 (latest metadata)
+
+- Older XML trace run 52943896067, job 163916615892: **27/36 steps completed**. The active step is now `Trace WordConfig and WordRequest XML field/collection methods`; completed step metadata confirms that the bounded Word field-to-InlineShape update, InlineShapes acquisition/consumer, picture insertion interface, image-field routines, signData segment-to-temp-file helper, and IXMLFieldType accessor trace steps have run. Logs remain unavailable (`BlobNotFound`), so this is workflow-step progress only, not a semantic finding.
+- Newer XML trace run 52944648190, job 163919104733: **11/36**, active at cross-checking TWordViwer class VMT and construction references.
+- New ImageEnIO trace run 52944648197, job 163919103515: **8/20**, active at cross-checking ImageEnIO package import references.
+- New StrToAlign/Range trace run 52944648240, job 163919103438: **6/11**, active at record/Variant/OleVariant helper analysis.
+- Dedicated UNO run 52944648198 still has no job record. Do not claim a new UNO test result.
+
+Step names and completion status are not proof of call argument values, per-entry image identity, actual raster output, or same-document Writer anchor mapping. Keep Writer mutation fail-closed and keep letterImages separate from SignData. No artifact payload, document body, or image bytes inspected.
