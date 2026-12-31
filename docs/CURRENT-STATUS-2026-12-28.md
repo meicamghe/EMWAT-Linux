@@ -416,3 +416,12 @@ This section supersedes earlier current-run status statements above. PR #81 HEAD
 - Package and offline-installer jobs are skipped by design.
 
 Active-job log retrieval returns BlobNotFound; state is based on GitHub job metadata only. No artifact payloads were downloaded. Keep Writer graphic mutation fail-closed and `letterImages` separate. No runtime code/test change, merge, package, installer, or Release was made.
+
+
+## Dedicated UNO roundtrip result — 2026-12-31
+
+The exact-head dedicated LibreOffice UNO run `52937980081`, job `163902103284`, completed successfully: **56 tests passed in 20.464s** after installing Writer, Draw and Python UNO and verifying the UNO runtime. Passing cases include RTL-caption Draw rasterization, real UNO bookmark range updates, legacy form-protection detection, loopback bridge document flow, independent two-signer cached INCLUDEPICTURE anchor mapping, and fail-closed multi-segment RTL mapping. Scope is Writer/UNO mechanics and test fixtures; it is not live Almas SignData→Word InlineShape→Writer anchor proof or pixel parity.
+
+XML trace `52937980112` / job `163896793142` has 26 successful steps and is currently active at WordConfig/WordRequest XML field/collection methods. Remaining Word image dispatch, TWordViwer assignment, Range/AddPicture, SetFieldValue conversion and XML/tokenizer steps are not yet complete. Active log fetch returns BlobNotFound; status is based on step metadata only. Generic Python bridge remains 576 tests with 20 optional LO-dependent skips plus 18 diagnostics tests. Do not combine those counts with the separate 56-test UNO lane.
+
+No artifact payloads were inspected. Writer graphic mutation remains fail-closed; no runtime source/test change, merge, package, installer, or Release was made.
