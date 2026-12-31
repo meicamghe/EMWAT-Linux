@@ -430,3 +430,18 @@ No artifact payloads were inspected. Writer graphic mutation remains fail-closed
 ### XML trace metadata refresh — 2026-12-31
 
 XML run `52937980112`, job `163896793142`, now reports **27/36 successful steps**; WordConfig/WordRequest XML field/collection tracing remains active. The remaining steps cover Word-side image dispatch/COM, TWordViwer assignment, Range/AddPicture, SetFieldValue conversion and raw XML/tokenizer layouts. Active logs return BlobNotFound; this is step metadata only, not a completed semantic finding. The prior exact-head dedicated UNO result remains 56/56 passed. A new CI round has been triggered by documentation commits on the updated PR head; core tests and bounded traces are queued at the latest poll. No source changes or release/package actions.
+
+
+
+### Current exact-head validation refresh — 2026-12-31
+
+On PR #81 HEAD `386a51d4c82f1f46af9103422e0aa34a4759b10b`:
+
+- Focused signature image contract workflow `52939977957`: successful.
+- Dedicated LibreOffice Writer/Draw/UNO integration `52939977942`: **56 tests passed in 18.531s**. This is a fixture/mechanics result, not live Almas SignData-to-Writer graphic identity or pixel parity.
+- Python bridge `52939977912`: 576 tests, 20 optional LibreOffice-dependent skips; diagnostics 18 passed.
+- Word field refresh, WordXP dispatch/COM, ImageEnIO, StrToAlign/Range, and both FieldId trace workflows completed successfully. They provide bounded static inventories; do not interpret zero direct-callsite counts or candidate VMTs as proof of absence or semantic method identity.
+- XML field trace `52939977915` remains active at 15/36 steps. No completed XML trace conclusion is claimed.
+- Package and offline-installer workflows remain skipped by design.
+
+The docs-only range is 45 commits ahead of code/test head `5da875ab526d53b6744c190e25e6f29c35a9940a`, zero behind; only documentation files changed. No runtime code/test changes, artifact payload inspection, document body/image bytes, merge, package, installer, or Release. Writer graphic mutation remains fail-closed; `letterImages` remains separate.
