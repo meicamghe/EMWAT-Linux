@@ -1251,3 +1251,18 @@ PR #81 was rechecked at HEAD `7604a581e7d19d9181455362dd0ad0c12a1b5be1`; it rema
 - The preceding ImageEnIO/VCL crosswalk `52941974498` completed 20/20 and uploaded artifact `18321026070`. Its bounded VCL230 candidate VMT target sweep did not identify TD32 method names or establish argument semantics, rasterizer pixel parity, or the same-document SignData-to-Writer anchor join. Logs and artifact metadata only were reviewed; payload was not downloaded or inspected.
 
 Production Writer graphic mutation remains fail-closed; `letterImages` remains separate from SignData. The same-document privacy-safe ordinal ledger and real fixture/pixel-parity proof remain open. No runtime source/test change, merge, rebase, package, installer, or Release was made.
+
+
+### Exact-head parallel trace refresh — 2026-12-31 (HEAD 6b02434b)
+
+PR #81 remains open, Draft and unmerged at HEAD 6b02434bbe325697b0c77bf6666f332c195ed2f0 at the time of this checkpoint.
+
+- Focused signature image/Writer mapping contract tests: **147 passed** (run 52943896132).
+- Python bridge: **576 passed, 20 optional LibreOffice-dependent skips**; diagnostics **18 passed** (run 52943896159). The skipped tests are not a dedicated UNO result.
+- StrToAlign/ProcessWords text measurement and placement trace completed successfully (run 52943896102, job 163916616150); all 12 reported steps completed. Artifact metadata: 18320762324 (806,974 bytes). Payload not downloaded or inspected; no additional rasterizer semantic or pixel-parity claim is made.
+- ImageEnIO/VCL trace run 52943896143, job 163916615148, has 15 completed steps and is active at resolving ImageEnIO/VCL package VMTs from original BPLs. Its separate letterImages producer and the native signText/letterImages decoder crosswalk steps have completed, but no new output-format, page-order, or attachment conclusion is claimed.
+- XML trace run 52943896067, job 163916615892, has 16 completed steps and is active at the native Word field-to-InlineShape update pipeline. Remaining steps include Word field update methods, InlineShapes consumers, AddPicture calls, the signData segment-to-temp-file helper, Range bounds and SetFieldValue conversion. No end-to-end mapping conclusion is claimed.
+- Dedicated UNO run 52943896157 has no job record; no new UNO result is claimed. Package and Ubuntu offline-installer workflows are skipped by design.
+- Active job log retrieval returns BlobNotFound; this checkpoint relies on step metadata. No artifact payload, document body, or image bytes were inspected.
+
+The letterImages route remains separate from signData. Production Writer graphic mutation remains fail-closed pending the same-document raw-split → accepted-path → native raster output → Word InlineShape/range → Writer graphic-anchor identity ledger and real Almas fixture/pixel-parity proof. No runtime source/test changes, merge, rebase, package, installer, or Release were made.
