@@ -719,3 +719,22 @@ Newly completed static trace jobs:
 At the first post-dispatch poll, parallel PR-triggered jobs were still running: XML field trace run `52930008274` 6/36; ImageEnIO run `52930008206` 7/20; StrToAlign/Range run `52930008208` 6/11; Word field refresh run `52930008260` 4/11; explicit FieldId trace run `52930008326` 4/8; Python bridge run `52930008262` 6/11; LibreOffice UNO run `52930008184` 2/6. No conclusions are claimed for these in-progress runs. The signature/image contract test and FieldId DOM crosswalk had already concluded successfully in this PR wave; Debian package and Ubuntu offline installer were skipped by workflow design.
 
 All binary artifacts remain uninspected; findings above are limited to workflow logs and artifact metadata. Node.js 20, `punycode`, and legacy URL-parser deprecations are maintenance warnings, not test failures.
+
+### Word field refresh / image-field consumer trace — 2026-12-31 PR wave
+
+The Word field print-refresh trace completed successfully on the unchanged code/test tree: run `52930008260`, job `163870227039`, 12/12 steps. Artifact metadata: `emwat-word-field-refresh-trace`, ID `18315796372`, 136,551 bytes (payload not inspected).
+
+The bounded log reports:
+- `FillTwinFields` at `0x004C02EC`: one TD32 procedure match and one direct caller.
+- `GetXmlFieldInfo` at `0x004BCA88`: one procedure match and three direct callers.
+- `FillImageField` at `0x004BC30C`: one procedure match and two direct callers.
+- `FillTextField` at `0x004BC980`: one procedure match and nine direct callers.
+- `GetDocFieldIndex` at `0x004C0550`: one procedure match and one direct caller.
+- `FillMSWFields` at `0x004C009C`: four direct callers in the bounded scan; `AddImagesToDoc` at `0x004C0410`: one; `GetCaptionItemFont` at `0x004C19C0`: one; `FillImgFldsForPrint` at `0x004CCDC8`: one.
+- `CollectFieldsSets` at `0x004CB5E4`: five direct callers; `FillPrintDocFields` at `0x004CB638`: two direct callers.
+- Collection/result/dispatch slot inventories: Word Fields collection 151 callsites, Word field-result 271, document dispatch 15.
+- The selected pointer-reference scans for several methods returned zero (including `GetXmlFieldInfo`, `FillImageField`, `FillTwinFields`, and `GetCaptionItemFont`). This does not negate the direct-call results; it only means the bounded pointer scan did not find address references.
+
+This gives a more focused native field/image consumer call graph, but still does not prove the semantic join between the staged SignData accepted-path ordinal, the Word InlineShape occurrence/range, and a specific Writer graphic anchor. Do not infer image ownership from callsite counts or activate production graphic mutation from this trace alone.
+
+In the same PR wave, the signature/image contract test passed (run `52930008240`, 147 passed); Python bridge passed 576 tests with 20 dependency-light skips and 18 diagnostics (run `52930008262`); LibreOffice UNO passed 56 tests (run `52930008184`); explicit FieldId contract trace completed 9/9 (run `52930008326`). The XML field trace `52930008274` was still running at 9/36, ImageEnIO `52930008206` at 8/20, and StrToAlign `52930008208` at 6/11 at the latest poll.
