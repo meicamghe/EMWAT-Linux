@@ -1,6 +1,6 @@
 
 
-> **Current status authority (2026-12-28):** [Current consolidated status](docs/CURRENT-STATUS-2026-12-28.md). This historical log is retained for chronology; do not read older “current” labels below as live status.
+> **Current status authority (2026-12-31):** [Current consolidated status](docs/CURRENT-STATUS-2026-12-28.md) and [image-pipeline reconciliation](docs/IMAGE-PIPELINE-CROSSROUTE-RECONCILIATION-2026-12-31.md). This historical log is retained for chronology; do not read older “current” labels below as live status.
 
 # Historical project-status log
 
