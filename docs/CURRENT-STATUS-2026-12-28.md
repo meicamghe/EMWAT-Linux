@@ -425,3 +425,8 @@ The exact-head dedicated LibreOffice UNO run `52937980081`, job `163902103284`, 
 XML trace `52937980112` / job `163896793142` has 26 successful steps and is currently active at WordConfig/WordRequest XML field/collection methods. Remaining Word image dispatch, TWordViwer assignment, Range/AddPicture, SetFieldValue conversion and XML/tokenizer steps are not yet complete. Active log fetch returns BlobNotFound; status is based on step metadata only. Generic Python bridge remains 576 tests with 20 optional LO-dependent skips plus 18 diagnostics tests. Do not combine those counts with the separate 56-test UNO lane.
 
 No artifact payloads were inspected. Writer graphic mutation remains fail-closed; no runtime source/test change, merge, package, installer, or Release was made.
+
+
+### XML trace metadata refresh — 2026-12-31
+
+XML run `52937980112`, job `163896793142`, now reports **27/36 successful steps**; WordConfig/WordRequest XML field/collection tracing remains active. The remaining steps cover Word-side image dispatch/COM, TWordViwer assignment, Range/AddPicture, SetFieldValue conversion and raw XML/tokenizer layouts. Active logs return BlobNotFound; this is step metadata only, not a completed semantic finding. The prior exact-head dedicated UNO result remains 56/56 passed. A new CI round has been triggered by documentation commits on the updated PR head; core tests and bounded traces are queued at the latest poll. No source changes or release/package actions.
