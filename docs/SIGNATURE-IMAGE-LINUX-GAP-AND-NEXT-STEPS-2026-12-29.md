@@ -273,3 +273,18 @@ For each fixture record only privacy-safe structural metadata: document identity
 - ImageEnIO, StrToAlign/Range, explicit FieldId, and XML field traces remained in progress. The latest trace completion statuses must be checked before treating any artifact as reviewed evidence.
 
 No new runtime behavior is enabled by this checkpoint. The SignData source-segment to Word InlineShape to Writer anchor mapping, image-only and multi-image letter fixtures, and rasterizer pixel parity remain unresolved. Package/installer workflows are skipped by design; no merge or release.
+
+
+## PR #81 validation refresh — exact head 3397e130 (2026-12-31)
+
+PR #81 exact head at this checkpoint: `3397e13078b8c95c1c8baa3077d9ded97814b9f3`. The PR remains open and Draft; no merge or release occurred.
+
+- Focused signature-image contract: **147 passed** (run `52917524417`).
+- Python bridge: **576 tests, 20 skipped**, plus **18 diagnostics passed** (run `52917524550`). The skipped tests require optional GTK/LibreOffice dependencies unavailable in that lane.
+- Dedicated LibreOffice UNO: **56 passed** (run `52917524422`).
+- WordXP dispatch, Word field print-refresh, TWordViewer VMT, and FieldId DOM trace workflows completed successfully (runs `52917524651`, `52917524423`, `52917524419`, `52917524441` respectively).
+- ImageEnIO, XML field, WordXP COM helper, StrToAlign/Range, and explicit FieldId traces remained active at the checkpoint (runs `52917524413`, `52917524420`, `52917524450`, `52917524402`, `52917524580`).
+
+Code review reconfirmed that `_apply_staged_signature_graphics` intentionally leaves existing Writer graphics untouched and reports `signature_segment_occurrence_mapping_unverified`. This is the current safety boundary, not a completed signature fix. A range-only or frame-co-residence candidate is not sufficient to associate a specific native SignData accepted-path entry with a Writer graphic.
+
+No production rasterizer, automatic signature-image replacement, package, offline installer, merge, or Release is enabled by this checkpoint. The remaining acceptance blockers are real same-document segment/InlineShape/Writer-anchor correspondence, native-equivalent caption rasterization and persistence after save/reopen, plus separate image-only and multi-image letter fixtures for the independent `letterImages` route.
