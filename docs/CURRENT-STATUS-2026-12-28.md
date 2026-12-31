@@ -659,3 +659,11 @@ No finding above closes the same-document SignData output filename -> native Inl
 - Artifact `emwat-signature-xml-trace`, ID `18323635801`, size **1,550,249 bytes**, SHA-256 `9583a95757a23910ba2efa94ed45f896817bfce9de35fd96880be5f847f789ea`; metadata/logs only. Retention expiry reported as 2027-03-31.
 - This closes the workflow execution gap, not the technical acceptance gap. The native UTF-16 length gate, URL conversion chain, Base64 selector path, active ANSI code page, malformed UTF-8 behavior and Unicode-to-file-byte representation still require content-level evidence and boundary fixtures. Same-document SignData segment → Word InlineShape → Writer anchor identity and Linux rasterizer parity remain unproven. Keep Writer mutation fail-closed.
 - PR #81 remains open/Draft/unmerged. No package, installer, merge, rebase or release was created.
+
+
+### PR/base divergence audit — 2026-12-31 (after XML trace docs)
+
+- Live PR #81 metadata: head `0be71c9a13b177b6a23aece16f861a9d3c203e8a`, base branch `integration/reconcile-main-20261215`, PR state open/Draft/unmerged, mergeable flag true, 167 changed files, 1,468 commits.
+- A fresh compare against the current integration branch reports `diverged`: PR head is **1,468 ahead and 1 behind**; merge base remains `ee422b65ee2eb40d9b71846826fb84aa8c908b26`, while the current integration branch tip is `428f1c902e9bc1b8acc6bed60fd8a3b08ba25b8b`. The one-commit difference from the old merge base to integration tip has no file diff in GitHub's compare response.
+- Do not rebase, retarget, merge, or otherwise reconcile this automatically. Preserve the user's no-rebase/no-merge constraint; review the one-commit base movement separately before any future integration decision.
+- Documentation-head validation wave for head `0be71c9a13b177b6a23aece16f861a9d3c203e8a` has been created; at latest poll the signature contract, Python bridge, ImageEnIO, XML trace and related static traces were queued/in progress, and UNO had no job record. Package and offline-installer jobs were skipped by design. Do not claim this head is green until the runs finish.
