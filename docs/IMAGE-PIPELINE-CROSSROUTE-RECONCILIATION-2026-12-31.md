@@ -692,3 +692,17 @@ The completed job log confirms that the bounded trace emitted:
 This completion closes the workflow execution, not the letterImages format/attachment contract. Preserve the earlier evidence boundary: `SeparteImages` is a separate collection/item path, `PrintWordDoc` is a raw stream-buffer writer, the `.jpg` suffix does not prove JPEG bytes, and the TIFF worker does not yet establish multipage ordering or the final Writer attachment. No new evidence here joins letterImages items to SignData or a signer-specific Writer graphic.
 
 At the latest poll, the XML field trace run `52927315224` had advanced to 27/36 steps and was tracing WordConfig/WordRequest XML field and collection methods. Its only available artifact was the intermediate VMT snapshot `18314855109` (29,607 bytes); no final XML result is claimed.
+
+### Re-run of StrToAlign/Range trace after documentation-only PR-head updates
+
+The StrToAlign/Range workflow was triggered again on the current PR documentation HEAD; its source/test tree is unchanged from code/test head `5da875ab526d53b6744c190e25e6f29c35a9940a`. Run `52928316740`, job `163864707119`, completed successfully (12/12 steps). Artifact metadata: `emwat-signature-strtoalign-range-trace`, ID `18314926806`, 806,974 bytes; payload not downloaded or inspected.
+
+The completed log reconfirms:
+- `GetImageResolution` helper has one TD32 procedure match and six direct callers.
+- `0x004C49EC` has one direct callsite in the bounded scan; `0x004D2EB4` has six; the selected text-extent helper `0x0040454C` has eight; `0x0040455C` two; `0x00404564` five; `0x00404574` two; and `0x00404654` 64. These counts do not assign semantic ownership.
+- `StrToAlign` direct pointer refs remain zero; dynarray typeinfo refs remain 7 for `StrToAlign`, 10 for `TCaptionItem`, 4 for `FieldsList`, and 4 for `ImgFieldsList`.
+- WordXP Range/TextFrame inventory remains 85 callsites.
+- `WrapRecord` producer `0x004C468C` has one TD32 match and one direct caller.
+- Character-class helper `0x00403220` still has zero TD32 matches and three direct callers; semantics remain unresolved.
+
+No new evidence establishes bidi/RTL character classes, caption-child identity, native image segment ordering, or Writer anchor join. Do not infer these from helper call counts.
