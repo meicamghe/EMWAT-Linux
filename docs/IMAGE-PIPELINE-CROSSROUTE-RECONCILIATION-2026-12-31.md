@@ -763,3 +763,13 @@ A cross-document consistency check against `WORD-PROCESSWORDS-SIGNDATA-TO-JPEG-S
 - `SetFieldValue` (`0x004BFDB0`) is an XML-model string preparation/decoder called by caption/font and field-value paths; it is not the Word COM field writer. Its `urlencoded` and `base64` branches take separate helper chains. The mere branch label `base64` is not proof that the selected native SignData image payload is passed through a particular Base64 decoder. Keep the decoder contract qualification open until the exact same-binary call/data flow is reconciled.
 
 This clarification supersedes any shorthand in earlier progress notes that called the character masks wholly unresolved or described the Python 1024-byte threshold as exact native behavior.
+
+### WrapText byte-classifier consequence — exact behavior clarification
+
+The separate `SIGNDATA-WRAPTEXT-ANSI-CHARSET-CLASSIFIER-2026-12-29.md` supplies a more specific result than the generic helper-count trace:
+
+- At `WrapText` callsites `0x004C4803` and `0x004C48A9`, `0x00403220` is an RTL import of `System.Sysutils.CharInSet(Byte, TSysCharSet)`.
+- The caller loads a 16-bit UTF-16 code unit with `movzx eax, word ptr [...]`, but the imported helper accepts a byte. The effective classifier therefore observes the low byte, not the full Unicode code point.
+- Set A is ASCII A–Z/a–z; set B is ASCII space, digits, and A–Z/a–z. For example, U+0630 has low byte 0x30 and is classified as an ASCII digit by set B; U+0641 has low byte 0x41 and is classified as an ASCII letter by set A; U+06A9 has low byte 0xA9 and belongs to neither set.
+
+This establishes a native byte-width mismatch and predictable low-byte classifications at those two callsites. It still does not prove the complete line-break result for every caption, bidi shaping, glyph order, or final pixels. A Linux renderer should not blindly copy the truncation behavior: first build a differential corpus and compare native fragment records and output JPEG dimensions/pixels. The native defect may need compatibility reproduction or an intentional corrected behavior, but neither choice is authorized by static evidence alone.
