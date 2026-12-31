@@ -880,3 +880,19 @@ The 56-test UNO result is distinct from the generic Python bridge lane (576 test
 A later metadata poll of XML trace run `52937980112`, job `163896793142`, shows **27 successful steps out of 36**, with “Trace WordConfig and WordRequest XML field/collection methods” still active. Steps 29–33 remain pending: Word-side image-field dispatch/COM slots, TWordViwer XML field assignment, Range/AddPicture argument preparation, SetFieldValue encoding conversion, and raw XML/tokenizer layouts. Do not treat completion of the earlier 27 trace steps as proof of the end-to-end image mapping. Active log retrieval remains unavailable (BlobNotFound); this count is from job metadata.
 
 Documentation updates triggered a new workflow round on the updated PR head `19f4da47952d926b42684fd34e3c502bdf3a079d`. The signature contract tests, Python bridge, ImageEnIO, StrToAlign/Range, WordXP COM/dispatch, Word field refresh, TWordViewer VMT, and FieldId workflows are queued at the last poll; dedicated UNO has no job record yet. The previous exact-head UNO run remains a clean 56/56 pass. Package/offline-installer jobs are skipped by design.
+
+
+
+### Exact-HEAD CI and parallel trace refresh — 2026-12-31 (HEAD 386a51d4)
+
+PR #81 was rechecked at HEAD `386a51d4c82f1f46af9103422e0aa34a4759b10b`. It remains open, Draft, and unmerged. Compare against code/test head `5da875ab526d53b6744c190e25e6f29c35a9940a` reports 45 commits ahead, zero behind, and only four documentation files changed in this range.
+
+- Signature image contract tests run `52939977957`: successful.
+- Dedicated LibreOffice UNO run `52939977942`, job `163904675743`: **56 tests passed in 18.531s** with Writer, Draw and Python UNO installed. This is synthetic fixture and Writer/UNO mechanics validation, not live Almas SignData-to-Word-InlineShape-to-Writer-anchor identity or pixel parity.
+- Python bridge run `52939977912`: **576 tests**, 20 optional LibreOffice-dependent skips; diagnostics **18 passed**. Keep this separate from the dedicated UNO count.
+- Word field refresh `52939977902`, WordXP dispatch `52939977974`, WordXP COM helper `52939977917`, ImageEnIO helper crosswalk `52939977960`, StrToAlign/Range trace `52939977978`, explicit FieldId `52939977962`, and FieldId DOM crosswalk `52939978004` completed successfully. Artifacts are recorded by GitHub metadata; no artifact payload was downloaded or inspected. These bounded inventories do not, by themselves, prove segment-to-graphic identity.
+- The latest ImageEnIO artifact is `18319992149` (631,370 bytes); StrToAlign/Range artifact is `18318993791` (806,974 bytes); WordXP COM helper artifact is `18320620743` (327,022 bytes).
+- XML field trace run `52939977915`, job `163903505837`, remains active at **15/36 completed steps**, currently tracing TDocumentCProperty and XML field VMT accessors. Do not infer completion or semantics from the partial count.
+- Debian package and Ubuntu 26.04 offline-installer workflows `52939978003` and `52939977959` are skipped by design.
+
+No runtime source or tests changed in this documentation-only range. No artifact payload, document body, or image bytes were inspected. Preserve fail-closed Writer graphic mutation, the separate `letterImages` route, and the same-document ordinal ledger requirement. No merge, rebase, package, installer, or Release was created.
