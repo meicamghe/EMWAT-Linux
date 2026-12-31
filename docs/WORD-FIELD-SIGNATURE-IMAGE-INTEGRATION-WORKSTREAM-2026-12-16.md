@@ -999,3 +999,14 @@ The focused contract workflow completed successfully on source commit `cff70cbf2
 - `test_native_field_target_semantics.py`
 
 This confirms the existing fail-closed contract and synthetic image-mapping behavior still pass at that source commit. It does not prove the unresolved real-document mapping or image-only/multi-image cases. The run's source commit predates the subsequent documentation-only head updates; no CI result is attributed to those later documentation commits.
+
+
+## Current Linux ingestion boundary for image-only and letterImages inputs
+
+A source review of the current PR branch confirms that the image-only/multi-image clarification is not yet implemented as a complete Linux asset path:
+
+- `parse_editword_request` binds `signData` to the verified external-parameter decoder path, but explicitly preserves `letterImages` as opaque extra parameters because its native file-list/TIFF grammar is not the SignData encoding contract.
+- `local_payload_capture` decodes and records metadata for `signData` segments only; it preserves `letterImages` only inside the opaque extra-parameter capture.
+- `inspect_word_assets` inventories image-typed fields present in WordConfig and signer metadata. It does not decode or enumerate the separate `letterImages` parameter or reconstruct page-level image sequences from `wordBody`.
+
+Therefore the current `WordAssetInventory` and SignData staging path cannot be treated as a general letter-image importer. This is an explicit coverage gap, not a proven regression: the native `letterImages` grammar and its association with page/document image rendering remain to be recovered separately. Do not feed `letterImages` through the SignData decoder, infer JPEG from a file suffix, or silently ignore it when a request includes it. The image-only and multi-image fixture categories added above remain release-blocking acceptance cases.
