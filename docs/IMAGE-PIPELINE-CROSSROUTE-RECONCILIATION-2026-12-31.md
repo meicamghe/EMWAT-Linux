@@ -112,3 +112,41 @@ Required capture upgrade:
 - record the before/after state around Word refresh/print events so that a zero-count initial snapshot is not mistaken for the final rendered state.
 
 Until this capture exists, image-only and multi-image coverage remains a required test plan, not a passed validation.
+
+
+## 2026-12-31 rasterizer trace refresh: GEAR preflight vs caption raster
+
+A review of the full rasterizer addendum found later evidence that must be kept separate from the unresolved IGLZW32S question:
+
+### Confirmed source-image resolution preflight
+
+- `GetCaptionItemFont` calls `TWordViwer.EmbedTextToImage` at `0x004C2186`, passing the resolved image path.
+- `EmbedTextToImage` (`0x004C436C–0x004C4653`) calls `GEAR32PD.DLL!IG_load_file`, `IG_image_resolution_get`, `IG_image_resolution_set`, and `IG_image_delete`.
+- The GEAR getter returns X/Y rational resolution components and a unit selector. The code normalizes all four rational components, writes unit selector 3, and deletes the loaded handle.
+- This is a source-image resolution metadata preflight. It does not draw caption text, encode the final JPEG, or identify the final Word/Writer target. It is not evidence that IGLZW32S participates in SignData decoding.
+
+### Confirmed caption drawing primitive
+
+- `ProcessWords` creates a VCL `TBitmap`, attaches it to `TImageEnIO`, selects fonts through `TCanvas.SetFont`, and measures text through `TCustomCanvas.TextWidth/TextHeight`.
+- The Canvas VMT `+0x90` implementation is now traced through `UStrToPWChar` to `gdi32!ExtTextOutW`. This is the confirmed native Unicode text-drawing primitive.
+- The line-height accumulator is `System.Math.Max(existingLineHeight, measuredTextHeight)`, not a sum of fragment heights.
+- The bitmap state/dimension call at candidate VMT `+0x6C` reaches VCL230 `0x50978410`, but the exact procedure/caller frame and semantic meaning of the two integer arguments remain unresolved. Do not label it a proven width/height setter.
+- The dynamic ImageEnIO method selector `SI=0xFFEC` remains unresolved. The import evidence for `TImageEnMIO.LoadFromFileAuto` at `0x004B014C` is a separate method and must not be substituted for this dispatch.
+
+### Consequence for Linux parity
+
+A Linux implementation must reproduce source-image resolution as a four-component rational tuple, separately from caption rasterization. The drawing contract includes font selection, measured widths/heights, line geometry, bitmap state handling, Unicode GDI drawing semantics, and final ImageEnIO JPEG encoding. The available LibreOffice Draw test is a feasibility fixture only (synthetic image, fixed 760×260 page, 96 DPI, fallback DejaVu Sans); it is not pixel parity or an Almas fixture.
+
+### Corrected claim boundary
+
+The PR summary phrase “the generated path is loaded by ImageGear” must not be read as proof that the temporary SignData file is decoded by IGLZW32S. The directly recovered GEAR calls belong to `EmbedTextToImage` resolution normalization. The ImageEnIO dynamic load dispatch and the exact file-loader semantics remain a separate trace target. IGLZW32S runtime participation in the failing SignData case remains unproven.
+
+## Updated remaining blockers
+
+1. Resolve `SI=0xFFEC` using the concrete `PKIECtrl23.bpl` dynamic-method metadata or equivalent runtime evidence.
+2. Reconcile `ResizeBitmapCanvas` entry `0x004C4D58` with the adjacent `ClearClipboard` procedure at `0x004C4D64`, then recover the bitmap `+0x6C` caller arguments.
+3. Capture a real Windows SignData fixture with source bytes, source dimensions/DPI, caption metadata, generated JPEG dimensions/DPI, and image digests (without storing document body or image bytes).
+4. Compare Linux output pixel-for-pixel and by dimensions/DPI against that fixture.
+5. Close the exact per-occurrence Word InlineShape to Writer graphic-anchor join before enabling mutation.
+
+No production code, package, installer, merge, or release is part of this documentation update.
