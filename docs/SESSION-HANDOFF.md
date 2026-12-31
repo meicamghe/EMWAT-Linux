@@ -1,6 +1,6 @@
 
 
-> **Current handoff (2026-12-28):** See [current consolidated status](CURRENT-STATUS-2026-12-28.md) for exact branch/PR heads, CI state, open gates and immediate continuation. The dated notes below are historical evidence and must not override that checkpoint.
+> **Current handoff (2026-12-31):** See [current consolidated status](CURRENT-STATUS-2026-12-28.md) and [image-pipeline reconciliation](IMAGE-PIPELINE-CROSSROUTE-RECONCILIATION-2026-12-31.md) for exact PR #81/documentation heads, code-test head, CI state, active XML/ImageEnIO traces, and remaining signature-image gates. The dated notes below are historical evidence and must not override those checkpoints.
 
 # Latest session handoff — 2026-12-15 (repository-wide audit)
 
