@@ -544,3 +544,14 @@ The LibreOffice adapter does invoke its private `_apply_staged_signature_graphic
 The image-mapping tests for repeated twin ranges, end-of-field anchor matching, and partial/ambiguous ranges are explicitly synthetic catalog fixtures. They verify Writer-side structural candidate logic only; they do not establish Word InlineShape identity or native SignData path order.
 
 GitHub Actions logs also emitted Node.js 20 deprecation and Node runtime library deprecation warnings; all completed jobs listed above concluded successfully. These warnings are maintenance debt, not test failures. Artifact payloads remain uninspected; only job logs and artifact metadata/digests were used. No package, installer, merge, or Release was created.
+
+
+## WordXP COM and field-refresh trace completion — exact head `1d35a6d2a5b8f086a3d490032147fd5964116f6b` follow-up (2026-12-31)
+
+Two additional native trace jobs have completed after the prior checkpoint:
+
+- WordXP COM helper trace: run `52925250541`, artifact `18313701395`, 327,022 bytes, ZIP SHA-256 `23901a63527277109ecb8e3d39ec113bb650213a19f464d00c956874765fa14c`. The bounded scan reports 293 indirect COM slot callsites and 27 additional document-slot callsites. Selected helper targets commonly matched one TD32 procedure, but their direct-caller scans were often zero; the 293/27 totals do not attribute each indirect dispatch to a specific Word method or image operation.
+- Word field print-refresh trace: run `52925250547`, artifact `18311699951`, 136,551 bytes, ZIP SHA-256 `b8abbd01f934db73bf6c2cf74f5cab9cf89a6e103dc6f0023f8ff0acdc926a9c`. Selected targets `FillTextField` (`0x004BC980`), `FillImageField` (`0x004BC30C`), `GetXmlFieldInfo` (`0x004BCA88`), and `FillPrintDocFields` (`0x004CB638`) each matched one TD32 procedure. Their bounded direct caller scans reported 9, 2, 3, and 2 callsites respectively. `FillTwinFields` (`0x004C02EC`) matched one procedure and one direct caller; `CollectFieldsSets` (`0x004CB5E4`) matched one procedure and five direct callers. The selected `GetCaptionItemFont` and `AddImagesToDoc` targets each matched one procedure and one direct caller. These counts establish traceable code locations and bounded call relationships only; they do not establish the precise event timing, which InlineShape is inserted for a particular SignData segment, or the Writer-side anchor join.
+- The workflow's generic Word Fields collection/result/dispatch slot inventories report 151, 271, and 15 callsites respectively. These are broad COM slot inventories, not method-level attribution.
+
+The XML field trace, ImageEnIO helper crosswalk, and StrToAlign/Range trace remain separate in-progress jobs at the latest poll. The completed COM/refresh artifacts were not downloaded or semantically inspected; only logs, metadata, and SHA-256 values were recorded. No new runtime mapping proof was obtained.
