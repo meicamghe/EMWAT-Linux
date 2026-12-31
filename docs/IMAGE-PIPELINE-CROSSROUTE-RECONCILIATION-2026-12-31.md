@@ -265,3 +265,9 @@ The following analysis workflows completed successfully on the current PR head a
 - TWordViewer VMT slot trace: run `52909201486`, artifact `18307865161` (16,253 bytes).
 
 All listed jobs completed successfully and uploaded their artifacts. At this review point, the artifact payloads have not been independently re-read for new semantic conclusions; therefore this entry records workflow completion and artifact identity only. It does not resolve the `SI=-20` dynamic dispatch, the bitmap/canvas VMT slots, the TStringList-to-AddPicture filename identity, or the final Writer anchor mapping. Keep all prior unresolved labels and fail-closed constraints intact until each artifact is examined.
+
+## Fresh validation after docs head `02e94387f12fde15c6880a6c91ca2d18930889de` — 2026-12-31
+
+Fresh PR checks on this head confirm **147** focused signature/image contract tests pass (run `52914132298`), the bridge suite reports **576 passed / 20 skipped** plus **18 diagnostics tests passed** (run `52914132339`), and the dedicated UNO job reports **56 passed** with its integration dependencies installed (run `52914132399`). The 20 bridge skips include Writer/LibreOffice integration tests and are not evidence of image insertion success; use the dedicated UNO result for the tests actually executed there.
+
+The WordXP document-dispatch trace (run `52914132356`) and TWordViewer VMT inspection (run `52914132292`) also completed successfully. At this checkpoint the remaining native traces were still in progress; do not attribute results or artifact conclusions to them until their run status and outputs are checked. This is a validation update only and does not change the unresolved SignData/ImageEnIO dispatch or Writer anchor mapping.
