@@ -1382,3 +1382,11 @@ In progress at last poll:
 - Debian package and Ubuntu 26.04 offline installer workflows are skipped by design.
 
 This head has no proof yet of native output-path identity with AddPicture filenames or same-document Writer graphic anchor identity. Keep letterImages separate from SignData; do not enable production Writer graphic mutation. No package, installer, merge, rebase, or release.
+
+### Follow-up poll — current-head parallel traces (2026-12-31)
+
+- WordXP COM helper rerun 52947325233 completed successfully on source head f79aee872644a4e7d9a7c670aa16d960ad43295d. It reproduced the bounded inventory: 293 indirect-slot callsites, 500 candidate VMTs, 168 interface entries, 128 RTTI hits, and 27 selected module-wide slot callsites. Artifact metadata: ID 18322861820, 327,022 bytes, SHA-256 be70c14433fe6b01706cc12c5e72b8796f7ecacea10a147d11feec38c7f485a3. Payload was not downloaded or inspected.
+- XML field trace 52947323923 remains in progress; import and inline-picture method stages completed, and the job is tracing XML field-type interface getters.
+- ImageEnIO/VCL trace 52947323875 remains in progress; Canvas +0x90/GDI helper chain, external VMT ownership and ImageEnIO construction/processing stages completed; package import cross-check is active.
+- StrToAlign/Range trace 52947323855 remains in progress; StrToAlign, ProcessWords measurement/placement stages completed; record/Variant/OleVariant helper stage is active.
+- UNO run 52947323907 remains pending with no job record. No UNO integration result is inferred.
