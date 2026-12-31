@@ -234,3 +234,19 @@ The analysis-only workflow `.github/workflows/emwat-signature-imagegear-helper-t
 - documents why `0x004C4D58` is not a procedure entry.
 
 The workflow file was fetched again and the corrected target list and TD32 commands were verified. No new run had been returned for this workflow at the time of this check, so no CI success is claimed for commit `e3f653b`. This change affects analysis automation only; it does not modify Linux runtime behavior.
+
+
+## 2026-12-31 PR-head ImageEnIO package crosswalk rerun
+
+The corrected helper-crosswalk workflow completed successfully on PR head `7872b78df4d34ee82a999a43c33b466d125c6159` (run `52907863369`, artifact `18306946042`). The archived installer yielded the original `PKIECtrl23.bpl` (4,952,064 bytes), `vcl230.bpl` (3,991,936 bytes), and `rtl230.bpl` (9,396,608 bytes).
+
+The static IAT-reference scan found one reference each in `EmwatMethods.bpl1` for:
+- `TImageEnIO` constructor;
+- `TImageEnIO.SetAttachedBitmap`;
+- `TImageEnIO.SaveToFileJpeg`;
+- `TIOParamsVals.SetDpi`;
+- `TImageEnMIO.GetParams` and `TImageEnMIO.SaveToFile`.
+
+This strengthens the package-import crosswalk for the known Bitmap → ImageEnIO → JPEG branch. It does **not** identify which dynamic method is invoked by the `SI=-20` dispatch at `0x004C4EFE`. The package's TD32 debug signature was not found, its ImageEnIO symbol report remains empty, and the candidate `TImageEnIO` VMT recovered by class-name scanning is explicitly unverified. Do not map `-20` to a method name or treat the candidate's apparent post-slot bytes as a validated dynamic-method table.
+
+The corrected workflow itself completed successfully and uploaded the artifact; this validates the analysis job and the static crosswalk outputs, not the unresolved dynamic dispatch, signature payload decoding, or Writer insertion. No production code was changed.
