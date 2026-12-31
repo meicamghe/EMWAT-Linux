@@ -773,3 +773,27 @@ The separate `SIGNDATA-WRAPTEXT-ANSI-CHARSET-CLASSIFIER-2026-12-29.md` supplies 
 - Set A is ASCII A–Z/a–z; set B is ASCII space, digits, and A–Z/a–z. For example, U+0630 has low byte 0x30 and is classified as an ASCII digit by set B; U+0641 has low byte 0x41 and is classified as an ASCII letter by set A; U+06A9 has low byte 0xA9 and belongs to neither set.
 
 This establishes a native byte-width mismatch and predictable low-byte classifications at those two callsites. It still does not prove the complete line-break result for every caption, bidi shaping, glyph order, or final pixels. A Linux renderer should not blindly copy the truncation behavior: first build a differential corpus and compare native fragment records and output JPEG dimensions/pixels. The native defect may need compatibility reproduction or an intentional corrected behavior, but neither choice is authorized by static evidence alone.
+
+### Critical decoder parity boundary from the completed SetFieldValue trace
+
+The prior exact-head decoder crosswalk contains a more specific completed native trace than the abbreviated notes above. Reconciliation against `PR81-EXACT-HEAD-DECODER-AND-RASTER-CROSSWALK-2026-12-29.md` establishes the following implementation risk:
+
+**URL-form branch (`urlencoded`)**
+1. Incoming UnicodeString → AnsiString via `0x004012F8 = LStrFromUStr`.
+2. `0x00455314` performs byte-oriented percent/form decoding: `%HH` to a byte, `+` to ASCII space, other bytes copied.
+3. AnsiString → UnicodeString via `0x00401348 = UStrFromLStr`.
+4. UnicodeString `Trim` via `0x00403268`.
+5. UnicodeString → AnsiString again via `LStrFromUStr`; then `0x00401488 = UTF8Decode(AnsiString)` to WideString; then `0x00401350 = UStrFromWStr` to the final UnicodeString.
+
+The active ANSI code page for the AnsiString conversions and malformed UTF-8 behavior remain unresolved. The Python implementation currently uses `unquote_to_bytes(raw_segment.replace("+", " "))` and does not reproduce this full conversion/Trim/UTF8Decode sequence. It is therefore not proven byte- or character-equivalent for non-ASCII inputs.
+
+**Base64 selector branch (`base64`)**
+- The native branch at `0x004BFF0C` converts via `WStrFromUStr`, calls `0x00455108 = Emwatutils.StringToWideString(AnsiString)`, then `0x004735D0 = Base64.CalcEncodedSize`, and converts back via `UStrFromLStr`.
+- This branch does not show a call to the separately identified Base64Decode wrapper `0x004735C4`. That wrapper is proven on the separate `letterImages` / print-field routes, not on the SignData caption branch.
+- Python currently calls `base64.b64decode(..., validate=True)` when the selector is `base64`. That behavior is not yet justified as native SignData parity.
+
+**Length gate**
+- The SignData caller measures the final UnicodeString returned by `SetFieldValue` with `0x00401260 = UStrLen` and compares it to `0x400` before `PrintWordDoc`.
+- The native gate therefore counts UTF-16/Delphi UnicodeString code units after the full transformation, not Python decoded bytes. Python's `len(payload) >= 1024` remains a proxy only.
+
+Implementation decision: do not change the current decoder or threshold until the active ANSI code page, full URL conversion semantics, Base64-marked SignData branch, and UnicodeString-to-AnsiString file-write representation are closed with boundary fixtures (ASCII, Persian/non-ASCII, percent escapes, plus signs, malformed UTF-8, and Base64-marked values). Keep this as a correctness blocker rather than silently treating the current Python behavior as native-compatible.
