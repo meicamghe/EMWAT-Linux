@@ -797,3 +797,14 @@ The active ANSI code page for the AnsiString conversions and malformed UTF-8 beh
 - The native gate therefore counts UTF-16/Delphi UnicodeString code units after the full transformation, not Python decoded bytes. Python's `len(payload) >= 1024` remains a proxy only.
 
 Implementation decision: do not change the current decoder or threshold until the active ANSI code page, full URL conversion semantics, Base64-marked SignData branch, and UnicodeString-to-AnsiString file-write representation are closed with boundary fixtures (ASCII, Persian/non-ASCII, percent escapes, plus signs, malformed UTF-8, and Base64-marked values). Keep this as a correctness blocker rather than silently treating the current Python behavior as native-compatible.
+
+### XML trace collection completion — 2026-12-31
+
+The previously active XML trace run `52930008274` has completed successfully (37/37 steps). The job log confirms generation of bounded reports for:
+- TWordViewer XML interface-field receiver/implementation windows;
+- `GetXmlFieldInfo`, `GetCaptionItemFont`, `PrintWordDoc`, and `SetFieldValue` procedure windows;
+- Word `Range` / `InlineShapes.AddPicture` argument and callsite inventory;
+- SetFieldValue conversion-helper targets, including `UTF8Decode`, `Trim`, AnsiString/UnicodeString conversion helpers, and the separate Base64-related helpers;
+- a raw constant-layout report for `0x004BFEE8`, `0x004BFF0C`, and the ProcessWords character-class masks.
+
+The main artifact is `emwat-signature-xml-trace`, artifact ID `18315387806`, 1,550,249 bytes; intermediate VMT snapshot `18314273764`, 29,607 bytes. Only workflow logs and artifact metadata were reviewed. Artifact payloads—including procedure reports and raw string/constant bytes—were deliberately not downloaded or inspected. Consequently, this run proves the bounded collection completed, not that its generated raw-byte interpretations or all COM/encoding semantics have been independently validated. Do not treat the job's 37/37 success as proof of the unresolved SignData→InlineShape→Writer-anchor join or of decoder parity.
