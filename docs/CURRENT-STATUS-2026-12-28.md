@@ -550,3 +550,20 @@ Additional bounded inventory on this run:
 - Original package VMT slots again resolve to TCanvas `+0x90→0x509705D4`, `+0x8C→0x50970810`, `+0x6C→0x509703DC`, `+0x38→0x5096FC78`; TBitmap `+0x6C→0x50978410`, `+0x38→0x50977C98`. TD32 signatures were not recovered and indirect import targets were not recovered; method names/argument/pixel semantics remain unresolved.
 
 This run strengthens the bounded separation of letterImages helper inventory from SignData ProcessWords/JPEG work. It still does not prove actual runtime arguments, image format, pixel output, per-entry order, or same-document Writer anchor identity. Keep the routes separate and production Writer mutation fail-closed.
+
+## 2026-12-31 parallel trace refresh (run set 52946128xxx; HEAD be6dbced45d96459190e0c40d42c9b32e28ffce6)
+
+A fresh set of parallel GitHub Actions jobs completed on the recorded PR HEAD. These results are distinct from the earlier 64d390d code/test checkpoint.
+
+- Python bridge run 52946128547: 576 tests executed, 20 skipped because GTK 4 / PyGObject or LibreOffice integration dependencies are absent in the runner; therefore 556 passed. The separate diagnostics suite reports 18 passed. Package/installer builds were not run.
+- Focused signature/Writer contract run 52946128779: 147 passed.
+- WordXP COM helper run 52946128696: completed. Bounded inventory: 293 indirect-slot callsites, 500 candidate VMTs, 168 interface entries, 128 RTTI hits, and 27 module-wide slot callsites in the selected range. These are inventory counts, not proof of a live signature-path COM identity or per-entry image order.
+- FieldId DOM crosswalk run 52946128633: completed. Generic DOM thunk 0x0044B488 has 123 bounded direct callsites; 0x0044B4D8 has 42; 0x00403480 has 1,396. Concrete getter/setter candidates each match one TD32 procedure, while their bounded direct-caller scans are zero. Generic thunk counts do not establish FieldId-specific runtime use.
+- Explicit FieldId contract run 52946128817: completed. Concrete accessor candidates have procedure matches, but no direct callers were found in the bounded scans; no runtime DOM read/write fixture or causal signature-path link was established.
+- Word field refresh run 52946128649: completed. Bounded inventories: Word Fields collection 151 callsites, field-result slots 271, document-dispatch slots 15. GetXmlFieldInfo at 0x004BCA88 has one TD32 procedure match and three direct callers; FillTextField at 0x004BC980 has one procedure match and nine direct callers; FillImageField at 0x004BC30C has one procedure match and two direct callers. These counts do not establish the signature image's native InlineShape occurrence or Writer anchor.
+- WordXP document dispatch run 52946128627: completed. GetXml/document-property slot inventory 89 callsites; selected module-wide document slots 26; target 0x0042ABA0 has 451 bounded direct references. Inventory only.
+- StrToAlign / Range run 52946128553: completed. StrToAlign dynarray TypeInfo pointer refs 7; TCaptionItem 10; FieldsList 4; ImgFieldsList 4; WordXP Range/TextFrame slot inventory 85; WrapRecord producer at 0x004C468C has one matching procedure and one direct caller; character-class helper 0x00403220 has three bounded callers but no matching TD32 procedure signature. WrapText dynarray TypeInfo refs: 0x004B0B00=7, 0x004B0C10=4, 0x004B0C48=5.
+- ImageEnIO/VCL run 52946128650: completed successfully. Artifact metadata only; no binary payload was downloaded or inspected. It re-confirmed the separate letterImages helper inventory and package-local VCL/Graphics VMT targets, but did not resolve method names, argument semantics, pixel ownership, or per-entry ordering.
+- XML field-contract run 52946128623 remained in progress at the last poll; do not treat it as complete.
+
+The new run set does not close the privacy-safe same-document ordinal ledger (raw SignData split -> accepted temp path -> ProcessWords output -> Word InlineShape occurrence/range -> Writer graphic anchor). Keep letterImages separate from SignData and keep production Writer graphic mutation fail-closed until that join is proven.
