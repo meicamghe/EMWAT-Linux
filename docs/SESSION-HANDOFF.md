@@ -1422,3 +1422,14 @@ No finding above closes the same-document SignData output filename -> native Inl
 - Artifact metadata refreshed: `emwat-xml-vmt-heads`, ID `18323160418`, 29,607 bytes, SHA-256 `5791088414bf41a27b3f6c8e24530cb4a926d2459edf30a42cc43d3358a455a7`. Payload was not downloaded or inspected.
 - PR #81 remains open, Draft, and unmerged; branch `fix/signature-sign-data-path-contract-20261219`, PR head `00233b3884182d60ab59a84ee86d99bef2fb3e65`, base `ee422b65ee2eb40d9b71846826fb84aa8c908b26`. The workflow's source snapshot is `f79aee872644a4e7d9a7c670aa16d960ad43295d`, distinct from the current PR head.
 - Completion of stages 28–29 does not prove per-entry JPEG filename identity through ProcessWords → Word InlineShape/Range → Writer anchor. Keep Writer graphic mutation fail-closed; no package, installer, merge, rebase, or Release.
+
+
+### 2026-12-31 XML trace poll — TWordViwer interface assignment complete
+
+- Live job `163928028377` in run `52947323923`: stages 28 (WordConfig/WordRequest XML methods), 29 (Word-side image-field dispatch/COM slots), and 30 (TWordViwer XML interface field assignment path) are now complete successfully.
+- Stage 31, resolving Range bounds and AddPicture argument preparation, is active. Stages 32 (SetFieldValue encoding helpers) and 33 (raw XML/tokenizer constants) remain pending; artifact upload has not run.
+- The workflow definition shows stage 31 will trace the Variant/String helper candidates, the `GetXmlFieldInfo` procedure, and indirect-call slots around Range, InlineShapes, and AddPicture. This is the analysis plan, not yet a result about argument values or insertion bounds.
+- Job-log retrieval continues to return Azure `BlobNotFound`; no conclusions are inferred from unavailable logs. Run remains in progress.
+- The current PR head after the sequential documentation commits is `ffc94ed8ed6dcc7746a9992f395f1f0f507f51b7`; workflow source snapshot remains `f79aee872644a4e7d9a7c670aa16d960ad43295d`. PR #81 remains open, Draft, and unmerged.
+- The separate IGLZW32S report remains an ABI-research track: export ABI, bit-order flag mapping, and callback ownership are still unverified. No decoder implementation is justified yet; keep TIFF LZW isolated from the SignData JPEG path.
+- No stage above proves the same-document ordinal join from SignData segment through ProcessWords output, Word InlineShape/Range, and Writer graphic anchor. Keep Writer mutation fail-closed; no package, installer, merge, rebase, or Release.
