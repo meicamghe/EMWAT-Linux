@@ -369,3 +369,29 @@ The signature-image defect is **not yet closed**. The Linux adapter remains fail
 - XML field contract run `52482196783`: steps 1–25 completed; step 26 (generic XML DOM thunks and actual `IXMLFieldType` accessors) is in progress. No final artifact yet.
 - The Range diagnostic script `tools/trace_word_reversed_range.ps1` is intentionally diagnostic-only: without an independently observed XML End bound it uses a synthetic control and labels it as such. It does not claim that `n-42` is the native End formula and does not open/save any existing document.
 - Latest documentation commit before this note: `cdabf63b8c129642652037250f31611f43f2a22d`. Branch comparison against `integration/reconcile-main-20261215` reports diverged, ahead 1107 / behind 1. No rebase or merge.
+
+
+## 2026-12-31 follow-up — active XML trace and decoder test-gap audit
+
+### Exact-head CI refresh
+
+- PR #81 remains open/Draft/unmerged at head `f97e2ad0015bea7cdf089d293c14ea79f1cbf06a` at the time of this checkpoint.
+- XML trace run `52936071410`, job `163890436956`, advanced to **27/36 steps**. Step 27, “Trace WordConfig and WordRequest XML field/collection methods”, is active; remaining work includes Word-side image-field dispatch/COM slots, TWordViwer XML field assignment, Range/AddPicture argument preparation, SetFieldValue conversion helpers, and raw XML/tokenizer constant layouts. Job log retrieval currently returns BlobNotFound, so this checkpoint uses job-step metadata only. Do not claim a trace result or artifact until upload/final completion is observed.
+- Signature contract tests: 147 passed (run `52936071356`). Dedicated LibreOffice UNO lane: 56 tests passed (run `52936071255`). Python bridge: 576 tests, 20 skipped because optional GTK/LibreOffice integration dependencies are absent in that lane; diagnostics: 18 passed (run `52936071354`). ImageEnIO helper crosswalk: successful (run `52936071324`). Package and offline-installer jobs were skipped.
+
+### Source/test audit — decoder parity remains an explicit coverage gap
+
+Read-only inspection of `word_external_parameters.py` and `test_word_external_parameters.py` confirms the current implementation:
+
+- Base64 mode uses Python `base64.b64decode(..., validate=True)`.
+- URL mode uses `unquote_to_bytes(raw_segment.replace("+", " "))`, returning opaque bytes.
+- The URL test covers only the ASCII example `A%2BB+C%20D → A+B C D`; the Base64 test covers ASCII payload bytes and 1024/1023-byte thresholds.
+- There are no tests in this focused module for Persian/non-ASCII conversion, active ANSI code-page behavior, malformed UTF-8, malformed percent sequences, UnicodeString UTF-16 code-unit threshold boundaries, or the exact native UnicodeString→AnsiString→UTF8Decode conversion chain.
+
+This is a test-coverage observation, not proof that Python's behavior is wrong for every payload. Native helper-body evidence at `0x004735D0` and the distinct `0x004735C4` wrapper still needs same-binary/input-provenance reconciliation. Do not change decoder or threshold based on this audit alone. Add differential fixtures only after the native byte/character conversion is independently resolved.
+
+### Writer/signature safety boundary
+
+The source still keeps raw staged SignData bytes distinct from a rasterized output path; the staged raw file is not accepted as a Writer graphic. The helper requires a distinct `rasterized_path`, and production mapping remains fail-closed pending a same-document ledger across raw split ordinal, accepted path, raster output, Word InlineShape/range, and Writer graphic anchor. `letterImages` remains a separate route. No raw document body or image bytes were inspected.
+
+No runtime source or tests were changed. No package, installer, merge, rebase, or Release was created.
