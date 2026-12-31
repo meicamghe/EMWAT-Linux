@@ -1237,3 +1237,17 @@ Next actions: continue the XML trace and exact-head CI polling; review only comp
 - PR #81 remains open, Draft and unmerged at head `9c2cdc13c16f5d30dab00ac243d3dae0ad63fd2f`. Focused signature contract suite on merge ref `01328cb99101b4ac8c8cfe81bdd4cb6e538b1026` passed 147 tests. Package and offline-installer workflows remain skipped by design.
 
 Next: poll XML and UNO job metadata; retrieve XML logs only once available. Keep `letterImages` separate, Writer mutation fail-closed, no artifact payloads/document body/image bytes, and no merge/rebase/package/final installer/Release without explicit authorization.
+
+
+### Exact-head CI and parallel trace refresh — 2026-12-31 (HEAD 7604a581)
+
+PR #81 was rechecked at HEAD `7604a581e7d19d9181455362dd0ad0c12a1b5be1`; it remains open, Draft and unmerged.
+
+- Focused signature image/Writer mapping contract suite: **147 passed** (run `52943611822`).
+- Python bridge: **576 tests passed with 20 optional LibreOffice-dependent skips**; diagnostics **18 passed** (run `52943611843`). These skipped tests are not counted as a dedicated UNO result.
+- WordXP COM helper, Word field print-refresh, TWordViewer VMT, WordXP document dispatch, explicit FieldId and FieldId DOM crosswalk runs completed successfully: `52943611846`, `52943611864`, `52943611794`, `52943611802`, `52943611764`, `52943611815`.
+- XML field trace `52943611830` is active at XML interface helper import resolution; ImageEnIO crosswalk `52943611845` is active at ImageEnIO construction/processing helpers; StrToAlign/Range trace `52943611800` is active at ProcessWords text measurement/placement. No new semantic result is claimed from these in-progress runs.
+- Dedicated UNO run `52943611829` has no job record yet; no result is claimed. Debian package and Ubuntu 26.04 offline-installer workflows `52943611823` and `52943611836` are skipped by design.
+- The preceding ImageEnIO/VCL crosswalk `52941974498` completed 20/20 and uploaded artifact `18321026070`. Its bounded VCL230 candidate VMT target sweep did not identify TD32 method names or establish argument semantics, rasterizer pixel parity, or the same-document SignData-to-Writer anchor join. Logs and artifact metadata only were reviewed; payload was not downloaded or inspected.
+
+Production Writer graphic mutation remains fail-closed; `letterImages` remains separate from SignData. The same-document privacy-safe ordinal ledger and real fixture/pixel-parity proof remain open. No runtime source/test change, merge, rebase, package, installer, or Release was made.
