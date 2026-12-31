@@ -986,3 +986,16 @@ A letter is not necessarily a text document with a signature image embedded in i
 A zero count of Word `InlineShapes` or `Shapes` in a text-oriented capture is not evidence that the document has no visible images; an image-only letter may carry its visual content through a different input/rendering path. Likewise, a multi-image letter cannot be represented by a single-image success case.
 
 The Windows capture for each document must preserve document identity while recording only metadata: page count; InlineShapes/Shapes counts; section/header/footer image counts; image format, byte length, dimensions and digest; and separate presence/count metadata for `letterImages` and `signData`. Do not capture document body text or image bytes in the report. The Linux fixture matrix must include each category above before the image pipeline is considered complete. This is a fixture requirement, not a claim that the image-only/multi-image paths have already been recovered.
+
+
+## Focused image-contract test rerun — 2026-12-31
+
+The focused contract workflow completed successfully on source commit `cff70cbf212a1c9e592c8fc1355dd5bf3b3ee96e` (run `52908812380`). The six targeted test modules completed with **147 passed**:
+- `test_emwat_field_catalog.py`
+- `test_word_assets.py`
+- `test_image_mapping.py`
+- `test_local_diagnostics.py`
+- `test_libreoffice_adapter.py`
+- `test_native_field_target_semantics.py`
+
+This confirms the existing fail-closed contract and synthetic image-mapping behavior still pass at that source commit. It does not prove the unresolved real-document mapping or image-only/multi-image cases. The run's source commit predates the subsequent documentation-only head updates; no CI result is attributed to those later documentation commits.
