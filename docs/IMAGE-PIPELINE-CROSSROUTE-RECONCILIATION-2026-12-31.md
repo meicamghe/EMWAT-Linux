@@ -150,3 +150,22 @@ The PR summary phrase “the generated path is loaded by ImageGear” must not b
 5. Close the exact per-occurrence Word InlineShape to Writer graphic-anchor join before enabling mutation.
 
 No production code, package, installer, merge, or release is part of this documentation update.
+
+
+## 2026-12-31 exact TD32 procedure-boundary correction: ResizeBitmapCanvas
+
+The exact TD32 procedure artifact (ImageEnIO/VCL run `52689698478`, artifact `18215044566`, source head `725ba521812a7f368e3f17532e9d79c520eaabb4`) closes the earlier address ambiguity:
+
+- `ResizeBitmapCanvas` is the complete procedure `0x004C49EC–0x004C4D63` (888 bytes).
+- `0x004C4D58` is not a function entry. It lies in the trailing non-code/data bytes after the executable return at `0x004C4CDD`. The raw VMT-pointer scan attribution at `0x004C4D58` is withdrawn.
+- `TWordViwer.ClearClipboard` is a separate procedure `0x004C4D64–0x004C4DB9`; `ProcessWords` calls it at `0x004C533D`.
+- Therefore `ProcessWords → 0x004C533D` is not a call to `ResizeBitmapCanvas`. The bitmap VMT slot `+0x6C` inside `ClearClipboard` is a separate operation and cannot be used to infer the resize helper's callframe or argument semantics.
+- The VCL230 stream-backed candidate chain through bitmap slot `+0x5C`, `0x50976F28`, and `TStream.SetPosition/GetPosition` remains independently observed, but it is not yet joined to the `ClearClipboard` slot `+0x6C` dispatch.
+
+This supersedes earlier provisional descriptions in older trace notes that called `0x004C4D64` ResizeBitmapCanvas or treated `0x004C4D58` as a separate method entry. The authoritative detailed correction is in `VCL230-BITMAP-RESIZE-INTERNAL-CALLCHAIN-2026-12-30.md` and `VCL230-TBITMAP-SLOT6C-RESIZE-CALLFRAME-TRACE-2026-12-30.md`.
+
+## Exact-head validation boundary
+
+The procedure-boundary trace run `52689698478` completed successfully and uploaded artifact `18215044566`; its job steps include the exact procedure trace, VCL/RTL package crosswalk, and artifact upload. It ran against source head `725ba521812a7f368e3f17532e9d79c520eaabb4`, not the current documentation-only PR head `4b73434f421cedc2427658441abdbecb0fc1bdb1`. No CI result is claimed for the latter from that run.
+
+PR #81 is currently open, Draft, unmerged, and mergeable according to the latest PR metadata query. The two latest documentation commits have no workflow runs returned. Package-producing workflows remain intentionally skipped. No package, installer, or Release was created.
