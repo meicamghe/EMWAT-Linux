@@ -864,3 +864,12 @@ This checkpoint supersedes earlier statements in this document about the current
 Workflow job logs for the active XML and UNO jobs currently return BlobNotFound, so their status is based only on GitHub job/step metadata. Artifact payloads were not downloaded or inspected; only workflow logs and metadata were reviewed. These traces remain bounded inventories and do not prove the same-document SignData segment → native raster output → Word InlineShape/range → Writer graphic anchor identity. Keep production Writer graphic mutation fail-closed, keep `letterImages` separate from SignData, and do not change decoder/threshold semantics without native parity fixtures.
 
 No runtime source or tests changed. No merge, rebase, package, offline installer, or Release was created.
+
+
+### Dedicated UNO roundtrip completed — 2026-12-31
+
+The exact-head dedicated LibreOffice UNO workflow `52937980081`, job `163902103284`, has now completed **successfully: 56 tests passed in 20.464s**. The job installed LibreOffice Writer, Draw and Python UNO, verified `import uno`, then passed adapter unit tests and real UNO roundtrip/integration tests. Relevant passing cases include Draw UNO RTL-caption signature bitmap rasterization, explicit WordConfig text-range update on a real UNO bookmark, legacy form-protection detection after Writer export, real document flow through the loopback bridge, independent mapping of two cached INCLUDEPICTURE anchors, and blocking partial multi-segment RTL mapping. This proves the tested Writer/UNO mechanics and synthetic fixture behavior only; it does not prove a live Almas SignData-to-Word-InlineShape-to-Writer-anchor identity or pixel parity.
+
+The XML trace `52937980112` / job `163896793142` has advanced through 26 successful steps and is currently active at “Trace WordConfig and WordRequest XML field/collection methods”. The remaining steps include Word-side image-field dispatch/COM slots, TWordViwer XML assignment, Range/AddPicture argument preparation, SetFieldValue conversion, and raw XML/tokenizer layouts. Active job log retrieval returns BlobNotFound; rely on step metadata only. No XML semantic conclusion is claimed yet.
+
+The 56-test UNO result is distinct from the generic Python bridge lane (576 tests, 20 optional LO-dependent skips, plus 18 diagnostics tests). No artifact payload was downloaded or inspected. Production Writer graphic mutation remains fail-closed pending a same-document ordinal ledger and real fixture proof. No runtime source/test change, merge, package, installer, or Release was made.
