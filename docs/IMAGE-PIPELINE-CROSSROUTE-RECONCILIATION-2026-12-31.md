@@ -250,3 +250,18 @@ The static IAT-reference scan found one reference each in `EmwatMethods.bpl1` fo
 This strengthens the package-import crosswalk for the known Bitmap → ImageEnIO → JPEG branch. It does **not** identify which dynamic method is invoked by the `SI=-20` dispatch at `0x004C4EFE`. The package's TD32 debug signature was not found, its ImageEnIO symbol report remains empty, and the candidate `TImageEnIO` VMT recovered by class-name scanning is explicitly unverified. Do not map `-20` to a method name or treat the candidate's apparent post-slot bytes as a validated dynamic-method table.
 
 The corrected workflow itself completed successfully and uploaded the artifact; this validates the analysis job and the static crosswalk outputs, not the unresolved dynamic dispatch, signature payload decoding, or Writer insertion. No production code was changed.
+
+## Exact PR-head trace rerun status — 2026-12-31 (`fe441325c0a7333aeab86600c6993d89f532ac36`)
+
+The following analysis workflows completed successfully on the current PR head and uploaded fresh artifacts:
+
+- ImageEnIO/VCL helper crosswalk: run `52909201524`, artifact `18306693358` (631,370 bytes).
+- Native XML field and Word inline-shape trace: run `52909201197`, artifact `18307718692` (1,550,249 bytes), plus XML VMT heads artifact `18307621454`.
+- StrToAlign and Word Range-bound trace: run `52909201263`, artifact `18307461527` (806,974 bytes).
+- Word field print-refresh trace: run `52909201240`, artifact `18307861098` (136,551 bytes).
+- FieldId DOM crosswalk: run `52909201199`, artifact `18305729901` (120,863 bytes).
+- WordXP COM helper: run `52909201193`, artifact `18307148895` (327,022 bytes).
+- WordXP document dispatch: run `52909201196`, artifact `18307276443` (58,594 bytes).
+- TWordViewer VMT slot trace: run `52909201486`, artifact `18307865161` (16,253 bytes).
+
+All listed jobs completed successfully and uploaded their artifacts. At this review point, the artifact payloads have not been independently re-read for new semantic conclusions; therefore this entry records workflow completion and artifact identity only. It does not resolve the `SI=-20` dynamic dispatch, the bitmap/canvas VMT slots, the TStringList-to-AddPicture filename identity, or the final Writer anchor mapping. Keep all prior unresolved labels and fail-closed constraints intact until each artifact is examined.
