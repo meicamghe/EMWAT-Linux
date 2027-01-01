@@ -1486,3 +1486,14 @@ Critical next work, in parallel:
 5. Compare native GDI text measurement/drawing with Linux/UNO Draw using geometry and pixel metrics only after font/fixture inputs are fixed; synthetic Draw success is feasibility, not parity.
 
 Production Writer graphic mutation remains fail-closed. No document body/image bytes and no artifact payloads were inspected.
+
+
+### Handoff — SI=-20 table ABI remains unresolved (2027-01-01)
+
+Latest fully reviewed code/test head: `de9e67f7b71ab365f3f6c5c100d29207d8e322e6`. Focused signature/Writer contract tests passed **147**; UNO integration passed **56**; bridge ran **576 tests with 20 skipped**; diagnostics passed **18**. Synthetic UNO coverage does not establish a real Almas SignData → Word InlineShape → Writer anchor identity chain.
+
+The strict ImageEnIO crosswalk completed. Candidate table at `TImageEnIO` VMT `0x0060C988` / table `0x0060D4DE` has count 17. Candidate entry bytes for ID `-20` are `EC FF EB FF EA FF`; under the current unverified `(signed WORD, DWORD absolute VA)` interpretation the target is `0xFFEAFFEB` (unmapped). Treat this as a failed candidate interpretation, not a resolved method. Four VCL230 VMT candidates produced no `-20` match; EmwatMethods and RTL230 produced no direct VMT candidates; no indirect import targets were recovered.
+
+Latest tracer improvements: parent VMT traversal uses the Delphi VMT parent slot `-0x30`; the workflow now fails visibly if the four dynamic-table tracer invocations fail; commit `66c942c804992e7d899d1e196c843a19bda59fae` adds bounded raw table/window bytes to CI logs. Its push run `53139220185` and PR run `53139229397` are still executing at the time of this handoff. Re-check the exact run/job steps and inspect logs plus artifact metadata only. Never download artifact payloads.
+
+Next parallel work: (1) use the new raw table window to test/confirm the actual dynamic-table entry ABI without assuming the six-byte layout; (2) finish the XML field/Word InlineShapes/Range consumer trace; (3) retain the privacy-safe ordinal ledger as the acceptance gate. Do not mutate Writer graphics, merge, rebase, package, build the offline installer, or release without explicit authorization. Keep `letterImages` separate from SignData.
