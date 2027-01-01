@@ -243,10 +243,10 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          python tools/trace_delphi_dynamic_method_tables.py analysis-input/EmwatMethods.bpl1 sign-data-imageenio-trace/EmwatMethods-dynamic-method-tables.md --ids -20 || true
-          python tools/trace_delphi_dynamic_method_tables.py package-input/PKIECtrl23.bpl sign-data-imageenio-trace/PKIECtrl23-dynamic-method-tables.md --ids -20 || true
-          python tools/trace_delphi_dynamic_method_tables.py package-input/vcl230.bpl sign-data-imageenio-trace/VCL230-dynamic-method-tables.md --ids -20 || true
-          python tools/trace_delphi_dynamic_method_tables.py package-input/rtl230.bpl sign-data-imageenio-trace/RTL230-dynamic-method-tables.md --ids -20 || true
+          python tools/trace_delphi_dynamic_method_tables.py analysis-input/EmwatMethods.bpl1 sign-data-imageenio-trace/EmwatMethods-dynamic-method-tables.md --ids -20
+          python tools/trace_delphi_dynamic_method_tables.py package-input/PKIECtrl23.bpl sign-data-imageenio-trace/PKIECtrl23-dynamic-method-tables.md --ids -20
+          python tools/trace_delphi_dynamic_method_tables.py package-input/vcl230.bpl sign-data-imageenio-trace/VCL230-dynamic-method-tables.md --ids -20
+          python tools/trace_delphi_dynamic_method_tables.py package-input/rtl230.bpl sign-data-imageenio-trace/RTL230-dynamic-method-tables.md --ids -20
       - name: Trace VCL graphics VMT draw targets without TD32
         shell: bash
         run: |
