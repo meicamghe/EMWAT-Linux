@@ -710,3 +710,12 @@ Current technical acceptance gaps remain:
 4. Real Almas fixture evidence without document body or image bytes.
 
 Keep `letterImages` separate from SignData and production Writer graphic mutation fail-closed. Artifacts were reviewed only through job logs and metadata; no artifact payload, document body, or image bytes were downloaded or inspected. No merge, rebase, package, installer, or Release.
+
+
+### 2027-01-01 follow-up — dynamic-method table candidate rejected as a resolved target
+
+On PR head `de9e67f7b71ab365f3f6c5c100d29207d8e322e6`, the exact-head validation wave passed the focused signature/Writer contract suite (**147 passed**), real LibreOffice UNO integration (**56 passed**), and Python bridge (**576 tests run, 20 skipped**) plus **18 diagnostics passed**. UNO success is synthetic Writer/UNO mechanics evidence only; it does not prove a real Almas SignData-to-InlineShape-to-Writer anchor join.
+
+The ImageEnIO crosswalk completed with the strict dynamic-method tracer enabled (job `164550501928`, run `53138432462`; artifact metadata `emwat-signData-imageenio-helper-crosswalk`, 635,260 bytes). The candidate six-byte interpretation finds one `SI=-20` entry in `TImageEnIO` VMT `0x0060C988`, dynamic table `0x0060D4DE`, count 17. Its bytes are `EC FF EB FF EA FF`: signed WORD `-20` followed by candidate DWORD `0xFFEAFFEB`, which is not mapped in PKIECtrl23. This is **not** an identified method target; the table entry ABI/target encoding remains unverified. VCL230 has four candidate VMTs but no `-20` match; EmwatMethods and RTL230 have no direct candidates. No indirect import targets were recovered from the candidate VMT methods.
+
+The workflow no longer suppresses errors from the four dynamic-table tracer invocations. Commit `66c942c804992e7d899d1e196c843a19bda59fae` adds bounded raw-window and candidate-table bytes to the CI log for the next investigation. Its push and PR validation waves are running; do not claim their results until completed. Debian package and Ubuntu offline-installer workflows remain skipped. PR #81 remains open/Draft/unmerged. Keep `letterImages` separate and production Writer graphic mutation fail-closed. No artifact payloads, document body, or image bytes were inspected; no package, installer, merge, rebase, or Release was performed.
