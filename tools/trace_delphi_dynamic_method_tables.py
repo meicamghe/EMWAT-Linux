@@ -199,7 +199,14 @@ def main() -> int:
                 method_id = struct.unpack_from("<h", blob, entry)[0]
                 target = u32(blob, entry + 2)
                 if method_id in args.ids:
-                    lines.append(f"- SUMMARY: class={name}, vmt=0x{vmt:08X}, id={method_id}, target=0x{target:08X}")
+                    entry_raw = blob[entry:entry + 6]
+                    target_raw = va_to_raw(target)
+                    target_state = f"raw=0x{target_raw:X}" if target_raw is not None else "raw=UNMAPPED"
+                    lines.append(
+                        f"- SUMMARY: class={name}, vmt=0x{vmt:08X}, table=0x{table_va:08X}, "
+                        f"count={count}, id={method_id}, target=0x{target:08X}, {target_state}, "
+                        f"entry_bytes={entry_raw.hex(' ')}"
+                    )
         lines.append("")
 
     if not expanded:
