@@ -17,7 +17,7 @@ import struct
 import pefile
 
 VMT_SELF = -0x58
-VMT_PARENT = -0x50
+VMT_PARENT = -0x30
 VMT_DYNAMIC = -0x3C
 VMT_CLASSNAME = -0x38
 VMT_INSTANCESIZE = -0x34
