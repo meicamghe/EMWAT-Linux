@@ -17,6 +17,7 @@ import struct
 import pefile
 
 VMT_SELF = -0x58
+VMT_PARENT = -0x50
 VMT_DYNAMIC = -0x3C
 VMT_CLASSNAME = -0x38
 VMT_INSTANCESIZE = -0x34
@@ -110,6 +111,30 @@ def main() -> int:
         dynamic_table = ptr(vmt + VMT_DYNAMIC)
         candidates[vmt] = (name, size, dynamic_table or 0)
 
+    # Walk validated VMT parent links so inherited dynamic methods are not
+    # missed merely because the declaring class is outside the initial list.
+    # Parent pointers and class-name pointers remain candidate interpretations.
+    expanded = dict(candidates)
+    for child_vmt, (_child_name, _child_size, _child_table) in list(candidates.items()):
+        current = child_vmt
+        seen = {current}
+        for _depth in range(32):
+            parent = ptr(current + VMT_PARENT)
+            if not parent or parent in seen:
+                break
+            if va_to_raw(parent) is None or ptr(parent + VMT_SELF) != parent:
+                break
+            seen.add(parent)
+            name_ptr = ptr(parent + VMT_CLASSNAME)
+            name_raw = va_to_raw(name_ptr) if name_ptr else None
+            parent_name = short_name(name_raw) if name_raw is not None else None
+            parent_size = ptr(parent + VMT_INSTANCESIZE)
+            if not parent_name or parent_size is None or not 8 <= parent_size <= 0x10000:
+                break
+            parent_table = ptr(parent + VMT_DYNAMIC) or 0
+            expanded.setdefault(parent, (parent_name, parent_size, parent_table))
+            current = parent
+
     lines = [
         "# Delphi dynamic-method table candidate inventory",
         "",
@@ -118,11 +143,13 @@ def main() -> int:
         "- VMT offsets: self -0x58, dynamic table -0x3C, class name -0x38, instance size -0x34.",
         f"- Requested signed method IDs: {', '.join(str(x) for x in args.ids)}",
         "- ABI caution: raw table bytes are authoritative. The 6-byte entry interpretation below is a candidate only.",
-        f"- Candidate VMTs passing self-pointer and instance-size checks: {len(candidates)}",
+        f"- Direct candidate VMTs passing self-pointer and instance-size checks: {len(candidates)}",
+        f"- Direct candidates plus validated parent-chain VMTs: {len(expanded)}",
+        "- Parent-chain traversal: max 32 links; each parent requires a mapped VMT, self-pointer, class-name shortstring, and plausible instance size.",
         "",
     ]
 
-    for vmt, (name, size, table_va) in sorted(candidates.items()):
+    for vmt, (name, size, table_va) in sorted(expanded.items()):
         lines += [
             f"## {name} — VMT 0x{vmt:08X}",
             "",
@@ -164,13 +191,25 @@ def main() -> int:
                 found = True
         if not found:
             lines.append("- No requested ID matched this candidate 6-byte interpretation.")
+        else:
+            for index in range(count):
+                entry = table_raw + 2 + index * 6
+                if entry + 6 > len(blob):
+                    break
+                method_id = struct.unpack_from("<h", blob, entry)[0]
+                target = u32(blob, entry + 2)
+                if method_id in args.ids:
+                    lines.append(f"- SUMMARY: class={name}, vmt=0x{vmt:08X}, id={method_id}, target=0x{target:08X}")
         lines.append("")
 
-    if not candidates:
+    if not expanded:
         lines.append("- No matching VMT candidates found in this module.")
     args.output.parent.mkdir(parents=True, exist_ok=True)
     args.output.write_text("\n".join(lines) + "\n", encoding="utf-8")
-    print(f"Wrote {args.output}; candidate VMTs={len(candidates)}")
+    print(f"Wrote {args.output}; direct candidate VMTs={len(candidates)}; parent-chain VMTs={len(expanded)}")
+    for line in lines:
+        if line.startswith("- SUMMARY:"):
+            print(line)
     return 0
 
 
