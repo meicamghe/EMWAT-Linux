@@ -42,6 +42,7 @@ def main() -> int:
     parser.add_argument("--classes", nargs="*", default=list(DEFAULT_CLASSES))
     parser.add_argument("--ids", nargs="*", type=int, default=[-20])
     parser.add_argument("--max-entries", type=int, default=512)
+    parser.add_argument("--probe-layouts", action="store_true", help="emit mapped-target counts for packed and split-array candidates on every table")
     args = parser.parse_args()
 
     blob = args.input.read_bytes()
@@ -166,6 +167,43 @@ def main() -> int:
 
         count = u16(blob, table_raw)
         lines.append(f"- First WORD at table pointer (candidate count): {count}")
+        if args.probe_layouts and count <= args.max_entries:
+            id_values = [
+                struct.unpack_from("<h", blob, table_raw + 2 + index * 2)[0]
+                for index in range(count)
+                if table_raw + 4 + index * 2 <= len(blob)
+            ]
+            split_base_probe = table_raw + 2 + count * 2
+            split_targets = [
+                u32(blob, split_base_probe + index * 4)
+                for index in range(count)
+                if split_base_probe + (index + 1) * 4 <= len(blob)
+            ]
+            split_mapped = sum(va_to_raw(target) is not None for target in split_targets)
+            split_exec = 0
+            for target in split_targets:
+                rva = target - image_base
+                if any(
+                    section.VirtualAddress <= rva < section.VirtualAddress + max(section.Misc_VirtualSize, section.SizeOfRawData)
+                    and bool(section.Characteristics & 0x20000000)
+                    for section in pe.sections
+                ):
+                    split_exec += 1
+            packed_targets = [
+                u32(blob, table_raw + 2 + index * 6 + 2)
+                for index in range(count)
+                if table_raw + 2 + index * 6 + 6 <= len(blob)
+            ]
+            packed_mapped = sum(va_to_raw(target) is not None for target in packed_targets)
+            probe = (
+                f"- DMT-LAYOUT-PROBE: class={name}, count={count}, "
+                f"ids={chr(44).join(str(value) for value in id_values)}, "
+                f"split_targets={len(split_targets)}, split_mapped={split_mapped}, "
+                f"split_executable={split_exec}, packed_targets={len(packed_targets)}, "
+                f"packed_mapped={packed_mapped}"
+            )
+            lines.append(probe)
+            print(probe)
         if count > args.max_entries:
             lines += [f"- Count exceeds safety limit {args.max_entries}; table not expanded.", ""]
             continue
