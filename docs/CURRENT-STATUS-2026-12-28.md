@@ -677,3 +677,14 @@ No finding above closes the same-document SignData output filename -> native Inl
 - The SetFieldValue helper inventory reports direct caller counts including `0x004012F8: 155`, `0x00401348: 110`, `0x00401248: 71`, `0x00403248: 59`, `0x00403268: 36`, `0x00401488: 3`; decoder/helper candidates include `0x00455314: 3`, `0x00455108: 4`, `0x004551FC: 1`, `0x004735C4: 3`, `0x004735D0: 14`, and `0x004738CC: 1`. These are bounded static caller counts, not proof of runtime path, helper semantics, active ANSI code page, malformed-input behavior, or decoder parity.
 - The raw constant-layout generation targeted `0x004BFEE8`, `0x004BFF0C`, `0x004C49A8`, `0x004C49AC`, and `0x004C49CC`; values in the generated report were not reviewed.
 - This closes execution of the XML trace on this validation wave, not the same-document SignData segment → ProcessWords output → Word InlineShape/Range → Writer graphic-anchor identity join. Keep Writer mutation fail-closed. UNO run `52949992204` remains pending with no job record; package and offline-installer workflows were skipped by design. No merge, rebase, package, installer, or Release.
+
+### Exact-HEAD parallel trace closure — 2027-01-01 (PR #81 HEAD 9528599044)
+
+Live PR metadata confirms head `9528599044d11e6f9ea64d5a49c755f9584dcaf3`, base `ee422b65ee2eb40d9b71846826fb84aa8c908b26`, 1,473 commits, open/Draft/unmerged, mergeable flag true. Do not interpret mergeable as authorization to merge or as proof of conflict-free current integration.
+
+The remaining three trace jobs from run wave `52951926xxx` completed successfully:
+- StrToAlign / Word Range job `163943442462`: 12/12 steps. Artifact `18325425309`, 806,974 bytes, 129 report files; helper/caller inventories, typeinfo refs, WrapRecord producer and Range/TextFrame slot reports.
+- ImageEnIO / VCL job `163943441973`: 21/21 steps. Artifact `18324757939`, 631,370 bytes, 248 report files; TStringList/graphics VMT and package-import crosswalks. The log explicitly states no indirect import targets were recovered from candidate VMT methods; dynamic SI=-20 target remains unresolved.
+- XML Field Contract job `163943442158`: 37/37 steps. Artifact `18326070806`, 1,550,249 bytes, 735 report files; Range/AddPicture argument preparation and SetFieldValue helper/caller/PE-target inventories plus raw constant-layout generation.
+
+Only job logs and artifact metadata were reviewed; artifact payloads were not downloaded or inspected. Static inventories do not prove runtime image identity, ANSI code-page/decoder parity, malformed UTF-8 behavior, or file-byte representation. This closes execution of the trace wave only. Same-document ordinal join (SignData split → accepted path → ProcessWords output → Word InlineShape/Range → Writer graphic anchor), native rasterizer pixel parity, and dynamic ImageEnIO method target remain open. Keep Writer mutation fail-closed. No merge, rebase, package, installer, or Release.
