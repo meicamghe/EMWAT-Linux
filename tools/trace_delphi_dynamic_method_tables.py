@@ -204,8 +204,20 @@ def main() -> int:
                     target_state = f"raw=0x{target_raw:X}" if target_raw is not None else "raw=UNMAPPED"
                     lines.append(
                         f"- SUMMARY: class={name}, vmt=0x{vmt:08X}, table=0x{table_va:08X}, "
-                        f"count={count}, id={method_id}, target=0x{target:08X}, {target_state}, "
+                        f"count={count}, entry_index={index}, entry_file_offset=0x{entry:X}, "
+                        f"id={method_id}, target=0x{target:08X}, {target_state}, "
                         f"entry_bytes={entry_raw.hex(' ')}"
+                    )
+                    window_start = max(table_raw, entry - 12)
+                    window_end = min(len(blob), entry + 18)
+                    lines.append(
+                        f"- RAW-MATCH-WINDOW: file=0x{window_start:X}..0x{window_end:X}, "
+                        f"bytes={blob[window_start:window_end].hex(' ')}"
+                    )
+                    table_end = min(len(blob), table_raw + 2 + count * 6)
+                    lines.append(
+                        f"- RAW-CANDIDATE-TABLE: file=0x{table_raw:X}..0x{table_end:X}, "
+                        f"bytes={blob[table_raw:table_end].hex(' ')}"
                     )
         lines.append("")
 
