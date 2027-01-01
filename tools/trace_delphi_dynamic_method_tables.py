@@ -1,0 +1,178 @@
+#!/usr/bin/env python3
+"""Dump Delphi VMT dynamic-method table candidates without assuming their ABI.
+
+ProcessWords contains a CallDynaInst invocation with SI=-20. This tool
+inventories the VMT dynamic-table pointer and emits raw bytes plus a
+candidate 6-byte (signed ID + 32-bit address) interpretation. A match is
+not accepted as a method identity until table layout and receiver class
+are independently confirmed.
+"""
+from __future__ import annotations
+
+import argparse
+import pathlib
+import re
+import struct
+
+import pefile
+
+VMT_SELF = -0x58
+VMT_DYNAMIC = -0x3C
+VMT_CLASSNAME = -0x38
+VMT_INSTANCESIZE = -0x34
+DEFAULT_CLASSES = (
+    "TImageEnIO", "TImageEnMIO", "TImageEnView", "TImageEnProc",
+    "TBitmap", "TCanvas", "TCustomCanvas", "TGraphic",
+)
+
+
+def u16(data: bytes, offset: int) -> int:
+    return struct.unpack_from("<H", data, offset)[0]
+
+
+def u32(data: bytes, offset: int) -> int:
+    return struct.unpack_from("<I", data, offset)[0]
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser()
+    parser.add_argument("input", type=pathlib.Path)
+    parser.add_argument("output", type=pathlib.Path)
+    parser.add_argument("--classes", nargs="*", default=list(DEFAULT_CLASSES))
+    parser.add_argument("--ids", nargs="*", type=int, default=[-20])
+    parser.add_argument("--max-entries", type=int, default=512)
+    args = parser.parse_args()
+
+    blob = args.input.read_bytes()
+    pe = pefile.PE(data=blob, fast_load=False)
+    image_base = pe.OPTIONAL_HEADER.ImageBase
+
+    def va_to_raw(va: int | None) -> int | None:
+        if va is None:
+            return None
+        rva = va - image_base
+        for section in pe.sections:
+            span = max(section.Misc_VirtualSize, section.SizeOfRawData)
+            if section.VirtualAddress <= rva < section.VirtualAddress + span:
+                delta = rva - section.VirtualAddress
+                if delta < section.SizeOfRawData:
+                    return section.PointerToRawData + delta
+        return None
+
+    def raw_to_va(raw: int) -> int | None:
+        for section in pe.sections:
+            if section.PointerToRawData <= raw < section.PointerToRawData + section.SizeOfRawData:
+                return image_base + section.VirtualAddress + raw - section.PointerToRawData
+        return None
+
+    def ptr(va: int) -> int | None:
+        raw = va_to_raw(va)
+        if raw is None or raw + 4 > len(blob):
+            return None
+        return u32(blob, raw)
+
+    def short_name(raw: int) -> str | None:
+        if raw < 0 or raw >= len(blob):
+            return None
+        size = blob[raw]
+        if not 1 <= size <= 120 or raw + 1 + size > len(blob):
+            return None
+        try:
+            return blob[raw + 1:raw + 1 + size].decode("ascii")
+        except UnicodeDecodeError:
+            return None
+
+    wanted = {name.casefold() for name in args.classes}
+    names_by_va: dict[int, str] = {}
+    for match in re.finditer(rb"[\x01-\x78][A-Za-z_][A-Za-z0-9_@$]{2,100}", blob):
+        name = short_name(match.start())
+        if name and name.casefold() in wanted:
+            name_va = raw_to_va(match.start())
+            if name_va is not None:
+                names_by_va[name_va] = name
+                if name_va >= 2:
+                    names_by_va[name_va - 2] = name
+
+    candidates: dict[int, tuple[str, int, int]] = {}
+    for offset in range(0, len(blob) - 4, 4):
+        name = names_by_va.get(u32(blob, offset))
+        if name is None:
+            continue
+        field_va = raw_to_va(offset)
+        if field_va is None:
+            continue
+        vmt = field_va - VMT_CLASSNAME
+        if va_to_raw(vmt) is None or ptr(vmt + VMT_SELF) != vmt:
+            continue
+        size = ptr(vmt + VMT_INSTANCESIZE)
+        if size is None or not 8 <= size <= 0x10000:
+            continue
+        dynamic_table = ptr(vmt + VMT_DYNAMIC)
+        candidates[vmt] = (name, size, dynamic_table or 0)
+
+    lines = [
+        "# Delphi dynamic-method table candidate inventory",
+        "",
+        f"- Input: {args.input}",
+        f"- PE32 ImageBase: 0x{image_base:08X}",
+        "- VMT offsets: self -0x58, dynamic table -0x3C, class name -0x38, instance size -0x34.",
+        f"- Requested signed method IDs: {', '.join(str(x) for x in args.ids)}",
+        "- ABI caution: raw table bytes are authoritative. The 6-byte entry interpretation below is a candidate only.",
+        f"- Candidate VMTs passing self-pointer and instance-size checks: {len(candidates)}",
+        "",
+    ]
+
+    for vmt, (name, size, table_va) in sorted(candidates.items()):
+        lines += [
+            f"## {name} — VMT 0x{vmt:08X}",
+            "",
+            f"- Instance size: 0x{size:X}",
+            f"- Dynamic-table pointer: 0x{table_va:08X}",
+        ]
+        if not table_va:
+            lines += ["- Dynamic-table pointer is null.", ""]
+            continue
+        table_raw = va_to_raw(table_va)
+        if table_raw is None or table_raw + 2 > len(blob):
+            lines += ["- Dynamic-table pointer is not mapped to raw data.", ""]
+            continue
+
+        count = u16(blob, table_raw)
+        lines.append(f"- First WORD at table pointer (candidate count): {count}")
+        if count > args.max_entries:
+            lines += [f"- Count exceeds safety limit {args.max_entries}; table not expanded.", ""]
+            continue
+
+        raw_end = min(len(blob), table_raw + 2 + min(256, max(1, count) * 6))
+        lines.append(f"- Raw table prefix: {blob[table_raw:raw_end].hex(' ')}")
+        lines.append("- Candidate 6-byte entries (signed WORD ID + DWORD address; unverified layout):")
+        found = False
+        for index in range(count):
+            entry = table_raw + 2 + index * 6
+            if entry + 6 > len(blob):
+                lines.append(f"  - Entry {index}: truncated")
+                break
+            method_id = struct.unpack_from("<h", blob, entry)[0]
+            target = u32(blob, entry + 2)
+            target_raw = va_to_raw(target)
+            marker = " REQUESTED-ID" if method_id in args.ids else ""
+            section = "mapped" if target_raw is not None else "unmapped"
+            lines.append(
+                f"  - Entry {index}: id {method_id}, target 0x{target:08X} ({section}){marker}; raw {blob[entry:entry+6].hex(' ')}"
+            )
+            if method_id in args.ids:
+                found = True
+        if not found:
+            lines.append("- No requested ID matched this candidate 6-byte interpretation.")
+        lines.append("")
+
+    if not candidates:
+        lines.append("- No matching VMT candidates found in this module.")
+    args.output.parent.mkdir(parents=True, exist_ok=True)
+    args.output.write_text("\n".join(lines) + "\n", encoding="utf-8")
+    print(f"Wrote {args.output}; candidate VMTs={len(candidates)}")
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
