@@ -1465,3 +1465,24 @@ PR #81 is confirmed at HEAD `9528599044d11e6f9ea64d5a49c755f9584dcaf3`, base SHA
 Completed jobs: StrToAlign/Range `163943442462` (12 steps; artifact `18325425309`, 129 files); ImageEnIO/VCL `163943441973` (21 steps; artifact `18324757939`, 248 files); XML field contract `163943442158` (37 steps; artifact `18326070806`, 735 files). Logs and artifact metadata only; payloads not inspected. The ImageEnIO log says no indirect import targets were recovered from candidate VMT methods, so SI=-20 target and method semantics remain open. XML and StrToAlign reports are inventories, not proof of runtime path or encoding parity.
 
 Next: prioritize same-document privacy-safe ordinal ledger across SignData segment, accepted temp path, ProcessWords output, Word InlineShape/range, and Writer anchor; continue dynamic VMT target investigation and native/LO rasterizer differential work. Design SetFieldValue boundary fixtures (ASCII, Persian, percent-encoded, plus, malformed UTF-8, Base64 selector) but do not change decoder/threshold before native semantics are established. Keep `letterImages` separate and Writer mutation fail-closed. No document body/image bytes, artifact payloads, package, installer, merge, rebase, or Release.
+
+
+### Handoff — exact-HEAD validation closure (2027-01-01, PR #81 HEAD a6b231e9)
+
+Current PR head: `a6b231e9a20ae61bcd64ef2be31d76191a5ed1e9`; base SHA `ee422b65ee2eb40d9b71846826fb84aa8c908b26`. PR #81 is open/Draft/unmerged. Do not merge, rebase, retarget, package, build the offline installer, or release.
+
+Exact-head jobs completed:
+- Contract tests: job `164485674499`, **147 passed**.
+- UNO integration: job `164485674789`, **56 passed**. Includes synthetic cached INCLUDEPICTURE import, insertion at named field result end, two-signer independent anchor mapping, two-signer multi-segment rejection, RTL-caption Draw rasterization, and save/reopen paths. These do not prove a live Almas SignData → Word InlineShape → Writer anchor identity chain.
+- Bridge: job `164485674583`, **576 tests run, 20 skipped**; diagnostics **18 passed**.
+- Static trace jobs completed: ImageEnIO `164485674056`, StrToAlign/Range `164485674393`, WordXP document dispatch `164485674408`, FieldId DOM `164485674419`, XML contract `164485674517`, WordXP COM `164485674434`, explicit FieldId `164485674470`, TWordViewer VMT `164485673993`, Word field refresh `164485674741`. Artifact payloads remain uninspected; metadata/logs only.
+- Debian and Ubuntu offline installer workflows were skipped by design.
+
+Critical next work, in parallel:
+1. Build a privacy-safe occurrence ledger fixture covering raw segment ordinal, accepted path ordinal, ProcessWords output ordinal, Word InlineShape/range ordinal, and Writer anchor identity. Include one filtered short segment and multi-segment signer; never capture body text or image bytes.
+2. Continue ImageEnIO dynamic method target resolution at ProcessWords `SI=-20`; the latest log again recovered no indirect import targets. Need another evidence source (class method table/dynamic method table or caller-side receiver/type evidence), not another identical bounded import scan.
+3. Design decoder boundary fixtures for ASCII, Persian, percent escapes, plus signs, malformed UTF-8, Base64-marked SignData, and Unicode-to-file-byte output. Do not alter decoder/threshold until native semantics are established.
+4. Keep `letterImages`/TIFF analysis isolated from SignData/JPEG.
+5. Compare native GDI text measurement/drawing with Linux/UNO Draw using geometry and pixel metrics only after font/fixture inputs are fixed; synthetic Draw success is feasibility, not parity.
+
+Production Writer graphic mutation remains fail-closed. No document body/image bytes and no artifact payloads were inspected.
