@@ -688,3 +688,25 @@ The remaining three trace jobs from run wave `52951926xxx` completed successfull
 - XML Field Contract job `163943442158`: 37/37 steps. Artifact `18326070806`, 1,550,249 bytes, 735 report files; Range/AddPicture argument preparation and SetFieldValue helper/caller/PE-target inventories plus raw constant-layout generation.
 
 Only job logs and artifact metadata were reviewed; artifact payloads were not downloaded or inspected. Static inventories do not prove runtime image identity, ANSI code-page/decoder parity, malformed UTF-8 behavior, or file-byte representation. This closes execution of the trace wave only. Same-document ordinal join (SignData split → accepted path → ProcessWords output → Word InlineShape/Range → Writer graphic anchor), native rasterizer pixel parity, and dynamic ImageEnIO method target remain open. Keep Writer mutation fail-closed. No merge, rebase, package, installer, or Release.
+
+
+### Exact-HEAD validation and parallel trace closure — 2027-01-01 (PR HEAD a6b231e9)
+
+PR #81 head `a6b231e9a20ae61bcd64ef2be31d76191a5ed1e9` was checked against GitHub Actions. The PR remains open, Draft, unmerged, and marked mergeable; base SHA remains `ee422b65ee2eb40d9b71846826fb84aa8c908b26`. The mergeable flag is not authorization to merge and does not prove integration correctness.
+
+All 12 applicable jobs in this exact-head wave completed successfully:
+- Signature/Writer mapping contract job `164485674499`: **147 passed**.
+- LibreOffice UNO integration job `164485674789`: **56 tests passed**, including real UNO roundtrips, Draw RTL-caption rasterization, cached INCLUDEPICTURE import, exact DOCVARIABLE/DocProperty result-end insertion, two-signer anchor independence, save/reopen, and protection/read-only cases. These are synthetic fixtures and Writer-mechanics evidence, not a real Almas SignData-to-InlineShape join.
+- Python bridge job `164485674583`: **576 tests**, **20 skipped**, plus diagnostics **18 passed**. The skipped cases include environment-dependent integration paths; do not count them as passing.
+- WordXP document dispatch `164485674408`, WordXP COM helper `164485674434`, StrToAlign/Range `164485674393`, FieldId DOM `164485674419`, explicit FieldId `164485674470`, XML field contract `164485674517`, TWordViewer VMT `164485673993`, Word field refresh `164485674741`, and ImageEnIO/VCL `164485674056`: all workflow steps completed and their trace artifacts uploaded.
+- Debian package and Ubuntu 26.04 offline-installer jobs were skipped by workflow policy; no package/installer was built.
+
+The ImageEnIO log again states that no indirect import targets were recovered from candidate VMT methods. Dynamic ProcessWords call target `SI=-20`, method semantics, argument ownership, and pixel-buffer ownership remain unresolved. WordXP/Range and XML traces add static callsite inventories but do not establish the same-document per-entry ordinal join.
+
+Current technical acceptance gaps remain:
+1. Privacy-safe ordinal ledger: SignData raw split → accepted temp path → ProcessWords output → Word InlineShape occurrence/Range → Writer graphic anchor, including short filtered and multi-segment cases.
+2. Native SetFieldValue boundary parity: UTF-16 length gate, active ANSI code page, URL percent/form conversion, malformed UTF-8, Base64 selector, and final file-byte representation.
+3. Native ImageEnIO dynamic target and rasterizer pixel/geometry parity against Linux.
+4. Real Almas fixture evidence without document body or image bytes.
+
+Keep `letterImages` separate from SignData and production Writer graphic mutation fail-closed. Artifacts were reviewed only through job logs and metadata; no artifact payload, document body, or image bytes were downloaded or inspected. No merge, rebase, package, installer, or Release.
