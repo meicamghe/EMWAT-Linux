@@ -969,3 +969,17 @@ On PR #81 HEAD `9528599044d11e6f9ea64d5a49c755f9584dcaf3`, ImageEnIO/VCL job `16
 The companion StrToAlign/Range job `163943442462` completed 12/12 and uploaded artifact `18325425309` (806,974 bytes; 129 files), including WrapRecord producer/caller and WordXP Range/TextFrame slot inventories. XML field contract job `163943442158` completed 37/37 and uploaded artifact `18326070806` (1,550,249 bytes; 735 files), including Range/AddPicture argument preparation and SetFieldValue helper/caller inventories. Artifact payloads were not downloaded or inspected; logs and metadata only.
 
 These traces close workflow execution, not same-document image occurrence identity, native rasterizer parity, or encoding/decoder semantics. Maintain route separation (`SignData` versus `letterImages`) and keep production Writer graphic mutation fail-closed until the same-document ordinal join is proven. No package, installer, merge, rebase, or Release.
+
+
+### Exact-HEAD UNO + signature pipeline validation — 2027-01-01 (PR HEAD a6b231e9)
+
+The exact PR-head validation wave completed successfully for all applicable jobs. Focused signature mapping tests: 147 passed (`164485674499`). Real LibreOffice UNO integration: 56 passed (`164485674789`), including synthetic Draw rasterization with RTL caption, cached INCLUDEPICTURE import, insertion at a named DOCVARIABLE/DocProperty result-end anchor, two-signer independent anchor mapping, rejection of partial multi-segment mapping, and save/reopen checks. Python bridge: 576 tests run, 20 skipped; metadata diagnostics: 18 passed (`164485674583`).
+
+These results establish Writer/UNO operations on synthetic fixtures. They do not establish that a real SignData segment maps to the corresponding native Word InlineShape and then to a Writer graphic anchor in the same document. In particular, the ordinal chain remains unproven:
+`raw SignData segment → accepted temporary filename → ProcessWords output → Word InlineShape occurrence/Range → Writer graphic anchor`.
+
+ImageEnIO/VCL trace job `164485674056` completed, but its log explicitly reports no indirect import targets recovered from candidate VMT methods. The ProcessWords dynamic call at `SI=-20` therefore remains unresolved; do not infer method identity, parameter meanings, or pixel ownership from the VMT address inventory. Keep the production path fail-closed.
+
+The separate SetFieldValue and StrToAlign traces completed on this head, but caller inventories do not resolve active ANSI code page, malformed UTF-8 behavior, Base64 selector parity, final file-byte representation, bidi shaping, or native-versus-Linux rasterizer pixel parity. Keep `letterImages` and TIFF/LZW analysis separate from SignData/JPEG.
+
+Only workflow logs and artifact metadata were reviewed. No artifact payloads, document body, or image bytes were inspected. Package/installer workflows were skipped by design; no merge, rebase, package, installer, or Release.
