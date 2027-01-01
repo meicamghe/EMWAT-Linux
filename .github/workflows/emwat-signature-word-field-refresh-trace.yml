@@ -155,17 +155,27 @@ jobs:
                   lines.append(f"- 0x{ins.address:08X}: {ins.mnemonic} {ins.op_str}")
               lines.append("")
           out.write_text("\n".join(lines) + "\n")
-          target_heading = "## WordAppDocumentBeforeClose_GetXmlFieldInfoCall — 0x004CCCB0"
-          target_start = lines.index(target_heading)
-          target_end = next(
-              (i for i in range(target_start + 1, len(lines)) if lines[i].startswith("## ")),
-              len(lines),
+          # The raw window starts at 0x004CCCB0, which may be inside an x86
+          # instruction. Use the TD32-bounded procedure trace decoded from its
+          # known entry at 0x004CCBBC for instruction-aligned callsite context.
+          procedure = out.parent / "procedure-004CCBBC-WordAppDocumentBeforeClose.md"
+          procedure_lines = procedure.read_text().splitlines()
+          import re
+          decoded_indexes = [
+              i for i, line in enumerate(procedure_lines)
+              if re.match(r"^[0-9A-Fa-f]{8}\\s", line)
+          ]
+          target_pos = next(
+              (n for n, i in enumerate(decoded_indexes)
+               if procedure_lines[i].startswith("004CCCB0 ")),
+              None,
           )
-          target_lines = lines[target_start:target_end]
-          while target_lines and not target_lines[-1]:
-              target_lines.pop()
-          print("=== BEFORE-CLOSE GETXMLFIELDINFO CALLSITE DISASSEMBLY ===")
-          print("\n".join(target_lines))
+          print("=== BEFORE-CLOSE GETXMLFIELDINFO INSTRUCTION-ALIGNED CONTEXT ===")
+          if target_pos is None:
+              print("Target VA 0x004CCCB0 is not present as a decoded instruction in the TD32-bounded procedure.")
+          else:
+              selected = decoded_indexes[max(0, target_pos - 6):target_pos + 7]
+              print("\\n".join(procedure_lines[i] for i in selected))
           PY
       - name: Resolve package imports behind native string comparison and conversion thunks
         shell: bash
