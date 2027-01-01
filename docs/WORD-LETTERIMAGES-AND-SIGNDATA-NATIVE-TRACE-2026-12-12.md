@@ -26,7 +26,7 @@ The SeparteImages routine also calls `THidePrintingThread.Execute` at `0x004A0E8
 
 `signData` is retrieved separately by `TScanDocument.PerformMethod` and passed as a separate stack argument to the load routine. WordConfig image fields can refer to it through `paramId='signData'`.
 
-The Linux helper `word_external_parameters.py` already preserves the field binding metadata and has a metadata-safe decoder for the verified signData segment rules: split by the field's `separator`, then URL-decode or Base64-decode each segment according to `encryption`. It reports decoded lengths and the native 1,024-byte acceptance threshold without including payload bytes. This helper does not yet stage image files or insert images into Writer.
+The Linux helper `word_external_parameters.py` already preserves the field binding metadata and has a metadata-safe decoder for the verified signData segment rules: split by the field's `separator`, then URL-decode or Base64-decode each segment according to `encryption`. It reports decoded lengths and the native 1,024-byte acceptance threshold without including payload bytes. The Linux adapter now stages qualifying decoded payloads as private temporary image files in the office-session directory. It does not yet insert images into Writer.
 
 ## What this means for the Linux implementation
 
@@ -131,7 +131,7 @@ Additional constants from the same procedure:
 
 Together with the 1,024-byte branch, these strings establish that qualifying signData segments enter a native image-list and `AddImageToDoc` path, and that the legacy IGLZW32S codec is loaded/unloaded during that path. When signData is absent, the native path explicitly clears the image-field area.
 
-The helper at `0x004C17CC` is named `PrintWordDoc`; its body creates/uses a `TStringList` and adds the supplied segment string. It is not, by itself, the image decoder. The remaining image-list/attachment helpers called by `GetCaptionItemFont` are `0x004C009C`, `0x004C2EFC`, `0x004C436C`, and `0x004C4DBC`. These are now the next trace targets.
+The helper at `0x004C17CC` is named `PrintWordDoc`, but its body does **not** create a `TStringList`. The 2026-12-21 import/disassembly trace resolves IAT `0x0062F800` as `TFileStream`; the helper creates a temporary `.jpg`-suffixed file, converts the decoded UnicodeString to AnsiString, and writes that byte buffer through the stream's virtual write slot `+0x10`. The caller appends the generated path to its separate per-call `TStringList`. This is the payload-to-file staging step, not the complete image decoder or caption renderer. The remaining image-list/attachment helpers called by `GetCaptionItemFont` include `0x004C009C`, `0x004C2EFC`, `0x004C436C`, and `0x004C4DBC`.
 
 This materially narrows the Linux work: preserve the `signData` parameter gate, segment splitting, per-field `SetFieldValue` mapping, 1,024-byte validity check, image-list creation, and exact target insertion. Use libtiff for the Linux TIFF/LZW operation; do not attempt to load the Windows IGLZW32S DLL.
 
@@ -264,7 +264,7 @@ The previously analyzed Almas JSON sample provides a useful fixture boundary for
 
 - It contained two active signature field pairs: `SignOfSenderStart/SignOfSenderEnd` and `SignOfSignerStart0/SignOfSignerEnd0`.
 - It described 24 configured image fields and one graphic object (`Image1`) plus one frame (`Frame1`). The sample did not prove that `Image1` was the signature image or that it was attached to either active signature pair.
-- The Linux report preserved `letterImages` under `extra_parameters` but did not process it. `signData` was separately split/Base64-decoded into temporary JPG candidates for chunks meeting the 1,024-byte native threshold.
+- The Linux report preserved `letterImages` under `extra_parameters` but did not process it. The accepted decoded `signData` segment is image-payload data, not a filesystem path. The native helper `0x004C17CC` writes the decoded bytes to a generated `.jpg`-suffixed temporary file; the generated path, not the decoded bytes, is later consumed by `IG_load_file(path)`. The suffix does not prove that the payload encoding is JPEG. This interpretation is supported by the later 2026-12-20 helper trace in `WORD-CAPTION-IMAGE-PIPELINE-ARTIFACT-REVIEW-2026-12-19.md` (the `Native signData payload-to-Word-field crosswalk` section).
 - The native trace now confirms that `signData` is the outer parameter gate, qualifying segments enter the image-list/WordConfig field route, and `signText` supplies caption text/style data used by the rasterization pipeline. The exact segment-to-signature-pair and segment-to-Writer-anchor mappings remain unproven.
 - `LetterRegistrationDate` and `LetterRegistrationNo` exist in the Writer document, but the sample analysis did not record their actual values or prove their source mapping. `letterId` remains a distinct letter-number target and must not be conflated with `LetterRegistrationNo`.
 
@@ -296,3 +296,48 @@ The full `FillImgFldsForPrint` (`0x004CCDC8`) and `FillImageField` (`0x004BC30C`
 The sample's `SignOfSenderStart/SignOfSenderEnd` and `SignOfSignerStart0/SignOfSignerEnd0` pairs satisfy the native sign-end naming pattern. This is the first concrete link between the sample's active signature fields and the native image-field selection rule. It still does not prove which specific `signData` segment belongs to which pair; that requires the `FillTextField` and caption-list trace.
 
 **Linux implementation consequence:** select signature destinations by the proven field IDs and native end-field rule, then map each image path through the field-aware list. Do not assign images by field index, XML order, or the `Image1` graphic name.
+
+
+## Superseding correction — source-pixel preservation is not established (2026-12-28)
+
+The earlier wording above that described the caption pipeline as "load source image → preserve/normalize DPI → render caption → save" is too broad and is withdrawn as a pixel-data claim.
+
+The later exact helper traces establish two separate behaviors:
+
+1. `EmbedTextToImage` (`0x004C436C`) calls GEAR32PD `IG_load_file`, reads and normalizes image-resolution metadata with `IG_image_resolution_get/set`, then deletes the GEAR image handle. The traced helper has no pixel-read, pixel-copy, draw, or `IG_save_file` call. It therefore proves a metadata probe/normalization operation, not preservation or composition of source pixels.
+2. `ProcessWords` (`0x004C4DBC)) constructs a fresh `TBitmap`, attaches it to `TImageEnIO`, sets DPI, renders caption text/style runs, and saves the result through `TImageEnIO.SaveToFileJpeg`. The traced body has no `LoadFromFile` or `LoadFromStream` call.
+
+Accordingly, the native path confirms a generated caption JPEG, but does **not** establish that the original decoded `signData` segment's image pixels are present in that JPEG. The original file is loaded by the preceding GEAR helper only for resolution metadata in the traced body. Do not describe this as a source-signature-preserving transform until a pixel-bearing source-to-bitmap call is found.
+
+This also means the caption JPEG cannot currently be treated as the user's handwritten signature bitmap. The separate `letterImages` path remains independent and must be traced from its own payload producer through the Word picture consumer.
+
+Evidence:
+- `WORD-SIGNDATA-IMAGEGEAR-PROCESSWORDS-TRACE-2026-12-27.md`, updated 2026-12-28.
+- `WORDVIEWER-GEAR-IMAGE-HELPER-CROSSWALK-2026-12-27.md`, corrected exact IAT mapping.
+- `WORD-SIGNTEXT-IMAGEENIO-AND-LETTERIMAGES-PATH-SEPARATION-2026-12-28.md`.
+
+No Writer graphic mutation or signer-image association is authorized by this correction.
+
+
+## 2026-12-28 producer collection interface refinement
+
+The latest producer-side trace further narrows the independent `letterImages` path:
+
+- `SeparteImages` constructs a collection consistent with `TXMLFieldsType` / `IXMLFieldsType`.
+- Its interface VTable calls map to the known collection methods: Add at `+0xC0 → 0x00478338`, Insert at `+0xC4 → 0x004783DC`, and the collection's `Get_Id` slot at `+0xC8 → 0x00478444` (the TD32 label/body semantic caveat remains as documented in the root-interface crosswalk).
+- `LoadDocument` passes the returned collection to the root `TXMLWorddocumentType` interface at `+0x68`.
+- The root interface's verified `Get_Fields` accessor is at `+0xBC` and returns `IXMLFieldsType`. The paired `+0x68` call is therefore a strong candidate for the `Fields` property setter, but the helper thunk `0x0044B568` still needs its exact XMLRTL method contract before this is stated as a closed setter identity.
+
+This confirms the producer's returned object is the native XML fields collection family and strengthens the candidate chain:
+
+`letterImages → SeparteImages → IXMLFieldsType collection → root XML document +0x68 → no-signData GetCaptionItemFont/GetXmlFieldInfo candidate`.
+
+The final consumer join is still open. In particular, the viewer virtual `+0x38` used by the no-signData branch has not been assigned a verified method name, and its result has not yet been tied to the exact `TStringList` filename receiver passed to `GetXmlFieldInfo` / `InlineShapes.AddPicture`. Do not claim that every letterImages item is inserted as one Word InlineShape, or that it maps to a particular Writer graphic. Keep `letterImages` separate from `signData`; keep production Writer mutation fail-closed.
+
+
+
+## Explicit supersession note — 2026-12-28
+
+The earlier paragraph in this document stating that `ProcessWords` has no `LoadFromFile` / `LoadFromStream` call and therefore does not establish source-pixel loading is superseded. The later exact dynamic-method trace identifies the call at `0x004C4EFE` as `TImageEnIO.LoadFromFileAuto(const FileName: WideString): Boolean`. It loads the accepted signData temporary path into the attached bitmap before caption drawing; `SaveToFileJpeg` then writes to the same path. The earlier GEAR helper remains only a DPI metadata probe. See `WORD-SIGNTEXT-IMAGEENIO-AND-LETTERIMAGES-PATH-SEPARATION-2026-12-28.md` and `WORD-NATIVE-PROCESSWORDS-IMAGEENIO-RASTER-OUTPUT-2026-12-27.md`.
+
+This supersession closes the native source-pixel load stage only. It does not prove Linux rasterizer parity, exact successful Range bounds, or Writer graphic-anchor mapping. Production Writer mutation remains fail-closed.

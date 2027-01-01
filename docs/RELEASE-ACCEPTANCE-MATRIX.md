@@ -1,3 +1,16 @@
+# Current release gate — 2026-12-28
+
+**Decision: NOT production-approved.** The current authority is [CURRENT-STATUS-2026-12-28.md](CURRENT-STATUS-2026-12-28.md). All older dated matrices below are historical snapshots; do not reuse their code heads, CI totals, artifact IDs or PR states as current without rechecking GitHub.
+
+- Main remains at `81414472e7b1a4e401e59d301d4b7c3d76841bdc`; integration branch is at `428f1c902e9bc1b8acc6bed60fd8a3b08ba25b8b`.
+- PR #47 and PR #81 remain Draft/open/unmerged. PRs #79 and #80 remain Draft/open/unmerged. PR #48 is merged into the integration branch only.
+- PR #81 head `12f251a8370e8d8969617670cbf1cc76998d2bc9`: signature contract, Python bridge, UNO and listed reverse-engineering workflows passed; the signature XML trace was still running at last poll; package workflows were intentionally skipped.
+- Same-document signature segment-to-Word-to-Writer mapping and Linux rasterizer parity remain release blockers.
+- Real target acceptance remains outstanding for primary-profile coexistence/preferences, repeatable reboot/Almas roundtrips, password-on-explicit-edit parity, Recovery restore after interruption, and any physical-device workflow claimed as supported.
+- Do not build or publish a final Linux package/release until the user explicitly authorizes it.
+
+---
+
 # Latest code and acceptance checkpoint — 2026-12-19 (authoritative)
 
 **Decision: integration candidate; NOT production-approved.** This section supersedes earlier code-head and CI-status claims below.

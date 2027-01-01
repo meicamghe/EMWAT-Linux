@@ -1,0 +1,350 @@
+name: EMWAT signData ImageEnIO helper crosswalk
+
+on:
+  push:
+    branches:
+      - 'fix/signature-sign-data-path-contract-20261219'
+    paths:
+      - '.github/workflows/emwat-signature-imagegear-helper-trace.yml'
+      - 'analysis-input/EmwatMethods.bpl1'
+      - 'tools/trace_pe_target.py'
+      - 'tools/trace_td32_procedure.py'
+      - 'tools/trace_td32_callers.py'
+      - 'tools/scan_pe_pointer_refs.py'
+      - 'tools/resolve_delphi_vmt_slots.py'
+      - 'tools/resolve_signature_graphics_vmt_slots.py'
+      - 'tools/trace_delphi_dynamic_method_tables.py'
+      - 'tools/list_bpl_image_bases.py'
+  pull_request:
+    paths:
+      - '.github/workflows/emwat-signature-imagegear-helper-trace.yml'
+      - 'analysis-input/EmwatMethods.bpl1'
+      - 'tools/trace_pe_target.py'
+      - 'tools/trace_td32_procedure.py'
+      - 'tools/trace_td32_callers.py'
+      - 'tools/scan_pe_pointer_refs.py'
+      - 'tools/scan_td32_class_field_refs.py'
+      - 'tools/decode_pe_strings.py'
+      - 'tools/trace_delphi_dynamic_method_tables.py'
+      - 'tools/list_bpl_image_bases.py'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  imageenio-helper-crosswalk:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install static analysis dependencies
+        run: pip install pefile capstone
+      - name: Extract ImageEnIO and VCL package dependencies from the archived installer
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p package-input
+          python - <<'PY'
+          from pathlib import Path
+          import zipfile
+          archive = Path("EMWAT_Extracted.zip")
+          wanted = {"pkiectrl23.bpl", "vcl230.bpl", "rtl230.bpl"}
+          with zipfile.ZipFile(archive) as zf:
+              found = {}
+              for member in zf.namelist():
+                  name = Path(member).name
+                  if name.casefold() in wanted and name.casefold() not in found:
+                      found[name.casefold()] = member
+              missing = sorted(wanted - set(found))
+              if missing:
+                  raise SystemExit(f"missing package dependencies in archive: {missing}")
+              for lower, member in found.items():
+                  out = Path("package-input") / Path(member).name
+                  out.write_bytes(zf.read(member))
+                  print(f"Extracted {member} -> {out} ({out.stat().st_size} bytes)")
+          PY
+      - name: Trace TCanvas slot 0x90 internal GDI helper chain
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p sign-data-imageenio-trace
+          # Follow the internal helpers reached by TBitmap VMT slot +0x6C
+          # (0x50978410) before assigning any SetSize/resize semantics.
+          for target in 0x50961300 0x50963278 0x5096FA04 0x50976F28 0x50976320 0x50977328 0x50977A28 0x50966464; do
+            addr=${target#0x}
+            python tools/trace_pe_target.py package-input/vcl230.bpl "${target}" "sign-data-imageenio-trace/VCL230-internal-${addr}.md" 1800 ret
+          done
+      - name: Resolve external VMT target ownership across archived PE modules
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p sign-data-imageenio-trace
+          python tools/list_bpl_image_bases.py EMWAT_Extracted.zip --targets 0x0F7C0000 0x0062EEA4 > sign-data-imageenio-trace/installer-pe-image-bases.md
+      - name: Trace ImageEnIO construction and processing helpers concurrently
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p sign-data-imageenio-trace
+          targets=(004B02FC 004B031C 004B0304 004B030C 004C49EC 004D2EB4 004C2B20 004C4D64 004D2E78 004C468C 00404544 0040454C 0040455C 00404564 00404574 00404614 00404654 004A0148 004A017E 004A0A68 004A0C08 004AFE88 004AFEB8 004AFF08 004AFF10 004BB81C 004CCBBC 004CDC2C 004CE030 005EE82C 0042C770 004013F8 004013E8 004C436C 004D2E88 004C468C 004B032C 00401140 004B014C 00508BCE 00405444 0040544C 00431400 00431454 004314D0)
+          pids=()
+          for target in "${targets[@]}"; do
+            (
+              set -euo pipefail
+              python tools/trace_pe_target.py analysis-input/EmwatMethods.bpl1 "0x$target" "sign-data-imageenio-trace/helper-$target.md" 1200 ret
+              python tools/trace_td32_callers.py analysis-input/EmwatMethods.bpl1 "0x$target" "sign-data-imageenio-trace/callers-$target.md"
+              python tools/scan_pe_pointer_refs.py analysis-input/EmwatMethods.bpl1 "0x$target" "sign-data-imageenio-trace/pointers-$target.md"
+            ) &
+            pids+=("$!")
+          done
+          status=0
+          for pid in "${pids[@]}"; do wait "$pid" || status=1; done
+          exit "$status"
+      - name: Cross-check ImageEnIO package import references
+        shell: bash
+        run: |
+          set -euo pipefail
+          for target in 00630D74 00630EC8 00630ED0 00630ED8; do
+            python tools/scan_pe_pointer_refs.py analysis-input/EmwatMethods.bpl1 "0x$target" "sign-data-imageenio-trace/import-refs-$target.md"
+          done
+          python tools/trace_pe_target.py analysis-input/EmwatMethods.bpl1 0x004C4DBC sign-data-imageenio-trace/ProcessWords-call-boundary.md 1200 ret
+          # TD32 boundaries: ResizeBitmapCanvas starts at 0x004C49EC; 0x004C4D58 is
+          # interior/trailing data, not a procedure entry. ClearClipboard starts at 0x004C4D64.
+          python tools/trace_td32_procedure.py analysis-input/EmwatMethods.bpl1 0x004C49EC sign-data-imageenio-trace/TD32-procedure-004C49EC.md --skip-data
+          python tools/trace_td32_procedure.py analysis-input/EmwatMethods.bpl1 0x004C4D64 sign-data-imageenio-trace/TD32-procedure-004C4D64.md --skip-data
+          python tools/trace_pe_target.py analysis-input/EmwatMethods.bpl1 0x00401140 sign-data-imageenio-trace/ProcessWords-image-loader-helper-00401140.md 900 ret
+          python tools/trace_td32_callers.py analysis-input/EmwatMethods.bpl1 0x00401140 sign-data-imageenio-trace/ProcessWords-image-loader-helper-callers-00401140.md
+          python tools/trace_pe_target.py analysis-input/EmwatMethods.bpl1 0x00431400 sign-data-imageenio-trace/WordDocument-Range-noargs-wrapper.md 500 ret
+          python tools/trace_pe_target.py analysis-input/EmwatMethods.bpl1 0x00431454 sign-data-imageenio-trace/WordDocument-Range-start-wrapper.md 600 ret
+          python tools/trace_pe_target.py analysis-input/EmwatMethods.bpl1 0x004314D0 sign-data-imageenio-trace/WordDocument-Range-start-end-wrapper.md 600 ret
+          python tools/trace_td32_callers.py analysis-input/EmwatMethods.bpl1 0x00431400 sign-data-imageenio-trace/WordDocument-Range-wrapper-callers.md
+          python tools/trace_td32_procedure.py analysis-input/EmwatMethods.bpl1 0x005EE82C sign-data-imageenio-trace/PerformMethod-005EE82C.md --skip-data
+          python tools/trace_td32_procedure.py analysis-input/EmwatMethods.bpl1 0x004BB81C sign-data-imageenio-trace/GetDocFieldName-004BB81C.md --skip-data
+          python tools/trace_td32_procedure.py analysis-input/EmwatMethods.bpl1 0x004CCBBC sign-data-imageenio-trace/WordAppDocumentBeforeClose-004CCBBC.md --skip-data
+          python tools/trace_td32_callers.py analysis-input/EmwatMethods.bpl1 0x004CCBBC sign-data-imageenio-trace/callers-WordAppDocumentBeforeClose-004CCBBC.md
+          python tools/trace_td32_procedure.py analysis-input/EmwatMethods.bpl1 0x004CDC2C sign-data-imageenio-trace/WordAppDocumentBeforePrint-004CDC2C.md --skip-data
+          python tools/trace_td32_callers.py analysis-input/EmwatMethods.bpl1 0x004CDC2C sign-data-imageenio-trace/callers-WordAppDocumentBeforePrint-004CDC2C.md
+          python tools/trace_td32_procedure.py analysis-input/EmwatMethods.bpl1 0x004CE030 sign-data-imageenio-trace/WordAppDocumentBeforePrintBGPrint-004CE030.md --skip-data
+          python tools/trace_td32_callers.py analysis-input/EmwatMethods.bpl1 0x004CE030 sign-data-imageenio-trace/callers-WordAppDocumentBeforePrintBGPrint-004CE030.md
+          python tools/trace_pe_target.py analysis-input/EmwatMethods.bpl1 0x004CDC2C sign-data-imageenio-trace/WordAppDocumentBeforePrint-004CDC2C-extended.md 1400 ret
+          python tools/trace_pe_target.py analysis-input/EmwatMethods.bpl1 0x004CE030 sign-data-imageenio-trace/WordAppDocumentBeforePrintBGPrint-004CE030-extended.md 5200 ret
+          python tools/trace_pe_range.py analysis-input/EmwatMethods.bpl1 0x004B1030 0x004B1110 sign-data-imageenio-trace/TWordViewer-VMT-raw-range.md
+          python tools/trace_td32_procedure.py analysis-input/EmwatMethods.bpl1 0x004A0A68 sign-data-imageenio-trace/letterImages-CreateImageFile-helper-004A0A68.md --skip-data
+          python tools/trace_td32_callers.py analysis-input/EmwatMethods.bpl1 0x004A0A68 sign-data-imageenio-trace/letterImages-CreateImageFile-helper-callers-004A0A68.md
+          python tools/trace_pe_target.py analysis-input/EmwatMethods.bpl1 0x004A0A68 sign-data-imageenio-trace/letterImages-CreateImageFile-helper-extended-004A0A68.md 1000 ret
+          for target in 0x004AFE88 0x004AFEB8 0x004AFF08 0x004AFF10; do
+            addr=${target#0x}
+            python tools/trace_td32_procedure.py analysis-input/EmwatMethods.bpl1 "${target}" "sign-data-imageenio-trace/EmbedTextToImage-helper-${addr}.md" --skip-data
+            python tools/trace_td32_callers.py analysis-input/EmwatMethods.bpl1 "${target}" "sign-data-imageenio-trace/EmbedTextToImage-helper-callers-${addr}.md"
+            python tools/trace_pe_target.py analysis-input/EmwatMethods.bpl1 "${target}" "sign-data-imageenio-trace/EmbedTextToImage-helper-extended-${addr}.md" 1000 ret
+          done
+          python tools/trace_td32_callers.py analysis-input/EmwatMethods.bpl1 0x004BB81C sign-data-imageenio-trace/callers-GetDocFieldName-004BB81C.md
+          python tools/scan_pe_pointer_refs.py analysis-input/EmwatMethods.bpl1 0x004BB81C sign-data-imageenio-trace/pointers-GetDocFieldName-004BB81C.md
+          python tools/trace_pe_target.py analysis-input/EmwatMethods.bpl1 0x004C19C0 sign-data-imageenio-trace/GetCaptionItemFont-call-boundary.md 1200 ret
+          python tools/scan_td32_indirect_vtable_calls.py analysis-input/EmwatMethods.bpl1 sign-data-imageenio-trace/ScanRequestXML-word-com-slot-calls.md 0x20 0x28 0x30 0x38 0x3C 0x40 0x70 0x88 0x144 0x164 0x180 --modules=ScanRequestXML
+          python tools/decode_pe_strings.py analysis-input/EmwatMethods.bpl1 0x004C1794 0x004C26B8 0x004C26BC 0x004C26C4 0x004C26E0 0x004A06A8 0x004A071C 0x004A0DD8 0x004A0DE8 0x004A0E00 0x004A0E38 0x004A0734 0x004A08F4 0x004A0960 0x004A09C0 0x004A0A34 0x004C45B4 0x004C49A8 0x004C49AC 0x004C49CC 0x005EE9F4 0x005EEA0C 0x005EEA88 0x005EEAA0 0x005EEABC 0x005EEAD4 0x005EEB0C 0x004C1924 0x004C193C 0x004C1970 0x004C2730 0x004C2D3C 0x004C2D4C 0x004C2D68 0x004C2D84 0x004C2DA4 0x004C2DC8 0x004C4590 0x004C459C 0x004C5A70 0x004C5B50 0x004C5BA4 0x004CD094 0x004CD0D0 0x004CD0F0 0x004CD12C > sign-data-imageenio-trace/caption-and-raster-string-constants.md
+          python - <<'PY'
+          from pathlib import Path
+          import pefile
+          pe = pefile.PE("analysis-input/EmwatMethods.bpl1")
+          image_base = pe.OPTIONAL_HEADER.ImageBase
+          def decode_ext80(raw):
+              significand = int.from_bytes(raw[:8], "little")
+              sign_exp = int.from_bytes(raw[8:10], "little")
+              sign = -1.0 if (sign_exp & 0x8000) else 1.0
+              exponent = sign_exp & 0x7FFF
+              if exponent == 0x7FFF:
+                  return "NaN/Inf"
+              if exponent == 0:
+                  return 0.0 if significand == 0 else sign * (significand / 2**63) * 2**(1 - 16383)
+              return sign * (significand / 2**63) * 2**(exponent - 16383)
+          rows = []
+          for label, va in (("unit_scale_a", 0x004C4590), ("unit_scale_b", 0x004C459C)):
+              offset = pe.get_offset_from_rva(va - image_base)
+              raw = pe.__data__[offset:offset + 10]
+              rows.append(f"{label}: VA=0x{va:08X} raw={raw.hex()} ext80={decode_ext80(raw)!r}")
+          Path("sign-data-imageenio-trace/EmbedTextToImage-resolution-unit-scalars.md").write_text(
+              "# EmbedTextToImage 80-bit resolution conversion constants\n\n" + "\n".join(rows) + "\n",
+              encoding="utf-8",
+          )
+          PY
+      - name: Trace separate letterImages file-generation pipeline
+        shell: bash
+        run: |
+          set -euo pipefail
+          for target in 0x004A0148 0x004A017E 0x004A0E88 0x004A0BA8 0x004A0C08; do
+            addr=${target#0x}
+            python tools/trace_td32_procedure.py analysis-input/EmwatMethods.bpl1 "${target}" "sign-data-imageenio-trace/letterImages-procedure-${addr}.md" --skip-data
+            python tools/trace_td32_callers.py analysis-input/EmwatMethods.bpl1 "${target}" "sign-data-imageenio-trace/letterImages-callers-${addr}.md"
+            python tools/trace_pe_target.py analysis-input/EmwatMethods.bpl1 "${target}" "sign-data-imageenio-trace/letterImages-extended-${addr}.md" 1800 ret
+          done
+          python tools/trace_pe_range.py analysis-input/EmwatMethods.bpl1 0x004A0700 0x004A0760 sign-data-imageenio-trace/letterImages-json-key-range.md
+          python tools/trace_pe_range.py analysis-input/EmwatMethods.bpl1 0x004A0A20 0x004A0A70 sign-data-imageenio-trace/letterImages-log-string-range.md
+      - name: Trace native signText and letterImages decoders
+        shell: bash
+        run: |
+          set -euo pipefail
+          for target in 0x004735D0 0x004735C4 0x0045518C 0x00455108 0x00455314; do
+            addr=${target#0x}
+            python tools/trace_pe_target.py analysis-input/EmwatMethods.bpl1 "${target}" "sign-data-imageenio-trace/native-decoder-${addr}.md" 1200 ret
+            python tools/scan_pe_pointer_refs.py analysis-input/EmwatMethods.bpl1 "${target}" "sign-data-imageenio-trace/native-decoder-refs-${addr}.md"
+          done
+      - name: Crosswalk ImageEnIO and ImageEnMIO package IAT call sites
+        shell: bash
+        run: |
+          set -euo pipefail
+          python tools/scan_pe_pointer_refs.py analysis-input/EmwatMethods.bpl1 0x00630D74 sign-data-imageenio-trace/refs-TImageEnMIO-LoadFromFileAuto.md
+          python tools/scan_pe_pointer_refs.py analysis-input/EmwatMethods.bpl1 0x00630D7C sign-data-imageenio-trace/refs-TImageEnMIO-GetParams.md
+          python tools/scan_pe_pointer_refs.py analysis-input/EmwatMethods.bpl1 0x00630D8C sign-data-imageenio-trace/refs-TImageEnMIO-SaveToFile.md
+          python tools/scan_pe_pointer_refs.py analysis-input/EmwatMethods.bpl1 0x00630EC0 sign-data-imageenio-trace/refs-TImageEnIO-SetAttachedBitmap.md
+          python tools/scan_pe_pointer_refs.py analysis-input/EmwatMethods.bpl1 0x00630EC8 sign-data-imageenio-trace/refs-TImageEnIO-SaveToFileJpeg.md
+          python tools/scan_pe_pointer_refs.py analysis-input/EmwatMethods.bpl1 0x00630ECC sign-data-imageenio-trace/refs-TIOParamsVals-SetDpi.md
+          python tools/scan_pe_pointer_refs.py analysis-input/EmwatMethods.bpl1 0x00630ED0 sign-data-imageenio-trace/refs-TImageEnIO-Constructor.md
+      - name: Cross-check caption and wrapping record field references
+        shell: bash
+        run: |
+          set -euo pipefail
+          python tools/scan_td32_class_field_refs.py analysis-input/EmwatMethods.bpl1 TCaptionItem sign-data-imageenio-trace/TCaptionItem-field-refs.md --offsets 0x00 0x04 0x08 0x0C 0x10 0x14 0x18 0x19 0x1C
+          python tools/scan_td32_class_field_refs.py analysis-input/EmwatMethods.bpl1 TStrPart sign-data-imageenio-trace/TStrPart-field-refs.md --offsets 0x00 0x04
+          python tools/scan_td32_class_field_refs.py analysis-input/EmwatMethods.bpl1 TWord sign-data-imageenio-trace/TWord-field-refs.md --offsets 0x00 0x04 0x08
+          python tools/scan_td32_class_field_refs.py analysis-input/EmwatMethods.bpl1 TLine sign-data-imageenio-trace/TLine-field-refs.md --offsets 0x00 0x04
+          python tools/scan_td32_class_field_refs.py analysis-input/EmwatMethods.bpl1 TWrapRecord sign-data-imageenio-trace/TWrapRecord-field-refs.md --offsets 0x00 0x04 0x08
+      - name: Resolve TStringList and TStrings VMT methods used by the AddPicture filename path
+        shell: bash
+        run: |
+          set -euo pipefail
+          python tools/resolve_delphi_vmt_slots.py analysis-input/EmwatMethods.bpl1 sign-data-imageenio-trace/TStringList-VMT-slots.md
+      - name: Resolve TBitmap, TCanvas, and TFont VMT methods used by ProcessWords
+        shell: bash
+        run: |
+          set -euo pipefail
+          python tools/resolve_signature_graphics_vmt_slots.py analysis-input/EmwatMethods.bpl1 sign-data-imageenio-trace/Graphics-VMT-slots.md
+      - name: Resolve ImageEnIO and VCL package VMTs from their original BPLs
+        shell: bash
+        run: |
+          set -euo pipefail
+          python tools/list_td32_symbols.py package-input/PKIECtrl23.bpl TImageEnIO TImageEnView TImageEnProc TImageEnMIO > sign-data-imageenio-trace/PKIECtrl23-TD32-ImageEnIO-symbols.md || true
+          python tools/list_td32_symbols.py package-input/vcl230.bpl TCanvas TCustomCanvas TBitmap TFont > sign-data-imageenio-trace/VCL230-TD32-graphics-symbols.md || true
+          python tools/resolve_delphi_vmt_slots.py package-input/PKIECtrl23.bpl sign-data-imageenio-trace/PKIECtrl23-ImageEnIO-VMT-slots.md || true
+          python tools/resolve_delphi_vmt_slots.py package-input/vcl230.bpl sign-data-imageenio-trace/VCL230-graphics-VMT-slots.md || true
+          python tools/scan_bpl_package_imports.py package-input/PKIECtrl23.bpl > sign-data-imageenio-trace/PKIECtrl23-package-imports.md || true
+          python tools/scan_bpl_package_imports.py package-input/vcl230.bpl > sign-data-imageenio-trace/VCL230-package-imports.md || true
+          python tools/list_td32_symbols.py package-input/rtl230.bpl TComponent TStream TFileStream TMemoryStream THandleStream > sign-data-imageenio-trace/RTL230-TD32-component-stream-symbols.md || true
+                    # TWordViewer parent slot data at 0x0062EEA4 contains 0x00232A22; the
+          # adjacent inherited +0x38 slot contains 0x00232DBA. Both fit RTL230's
+          # preferred image RVA range. Resolve the real package VMT in RTL230 rather
+          # than rebasing these values against EmwatMethods.bpl1.
+          python tools/resolve_signature_graphics_vmt_slots.py package-input/rtl230.bpl sign-data-imageenio-trace/RTL230-graphics-and-TComponent-VMT-slots.md || true
+          python tools/scan_bpl_package_imports.py package-input/rtl230.bpl > sign-data-imageenio-trace/RTL230-package-imports.md || true
+      - name: Trace Delphi dynamic-method tables for ProcessWords SI=-20
+        shell: bash
+        run: |
+          set -euo pipefail
+          python tools/trace_delphi_dynamic_method_tables.py analysis-input/EmwatMethods.bpl1 sign-data-imageenio-trace/EmwatMethods-dynamic-method-tables.md --ids -20 --probe-layouts
+          python tools/trace_delphi_dynamic_method_tables.py package-input/PKIECtrl23.bpl sign-data-imageenio-trace/PKIECtrl23-dynamic-method-tables.md --ids -20 --probe-layouts
+          python tools/trace_delphi_dynamic_method_tables.py package-input/vcl230.bpl sign-data-imageenio-trace/VCL230-dynamic-method-tables.md --ids -20 --probe-layouts
+          python tools/trace_delphi_dynamic_method_tables.py package-input/rtl230.bpl sign-data-imageenio-trace/RTL230-dynamic-method-tables.md --ids -20 --probe-layouts
+      - name: Resolve Delphi dynamic-method dispatcher and cross-check DMT layouts
+        shell: bash
+        run: |
+          set -euo pipefail
+          out=sign-data-imageenio-trace/dynamic-dispatch
+          mkdir -p "$out"
+          python - <<'PY'
+          from pathlib import Path
+          import re, subprocess, sys
+          modules = (
+              ("analysis-input/EmwatMethods.bpl1", "EmwatMethods"),
+              ("package-input/PKIECtrl23.bpl", "PKIECtrl23"),
+              ("package-input/vcl230.bpl", "VCL230"),
+              ("package-input/rtl230.bpl", "RTL230"),
+          )
+          out = Path("sign-data-imageenio-trace/dynamic-dispatch")
+          pattern = re.compile(r"^\s*[|]\s*`(0x[0-9A-Fa-f]+)`\s*[|]\s*(\d+)\s*[|]\s*([^|]+)\s*[|]\s*\d+\s*[|]\s*`([^`]+)`\s*[|]", re.M)
+          for binary, label in modules:
+              result = subprocess.run([
+                  sys.executable, "tools/list_td32_symbols.py", binary,
+                  "CallDynaInst", "CallDynaMethod", "DynArray",
+              ], text=True, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, check=False)
+              report = out / f"{label}-dynamic-dispatch-symbols.md"
+              report.write_text(result.stdout, encoding="utf-8")
+              matches = pattern.findall(result.stdout)
+              print(f"{label}: dynamic dispatcher symbol matches={len(matches)}")
+              for address, _size, _module, name in matches:
+                  safe = re.sub(r"[^A-Za-z0-9_.-]+", "_", name)
+                  for kind, script in (("procedure", "trace_td32_procedure.py"), ("callers", "trace_td32_callers.py")):
+                      dest = out / f"{label}-{kind}-{address[2:]}.md"
+                      subprocess.run([sys.executable, f"tools/{script}", binary, address, str(dest)], check=False)
+                      print(f"{label}: traced {kind} {address} {safe}")
+          PY
+
+      - name: Trace VCL graphics VMT draw targets without TD32
+        shell: bash
+        run: |
+          set -euo pipefail
+          python - <<'PY'
+          from pathlib import Path
+          import re, subprocess, sys
+          report = Path("sign-data-imageenio-trace/VCL230-graphics-VMT-slots.md")
+          text = report.read_text(encoding="utf-8", errors="replace")
+          targets = []
+          for cls, slots in (
+              ("TCanvas", ("0x90", "0x8C", "0x6C", "0x38")),
+              ("TBitmap", ("0x6C", "0x38")),
+          ):
+              start = text.find(f"## {cls}\n")
+              if start < 0:
+                  continue
+              end = text.find("\n## ", start + 4)
+              section = text[start:end if end >= 0 else len(text)]
+              for slot in slots:
+                  match = re.search(rf"Slot \+{re.escape(slot)}: (0x[0-9A-Fa-f]+)", section)
+                  if match:
+                      targets.append((cls, slot, match.group(1)))
+          out = Path("sign-data-imageenio-trace")
+          reports = []
+          for cls, slot, target in targets:
+              dest = out / f"VCL230-{cls}-slot-{slot[2:]}-target-{target[2:]}.md"
+              subprocess.run([
+                  sys.executable, "tools/trace_pe_target.py",
+                  "package-input/vcl230.bpl", target, str(dest), "512", "ret"
+              ], check=False)
+              reports.append(dest)
+              print(f"traced {cls} slot +{slot} -> {target}")
+          # Follow the concrete TBitmap +0x6C target into its two
+          # internal state-copy helpers and the image-state cleanup helper.
+          # Keep these package-local targets separate from EmwatMethods.bpl1.
+          for target in (0x50975888, 0x5097734C, 0x50976F18, 0x50976F28, 0x50977328, 0x50977474, 0x50977A28, 0x5096646C):
+              dest = out / f"VCL230-internal-{target:08X}.md"
+              subprocess.run([
+                  sys.executable, "tools/trace_pe_target.py",
+                  "package-input/vcl230.bpl", f"0x{target:08X}", str(dest), "1400", "ret"
+              ], check=False)
+              reports.append(dest)
+              print(f"traced VCL230 internal target 0x{target:08X}")
+          iat = set()
+          for path in reports:
+              if not path.exists():
+                  continue
+              body = path.read_text(encoding="utf-8", errors="replace")
+              for match in re.finditer(r"(?:call|jmp) dword ptr \[0x([0-9A-Fa-f]+)\]", body):
+                  iat.add(int(match.group(1), 16))
+          if iat:
+              cmd = [sys.executable, "tools/scan_bpl_package_imports.py", "package-input/vcl230.bpl"]
+              cmd.extend(f"0x{x:08X}" for x in sorted(iat))
+              with (out / "VCL230-graphics-draw-target-imports.md").open("w", encoding="utf-8") as handle:
+                  subprocess.run(cmd, stdout=handle, stderr=subprocess.STDOUT, check=False)
+          else:
+              (out / "VCL230-graphics-draw-target-imports.md").write_text(
+                  "No indirect import targets were recovered from the candidate VMT methods.\n",
+                  encoding="utf-8")
+          PY
+      - uses: actions/upload-artifact@v4
+        with:
+          name: emwat-signData-imageenio-helper-crosswalk
+          path: sign-data-imageenio-trace/
+          if-no-files-found: error
+          retention-days: 90

@@ -5,6 +5,7 @@ on:
   push:
     branches:
       - work/parallel-closure-2026-11-28
+      - fix/signature-sign-data-path-contract-20261219
     paths:
       - "analysis-input/EmwatMethods.bpl1"
       - "tools/undelphi_probe/**"
@@ -34,6 +35,19 @@ jobs:
             --manifest-path tools/undelphi_probe/Cargo.toml -- \
             analysis-input/EmwatMethods.bpl1 analysis-output/undelphi \
             2>&1 | tee analysis-output/undelphi/build-and-probe.log
+
+      # The probe report includes numeric extended-field type references so
+      # the WordViewer IXMLFieldType unit identity can be checked against its IID.
+      - name: Upload early Delphi RTTI metadata snapshot
+        uses: actions/upload-artifact@v4
+        with:
+          name: emwat-undelphi-rtti-snapshot
+          path: |
+            analysis-output/undelphi/undelphi-report.md
+            analysis-output/undelphi/rea-method-seeds.tsv
+            analysis-output/undelphi/input-sha256.txt
+          if-no-files-found: error
+          retention-days: 30
 
       - name: Install PE analysis dependencies
         uses: actions/setup-python@v5

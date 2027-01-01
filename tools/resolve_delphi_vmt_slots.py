@@ -12,11 +12,19 @@ TARGET_CLASSES = (
     "TSetOfSinglePageImages", "TProcessResult", "TScanCommand",
     "TEmwatMethod", "TEditWordDocument", "TScanDocument", "TWordViwer", "TEDPController",
     "TXMLResponseScanType", "TXMLScanedImageType", "TXMLConfigType", "TXMLOutputType",
-    "TEmwatDocPrintHandler", "TWordDocument", "TWordFields", "TWordField",
-    "TWordFieldCollection", "TCaptionItem", "T7zArchive", "T7zPlugin", "T7zInArchive", "T7zOutArchive",
+    "TXMLWorddocumentType", "TXMLCaptionType", "TXMLAttributeType",
+    "TEmwatDocPrintHandler", "TWordDocument", "TXMLFieldType", "TXMLFieldsType", "TWordFields", "TWordField",
+    "TWordFieldCollection", "TWordRange", "TWordSelection", "TCaptionItem",
+    "TWordViwer", "TImageEnIO", "TImageEnView", "TImageEnProc", "TImageEnMIO",
+    "TCanvas", "TCustomCanvas", "TBitmap", "TCustomBitmap", "TFont", "TCustomFont",
+    "TObject", "TPersistent", "TComponent", "TGraphic",
+    "TStream", "TFileStream", "TMemoryStream", "THandleStream",
+    "TStringList", "TStrings",
+    "T7zArchive", "T7zPlugin", "T7zInArchive", "T7zOutArchive",
 )
 SLOTS = tuple(range(0x00, 0x300, 4))
 VMT_SELF = -88
+VMT_INTF_TABLE = -84
 VMT_CLASSNAME = -56
 VMT_INSTANCESIZE = -52
 VMT_PARENT = -48
@@ -90,25 +98,26 @@ def main():
     blob = src.read_bytes()
     pe = pefile.PE(data=blob, fast_load=False)
     hit = find_td32(blob)
-    if not hit:
-        raise SystemExit("TD32 debug signature not found")
-    base, end, directory, _ = hit
-    _, names, modules, procedures = parse_td32(blob, base, end, directory)
     by_va = {}
     proc_ranges = []
-    for p in procedures:
-        if not (1 <= p["segment"] <= len(pe.sections)):
-            continue
-        sec = pe.sections[p["segment"] - 1]
-        mod = modules.get(p["module"])
-        seg = next((x for x in mod[1] if x[0] == p["segment"]), None) if mod else None
-        if not seg:
-            continue
-        _, _, segbase, segsize = seg
-        if segbase <= p["offset"] < segbase + segsize and p["offset"] < sec.SizeOfRawData:
-            va = pe.OPTIONAL_HEADER.ImageBase + sec.VirtualAddress + p["offset"]
-            by_va.setdefault(va, []).append(p["name"])
-            proc_ranges.append((va, va + p["size"], p["name"]))
+    td32_status = "not present; raw VMT and slot addresses only"
+    if hit:
+        base, end, directory, _ = hit
+        _, names, modules, procedures = parse_td32(blob, base, end, directory)
+        td32_status = "available"
+        for p in procedures:
+            if not (1 <= p["segment"] <= len(pe.sections)):
+                continue
+            sec = pe.sections[p["segment"] - 1]
+            mod = modules.get(p["module"])
+            seg = next((x for x in mod[1] if x[0] == p["segment"]), None) if mod else None
+            if not seg:
+                continue
+            _, _, segbase, segsize = seg
+            if segbase <= p["offset"] < segbase + segsize and p["offset"] < sec.SizeOfRawData:
+                va = pe.OPTIONAL_HEADER.ImageBase + sec.VirtualAddress + p["offset"]
+                by_va.setdefault(va, []).append(p["name"])
+                proc_ranges.append((va, va + p["size"], p["name"]))
 
     md = Cs(CS_ARCH_X86, CS_MODE_32)
     imports_by_iat = {}
@@ -191,8 +200,8 @@ def main():
 
     lines = ["# Delphi VMT slot resolution", "",
              "- PE32 Delphi package; VMT slots are 32-bit method pointers.",
-             "- Candidate discovery: Delphi 2009+ Win32 layout: class name at VMT-0x38, instance size at VMT-0x34, parent at VMT-0x30; self pointer at VMT-0x58.",
-             "- Requested slot offsets are byte offsets from the VMT base.", ""]
+             "- Candidate discovery: Delphi 2009+ Win32 layout: class name at VMT-0x38, instance size at VMT-0x34, parent header at VMT-0x30; self pointer at VMT-0x58. Parent header class name is at parent+0x20.",
+             "- Requested slot offsets are byte offsets from the VMT base.", "", f"- TD32 debug data: {td32_status}", ""]
     for cls in TARGET_CLASSES:
         needle = bytes([len(cls)]) + cls.encode("ascii")
         positions = []
@@ -233,18 +242,30 @@ def main():
             continue
         for vmt_va, vmt_raw, self_ok, instsize, parent in sorted(uniq.values()):
             parent_import = imports_by_iat.get(parent)
+            # Delphi vmtParent points to the parent's VMT header (method-table
+            # base - 0x58), so its class-name pointer is at header + 0x20.
+            parent_header_name_value = read_u32_va(parent + 0x20) if parent else None
+            parent_header_name_field = normalize_image_pointer(parent_header_name_value)
+            parent_header_name = shortstring_at_va(parent_header_name_field) if parent_header_name_field else None
+            # Retain the older method-table-base interpretation as a fallback
+            # for package-specific import proxies and nonstandard tables.
             parent_name_value = read_u32_va(parent + VMT_CLASSNAME) if parent else None
             parent_name_field = normalize_image_pointer(parent_name_value)
             parent_name = shortstring_at_va(parent_name_field) if parent_name_field else None
-            parent_note = f" ({parent_name})" if parent_name else (
-                f" (imported parent: {parent_import})" if parent_import else ""
-            )
-            if parent_name_field and not parent_name:
-                name_raw = va_to_raw(pe, parent_name_field)
+            if parent_header_name:
+                parent_note = f" (parent header class: {parent_header_name}; method-table base 0x{(parent + 0x58):08X})"
+            elif parent_name:
+                parent_note = f" ({parent_name})"
+            elif parent_import:
+                parent_note = f" (imported parent: {parent_import})"
+            else:
+                parent_note = ""
+            if not parent_header_name and not parent_name and parent_header_name_field:
+                name_raw = va_to_raw(pe, parent_header_name_field)
                 if name_raw is not None:
                     sample = blob[name_raw:name_raw + 24]
-                    parent_note = f" (class-name target 0x{parent_name_field:08X}, bytes={sample.hex(' ')})"
-            elif parent_name_value and not parent_name_field:
+                    parent_note = f" (parent-header class-name target 0x{parent_header_name_field:08X}, bytes={sample.hex(' ')})"
+            elif not parent_header_name and not parent_name and parent_name_value and not parent_name_field:
                 parent_note = f" (class-name stored=0x{parent_name_value:08X}, unresolved)"
             vmt_sec = section_for_va(pe, vmt_va)
             name_field_va = vmt_va + VMT_CLASSNAME
@@ -261,6 +282,81 @@ def main():
                       f"- Self pointer matches VMT: {'yes' if self_ok else 'no'}",
                       f"- Instance size: 0x{instsize:X}",
                       f"- Parent VMT: 0x{parent:08X}" + parent_note]
+            # Delphi interface table: DWORD count followed by 28-byte entries
+            # (IID[16], interface VTable[4], ImplGetter[4], ImplGetterCode[4]).
+            intf_table = read_u32_va(vmt_va + VMT_INTF_TABLE)
+            intf_raw = va_to_raw(pe, intf_table) if intf_table else None
+            if intf_raw is None:
+                lines.append("- Interface table: none/unmapped")
+            else:
+                entry_count = u32(blob, intf_raw)
+                lines.append(f"- Interface table: 0x{intf_table:08X}; entries={entry_count}")
+                if 0 < entry_count <= 64:
+                    for intf_index in range(entry_count):
+                        entry = intf_raw + 4 + intf_index * 28
+                        if entry + 28 > len(blob):
+                            lines.append(f"  - Interface entry {intf_index}: truncated")
+                            break
+                        iid = blob[entry:entry + 16].hex()
+                        interface_vtable = u32(blob, entry + 16)
+                        impl_getter = u32(blob, entry + 20)
+                        impl_getter_code = u32(blob, entry + 24)
+                        lines.append(
+                            f"  - Interface entry {intf_index}: IID={iid}; "
+                            f"vtable=0x{interface_vtable:08X}; "
+                            f"implGetter=0x{impl_getter:08X}; "
+                            f"implGetterCode=0x{impl_getter_code:08X}"
+                        )
+                        interface_raw = va_to_raw(pe, interface_vtable)
+                        if interface_raw is None:
+                            lines.append("    - Interface vtable is not mapped to raw data")
+                            continue
+                        for method_index in range(128):
+                            method_offset = interface_raw + method_index * 4
+                            if method_offset + 4 > len(blob):
+                                break
+                            method_va = u32(blob, method_offset)
+                            method_raw = va_to_raw(pe, method_va)
+                            method_names = by_va.get(method_va, [])
+                            if not method_names:
+                                method_names = [
+                                    name for start, finish, name in proc_ranges
+                                    if start <= method_va < finish
+                                ]
+                            resolved = None
+                            if method_raw is not None and blob[method_raw] == 0xE9:
+                                displacement = struct.unpack_from("<i", blob, method_raw + 1)[0]
+                                destination = (method_va + 5 + displacement) & 0xFFFFFFFF
+                                resolved_names = by_va.get(destination, [])
+                                if not resolved_names:
+                                    resolved_names = [
+                                        name for start, finish, name in proc_ranges
+                                        if start <= destination < finish
+                                    ]
+                                if resolved_names:
+                                    resolved = f"jmp 0x{destination:08X} ({', '.join(resolved_names)})"
+                                else:
+                                    resolved = f"jmp 0x{destination:08X}"
+                            elif method_raw is not None and blob[method_raw:method_raw + 2] == b"\xFF\x25":
+                                iat_va = u32(blob, method_raw + 2)
+                                resolved = f"jmp [0x{iat_va:08X}]"
+                            if method_index < 3 or method_index in (13, 44, 89) or method_names or resolved:
+                                suffix = f"; {', '.join(method_names)}" if method_names else ""
+                                if resolved:
+                                    suffix += f"; {resolved}"
+                                lines.append(
+                                    f"    - VTable slot {method_index} (+0x{method_index * 4:X}): "
+                                    f"0x{method_va:08X}{suffix}"
+                                )
+                                if method_index in (13, 44, 89) and method_raw is not None:
+                                    slot_code = blob[method_raw:method_raw + 32]
+                                    slot_insns = list(md.disasm(slot_code, method_va))
+                                    for ins in slot_insns[:8]:
+                                        lines.append(
+                                            f"      - 0x{ins.address:08X}: {ins.mnemonic} {ins.op_str}"
+                                        )
+                else:
+                    lines.append("  - Entry count outside safety bound; table not expanded")
             for slot in SLOTS:
                 slot_raw = va_to_raw(pe, vmt_va + slot)
                 if slot_raw is None or slot_raw + 4 > len(blob):

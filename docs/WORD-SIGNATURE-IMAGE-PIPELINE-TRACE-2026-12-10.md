@@ -55,20 +55,25 @@ The latest trace adds the following concrete behavior:
    literal `+` to a space. `base64` uses the Base64 decoder. The Linux helper
    now implements these two verified modes and preserves each decoded segment
    as bytes without serializing those bytes into diagnostics.
-5. The native image path rejects decoded segments shorter than 1024 bytes,
-   writes accepted segments to temporary JPG files through
-   `PrintWordDoc`, and then processes them through `ProcessWords` /
-   ImageEn before field filling.
-6. `FillTextField` dispatches image MIME types to `FillImageField`.
-   `FillImageField` writes the resulting path through the
-   `TDocumentCProperty` custom-property mapping when available, otherwise
-   through `Field.Result.Text`. This is field-result/custom-property
-   substitution; the focused trace did **not** establish a direct
+5. The native image path rejects decoded segments shorter than 1024 bytes.
+   The corrected path trace establishes that each decoded segment is a
+   path/name string consumed by `IG_load_file(path)`, not raw image bytes to
+   be written as a temporary JPG. `ProcessWords` then performs the
+   DPI-aware caption rasterization and saves the generated captioned image
+   as JPEG. The path producer, source-file staging location and lifetime
+   remain unresolved.
+6. `FillTextField` dispatches to `FillImageField` for an empty descriptor
+   and when the descriptor type compares equal to `text/plain`; a non-empty,
+   non-`text/plain` descriptor skips that call. `FillImageField` has separate
+   custom-document-property and Word Field/Result paths, and can write a
+   supplied image path through the `TDocumentCProperty` mapping or
+   `Field.Result.Text`. This is not the `AddImagesToDoc`/`GetCaptionItemFont`
+   open-time image pipeline and is not proof of direct inline-picture
+   insertion. The focused trace did **not** establish an
    `InlineShapes.AddPicture` or `Document.Range` insertion call. The
    `TWordDocument.Range` wrappers inspected in this trace had no direct
-   callers. Therefore the Linux implementation must not assume a direct
-   picture-insertion API until the Writer marker/anchor evidence confirms the
-   equivalent target.
+   callers. Therefore the Linux implementation must not treat this helper as
+   the missing signature-picture insertion routine.
 7. `GetDocFieldName` calls `FillPrintOptionForm` and
    `FillPrintDocFields`, then enumerates keys in the native
    `TDocumentCProperty` dictionary. Presence of the exact key `RtlDate`
@@ -122,10 +127,12 @@ Observed control flow:
    viewer's `+0xF4` sign-data value for that case. It splits the data into
    segments, sends each segment through the native field-value decoder, and
    rejects decoded segments shorter than `0x400` (1,024) bytes.
-5. Each accepted segment is written to a temporary `.jpg` file by the
-   `Createtiff.PrintWordDoc` routine. Despite the historical unit/procedure
-   name, the traced body creates a `.jpg` file and writes the supplied image
-   bytes; this routine is not a Word-to-TIFF conversion.
+5. Each accepted decoded segment is a path/name string passed to
+   `IG_load_file(path)`; it is not raw image-file bytes and must not be
+   written directly to a temporary `.jpg`. The generated captioned output is
+   a separate stage: `ProcessWords` resizes the bitmap canvas, sets output
+   DPI, and saves JPEG through `TImageEnIO.SaveToFileJpeg`. The source path
+   producer and file lifetime remain unresolved.
 
 The native trace also contains explicit messages for invalid image-buffer
 length, created-image count, missing image files, and successful image-add

@@ -21,6 +21,7 @@ from emwat_linux.bridge import BridgeResponse
 from emwat_linux.protocol import WORD_RESPONSE_CONTENT_TYPE
 
 from emwat_linux.editword_request import EditWordDocumentRequest
+from emwat_linux.image_mapping import inspect_word_image_mapping
 from emwat_linux.libreoffice_adapter import LibreOfficeAdapter, _CFB_SIGNATURE, _OfficeHandle, _stop_process
 from emwat_linux.recovery_store import RecoverySnapshotStore, RecoveryStoreError
 from emwat_linux.office_adapter import CloseDisposition
@@ -1647,6 +1648,1325 @@ class LibreOfficeIntegrationTests(unittest.TestCase):
         finally:
             if handle.process.poll() is None:
                 adapter._cleanup(handle)
+
+
+    def test_insert_inline_graphic_at_named_docproperty_field_result_end(self):
+
+        archive = io.BytesIO()
+        with zipfile.ZipFile(archive, "w", zipfile.ZIP_DEFLATED) as docx:
+            docx.writestr(
+                "[Content_Types].xml",
+                '<?xml version="1.0" encoding="UTF-8"?>'
+                '<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">'
+                '<Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>'
+                '<Default Extension="xml" ContentType="application/xml"/>'
+                '<Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/>'
+                '<Override PartName="/docProps/custom.xml" ContentType="application/vnd.openxmlformats-officedocument.custom-properties+xml"/>'
+                '</Types>',
+            )
+            docx.writestr(
+                "_rels/.rels",
+                '<?xml version="1.0" encoding="UTF-8"?>'
+                '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">'
+                '<Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/>'
+                '<Relationship Id="rId2" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/custom-properties" Target="docProps/custom.xml"/>'
+                '</Relationships>',
+            )
+            docx.writestr(
+                "word/document.xml",
+                '<?xml version="1.0" encoding="UTF-8"?>'
+                '<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main">'
+                '<w:body><w:p><w:r><w:t>Before signature </w:t></w:r>'
+                '<w:r><w:fldChar w:fldCharType="begin"/></w:r>'
+                '<w:r><w:instrText xml:space="preserve"> DOCPROPERTY SignOfSenderEnd \\* MERGEFORMAT </w:instrText></w:r>'
+                '<w:r><w:fldChar w:fldCharType="separate"/></w:r>'
+                '<w:r><w:t>image-placeholder</w:t></w:r>'
+                '<w:r><w:fldChar w:fldCharType="end"/></w:r>'
+                '<w:r><w:t> after signature</w:t></w:r></w:p>'
+                '<w:sectPr/></w:body></w:document>',
+            )
+            docx.writestr(
+                "docProps/custom.xml",
+                '<?xml version="1.0" encoding="UTF-8"?>'
+                '<Properties xmlns="http://schemas.openxmlformats.org/officeDocument/2006/custom-properties" '
+                'xmlns:vt="http://schemas.openxmlformats.org/officeDocument/2006/docPropsVTypes">'
+                '<property fmtid="{D5CDD505-2E9C-101B-9397-08002B2CF9AE}" pid="2" name="SignOfSenderEnd">'
+                '<vt:lpwstr>image-placeholder</vt:lpwstr></property></Properties>',
+            )
+
+        config = WordDocumentConfig(
+            root_attributes={"status": "edit"},
+            permissions={},
+            settings=(),
+            fields=(),
+            optional_attributes=(),
+            requested_types=(),
+        )
+        request = EditWordDocumentRequest(
+            config=config,
+            document_bytes=archive.getvalue(),
+            sign_data_text="",
+            extra_parameters={},
+        )
+        with tempfile.TemporaryDirectory(prefix="emwat-signature-anchor-") as directory:
+            png_path = Path(directory) / "signature.png"
+            png_path.write_bytes(base64.b64decode(
+                "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII="
+            ))
+            adapter = LibreOfficeAdapter(
+                headless=True,
+                connect_timeout_seconds=30,
+                close_timeout_seconds=15,
+            )
+            handle = adapter.open_document(
+                request, on_modified=lambda: 1, on_saved=lambda: None
+            )
+            try:
+                fields = handle.document.getTextFields().createEnumeration()
+                target = None
+                while fields.hasMoreElements():
+                    candidate = fields.nextElement()
+                    if (
+                        "com.sun.star.text.TextField.DocInfo.Custom"
+                        in tuple(candidate.getSupportedServiceNames())
+                        and candidate.getPropertyValue("Name") == "SignOfSenderEnd"
+                    ):
+                        target = candidate
+                        break
+                self.assertIsNotNone(target, "named_docproperty_field_not_imported")
+                anchor = target.getAnchor()
+                self.assertIsNotNone(anchor, "named_docproperty_field_anchor_missing")
+                before = adapter.inspect_document(handle)
+                field_before = next(
+                    item for item in before.text_fields
+                    if item.custom_property_name == "SignOfSenderEnd"
+                )
+                self.assertTrue(field_before.anchor_present)
+
+                self.assertIsNotNone(field_before.anchor_start_offset)
+                self.assertIsNotNone(field_before.anchor_text_length_chars)
+                insertion = adapter.insert_writer_graphic_at_docproperty_result_end(
+                    handle,
+                    "SignOfSenderEnd",
+                    png_path,
+                    width=1000,
+                    height=1000,
+                )
+                expected_field_end = (
+                    field_before.anchor_start_offset
+                    + field_before.anchor_text_length_chars
+                )
+                self.assertEqual(
+                    insertion.expected_anchor_offset,
+                    expected_field_end,
+                )
+                self.assertEqual(
+                    insertion.inserted_anchor_offset,
+                    expected_field_end,
+                )
+                self.assertTrue(insertion.graphic_name)
+
+                after = adapter.inspect_document(handle)
+                self.assertEqual(len(after.graphic_object_details), 1)
+                inserted = next(
+                    item for item in after.graphic_object_details
+                    if item.name == insertion.graphic_name
+                )
+                self.assertTrue(inserted.anchor_present)
+                self.assertEqual(inserted.anchor_type, "AS_CHARACTER")
+                self.assertTrue(inserted.visible)
+                self.assertTrue(inserted.graphic_data_available)
+                self.assertEqual(
+                    inserted.anchor_start_offset,
+                    field_before.anchor_start_offset + field_before.anchor_text_length_chars,
+                    "graphic_not_inserted_at_named_field_result_end",
+                )
+                self.assertIn(
+                    "SignOfSenderEnd",
+                    tuple(
+                        item.custom_property_name
+                        for item in after.text_fields
+                        if item.custom_property_name is not None
+                    ),
+                )
+                field_after = next(
+                    item for item in after.text_fields
+                    if item.custom_property_name == "SignOfSenderEnd"
+                )
+                self.assertEqual(
+                    field_after.anchor_start_offset,
+                    field_before.anchor_start_offset,
+                )
+                self.assertEqual(
+                    field_after.anchor_text_length_chars,
+                    field_before.anchor_text_length_chars,
+                )
+
+                # Exercise the production replacement primitive on the
+                # existing graphic: it must change the payload without
+                # moving the imported Word picture away from the field end.
+                from emwat_linux.word_assets import (
+                    WriterGraphicUpdate,
+                    apply_writer_graphic_updates,
+                )
+                replacement_payload = base64.b64decode(
+                    "iVBORw0KGgoAAAANSUhEUgAAAHgAAAAoCAIAAAC6iKlyAAAAZElEQVR4nO3QAQkAIADAMEMYzLAGtIXCHTzA2Zhr60Lj+cEngQbdCjToVqBBtwINuhVo0K1Ag24FGnQr0KBbgQbdCjToVqBBtwINuhVo0K1Ag24FGnQr0KBbgQbdCjToVqBBtzrNcIMtKeWPjwAAAABJRU5ErkJggg=="
+                )
+                updated_names = apply_writer_graphic_updates(
+                    handle.document,
+                    (
+                        WriterGraphicUpdate(
+                            field_index=0,
+                            field_id="SignOfSenderEnd",
+                            target_name=inserted.name,
+                            mimetype="image/png",
+                            data=replacement_payload,
+                            occurrence_index=0,
+                        ),
+                    ),
+                    Path(handle.work_dir) / "signature-assets",
+                )
+                self.assertEqual(updated_names, (inserted.name,))
+                after_update = adapter.inspect_document(handle)
+                updated_graphic = next(
+                    item for item in after_update.graphic_object_details
+                    if item.name == inserted.name
+                )
+                self.assertEqual(
+                    updated_graphic.anchor_start_offset,
+                    inserted.anchor_start_offset,
+                    "graphic_update_moved_existing_anchor",
+                )
+                self.assertTrue(updated_graphic.graphic_data_available)
+
+                handle.document.store()
+                handle.document.close(True)
+                adapter.wait_for_close(handle)
+                exported = adapter.export_final_document(handle)
+                reopened = adapter.open_document(
+                    EditWordDocumentRequest(
+                        config=config,
+                        document_bytes=exported,
+                        sign_data_text="",
+                        extra_parameters={},
+                    ),
+                    on_modified=lambda: 1,
+                    on_saved=lambda: None,
+                )
+                try:
+                    reopened_catalog = adapter.inspect_document(reopened)
+                    self.assertEqual(
+                        len(reopened_catalog.graphic_object_details),
+                        1,
+                        "inline_signature_graphic_lost_on_legacy_word_roundtrip",
+                    )
+                    self.assertTrue(
+                        reopened_catalog.graphic_object_details[0].graphic_data_available
+                    )
+                finally:
+                    if reopened.process.poll() is None:
+                        adapter._cleanup(reopened)
+            finally:
+                if handle.process.poll() is None:
+                    adapter._cleanup(handle)
+
+
+    def test_draw_uno_can_rasterize_signature_bitmap_with_rtl_caption(self):
+        # Feasibility gate only: this proves the installed LibreOffice renderer
+        # can composite an image and Persian RTL text into one JPEG. It is not
+        # wired into automatic signature materialization until native layout
+        # geometry and the Word-to-Writer occurrence mapping are proven.
+        # DejaVu Sans is only a CI fallback; this does not validate the optional
+        # Nazanin/Titr/Times New Roman font metrics or native ImageEn line layout.
+        archive = io.BytesIO()
+        with zipfile.ZipFile(archive, "w", zipfile.ZIP_DEFLATED) as docx:
+            docx.writestr(
+                "[Content_Types].xml",
+                '<?xml version="1.0" encoding="UTF-8"?>'
+                '<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">'
+                '<Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>'
+                '<Default Extension="xml" ContentType="application/xml"/>'
+                '<Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/>'
+                '</Types>',
+            )
+            docx.writestr(
+                "_rels/.rels",
+                '<?xml version="1.0" encoding="UTF-8"?>'
+                '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">'
+                '<Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/>'
+                '</Relationships>',
+            )
+            docx.writestr(
+                "word/document.xml",
+                '<?xml version="1.0" encoding="UTF-8"?>'
+                '<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main">'
+                '<w:body><w:p><w:r><w:t>signature rasterizer fixture</w:t></w:r></w:p>'
+                '<w:sectPr/></w:body></w:document>',
+            )
+
+        config = WordDocumentConfig(
+            root_attributes={"status": "edit"},
+            permissions={},
+            settings=(),
+            fields=(),
+            optional_attributes=(),
+            requested_types=(),
+        )
+        request = EditWordDocumentRequest(
+            config=config,
+            document_bytes=archive.getvalue(),
+            sign_data_text="",
+            extra_parameters={},
+        )
+        with tempfile.TemporaryDirectory(prefix="emwat-signature-draw-rasterizer-") as directory:
+            adapter = LibreOfficeAdapter(
+                headless=True,
+                connect_timeout_seconds=30,
+                close_timeout_seconds=15,
+            )
+            handle = adapter.open_document(
+                request, on_modified=lambda: 1, on_saved=lambda: None
+            )
+            draw_document = None
+            try:
+                import uno
+
+                draw_document = handle.desktop.loadComponentFromURL(
+                    "private:factory/sdraw", "_blank", 0, ()
+                )
+                self.assertIsNotNone(draw_document, "draw_document_not_created")
+                page = draw_document.getDrawPages().getByIndex(0)
+                # 20,108 x 6,879 hundredths of a millimetre exports to
+                # 760 x 260 pixels at LibreOffice's 96-DPI default.
+                page.Width = 20108
+                page.Height = 6879
+
+                svg_path = Path(directory) / "signature-source.svg"
+                svg_path.write_text(
+                    '<svg xmlns="http://www.w3.org/2000/svg" width="520" height="180" viewBox="0 0 520 180">'
+                    '<path d="M18 130 C55 8 92 168 140 72 S235 12 275 112 S390 18 500 92" '
+                    'fill="none" stroke="#000" stroke-width="6" stroke-linecap="round"/>'
+                    '</svg>',
+                    encoding="utf-8",
+                )
+                provider = handle.context.ServiceManager.createInstanceWithContext(
+                    "com.sun.star.graphic.GraphicProvider", handle.context
+                )
+                graphic = provider.queryGraphic(
+                    (
+                        adapter._property(
+                            uno,
+                            "URL",
+                            uno.systemPathToFileUrl(str(svg_path)),
+                        ),
+                    )
+                )
+                self.assertIsNotNone(graphic, "signature_svg_not_loaded")
+
+                image_shape = draw_document.createInstance(
+                    "com.sun.star.drawing.GraphicObjectShape"
+                )
+                image_shape.Graphic = graphic
+                image_position = uno.createUnoStruct("com.sun.star.awt.Point")
+                image_position.X = 200
+                image_position.Y = 2200
+                image_size = uno.createUnoStruct("com.sun.star.awt.Size")
+                image_size.Width = 13000
+                image_size.Height = 4500
+                image_shape.Position = image_position
+                image_shape.Size = image_size
+                page.add(image_shape)
+
+                caption = "امضای مدیر و مسئول دفتر"
+                text_shape = draw_document.createInstance(
+                    "com.sun.star.drawing.TextShape"
+                )
+                text_position = uno.createUnoStruct("com.sun.star.awt.Point")
+                text_position.X = 200
+                text_position.Y = 350
+                text_size = uno.createUnoStruct("com.sun.star.awt.Size")
+                text_size.Width = 19000
+                text_size.Height = 1300
+                text_shape.Position = text_position
+                text_shape.Size = text_size
+                page.add(text_shape)
+                text_shape.getText().setString(caption)
+                cursor = text_shape.getText().createTextCursor()
+                cursor.CharFontName = "DejaVu Sans"
+                cursor.CharHeight = 24
+                cursor.CharColor = 0
+                text_shape.ParaAdjust = uno.Enum(
+                    "com.sun.star.style.ParagraphAdjust", "RIGHT"
+                )
+                text_shape.WritingMode = 1  # RL_TB
+                text_shape.TextVerticalAdjust = 0  # TOP
+
+                self.assertEqual(text_shape.getText().getString(), caption)
+                self.assertEqual(page.getCount(), 2)
+
+                output_path = Path(directory) / "signature-composite.jpg"
+                draw_document.storeToURL(
+                    uno.systemPathToFileUrl(str(output_path)),
+                    (
+                        adapter._property(uno, "FilterName", "draw_jpg_Export"),
+                        adapter._property(uno, "Overwrite", True),
+                    ),
+                )
+                payload = output_path.read_bytes()
+                self.assertEqual(payload[:2], b"\xff\xd8")
+                self.assertGreater(len(payload), 2000)
+
+                # The Draw JPEG filter currently emits JFIF density at 96 DPI;
+                # native ImageEn output instead carries the source DPI.
+                jfif_density = None
+                jfif_offset = 2
+                while jfif_offset + 16 <= len(payload):
+                    if payload[jfif_offset] != 0xFF:
+                        jfif_offset += 1
+                        continue
+                    jfif_marker = payload[jfif_offset + 1]
+                    jfif_length = int.from_bytes(
+                        payload[jfif_offset + 2:jfif_offset + 4], "big"
+                    )
+                    if (
+                        jfif_marker == 0xE0
+                        and payload[jfif_offset + 4:jfif_offset + 9] == b"JFIF\x00"
+                    ):
+                        jfif_density = (
+                            payload[jfif_offset + 11],
+                            int.from_bytes(payload[jfif_offset + 12:jfif_offset + 14], "big"),
+                            int.from_bytes(payload[jfif_offset + 14:jfif_offset + 16], "big"),
+                        )
+                        break
+                    if jfif_length < 2:
+                        break
+                    jfif_offset += 2 + jfif_length
+                self.assertEqual(jfif_density, (1, 96, 96))
+
+                # Read JPEG SOF dimensions without adding an image dependency.
+                dimensions = None
+                offset = 2
+                while offset + 9 < len(payload):
+                    if payload[offset] != 0xFF:
+                        offset += 1
+                        continue
+                    marker = payload[offset + 1]
+                    if marker in (
+                        0xC0, 0xC1, 0xC2, 0xC3, 0xC5, 0xC6, 0xC7,
+                        0xC9, 0xCA, 0xCB, 0xCD, 0xCE, 0xCF,
+                    ):
+                        dimensions = (
+                            int.from_bytes(payload[offset + 7:offset + 9], "big"),
+                            int.from_bytes(payload[offset + 5:offset + 7], "big"),
+                        )
+                        break
+                    if marker in (0xD8, 0xD9):
+                        offset += 2
+                        continue
+                    segment_length = int.from_bytes(
+                        payload[offset + 2:offset + 4], "big"
+                    )
+                    if segment_length < 2:
+                        break
+                    offset += 2 + segment_length
+                self.assertEqual(dimensions, (760, 260))
+            finally:
+                if draw_document is not None:
+                    try:
+                        draw_document.close(True)
+                    except Exception:
+                        pass
+                if handle.process.poll() is None:
+                    adapter._cleanup(handle)
+
+
+    def test_inspect_text_frame_nested_field_and_graphic_without_values(self):
+        import uno
+
+        archive = io.BytesIO()
+        with zipfile.ZipFile(archive, "w", zipfile.ZIP_DEFLATED) as docx:
+            docx.writestr(
+                "[Content_Types].xml",
+                '<?xml version="1.0" encoding="UTF-8"?>'
+                '<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">'
+                '<Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>'
+                '<Default Extension="xml" ContentType="application/xml"/>'
+                '<Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/>'
+                '</Types>',
+            )
+            docx.writestr(
+                "_rels/.rels",
+                '<?xml version="1.0" encoding="UTF-8"?>'
+                '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">'
+                '<Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/>'
+                '</Relationships>',
+            )
+            docx.writestr(
+                "word/document.xml",
+                '<?xml version="1.0" encoding="UTF-8"?>'
+                '<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main">'
+                '<w:body><w:p><w:r><w:t>Frame host</w:t></w:r></w:p><w:sectPr/></w:body></w:document>',
+            )
+
+        config = WordDocumentConfig(
+            root_attributes={"status": "edit"},
+            permissions={},
+            settings=(),
+            fields=(),
+            optional_attributes=(),
+            requested_types=(),
+        )
+        request = EditWordDocumentRequest(
+            config=config,
+            document_bytes=archive.getvalue(),
+            sign_data_text="",
+            extra_parameters={},
+        )
+        with tempfile.TemporaryDirectory(prefix="emwat-text-frame-inventory-") as directory:
+            png_path = Path(directory) / "frame-image.png"
+            png_path.write_bytes(base64.b64decode(
+                "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII="
+            ))
+            adapter = LibreOfficeAdapter(
+                headless=True,
+                connect_timeout_seconds=30,
+                close_timeout_seconds=15,
+            )
+            handle = adapter.open_document(
+                request, on_modified=lambda: 1, on_saved=lambda: None
+            )
+            try:
+                document = handle.document
+                user_properties = document.getDocumentProperties().getUserDefinedProperties()
+                user_properties.addProperty("SignOfSignerStart0", 0, "start-value-0")
+                user_properties.addProperty("SignOfSignerEnd0", 0, "private-field-value")
+                user_properties.addProperty("SignOfSignerStart1", 0, "start-value-1")
+                user_properties.addProperty("SignOfSignerEnd1", 0, "private-field-value-1")
+                user_properties.addProperty("OtherFrameMarker", 0, "other-private-value")
+
+                frame = document.createInstance("com.sun.star.text.TextFrame")
+                frame.setPropertyValue("Width", 5000)
+                frame.setPropertyValue("Height", 3000)
+                frame.setPropertyValue(
+                    "AnchorType",
+                    uno.Enum("com.sun.star.text.TextContentAnchorType", "AT_PARAGRAPH"),
+                )
+                document_text = document.getText()
+                document_cursor = document_text.createTextCursor()
+                document_text.insertTextContent(document_cursor, frame, False)
+
+                frame_text = frame.getText()
+                frame_text.setString("same frame content")
+                def insert_custom_field(text_object, field_name):
+                    field = document.createInstance(
+                        "com.sun.star.text.TextField.DocInfo.Custom"
+                    )
+                    field.setPropertyValue("Name", field_name)
+                    cursor = text_object.createTextCursor()
+                    cursor.gotoEnd(False)
+                    text_object.insertTextContent(cursor, field, False)
+                    return field
+
+                def insert_frame_graphic(text_object):
+                    graphic = document.createInstance(
+                        "com.sun.star.text.TextGraphicObject"
+                    )
+                    graphic.setPropertyValue("GraphicURL", png_path.as_uri())
+                    graphic.setPropertyValue(
+                        "AnchorType",
+                        uno.Enum("com.sun.star.text.TextContentAnchorType", "AS_CHARACTER"),
+                    )
+                    graphic.setPropertyValue("Width", 1000)
+                    graphic.setPropertyValue("Height", 1000)
+                    cursor = text_object.createTextCursor()
+                    cursor.gotoEnd(False)
+                    text_object.insertTextContent(cursor, graphic, False)
+                    return graphic
+
+                insert_custom_field(frame_text, "SignOfSignerStart0")
+                insert_custom_field(frame_text, "SignOfSignerEnd0")
+                first_graphic = insert_frame_graphic(frame_text)
+                insert_custom_field(frame_text, "SignOfSignerStart1")
+                insert_custom_field(frame_text, "SignOfSignerEnd1")
+                second_graphic = insert_frame_graphic(frame_text)
+
+                # A second frame has identical text but a different field
+                # marker and no graphic. Its XText proxy must not be confused
+                # with the first frame's XText when UNO proxy equality is unavailable.
+                second_frame = document.createInstance("com.sun.star.text.TextFrame")
+                second_frame.setPropertyValue("Width", 5000)
+                second_frame.setPropertyValue("Height", 3000)
+                second_frame.setPropertyValue(
+                    "AnchorType",
+                    uno.Enum("com.sun.star.text.TextContentAnchorType", "AT_PARAGRAPH"),
+                )
+                second_frame_cursor = document.getText().createTextCursor()
+                document.getText().insertTextContent(second_frame_cursor, second_frame, False)
+                second_frame_text = second_frame.getText()
+                second_frame_text.setString("same frame content")
+                second_field = document.createInstance("com.sun.star.text.TextField.DocInfo.Custom")
+                second_field.setPropertyValue("Name", "OtherFrameMarker")
+                second_field_cursor = second_frame_text.createTextCursor()
+                second_field_cursor.gotoEnd(False)
+                second_frame_text.insertTextContent(second_field_cursor, second_field, False)
+
+                frame_name = frame.getName()
+                second_frame_name = second_frame.getName()
+                catalog = adapter.inspect_document(handle)
+                self.assertEqual(len(catalog.text_frame_details), 2)
+                frames_by_name = {item.name: item for item in catalog.text_frame_details}
+                inspected_frame = frames_by_name[frame_name]
+                other_frame = frames_by_name[second_frame_name]
+                self.assertEqual(len(inspected_frame.contained_text_fields), 4)
+                self.assertEqual(len(other_frame.contained_text_fields), 1)
+                self.assertEqual(len(inspected_frame.contained_graphic_objects), 2)
+                self.assertEqual(len(other_frame.contained_graphic_objects), 0)
+                self.assertEqual(
+                    {
+                        field.custom_property_name
+                        for field in inspected_frame.contained_text_fields
+                    },
+                    {
+                        "SignOfSignerStart0",
+                        "SignOfSignerEnd0",
+                        "SignOfSignerStart1",
+                        "SignOfSignerEnd1",
+                    },
+                )
+                self.assertEqual(
+                    other_frame.contained_text_fields[0].custom_property_name,
+                    "OtherFrameMarker",
+                )
+                mapping_xml = (
+                    "<word-document><fields>"
+                    "<field id='SignOfSignerStart0†SignOfSignerEnd0' mimetype='image/png'/>"
+                    "<field id='SignOfSignerStart1†SignOfSignerEnd1' mimetype='image/png'/>"
+                    "</fields></word-document>"
+                )
+                mapping_config = parse_word_config(
+                    base64.b64encode(mapping_xml.encode("utf-8")).decode("ascii")
+                )
+                mapping_report = inspect_word_image_mapping(mapping_config, catalog)
+                self.assertEqual(len(mapping_report.candidates), 2)
+                self.assertEqual(
+                    {item.match_kind for item in mapping_report.candidates},
+                    {"text_frame_field_end_anchor"},
+                )
+                self.assertEqual(
+                    {item.writer_text_frame_name for item in mapping_report.candidates},
+                    {frame_name},
+                )
+                candidates_by_member = {
+                    item.matched_member: item for item in mapping_report.candidates
+                }
+                graphics_by_name = {
+                    item.name: item for item in inspected_frame.contained_graphic_objects
+                }
+                self.assertEqual(
+                    set(candidates_by_member),
+                    {"SignOfSignerEnd0", "SignOfSignerEnd1"},
+                )
+                self.assertEqual(
+                    {
+                        member: candidate.writer_graphic_name
+                        for member, candidate in candidates_by_member.items()
+                    },
+                    {
+                        "SignOfSignerEnd0": first_graphic.getName(),
+                        "SignOfSignerEnd1": second_graphic.getName(),
+                    },
+                )
+                self.assertEqual(
+                    graphics_by_name[first_graphic.getName()].coincident_field_names,
+                    ("SignOfSignerEnd0",),
+                )
+                self.assertEqual(
+                    graphics_by_name[second_graphic.getName()].coincident_field_names,
+                    ("SignOfSignerEnd1",),
+                )
+                self.assertEqual(mapping_report.ambiguous_image_field_indices, ())
+                self.assertEqual(mapping_report.unmatched_image_field_indices, ())
+                self.assertTrue(
+                    all(
+                        field.relative_start_offset is not None
+                        for field in inspected_frame.contained_text_fields
+                    )
+                )
+                portion_diagnostics = []
+                paragraph_enumeration = frame_text.createEnumeration()
+                while paragraph_enumeration.hasMoreElements():
+                    paragraph = paragraph_enumeration.nextElement()
+                    portion_enumeration = paragraph.createEnumeration()
+                    while portion_enumeration.hasMoreElements():
+                        portion = portion_enumeration.nextElement()
+                        try:
+                            portion_type = portion.getPropertyValue("TextPortionType")
+                        except Exception:
+                            portion_type = "unavailable"
+                        portion_diagnostics.append(str(portion_type))
+                global_graphic_names = tuple(catalog.graphic_objects)
+                self.assertEqual(
+                    len(inspected_frame.contained_graphic_objects),
+                    2,
+                    msg=(
+                        f"portion_diagnostics={portion_diagnostics!r}; "
+                        f"global_graphic_names={global_graphic_names!r}"
+                    ),
+                )
+                for inspected_graphic in inspected_frame.contained_graphic_objects:
+                    self.assertTrue(inspected_graphic.graphic_data_available)
+                    self.assertIsNotNone(inspected_graphic.relative_start_offset)
+                    self.assertIsInstance(inspected_graphic.relative_start_offset, int)
+                self.assertNotIn("private-field-value", repr(inspected_frame))
+                self.assertNotIn(png_path.as_uri(), repr(inspected_frame))
+            finally:
+                adapter._cleanup(handle)
+
+    def test_two_signer_rtl_separators_block_partial_multi_segment_mapping(self):
+        import uno
+        from emwat_linux.image_mapping import inspect_word_image_mapping
+        from emwat_linux.word_config import parse_word_config
+
+        archive = io.BytesIO()
+        with zipfile.ZipFile(archive, "w", zipfile.ZIP_DEFLATED) as docx:
+            docx.writestr(
+                "[Content_Types].xml",
+                '<?xml version="1.0" encoding="UTF-8"?>'
+                '<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">'
+                '<Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>'
+                '<Default Extension="xml" ContentType="application/xml"/>'
+                '<Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/>'
+                '</Types>',
+            )
+            docx.writestr(
+                "_rels/.rels",
+                '<?xml version="1.0" encoding="UTF-8"?>'
+                '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">'
+                '<Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/>'
+                '</Relationships>',
+            )
+            docx.writestr(
+                "word/document.xml",
+                '<?xml version="1.0" encoding="UTF-8"?>'
+                '<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main">'
+                '<w:body><w:p><w:r><w:t>Frame host</w:t></w:r></w:p><w:sectPr/></w:body></w:document>',
+            )
+
+        config = WordDocumentConfig(
+            root_attributes={"status": "edit"},
+            permissions={},
+            settings=(),
+            fields=(),
+            optional_attributes=(),
+            requested_types=(),
+        )
+        request = EditWordDocumentRequest(
+            config=config,
+            document_bytes=archive.getvalue(),
+            sign_data_text="",
+            extra_parameters={},
+        )
+        with tempfile.TemporaryDirectory(prefix="emwat-rtl-multi-image-frame-") as directory:
+            png_path = Path(directory) / "frame-image.png"
+            png_path.write_bytes(base64.b64decode(
+                "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII="
+            ))
+            adapter = LibreOfficeAdapter(
+                headless=True,
+                connect_timeout_seconds=30,
+                close_timeout_seconds=15,
+            )
+            handle = adapter.open_document(
+                request, on_modified=lambda: 1, on_saved=lambda: None
+            )
+            try:
+                document = handle.document
+                user_properties = document.getDocumentProperties().getUserDefinedProperties()
+                user_properties.addProperty("SignOfSignerEnd0", 0, "private-field-value")
+                user_properties.addProperty("SignOfSignerEnd1", 0, "private-field-value-1")
+
+                frame = document.createInstance("com.sun.star.text.TextFrame")
+                frame.setPropertyValue("Width", 5000)
+                frame.setPropertyValue("Height", 3000)
+                frame.setPropertyValue(
+                    "AnchorType",
+                    uno.Enum("com.sun.star.text.TextContentAnchorType", "AT_PARAGRAPH"),
+                )
+                document_text = document.getText()
+                document_cursor = document_text.createTextCursor()
+                document_text.insertTextContent(document_cursor, frame, False)
+
+                frame_text = frame.getText()
+                frame_text.setString("synthetic native signature frame")
+                field = document.createInstance(
+                    "com.sun.star.text.TextField.DocInfo.Custom"
+                )
+                field.setPropertyValue("Name", "SignOfSignerEnd0")
+                field_cursor = frame_text.createTextCursor()
+                field_cursor.gotoEnd(False)
+                frame_text.insertTextContent(field_cursor, field, False)
+
+                def insert_graphic():
+                    graphic = document.createInstance(
+                        "com.sun.star.text.TextGraphicObject"
+                    )
+                    graphic.setPropertyValue("GraphicURL", png_path.as_uri())
+                    graphic.setPropertyValue(
+                        "AnchorType",
+                        uno.Enum("com.sun.star.text.TextContentAnchorType", "AS_CHARACTER"),
+                    )
+                    graphic.setPropertyValue("Width", 1000)
+                    graphic.setPropertyValue("Height", 1000)
+                    cursor = frame_text.createTextCursor()
+                    cursor.gotoEnd(False)
+                    frame_text.insertTextContent(cursor, graphic, False)
+                    return graphic
+
+                first_graphic = insert_graphic()
+                separator_cursor = frame_text.createTextCursor()
+                separator_cursor.gotoEnd(False)
+                frame_text.insertString(separator_cursor, " \u200f", False)
+                second_graphic = insert_graphic()
+
+                second_field = document.createInstance(
+                    "com.sun.star.text.TextField.DocInfo.Custom"
+                )
+                second_field.setPropertyValue("Name", "SignOfSignerEnd1")
+                second_field_cursor = frame_text.createTextCursor()
+                second_field_cursor.gotoEnd(False)
+                frame_text.insertTextContent(second_field_cursor, second_field, False)
+
+                third_graphic = insert_graphic()
+                second_separator_cursor = frame_text.createTextCursor()
+                second_separator_cursor.gotoEnd(False)
+                frame_text.insertString(second_separator_cursor, " \u200f", False)
+                fourth_graphic = insert_graphic()
+
+                frame_name = frame.getName()
+                catalog = adapter.inspect_document(handle)
+                inspected_frame = next(
+                    item for item in catalog.text_frame_details if item.name == frame_name
+                )
+                graphics_by_name = {
+                    item.name: item for item in inspected_frame.contained_graphic_objects
+                }
+                self.assertEqual(len(inspected_frame.contained_graphic_objects), 4)
+                self.assertEqual(
+                    graphics_by_name[first_graphic.getName()].coincident_field_names,
+                    ("SignOfSignerEnd0",),
+                )
+                self.assertEqual(
+                    graphics_by_name[second_graphic.getName()].coincident_field_names,
+                    (),
+                )
+                self.assertEqual(
+                    graphics_by_name[third_graphic.getName()].coincident_field_names,
+                    ("SignOfSignerEnd1",),
+                )
+                self.assertEqual(
+                    graphics_by_name[fourth_graphic.getName()].coincident_field_names,
+                    (),
+                )
+                self.assertEqual(frame_text.getString().count("\u200f"), 2)
+
+                mapping_xml = (
+                    "<word-document><fields>"
+                    "<field id='SignOfSignerStart0†SignOfSignerEnd0' mimetype='image/png'/>"
+                    "<field id='SignOfSignerStart1†SignOfSignerEnd1' mimetype='image/png'/>"
+                    "</fields></word-document>"
+                )
+                mapping_config = parse_word_config(
+                    base64.b64encode(mapping_xml.encode("utf-8")).decode("ascii")
+                )
+                mapping_report = inspect_word_image_mapping(mapping_config, catalog)
+                self.assertEqual(mapping_report.candidates, ())
+                self.assertEqual(mapping_report.ambiguous_image_field_indices, (0, 1))
+                self.assertEqual(mapping_report.unmatched_image_field_indices, ())
+                self.assertNotIn("private-field-value", repr(inspected_frame))
+                self.assertNotIn("private-field-value-1", repr(inspected_frame))
+                self.assertNotIn("\u200f", repr(inspected_frame))
+                self.assertNotIn(png_path.as_uri(), repr(inspected_frame))
+            finally:
+                adapter._cleanup(handle)
+
+    def test_import_cached_includepicture_graphic_at_named_docproperty_result_end(self):
+        from emwat_linux.image_mapping import inspect_word_image_mapping
+        from emwat_linux.word_config import parse_word_config
+
+        with tempfile.TemporaryDirectory(prefix="emwat-cached-includepicture-") as directory:
+            root = Path(directory)
+            import struct
+            import zlib
+
+            def png_pixel(red: int, green: int, blue: int) -> bytes:
+                def chunk(kind: bytes, data: bytes) -> bytes:
+                    body = kind + data
+                    return struct.pack(">I", len(data)) + body + struct.pack(
+                        ">I", zlib.crc32(body) & 0xFFFFFFFF
+                    )
+
+                return (
+                    b"\x89PNG\r\n\x1a\n"
+                    + chunk(b"IHDR", struct.pack(">IIBBBBB", 1, 1, 8, 2, 0, 0, 0))
+                    + chunk(b"IDAT", zlib.compress(b"\x00" + bytes((red, green, blue))))
+                    + chunk(b"IEND", b"")
+                )
+
+            # The imported cached graphic and replacement deliberately differ.
+            png_payload = png_pixel(0, 0, 255)
+            replacement_png_payload = png_pixel(255, 0, 0)
+            png_path = root / "signature.png"
+            png_path.write_bytes(png_payload)
+            image_uri = png_path.as_uri()
+
+            archive = io.BytesIO()
+            with zipfile.ZipFile(archive, "w", zipfile.ZIP_DEFLATED) as docx:
+                docx.writestr(
+                    "[Content_Types].xml",
+                    '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
+                    '<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">'
+                    '<Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>'
+                    '<Default Extension="xml" ContentType="application/xml"/>'
+                    '<Default Extension="png" ContentType="image/png"/>'
+                    '<Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/>'
+                    '<Override PartName="/docProps/custom.xml" ContentType="application/vnd.openxmlformats-officedocument.custom-properties+xml"/>'
+                    '</Types>',
+                )
+                docx.writestr(
+                    "_rels/.rels",
+                    '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
+                    '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">'
+                    '<Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/>'
+                    '<Relationship Id="rId2" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/custom-properties" Target="docProps/custom.xml"/>'
+                    '</Relationships>',
+                )
+                docx.writestr(
+                    "word/_rels/document.xml.rels",
+                    '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
+                    '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">'
+                    '<Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/image" Target="media/image1.png"/>'
+                    '</Relationships>',
+                )
+                docx.writestr(
+                    "word/media/image1.png",
+                    png_payload,
+                )
+                docx.writestr(
+                    "word/document.xml",
+                    '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
+                    '<w:document '
+                    'xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main" '
+                    'xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships" '
+                    'xmlns:wp="http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing" '
+                    'xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" '
+                    'xmlns:pic="http://schemas.openxmlformats.org/drawingml/2006/picture">'
+                    '<w:body><w:p>'
+                    '<w:r><w:t>Before </w:t></w:r>'
+                    '<w:r><w:fldChar w:fldCharType="begin"/></w:r>'
+                    '<w:r><w:instrText xml:space="preserve"> DOCPROPERTY SignOfSenderStart </w:instrText></w:r>'
+                    '<w:r><w:fldChar w:fldCharType="separate"/></w:r>'
+                    '<w:r><w:t>STA</w:t></w:r>'
+                    '<w:r><w:fldChar w:fldCharType="end"/></w:r>'
+                    '<w:r><w:fldChar w:fldCharType="begin"/></w:r>'
+                    '<w:r><w:instrText xml:space="preserve"> INCLUDEPICTURE "</w:instrText></w:r>'
+                    '<w:r><w:fldChar w:fldCharType="begin"/></w:r>'
+                    '<w:r><w:instrText xml:space="preserve"> DOCPROPERTY SignOfSenderEnd </w:instrText></w:r>'
+                    '<w:r><w:fldChar w:fldCharType="separate"/></w:r>'
+                    f'<w:r><w:t>{image_uri}</w:t></w:r>'
+                    '<w:r><w:fldChar w:fldCharType="end"/></w:r>'
+                    '<w:r><w:instrText xml:space="preserve">" \\d</w:instrText></w:r>'
+                    '<w:r><w:fldChar w:fldCharType="separate"/></w:r>'
+                    '<w:r><w:drawing><wp:inline>'
+                    '<wp:extent cx="1270000" cy="254000"/>'
+                    '<wp:docPr id="1" name="Picture 1"/>'
+                    '<wp:cNvGraphicFramePr><a:graphicFrameLocks noChangeAspect="1"/></wp:cNvGraphicFramePr>'
+                    '<a:graphic><a:graphicData uri="http://schemas.openxmlformats.org/drawingml/2006/picture">'
+                    '<pic:pic><pic:nvPicPr><pic:cNvPr id="0" name="signature.png"/><pic:cNvPicPr/></pic:nvPicPr>'
+                    '<pic:blipFill><a:blip r:embed="rId1"/><a:stretch><a:fillRect/></a:stretch></pic:blipFill>'
+                    '<pic:spPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="1270000" cy="254000"/></a:xfrm>'
+                    '<a:prstGeom prst="rect"/></pic:spPr></pic:pic>'
+                    '</a:graphicData></a:graphic></wp:inline></w:drawing></w:r>'
+                    '<w:r><w:fldChar w:fldCharType="end"/></w:r>'
+                    '<w:r><w:t> After</w:t></w:r>'
+                    '</w:p><w:sectPr/></w:body></w:document>',
+                )
+                docx.writestr(
+                    "docProps/custom.xml",
+                    '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
+                    '<Properties xmlns="http://schemas.openxmlformats.org/officeDocument/2006/custom-properties" '
+                    'xmlns:vt="http://schemas.openxmlformats.org/officeDocument/2006/docPropsVTypes">'
+                    '<property fmtid="{D5CDD505-2E9C-101B-9397-08002B2CF9AE}" pid="2" name="SignOfSenderStart">'
+                    '<vt:lpwstr>STA</vt:lpwstr></property>'
+                    f'<property fmtid="{{D5CDD505-2E9C-101B-9397-08002B2CF9AE}}" pid="3" name="SignOfSenderEnd">'
+                    f'<vt:lpwstr>{image_uri}</vt:lpwstr></property></Properties>',
+                )
+
+            config_xml = (
+                "<word-document status=\"edit\"><fields>"
+                "<field id='SignOfSenderStart†SignOfSenderEnd' "
+                "mimetype='image/png' paramId='signData' encryption='base64' separator='|'/>"
+                "</fields></word-document>"
+            )
+            config = parse_word_config(base64.b64encode(config_xml.encode()).decode())
+            request = EditWordDocumentRequest(
+                config=config,
+                document_bytes=archive.getvalue(),
+                sign_data_text="",
+                extra_parameters={},
+            )
+            adapter = LibreOfficeAdapter(
+                headless=True,
+                connect_timeout_seconds=30,
+                close_timeout_seconds=15,
+            )
+            handle = adapter.open_document(
+                request, on_modified=lambda: 1, on_saved=lambda: None
+            )
+            try:
+                catalog = adapter.inspect_document(handle)
+                end_field = next(
+                    item for item in catalog.text_fields
+                    if item.custom_property_name == "SignOfSenderEnd"
+                )
+                self.assertIsNotNone(end_field.anchor_start_offset)
+                self.assertIsNotNone(end_field.anchor_text_length_chars)
+                self.assertEqual(len(catalog.graphic_object_details), 1)
+                cached_graphic = catalog.graphic_object_details[0]
+                self.assertTrue(cached_graphic.anchor_present)
+                self.assertEqual(cached_graphic.anchor_type, "AS_CHARACTER")
+                self.assertTrue(cached_graphic.graphic_data_available)
+                self.assertEqual(
+                    cached_graphic.anchor_start_offset,
+                    end_field.anchor_start_offset + end_field.anchor_text_length_chars,
+                    "imported_cached_graphic_not_at_docproperty_result_end",
+                )
+
+                mapping = inspect_word_image_mapping(config, catalog)
+                self.assertEqual(len(mapping.candidates), 1)
+                self.assertEqual(mapping.candidates[0].matched_member, "SignOfSenderEnd")
+                self.assertEqual(
+                    mapping.candidates[0].match_kind,
+                    "twin_end_anchor_offset",
+                )
+                self.assertEqual(
+                    mapping.candidates[0].writer_graphic_name,
+                    cached_graphic.name,
+                )
+
+                # Exercise the actual imported cached INCLUDEPICTURE object,
+                # not a synthetic Writer graphic. The explicit target comes
+                # from this fixture's unique, measured field-result endpoint;
+                # it does not assert native signData occurrence equivalence.
+                from emwat_linux.word_assets import WriterGraphicUpdate
+
+                original_anchor = cached_graphic.anchor_start_offset
+                original_width = cached_graphic.width
+                original_height = cached_graphic.height
+                adapter.apply_writer_graphic_updates(
+                    handle,
+                    (
+                        WriterGraphicUpdate(
+                            field_index=0,
+                            field_id="SignOfSenderStart†SignOfSenderEnd",
+                            target_name=cached_graphic.name,
+                            mimetype="image/png",
+                            data=replacement_png_payload,
+                            occurrence_index=0,
+                        ),
+                    ),
+                )
+                def assert_replacement_media(document_handle, destination: Path) -> None:
+                    uno_runtime = adapter._uno_runtime()
+                    document_handle.document.storeToURL(
+                        destination.as_uri(),
+                        (
+                            adapter._property(uno_runtime, "FilterName", "Office Open XML Text"),
+                            adapter._property(uno_runtime, "Overwrite", True),
+                        ),
+                    )
+                    with zipfile.ZipFile(destination, "r") as exported_docx:
+                        media = tuple(
+                            exported_docx.read(name)
+                            for name in exported_docx.namelist()
+                            if name.startswith("word/media/")
+                        )
+                    self.assertIn(
+                        replacement_png_payload,
+                        media,
+                        "replacement_signature_payload_not_embedded",
+                    )
+                    # storeToURL exports a copy. Explicitly save the live
+                    # Writer document as well so the adapter's confirmed-save
+                    # listener captures the replacement into its MS Word 97
+                    # snapshot before close. setModified(True) alone is not a save.
+                    document_handle.document.setModified(True)
+                    document_handle.document.store()
+
+                assert_replacement_media(handle, root / "replacement-check.docx")
+                updated_catalog = adapter.inspect_document(handle)
+                updated_graphic = next(
+                    item for item in updated_catalog.graphic_object_details
+                    if item.name == cached_graphic.name
+                )
+                self.assertTrue(updated_graphic.graphic_data_available)
+                self.assertEqual(updated_graphic.anchor_start_offset, original_anchor)
+                self.assertEqual(updated_graphic.width, original_width)
+                self.assertEqual(updated_graphic.height, original_height)
+                # Some Writer builds expose the URL as write-only; the
+                # readable XGraphic payload and unchanged anchor/geometry are
+                # the portable post-update assertions.
+
+                # Persist the replacement and reopen the exported document.
+                handle.document.close(True)
+                adapter.wait_for_close(handle)
+                roundtrip_payload = adapter.export_final_document(handle)
+                self.assertTrue(roundtrip_payload.startswith(_CFB_SIGNATURE))
+
+                roundtrip_request = EditWordDocumentRequest(
+                    config=config,
+                    document_bytes=roundtrip_payload,
+                    sign_data_text="",
+                    extra_parameters={},
+                )
+                roundtrip_handle = adapter.open_document(
+                    roundtrip_request,
+                    on_modified=lambda: 1,
+                    on_saved=lambda: None,
+                )
+                try:
+                    assert_replacement_media(
+                        roundtrip_handle, root / "roundtrip-check.docx"
+                    )
+                    roundtrip_catalog = adapter.inspect_document(roundtrip_handle)
+                    self.assertEqual(len(roundtrip_catalog.graphic_object_details), 1)
+                    roundtrip_graphic = roundtrip_catalog.graphic_object_details[0]
+                    self.assertTrue(roundtrip_graphic.graphic_data_available)
+                    roundtrip_end_field = next(
+                        item for item in roundtrip_catalog.text_fields
+                        if item.custom_property_name == "SignOfSenderEnd"
+                    )
+                    self.assertEqual(
+                        roundtrip_graphic.anchor_start_offset,
+                        roundtrip_end_field.anchor_start_offset
+                        + roundtrip_end_field.anchor_text_length_chars,
+                        "cached_includepicture_anchor_changed_after_graphic_replacement",
+                    )
+                    roundtrip_handle.document.close(True)
+                    adapter.wait_for_close(roundtrip_handle)
+                    final_roundtrip = adapter.export_final_document(roundtrip_handle)
+                    self.assertTrue(final_roundtrip.startswith(_CFB_SIGNATURE))
+                finally:
+                    if roundtrip_handle.process.poll() is None:
+                        adapter._cleanup(roundtrip_handle)
+            finally:
+                if handle.process.poll() is None:
+                    adapter._cleanup(handle)
+
+
+    def test_two_signer_cached_includepicture_anchors_map_independently(self):
+        import base64
+        import struct
+        import zlib
+        from emwat_linux.image_mapping import inspect_word_image_mapping
+        from emwat_linux.word_config import parse_word_config
+
+        def png_pixel(red: int, green: int, blue: int) -> bytes:
+            def chunk(kind: bytes, data: bytes) -> bytes:
+                body = kind + data
+                return struct.pack(">I", len(data)) + body + struct.pack(
+                    ">I", zlib.crc32(body) & 0xFFFFFFFF
+                )
+            return (
+                b"\x89PNG\r\n\x1a\n"
+                + chunk(b"IHDR", struct.pack(">IIBBBBB", 1, 1, 8, 2, 0, 0, 0))
+                + chunk(b"IDAT", zlib.compress(b"\x00" + bytes((red, green, blue))))
+                + chunk(b"IEND", b"")
+            )
+
+        with tempfile.TemporaryDirectory(prefix="emwat-two-signer-cached-images-") as directory:
+            root = Path(directory)
+            image_payloads = (png_pixel(0, 0, 255), png_pixel(0, 255, 0))
+            image_paths = tuple(root / f"signature-{index}.png" for index in range(2))
+            for image_path, payload in zip(image_paths, image_payloads):
+                image_path.write_bytes(payload)
+            image_uris = tuple(image_path.as_uri() for image_path in image_paths)
+            archive = io.BytesIO()
+            with zipfile.ZipFile(archive, "w", zipfile.ZIP_DEFLATED) as docx:
+                docx.writestr(
+                    "[Content_Types].xml",
+                    '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
+                    '<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">'
+                    '<Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>'
+                    '<Default Extension="xml" ContentType="application/xml"/>'
+                    '<Default Extension="png" ContentType="image/png"/>'
+                    '<Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/>'
+                    '<Override PartName="/docProps/custom.xml" ContentType="application/vnd.openxmlformats-officedocument.custom-properties+xml"/>'
+                    '</Types>',
+                )
+                docx.writestr(
+                    "_rels/.rels",
+                    '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
+                    '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">'
+                    '<Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/>'
+                    '<Relationship Id="rId2" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/custom-properties" Target="docProps/custom.xml"/>'
+                    '</Relationships>',
+                )
+                docx.writestr(
+                    "word/_rels/document.xml.rels",
+                    '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
+                    '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">'
+                    '<Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/image" Target="media/image1.png"/>'
+                    '<Relationship Id="rId2" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/image" Target="media/image2.png"/>'
+                    '</Relationships>',
+                )
+                for index, payload in enumerate(image_payloads, start=1):
+                    docx.writestr(f"word/media/image{index}.png", payload)
+
+                def signature_paragraph(index: int) -> str:
+                    suffix = str(index)
+                    start_name = f"SignOfSignerStart{suffix}"
+                    end_name = f"SignOfSignerEnd{suffix}"
+                    relationship = f"rId{index + 1}"
+                    image_name = f"signature-{suffix}.png"
+                    return (
+                        '<w:p><w:r><w:t>Signer placeholder </w:t></w:r>'
+                        '<w:r><w:fldChar w:fldCharType="begin"/></w:r>'
+                        f'<w:r><w:instrText xml:space="preserve"> DOCPROPERTY {start_name} </w:instrText></w:r>'
+                        '<w:r><w:fldChar w:fldCharType="separate"/></w:r>'
+                        f'<w:r><w:t>START{suffix}</w:t></w:r>'
+                        '<w:r><w:fldChar w:fldCharType="end"/></w:r>'
+                        '<w:r><w:fldChar w:fldCharType="begin"/></w:r>'
+                        '<w:r><w:instrText xml:space="preserve"> INCLUDEPICTURE "</w:instrText></w:r>'
+                        '<w:r><w:fldChar w:fldCharType="begin"/></w:r>'
+                        f'<w:r><w:instrText xml:space="preserve"> DOCPROPERTY {end_name} </w:instrText></w:r>'
+                        '<w:r><w:fldChar w:fldCharType="separate"/></w:r>'
+                        f'<w:r><w:t>{image_uris[index]}</w:t></w:r>'
+                        '<w:r><w:fldChar w:fldCharType="end"/></w:r>'
+                        '<w:r><w:instrText xml:space="preserve">" \\d</w:instrText></w:r>'
+                        '<w:r><w:fldChar w:fldCharType="separate"/></w:r>'
+                        '<w:r><w:drawing><wp:inline>'
+                        '<wp:extent cx="1270000" cy="254000"/>'
+                        f'<wp:docPr id="{index + 1}" name="Picture {index + 1}"/>'
+                        '<wp:cNvGraphicFramePr><a:graphicFrameLocks noChangeAspect="1"/></wp:cNvGraphicFramePr>'
+                        '<a:graphic><a:graphicData uri="http://schemas.openxmlformats.org/drawingml/2006/picture">'
+                        f'<pic:pic><pic:nvPicPr><pic:cNvPr id="{index}" name="{image_name}"/><pic:cNvPicPr/></pic:nvPicPr>'
+                        f'<pic:blipFill><a:blip r:embed="{relationship}"/><a:stretch><a:fillRect/></a:stretch></pic:blipFill>'
+                        '<pic:spPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="1270000" cy="254000"/></a:xfrm>'
+                        '<a:prstGeom prst="rect"/></pic:spPr></pic:pic>'
+                        '</a:graphicData></a:graphic></wp:inline></w:drawing></w:r>'
+                        '<w:r><w:fldChar w:fldCharType="end"/></w:r>'
+                        '<w:r><w:t> End signer block</w:t></w:r></w:p>'
+                    )
+
+                docx.writestr(
+                    "word/document.xml",
+                    '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
+                    '<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main" '
+                    'xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships" '
+                    'xmlns:wp="http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing" '
+                    'xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" '
+                    'xmlns:pic="http://schemas.openxmlformats.org/drawingml/2006/picture">'
+                    '<w:body>' + signature_paragraph(0) + signature_paragraph(1)
+                    + '<w:sectPr/></w:body></w:document>',
+                )
+                custom_properties = [
+                    '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
+                    '<Properties xmlns="http://schemas.openxmlformats.org/officeDocument/2006/custom-properties" '
+                    'xmlns:vt="http://schemas.openxmlformats.org/officeDocument/2006/docPropsVTypes">'
+                ]
+                for index in range(2):
+                    suffix = str(index)
+                    custom_properties.extend((
+                        f'<property fmtid="{{D5CDD505-2E9C-101B-9397-08002B2CF9AE}}" pid="{2 + index * 2}" name="SignOfSignerStart{suffix}"><vt:lpwstr>START{suffix}</vt:lpwstr></property>',
+                        f'<property fmtid="{{D5CDD505-2E9C-101B-9397-08002B2CF9AE}}" pid="{3 + index * 2}" name="SignOfSignerEnd{suffix}"><vt:lpwstr>{image_uris[index]}</vt:lpwstr></property>',
+                    ))
+                custom_properties.append("</Properties>")
+                docx.writestr("docProps/custom.xml", "".join(custom_properties))
+
+            config_xml = (
+                "<word-document status='edit'><fields>"
+                "<field id='SignOfSignerStart0†SignOfSignerEnd0' mimetype='image/png' paramId='signData' encryption='base64' separator='|'/>"
+                "<field id='SignOfSignerStart1†SignOfSignerEnd1' mimetype='image/png' paramId='signData' encryption='base64' separator='|'/>"
+                "</fields></word-document>"
+            )
+            config = parse_word_config(base64.b64encode(config_xml.encode()).decode())
+            request = EditWordDocumentRequest(
+                config=config,
+                document_bytes=archive.getvalue(),
+                sign_data_text="",
+                extra_parameters={},
+            )
+            adapter = LibreOfficeAdapter(
+                headless=True,
+                connect_timeout_seconds=30,
+                close_timeout_seconds=15,
+            )
+            handle = adapter.open_document(
+                request, on_modified=lambda: 1, on_saved=lambda: None
+            )
+            try:
+                catalog = adapter.inspect_document(handle)
+                fields_by_name = {
+                    item.custom_property_name: item
+                    for item in catalog.text_fields
+                    if item.custom_property_name is not None
+                }
+                self.assertEqual(len(catalog.graphic_object_details), 2)
+                self.assertTrue(all(name in fields_by_name for name in (
+                    "SignOfSignerStart0", "SignOfSignerEnd0",
+                    "SignOfSignerStart1", "SignOfSignerEnd1",
+                )))
+                graphics_by_offset = {
+                    item.anchor_start_offset: item
+                    for item in catalog.graphic_object_details
+                }
+                self.assertEqual(len(graphics_by_offset), 2)
+                for index in range(2):
+                    end_field = fields_by_name[f"SignOfSignerEnd{index}"]
+                    self.assertIsNotNone(end_field.anchor_start_offset)
+                    self.assertIsNotNone(end_field.anchor_text_length_chars)
+                    expected_offset = (
+                        end_field.anchor_start_offset + end_field.anchor_text_length_chars
+                    )
+                    self.assertIn(expected_offset, graphics_by_offset)
+                mapping = inspect_word_image_mapping(config, catalog)
+                self.assertEqual(len(mapping.candidates), 2, repr(mapping))
+                self.assertEqual(
+                    {item.field_index for item in mapping.candidates}, {0, 1}
+                )
+                self.assertEqual(
+                    {item.match_kind for item in mapping.candidates},
+                    {"twin_end_anchor_offset"},
+                )
+                self.assertEqual(
+                    {item.matched_member for item in mapping.candidates},
+                    {"SignOfSignerEnd0", "SignOfSignerEnd1"},
+                )
+                self.assertEqual(
+                    len({item.writer_graphic_name for item in mapping.candidates}), 2
+                )
+                for candidate in mapping.candidates:
+                    end_field = fields_by_name[candidate.matched_member]
+                    expected_offset = (
+                        end_field.anchor_start_offset
+                        + end_field.anchor_text_length_chars
+                    )
+                    target_graphic = next(
+                        item for item in catalog.graphic_object_details
+                        if item.name == candidate.writer_graphic_name
+                    )
+                    self.assertEqual(
+                        target_graphic.anchor_start_offset,
+                        expected_offset,
+                        "technical_field_range_mapped_to_wrong_cached_graphic",
+                    )
+                # This proves only each technical twin range's cached Writer
+                # graphic anchor. It does not pair signData segments or infer
+                # which signer owns either payload.
+            finally:
+                if handle.process.poll() is None:
+                    adapter._cleanup(handle)
+
 
 
 if __name__ == "__main__":

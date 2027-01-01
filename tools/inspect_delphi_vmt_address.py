@@ -22,9 +22,25 @@ def va_raw(pe,va):
             if d<s.SizeOfRawData: return s.PointerToRawData+d
     return None
 def main():
-    if len(sys.argv)<3: raise SystemExit("usage: inspect_delphi_vmt_address.py <pe-file> <vmt-va> [output.md]")
+    if len(sys.argv)<3:
+        raise SystemExit(
+            "usage: inspect_delphi_vmt_address.py <pe-file> <vmt-va> "
+            "[output.md] [--slots=START:END]"
+        )
     path=pathlib.Path(sys.argv[1]); vmt=int(sys.argv[2],0)
-    out=pathlib.Path(sys.argv[3] if len(sys.argv)>3 else "bpl-analysis/EmwatMethods-vmt-address.md")
+    extra=sys.argv[3:]
+    output_arg=next((arg for arg in extra if not arg.startswith("--")), None)
+    slots_arg=next((arg for arg in extra if arg.startswith("--slots=")), None)
+    out=pathlib.Path(output_arg or "bpl-analysis/EmwatMethods-vmt-address.md")
+    slot_start,slot_end=(0,0x5C)
+    if slots_arg:
+        raw_range=slots_arg.split("=",1)[1]
+        try:
+            slot_start,slot_end=(int(part,0) for part in raw_range.split(":",1))
+        except (TypeError,ValueError):
+            raise SystemExit("--slots must be START:END, e.g. --slots=0xB0:0xD0")
+        if slot_start<0 or slot_end<slot_start or slot_start%4 or slot_end%4:
+            raise SystemExit("--slots bounds must be ordered non-negative 4-byte offsets")
     blob=path.read_bytes(); pe=pefile.PE(data=blob,fast_load=False)
     hit=find_td32(blob)
     names={}
@@ -67,9 +83,12 @@ def main():
         if table_va:
             table_raw = va_raw(pe, table_va)
             if table_raw is not None:
-                sample = blob[table_raw:table_raw + 512]
+                # Delphi field tables can contain dozens of entries; 512 bytes
+                # often truncates the later TWordViewer fields that carry the
+                # signature/configuration maps. Keep a larger bounded window.
+                sample = blob[table_raw:table_raw + 4096]
                 ascii_view = "".join(chr(x) if 32 <= x < 127 else "." for x in sample)
-                lines += ["", f"- {table_key} target bytes (first 512): {sample.hex(' ')}",
+                lines += ["", f"- {table_key} target bytes (first 4096): {sample.hex(' ')}",
                           f"- {table_key} ASCII view: {ascii_view}"]
                 if table_key == "Method-table field" and len(sample) >= 2:
                     count = struct.unpack_from("<H", sample, 0)[0]
@@ -99,8 +118,9 @@ def main():
             if n<=80 and raw+1+n<=len(blob):
                 decoded=blob[raw+1:raw+1+n].decode("ascii","replace")
             lines += ["",f"- Class-name target bytes: {sample.hex(' ')}",f"- Shortstring interpretation: {decoded or 'not a valid shortstring'}"]
-    lines += ["","## Leading VMT slots",""]
-    for off in range(0,0x60,4):
+    title="VMT slots" if slots_arg else "Leading VMT slots"
+    lines += ["",f"## {title}","",f"- Requested slot range: +0x{slot_start:02X} through +0x{slot_end:02X}",""]
+    for off in range(slot_start,slot_end+1,4):
         val=readva(vmt+off)
         if val is None: lines.append(f"- +0x{off:02X}: unmapped")
         else: lines.append(f"- +0x{off:02X}: 0x{val:08X} ({label(val)})")

@@ -75,11 +75,17 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          for target in 0x004A0148 0x004A017E 0x004A0C08; do
+          for target in 0x004A0148 0x004A017E 0x004A0C08 0x004A0BA8 0x004A0A68; do
             addr=${target#0x}
             python tools/trace_td32_procedure.py analysis-input/EmwatMethods.bpl1 "${target}" "almas-letter-trace/procedure-${addr}.md" --skip-data
             python tools/trace_td32_callers.py analysis-input/EmwatMethods.bpl1 "${target}" "almas-letter-trace/callers-${addr}.md"
           done
+          # Capture the exact CreateImageFile callsite and the helper's file-write
+          # arguments separately; this is the missing producer-side boundary for
+          # the letterImages input, not the independent signData path.
+          python tools/trace_pe_target.py analysis-input/EmwatMethods.bpl1 0x004A0BA8 almas-letter-trace/extended-004A0BA8-create-image-file.md 1800 ret
+          python tools/trace_pe_target.py analysis-input/EmwatMethods.bpl1 0x004A0A68 almas-letter-trace/extended-004A0A68-print-word-doc.md 1200 ret
+          python tools/trace_pe_range.py analysis-input/EmwatMethods.bpl1 0x004A0C80 0x004A0CC0 almas-letter-trace/create-image-file-callsite-004A0C96.md
           python tools/trace_pe_target.py analysis-input/EmwatMethods.bpl1 0x004A0148 almas-letter-trace/extended-004A0148.md 1800 ret
           python tools/trace_pe_target.py analysis-input/EmwatMethods.bpl1 0x004A017E almas-letter-trace/extended-004A017E.md 1800 ret
           python tools/trace_pe_target.py analysis-input/EmwatMethods.bpl1 0x004A0C08 almas-letter-trace/extended-004A0C08.md 1800 ret

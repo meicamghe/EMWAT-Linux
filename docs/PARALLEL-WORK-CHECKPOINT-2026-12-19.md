@@ -1,3 +1,7 @@
+> **Historical checkpoint — 2026-12-19:** This work log records the state at its date. The current authoritative branch/PR/CI and open-issue state is in [CURRENT-STATUS-2026-12-28.md](CURRENT-STATUS-2026-12-28.md).
+
+---
+
 # Latest engineering checkpoint — 2026-12-19 (authoritative)
 
 **State: integration candidate; not production-approved.** This section supersedes earlier head and test-status statements below.

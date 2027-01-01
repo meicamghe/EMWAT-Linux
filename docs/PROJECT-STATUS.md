@@ -1,3 +1,7 @@
+
+
+> **Current status authority (2026-12-31):** [Current consolidated status](docs/CURRENT-STATUS-2026-12-28.md) and [image-pipeline reconciliation](docs/IMAGE-PIPELINE-CROSSROUTE-RECONCILIATION-2026-12-31.md). This historical log is retained for chronology; do not read older “current” labels below as live status.
+
 # Historical project-status log
 
 > **Current status authority as of 2026-12-15:** [README](../README.md), [user acceptance register](USER-ACCEPTANCE-AND-OPEN-ISSUES-2026-12-13.md), [release acceptance matrix](RELEASE-ACCEPTANCE-MATRIX.md), and [repository-wide audit](REPOSITORY-WIDE-AUDIT-2026-12-15.md). This file preserves chronological evidence and older snapshots. Do not treat a historical heading, branch name, PR state or "current" label below as the live repository state without checking the current authority files and GitHub head.

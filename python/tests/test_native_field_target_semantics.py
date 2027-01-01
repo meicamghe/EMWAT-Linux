@@ -50,6 +50,35 @@ class NativeFillImageFieldDestinationTests(unittest.TestCase):
         with self.assertRaises(TypeError):
             native_fill_image_field_destination("X", ("ok", 3))
 
+    def test_ceremonial_recipient_and_cc_fields_follow_exact_property_presence(self):
+        for field_id in ("ReceiverCeremonialUnits", "ccReceiverCeremonialUnits"):
+            with self.subTest(field_id=field_id):
+                self.assertEqual(
+                    native_fill_image_field_destination(field_id, (field_id,)),
+                    "custom_document_properties",
+                )
+                self.assertEqual(
+                    native_fill_image_field_destination(field_id, ()),
+                    "field_result_text",
+                )
+
+    def test_sender_producer_and_signer_fields_do_not_use_recipient_exception(self):
+        for field_id in (
+            "LetterSenderName",
+            "LetterProducerName",
+            "LetterSignerPer0",
+            "SignNumberOfSigner0",
+        ):
+            with self.subTest(field_id=field_id):
+                self.assertEqual(
+                    native_fill_image_field_destination(field_id, (field_id,)),
+                    "custom_document_properties",
+                )
+                self.assertEqual(
+                    native_fill_image_field_destination(field_id, ()),
+                    "field_result_text",
+                )
+
 
 if __name__ == "__main__":
     unittest.main()

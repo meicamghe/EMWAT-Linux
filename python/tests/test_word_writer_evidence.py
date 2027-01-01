@@ -37,7 +37,7 @@ class WordWriterEvidenceReportTests(unittest.TestCase):
                     "<word-document status='edit'><permission role='editor'/>""<settings><setting name='readOnly'>false</setting><setting name='readOnly'>true</setting></settings>"
                     "<fields>"
                     "<field id='subject' mimetype='text/plain' encryption='urlencoded'>SECRET-TEXT</field>"
-                    "<field id='signature' mimetype='image/png' encryption='base64'>AQID</field>"
+                    "<field id='signature' fieldId='SignOfSender' mimetype='image/png' encryption='base64'>AQID</field>"
                     "<field id='signature' mimetype='image/png' paramId='signData'></field>""<field id='Subject' mimetype='TEXT/PLAIN'>OTHER-SECRET</field>"
                     "</fields>"
                     "<optional-attributes><attribute id='tokenizedReceivers' type='compInfo'>"
@@ -68,6 +68,8 @@ class WordWriterEvidenceReportTests(unittest.TestCase):
         self.assertEqual(report.fields[0].encoding, "urlencoded")
         self.assertTrue(report.fields[0].is_plain_text)
         self.assertTrue(report.fields[1].is_image)
+        self.assertEqual(report.fields[1].explicit_field_id, "SignOfSender")
+        self.assertIsNone(report.fields[0].explicit_field_id)
         self.assertEqual(report.fields[2].external_parameter, "signData")
         self.assertEqual(report.settings_names, ("readOnly", "readOnly"))
         self.assertEqual(tuple(item.attribute_id for item in report.optional_attributes), ("tokenizedReceivers", "tokenizedReceivers", "emptyValue"))

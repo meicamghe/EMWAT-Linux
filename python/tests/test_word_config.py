@@ -38,6 +38,30 @@ class WordConfigTests(unittest.TestCase):
         self.assertEqual(config.optional_attributes[0].content, "receiver%3D1")
         self.assertEqual(config.requested_types[0]["mimetype"], "application/msword")
 
+    def test_preserves_nested_caption_metadata_without_interpreting_it(self):
+        xml = (
+            '<word-document>'
+            '<optional-attributes><attribute id="caption-config">'
+            '<content><captions><caption fieldId="SignOfSender">'
+            '<signText>sender caption</signText></caption>'
+            '<caption fieldId="SignOfSigner0">'
+            '<signText>signer caption</signText></caption>'
+            '</captions></content></attribute></optional-attributes>'
+            '<extension><signText fieldId="SignOfSigner0">opaque</signText></extension>'
+            '</word-document>'
+        )
+        config = parse_word_config(encoded(xml))
+        optional = config.optional_attributes[0]
+        self.assertIn("<captions>", optional.content_xml)
+        self.assertIn('fieldId="SignOfSender"', optional.content_xml)
+        self.assertIn('fieldId="SignOfSigner0"', optional.content_xml)
+        self.assertIn("<signText>signer caption</signText>", optional.content_xml)
+        self.assertEqual(len(config.extension_sections_xml), 1)
+        self.assertIn('fieldId="SignOfSigner0"', config.extension_sections_xml[0])
+        self.assertNotIn("signer caption", repr(optional))
+        # Raw caption metadata remains opaque: this parser does not infer a
+        # segment-to-signer relationship from XML presence or ordering.
+
     def test_only_explicit_edit_status_is_editable(self):
         editable = parse_word_config(encoded('<word-document status="edit"/>'))
         self.assertTrue(editable.is_editable)

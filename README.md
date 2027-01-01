@@ -1,3 +1,11 @@
+# EMWAT Linux — current project status (2026-12-28)
+
+**Current authority:** [docs/CURRENT-STATUS-2026-12-28.md](docs/CURRENT-STATUS-2026-12-28.md). The remainder of this file contains the 2026-12-15 consolidated audit and later historical addenda; those snapshots are preserved for evidence but are not the live status source.
+
+**Current decision:** engineering candidate only; not production-approved. No final Linux package or release is authorized. Native Linux remains the product; Wine is not a runtime dependency.
+
+---
+
 # EMWAT-Linux
 
 بازسازی بومی EMWAT برای Linux با هدف حفظ گردش‌کار واقعی الماس گام از طریق LibreOffice Writer. هدف محصول فقط Linux است؛ Windows صرفاً مرجع تحلیل و سازگاری است.
@@ -19,6 +27,21 @@
 EMWAT واسط محلی بین اتوماسیون تحت وب الماس گام و برنامه‌های دسکتاپ کاربر است. گردش‌کار اصلی شناخته‌شده، دریافت اطلاعات و قالب نامه از الماس گام، بازکردن Word برای تکمیل/ویرایش نامه و بازگرداندن فایل پس از پایان کار به همان سامانه است. بعضی نامه‌ها نیز کاملاً تصویری‌اند؛ بنابراین قابلیت‌های اسکن و پردازش تصویر در دامنه پروژه باقی می‌مانند.
 
 جزئیات تأییدشده، شواهد فنی، موارد نامشخص و نقشه راه بازتنظیم‌شده در [تحلیل گردش‌کار واقعی EMWAT](docs/PRODUCT-WORKFLOW-ANALYSIS.md) ثبت شده‌اند.
+
+### معماری پردازش تصویر و امضا — دو مسیر مستقل
+
+در نقشه معماری عمومی، «تصویر» نباید یک زیرسامانه واحد و یکپارچه فرض شود. شواهد مهندسی معکوس فعلی دو مسیر مجزا را نشان می‌دهد:
+
+1. **تصویر امضا و متن امضا (signData / ProcessWords):** داده امضا از تنظیمات XML و مسیر GetCaptionItemFont دریافت و در فایل موقت درخواست‌محور مرحله‌بندی می‌شود؛ مسیر بومی مرجع سپس از رندر متنی روی bitmap/canvas و خروجی JPEG استفاده می‌کند. در نسخه Linux، مرحله‌بندی payload به‌تنهایی به معنی نمایش موفق تصویر در Writer نیست؛ اتصال قطعی هر segment به Range/InlineShape و anchor متناظر هنوز مرز باز اعتبارسنجی است.
+2. **تصاویر ضمیمه/بدنه نامه (letterImages):** مسیر مستقل CreateImageFile → PrintWordDoc در EmwatDocPrintHandlerUnit مجموعه تصاویر نامه را پردازش می‌کند. این مسیر نباید با rasterizer مربوط به signData ادغام یا جایگزین شود؛ نوع دقیق بعضی ورودی‌ها و معنای کامل مسیر/متدهای داخلی هنوز در حال بررسی است.
+
+هر دو مسیر در نهایت باید با چرخه عمر همان نامه و فضای موقت اختصاصی آن محدود بمانند؛ داده یا فایل موقت یک نامه نباید به نامه دیگر نشت کند. تا وقتی crosswalk هم‌سندِ XML، payload، Word Range/InlineShape و گرافیک Writer اثبات نشده، تغییر گرافیک Writer و انتساب هویت امضاکننده باید fail-closed باقی بماند.
+
+- [قرارداد rasterizer و تفکیک signData از letterImages](docs/WORD-SIGNTEXT-RASTERIZER-AND-DIRECTION-CONTRACT-2026-12-29.md)
+- [ردیابی تکمیلی مسیر تصویر امضا و مرز درج Word](docs/WORD-NATIVE-SIGNATURE-IMAGE-TRACE-ADDENDUM-2026-12-26.md)
+- [اختلاف getter/setter ویژگی XML به نام FieldId](docs/WORD-XML-FIELDID-GETTER-SETTER-MISMATCH-2026-12-26.md)
+
+نقشه GitDiagram یک نمای تولیدشده از شاخه پیش‌فرض مخزن است، نه مرجع قراردادهای runtime یا وضعیت شاخه‌های توسعه؛ پس از ادغام تغییرات مستندشده در شاخه پیش‌فرض و بازتولید نقشه، این جزئیات باید در آن بازتاب پیدا کنند.
 
 ## وضعیت فعلی — 2026-12-15
 

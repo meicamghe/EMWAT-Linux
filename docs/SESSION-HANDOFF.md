@@ -1,3 +1,7 @@
+
+
+> **Current handoff (2026-12-31):** See [current consolidated status](CURRENT-STATUS-2026-12-28.md) and [image-pipeline reconciliation](IMAGE-PIPELINE-CROSSROUTE-RECONCILIATION-2026-12-31.md) for exact PR #81/documentation heads, code-test head, completed 37/37 XML trace, completed ImageEnIO/StrToAlign traces, CI state, and remaining signature-image gates. XML trace artifacts remain metadata-only pending a separately authorized and privacy-safe review; decoder parity and the real SignData→InlineShape→Writer-anchor join remain open.
+
 # Latest session handoff — 2026-12-15 (repository-wide audit)
 
 Read [repository-wide audit](REPOSITORY-WIDE-AUDIT-2026-12-15.md), [user acceptance register](USER-ACCEPTANCE-AND-OPEN-ISSUES-2026-12-13.md), and [release acceptance matrix](RELEASE-ACCEPTANCE-MATRIX.md) first. Those are the current status authorities; older handoff snapshots below are historical.
@@ -1149,3 +1153,347 @@ The likely sentinel producer is the GAM printer monitor/driver service associate
 - Native image core run #908 (`46257554819`) passed all three jobs: build/test, ASan/UBSan sanitizer test, and Debian package lifecycle. The seven parallel reverse-engineering jobs (runs `46257548359` and `46257548345`) were still in progress at the latest poll: `native-regression` passed in both runs and `imageen-acquisition` passed; `image-ui-and-vmt`, `word-print-com`, `scanner-result-ownership`, and `word-printer-thread` remained in progress. Review their final conclusions and artifacts before reporting all lanes complete.
 - Corrected the stale scanner parser docstring to name the runtime `ScanDocument` connector. Corrected `docs/PARALLEL-CLOSURE-UPDATE-2026-11-29-2.md`: the service class/VMT crosswalk confirms `TScanDocument` at `0x005EEB48`; the TD32 label `TFaxDocument.PerformMethod` at that address is stale. The Linux ScanDocument handler remains unregistered pending a sanitized request fixture, imageName producer, complete errorCode mapping and SANE option/format mapping.
 - No live Almas persistence, physical scanner/printer parity, or TIFF byte parity is claimed. Wine remains outside the Linux product runtime.
+
+
+## 2026-12-31 follow-up — active XML trace and decoder test-gap audit
+
+### Exact-head CI refresh
+
+- PR #81 remains open/Draft/unmerged at head `f97e2ad0015bea7cdf089d293c14ea79f1cbf06a` at the time of this checkpoint.
+- XML trace run `52936071410`, job `163890436956`, advanced to **27/36 steps**. Step 27, “Trace WordConfig and WordRequest XML field/collection methods”, is active; remaining work includes Word-side image-field dispatch/COM slots, TWordViwer XML field assignment, Range/AddPicture argument preparation, SetFieldValue conversion helpers, and raw XML/tokenizer constant layouts. Job log retrieval currently returns BlobNotFound, so this checkpoint uses job-step metadata only. Do not claim a trace result or artifact until upload/final completion is observed.
+- Signature contract tests: 147 passed (run `52936071356`). Dedicated LibreOffice UNO lane: 56 tests passed (run `52936071255`). Python bridge: 576 tests, 20 skipped because optional GTK/LibreOffice integration dependencies are absent in that lane; diagnostics: 18 passed (run `52936071354`). ImageEnIO helper crosswalk: successful (run `52936071324`). Package and offline-installer jobs were skipped.
+
+### Source/test audit — decoder parity remains an explicit coverage gap
+
+Read-only inspection of `word_external_parameters.py` and `test_word_external_parameters.py` confirms the current implementation:
+
+- Base64 mode uses Python `base64.b64decode(..., validate=True)`.
+- URL mode uses `unquote_to_bytes(raw_segment.replace("+", " "))`, returning opaque bytes.
+- The URL test covers only the ASCII example `A%2BB+C%20D → A+B C D`; the Base64 test covers ASCII payload bytes and 1024/1023-byte thresholds.
+- There are no tests in this focused module for Persian/non-ASCII conversion, active ANSI code-page behavior, malformed UTF-8, malformed percent sequences, UnicodeString UTF-16 code-unit threshold boundaries, or the exact native UnicodeString→AnsiString→UTF8Decode conversion chain.
+
+This is a test-coverage observation, not proof that Python's behavior is wrong for every payload. Native helper-body evidence at `0x004735D0` and the distinct `0x004735C4` wrapper still needs same-binary/input-provenance reconciliation. Do not change decoder or threshold based on this audit alone. Add differential fixtures only after the native byte/character conversion is independently resolved.
+
+### Writer/signature safety boundary
+
+The source still keeps raw staged SignData bytes distinct from a rasterized output path; the staged raw file is not accepted as a Writer graphic. The helper requires a distinct `rasterized_path`, and production mapping remains fail-closed pending a same-document ledger across raw split ordinal, accepted path, raster output, Word InlineShape/range, and Writer graphic anchor. `letterImages` remains a separate route. No raw document body or image bytes were inspected.
+
+No runtime source or tests were changed. No package, installer, merge, rebase, or Release was created.
+
+
+### Parallel trace follow-up — WordXP dispatch and TWordViewer VMT (2026-12-31)
+
+- WordXP document dispatch run `52937681906`, job `163895797401`, completed **10/10**. Logs report 89 bounded GetXml/document-property slot callsites, 26 module-wide document-slot callsites, and 451 direct callsites for selected target `0x0042ABA0`. Selected `0x0042B55C`, `0x0042CA50`, `0x00431454`, and `0x004314D0` each returned zero direct callers in the bounded scan. These are callsite inventories, not semantic proof of the field consumer or image insertion mapping.
+- TWordViewer VMT inspection run `52937681893`, job `163895797129`, completed **9/9**. Candidate slot +0x38 targets `0x0F7C0000` and rebased `0x00632DBA` had zero TD32 procedure matches; root-fields helper `0x0044B568` had zero direct callers in the bounded scan. Do not label these as a setter or image insertion method.
+- These reports were reviewed through workflow logs only; artifact payloads were not downloaded or inspected. The current XML trace run `52937681869` remains active at 5/36 steps in the latest poll; the earlier run `52936071410` had reached 29/36. No new SignData-to-Writer identity proof is established.
+
+
+## 2026-12-31 exact-HEAD continuation handoff
+
+PR #81 was rechecked at source/test HEAD `73780df64836027f2a303155bc20c0bd14f4f649`; it remains open, Draft and unmerged. The latest exact-head workflow round has 147 signature-image contract tests passing; Python bridge 576 tests with 20 optional LibreOffice-dependent skips and 18 diagnostics tests passing. ImageEnIO, StrToAlign/Range, WordXP COM, WordXP dispatch, Word field refresh, TWordViewer VMT, explicit FieldId and FieldId DOM crosswalk traces completed successfully. Their bounded caller/VMT inventories do not prove same-document image identity.
+
+Still active: XML trace `52937980112` / job `163896793142` at generic XML DOM and IXMLFieldType accessors; dedicated UNO run `52937980081` / job `163902103284` after successful Writer/Draw/UNO setup, currently executing adapter and real roundtrip tests. Active log retrieval returns BlobNotFound; use job-step metadata, do not invent results. Package/offline-installer workflows are skipped by design.
+
+Next: poll both active jobs; retrieve completed logs only; keep artifact handling to metadata only. If UNO passes, record exact test count and scope, but continue to distinguish synthetic Writer mechanics from real Almas same-document SignData→raster→Word InlineShape→Writer anchor proof. Preserve the privacy-safe ordinal ledger requirement and no document body/image bytes. Keep decoder/threshold unchanged pending native Unicode/ANSI/UTF-8 parity. Keep `letterImages` separate. Do not merge, rebase, package, build the final installer, or release without explicit authorization.
+
+
+## UNO result and XML trace continuation — 2026-12-31
+
+Dedicated UNO run `52937980081`, job `163902103284`, completed **56/56 tests successfully** after installing LibreOffice Writer/Draw/Python UNO. Coverage includes synthetic RTL-caption Draw rasterization, a real UNO bookmark range update, protection detection after export, loopback bridge document flow, independent two-signer cached INCLUDEPICTURE anchors, and fail-closed partial multi-segment RTL mapping. Treat this as UNO mechanics/fixture validation only, not proof of real Almas SignData-to-Writer identity or pixel parity.
+
+XML trace `52937980112` / job `163896793142` has completed 26 steps successfully and remains active at WordConfig/WordRequest XML field/collection methods. Remaining steps cover Word image dispatch/COM slots, TWordViwer assignment, Range/AddPicture, SetFieldValue conversion and raw XML/tokenizer layouts. Active log retrieval returns BlobNotFound; use job metadata only. Generic Python bridge results are separate: 576 tests, 20 optional LibreOffice-dependent skips, and 18 diagnostics tests passed.
+
+Next: continue polling XML trace; record exact evidence only after completed logs/metadata are available. Keep artifact payloads unopened, no document body/image bytes, no Writer mutation before the same-document ordinal join, and keep `letterImages` separate. No runtime changes, merge, rebase, package, final installer, or Release without explicit authorization.
+
+
+### Latest XML and CI checkpoint — 2026-12-31
+
+XML run `52937980112`, job `163896793142`, reports 27/36 successful steps; WordConfig/WordRequest field/collection tracing remains active. Next pending targets: Word-side image-field dispatch/COM slots, TWordViwer assignment, Range/AddPicture, SetFieldValue conversion and raw XML/tokenizer layouts. Active logs are BlobNotFound, so use job metadata only. Dedicated UNO on the prior exact head is 56/56 passed. Documentation commits triggered a fresh workflow round on the updated head; tests and bounded traces were queued at the latest poll. Recheck those runs after docs are updated.
+
+Continue with no artifact payload downloads, no document body/image bytes, no speculative native semantics, no Writer mutation before same-document identity proof, and no merge/rebase/package/final installer/Release without explicit authorization.
+
+
+
+## Exact-head parallel trace handoff — 2026-12-31 (HEAD 386a51d4)
+
+PR #81 remains open, Draft, and unmerged. The docs-only range from code/test head `5da875ab526d53b6744c190e25e6f29c35a9940a` is 45 commits ahead, zero behind. No runtime or test source changes occurred in this range.
+
+- Dedicated LibreOffice UNO: run `52939977942`, job `163904675743`, **56/56 passed** (18.531s). This validates Writer/Draw/UNO mechanics and synthetic fixtures only, not live Almas SignData-to-Writer image identity or pixel parity.
+- Generic Python bridge: run `52939977912`, **576 tests**, 20 optional LO-dependent skips; diagnostics **18 passed**. Do not combine these with the separate UNO count.
+- Successful exact-head trace/crosswalk jobs: Word field refresh `52939977902`; WordXP document dispatch `52939977974`; WordXP COM helpers `52939977917`; ImageEnIO `52939977960`; StrToAlign/Range `52939977978`; explicit FieldId `52939977962`; FieldId DOM `52939978004`; focused signature contract tests `52939977957`.
+- Artifact metadata only: ImageEnIO `18319992149`; StrToAlign/Range `18318993791`; WordXP COM helper `18320620743`. No artifact payloads were downloaded or inspected.
+- XML trace `52939977915` / job `163903505837` is active at 15/36 steps, currently tracing TDocumentCProperty and XML field VMT accessors. Poll job metadata; do not infer findings from unfinished steps.
+- Package and Ubuntu offline-installer workflows are skipped by design.
+
+Next actions: continue the XML trace and exact-head CI polling; review only completed logs and metadata. If the XML trace completes, reconcile the actual interface/field methods against existing WordConfig/WordRequest findings before updating conclusions. Preserve the same-document privacy-safe ledger from raw SignData split ordinal through accepted path, native raster output, Word InlineShape/range and Writer anchor. Keep Writer mutation fail-closed, `letterImages` separate, and decoder/threshold semantics unchanged until native parity fixtures exist. No raw document body/image bytes, no artifact payloads, no merge/rebase/package/final installer/Release without explicit authorization.
+
+
+## 2026-12-31 ImageEnIO completion / XML trace still active
+
+- ImageEnIO/VCL crosswalk run `52941974498`, job `163910173708`, completed all 20 main steps successfully and uploaded artifact `18321026070` (631,370 bytes; SHA-256 `6e8bcf9ffa2c0fd9eb8a15817f890f29d0eb2fa1c71d07eb94485e72b128bc0a`). Logs and metadata only were reviewed; no artifact payload was opened.
+- The final VCL230 bounded sweep traced TCanvas slots `+0x90/+0x8C/+0x6C/+0x38` to `0x509705D4/0x50970810/0x509703DC/0x5096FC78` and TBitmap slots `+0x6C/+0x38` to `0x50978410/0x50977C98`, plus internal target bodies. TD32 signatures were not found. Retain candidate-VMT and unresolved source-level method/argument semantics; this does not close native rasterizer parity or the Writer anchor join.
+- XML trace `52941974561`, job `163910174482`, remains active at step 17/36 (“Trace native Word field-to-inline-shape update pipeline”). Active log fetch returns BlobNotFound; no semantic result is claimed. Steps 18–33 remain pending, including InlineShapes consumers, AddPicture calls, signData segment-to-temp-file, Range bounds, SetFieldValue conversion and XML/tokenizer layouts.
+- Dedicated UNO run `52941974386` still has no job record; no pass/fail result is claimed.
+- PR #81 remains open, Draft and unmerged at head `9c2cdc13c16f5d30dab00ac243d3dae0ad63fd2f`. Focused signature contract suite on merge ref `01328cb99101b4ac8c8cfe81bdd4cb6e538b1026` passed 147 tests. Package and offline-installer workflows remain skipped by design.
+
+Next: poll XML and UNO job metadata; retrieve XML logs only once available. Keep `letterImages` separate, Writer mutation fail-closed, no artifact payloads/document body/image bytes, and no merge/rebase/package/final installer/Release without explicit authorization.
+
+
+### Exact-head CI and parallel trace refresh — 2026-12-31 (HEAD 7604a581)
+
+PR #81 was rechecked at HEAD `7604a581e7d19d9181455362dd0ad0c12a1b5be1`; it remains open, Draft and unmerged.
+
+- Focused signature image/Writer mapping contract suite: **147 passed** (run `52943611822`).
+- Python bridge: **576 tests passed with 20 optional LibreOffice-dependent skips**; diagnostics **18 passed** (run `52943611843`). These skipped tests are not counted as a dedicated UNO result.
+- WordXP COM helper, Word field print-refresh, TWordViewer VMT, WordXP document dispatch, explicit FieldId and FieldId DOM crosswalk runs completed successfully: `52943611846`, `52943611864`, `52943611794`, `52943611802`, `52943611764`, `52943611815`.
+- XML field trace `52943611830` is active at XML interface helper import resolution; ImageEnIO crosswalk `52943611845` is active at ImageEnIO construction/processing helpers; StrToAlign/Range trace `52943611800` is active at ProcessWords text measurement/placement. No new semantic result is claimed from these in-progress runs.
+- Dedicated UNO run `52943611829` has no job record yet; no result is claimed. Debian package and Ubuntu 26.04 offline-installer workflows `52943611823` and `52943611836` are skipped by design.
+- The preceding ImageEnIO/VCL crosswalk `52941974498` completed 20/20 and uploaded artifact `18321026070`. Its bounded VCL230 candidate VMT target sweep did not identify TD32 method names or establish argument semantics, rasterizer pixel parity, or the same-document SignData-to-Writer anchor join. Logs and artifact metadata only were reviewed; payload was not downloaded or inspected.
+
+Production Writer graphic mutation remains fail-closed; `letterImages` remains separate from SignData. The same-document privacy-safe ordinal ledger and real fixture/pixel-parity proof remain open. No runtime source/test change, merge, rebase, package, installer, or Release was made.
+
+
+### Exact-head parallel trace refresh — 2026-12-31 (HEAD 6b02434b)
+
+PR #81 remains open, Draft and unmerged at HEAD 6b02434bbe325697b0c77bf6666f332c195ed2f0 at the time of this checkpoint.
+
+- Focused signature image/Writer mapping contract tests: **147 passed** (run 52943896132).
+- Python bridge: **576 passed, 20 optional LibreOffice-dependent skips**; diagnostics **18 passed** (run 52943896159). The skipped tests are not a dedicated UNO result.
+- StrToAlign/ProcessWords text measurement and placement trace completed successfully (run 52943896102, job 163916616150); all 12 reported steps completed. Artifact metadata: 18320762324 (806,974 bytes). Payload not downloaded or inspected; no additional rasterizer semantic or pixel-parity claim is made.
+- ImageEnIO/VCL trace run 52943896143, job 163916615148, has 15 completed steps and is active at resolving ImageEnIO/VCL package VMTs from original BPLs. Its separate letterImages producer and the native signText/letterImages decoder crosswalk steps have completed, but no new output-format, page-order, or attachment conclusion is claimed.
+- XML trace run 52943896067, job 163916615892, has 16 completed steps and is active at the native Word field-to-InlineShape update pipeline. Remaining steps include Word field update methods, InlineShapes consumers, AddPicture calls, the signData segment-to-temp-file helper, Range bounds and SetFieldValue conversion. No end-to-end mapping conclusion is claimed.
+- Dedicated UNO run 52943896157 has no job record; no new UNO result is claimed. Package and Ubuntu offline-installer workflows are skipped by design.
+- Active job log retrieval returns BlobNotFound; this checkpoint relies on step metadata. No artifact payload, document body, or image bytes were inspected.
+
+The letterImages route remains separate from signData. Production Writer graphic mutation remains fail-closed pending the same-document raw-split → accepted-path → native raster output → Word InlineShape/range → Writer graphic-anchor identity ledger and real Almas fixture/pixel-parity proof. No runtime source/test changes, merge, rebase, package, installer, or Release were made.
+
+### Follow-on exact-head poll — 2026-12-31 (HEAD 9417c5dd)
+
+PR #81 is still open, Draft and unmerged at HEAD 9417c5dd6bca9c3148d82f0b2e3962ba6766f989.
+
+- The exact-head focused signature contract suite completed: **147 passed** (run 52944648304).
+- The exact-head Python bridge completed: **576 passed, 20 optional LibreOffice-dependent skips**; diagnostics **18 passed** (run 52944648248; diagnostic artifact 18322125700).
+- WordXP document-dispatch trace completed (run 52944648266): bounded counts include 89 GetXml/document-property slot callsites, 26 module-wide document-slot callsites, and 451 direct references for target 0x0042ABA0. Other selected wrapper targets had zero direct callers in the bounded scan. This is inventory only; zero bounded callers does not establish semantic absence.
+- TWordViewer VMT trace completed (run 52944648257): candidate parent slot +0x38 targets had zero TD32 procedure matches; no setter or image insertion method is identified. WordXP COM helper trace completed (run 52944648169); artifact metadata only, no semantic conclusion from aggregate candidate counts.
+- Word field print-refresh trace completed (run 52944648244); artifact metadata only. It reports bounded collection/field-result/document dispatch inventories; it does not prove the live SignData-to-Writer anchor join.
+- New exact-head XML trace run 52944648190 is at 6/36 completed steps, resolving XML interface helper imports. New ImageEnIO trace run 52944648197 is at 7/20, processing ImageEnIO helpers. New StrToAlign/Range trace run 52944648240 is at 5/11, measuring ProcessWords text. These are active and no conclusions are claimed from unfinished steps.
+- The preceding XML trace run 52943896067 has advanced to 25/36 completed steps and is active at the Word field-name lookup/image-list consumer. Active log retrieval returns BlobNotFound; progress is based on job-step metadata only.
+- Dedicated UNO run 52944648198 has no job record; no result is claimed. Debian package and Ubuntu offline-installer workflows are skipped by design.
+
+Keep the completed ImageEnIO package-local VMT finding bounded: target addresses are resolved, but TD32 method names and argument/pixel semantics remain unavailable. Keep letterImages separate from signData, Writer mutation fail-closed, and do not inspect artifact payloads, raw document bodies or image bytes. No runtime source/test changes, merge, rebase, package, installer, or Release.
+
+### Parallel trace poll — 2026-12-31 (latest metadata)
+
+- Older XML trace run 52943896067, job 163916615892: **27/36 steps completed**. The active step is now `Trace WordConfig and WordRequest XML field/collection methods`; completed step metadata confirms that the bounded Word field-to-InlineShape update, InlineShapes acquisition/consumer, picture insertion interface, image-field routines, signData segment-to-temp-file helper, and IXMLFieldType accessor trace steps have run. Logs remain unavailable (`BlobNotFound`), so this is workflow-step progress only, not a semantic finding.
+- Newer XML trace run 52944648190, job 163919104733: **11/36**, active at cross-checking TWordViwer class VMT and construction references.
+- New ImageEnIO trace run 52944648197, job 163919103515: **8/20**, active at cross-checking ImageEnIO package import references.
+- New StrToAlign/Range trace run 52944648240, job 163919103438: **6/11**, active at record/Variant/OleVariant helper analysis.
+- Dedicated UNO run 52944648198 still has no job record. Do not claim a new UNO test result.
+
+Step names and completion status are not proof of call argument values, per-entry image identity, actual raster output, or same-document Writer anchor mapping. Keep Writer mutation fail-closed and keep letterImages separate from SignData. No artifact payload, document body, or image bytes inspected.
+
+### Exact-head validation and PR-base reconciliation — 2026-12-31 (HEAD 96917ef1)
+
+PR #81 remains open, Draft and unmerged. Exact current PR metadata reports base branch `integration/reconcile-main-20261215` at `ee422b65ee2eb40d9b71846826fb84aa8c908b26`, head `96917ef17adb83d3cfaa9d6d9d62969b59ff26c8`, **1,440 commits**, **165 changed files**, +22,693/-328. This differs from earlier comparisons made against internal code/test checkpoint `386a51d4...` (which measured only incremental commits after that checkpoint). Do not describe that internal comparison as the PR's total ahead/behind count. The base/branch divergence needs a separate history/PR hygiene review; no rebase, base change, or merge was attempted.
+
+Exact-head CI on `96917ef1...`:
+- Signature image contract suite: **147 passed** (run 52945102639).
+- Python bridge: **576 passed, 20 skipped** because LibreOffice integration dependencies are absent; metadata diagnostics **18 passed** (run 52945102660; artifact metadata 18320653393). No dedicated UNO pass is claimed.
+- Word field print-refresh trace completed (run 52945102596; artifact 18322165452, 136,551 bytes). Bounded inventory: FillMSWFields has 4 direct callers; FillImgFldsForPrint and AddImagesToDoc each have 1; GetCaptionItemFont has 1; GetXmlFieldInfo has 3; FillImageField has 2; Fields collection slots total 151 callsites, Field.Result slots 271, Document dispatch slots 15. These are static inventories and do not establish the per-image filename/InlineShape/Writer-anchor identity join.
+- FieldId DOM crosswalk completed (run 52945102591; artifact 18321847226, 120,863 bytes): getter/setter procedure targets each had one matching procedure; bounded direct-caller scans for concrete FieldId accessors returned zero. Generic DOM thunk 0x0044B488 has 123 bounded direct callsites; this does not prove FieldId is the signature insertion cause.
+- Explicit FieldId contract trace completed (run 52945102573; artifact 18321776176). It again found one procedure match for the concrete getter/setter bodies and zero bounded direct callers for those methods; no runtime DOM read/write fixture is established by this static scan.
+- WordXP document dispatch completed (run 52945102609; artifact 18321471429): 89 GetXml/document-property slot callsites, 26 module-wide document-slot callsites, and 451 direct references to 0x0042ABA0; selected other wrapper targets have zero bounded direct callers. Inventory only.
+- TWordViewer VMT trace completed (run 52945102890; artifact 18321895991): candidate +0x38 target scans still yield zero TD32 procedure matches; no setter/image-insertion method is identified.
+- XML trace run 52945102681 is active at 5/36; ImageEnIO run 52945102769 at 7/20; StrToAlign/Range run 52945102602 at 6/11; WordXP COM helper run 52945102717 active; UNO run 52945102575 is pending without job records. Debian package and Ubuntu 26.04 installer are skipped by design.
+
+Only logs and artifact metadata were reviewed; no artifact payloads, raw document bodies, or image bytes were inspected. Keep letterImages separate from signData and production Writer mutation fail-closed. No runtime/test source changes, merge, rebase, package, installer, or Release.
+
+### Exact PR-head parallel refresh — 2026-12-31 (HEAD 64d390d0)
+
+PR #81 is still open/Draft/unmerged. Its actual base is `integration/reconcile-main-20261215` at `ee422b65ee2eb40d9b71846826fb84aa8c908b26`; GitHub compare against that base reports 1,442 commits ahead, 0 behind, and 165 changed files. The earlier small ahead count was only relative to internal checkpoint `386a51d4...`; it is not the PR total. The base/head history is an audit concern, not an instruction to rebase or retarget; neither was changed.
+
+Exact-head CI/trace results at `64d390d0e4465a9851bd256649a55bbcdeffc58c`:
+- Signature image contract suite run `52945419351`: **147 passed**.
+- Python bridge run `52945419343`: **576 passed, 20 skipped** (optional LibreOffice integration dependencies absent); diagnostics **18 passed**. Artifact metadata `18321771391` only.
+- FieldId DOM crosswalk run `52945419304` completed. Concrete getter/setter procedure targets each resolve to one procedure; bounded direct caller scans for those accessor bodies are zero. Generic DOM helpers have many callers (e.g. `0x0044B488` 123; `0x00403480` 1,396), but those generic counts do not prove FieldId use in the signature path. Artifact metadata `18321712806` only.
+- Explicit FieldId contract run `52945419431` was previously reported in progress; later same-head dedicated run `52945419304` completed. No runtime DOM read/write fixture or causal link to signature insertion is established.
+- WordXP document dispatch run `52945419332` completed: 89 GetXml/document-property slot callsites, 26 module-wide document-slot callsites, target `0x0042ABA0` has 451 direct references; selected other targets have zero bounded direct callers. Artifact metadata `18321628122` only; inventory, not semantics.
+- TWordViewer VMT run `52945419326` completed: candidate parent slot `+0x38` target procedure scans return zero TD32 matches; concrete `TWordViewer` constructor/destructor-related targets have one procedure match each, with one direct caller for the constructor candidate and zero for destructor candidate. Root-fields setter helper candidate has no matching procedure and zero bounded direct callers. Artifact metadata `18321971398` only. No setter or image insertion method identified.
+- WordXP COM helper run `52945419302` completed. Its bounded inventory reports 293 indirect-slot callsites, 500 candidate VMTs, 168 interface entries, 128 RTTI hits, and 27 module-wide slot callsites in the selected range. Numerous candidate helper bodies each match one TD32 procedure while many selected candidate addresses have zero direct callsites. These counts are structural candidates only; raw bytes remain authoritative and decoded strings/GUIDs are candidate interpretations. Artifact metadata `18320649442` only.
+- XML run `52945419402` is 6/36, active resolving XML interface helper imports; ImageEnIO run `52945419286` is 8/20, active at package import cross-check; StrToAlign/Range run `52945419371` is 6/11, active at Variant/OleVariant helpers. UNO run `52945419273` has no job record. Debian package and Ubuntu 26.04 installer workflows remain skipped by design.
+
+These bounded scans do not establish the same-document per-entry `signData` → Word InlineShape → Writer graphic anchor identity. Do not use aggregate call counts as proof of semantic use. Keep `letterImages` separate from `signData`; keep production Writer mutation fail-closed. No artifact payloads, document bodies, or image bytes were inspected. No runtime/test source edits, rebase, merge, package, installer, or Release.
+
+### StrToAlign/ProcessWords helper trace completed — 2026-12-31
+
+Run `52945419371`, job `163921683389`, completed successfully (12/12). Artifact metadata only: `18322460370`, 806,974 bytes; payload not inspected. New bounded inventories: text-measure helper reference scan 0 matches; text-extent helper 1; StrToAlign dynarray typeinfo pointer refs 7; TCaptionItem dynarray 10; FieldsList 4; ImgFieldsList 4; TCaptionItem static/debug type-table refs 0; WordXP Range/TextFrame slots 85; WrapRecord producer `0x004C468C` one procedure match/one caller; character-class target `0x00403220` zero TD32 procedure matches/three bounded callers; WrapText dynarray typeinfo refs at `0x004B0B00`=7, `0x004B0C10`=4, `0x004B0C48`=5. These are bounded inventories, not proof of line-break, bidi, pixel, or Writer-anchor semantics. Existing CharInSet byte-width mismatch finding remains; no renderer behavior changed.
+
+Current parallel jobs: XML run `52945419402` is 9/36 at concrete XML field/caption VMT heads; ImageEnIO run `52945419286` is 15/20 at original BPL VMT resolution; UNO still has no job record.
+
+### ImageEnIO/VCL and letterImages trace completed — 2026-12-31
+
+Run `52945419286`, job `163921682673`, completed successfully (21/21). Artifact metadata only: `18321214656`, 631,370 bytes, SHA-256 `988ab6bcf1ab41c037b2f935106594ce105f8423a2e03d842fc5433fcd93b40a`; payload not downloaded or inspected.
+
+Additional bounded inventory on this run:
+- ProcessWords image-loader helper target `0x00401140`: 42 direct callsites in the bounded scan.
+- WordDocument Range wrapper candidate: zero direct callsites in the bounded scan; this does not prove runtime absence.
+- `letterImages` helper candidates: `CreateImageFile` at `0x004A0A68` one matching procedure/one caller; candidate addresses `0x004AFE88` one caller, `0x004AFEB8` seven, `0x004AFF08` two, `0x004AFF10` one; separate letterImages candidates `0x004A0148` two callers, `0x004A017E` zero, `0x004A0E88` one, `0x004A0BA8` one, `0x004A0C08` zero. Address-level candidate inventories only; no method/file-format semantics inferred.
+- Five decoder pointer scans (targets `0x004735D0`, `0x004735C4`, `0x0045518C`, `0x00455108`, `0x00455314`) again returned zero bounded PE pointer matches.
+- Original package VMT slots again resolve to TCanvas `+0x90→0x509705D4`, `+0x8C→0x50970810`, `+0x6C→0x509703DC`, `+0x38→0x5096FC78`; TBitmap `+0x6C→0x50978410`, `+0x38→0x50977C98`. TD32 signatures were not recovered and indirect import targets were not recovered; method names/argument/pixel semantics remain unresolved.
+
+This run strengthens the bounded separation of letterImages helper inventory from SignData ProcessWords/JPEG work. It still does not prove actual runtime arguments, image format, pixel output, per-entry order, or same-document Writer anchor identity. Keep the routes separate and production Writer mutation fail-closed.
+
+## 2026-12-31 parallel trace refresh (run set 52946128xxx; HEAD be6dbced45d96459190e0c40d42c9b32e28ffce6)
+
+A fresh parallel run set completed on the recorded PR HEAD. Distinguish these results from the earlier 64d390d code/test checkpoint.
+
+- Python bridge run 52946128547: 576 tests executed, 20 skipped due to missing GTK 4 / PyGObject or LibreOffice integration dependencies; 556 passed. Separate diagnostics suite: 18 passed. No package or installer build.
+- Focused signature/Writer contract run 52946128779: 147 passed.
+- WordXP COM helper run 52946128696: 293 indirect-slot callsites, 500 candidate VMTs, 168 interface entries, 128 RTTI hits, 27 module-wide slot callsites in selected range. Bounded inventory only; not proof of live signature-path COM identity or per-entry image order.
+- FieldId DOM crosswalk run 52946128633: 0x0044B488 has 123 bounded direct callsites, 0x0044B4D8 has 42, and generic helper 0x00403480 has 1,396. Concrete getter/setter candidates each have one TD32 procedure match; bounded direct-caller scans are zero. Generic counts do not prove FieldId-specific runtime use.
+- Explicit FieldId contract run 52946128817: completed; no direct callers found for the concrete accessor candidates in bounded scans. Runtime DOM fixture and causal signature-path link remain absent.
+- Word field refresh run 52946128649: 151 Word Fields collection callsites, 271 field-result slot callsites, 15 document-dispatch slot callsites. GetXmlFieldInfo 0x004BCA88: one procedure match / three direct callers; FillTextField 0x004BC980: one / nine; FillImageField 0x004BC30C: one / two. No same-document InlineShape-to-Writer-anchor identity established.
+- WordXP document dispatch run 52946128627: 89 GetXml/document-property slot callsites, 26 selected module-wide document-slot callsites, target 0x0042ABA0 has 451 bounded direct references. Inventory only.
+- StrToAlign / Range run 52946128553: TypeInfo refs StrToAlign=7, TCaptionItem=10, FieldsList=4, ImgFieldsList=4; Range/TextFrame inventory=85; WrapRecord producer 0x004C468C has one procedure match and one direct caller; character-class helper 0x00403220 has three bounded callers and no matching TD32 procedure signature; WrapText TypeInfo refs 0x004B0B00=7, 0x004B0C10=4, 0x004B0C48=5.
+- ImageEnIO/VCL run 52946128650 completed successfully. Artifact payload was not downloaded or inspected. The result re-confirms helper/VMT address inventory only; method semantics and per-entry output order remain unresolved.
+- XML field-contract run 52946128623 was still in progress at last poll.
+
+No proof yet for the same-document ordinal chain from SignData segment to accepted temporary file, ProcessWords output, Word InlineShape occurrence/range, and Writer graphic anchor. Keep letterImages distinct from SignData; production Writer graphic mutation remains fail-closed.
+
+## Exact-head CI refresh — documentation head f79aee872644a4e7d9a7c670aa16d960ad43295d (2026-12-31)
+
+Fresh PR workflows were dispatched against this exact documentation head; keep these statuses distinct from the preceding be6dbced analysis head.
+
+Completed:
+- Signature image contract tests run 52947323848: 147 passed.
+- Python bridge transport run 52947323878: 576 tests executed, 20 skipped because GTK 4 / PyGObject or LibreOffice integration dependencies are absent in this runner (556 passed); separate local diagnostics suite 18 passed. The 20 skips include real UNO, Draw rasterization, Writer insertion, profile lifecycle, and protection integration cases, so this run does not validate those behaviors.
+- TWordViewer VMT slot trace run 52947323874: completed successfully. Candidate +0x38 targets still have zero matching TD32 procedures; constructor candidate one procedure match/one direct caller; destructor candidate one procedure match/zero bounded direct callers; root-fields setter helper zero procedure matches/zero direct callers.
+- WordXP document dispatch run 52947323949: 26 selected module-wide document-slot callsites; 89 GetXml/document-property slot callsites; target 0x0042ABA0 has 451 bounded direct references. Inventory only.
+- Word field print-refresh run 52947323858: completed. GetXmlFieldInfo 0x004BCA88 one procedure match/three direct callers; FillTextField 0x004BC980 one/nine; FillImageField 0x004BC30C one/two. Word Fields collection 151 callsites; field-result slots 271; document-dispatch slots 15. StringList item-conversion helper 0x00401358 has 91 direct callsites in its bounded scan; this does not identify the receiver's list or prove path-list identity.
+- FieldId DOM crosswalk run 52947323853: completed. Generic DOM thunk 0x0044B4C0 119 direct callsites, 0x0044B4D8 42, 0x00403480 1,396, 0x0044B488 123. Concrete WordConfig/WordRequest getter/setter candidates each match one procedure; bounded direct-caller scans are zero.
+- Explicit FieldId contract run 52947323887: completed. Getter/setter candidates each match one procedure; their bounded direct callers remain zero. Generic DOM thunks do not prove FieldId-specific runtime use.
+
+In progress at last poll:
+- XML field trace run 52947323923: completed initial XML getter/consumer inventory; resolving XML interface imports and continuing native Word field-to-InlineShape pipeline.
+- WordXP COM helper run 52947325233: tracing Delphi COM helper implementations.
+- ImageEnIO/VCL run 52947323875: completed Canvas/GDI helper-chain and VMT ownership steps; tracing ImageEnIO construction and processing helpers.
+- StrToAlign/Range run 52947323855: completed StrToAlign/ProcessWords text-measurement stages; tracing record, Variant, and OleVariant helpers.
+- LibreOffice UNO run 52947323907: pending with no job record at last poll.
+- Debian package and Ubuntu 26.04 offline installer workflows are skipped by design.
+
+This head has no proof yet of native output-path identity with AddPicture filenames or same-document Writer graphic anchor identity. Keep letterImages separate from SignData; do not enable production Writer graphic mutation. No package, installer, merge, rebase, or release.
+
+### Follow-up poll — current-head parallel traces (2026-12-31)
+
+- WordXP COM helper rerun 52947325233 completed successfully on source head f79aee872644a4e7d9a7c670aa16d960ad43295d. It reproduced the bounded inventory: 293 indirect-slot callsites, 500 candidate VMTs, 168 interface entries, 128 RTTI hits, and 27 selected module-wide slot callsites. Artifact metadata: ID 18322861820, 327,022 bytes, SHA-256 be70c14433fe6b01706cc12c5e72b8796f7ecacea10a147d11feec38c7f485a3. Payload was not downloaded or inspected.
+- XML field trace 52947323923 remains in progress; import and inline-picture method stages completed, and the job is tracing XML field-type interface getters.
+- ImageEnIO/VCL trace 52947323875 remains in progress; Canvas +0x90/GDI helper chain, external VMT ownership and ImageEnIO construction/processing stages completed; package import cross-check is active.
+- StrToAlign/Range trace 52947323855 remains in progress; StrToAlign, ProcessWords measurement/placement stages completed; record/Variant/OleVariant helper stage is active.
+- UNO run 52947323907 remains pending with no job record. No UNO integration result is inferred.
+
+### Completed parallel traces — follow-up 2026-12-31 (source head f79aee872644a4e7d9a7c670aa16d960ad43295d)
+
+**ImageEnIO/VCL helper crosswalk** — run 52947323875 completed successfully:
+- Rechecked letterImages route separately: 0x004A0E88 and 0x004A0BA8 each match one TD32 procedure and have one bounded direct caller; 0x004A0C08 matches one procedure and has zero bounded direct callers; 0x004A017E has zero bounded direct callers. These findings concern the letterImages path only and must not be merged into SignData.
+- Native decoder candidates 0x004735D0, 0x004735C4, 0x0045518C, 0x00455108, 0x00455314 each produced zero recovered pointer references in the selected crosswalk; this does not negate earlier instruction-level branch evidence.
+- ImageEnIO method-reference crosswalk found one reference each for TImageEnMIO.LoadFromFileAuto, GetParams, SaveToFile, TImageEnIO.SetAttachedBitmap, SaveToFileJpeg, TIOParamsVals.SetDpi, and TImageEnIO constructor. Reference counts alone do not establish SignData execution or pixel ownership.
+- Package-local VMT resolution re-confirmed Canvas targets: TCanvas slots +0x90 -> 0x509705D4, +0x8C -> 0x50970810, +0x6C -> 0x509703DC, +0x38 -> 0x5096FC78; TBitmap +0x6C -> 0x50978410, +0x38 -> 0x50977C98. Method names/argument semantics remain unresolved.
+- Artifact metadata only: ID 18321323967, 631370 bytes, SHA-256 3086a91052a9ea95bc44ff3b139844b17ac47209d626529479862839a4f0abd7. Binary payload not downloaded or inspected.
+
+**StrToAlign / Word Range bounds** — run 52947323855 completed successfully:
+- Confirmed TypeInfo references: StrToAlign dynarray 7; TCaptionItem 10; FieldsList 4; ImgFieldsList 4.
+- WordXP Range/TextFrame slots: 85 bounded callsites.
+- WrapRecord producer 0x004C468C: one matching TD32 procedure and one bounded direct caller.
+- Character helper 0x00403220: three bounded direct callers and no matching TD32 procedure signature.
+- WrapText TypeInfo references: 0x004B0B00 7; 0x004B0C10 4; 0x004B0C48 5.
+- This remains static inventory; it does not establish final line-break, bidi shaping, glyph order, or pixel parity.
+- Artifact metadata only: ID 18322532300, 806974 bytes, SHA-256 42d18677da83a014113adb9780f287a2b9e56b8c498bfbc6d87b3c477b027360. Binary payload not downloaded or inspected.
+
+**XML field trace** — run 52947323923 remains active. Completed interface-helper import resolution, inline-picture method enumeration, TDocumentCProperty field-list layout, TWordViewer VMT/construction cross-check, IXMLFieldType/IXMLAttributeType property accessors, LoadDocument collection-vs-field dispatch, and TDocumentCProperty/XML-field VMT accessor stages. Current active stage is native Word field-to-InlineShape update pipeline. Job log fetch at this poll returned BlobNotFound; no final-stage result inferred.
+
+No finding above closes the same-document SignData output filename -> native InlineShape occurrence/range -> Writer graphic anchor mapping. Keep Writer mutation fail-closed; no package, installer, merge, rebase, or release.
+
+
+### 2026-12-31 XML trace poll — stages 28–29 completed
+
+- Live run `52947323923`, job `163928028377`: stage 28 (WordConfig/WordRequest XML field and collection methods) and stage 29 (Word-side image-field dispatch and COM slots) completed successfully.
+- Stage 30 (TWordViwer XML interface field assignment path) is currently in progress. Stages 31–33 (Range/AddPicture arguments, SetFieldValue encoding helpers, and raw XML/tokenizer string layouts) remain pending; artifact-upload stage has not run.
+- Run remains `in_progress`; no final trace result is inferred. Job-log endpoint still returns Azure `BlobNotFound`, so this poll relies on GitHub job step status only.
+- Artifact metadata refreshed: `emwat-xml-vmt-heads`, ID `18323160418`, 29,607 bytes, SHA-256 `5791088414bf41a27b3f6c8e24530cb4a926d2459edf30a42cc43d3358a455a7`. Payload was not downloaded or inspected.
+- PR #81 remains open, Draft, and unmerged; branch `fix/signature-sign-data-path-contract-20261219`, PR head `00233b3884182d60ab59a84ee86d99bef2fb3e65`, base `ee422b65ee2eb40d9b71846826fb84aa8c908b26`. The workflow's source snapshot is `f79aee872644a4e7d9a7c670aa16d960ad43295d`, distinct from the current PR head.
+- Completion of stages 28–29 does not prove per-entry JPEG filename identity through ProcessWords → Word InlineShape/Range → Writer anchor. Keep Writer graphic mutation fail-closed; no package, installer, merge, rebase, or Release.
+
+
+### 2026-12-31 XML trace poll — TWordViwer interface assignment complete
+
+- Live job `163928028377` in run `52947323923`: stages 28 (WordConfig/WordRequest XML methods), 29 (Word-side image-field dispatch/COM slots), and 30 (TWordViwer XML interface field assignment path) are now complete successfully.
+- Stage 31, resolving Range bounds and AddPicture argument preparation, is active. Stages 32 (SetFieldValue encoding helpers) and 33 (raw XML/tokenizer constants) remain pending; artifact upload has not run.
+- The workflow definition shows stage 31 will trace the Variant/String helper candidates, the `GetXmlFieldInfo` procedure, and indirect-call slots around Range, InlineShapes, and AddPicture. This is the analysis plan, not yet a result about argument values or insertion bounds.
+- Job-log retrieval continues to return Azure `BlobNotFound`; no conclusions are inferred from unavailable logs. Run remains in progress.
+- The current PR head after the sequential documentation commits is `ffc94ed8ed6dcc7746a9992f395f1f0f507f51b7`; workflow source snapshot remains `f79aee872644a4e7d9a7c670aa16d960ad43295d`. PR #81 remains open, Draft, and unmerged.
+- The separate IGLZW32S report remains an ABI-research track: export ABI, bit-order flag mapping, and callback ownership are still unverified. No decoder implementation is justified yet; keep TIFF LZW isolated from the SignData JPEG path.
+- No stage above proves the same-document ordinal join from SignData segment through ProcessWords output, Word InlineShape/Range, and Writer graphic anchor. Keep Writer mutation fail-closed; no package, installer, merge, rebase, or Release.
+
+
+### 2026-12-31 XML trace poll — Range/AddPicture stage completed
+
+- Job `163928028377`, run `52947323923`: stage 31 (Range bounds and AddPicture argument preparation) completed successfully. Stage 32 (SetFieldValue encoding conversion helpers) is now active; stage 33 (raw XML/tokenizer string constant layouts) and artifact upload remain pending.
+- Stage completion is based on GitHub Actions step status. The job-log endpoint still returns `BlobNotFound`; no detailed helper names, argument values, or encoding conclusions are claimed from the step status alone.
+- The only current run artifact remains `emwat-xml-vmt-heads` ID `18323160418` (29,607 bytes, SHA-256 `5791088414bf41a27b3f6c8e24530cb4a926d2459edf30a42cc43d3358a455a7`). No payload downloaded or inspected.
+- UNO run `52947323907` currently returns no jobs; no UNO pass/fail result is inferred.
+- This still does not prove same-document SignData output → Word InlineShape/Range → Writer graphic anchor identity. Keep Writer mutation fail-closed; no package, installer, merge, rebase, or Release.
+
+
+> **2026-12-31 XML trace completion:** Run `52947323923` / job `163928028377` finished successfully (34/34 workflow steps). Steps 32–33 generated the SetFieldValue encoding-helper reports and raw XML/tokenizer constant-layout dump; artifact `18323635801` (`emwat-signature-xml-trace`, 1,550,249 bytes, SHA-256 `9583a95757a23910ba2efa94ed45f896817bfce9de35fd96880be5f847f789ea`) contains 735 files. Logs/metadata only: artifact contents were not reviewed. Do not infer ANSI code-page or decoder parity from artifact creation. The exact same-document SignData→Word InlineShape→Writer anchor join and Linux rasterizer parity remain open; keep Writer mutation fail-closed. The run used source head `f79aee872644a4e7d9a7c670aa16d960ad43295d` in merge snapshot `6faf7083d3c859566f04792493c6e9c8b06d55d1`, not the later PR documentation head.
+
+
+> **PR #81 base audit (2026-12-31):** live head `0be71c9a13b177b6a23aece16f861a9d3c203e8a`; current integration tip `428f1c902e9bc1b8acc6bed60fd8a3b08ba25b8b`; merge base `ee422b65ee2eb40d9b71846826fb84aa8c908b26`. Compare reports 1,468 ahead / 1 behind. Do not rebase/merge/retarget automatically. The latest docs-head validation wave is queued/in progress; UNO has no job record and packaging workflows are skipped by design.
+
+
+### Exact-HEAD XML trace execution closure — 2026-12-31 (PR HEAD ff64c88e)
+
+Run `52949992210` / job `163937000575` completed successfully with 37 successful steps and no failures. The workflow generated the Range/AddPicture preparation inventory, SetFieldValue helper reports, and raw XML/tokenizer constant-layout report, then uploaded 735 files. Artifact metadata: `18324750574`, 1,550,249 bytes, SHA-256 `71c6860cc7a775fb88c71bb797e684a493c191d6727ec17743df2e5d421956ee`; payload deliberately not downloaded or inspected.
+
+The helper inventory's bounded direct-caller counts include RTL conversion candidates `0x004012F8=155`, `0x00401348=110`, `0x00401248=71`, `0x00403248=59`, `0x00403268=36`, `0x00401488=3`; decoder/helper candidates `0x00455314=3`, `0x00455108=4`, `0x004551FC=1`, `0x004735C4=3`, `0x004735D0=14`, `0x004738CC=1`. These counts are inventories only; they do not close active ANSI code page, URL/Base64 semantics, malformed UTF-8, file-byte representation, or parity. Raw constant report targets: `0x004BFEE8`, `0x004BFF0C`, `0x004C49A8`, `0x004C49AC`, `0x004C49CC`; report contents remain unreviewed.
+
+Same-document occurrence-to-anchor identity and Linux rasterizer parity remain open; keep Writer graphic mutation fail-closed. UNO run `52949992204` is still pending without a job record. No package, installer, merge, rebase, or release.
+
+### Handoff — exact-HEAD trace wave closure (2027-01-01)
+
+PR #81 is confirmed at HEAD `9528599044d11e6f9ea64d5a49c755f9584dcaf3`, base SHA `ee422b65ee2eb40d9b71846826fb84aa8c908b26`, 1,473 commits, open/Draft/unmerged. Do not merge/rebase/retarget.
+
+Completed jobs: StrToAlign/Range `163943442462` (12 steps; artifact `18325425309`, 129 files); ImageEnIO/VCL `163943441973` (21 steps; artifact `18324757939`, 248 files); XML field contract `163943442158` (37 steps; artifact `18326070806`, 735 files). Logs and artifact metadata only; payloads not inspected. The ImageEnIO log says no indirect import targets were recovered from candidate VMT methods, so SI=-20 target and method semantics remain open. XML and StrToAlign reports are inventories, not proof of runtime path or encoding parity.
+
+Next: prioritize same-document privacy-safe ordinal ledger across SignData segment, accepted temp path, ProcessWords output, Word InlineShape/range, and Writer anchor; continue dynamic VMT target investigation and native/LO rasterizer differential work. Design SetFieldValue boundary fixtures (ASCII, Persian, percent-encoded, plus, malformed UTF-8, Base64 selector) but do not change decoder/threshold before native semantics are established. Keep `letterImages` separate and Writer mutation fail-closed. No document body/image bytes, artifact payloads, package, installer, merge, rebase, or Release.
+
+
+### Handoff — exact-HEAD validation closure (2027-01-01, PR #81 HEAD a6b231e9)
+
+Current PR head: `a6b231e9a20ae61bcd64ef2be31d76191a5ed1e9`; base SHA `ee422b65ee2eb40d9b71846826fb84aa8c908b26`. PR #81 is open/Draft/unmerged. Do not merge, rebase, retarget, package, build the offline installer, or release.
+
+Exact-head jobs completed:
+- Contract tests: job `164485674499`, **147 passed**.
+- UNO integration: job `164485674789`, **56 passed**. Includes synthetic cached INCLUDEPICTURE import, insertion at named field result end, two-signer independent anchor mapping, two-signer multi-segment rejection, RTL-caption Draw rasterization, and save/reopen paths. These do not prove a live Almas SignData → Word InlineShape → Writer anchor identity chain.
+- Bridge: job `164485674583`, **576 tests run, 20 skipped**; diagnostics **18 passed**.
+- Static trace jobs completed: ImageEnIO `164485674056`, StrToAlign/Range `164485674393`, WordXP document dispatch `164485674408`, FieldId DOM `164485674419`, XML contract `164485674517`, WordXP COM `164485674434`, explicit FieldId `164485674470`, TWordViewer VMT `164485673993`, Word field refresh `164485674741`. Artifact payloads remain uninspected; metadata/logs only.
+- Debian and Ubuntu offline installer workflows were skipped by design.
+
+Critical next work, in parallel:
+1. Build a privacy-safe occurrence ledger fixture covering raw segment ordinal, accepted path ordinal, ProcessWords output ordinal, Word InlineShape/range ordinal, and Writer anchor identity. Include one filtered short segment and multi-segment signer; never capture body text or image bytes.
+2. Continue ImageEnIO dynamic method target resolution at ProcessWords `SI=-20`; the latest log again recovered no indirect import targets. Need another evidence source (class method table/dynamic method table or caller-side receiver/type evidence), not another identical bounded import scan.
+3. Design decoder boundary fixtures for ASCII, Persian, percent escapes, plus signs, malformed UTF-8, Base64-marked SignData, and Unicode-to-file-byte output. Do not alter decoder/threshold until native semantics are established.
+4. Keep `letterImages`/TIFF analysis isolated from SignData/JPEG.
+5. Compare native GDI text measurement/drawing with Linux/UNO Draw using geometry and pixel metrics only after font/fixture inputs are fixed; synthetic Draw success is feasibility, not parity.
+
+Production Writer graphic mutation remains fail-closed. No document body/image bytes and no artifact payloads were inspected.
+
+
+### Handoff — SI=-20 table ABI remains unresolved (2027-01-01)
+
+Latest fully reviewed code/test head: `de9e67f7b71ab365f3f6c5c100d29207d8e322e6`. Focused signature/Writer contract tests passed **147**; UNO integration passed **56**; bridge ran **576 tests with 20 skipped**; diagnostics passed **18**. Synthetic UNO coverage does not establish a real Almas SignData → Word InlineShape → Writer anchor identity chain.
+
+The strict ImageEnIO crosswalk completed. Candidate table at `TImageEnIO` VMT `0x0060C988` / table `0x0060D4DE` has count 17. Candidate entry bytes for ID `-20` are `EC FF EB FF EA FF`; under the current unverified `(signed WORD, DWORD absolute VA)` interpretation the target is `0xFFEAFFEB` (unmapped). Treat this as a failed candidate interpretation, not a resolved method. Four VCL230 VMT candidates produced no `-20` match; EmwatMethods and RTL230 produced no direct VMT candidates; no indirect import targets were recovered.
+
+Latest tracer improvements: parent VMT traversal uses the Delphi VMT parent slot `-0x30`; the workflow now fails visibly if the four dynamic-table tracer invocations fail; commit `66c942c804992e7d899d1e196c843a19bda59fae` adds bounded raw table/window bytes to CI logs. Its push run `53139220185` and PR run `53139229397` are still executing at the time of this handoff. Re-check the exact run/job steps and inspect logs plus artifact metadata only. Never download artifact payloads.
+
+Next parallel work: (1) use the new raw table window to test/confirm the actual dynamic-table entry ABI without assuming the six-byte layout; (2) finish the XML field/Word InlineShapes/Range consumer trace; (3) retain the privacy-safe ordinal ledger as the acceptance gate. Do not mutate Writer graphics, merge, rebase, package, build the offline installer, or release without explicit authorization. Keep `letterImages` separate from SignData.

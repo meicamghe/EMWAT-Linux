@@ -145,11 +145,12 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
                     .unwrap_or_else(|| format!("type-ref 0x{:X}", field.type_ref));
                 writeln!(
                     report,
-                    "  - [{:?}] `+0x{:X}` `{}`: `{}`",
+                    "  - [{:?}] `+0x{:X}` `{}`: `{}` (type-ref=`0x{:08X}`)",
                     field.visibility,
                     field.offset,
                     field.name(),
-                    ty
+                    ty,
+                    field.type_ref
                 )?;
             }
         }
@@ -215,8 +216,26 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
     writeln!(report)?;
     writeln!(report, "## Word Automation method signatures")?;
     writeln!(report, "The following decoded overloads are included to expose the actual COM wrapper parameters; names alone are not treated as proof of close/save semantics.")?;
-    let signature_targets = ["TWordDocument", "TWordApplication", "TWordViwer"];
-    let signature_names = ["Close", "Save", "SaveAs2000", "Quit", "Connect", "ConnectTo", "Disconnect", "Create", "Destroy"];
+    let signature_targets = [
+        "TWordDocument",
+        "TWordApplication",
+        "TWordViwer",
+        "TXMLWorddocumentType",
+        "TXMLFieldsType",
+        "TXMLFieldType",
+        "TXMLCaptionType",
+        "TXMLCaptionsType",
+        "TXMLItemType",
+        "TXMLAttributeType",
+    ];
+    let signature_names = [
+        "Close", "Save", "SaveAs2000", "Quit", "Connect", "ConnectTo", "Disconnect",
+        "Create", "Destroy", "GetCaptionItemFont", "AddImagesToDoc", "GetDocFieldIndex",
+        "GetXmlFieldInfo", "GetCaptionItems", "ProcessWords", "FillMSWFields",
+        "Get_Mimetype", "Get_Encryption", "Get_Separator", "Get_ParamId",
+        "Set_Id", "Set_Mimetype", "Set_Encryption", "Set_Separator", "Set_ParamId",
+        "Set_Type_", "Set_FieldId",
+    ];
     for class in bin.classes().iter().filter(|class| signature_targets.contains(&class.name())) {
         writeln!(report)?;
         writeln!(report, "### {}", class.name())?;
@@ -248,7 +267,11 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
 
     writeln!(report)?;
     writeln!(report, "## Target class properties")?;
-    let property_targets = ["TWordViwer", "TWordApplication", "TWordDocument"];
+    let property_targets = [
+        "TWordViwer", "TWordApplication", "TWordDocument",
+        "TXMLWorddocumentType", "TXMLFieldsType", "TXMLFieldType",
+        "TXMLCaptionType", "TXMLCaptionsType", "TXMLItemType", "TXMLAttributeType",
+    ];
     for class in bin.classes().iter().filter(|class| property_targets.contains(&class.name())) {
         writeln!(report)?;
         writeln!(report, "### {} — published properties", class.name())?;

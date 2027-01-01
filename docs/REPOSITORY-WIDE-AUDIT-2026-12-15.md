@@ -1,3 +1,7 @@
+> **Status note — 2026-12-28:** This audit is a dated historical snapshot. For live branch/PR/CI/acceptance state, use [CURRENT-STATUS-2026-12-28.md](CURRENT-STATUS-2026-12-28.md). Do not reuse the 2026-12-15 branch counts, PR counts or workflow claims as current.
+
+---
+
 # EMWAT Linux — repository-wide audit
 
 **Audit date:** 2026-12-15  

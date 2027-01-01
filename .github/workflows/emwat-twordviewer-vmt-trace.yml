@@ -1,0 +1,66 @@
+name: EMWAT TWordViewer VMT slot trace
+
+on:
+  pull_request:
+    paths:
+      - analysis-input/EmwatMethods.bpl1
+      - tools/inspect_delphi_vmt_address.py
+      - tools/analyze_emwat_td32.py
+      - .github/workflows/emwat-twordviewer-vmt-trace.yml
+  push:
+    branches:
+      - fix/signature-sign-data-path-contract-20261219
+    paths:
+      - analysis-input/EmwatMethods.bpl1
+      - tools/inspect_delphi_vmt_address.py
+      - tools/analyze_emwat_td32.py
+      - .github/workflows/emwat-twordviewer-vmt-trace.yml
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  inspect:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install PE analysis dependencies
+        run: python -m pip install --upgrade pip pefile capstone
+      - name: Inspect concrete TWordViewer VMT and parent candidate
+        run: |
+          mkdir -p parallel-re/signature-xml
+          python tools/inspect_delphi_vmt_address.py analysis-input/EmwatMethods.bpl1 0x004B10A4 parallel-re/signature-xml/wordviewer-concrete-class-vmt.md
+          python tools/inspect_delphi_vmt_address.py analysis-input/EmwatMethods.bpl1 0x0062EEA4 parallel-re/signature-xml/wordviewer-parent-vmt-candidate.md
+          # Test whether the parent candidate's raw self/method pointers are
+          # RVAs relative to the EmwatMethods preferred image base (0x00400000).
+          # These are hypotheses only; retain both raw and rebased-address reports.
+          python tools/inspect_delphi_vmt_address.py analysis-input/EmwatMethods.bpl1 0x00632A22 parallel-re/signature-xml/wordviewer-parent-vmt-rebased-self-candidate.md
+          python tools/trace_td32_procedure.py analysis-input/EmwatMethods.bpl1 0x00632DBA parallel-re/signature-xml/wordviewer-parent-slot38-rebased-target-procedure.md
+          python tools/trace_pe_target.py analysis-input/EmwatMethods.bpl1 0x00632DBA parallel-re/signature-xml/wordviewer-parent-slot38-rebased-target-boundary.md 64 ret
+          # The current candidate VMT 0x004B10A4 has raw slot +0x38 =
+          # 0x0F7C0000 in the static report. Trace that exact slot value;
+          # do not substitute the unrelated 0x004C31F0 address.
+          python tools/trace_td32_procedure.py analysis-input/EmwatMethods.bpl1 0x0F7C0000 parallel-re/signature-xml/wordviewer-slot38-target-procedure.md
+          python tools/trace_pe_target.py analysis-input/EmwatMethods.bpl1 0x0F7C0000 parallel-re/signature-xml/wordviewer-slot38-target-pe-boundary.md 16 ret
+          # Reconcile the class method-table entry and the actual constructor
+          # dispatch in LoadDocument. TD32's mangled labels disagree with the
+          # published Create/Destroy names, so trace both targets independently.
+          python tools/trace_td32_procedure.py analysis-input/EmwatMethods.bpl1 0x004D08B4 parallel-re/signature-xml/twordviewer-4d08b4-procedure.md
+          python tools/trace_td32_procedure.py analysis-input/EmwatMethods.bpl1 0x004D0D24 parallel-re/signature-xml/twordviewer-create-target-procedure.md
+          python tools/trace_td32_procedure.py analysis-input/EmwatMethods.bpl1 0x004D1148 parallel-re/signature-xml/twordviewer-destroy-target-procedure.md
+          python tools/trace_td32_callers.py analysis-input/EmwatMethods.bpl1 0x004D08B4 parallel-re/signature-xml/twordviewer-4d08b4-callers.md
+          python tools/trace_td32_callers.py analysis-input/EmwatMethods.bpl1 0x004D0D24 parallel-re/signature-xml/twordviewer-create-target-callers.md
+          python tools/trace_td32_callers.py analysis-input/EmwatMethods.bpl1 0x004D1148 parallel-re/signature-xml/twordviewer-destroy-target-callers.md
+          # Resolve the root XML Fields-setter helper used by LoadDocument.
+          python tools/trace_td32_procedure.py analysis-input/EmwatMethods.bpl1 0x0044B568 parallel-re/signature-xml/root-fields-setter-helper-procedure.md
+          python tools/trace_pe_target.py analysis-input/EmwatMethods.bpl1 0x0044B568 parallel-re/signature-xml/root-fields-setter-helper-call-boundary.md 900 ret
+          python tools/trace_td32_callers.py analysis-input/EmwatMethods.bpl1 0x0044B568 parallel-re/signature-xml/root-fields-setter-helper-callers.md
+      - uses: actions/upload-artifact@v4
+        with:
+          name: emwat-twordviewer-vmt-slot-trace
+          path: parallel-re/signature-xml/*.md
+          if-no-files-found: error

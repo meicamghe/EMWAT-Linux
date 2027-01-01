@@ -1,0 +1,120 @@
+name: EMWAT WordXP document dispatch trace
+
+on:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: emwat-wordxp-dispatch-${{ github.ref }}-${{ github.sha }}
+  cancel-in-progress: false
+
+jobs:
+  trace-wordxp-document-dispatch:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pip install pefile capstone
+      - name: Index WordXP document, field, and picture wrappers
+        run: |
+          mkdir -p parallel-re/wordxp-dispatch
+          python tools/list_td32_symbols.py analysis-input/EmwatMethods.bpl1 \
+            TWordDocument TWordField TWordFields TParagraphs TParagraph TRange \
+            TTabStops TTabStop TabStops TabStop Paragraphs Paragraph Range \
+            TWordApplication TWordWindow TWindow TWordPane TPane Pane \
+            TWordSelection TSelection WordWindow Window WordSelection \
+            WordRange TWordRange InlineShapes AddPicture InsertPicture Selection \
+            TypeText InsertAfter InsertBefore Get_Range Get_Selection Get_ActiveWindow \
+            CustomDocumentProperties BuiltInDocumentProperties DocumentProperties DocumentProperty \
+            > parallel-re/wordxp-dispatch/wordxp-wrapper-symbols.md
+          python tools/scan_td32_indirect_vtable_calls.py analysis-input/EmwatMethods.bpl1 \
+            parallel-re/wordxp-dispatch/all-module-document-slots-2ec-2f0.md \
+            0x2EC 0x2F0
+          # GetXmlFieldInfo obtains its path consumer from _Document slot +0x2C8.
+          # Trace the downstream collection-like calls separately; offsets alone
+          # do not name the receiver methods or establish the returned IID.
+          python tools/scan_td32_indirect_vtable_calls.py analysis-input/EmwatMethods.bpl1 \
+            parallel-re/wordxp-dispatch/getxml-document-property-slots.md \
+            0x20 0x3C 0x88 0x144 0x2C8 0x164 0x17C 0x34 --modules=ScanRequestXML
+      - name: Trace WordXP wrapper bodies in parallel
+        shell: bash
+        run: |
+          python - <<'PY'
+          from concurrent.futures import ThreadPoolExecutor, as_completed
+          from pathlib import Path
+          import re, subprocess, sys
+
+          binary = "analysis-input/EmwatMethods.bpl1"
+          out = Path("parallel-re/wordxp-dispatch")
+          source = (out / "wordxp-wrapper-symbols.md").read_text()
+          pattern = re.compile(r"^\|\s*\x60(0x[0-9A-Fa-f]+)\x60\s*\|\s*(\d+)\s*\|[^|]*\|\s*\d+\s*\|\s*\x60([^\x60]+)\x60\s*\|")
+          selected = []
+          for line in source.splitlines():
+              match = pattern.match(line)
+              if match:
+                  address, _size, symbol = match.groups()
+                  selected.append((address, symbol))
+          selected = sorted(set(selected))
+          wanted = (
+              "WordSelection@Get_Range",
+              "WordSelection@TypeText",
+              "WordRange@InsertAfter",
+              "WordRange@InsertBefore",
+              "TWordApplication@Get_Selection",
+              "TWordDocument@Get_Application",
+              "TWordDocument@Get_ActiveWindow",
+              "TWordWindow@Get_Selection",
+              "TWordPane@Get_Selection",
+              "WordWindow@Get_Selection",
+              "Pane@Get_Selection",
+          )
+          selected = [item for item in selected if any(token in item[1] for token in wanted)]
+          if not selected:
+              raise SystemExit("No targeted Word selection/range separator wrappers found")
+          (out / "selected-wrappers.txt").write_text(
+              "\n".join(f"{address} {symbol}" for address, symbol in selected) + "\n"
+          )
+
+          def trace(item):
+              address, symbol = item
+              suffix = address.replace("0x", "")
+              subprocess.run([
+                  sys.executable, "tools/trace_td32_procedure.py", binary,
+                  address, str(out / f"procedure-{suffix}.md")
+              ], check=True)
+              return address, symbol
+
+          with ThreadPoolExecutor(max_workers=8) as pool:
+              futures = [pool.submit(trace, item) for item in selected]
+              for future in as_completed(futures):
+                  address, symbol = future.result()
+                  print(f"traced {address} {symbol}")
+
+          # 0x42ABA0 is the shared WordDocument property-dispatch helper.
+          # Trace the two-argument Range overload explicitly to compare its
+          # dispatch descriptor with GetXmlFieldInfo document slot +0x2C8.
+          for address in ("0x0042ABA0", "0x0042B55C", "0x0042CA50", "0x00431454", "0x004314D0"):
+              suffix = address.replace("0x", "")
+              subprocess.run([
+                  sys.executable, "tools/trace_td32_procedure.py", binary,
+                  address, str(out / f"target-{suffix}.md")
+              ], check=True)
+              subprocess.run([
+                  sys.executable, "tools/trace_td32_callers.py", binary,
+                  address, str(out / f"callers-{suffix}.md")
+              ], check=True)
+          print(f"WordXP wrapper procedures traced: {len(selected)}")
+          PY
+      - name: Upload WordXP dispatch trace
+        uses: actions/upload-artifact@v4
+        with:
+          name: emwat-wordxp-dispatch-trace
+          path: parallel-re/wordxp-dispatch/
+          if-no-files-found: error
+          retention-days: 30

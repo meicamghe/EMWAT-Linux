@@ -4,6 +4,8 @@ from emwat_linux.writer_inspector import (
     inspect_writer_document,
     inspect_writer_protection,
     protection_allows_automatic_writes,
+    _safe_enum_name,
+    _same_uno_text_identity,
 )
 
 
@@ -12,18 +14,33 @@ class FakeContainer:
         self.names = names
 
     def getElementNames(self):
-        return self.names
+        return tuple(self.names) if isinstance(self.names, dict) else self.names
 
-    def getByName(self, _name):
+    def getByName(self, name):
+        if isinstance(self.names, dict):
+            return self.names[name]
         return FakeGraphic()
 
 
 class FakeAnchor:
-    def __init__(self, text):
+    def __init__(self, text, offset=0):
         self.text = text
+        self.offset = offset
 
     def getString(self):
         return self.text
+
+    def getStart(self):
+        return self
+
+
+class FakeFrameAnchor(FakeAnchor):
+    def __init__(self, text, offset, frame_text):
+        super().__init__(text, offset)
+        self.frame_text = frame_text
+
+    def getText(self):
+        return self.frame_text
 
 
 class FakeSize:
@@ -56,7 +73,7 @@ class FakeGraphic:
         return values[name]
 
     def getAnchor(self):
-        return FakeAnchor("signature")
+        return FakeAnchor("signature", 30)
 
 
 class FakeEnumeration:
@@ -84,7 +101,7 @@ class FakeField:
         return "com.sun.star.text.TextField.DateTime"
 
     def getAnchor(self):
-        return FakeAnchor("date")
+        return FakeAnchor("date", 10)
 
     def getSupportedServiceNames(self):
         return ("com.sun.star.text.TextField.DateTime",)
@@ -110,7 +127,7 @@ class FakeCustomPropertyField:
         return "com.sun.star.comp.Writer.SwXTextField"
 
     def getAnchor(self):
-        return FakeAnchor("letter-number")
+        return FakeAnchor("letter-number", 20)
 
     def getSupportedServiceNames(self):
         return ("com.sun.star.text.TextField.DocInfo.Custom",)
@@ -154,7 +171,77 @@ class FakeDocumentProperties:
         return FakeUserDefinedProperties()
 
 
+class FakeFrameGraphic(FakeGraphic):
+    def __init__(self, frame_text):
+        self.frame_text = frame_text
+
+    def getAnchor(self):
+        return FakeFrameAnchor("signature", 30, self.frame_text)
+
+    def getPropertySetInfo(self):
+        return type("PropertyInfo", (), {
+            "getProperties": lambda _self: [
+                type("Property", (), {"Name": "Name"})(),
+                type("Property", (), {"Name": "AnchorType"})(),
+                type("Property", (), {"Name": "GraphicURL"})(),
+                type("Property", (), {"Name": "Graphic"})(),
+                type("Property", (), {"Name": "Size"})(),
+                type("Property", (), {"Name": "Visible"})(),
+            ]
+        })()
+
+    def getPropertyValue(self, name):
+        if name == "Name":
+            return "FrameImage1"
+        if name == "GraphicURL":
+            return "vnd.sun.star.GraphicObject:private-frame-image-id"
+        return super().getPropertyValue(name)
+
+
+class FakeTextPortion:
+    def __init__(self, portion_type, content):
+        self.portion_type = portion_type
+        self.content = content
+
+    def getPropertyValue(self, name):
+        if name == "TextPortionType":
+            return self.portion_type
+        if name in {"TextField", "TextGraphicObject"}:
+            return self.content
+        raise AssertionError("unexpected text portion property read")
+
+
+class FakeFrameParagraph:
+    def __init__(self, graphic):
+        self.graphic = graphic
+
+    def createEnumeration(self):
+        return FakeEnumeration([
+            FakeTextPortion("TextField", FakeCustomPropertyField()),
+            FakeTextPortion("TextGraphicObject", self.graphic),
+        ])
+
+
+class FakeFrameText:
+    def __init__(self):
+        self.graphic = None
+
+    def createTextCursor(self):
+        return FakeDocumentTextCursor()
+
+    def getString(self):
+        return "signature placeholder"
+
+    def createEnumeration(self):
+        return FakeEnumeration([FakeFrameParagraph(self.graphic)])
+
+
 class FakeFrame:
+    def __init__(self):
+        self.text = FakeFrameText()
+        self.graphic = FakeFrameGraphic(self.text)
+        self.text.graphic = self.graphic
+
     def getPropertySetInfo(self):
         return type("PropertyInfo", (), {
             "getProperties": lambda _self: [
@@ -175,18 +262,40 @@ class FakeFrame:
         return values[name]
 
     def getAnchor(self):
-        return FakeAnchor("frame-anchor")
+        return FakeAnchor("frame-anchor", 40)
 
     def getText(self):
-        return type("FakeText", (), {"getString": lambda _self: "signature placeholder"})()
+        return self.text
 
 
 class FakeFrameContainer(FakeContainer):
-    def getByName(self, _name):
-        return FakeFrame()
+    def __init__(self, frame):
+        super().__init__({"Frame1": frame})
+
+
+class FakeDocumentTextCursor:
+    def __init__(self):
+        self.position = 0
+
+    def gotoRange(self, anchor, _expand):
+        self.position = anchor.offset
+
+    def getString(self):
+        return "x" * self.position
+
+
+class FakeDocumentText:
+    def createTextCursor(self):
+        return FakeDocumentTextCursor()
 
 
 class FakeDocument:
+    def __init__(self):
+        self.frame = FakeFrame()
+
+    def getText(self):
+        return FakeDocumentText()
+
     def getBookmarks(self):
         return FakeContainer(["LetterSubject", "LetterNumber"])
 
@@ -200,10 +309,10 @@ class FakeDocument:
         return FakeContainer(["Table1"])
 
     def getTextFrames(self):
-        return FakeFrameContainer(["Frame1"])
+        return FakeFrameContainer(self.frame)
 
     def getGraphicObjects(self):
-        return FakeContainer(["Image1"])
+        return FakeContainer({"Image1": self.frame.graphic})
 
     def getDocumentIndexes(self):
         return FakeContainer([])
@@ -462,6 +571,12 @@ class WriterInspectorTests(unittest.TestCase):
         protected = inspect_writer_protection(ProtectedLegacyDoc())
         self.assertFalse(protection_allows_automatic_writes(protected))
 
+    def test_pyuno_enum_name_is_normalized_to_member_name(self):
+        class Enum:
+            value = "AS_CHARACTER"
+
+        self.assertEqual(_safe_enum_name(Enum()), "AS_CHARACTER")
+
     def test_returns_sorted_structural_metadata_without_document_text(self):
         catalog = inspect_writer_document(FakeDocument())
         self.assertEqual(catalog.bookmarks, ("LetterNumber", "LetterSubject"))
@@ -472,7 +587,7 @@ class WriterInspectorTests(unittest.TestCase):
         self.assertEqual(catalog.graphic_object_details[0].name, "Image1")
         self.assertEqual(
             catalog.graphic_object_details[0].property_names,
-            ("AnchorType", "Graphic", "GraphicURL", "Size", "Visible"),
+            ("AnchorType", "Graphic", "GraphicURL", "Name", "Size", "Visible"),
         )
         graphic = catalog.graphic_object_details[0]
         self.assertEqual(graphic.anchor_type, "AT_PARAGRAPH")
@@ -482,6 +597,7 @@ class WriterInspectorTests(unittest.TestCase):
         self.assertTrue(graphic.graphic_data_available)
         self.assertTrue(graphic.anchor_present)
         self.assertEqual(graphic.anchor_text_length_chars, len("signature"))
+        self.assertEqual(graphic.anchor_start_offset, 30)
         self.assertIsNone(graphic.anchor_marker_kind)
         self.assertNotIn("secret-image-id", repr(graphic))
         self.assertEqual(len(catalog.text_frame_details), 1)
@@ -491,7 +607,32 @@ class WriterInspectorTests(unittest.TestCase):
         self.assertEqual((frame.width, frame.height), (2540, 1270))
         self.assertTrue(frame.visible)
         self.assertEqual(frame.anchor_text_length_chars, len("frame-anchor"))
+        self.assertEqual(frame.anchor_start_offset, 40)
         self.assertEqual(frame.text_length_chars, len("signature placeholder"))
+        self.assertEqual(len(frame.contained_text_fields), 1)
+        frame_field = frame.contained_text_fields[0]
+        self.assertEqual(
+            frame_field.implementation_name,
+            "com.sun.star.comp.Writer.SwXTextField",
+        )
+        self.assertEqual(
+            frame_field.supported_services,
+            ("com.sun.star.text.TextField.DocInfo.Custom",),
+        )
+        self.assertEqual(frame_field.custom_property_name, "EMWATIntegrationMarker")
+        self.assertEqual(frame_field.relative_start_offset, 20)
+        self.assertEqual(len(frame.contained_graphic_objects), 1)
+        frame_graphic = frame.contained_graphic_objects[0]
+        self.assertEqual(frame_graphic.name, "FrameImage1")
+        self.assertEqual(frame_graphic.anchor_type, "AT_PARAGRAPH")
+        self.assertEqual((frame_graphic.width, frame_graphic.height), (2540, 1270))
+        self.assertTrue(frame_graphic.visible)
+        self.assertEqual(frame_graphic.graphic_url_kind, "embedded")
+        self.assertTrue(frame_graphic.graphic_data_available)
+        self.assertEqual(frame_graphic.relative_start_offset, 30)
+        self.assertNotIn("letter-number", repr(frame.contained_text_fields))
+        self.assertNotIn("signature", repr(frame.contained_graphic_objects))
+        self.assertNotIn("private-frame-image-id", repr(frame.contained_graphic_objects))
         self.assertEqual(len(catalog.text_fields), 2)
         self.assertEqual(
             catalog.text_fields[0].implementation_name,
@@ -510,6 +651,7 @@ class WriterInspectorTests(unittest.TestCase):
         self.assertEqual(catalog.text_fields[1].enumeration_index, 1)
         self.assertTrue(catalog.text_fields[1].anchor_present)
         self.assertEqual(catalog.text_fields[1].anchor_text_length_chars, len("letter-number"))
+        self.assertEqual(catalog.text_fields[1].anchor_start_offset, 20)
         self.assertEqual(
             catalog.custom_document_properties,
             ("EMWATLetterNumber", "EMWATSubject"),
@@ -519,6 +661,40 @@ class WriterInspectorTests(unittest.TestCase):
             ("EMWATSubject", "EMWATLetterNumber"),
         )
 
+
+    def test_text_frame_identity_uses_text_story_not_proxy_equality(self):
+        class TextRange:
+            def __init__(self, story, position):
+                self.story = story
+                self.position = position
+
+        class TextStory:
+            def __init__(self, story):
+                self.story = story
+
+            def getStart(self):
+                return TextRange(self.story, 0)
+
+            def getEnd(self):
+                return TextRange(self.story, 12)
+
+            def compareRegionStarts(self, left, right):
+                if left.story != self.story or right.story != self.story:
+                    return -1
+                return (left.position > right.position) - (left.position < right.position)
+
+            def compareRegionEnds(self, left, right):
+                if left.story != self.story or right.story != self.story:
+                    return -1
+                return (left.position > right.position) - (left.position < right.position)
+
+        first_proxy = TextStory("frame-a")
+        same_frame_proxy = TextStory("frame-a")
+        other_frame_proxy = TextStory("frame-b")
+
+        self.assertIsNot(first_proxy, same_frame_proxy)
+        self.assertTrue(_same_uno_text_identity(first_proxy, same_frame_proxy))
+        self.assertFalse(_same_uno_text_identity(first_proxy, other_frame_proxy))
 
     def test_captures_paragraph_alignment_and_direction_without_text(self):
         class LayoutField(FakeField):

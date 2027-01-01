@@ -355,9 +355,9 @@ The two interface accessor offsets are identified by use (delimiter at `+0xB8`, 
 
 ### Image handoff boundary
 
-`EmbedTextToImage` converts its UnicodeString argument through a WideString/AnsiString path, obtains a PChar, and passes it to the Gear import thunk at `0x004AFE88` before image-resolution, color-promotion, validity, and subsequent image operations. The thunk is TD32-labelled `IG_save_file`, but the BPL import table resolves its IAT slot to `GEAR32PD.DLL!IG_load_file`. The decoded segment is therefore consumed as an image filename/path, not as raw PNG bytes.
+`EmbedTextToImage` receives the generated temporary image path after the decoded payload has been written to disk. The 2026-12-21 trace of `PrintWordDoc` (`0x004C17CC`) resolves IAT `0x0062F800` as `System.Classes.TFileStream`, IAT `0x0062ECDC` as `@System@@LStrFromUStr`, and IAT `0x0062ED20` as `@System@@LStrLen`. The helper creates the `.jpg`-suffixed temporary file and writes the decoded AnsiString buffer; the generated path is then passed through the ImageGear `IG_load_file` import. The decoded segment is image-payload bytes, not a filename. The suffix does not prove the source bytes are JPEG encoded.
 
-This closes the parser control flow, but not byte-for-byte image equivalence. No runtime SignData implementation was changed in this step.
+This closes the payload-to-temporary-file boundary, but not byte-for-byte caption/rendering parity or the final Word-to-Writer graphic mapping. No runtime SignData insertion into Writer is claimed by this trace.
 
 
 ## FillImageField direct caller established (2026-11-28)
@@ -370,22 +370,20 @@ The WordConfig artifact 15279881376 confirms FillImageField at 0x004BC30C has tw
 Correction to the immediately preceding IXMLFieldType attribution: TD32 names GetCaptionItemFont (0x004C19C0) with a TCaptionItem parameter, and the +0xB4/+0xB8 indirect calls in that procedure dereference the TCaptionItem parameter's vtable. They are not proven IXMLFieldType getters. The dynamic delimiter is supplied by the interface pointer stored in the TCaptionItem record at +0xB8; +0xB4 supplies per-segment metadata/encoding. The exact interface type remains under crosswalk. Exact property names remain unresolved. GetXmlFieldInfo at 0x004BCA88 separately returns IXMLFieldType for the document field-map path and must not be conflated with the TCaptionItem parser interface. A new symbol search targets TCaptionItem/GetCaptionItemFont.
 
 
-## Decoded SignData segment is consumed as an ImageGear filename (2026-11-28)
+## Corrected payload-to-file-to-ImageGear boundary (2026-12-26)
 
-Evidence: SignData artifact `emwat-closure-next-sign-data-caption` from run [46186126168](https://github.com/meicamghe/EMWAT-Linux/actions/runs/46186126168), artifact ID `15278829295`.
+The earlier 2026-11-28 conclusion that the decoded SignData segment itself is a filename was incorrect. The 2026-12-21 artifact `emwat-signature-xml-trace` (run `50771016535`, artifact `17424124120`) resolves the helper's actual file I/O:
 
-The remaining binary-versus-path ambiguity is now resolved for the `EmbedTextToImage` path:
+- `GetCaptionItemFont` calls `SetFieldValue` for each segment using the caption item's field metadata.
+- `PrintWordDoc` (`0x004C17CC`) obtains a generated `.jpg`-suffixed temporary path using helper `0x00454B9C` and the extension constant at `0x004C1924`.
+- IAT `0x0062F800` resolves to `System.Classes.TFileStream`. The helper constructs that stream in create mode, converts its UnicodeString input to AnsiString through `@System@@LStrFromUStr` (IAT `0x0062ECDC`), obtains the AnsiString length through `@System@@LStrLen` (IAT `0x0062ED20`), and calls the stream's virtual write slot `+0x10` with the buffer and length.
+- The generated temporary path—not the decoded payload—is then used as the ImageGear input path. The caption/image path later reuses the same indexed temporary path as the JPEG output destination after rasterization.
 
-- `GetCaptionItemFont` passes the per-segment decoded UnicodeString to `TWordViwer.EmbedTextToImage`.
-- `EmbedTextToImage` converts that UnicodeString through a WideString/AnsiString path, obtains a PChar using `rtl230.bpl!@System@@LStrToPChar` (thunk `0x004012E0`), and passes the pointer to Gear thunk `0x004AFE88`.
-- The BPL import crosswalk resolves IAT slot `0x00630D34` to `GEAR32PD.DLL!IG_load_file`. Thus the decoded string is consumed as an image filename/path by ImageGear, not passed as raw PNG bytes to the image loader.
-- The subsequent calls in this body resolve exactly: thunk `0x004AFF08` → IAT `0x00630CF4` → `GEAR32PD.DLL!IG_image_resolution_get`; thunk `0x004AFF10` → IAT `0x00630CF0` → `IG_image_resolution_set`; thunk `0x004AFEB8` → IAT `0x00630D1C` → `IG_image_delete`. This body does not call `IG_IP_color_promote` or `IG_image_is_valid`; earlier labels for those calls were one-slot-shifted and are superseded by this import crosswalk.
+Thus the corrected chain is:
 
-This makes the generic native SignData flow:
+`outer signData` → delimiter split → per-segment Base64/URL decode via `SetFieldValue` → decoded payload bytes → `TFileStream` temporary file → generated path → ImageGear load/process/save.
 
-`outer signData` → delimiter split → per-segment Base64/URL decode → UnicodeString → AnsiString/PChar → `IG_load_file(path)` → image processing.
-
-**Linux implication:** the compatibility layer must resolve the decoded path to an available image file in its request-scoped storage. It must not treat the decoded value as the PNG byte array. The producer and lifetime of that Windows-side path (temporary file creation, upload/staging, cleanup, and whether the path is absolute or relative) are the next investigation target. Do not hard-code Windows path translation until the path producer and a real request fixture are traced.
+The source bytes' actual image encoding remains independent of the `.jpg` temporary suffix. The Linux decoder/stager's byte-to-private-file behavior matches this native boundary; it does not yet reproduce caption rasterization or prove the segment-to-Word-field-to-Writer-graphic association.
 
 
 ## TXMLFieldType property getter / adjustor-thunk map (2026-11-28)
