@@ -983,3 +983,10 @@ ImageEnIO/VCL trace job `164485674056` completed, but its log explicitly reports
 The separate SetFieldValue and StrToAlign traces completed on this head, but caller inventories do not resolve active ANSI code page, malformed UTF-8 behavior, Base64 selector parity, final file-byte representation, bidi shaping, or native-versus-Linux rasterizer pixel parity. Keep `letterImages` and TIFF/LZW analysis separate from SignData/JPEG.
 
 Only workflow logs and artifact metadata were reviewed. No artifact payloads, document body, or image bytes were inspected. Package/installer workflows were skipped by design; no merge, rebase, package, installer, or Release.
+
+
+### Dynamic-method table candidate cross-check — 2027-01-01
+
+The ImageEnIO crosswalk on PR head `de9e67f7b71ab365f3f6c5c100d29207d8e322e6` completed successfully with the dynamic-table tracer running without `|| true`. The tracer found one candidate ID `-20` entry in `TImageEnIO` VMT `0x0060C988`, table `0x0060D4DE`, count 17. Raw candidate entry bytes: `EC FF EB FF EA FF`. Parsing as signed WORD ID plus DWORD absolute target yields `-20` and `0xFFEAFFEB`; that target is unmapped in PKIECtrl23. Therefore the current six-byte interpretation does not identify the `CallDynaInst` target. VCL230 had four candidate VMTs but no `-20` match; EmwatMethods and RTL230 had no direct candidates. No indirect import targets were recovered from the candidate VMT methods.
+
+The follow-up commit `66c942c804992e7d899d1e196c843a19bda59fae` adds bounded raw table/window bytes to the CI log so alternative table layouts can be investigated without artifact payload inspection. Its push/PR runs are still in progress. Keep the candidate interpretation unverified and do not infer receiver method semantics or pixel ownership. `letterImages` remains a separate route; production Writer graphic mutation remains fail-closed until the same-document ordinal chain is proven. No artifact payload, document body, or image bytes were inspected.
