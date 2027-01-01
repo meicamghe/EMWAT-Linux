@@ -163,7 +163,7 @@ jobs:
           import re
           decoded_indexes = [
               i for i, line in enumerate(procedure_lines)
-              if re.match(r"^[0-9A-Fa-f]{8}\\s", line)
+              if re.match(r"^[0-9A-Fa-f]{8}\s", line)
           ]
           target_pos = next(
               (n for n, i in enumerate(decoded_indexes)
@@ -175,7 +175,7 @@ jobs:
               print("Target VA 0x004CCCB0 is not present as a decoded instruction in the TD32-bounded procedure.")
           else:
               selected = decoded_indexes[max(0, target_pos - 6):target_pos + 7]
-              print("\\n".join(procedure_lines[i] for i in selected))
+              print("\n".join(procedure_lines[i] for i in selected))
           PY
       - name: Resolve package imports behind native string comparison and conversion thunks
         shell: bash
