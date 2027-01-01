@@ -219,6 +219,39 @@ def main() -> int:
                         f"- RAW-CANDIDATE-TABLE: file=0x{table_raw:X}..0x{table_end:X}, "
                         f"bytes={blob[table_raw:table_end].hex(' ')}"
                     )
+        # Diagnostic alternative: a WORD ID array followed by a DWORD VA array.
+        # Keep this labelled as a hypothesis until checked against independent
+        # Delphi DMT instances and the CallDynaInst consumer.
+        split_base = table_raw + 2 + count * 2
+        split_end = split_base + count * 4
+        if count <= args.max_entries and split_end <= len(blob):
+            lines.append("- Candidate split-array layout (WORD IDs[count], then DWORD VAs[count]; unverified):")
+            for index in range(count):
+                method_id = struct.unpack_from("<h", blob, table_raw + 2 + index * 2)[0]
+                target = u32(blob, split_base + index * 4)
+                if method_id not in args.ids:
+                    continue
+                target_raw = va_to_raw(target)
+                target_section = None
+                target_exec = False
+                target_rva = target - image_base
+                for section in pe.sections:
+                    span = max(section.Misc_VirtualSize, section.SizeOfRawData)
+                    if section.VirtualAddress <= target_rva < section.VirtualAddress + span:
+                        target_section = section.Name.rstrip(bytes([0])).decode("ascii", "replace")
+                        target_exec = bool(section.Characteristics & 0x20000000)
+                        break
+                state = f"raw=0x{target_raw:X}" if target_raw is not None else "raw=UNMAPPED"
+                lines.append(
+                    f"- SPLIT-CANDIDATE: class={name}, index={index}, id={method_id}, "
+                    f"target=0x{target:08X}, {state}, section={target_section}, executable={target_exec}, "
+                    f"id_bytes={blob[table_raw + 2 + index * 2:table_raw + 4 + index * 2].hex(chr(32))}, "
+                    f"target_bytes={blob[split_base + index * 4:split_base + index * 4 + 4].hex(chr(32))}"
+                )
+            lines.append(
+                f"- SPLIT-RAW-TABLE: file=0x{table_raw:X}..0x{split_end:X}, "
+                f"bytes={blob[table_raw:split_end].hex(chr(32))}"
+            )
         lines.append("")
 
     if not expanded:
@@ -227,7 +260,7 @@ def main() -> int:
     args.output.write_text("\n".join(lines) + "\n", encoding="utf-8")
     print(f"Wrote {args.output}; direct candidate VMTs={len(candidates)}; parent-chain VMTs={len(expanded)}")
     for line in lines:
-        if line.startswith(("- SUMMARY:", "- RAW-MATCH-WINDOW:", "- RAW-CANDIDATE-TABLE:")):
+        if line.startswith(("- SUMMARY:", "- RAW-MATCH-WINDOW:", "- RAW-CANDIDATE-TABLE:", "- SPLIT-CANDIDATE:", "- SPLIT-RAW-TABLE:")):
             print(line)
     return 0
 
