@@ -13,6 +13,7 @@ on:
       - 'tools/scan_pe_pointer_refs.py'
       - 'tools/resolve_delphi_vmt_slots.py'
       - 'tools/resolve_signature_graphics_vmt_slots.py'
+      - 'tools/trace_delphi_dynamic_method_tables.py'
       - 'tools/list_bpl_image_bases.py'
   pull_request:
     paths:
@@ -237,6 +238,14 @@ jobs:
           # than rebasing these values against EmwatMethods.bpl1.
           python tools/resolve_signature_graphics_vmt_slots.py package-input/rtl230.bpl sign-data-imageenio-trace/RTL230-graphics-and-TComponent-VMT-slots.md || true
           python tools/scan_bpl_package_imports.py package-input/rtl230.bpl > sign-data-imageenio-trace/RTL230-package-imports.md || true
+      - name: Trace Delphi dynamic-method tables for ProcessWords SI=-20
+        shell: bash
+        run: |
+          set -euo pipefail
+          python tools/trace_delphi_dynamic_method_tables.py analysis-input/EmwatMethods.bpl1 sign-data-imageenio-trace/EmwatMethods-dynamic-method-tables.md --ids -20 || true
+          python tools/trace_delphi_dynamic_method_tables.py package-input/PKIECtrl23.bpl sign-data-imageenio-trace/PKIECtrl23-dynamic-method-tables.md --ids -20 || true
+          python tools/trace_delphi_dynamic_method_tables.py package-input/vcl230.bpl sign-data-imageenio-trace/VCL230-dynamic-method-tables.md --ids -20 || true
+          python tools/trace_delphi_dynamic_method_tables.py package-input/rtl230.bpl sign-data-imageenio-trace/RTL230-dynamic-method-tables.md --ids -20 || true
       - name: Trace VCL graphics VMT draw targets without TD32
         shell: bash
         run: |
