@@ -263,7 +263,7 @@ jobs:
               ("package-input/rtl230.bpl", "RTL230"),
           )
           out = Path("sign-data-imageenio-trace/dynamic-dispatch")
-          pattern = re.compile(r"^\\| `(0x[0-9A-Fa-f]+)` \\| (\\d+) \\| ([^|]+) \\| \\d+ \\| `([^`]+)` \\|", re.M)
+          pattern = re.compile(r"^\s*[|]\s*`(0x[0-9A-Fa-f]+)`\s*[|]\s*(\d+)\s*[|]\s*([^|]+)\s*[|]\s*\d+\s*[|]\s*`([^`]+)`\s*[|]", re.M)
           for binary, label in modules:
               result = subprocess.run([
                   sys.executable, "tools/list_td32_symbols.py", binary,
