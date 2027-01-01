@@ -157,10 +157,15 @@ jobs:
           out.write_text("\n".join(lines) + "\n")
           target_heading = "## WordAppDocumentBeforeClose_GetXmlFieldInfoCall — 0x004CCCB0"
           target_start = lines.index(target_heading)
-          target_content = next(i for i in range(target_start + 1, len(lines)) if lines[i])
-          target_end = next((i for i in range(target_content + 1, len(lines)) if not lines[i]), len(lines))
+          target_end = next(
+              (i for i in range(target_start + 1, len(lines)) if lines[i].startswith("## ")),
+              len(lines),
+          )
+          target_lines = lines[target_start:target_end]
+          while target_lines and not target_lines[-1]:
+              target_lines.pop()
           print("=== BEFORE-CLOSE GETXMLFIELDINFO CALLSITE DISASSEMBLY ===")
-          print("\n".join(lines[target_start:target_end]))
+          print("\n".join(target_lines))
           PY
       - name: Resolve package imports behind native string comparison and conversion thunks
         shell: bash
