@@ -1457,3 +1457,11 @@ Run `52949992210` / job `163937000575` completed successfully with 37 successful
 The helper inventory's bounded direct-caller counts include RTL conversion candidates `0x004012F8=155`, `0x00401348=110`, `0x00401248=71`, `0x00403248=59`, `0x00403268=36`, `0x00401488=3`; decoder/helper candidates `0x00455314=3`, `0x00455108=4`, `0x004551FC=1`, `0x004735C4=3`, `0x004735D0=14`, `0x004738CC=1`. These counts are inventories only; they do not close active ANSI code page, URL/Base64 semantics, malformed UTF-8, file-byte representation, or parity. Raw constant report targets: `0x004BFEE8`, `0x004BFF0C`, `0x004C49A8`, `0x004C49AC`, `0x004C49CC`; report contents remain unreviewed.
 
 Same-document occurrence-to-anchor identity and Linux rasterizer parity remain open; keep Writer graphic mutation fail-closed. UNO run `52949992204` is still pending without a job record. No package, installer, merge, rebase, or release.
+
+### Handoff — exact-HEAD trace wave closure (2027-01-01)
+
+PR #81 is confirmed at HEAD `9528599044d11e6f9ea64d5a49c755f9584dcaf3`, base SHA `ee422b65ee2eb40d9b71846826fb84aa8c908b26`, 1,473 commits, open/Draft/unmerged. Do not merge/rebase/retarget.
+
+Completed jobs: StrToAlign/Range `163943442462` (12 steps; artifact `18325425309`, 129 files); ImageEnIO/VCL `163943441973` (21 steps; artifact `18324757939`, 248 files); XML field contract `163943442158` (37 steps; artifact `18326070806`, 735 files). Logs and artifact metadata only; payloads not inspected. The ImageEnIO log says no indirect import targets were recovered from candidate VMT methods, so SI=-20 target and method semantics remain open. XML and StrToAlign reports are inventories, not proof of runtime path or encoding parity.
+
+Next: prioritize same-document privacy-safe ordinal ledger across SignData segment, accepted temp path, ProcessWords output, Word InlineShape/range, and Writer anchor; continue dynamic VMT target investigation and native/LO rasterizer differential work. Design SetFieldValue boundary fixtures (ASCII, Persian, percent-encoded, plus, malformed UTF-8, Base64 selector) but do not change decoder/threshold before native semantics are established. Keep `letterImages` separate and Writer mutation fail-closed. No document body/image bytes, artifact payloads, package, installer, merge, rebase, or Release.
