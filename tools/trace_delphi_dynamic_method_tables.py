@@ -227,7 +227,7 @@ def main() -> int:
     args.output.write_text("\n".join(lines) + "\n", encoding="utf-8")
     print(f"Wrote {args.output}; direct candidate VMTs={len(candidates)}; parent-chain VMTs={len(expanded)}")
     for line in lines:
-        if line.startswith("- SUMMARY:"):
+        if line.startswith(("- SUMMARY:", "- RAW-MATCH-WINDOW:", "- RAW-CANDIDATE-TABLE:")):
             print(line)
     return 0
 
