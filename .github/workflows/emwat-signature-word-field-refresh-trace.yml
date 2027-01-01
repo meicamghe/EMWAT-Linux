@@ -157,7 +157,8 @@ jobs:
           out.write_text("\n".join(lines) + "\n")
           target_heading = "## WordAppDocumentBeforeClose_GetXmlFieldInfoCall — 0x004CCCB0"
           target_start = lines.index(target_heading)
-          target_end = next((i for i in range(target_start + 1, len(lines)) if not lines[i]), len(lines))
+          target_content = next(i for i in range(target_start + 1, len(lines)) if lines[i])
+          target_end = next((i for i in range(target_content + 1, len(lines)) if not lines[i]), len(lines))
           print("=== BEFORE-CLOSE GETXMLFIELDINFO CALLSITE DISASSEMBLY ===")
           print("\n".join(lines[target_start:target_end]))
           PY
